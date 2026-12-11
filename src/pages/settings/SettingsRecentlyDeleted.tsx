@@ -101,8 +101,10 @@ export default function SettingsRecentlyDeleted() {
     haptic();
     try {
       await restoreMealEntries(uid, [meal.id]);
+      haptic("success");
       toast.success(`${meal.foodName || "Meal"} restored.`);
     } catch (e) {
+      haptic("error");
       logger.error("[SettingsRecentlyDeleted] restore failed", e);
       toast.error("Couldn’t restore. Try again.");
     } finally {
@@ -114,12 +116,13 @@ export default function SettingsRecentlyDeleted() {
     if (pendingId) return;
     setConfirmingDelete(null);
     setPendingId(meal.id);
-    haptic("error");
+    haptic("heavy");
     try {
       if (!uid) throw new Error("Sign in again before deleting this meal.");
       await hardDeleteMealWithPhoto(uid, meal.id);
       toast.success(`${meal.foodName || "Meal"} permanently deleted.`);
     } catch (e) {
+      haptic("error");
       logger.error("[SettingsRecentlyDeleted] hard-delete failed", e);
       toast.error(
         e instanceof Error && !("code" in e)

@@ -52,7 +52,7 @@ export default function FoodMacroRow({
 }: FoodMacroRowProps) {
   const mode = useCalorieRingMode();
   const toggleMode = () => {
-    haptic("light");
+    haptic("select");
     setCalorieRingMode(mode === "left" ? "eaten" : "left");
   };
   /* A target below the essential-fat floor's own cost leaves protein and

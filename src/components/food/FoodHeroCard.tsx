@@ -134,7 +134,7 @@ export default function FoodHeroCard({
   const firstMountRef = useRef(true);
 
   const toggleMode = () => {
-    haptic("light");
+    haptic("select");
     // The store owns persistence AND notifies the drill-down sheet, which
     // renders from Food.tsx and used to be unable to see this at all.
     setCalorieRingMode(mode === "left" ? "eaten" : "left");
@@ -198,7 +198,7 @@ export default function FoodHeroCard({
         setShowCelebrationCaption(true);
       }, 0);
       celebrationHapticTimer = setTimeout(
-        () => haptic("light"),
+        () => haptic("success"),
         LOG_MOMENT_MS + 100
       );
       celebrationCaptionTimer = setTimeout(

@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { weeklyPriceLabel, type PlanId, type ProPlan } from "@/lib/proPlans";
 
@@ -49,6 +50,7 @@ export default function PlanPicker({
     }
     if (nextIndex === null) return;
     event.preventDefault();
+    haptic("select");
     onSelect(plans[nextIndex].id);
     buttonRefs.current[nextIndex]?.focus();
   };
@@ -75,7 +77,10 @@ export default function PlanPicker({
             aria-checked={isSelected}
             tabIndex={index === activeIndex ? 0 : -1}
             disabled={disabled}
-            onClick={() => onSelect(plan.id)}
+            onClick={() => {
+              haptic("select");
+              onSelect(plan.id);
+            }}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
               // The price drops under the plan's name when the two no longer

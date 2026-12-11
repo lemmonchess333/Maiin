@@ -1,6 +1,7 @@
 import { parseLocalDate } from "@/lib/dateHelpers";
 import WeekDayLetter from "@/components/ui/WeekDayLetter";
 import type { FoodWeekDay } from "@/lib/foodWeek";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { formatDayMonthLong, formatWeekdayDayMonth } from "@/utils/formatters";
@@ -87,7 +88,10 @@ export default function FoodWeekStrip({
             type="button"
             key={day.key}
             disabled={!day.isSelectable}
-            onClick={() => onSelect(day.key)}
+            onClick={() => {
+              haptic("select");
+              onSelect(day.key);
+            }}
             /* A 7-way selector, as on Home: `aria-pressed` carries the
                selection, so the label does not repeat it. */
             aria-pressed={day.isSelected}

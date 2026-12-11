@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Minus, Plus } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
+import { haptic } from "@/lib/haptic";
 import { stepAmount, type AmountUnit } from "@/lib/mealPortion";
 
 interface Props {
@@ -43,7 +44,10 @@ export default function PortionAmountField({
         variant="secondary"
         aria-label={`${grams ? "Decrease grams" : "Decrease servings"}${of}`}
         icon={<Minus className="size-[16px]" aria-hidden="true" />}
-        onClick={() => onChange(stepAmount(value, unit, -1))}
+        onClick={() => {
+          haptic("select");
+          onChange(stepAmount(value, unit, -1));
+        }}
         disabled={disabled}
         className="size-[44px] shrink-0 rounded-full"
       />
@@ -69,7 +73,10 @@ export default function PortionAmountField({
         variant="secondary"
         aria-label={`${grams ? "Increase grams" : "Increase servings"}${of}`}
         icon={<Plus className="size-[16px]" aria-hidden="true" />}
-        onClick={() => onChange(stepAmount(value, unit, 1))}
+        onClick={() => {
+          haptic("select");
+          onChange(stepAmount(value, unit, 1));
+        }}
         disabled={disabled}
         className="size-[44px] shrink-0 rounded-full"
       />

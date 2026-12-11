@@ -126,7 +126,7 @@ export default function SortableExerciseRow({
         <button
           type="button"
           onClick={() => {
-            haptic("light");
+            haptic("medium");
             onDelete();
           }}
           className="absolute right-0 top-0 bottom-0 w-20 flex items-center justify-center bg-destructive"

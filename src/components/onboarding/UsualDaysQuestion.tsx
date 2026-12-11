@@ -9,6 +9,7 @@ import Button from "@/components/ui/Button";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import { DAY_LABELS } from "@/lib/scheduleUtils";
 import { weekPosition } from "@/lib/dateHelpers";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { USUAL_DAYS_COPY } from "@/lib/usualDaysCopy";
 
@@ -31,6 +32,7 @@ export default function UsualDaysQuestion({
 }) {
   const picking = days !== null;
   const toggle = (day: number) => {
+    haptic("select");
     const now = days ?? [];
     onChange(
       now.includes(day)

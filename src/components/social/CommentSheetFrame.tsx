@@ -5,6 +5,7 @@ import { Spinner } from "@/components/ui/Spinner";
 import VerifyEmailNotice from "./VerifyEmailNotice";
 import RestrictedNotice from "./RestrictedNotice";
 import { COMMENT_MAX_CHARS } from "@/lib/commentLimit";
+import { haptic } from "@/lib/haptic";
 
 export interface CommentComposerProps {
   text: string;
@@ -149,7 +150,10 @@ export function CommentComposer({
             <button
               type="button"
               key={chip}
-              onClick={() => onTextChange(chip)}
+              onClick={() => {
+                haptic("select");
+                onTextChange(chip);
+              }}
               className="shrink-0 min-h-11 px-3.5 py-2 rounded-full text-xs font-medium transition active:scale-95 bg-primary/10 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               {chip}
