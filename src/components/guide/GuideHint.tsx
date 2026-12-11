@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { m } from "framer-motion";
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
+import { useMotionSafe } from "@/hooks/useMotionSafe";
 import {
   arrow,
   autoUpdate,
@@ -110,6 +111,7 @@ export default function GuideHint({
   onClose,
 }: GuideHintProps) {
   const { allowed, owed, markSeen } = useGuideHint(id);
+  const motionSafe = useMotionSafe();
   const [closed, setClosed] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const wants = allowed && when && (requested || owed) && !closed;
@@ -245,9 +247,9 @@ export default function GuideHint({
           focus, with its words as the dialog's description, rather than
           as a live region as well, which would say it twice. */}
       <m.div
-        initial={{ opacity: 0 }}
+        initial={motionSafe({ opacity: 0 })}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.2, ease: EASE_OUT }}
+        transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
       >
         <div className="rounded-2xl border border-border bg-card p-4 pb-2 shadow-lg">
           <div className="flex items-center gap-2">

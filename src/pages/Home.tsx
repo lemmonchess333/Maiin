@@ -49,8 +49,8 @@ import { useWeeklyDayMap } from "@/hooks/useFirestore";
 import { useStreaks } from "@/features/streaks/useStreaks";
 import { Link, useNavigate } from "react-router-dom";
 import { m, AnimatePresence } from "framer-motion";
-import { EASE_OUT } from "@/lib/motion";
 import PageShell from "@/components/ui/PageShell";
+import { pageItemVariant } from "@/components/ui/pageMotion";
 import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import BrandMark from "@/components/ui/BrandMark";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
@@ -1490,14 +1490,7 @@ export default function Home() {
       <m.div
         role="group"
         aria-label="Today’s training"
-        variants={{
-          hidden: { opacity: 0, y: 12 },
-          visible: {
-            opacity: 1,
-            y: 0,
-            transition: { duration: 0.3, ease: EASE_OUT },
-          },
-        }}
+        variants={pageItemVariant}
       >
         {heroPlaceholder ? (
           // The height the hero last had today, so what is under it does
@@ -1558,17 +1551,7 @@ export default function Home() {
           from it, the week's sessions done and the next one over seven
           segments, each a day that opens its peek. */}
       {showWeekStrip && (
-        <m.div
-          variants={{
-            hidden: { opacity: 0, y: 12 },
-            visible: {
-              opacity: 1,
-              y: 0,
-              transition: { duration: 0.3, ease: EASE_OUT },
-            },
-          }}
-          className="space-y-3"
-        >
+        <m.div variants={pageItemVariant} className="space-y-3">
           {/* WeekStrip + DayPeekCard render raw program/profile/claim data.
             Isolated in a SectionErrorBoundary so a data-shape bug here
             degrades to a single "couldn't load" card (and still logs via
@@ -1656,16 +1639,7 @@ export default function Home() {
           Routed through the education lane so it doesn't stack with the
           explainer banners (#995). */}
       {welcomeCard.visible && firstWeekState && (
-        <m.div
-          variants={{
-            hidden: { opacity: 0, y: 8 },
-            visible: {
-              opacity: 1,
-              y: 0,
-              transition: { duration: 0.3, ease: EASE_OUT },
-            },
-          }}
-        >
+        <m.div variants={pageItemVariant}>
           <FirstWeekCard
             week={firstWeekState}
             onDismiss={dismissCoachMarks}
@@ -1690,16 +1664,7 @@ export default function Home() {
         <VerifyEmailBanner />
       </SectionErrorBoundary>
 
-      <m.div
-        variants={{
-          hidden: { opacity: 0, y: 12 },
-          visible: {
-            opacity: 1,
-            y: 0,
-            transition: { duration: 0.3, ease: EASE_OUT },
-          },
-        }}
-      >
+      <m.div variants={pageItemVariant}>
         <TrackSectionView section="today_energy">
           <SectionErrorBoundary sectionName="today-intake">
             <TodayEnergy
@@ -1721,17 +1686,7 @@ export default function Home() {
 
       {/* Water and weight share a row; items-stretch keeps the pair
           equal-height. */}
-      <m.div
-        variants={{
-          hidden: { opacity: 0, y: 12 },
-          visible: {
-            opacity: 1,
-            y: 0,
-            transition: { duration: 0.3, ease: EASE_OUT },
-          },
-        }}
-        className="@container"
-      >
+      <m.div variants={pageItemVariant} className="@container">
         <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
           <SectionErrorBoundary sectionName="water">
             <WaterCard

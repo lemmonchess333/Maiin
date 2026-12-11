@@ -1,4 +1,9 @@
-import { EASE_OUT, SPRING_SNAP } from "@/lib/motion";
+import {
+  DURATION_BASE,
+  DURATION_FAST,
+  EASE_OUT,
+  SPRING_SNAP,
+} from "@/lib/motion";
 import {
   useEffect,
   useMemo,
@@ -691,7 +696,7 @@ export default function RunBottomSheet({
               transition={
                 reducedMotion
                   ? { duration: 0 }
-                  : { duration: 0.24, ease: EASE_OUT }
+                  : { duration: DURATION_BASE, ease: EASE_OUT }
               }
               className="pointer-events-auto flex min-h-[44px] max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-2xl border border-white/15 bg-stage-raised/95 px-4 py-2 text-center text-white shadow-xl backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
             >
@@ -871,7 +876,7 @@ export default function RunBottomSheet({
                     transition={
                       reducedMotion
                         ? { duration: 0 }
-                        : { duration: 0.2, ease: EASE_OUT }
+                        : { duration: DURATION_FAST, ease: EASE_OUT }
                     }
                     className="text-center"
                   >

@@ -5,7 +5,8 @@ import {
   setCalorieRingMode,
 } from "@/hooks/useCalorieRingMode";
 import { m, AnimatePresence } from "framer-motion";
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
+import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { Check, ChevronRight, Share2 } from "lucide-react";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useAuth, useUidForStorageKey } from "@/lib/auth";
@@ -81,6 +82,7 @@ export default function FoodHeroCard({
      to one line. If a second consumer ever needs it, promote to
      the hook. */
   const { profile } = useAuth();
+  const motionSafe = useMotionSafe();
   const celebratedKey = `${useUidForStorageKey()}:${CELEBRATED_KEY_BASE}`;
   const targetsAreDefault = !profile?.targetCalories;
   /* A day before the account began, with nothing logged on it (Food10
@@ -269,10 +271,10 @@ export default function FoodHeroCard({
             {showCelebrationCaption ? (
               <m.p
                 key="celebration"
-                initial={{ opacity: 0, y: -4 }}
+                initial={motionSafe({ opacity: 0, y: -4 })}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.3, ease: EASE_OUT }}
+                exit={motionSafe({ opacity: 0, y: -4 })}
+                transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
                 className="inline-flex items-center gap-1 text-micro font-semibold"
                 style={{
                   color: "hsl(var(--success-strong))",

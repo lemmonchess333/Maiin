@@ -7,6 +7,9 @@ import {
 } from "@/lib/runExecutionEvidence";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { useDayMoment } from "@/hooks/useDayMoment";
+import { useMotionSafe } from "@/hooks/useMotionSafe";
+import { m } from "framer-motion";
+import { DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import RunPlanPurpose from "@/components/run/RunPlanPurpose";
 /**
  * Programme Run tab — hybrid training cockpit.
@@ -962,6 +965,13 @@ export default function ProgrammeRunSection({
     chosenDateKey ?? defaultRunDayKey(runWindow, todayKeyDerivation);
   const selectedDay =
     runWindow.find((d) => d.dateKey === selectedDateKey) ?? runWindow[todayIdx];
+  const motionSafe = useMotionSafe();
+  const [prevRunDate, setPrevRunDate] = useState(selectedDay.dateKey);
+  const [runDirection, setRunDirection] = useState<-1 | 0 | 1>(0);
+  if (selectedDay.dateKey !== prevRunDate) {
+    setRunDirection(selectedDay.dateKey > prevRunDate ? 1 : -1);
+    setPrevRunDate(selectedDay.dateKey);
+  }
   const selectedRun = selectedDay.run;
   const selectedSavedRunId = selectedRun.runDay?.id
     ? claimMap.get(selectedRun.runDay.id)?.claimedSavedRunId
@@ -1909,13 +1919,144 @@ export default function ProgrammeRunSection({
               words change at once: a day is picked too often to wait on. */}
           {!heroOwnsSelectedToday && (
             <FollowHeight>
-              {selectedRun.isStartable && !selectedRun.isCompleted ? (
-                <div className="space-y-2">
+              <m.div
+                key={selectedDay.dateKey}
+                initial={
+                  runDirection === 0
+                    ? false
+                    : motionSafe({ opacity: 0.45, x: runDirection * 14 })
+                }
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
+              >
+                {selectedRun.isStartable && !selectedRun.isCompleted ? (
+                  <div className="space-y-2">
+                    <SessionCommandCard
+                      sport="run"
+                      figure={
+                        <img
+                          src={runPoseUrl(runPoseFor(selectedTemplate?.type))}
+                          alt=""
+                          draggable={false}
+                          decoding="async"
+                          className="h-28 w-auto"
+                        />
+                      }
+                      onFigurePress={openRunForm}
+                      figureLabel="Running form"
+                      eyebrow={`${selectedEyebrow} · ${selectedDateLabel}`}
+                      title={selectedName}
+                      /* Run21 (2): the session's one feel line. Its shape
+                     is "What it is", in "Why this run" below. */
+                      description={
+                        selectedLocked
+                          ? "After your free week, your race plan is part of Pro. Runs you record stay free."
+                          : selectedTemplate
+                            ? runSessionAbout(selectedTemplate, {
+                                racePace: selectedRacePace,
+                              }).feel
+                            : undefined
+                      }
+                      /* No plan position ("Base · week 1 of 10"): the page
+                     header, the race card's date line and its rail say
+                     it already. */
+                      meta={selectedRunMeta}
+                      /* Today's run starts from here, straight into the run, as
+                     the Lift tab's Start begins its workout and Home's
+                     Start does (`startOnArrival`). Another day's opens the
+                     run's own card to look it over (Eye icon rather than Play
+                     so future days never imply an immediate GPS start). */
+                      /* A button that opens Pro carries Pro's lock, as the
+                     pace card's does: the play mark says start, and this
+                     starts nothing (owner's recording, 29 November 2026). */
+                      primaryActionIcon={
+                        selectedLocked ? (
+                          <Lock className="size-4" aria-hidden="true" />
+                        ) : !selectedIsToday ? (
+                          <Eye className="size-4" aria-hidden="true" />
+                        ) : undefined
+                      }
+                      primaryActionLabel={
+                        selectedLocked
+                          ? proCtaLabel
+                          : selectedIsToday
+                            ? selectedIsRace
+                              ? "Start race"
+                              : "Start run"
+                            : selectedIsRace
+                              ? "View race"
+                              : "View run"
+                      }
+                      onPrimaryAction={() => {
+                        haptic();
+                        if (selectedLocked) {
+                          trackPaywall("paywall_cta_clicked", {
+                            source: "race_plan",
+                          });
+                          navigate(RACE_PLAN_UPGRADE_PATH);
+                          return;
+                        }
+                        // startUrl carries ?template=&scheduledRunId= so the run
+                        // fulfils this exact planned slot (claim-map binding).
+                        const url = selectedRun.startUrl ?? FREE_RUN_URL;
+                        if (selectedIsToday) unlockSpeech();
+                        navigate(
+                          selectedIsToday ? withStartOnArrival(url) : url
+                        );
+                      }}
+                      onManage={() => {
+                        haptic();
+                        openRunPage(selectedDateKey);
+                      }}
+                    />
+                    <div className="divide-y divide-border/40 rounded-2xl border border-border/50 bg-card px-3.5 surface-flat dark:border-transparent">
+                      <RunPlanPurpose
+                        purpose={selectedPurpose.purpose}
+                        template={
+                          selectedTemplate &&
+                          withPlannedRest(
+                            selectedTemplate,
+                            plannedIntervalPaceSPerKm(profile.runFitness)
+                          )
+                        }
+                        racePace={selectedRacePace}
+                        run={selectedRun.runDay}
+                        runDays={runDays}
+                      />
+                      {/* Secondary: an ad-hoc run that does NOT fulfil the plan slot. */}
+                      <Button
+                        variant="ghost"
+                        fullWidth
+                        className="justify-between px-0 text-xs font-medium text-muted-foreground hover:text-foreground"
+                        onClick={() => {
+                          haptic();
+                          navigate(FREE_RUN_URL);
+                        }}
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Footprints
+                            className="size-3.5 text-running-strong"
+                            aria-hidden="true"
+                          />
+                          Start free run instead
+                        </span>
+                        <ChevronRight
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  // No startable run on the selected day: done, skipped, or
+                  // nothing planned. The same card as a planned run, so every
+                  // day is drawn at one size, as the Lift tab's are; it always
+                  // offers a free run.
                   <SessionCommandCard
                     sport="run"
                     figure={
                       <img
-                        src={runPoseUrl(runPoseFor(selectedTemplate?.type))}
+                        src={runPoseUrl("run-easy")}
                         alt=""
                         draggable={false}
                         decoding="async"
@@ -1924,193 +2065,77 @@ export default function ProgrammeRunSection({
                     }
                     onFigurePress={openRunForm}
                     figureLabel="Running form"
-                    eyebrow={`${selectedEyebrow} · ${selectedDateLabel}`}
-                    title={selectedName}
-                    /* Run21 (2): the session's one feel line. Its shape
-                     is "What it is", in "Why this run" below. */
+                    eyebrow={
+                      selectedRun.isCompleted
+                        ? `Done · ${selectedDateLabel}`
+                        : selectedRun.status === "skipped"
+                          ? `Skipped · ${selectedDateLabel}`
+                          : selectedDateLabel
+                    }
+                    title={
+                      selectedRun.isCompleted ||
+                      selectedRun.status === "skipped"
+                        ? selectedName
+                        : selectedDay.scheduleType === "lift"
+                          ? // Run-scope card, but the day is not a rest day:
+                            // Home names it a lift day.
+                            "Lift day"
+                          : "Rest day"
+                    }
                     description={
-                      selectedLocked
-                        ? "After your free week, your race plan is part of Pro. Runs you record stay free."
-                        : selectedTemplate
-                          ? runSessionAbout(selectedTemplate, {
-                              racePace: selectedRacePace,
-                            }).feel
-                          : undefined
+                      selectedRun.isCompleted
+                        ? "Add another whenever you like."
+                        : selectedRun.status === "skipped"
+                          ? "You can still head out."
+                          : selectedDay.scheduleType === "lift"
+                            ? "Head out for a free run if you like."
+                            : "Head out whenever you like."
                     }
-                    /* No plan position ("Base · week 1 of 10"): the page
-                     header, the race card's date line and its rail say
-                     it already. */
-                    meta={selectedRunMeta}
-                    /* Today's run starts from here, straight into the run, as
-                     the Lift tab's Start begins its workout and Home's
-                     Start does (`startOnArrival`). Another day's opens the
-                     run's own card to look it over (Eye icon rather than Play
-                     so future days never imply an immediate GPS start). */
-                    /* A button that opens Pro carries Pro's lock, as the
-                     pace card's does: the play mark says start, and this
-                     starts nothing (owner's recording, 29 November 2026). */
-                    primaryActionIcon={
-                      selectedLocked ? (
-                        <Lock className="size-4" aria-hidden="true" />
-                      ) : !selectedIsToday ? (
-                        <Eye className="size-4" aria-hidden="true" />
-                      ) : undefined
-                    }
-                    primaryActionLabel={
-                      selectedLocked
-                        ? proCtaLabel
-                        : selectedIsToday
-                          ? selectedIsRace
-                            ? "Start race"
-                            : "Start run"
-                          : selectedIsRace
-                            ? "View race"
-                            : "View run"
-                    }
+                    meta={[]}
+                    primaryActionLabel="Start free run"
                     onPrimaryAction={() => {
                       haptic();
-                      if (selectedLocked) {
-                        trackPaywall("paywall_cta_clicked", {
-                          source: "race_plan",
-                        });
-                        navigate(RACE_PLAN_UPGRADE_PATH);
-                        return;
-                      }
-                      // startUrl carries ?template=&scheduledRunId= so the run
-                      // fulfils this exact planned slot (claim-map binding).
-                      const url = selectedRun.startUrl ?? FREE_RUN_URL;
-                      if (selectedIsToday) unlockSpeech();
-                      navigate(selectedIsToday ? withStartOnArrival(url) : url);
+                      navigate(FREE_RUN_URL);
                     }}
-                    onManage={() => {
-                      haptic();
-                      openRunPage(selectedDateKey);
-                    }}
+                    onManage={
+                      selectedRun.status === "skipped" ||
+                      selectedRun.isCompleted
+                        ? () => {
+                            haptic();
+                            openRunPage(selectedDateKey);
+                          }
+                        : undefined
+                    }
+                    action={
+                      selectedRun.isCompleted && selectedSavedRunId ? (
+                        <div className="space-y-2">
+                          <Button
+                            variant="sport"
+                            size="lg"
+                            fullWidth
+                            onClick={() => {
+                              haptic();
+                              navigate(`/run/${selectedSavedRunId}`);
+                            }}
+                          >
+                            View this run
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            fullWidth
+                            onClick={() => {
+                              haptic();
+                              navigate(FREE_RUN_URL);
+                            }}
+                          >
+                            Start free run
+                          </Button>
+                        </div>
+                      ) : undefined
+                    }
                   />
-                  <div className="divide-y divide-border/40 rounded-2xl border border-border/50 bg-card px-3.5 surface-flat dark:border-transparent">
-                    <RunPlanPurpose
-                      purpose={selectedPurpose.purpose}
-                      template={
-                        selectedTemplate &&
-                        withPlannedRest(
-                          selectedTemplate,
-                          plannedIntervalPaceSPerKm(profile.runFitness)
-                        )
-                      }
-                      racePace={selectedRacePace}
-                      run={selectedRun.runDay}
-                      runDays={runDays}
-                    />
-                    {/* Secondary: an ad-hoc run that does NOT fulfil the plan slot. */}
-                    <Button
-                      variant="ghost"
-                      fullWidth
-                      className="justify-between px-0 text-xs font-medium text-muted-foreground hover:text-foreground"
-                      onClick={() => {
-                        haptic();
-                        navigate(FREE_RUN_URL);
-                      }}
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <Footprints
-                          className="size-3.5 text-running-strong"
-                          aria-hidden="true"
-                        />
-                        Start free run instead
-                      </span>
-                      <ChevronRight
-                        className="size-4 shrink-0 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                // No startable run on the selected day: done, skipped, or
-                // nothing planned. The same card as a planned run, so every
-                // day is drawn at one size, as the Lift tab's are; it always
-                // offers a free run.
-                <SessionCommandCard
-                  sport="run"
-                  figure={
-                    <img
-                      src={runPoseUrl("run-easy")}
-                      alt=""
-                      draggable={false}
-                      decoding="async"
-                      className="h-28 w-auto"
-                    />
-                  }
-                  onFigurePress={openRunForm}
-                  figureLabel="Running form"
-                  eyebrow={
-                    selectedRun.isCompleted
-                      ? `Done · ${selectedDateLabel}`
-                      : selectedRun.status === "skipped"
-                        ? `Skipped · ${selectedDateLabel}`
-                        : selectedDateLabel
-                  }
-                  title={
-                    selectedRun.isCompleted || selectedRun.status === "skipped"
-                      ? selectedName
-                      : selectedDay.scheduleType === "lift"
-                        ? // Run-scope card, but the day is not a rest day:
-                          // Home names it a lift day.
-                          "Lift day"
-                        : "Rest day"
-                  }
-                  description={
-                    selectedRun.isCompleted
-                      ? "Add another whenever you like."
-                      : selectedRun.status === "skipped"
-                        ? "You can still head out."
-                        : selectedDay.scheduleType === "lift"
-                          ? "Head out for a free run if you like."
-                          : "Head out whenever you like."
-                  }
-                  meta={[]}
-                  primaryActionLabel="Start free run"
-                  onPrimaryAction={() => {
-                    haptic();
-                    navigate(FREE_RUN_URL);
-                  }}
-                  onManage={
-                    selectedRun.status === "skipped" || selectedRun.isCompleted
-                      ? () => {
-                          haptic();
-                          openRunPage(selectedDateKey);
-                        }
-                      : undefined
-                  }
-                  action={
-                    selectedRun.isCompleted && selectedSavedRunId ? (
-                      <div className="space-y-2">
-                        <Button
-                          variant="sport"
-                          size="lg"
-                          fullWidth
-                          onClick={() => {
-                            haptic();
-                            navigate(`/run/${selectedSavedRunId}`);
-                          }}
-                        >
-                          View this run
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          fullWidth
-                          onClick={() => {
-                            haptic();
-                            navigate(FREE_RUN_URL);
-                          }}
-                        >
-                          Start free run
-                        </Button>
-                      </div>
-                    ) : undefined
-                  }
-                />
-              )}
+                )}
+              </m.div>
             </FollowHeight>
           )}
 

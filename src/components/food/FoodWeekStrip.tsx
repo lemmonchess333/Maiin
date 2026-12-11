@@ -119,13 +119,13 @@ export default function FoodWeekStrip({
             >
               <span
                 data-week-fill=""
-                className="absolute inset-y-0 left-0 rounded-full bg-nutrition-strong"
+                className="absolute inset-y-0 left-0 rounded-full bg-nutrition-strong motion-safe:transition-[width] duration-250 ease-out"
                 style={{ width: `${fill * 100}%` }}
               />
               {over > 0 && (
                 <span
                   data-week-over=""
-                  className="absolute inset-y-0 left-0 rounded-full bg-nutrition-strong"
+                  className="absolute inset-y-0 left-0 rounded-full bg-nutrition-strong motion-safe:transition-[width] duration-250 ease-out"
                   style={{
                     width: `${over * 100}%`,
                     /* The macro bars' overshoot: the same colour, darker,

@@ -50,12 +50,12 @@ export default function ExerciseSegments({
               haptic("select");
               onSelect(i);
             }}
-            className="group flex h-11 min-w-0 flex-1 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="group flex h-11 min-w-0 flex-1 items-center rounded-md active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <span
               aria-hidden="true"
               className={cn(
-                "relative w-full overflow-hidden rounded-full transition-[height] duration-200",
+                "relative w-full overflow-hidden rounded-full motion-safe:transition-[height] duration-200",
                 active ? "h-2" : "h-1.5",
                 segment.skipped
                   ? "border border-dashed border-muted-foreground/60"
@@ -64,8 +64,8 @@ export default function ExerciseSegments({
             >
               {!segment.skipped && (
                 <span
-                  className="absolute inset-y-0 left-0 rounded-full bg-lifting transition-[width] duration-300 ease-out"
-                  style={{ width: `${share * 100}%` }}
+                  className="absolute inset-0 origin-left rounded-full bg-lifting motion-safe:transition-transform duration-300 ease-out"
+                  style={{ transform: `scaleX(${share})` }}
                 />
               )}
             </span>

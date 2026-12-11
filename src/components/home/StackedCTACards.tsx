@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { m } from "framer-motion";
 import type { TodaySession } from "@/lib/todaySession";
 import LiftCTACard from "@/components/home/LiftCTACard";
@@ -30,7 +30,7 @@ const fadeUp = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.25, ease: EASE_OUT },
+    transition: { duration: DURATION_BASE, ease: EASE_OUT },
   },
 };
 

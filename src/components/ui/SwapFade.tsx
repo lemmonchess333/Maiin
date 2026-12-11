@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { useState } from "react";
+import { DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 
 /** How long a swap's crossfade takes, in seconds: the calorie wheel and
  *  the macros switch together, so they share it. */
-export const SWAP_FADE_SEC = 0.2;
-
-const SWAP_EASE = [0.4, 0, 0.2, 1] as [number, number, number, number];
+export const SWAP_FADE_SEC = DURATION_FAST;
 
 /**
  * Words and a figure that change in place when `swapKey` changes: the old
@@ -55,7 +54,7 @@ export default function SwapFade({
           initial={motionSafe({ opacity: 0 })}
           animate={{ opacity: 1 }}
           exit={motionSafe({ opacity: 0 })}
-          transition={{ duration: SWAP_FADE_SEC, ease: SWAP_EASE }}
+          transition={{ duration: SWAP_FADE_SEC, ease: EASE_OUT }}
         >
           {children(swapped)}
         </Cell>

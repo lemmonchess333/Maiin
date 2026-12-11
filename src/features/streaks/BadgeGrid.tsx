@@ -1,3 +1,4 @@
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -271,11 +272,21 @@ export function BadgeGrid() {
                        by a step; the rest land with them. */
                     initial={reduce ? false : { opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: Math.min(i, 2) * 0.03 }}
+                    transition={
+                      reduce
+                        ? { duration: 0 }
+                        : {
+                            duration: DURATION_BASE,
+                            ease: EASE_OUT,
+                            delay: Math.min(i, 2) * 0.03,
+                          }
+                    }
                     whileHover={
-                      earned
-                        ? { rotateY: 6, rotateX: -4, scale: 1.04, y: -2 }
-                        : { scale: 1.02 }
+                      reduce
+                        ? undefined
+                        : earned
+                          ? { rotateY: 6, rotateX: -4, scale: 1.04, y: -2 }
+                          : { scale: 1.02 }
                     }
                     className={cn(
                       "relative rounded-xl bg-card border border-border/50 text-center flex flex-col surface-flat dark:border-transparent",

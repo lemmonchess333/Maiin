@@ -1515,10 +1515,14 @@ export default function FoodCameraModal({
           <AnimatePresence mode="wait" initial={false}>
             <m.p
               key={modeHint}
-              initial={{ opacity: 0 }}
+              initial={reducedMotion ? false : { opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15, ease: EASE_OUT }}
+              exit={reducedMotion ? undefined : { opacity: 0 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : { duration: DURATION_FAST, ease: EASE_OUT }
+              }
               className="whitespace-nowrap rounded-full bg-black/60 px-3.5 py-1.5 text-sm font-medium text-white"
             >
               {modeHint}

@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useId, useState } from "react";
 import { m } from "framer-motion";
 import { ChevronDown, Minus } from "lucide-react";
@@ -94,9 +94,7 @@ function layoutPlates(
     }
   }
   const scaleX =
-    cursor > maxSleeveRight
-      ? (maxSleeveRight - startX) / (cursor - startX)
-      : 1;
+    cursor > maxSleeveRight ? (maxSleeveRight - startX) / (cursor - startX) : 1;
   return { plates, scaleX };
 }
 
@@ -171,7 +169,7 @@ function BarbellSleeveDiagram({
                 reducedMotion
                   ? { duration: 0 }
                   : {
-                      duration: 0.2,
+                      duration: DURATION_BASE,
                       delay: Math.min(idx * 0.025, 0.15),
                       ease: EASE_OUT,
                     }

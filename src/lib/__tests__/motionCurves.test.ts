@@ -99,6 +99,13 @@ describe("a curve is written in one place", () => {
   it("framer takes a named curve, not its weak built-in ease-out or a list of numbers", () => {
     expect(sites(/ease:\s*"ease(?:Out|In)"/)).toEqual([]);
     expect(sites(/ease:\s*\[\s*[\d.]/, ["src/lib/motion.ts"])).toEqual([]);
+    // Also catch 4-number bezier tuples bound to a local constant (e.g. `const X_EASE = [0.4, 0, 0.2, 1]`).
+    expect(
+      sites(
+        /EASE\w*\s*=\s*\[\s*[\d.]+\s*,\s*[\d.-]+\s*,\s*[\d.]+\s*,\s*[\d.-]+\s*\]/,
+        ["src/lib/motion.ts"]
+      )
+    ).toEqual([]);
   });
 
   it("a spring is one of the two, or the water's own", () => {
