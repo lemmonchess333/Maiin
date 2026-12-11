@@ -33,6 +33,7 @@ import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
 import { IconButton } from "@/components/ui/IconButton";
 import { Collapse } from "@/components/ui/Collapse";
 import { buttonClasses } from "@/components/ui/buttonClasses";
@@ -1137,7 +1138,36 @@ function ProgramInner() {
 
       {/* ── Session Content — LIFT tab only: the day's session, as a
             lift's own page draws it (`LiftSessionView`), with the week's
-            notices between its card and its exercises. ── */}
+            notices between its card and its exercises. Run-only accounts
+            get a clear way to add lifting instead of an empty void. ── */}
+      {activeTab === "lift" &&
+        !isViewingHistory &&
+        displayWorkouts.length === 0 && (
+          <Card tone="flat" className="space-y-3">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-lifting">Lift plan</p>
+              <h2 className="text-h2 font-extrabold leading-tight text-foreground">
+                Add lifting to your week
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Build 1 to 6 strength sessions around your runs and equipment.
+              </p>
+            </div>
+            <Button
+              fullWidth
+              size="lg"
+              leftIcon={<Dumbbell className="size-4" aria-hidden="true" />}
+              onClick={() => {
+                haptic("light");
+                navigate("/settings/lift-plan", {
+                  state: { backTo: "/program", backLabel: "Train" },
+                });
+              }}
+            >
+              Add lifting
+            </Button>
+          </Card>
+        )}
       {activeTab === "lift" && (
         <TrackProgrammeSectionView section="session_card">
           <LiftSessionView
@@ -1449,11 +1479,17 @@ function ProgramInner() {
             <Settings2 className="size-5 shrink-0 text-muted-foreground" />
             <span className="flex-1 min-w-0">
               <span className="block text-sm font-medium text-foreground">
-                {activeTab === "lift" ? "Edit lift plan" : "Edit run plan"}
+                {activeTab === "lift"
+                  ? liftDayCount === 0
+                    ? "Add lifting"
+                    : "Edit lift plan"
+                  : "Edit run plan"}
               </span>
               <span className="block text-xs text-muted-foreground">
                 {activeTab === "lift"
-                  ? "Focus, lift days, equipment, injuries, weekly volume"
+                  ? liftDayCount === 0
+                    ? "Build 1 to 6 strength sessions a week"
+                    : "Focus, lift days, equipment, injuries, weekly volume"
                   : "Race or no race, run days, long runs, zones"}
               </span>
             </span>

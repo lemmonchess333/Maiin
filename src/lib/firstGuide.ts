@@ -78,6 +78,16 @@ export function firstSetBody(input: {
   return input.autoRest ? undefined : FIRST_SET_BODY_NO_AUTO_REST;
 }
 
+/** The food-composer hint for a Free account: photo meal scanning is Pro,
+ *  while barcode scanning and typed logging are free from day one. */
+export const FOOD_COMPOSER_BODY_FREE =
+  "Write it the way you’d say it, like “200g chicken & rice”, or tap the camera to scan a barcode.";
+
+/** The food-composer hint's body by tier, or undefined for Pro's default. */
+export function foodComposerBody(isPro: boolean): string | undefined {
+  return isPro ? undefined : FOOD_COMPOSER_BODY_FREE;
+}
+
 export type GuideHintId = keyof typeof GUIDE_HINTS;
 
 /** Where a hint's seen flag lives (scoped to the account by

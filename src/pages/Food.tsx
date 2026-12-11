@@ -12,7 +12,7 @@ import { lazyRetry } from "@/lib/lazyRetry";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import GuideHint from "@/components/guide/GuideHint";
 import { useGuideHint } from "@/hooks/useGuideHint";
-import { hintDue } from "@/lib/firstGuide";
+import { foodComposerBody, hintDue } from "@/lib/firstGuide";
 import { useDailyLogs } from "@/hooks/useFirestore";
 import { useAuth, useUid } from "@/lib/auth";
 import { beforeStart, startDayKey } from "@/lib/startDay";
@@ -2692,6 +2692,7 @@ export default function Food() {
         <GuideHint
           id="food-composer"
           when
+          body={foodComposerBody(isPro)}
           onClose={() => setComposerHintClosed(true)}
         />
       </m.div>

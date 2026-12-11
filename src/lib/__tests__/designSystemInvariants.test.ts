@@ -425,7 +425,7 @@ describe("DS ratchets — surface-level drift", () => {
   // 281 → 273: migrated ExercisePicker close, Program header Done/overflow,
   // ProgrammeRunSection dismiss X (×3) and Edit run plan onto Button/IconButton.
   // 273 → 272: migrated PerformanceSection info trigger onto IconButton.
-  const RAW_BUTTON_BASELINE = 272;
+  const RAW_BUTTON_BASELINE = 271;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

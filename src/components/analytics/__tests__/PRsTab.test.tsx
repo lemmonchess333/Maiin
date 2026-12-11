@@ -38,7 +38,12 @@ describe("PRsTab", () => {
   it("names each sport once in the card heading and styles active muscle filter pills with --segment-selected", () => {
     const lifts = [
       { name: "Bench Press", weight: 80, reps: 8, date: "2026-08-01" },
-      { name: "Incline Dumbbell Press", weight: 30, reps: 10, date: "2026-08-02" },
+      {
+        name: "Incline Dumbbell Press",
+        weight: 30,
+        reps: 10,
+        date: "2026-08-02",
+      },
       { name: "Barbell Row", weight: 70, reps: 8, date: "2026-08-03" },
       { name: "Pull-Up", weight: 0, reps: 10, date: "2026-08-04" },
       { name: "Back Squat", weight: 110, reps: 5, date: "2026-08-05" },
@@ -50,7 +55,9 @@ describe("PRsTab", () => {
         <PRsTab
           runningPRs={{
             ...EMPTY_RUNNING,
-            lifetime: [{ label: "Fastest 5K", value: "22:10", date: "2026-08-01" }],
+            lifetime: [
+              { label: "Fastest 5K", value: "22:10", date: "2026-08-01" },
+            ],
           }}
           lifetimePRs={lifts}
           recentLiftPRs={lifts}
@@ -60,8 +67,12 @@ describe("PRsTab", () => {
       </MemoryRouter>
     );
 
-    expect(screen.getByRole("heading", { name: "Running bests" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Lifting bests" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Running bests" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Lifting bests" })
+    ).toBeInTheDocument();
     expect(screen.queryByText(/^Running$/)).toBeNull();
     expect(screen.queryByText(/^Lifting$/)).toBeNull();
 
@@ -70,5 +81,41 @@ describe("PRsTab", () => {
     expect(chestChip).toHaveAttribute("aria-pressed", "true");
     expect(chestChip.className).toContain("bg-segment-selected");
     expect(chestChip.className).toContain("text-segment-selected-foreground");
+  });
+
+  it("renders a loading skeleton instead of flashing the cold-start empty state while loading", () => {
+    render(
+      <MemoryRouter>
+        <PRsTab
+          runningPRs={EMPTY_RUNNING}
+          lifetimePRs={[]}
+          recentLiftPRs={[]}
+          hasAnyLifetimeWorkout={false}
+          hasAnyLifetimeRun={false}
+          loading
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByLabelText("Loading bests")).toBeInTheDocument();
+    expect(screen.queryByText("Your bests appear here")).toBeNull();
+  });
+
+  it("routes run-only athletes to Start a run on Day-1 empty Bests", () => {
+    render(
+      <MemoryRouter>
+        <PRsTab
+          runningPRs={EMPTY_RUNNING}
+          lifetimePRs={[]}
+          recentLiftPRs={[]}
+          hasAnyLifetimeWorkout={false}
+          hasAnyLifetimeRun={false}
+          sportMode="run"
+        />
+      </MemoryRouter>
+    );
+
+    const link = screen.getByRole("link", { name: "Start a run" });
+    expect(link).toHaveAttribute("href", "/program?tab=run");
   });
 });

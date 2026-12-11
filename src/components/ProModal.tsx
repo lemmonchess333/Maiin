@@ -65,6 +65,7 @@ import PlanPicker from "@/components/paywall/PlanPicker";
 import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
 import ProPreview from "@/components/paywall/ProPreview";
 import ScanTile from "@/components/paywall/ScanTile";
+import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
 
 const DEFAULT_HERO = {
   title: "Upgrade to Pro",
@@ -146,6 +147,16 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
   );
 
   const platform: "web" | "ios" = isNativeIOS() ? "ios" : "web";
+
+  // Paywall view event — once per modal open, matching Upgrade and TrialOffer
+  // so contextual feature-gate funnels are visible in conversion analytics.
+  useEffect(() => {
+    track("paywall_viewed", {
+      source: featureKey ? "feature_gate" : "unknown",
+      featureKey,
+      platform,
+    });
+  }, [featureKey, platform]);
 
   // A store outage would otherwise read as a paywall nobody tapped.
   useEffect(() => {
@@ -313,6 +324,17 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
             </div>
           </div>
         )}
+
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground leading-snug">
+            Also includes training-day macros, adaptive running paces, Apple
+            Health readiness, full history, and half, full, and ultra race
+            plans.
+          </p>
+          <p className="text-xs text-muted-foreground leading-snug">
+            {FREE_KEEPS}
+          </p>
+        </div>
 
         {/* Plan selector — shared with the Upgrade page. */}
         {!onSale ? (

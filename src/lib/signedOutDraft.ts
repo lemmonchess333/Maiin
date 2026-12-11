@@ -41,3 +41,35 @@ export function writeSignedOutDraftRecord(envelope: unknown): boolean {
 export function forgetSignedOutDraft(): boolean {
   return remove(SIGNED_OUT_DRAFT_KEY);
 }
+
+/** Whether a fresh signed-out setup draft with at least one answered choice
+ *  waits on this device, so Welcome can offer "Continue setup" instead of
+ *  reading like a restart without pulling onboardingDraft into cold start. */
+export function hasFreshSignedOutDraft(now = Date.now()): boolean {
+  const raw = readSignedOutDraftRecord();
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw) as {
+      v?: unknown;
+      uid?: unknown;
+      savedAt?: unknown;
+      draft?: { activityConfirmed?: unknown };
+    };
+    if (
+      parsed?.v !== DRAFT_VERSION ||
+      parsed?.uid !== SIGNED_OUT_OWNER ||
+      typeof parsed?.savedAt !== "number"
+    ) {
+      return false;
+    }
+    if (
+      now - parsed.savedAt > SIGNED_OUT_DRAFT_TTL_MS ||
+      now < parsed.savedAt - 60_000
+    ) {
+      return false;
+    }
+    return parsed.draft?.activityConfirmed === true;
+  } catch {
+    return false;
+  }
+}
