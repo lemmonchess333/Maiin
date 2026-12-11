@@ -1,4 +1,9 @@
-import { EASE_OUT, SPRING_SNAP } from "@/lib/motion";
+import {
+  DURATION_BASE,
+  DURATION_FAST,
+  EASE_OUT,
+  SPRING_SNAP,
+} from "@/lib/motion";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   animate,
@@ -439,8 +444,8 @@ export default function FoodRow({
       data-swipe-card
       exit={{ height: 0, opacity: 0 }}
       transition={{
-        height: { duration: 0.25, ease: EASE_OUT },
-        opacity: { duration: 0.2, ease: EASE_OUT },
+        height: { duration: DURATION_BASE, ease: EASE_OUT },
+        opacity: { duration: DURATION_FAST, ease: EASE_OUT },
       }}
     >
       {/*

@@ -1,4 +1,10 @@
-import { EASE_DRAWER, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
+import {
+  DURATION_BASE,
+  DURATION_SLOW,
+  EASE_DRAWER,
+  EASE_OUT,
+  SPRING_SNAP,
+} from "@/lib/motion";
 import {
   useState,
   useMemo,
@@ -410,7 +416,7 @@ export default function ExercisePicker({
             initial={motionSafe({ opacity: 0 })}
             animate={{ opacity: 1 }}
             exit={motionSafe({ opacity: 0 })}
-            transition={{ duration: 0.2, ease: EASE_OUT }}
+            transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
             className="pointer-events-auto fixed inset-0 z-[69]"
             style={{ backgroundColor: "rgba(0,0,0,0.4)" }}
             onClick={handleClose}
@@ -422,10 +428,10 @@ export default function ExercisePicker({
             role="dialog"
             aria-modal="true"
             aria-label={headerTitle}
-            initial={{ y: "100%" }}
+            initial={motionSafe({ y: "100%" })}
             animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ duration: 0.3, ease: EASE_DRAWER }}
+            exit={motionSafe({ y: "100%" })}
+            transition={{ duration: DURATION_SLOW, ease: EASE_DRAWER }}
             className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-background"
           >
             {/* Header */}
@@ -466,7 +472,7 @@ export default function ExercisePicker({
                   initial={motionSafe({ height: 0, opacity: 0 })}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={motionSafe({ height: 0, opacity: 0 })}
-                  transition={{ duration: 0.2, ease: EASE_OUT }}
+                  transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
                   className="overflow-hidden px-4 pb-3"
                 >
                   {/* The question keeps 8em beside its two answers, or
@@ -525,7 +531,7 @@ export default function ExercisePicker({
                     initial={motionSafe({ opacity: 0, width: 0 })}
                     animate={{ opacity: 1, width: "auto" }}
                     exit={motionSafe({ opacity: 0, width: 0 })}
-                    transition={{ duration: 0.2, ease: EASE_OUT }}
+                    transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
                     className="shrink-0 overflow-hidden"
                   >
                     <Button variant="ghost" onClick={cancelSearch}>

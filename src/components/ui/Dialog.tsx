@@ -45,7 +45,7 @@ import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type DialogSize = "sm" | "md" | "lg";
@@ -187,7 +187,7 @@ export function Dialog({
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : { duration: 0.18, ease: EASE_OUT }
+                : { duration: DURATION_FAST, ease: EASE_OUT }
             }
           />
           <m.div
@@ -210,7 +210,7 @@ export function Dialog({
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : { duration: 0.2, ease: EASE_OUT }
+                : { duration: DURATION_BASE, ease: EASE_OUT }
             }
           >
             {closeButton ? (

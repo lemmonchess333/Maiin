@@ -27,7 +27,7 @@ import {
   CloudLightning,
 } from "lucide-react";
 import { m } from "framer-motion";
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
@@ -589,7 +589,7 @@ export default function RunSetupModal({
                         key={config.activityType}
                         initial={motionSafe({ opacity: 0 })}
                         animate={{ opacity: 1 }}
-                        transition={{ duration: 0.2, ease: EASE_OUT }}
+                        transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
                         className="text-xs text-muted-foreground"
                       >
                         {tip}
@@ -900,7 +900,11 @@ export default function RunSetupModal({
                               setDistanceDraft(null);
                               const parsed = Number(raw.replace(",", "."));
                               const typed = distanceToMetres(parsed, unit);
-                              if (!raw || !Number.isFinite(typed) || typed <= 0) {
+                              if (
+                                !raw ||
+                                !Number.isFinite(typed) ||
+                                typed <= 0
+                              ) {
                                 updateConfig({
                                   target: {
                                     type: "distance",

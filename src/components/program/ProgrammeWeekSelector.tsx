@@ -1,6 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef } from "react";
-import { m } from "framer-motion";
 import { Check, Ban } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
@@ -116,7 +114,7 @@ export default function ProgrammeWeekSelector({
         /* One compact row, Food's week strip's size (DS4, §14m rules
            17-18): the 2px above and below is the today halo's room past
            the 44pt button, which the row's scroll would clip. */
-        className="flex overflow-x-auto px-1 py-0.5 gap-1 @max-[21em]:px-0 @max-[21em]:gap-0.5"
+        className="flex overflow-x-auto px-1 py-0.5 gap-1 motion-safe:scroll-smooth @max-[21em]:px-0 @max-[21em]:gap-0.5"
       >
         {cells.map((cell) => {
           const isSelected = cell.key === selectedKey;
@@ -275,22 +273,14 @@ export default function ProgrammeWeekSelector({
                     ?.focus({ preventScroll: true });
                   onSelect(cells[next].key);
                 }}
-                className="flex h-11 w-full items-center justify-center min-w-[44px]"
+                className="flex h-11 w-full items-center justify-center min-w-[44px] rounded-xl active:scale-[0.93] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                {/* Colour/border props live in `style`, not `animate`
-                  (audit batch 4): Motion cannot tween "transparent" ↔
-                  hsl(var(--…)) or the implicit "medium" borderWidth ↔ a
-                  number, and warned at runtime on every state change.
-                  The discrete swap is imperceptible under the glow tween
-                  that remains, and CSS variables stay theme-correct in
-                  both light and dark. Size is not tweened because it no
-                  longer changes: every cell is `CELL_PX`. */}
-                <m.div
-                  className="flex items-center justify-center rounded-full"
-                  animate={{
-                    boxShadow: glow ?? "0 0 0 0 transparent",
-                  }}
-                  transition={{ duration: 0.2, ease: EASE_OUT }}
+                {/* Colour/border/halo props live in `style` and transition in
+                  CSS (instead of per-frame JS boxShadow tweens), keeping CSS
+                  variables theme-correct in both light and dark. Size stays
+                  fixed at `CELL_PX`. */}
+                <div
+                  className="flex items-center justify-center rounded-full motion-safe:transition-[background-color,border-color,box-shadow] duration-150"
                   style={{
                     width: CELL_PX,
                     height: CELL_PX,
@@ -298,10 +288,11 @@ export default function ProgrammeWeekSelector({
                     borderWidth: bWidth,
                     borderColor: bColor,
                     backgroundColor: fill,
+                    boxShadow: glow ?? "0 0 0 0 transparent",
                   }}
                 >
                   {content}
-                </m.div>
+                </div>
               </button>
               {/* The row is reserved whether or not this cell has a label.
                 Rest days render an empty span, so without a floor the

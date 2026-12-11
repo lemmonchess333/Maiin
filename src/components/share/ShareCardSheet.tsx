@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { m } from "framer-motion";
 import { Eye, EyeOff, ImagePlus, Share2 } from "lucide-react";
@@ -427,7 +427,7 @@ export function ShareCardSheet({
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : { duration: 0.24, ease: EASE_OUT }
+                : { duration: DURATION_BASE, ease: EASE_OUT }
             }
             style={{
               width: previewW,

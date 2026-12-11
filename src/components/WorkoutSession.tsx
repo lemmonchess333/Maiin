@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import {
   rebasedPrescription,
   sessionExercise,
@@ -2962,10 +2962,14 @@ export default function WorkoutSession({
                   {rest ? (
                     <m.div
                       key="rest"
-                      initial={reduceMotion ? false : { opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={reduceMotion ? undefined : { opacity: 0 }}
-                      transition={{ duration: 0.15, ease: EASE_OUT }}
+                      initial={
+                        reduceMotion ? false : { opacity: 0, scale: 0.97 }
+                      }
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={
+                        reduceMotion ? undefined : { opacity: 0, scale: 0.97 }
+                      }
+                      transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
                       className="absolute inset-0"
                     >
                       {/* One mount a rest: a set logged during one swaps
@@ -2984,10 +2988,14 @@ export default function WorkoutSession({
                   ) : (
                     <m.div
                       key="drawing"
-                      initial={reduceMotion ? false : { opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={reduceMotion ? undefined : { opacity: 0 }}
-                      transition={{ duration: 0.15, ease: EASE_OUT }}
+                      initial={
+                        reduceMotion ? false : { opacity: 0, scale: 0.97 }
+                      }
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={
+                        reduceMotion ? undefined : { opacity: 0, scale: 0.97 }
+                      }
+                      transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
                       aria-hidden="true"
                       className="absolute inset-0 flex items-end justify-center"
                     >

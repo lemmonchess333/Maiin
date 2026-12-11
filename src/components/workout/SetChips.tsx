@@ -5,8 +5,8 @@ import {
   EASE_OVERSHOOT,
   SPRING_SNAP,
 } from "@/lib/motion";
-import { useEffect, useId, useRef, useState } from "react";
-import { m } from "framer-motion";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { animate, m } from "framer-motion";
 import { Check, ChevronDown, Plus, Trophy } from "lucide-react";
 import {
   asSetType,
@@ -68,11 +68,17 @@ export default function SetChips<T extends ChipSet>({
   onAdd: () => void;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const pillRef = useRef<HTMLSpanElement | null>(null);
+  const prevPillRef = useRef<{
+    left: number;
+    width: number;
+    index: number;
+  } | null>(null);
+  const pillAnimRef = useRef<ReturnType<typeof animate> | null>(null);
   const bestId = useId();
-  const activePillId = useId();
   const reducedMotion = useReducedMotion();
-  const MotionSpan = m?.span;
-  const glideActive = Boolean(MotionSpan) && !reducedMotion;
+  const glideActive = !reducedMotion;
 
   useEffect(() => {
     const chip = rowRef.current?.querySelector<HTMLElement>(
@@ -81,15 +87,54 @@ export default function SetChips<T extends ChipSet>({
     chip?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [current]);
 
+  /* Measure the active pill against the shared <ol> and FLIP-glide it with
+     SPRING_SNAP on GPU transforms (x + scaleX). Works under LazyMotion's
+     domAnimation (shared layoutId requires domMax, so the pill previously
+     snapped in production) and fires both on manual chip taps and on
+     auto-advance after logging a set. */
+  useLayoutEffect(() => {
+    const pill = pillRef.current;
+    const list = listRef.current;
+    if (!glideActive || !pill || !list) {
+      prevPillRef.current = null;
+      return;
+    }
+    pillAnimRef.current?.stop();
+    pill.style.transform = "";
+    const pillRect = pill.getBoundingClientRect();
+    const listRect = list.getBoundingClientRect();
+    if (pillRect.width <= 0) {
+      prevPillRef.current = null;
+      return;
+    }
+    const nextLeft = pillRect.left - listRect.left;
+    const nextWidth = pillRect.width;
+    const prev = prevPillRef.current;
+    prevPillRef.current = { left: nextLeft, width: nextWidth, index: current };
+    if (!prev || prev.index === current) return;
+    const dx = prev.left - nextLeft;
+    const sx = prev.width / nextWidth;
+    if (Math.abs(dx) <= 0.5 && Math.abs(sx - 1) <= 0.01) return;
+    const anim = animate(pill, { x: [dx, 0], scaleX: [sx, 1] }, SPRING_SNAP);
+    pillAnimRef.current = anim;
+    return () => {
+      anim.stop();
+    };
+  }, [current, glideActive, sets.length, warmupsFolded]);
+
   const warmups = sets.filter((set) => asSetType(set.type) === "warmup");
   return (
     <div
       ref={rowRef}
       data-no-page-swipe
-      className="-mx-4 overflow-x-auto px-4 py-1"
+      className="-mx-4 overflow-x-auto px-4 py-1 motion-safe:scroll-smooth"
       style={{ scrollbarWidth: "none" }}
     >
-      <ol aria-label="Sets" className="mx-auto flex w-max items-center gap-2">
+      <ol
+        ref={listRef}
+        aria-label="Sets"
+        className="relative mx-auto flex w-max items-center gap-2"
+      >
         {warmupsFolded !== null && (
           <li>
             <button
@@ -133,7 +178,7 @@ export default function SetChips<T extends ChipSet>({
               : "waiting";
           const isCurrent = kind === "current";
           return (
-            <li key={i}>
+            <li key={i} className={isCurrent ? "relative z-10" : "relative"}>
               <button
                 type="button"
                 data-chip={i}
@@ -153,13 +198,12 @@ export default function SetChips<T extends ChipSet>({
                 }}
                 className={chipClass(kind, glideActive)}
               >
-                {isCurrent && glideActive && MotionSpan && (
-                  <MotionSpan
-                    layoutId={`set-active-${activePillId}`}
-                    transition={SPRING_SNAP}
+                {isCurrent && glideActive && (
+                  <span
+                    ref={pillRef}
                     aria-hidden="true"
                     data-set-active-pill=""
-                    className="pointer-events-none absolute inset-0 z-0 rounded-full bg-foreground"
+                    className="pointer-events-none absolute inset-0 z-0 origin-left rounded-full bg-foreground"
                   />
                 )}
                 <span className="relative z-10 inline-flex items-center gap-1">

@@ -2,6 +2,7 @@ import { THEME } from "@/lib/theme";
 import { m } from "framer-motion";
 import { UtensilsCrossed, Plus } from "lucide-react";
 import { haptic } from "@/lib/haptic";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { cardClasses } from "@/components/ui/cardClasses";
 
@@ -19,10 +20,11 @@ export default function FirstMealCard({
 }: {
   navigate: (p: string) => void;
 }) {
+  const reducedMotion = useReducedMotion();
   return (
     <m.button
       data-motion-driven
-      whileTap={{ scale: 0.97 }}
+      whileTap={reducedMotion ? undefined : { scale: 0.97 }}
       onClick={function () {
         haptic();
         trackHomeEvent("home_card_tapped", { card: "first_meal" });

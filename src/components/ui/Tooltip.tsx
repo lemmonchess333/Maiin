@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import {
   Children,
   cloneElement,
@@ -139,10 +139,13 @@ export default function Tooltip({
                 role="tooltip"
                 style={floatingStyles}
                 className="z-40 max-w-[280px] rounded-lg border border-border bg-card px-3 py-2 shadow-lg"
-                initial={{ opacity: 0 }}
+                initial={reduced ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: reduced ? 0 : 0.15, ease: EASE_OUT }}
+                exit={reduced ? undefined : { opacity: 0 }}
+                transition={{
+                  duration: reduced ? 0 : DURATION_FAST,
+                  ease: EASE_OUT,
+                }}
                 {...getFloatingProps()}
               >
                 <div className="text-xs leading-snug text-foreground">

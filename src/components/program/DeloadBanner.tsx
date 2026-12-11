@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { Flame, X } from "lucide-react";
@@ -227,7 +227,7 @@ export default function DeloadBanner({
           transition={
             prefersReducedMotion
               ? { duration: 0 }
-              : { duration: 0.25, ease: EASE_OUT }
+              : { duration: DURATION_BASE, ease: EASE_OUT }
           }
           className="overflow-hidden"
         >
