@@ -65,7 +65,9 @@ function spoken({ exerciseName, result }: NewBest, unit: LiftUnit): string {
 export default function NewBestMoment({
   moment,
   onUndo,
+  onDismiss,
   compact = false,
+  variant = "card",
   className,
 }: {
   moment: NewBest | null;
@@ -73,10 +75,16 @@ export default function NewBestMoment({
    *  Docked over the bottom of the list, the card hides the list's own
    *  Undo, which is where a mistyped best would be taken back. */
   onUndo?: () => void;
+  /** Tap-to-dismiss handler for the non-blocking header pill variant. */
+  onDismiss?: () => void;
   /** Slim banner layout when stacked directly above the rest timer so the
    *  dock leaves set rows visible behind it. */
   compact?: boolean;
-  /** Placement for the card: its margins where it is docked. */
+  /** `pill` renders a compact, non-blocking header notice inside the live
+   *  workout bar so Weight/Reps steppers stay clear; full PR celebration
+   *  cards wait for the Finish screen. */
+  variant?: "card" | "pill";
+  /** Placement for the card or pill. */
   className?: string;
 }) {
   const reducedMotion = useReducedMotion();
@@ -89,7 +97,35 @@ export default function NewBestMoment({
         {moment ? spoken(moment, liftUnit) : ""}
       </p>
       <AnimatePresence>
-        {moment && (
+        {moment && variant === "pill" && (
+          <m.button
+            key={moment.setKey}
+            type="button"
+            data-motion-driven
+            data-testid="new-best-moment"
+            onClick={onDismiss}
+            aria-label={`New best on ${moment.exerciseName}: ${formatLoad(moment.result.weight, liftUnit)} × ${moment.result.reps}. Tap to dismiss`}
+            initial={reducedMotion ? false : { opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
+            whileTap={reducedMotion ? undefined : { scale: 0.98 }}
+            transition={{ duration: 0.2, ease: EASE_OUT }}
+            className={cn(
+              "inline-flex min-h-11 max-w-full flex-col items-center justify-center rounded-2xl bg-achievement-bg px-3 py-1 text-center ring-1 ring-inset ring-achievement/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              className
+            )}
+          >
+            <span className="inline-flex max-w-full items-center gap-1 text-xs font-semibold leading-tight text-achievement-strong">
+              <Trophy className="size-3.5 shrink-0" aria-hidden="true" />
+              <span className="truncate">New best · {moment.exerciseName}</span>
+            </span>
+            <span className="max-w-full truncate text-xs font-bold font-mono tabular-nums leading-tight text-foreground">
+              {formatLoad(moment.result.weight, liftUnit)} ×{" "}
+              {moment.result.reps}
+            </span>
+          </m.button>
+        )}
+        {moment && variant === "card" && (
           <m.div
             key={moment.setKey}
             data-testid="new-best-moment"

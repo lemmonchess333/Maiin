@@ -32,6 +32,7 @@ import { Check, ChevronDown, ChevronRight, Share, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { setPRDescription, type SetPR, type RepBucket } from "@/lib/prTracking";
 import { formatKitLoad, kitLoadIn } from "@/features/program/loadSteps";
@@ -191,6 +192,7 @@ export default function SessionCompleteScreen({
           : "Not saved yet";
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
   const [detailsToggled, setDetailsToggled] = useState<boolean | null>(null);
   const detailsOpen = detailsToggled ?? saved;
 
@@ -553,7 +555,10 @@ export default function SessionCompleteScreen({
                     value={dayLabel}
                     action="Rename"
                     disabled={completing}
-                    onClick={() => setChanging("name")}
+                    onClick={() => {
+                      haptic("light");
+                      setChanging("name");
+                    }}
                   />
                 )}
                 {onChangeStart && startedAt !== undefined && (
@@ -563,7 +568,10 @@ export default function SessionCompleteScreen({
                     action="Change"
                     numeric
                     disabled={completing}
-                    onClick={() => setChanging("start")}
+                    onClick={() => {
+                      haptic("light");
+                      setChanging("start");
+                    }}
                   />
                 )}
               </Card>
@@ -576,6 +584,7 @@ export default function SessionCompleteScreen({
                   accountStart={accountStart}
                   planWeek={planWeek}
                   onSave={(at) => {
+                    haptic("select");
                     onChangeStart(at);
                     setChanging(null);
                   }}
@@ -586,6 +595,7 @@ export default function SessionCompleteScreen({
               <RenameWorkoutSheet
                 name={dayName}
                 onSave={(name) => {
+                  haptic("select");
                   onRename(name);
                   setChanging(null);
                 }}
@@ -615,7 +625,10 @@ export default function SessionCompleteScreen({
                       ? "Retry sync"
                       : "Save workout"
                   }
-                  onClick={onFinish}
+                  onClick={() => {
+                    haptic("medium");
+                    onFinish();
+                  }}
                   loading={completing}
                 >
                   {saveStatus === "needs-attention"
@@ -626,7 +639,10 @@ export default function SessionCompleteScreen({
                   <Button
                     fullWidth
                     variant="secondary"
-                    onClick={onEdit}
+                    onClick={() => {
+                      haptic("light");
+                      onEdit();
+                    }}
                     disabled={completing}
                   >
                     Edit workout
@@ -635,7 +651,10 @@ export default function SessionCompleteScreen({
                 <Button
                   fullWidth
                   variant="ghost"
-                  onClick={onClose}
+                  onClick={() => {
+                    haptic("light");
+                    onClose();
+                  }}
                   disabled={completing}
                 >
                   {saveStatus === "needs-attention"
@@ -769,15 +788,28 @@ export default function SessionCompleteScreen({
                 showFigure={Boolean(object)}
                 onSelectGroup={(group) => {
                   setSelectedMuscleGroup(group);
-                  if (group && !detailsOpen) setDetailsToggled(true);
+                  if (group) {
+                    if (!detailsOpen) setDetailsToggled(true);
+                    requestAnimationFrame(() => {
+                      detailsRef.current?.scrollIntoView?.({
+                        behavior: reduce ? "instant" : "smooth",
+                        block: "nearest",
+                      });
+                    });
+                  }
                 }}
               />
             )}
 
-            <details open={detailsOpen} className="group space-y-3">
+            <details
+              ref={detailsRef}
+              open={detailsOpen}
+              className="group space-y-3"
+            >
               <summary
                 onClick={(event) => {
                   event.preventDefault();
+                  haptic("select");
                   setDetailsToggled(!detailsOpen);
                 }}
                 className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg py-3 text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden"
@@ -813,7 +845,10 @@ export default function SessionCompleteScreen({
                         variant="ghost"
                         size="sm"
                         className="-my-2 px-2 text-xs font-semibold text-foreground"
-                        onClick={() => setSelectedMuscleGroup(null)}
+                        onClick={() => {
+                          haptic("select");
+                          setSelectedMuscleGroup(null);
+                        }}
                       >
                         Show all
                       </Button>
@@ -822,7 +857,10 @@ export default function SessionCompleteScreen({
                       <Button
                         variant="ghost"
                         className="-my-2 -mr-2 gap-0.5 px-2 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                        onClick={onViewWorkout}
+                        onClick={() => {
+                          haptic("light");
+                          onViewWorkout();
+                        }}
                       >
                         View workout
                         <ChevronRight className="size-3.5" aria-hidden="true" />
@@ -898,7 +936,10 @@ export default function SessionCompleteScreen({
                 <Button
                   variant="outline"
                   className="flex-1"
-                  onClick={() => setShareOpen(true)}
+                  onClick={() => {
+                    haptic("light");
+                    setShareOpen(true);
+                  }}
                   leftIcon={<Share className="size-4" aria-hidden="true" />}
                 >
                   Share
@@ -908,7 +949,10 @@ export default function SessionCompleteScreen({
                   variant="neutral"
                   className="flex-[1.4]"
                   aria-label="Done"
-                  onClick={onClose}
+                  onClick={() => {
+                    haptic("light");
+                    onClose();
+                  }}
                 >
                   Done
                 </Button>

@@ -18,7 +18,10 @@ export default function FinishFigure({
   leadDrawing?: string;
 }) {
   return (
-    <div className="relative w-[min(88%,22rem)]" data-finish-drawing>
+    <div
+      className="relative flex h-full max-h-[22rem] max-w-[min(88%,22rem)] items-end justify-center"
+      data-finish-drawing
+    >
       <div aria-hidden="true" className="figure-floor" />
       <img
         src={src}
@@ -28,7 +31,7 @@ export default function FinishFigure({
         decoding="async"
         data-lead-drawing={leadDrawing}
         className={cn(
-          "relative h-auto max-h-[22rem] w-full object-contain",
+          "relative max-h-full max-w-full h-auto w-auto object-contain",
           className
         )}
       />
