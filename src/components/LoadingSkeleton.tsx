@@ -16,9 +16,7 @@ export function Skeleton({ className, stagger }: SkeletonProps) {
       className={cn(
         // Never wider than its box: a placeholder's width is in rem, so at
         // 2x text a `w-40` bar (320px) ran off a 320px phone's screen.
-        // Relative and clipped for the sweep, a band slid across it by
-        // `.ds-skeleton::after` (animations.css). Before `className`, so a
-        // placeholder placed absolutely keeps its place.
+        // Before `className`, so a placeholder placed absolutely keeps its place.
         "relative overflow-hidden",
         "ds-skeleton max-w-full rounded-lg bg-muted dark:bg-muted/60",
         className

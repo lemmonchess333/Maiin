@@ -274,6 +274,7 @@ export default function SessionHero({
   const moving = (className?: string) =>
     picture?.motion && (
       <HeroMotion
+        key={picture.motion.src}
         sheet={picture.motion}
         cycles={heroMotionCycles(picture.motion)}
         className={cn(picture.className, className)}

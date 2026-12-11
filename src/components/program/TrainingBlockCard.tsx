@@ -141,6 +141,13 @@ interface Props {
    * detail sheet through the two props below.
    */
   hideRunningRow?: boolean;
+  /** Suppress the inline "Start a training block" card on Train so the
+   *  entry lives calmly inside Plan options (⋯) and Your plan. Controlled
+   *  through `createOpen` / `onCreateOpenChange`. */
+  hideCreateRow?: boolean;
+  /** Controlled create sheet. Uncontrolled when omitted. */
+  createOpen?: boolean;
+  onCreateOpenChange?: (open: boolean) => void;
   /** Controlled detail sheet. Uncontrolled when omitted, which is what
    *  keeps the card usable on its own and its tests unchanged. */
   detailOpen?: boolean;
@@ -192,13 +199,18 @@ export default function TrainingBlockCard({
   onRelease,
   onKeepFocus,
   hideRunningRow = false,
+  hideCreateRow = false,
+  createOpen,
+  onCreateOpenChange,
   detailOpen,
   onDetailOpenChange,
 }: Props) {
   const liftUnit = useLiftUnit();
   const navigate = useNavigate();
   const { blocks, archiveBlock, loadReviewWorkouts } = useTrainingBlock(uid);
-  const [showCreate, setShowCreate] = useState(false);
+  const [ownCreate, setOwnCreate] = useState(false);
+  const showCreate = createOpen ?? ownCreate;
+  const setShowCreate = onCreateOpenChange ?? setOwnCreate;
   const [ownDetail, setOwnDetail] = useState(false);
   /* Controlled when the page passes both, uncontrolled otherwise —
      Program drives it from ⋯ now that the running row is gone. */
@@ -393,6 +405,7 @@ export default function TrainingBlockCard({
   return (
     <>
       {!block &&
+        !hideCreateRow &&
         !raceTaperActive &&
         hasTrained &&
         renderBlockButton({

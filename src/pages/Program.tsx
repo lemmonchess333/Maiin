@@ -37,17 +37,10 @@ import { Collapse } from "@/components/ui/Collapse";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import LiftSessionView from "@/components/program/LiftSessionView";
 import LiftSessionOverlays from "@/components/program/LiftSessionOverlays";
-// The Lift tab's ways into a workout that is not the plan's day, each
-// loaded on its own: the saved routines read their list after the page
-// has drawn anyway, and Train's own chunk has no room to spare.
-const EmptyWorkoutEntry = lazyRetry(
-  () => import("@/components/program/EmptyWorkoutEntry")
-);
-const CircuitEntry = lazyRetry(
-  () => import("@/components/program/CircuitEntry")
-);
-const SavedRoutinesSection = lazyRetry(
-  () => import("@/components/program/SavedRoutinesSection")
+// The Lift tab's secondary ways to train (empty workout, circuit, saved
+// routines), grouped in one quiet card loaded off Train's main chunk.
+const OtherTrainingWaysCard = lazyRetry(
+  () => import("@/components/program/OtherTrainingWaysCard")
 );
 import ProgrammeWeekSelector from "@/components/program/ProgrammeWeekSelector";
 import type { ProgrammeWeekSelectorCell } from "@/components/program/ProgrammeWeekSelector";
@@ -332,12 +325,11 @@ function ProgramInner() {
 
   // Exercise card state — read-only, tap opens info sheet
   const [reorderMode, setReorderMode] = useState(false);
-  /* The training block's detail sheet, driven from the page ⋯ now that
-     the running block's own row is gone — its title was the week row's
-     string and its subtitle repeated the number. The card still renders
-     "Start a training block" and "Block complete" itself; only the
-     running state moved. */
+  /* The training block's create and detail sheets, driven from the page ⋯
+     Plan options menu so neither sits as a permanent banner on Train.
+     "Block complete" still renders inline when a block finishes. */
   const [blockDetailOpen, setBlockDetailOpen] = useState(false);
+  const [blockCreateOpen, setBlockCreateOpen] = useState(false);
   // PR-2: reorderMode is meaningless outside the Lift tab — the
   // DndContext that consumes it only renders when activeTab === "lift"
   // (and only when there are exercises). Without this effect the
@@ -1229,6 +1221,9 @@ function ProgramInner() {
                   onRelease={releaseTrainingBlock}
                   onKeepFocus={keepTrainingBlockFocus}
                   hideRunningRow
+                  hideCreateRow
+                  createOpen={blockCreateOpen}
+                  onCreateOpenChange={setBlockCreateOpen}
                   detailOpen={blockDetailOpen}
                   onDetailOpenChange={setBlockDetailOpen}
                 />
@@ -1238,24 +1233,11 @@ function ProgramInner() {
         </TrackProgrammeSectionView>
       )}
 
-      {/* Saved routines (PR 4) — workouts the user copied from the
-          social feed via "Save as routine". Hides itself entirely
-          when the user has no saved entries, so users who don't use
-          the feature never see the section. Lift tab only — the
-          surfaces are workout-centric. */}
-      {/* The weekly sets-per-muscle table moved to Settings › Lift plan
-          (D-LIFT-1 lives on, in a new home). Collapsed, it said "4 muscles
-          below target" — a count of problems, not a finding, two screens
-          away from the fields that fix it. Expanded it is a plan-quality
-          readout, and the lift editor is where the days it rates are
-          edited. */}
-      {/* An empty workout (Mob1 call 1): a lift with no plan day; a
-          circuit (Circ1 (8)) beside it. */}
+      {/* Secondary ways to train (empty workout, circuit, saved routines)
+          grouped in one calm hairline card so the bottom of Train stays quiet. */}
       {activeTab === "lift" && (
         <Suspense fallback={null}>
-          <EmptyWorkoutEntry />
-          <CircuitEntry />
-          <SavedRoutinesSection />
+          <OtherTrainingWaysCard />
         </Suspense>
       )}
 
@@ -1325,11 +1307,9 @@ function ProgramInner() {
               </span>
             </button>
           )}
-          {/* Managing a RUNNING block, which no longer has a row of
-              its own on the page. Only while one is running: the
-              card still renders "Start a training block" when there
-              is none and "Block complete" when one has finished,
-              because those two say something the page does not. */}
+          {/* Training blocks live in Plan options (and Your plan) instead of
+              sitting as a permanent banner on Train; only "Block complete"
+              renders inline when a block finishes. */}
           {activeTab === "lift" && programState?.trainingBlock && (
             <button
               type="button"
@@ -1351,6 +1331,36 @@ function ProgramInner() {
               </span>
             </button>
           )}
+          {activeTab === "lift" &&
+            !programState?.trainingBlock &&
+            (programState?.workouts?.length ?? 0) > 0 &&
+            !blockOfferBlockedByRace({
+              runMode: profile?.runMode,
+              raceDistance: profile?.raceGoal?.distance,
+              raceTargetDate: profile?.raceGoal?.targetDate,
+              today: todayKey,
+            }) && (
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={() => {
+                  haptic("light");
+                  setShowOverflow(false);
+                  setBlockCreateOpen(true);
+                }}
+                className="justify-start gap-3 px-3 py-3 rounded-xl text-left font-normal hover:bg-muted"
+              >
+                <CalendarRange className="size-5 shrink-0 text-muted-foreground" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-medium text-foreground">
+                    Start a training block
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Pick what the next few weeks are for
+                  </span>
+                </span>
+              </Button>
+            )}
 
           {activeTab === "lift" &&
             !isViewingHistory &&

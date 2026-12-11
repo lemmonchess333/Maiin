@@ -450,13 +450,6 @@
      4.04:1 even on a plain card. Icons and the large PR numeral stay on
      the identity; the badge label and the "new PR" line move here. */
   --achievement-strong: 40 90% 26.5%; /* #805807 */
-  /* Skeleton shimmer sweep. Must DARKEN in light mode: `LoadingSkeleton`
-     sits on `bg-muted`, which here is hsl(240 6% 97.5%) = rgb(248,248,249),
-     and the white-alpha sweep it used to hardcode inline moved that by
-     ZERO bytes — the shimmer did not merely read faintly, it did not
-     render at all, on every light-mode loading state in the app. Black at
-     the same alpha moves it by 10, matching the 9 the dark sweep gets. */
-  --skeleton-shimmer: rgba(0, 0, 0, 0.04);
 }
 
 .dark {
@@ -541,8 +534,6 @@
      (1.60:1 over the solid fill). */
   --glass-border: rgba(255, 255, 255, 0.08);
   --surface-solid: #151519;
-  /* The direction the inline literal always assumed — correct here only. */
-  --skeleton-shimmer: rgba(255, 255, 255, 0.04);
   --nav-frost-highlight: rgba(255, 255, 255, 0.14);
   --nav-surface-opacity: 88%;
   --nav-active-foreground: hsl(var(--foreground));
