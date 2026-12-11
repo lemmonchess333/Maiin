@@ -18,8 +18,40 @@ import { EMPTY_WORKOUT_PATH } from "@/features/program/emptyWorkout";
  * The link is named by its words, the title and then the line under it,
  * as they are drawn: every word on a control is in its name (WCAG 2.5.3).
  */
-export default function EmptyWorkoutEntry() {
+export default function EmptyWorkoutEntry({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const titleId = useId();
+
+  if (embedded) {
+    return (
+      <Link
+        to={EMPTY_WORKOUT_PATH}
+        onClick={() => haptic("light")}
+        className="flex min-h-[52px] items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/40 active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+      >
+        <Plus
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-foreground">
+            Empty workout
+          </span>{" "}
+          <span className="block text-xs text-muted-foreground">
+            Add exercises as you go.
+          </span>
+        </span>
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      </Link>
+    );
+  }
+
   return (
     <section className="pt-6" aria-labelledby={titleId}>
       <Link

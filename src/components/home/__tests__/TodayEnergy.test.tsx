@@ -222,26 +222,11 @@ describe("TodayEnergy — one left/logged switch, shared with Food", function ()
     reads("protein", "80", "left");
   });
 
-  it("surfaces a Left / Logged switch in the header that flips every reading", async function () {
+  it("keeps the header quiet without a redundant Left / Logged pill", function () {
     renderAt(A_DAY);
-    const leftBtn = screen.getByRole("button", { name: "Left" });
-    const loggedBtn = screen.getByRole("button", { name: "Logged" });
-    expect(leftBtn).toHaveAttribute("aria-pressed", "true");
-    expect(leftBtn).toHaveClass(
-      "bg-segment-selected",
-      "text-segment-selected-foreground"
-    );
-    expect(loggedBtn).toHaveAttribute("aria-pressed", "false");
-
-    fireEvent.click(loggedBtn);
-    expect(await screen.findByText("kcal logged")).toBeInTheDocument();
-    expect(loggedBtn).toHaveAttribute("aria-pressed", "true");
-    expect(loggedBtn).toHaveClass(
-      "bg-segment-selected",
-      "text-segment-selected-foreground"
-    );
-    expect(leftBtn).toHaveAttribute("aria-pressed", "false");
-    reads("protein", "80", "of 160g");
+    expect(screen.queryByRole("group", { name: "Calorie view" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Left" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Logged" })).toBeNull();
   });
 });
 

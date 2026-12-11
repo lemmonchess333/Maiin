@@ -226,6 +226,8 @@ export function useHomeProgram() {
         (!current.programState &&
           current.needsMaintenance &&
           buildFailed !== uid)),
+    /** True while the stored plan needs rollover or upkeep from the engine. */
+    needsMaintenance: !!uid && !!current?.needsMaintenance,
     /** The plan's upkeep failed. While it is under way this is false, and
      *  a week it is still building reads as loading. */
     maintenanceFailed: !!uid && maintenanceFailed === uid,

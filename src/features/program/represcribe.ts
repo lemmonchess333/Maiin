@@ -55,14 +55,12 @@ import {
 } from "./roleTable";
 import { heldForInjury } from "./injurySubstitutions";
 import { lighterOnTheKit } from "./loadSteps";
-import { getRaceFloorWeeks } from "./runPlanTiming";
 import type {
   ActiveTrainingBlock,
   BlockPace,
   Experience,
   PrimaryGoal,
   ProgramExercise,
-  RaceDistance,
   WorkoutDay,
 } from "./programTypes";
 
@@ -386,25 +384,7 @@ export function represcribeSwapped(
  * and the athlete has room; that is a good moment to pick a lifting focus
  * up, not a moment to be locked out of one.
  */
-export function blockOfferBlockedByRace(input: {
-  runMode?: string;
-  raceDistance?: RaceDistance;
-  raceTargetDate?: string;
-  today: string;
-}): boolean {
-  const { runMode, raceDistance, raceTargetDate, today } = input;
-  if (runMode !== "race_prep" || !raceDistance || !raceTargetDate) return false;
-  const days = Math.round(
-    (localMidnight(raceTargetDate) - localMidnight(today)) / 86_400_000
-  );
-  if (Number.isNaN(days) || days < 0) return false; // race passed → recovery
-  return days <= getRaceFloorWeeks(raceDistance) * 7;
-}
-
-function localMidnight(date: string): number {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(y, (m ?? 1) - 1, d ?? 1).getTime();
-}
+export { blockOfferBlockedByRace } from "./blockOfferGate";
 
 /**
  * Whether the block's pace should put the SHORT session in front.

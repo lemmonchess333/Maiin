@@ -16,7 +16,6 @@ import MacroColumn, {
   MacroColumnPlaceholder,
   type MacroColumnKey,
 } from "@/components/food/MacroColumn";
-import { cn } from "@/lib/utils";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
@@ -130,53 +129,7 @@ export default function TodayEnergy({
       })}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-bold text-foreground">Food</h2>
-          {/* Its place is kept while the day's meals are read, unseen and
-              out of reach: drawn only once they landed, it could wrap the
-              heading's row at large text and move the card under it. */}
-          {!hideUnknownTotals && (
-            <div
-              role="group"
-              aria-label="Calorie view"
-              aria-hidden={caloriesPending || undefined}
-              inert={caloriesPending}
-              className={cn(
-                "inline-flex items-center rounded-full bg-muted p-0.5 chip-edge dark:border-transparent",
-                caloriesPending && "invisible"
-              )}
-            >
-              {(
-                [
-                  { id: "left", label: "Left" },
-                  { id: "eaten", label: "Logged" },
-                ] as const
-              ).map((opt) => {
-                const active = mode === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      if (mode !== opt.id) {
-                        haptic("light");
-                        setCalorieRingMode(opt.id);
-                      }
-                    }}
-                    className={
-                      active
-                        ? "relative min-h-[28px] rounded-full bg-segment-selected px-3 py-1 text-caption font-semibold text-segment-selected-foreground shadow-sm before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        : "relative min-h-[28px] rounded-full px-3 py-1 text-caption font-medium text-muted-foreground before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    }
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <h2 className="text-base font-bold text-foreground">Food</h2>
         {/* The one way into the food log: nutrition-tinted, a full 44px
             target. The orange is the -strong step, not the identity: the
             identity is a fill colour and reads 2.77:1 as text here. */}

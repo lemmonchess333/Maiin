@@ -214,6 +214,7 @@ export default function Home() {
   const {
     programState,
     loading: programLoading,
+    needsMaintenance: programNeedsMaintenance,
     maintenanceFailed: programMaintenanceFailed,
     overrideRunDay,
     markManualComplete,
@@ -1081,19 +1082,26 @@ export default function Home() {
   }, [welcomeCard.visible, firstWeekState, user?.uid, profile]);
 
   const homeVisitSettled = firstWeekCountsLoaded;
-  // A race plan's week being built is loading, not an error: the engine
-  // builds it as Home opens. Only a build that failed says so.
+  // A race plan's week being built or a stored week rolling over / reconciling
+  // is loading, not an error: holding the hero placeholder prevents an outdated
+  // lift animation (e.g. yesterday's row) from flashing before today's lands.
   const raceWeekBuilding = racePlanNeedsBuild && !programMaintenanceFailed;
+  const maintenanceReconciling =
+    Boolean(programNeedsMaintenance) && !programMaintenanceFailed;
   const trainingUnavailable =
     !programLoading &&
     (!programState ||
       (firstWeekLifts && !workoutsLoading && workoutsFailed) ||
       (racePlanNeedsBuild && programMaintenanceFailed));
-  /* The hero waits for what decides it: the programme, a race plan's
-     week being built, and the workouts (a new account's first-workout
-     offer must not flash before the real count). */
+  /* The hero waits for what decides it: the programme, pending programme
+     maintenance/rollover, a race plan's week being built, and the workouts
+     (a new account's first-workout offer must not flash before the real
+     count). */
   const heroPlaceholder =
-    programLoading || raceWeekBuilding || (firstWeekLifts && workoutsLoading);
+    programLoading ||
+    maintenanceReconciling ||
+    raceWeekBuilding ||
+    (firstWeekLifts && workoutsLoading);
   const showWeekStrip =
     !programLoading &&
     (!firstWeekLifts || (!workoutsLoading && !workoutsFailed)) &&
