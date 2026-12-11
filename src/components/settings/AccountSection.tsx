@@ -7,7 +7,6 @@ import { SettingsGroup, SettingsRow } from "./SettingsList";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import { deleteAccount } from "@/lib/accountDeletionClient";
-import { discardDeletedAccountPushState } from "@/lib/pushNotifications";
 import { purgeFoodPhotos } from "@/lib/foodPhotoStore";
 import {
   reauthWithPassword,
@@ -203,7 +202,9 @@ function AccountSectionContent({
     setPending(false);
     setFinishing(true);
     const cleanup = await Promise.allSettled([
-      discardDeletedAccountPushState(user.uid),
+      import("@/lib/pushNotifications").then((m) =>
+        m.discardDeletedAccountPushState(user.uid)
+      ),
       purgeFoodPhotos(user.uid),
       Promise.resolve().then(() => {
         removeKeysForUid(user.uid);
@@ -384,7 +385,9 @@ function AccountSectionContent({
     // The request is durably accepted and cannot be undone. Clear this
     // phone's private photos even if it closes before cloud cleanup finishes.
     void Promise.allSettled([
-      discardDeletedAccountPushState(user.uid),
+      import("@/lib/pushNotifications").then((m) =>
+        m.discardDeletedAccountPushState(user.uid)
+      ),
       purgeFoodPhotos(user.uid),
     ]).then((results) => {
       if (

@@ -246,7 +246,7 @@ function SegmentedControl<T extends string | number>({
               ? /* The track is the group's own backdrop, inset 4px top
                    and bottom of the 44pt row: 36pt, 12pt corners, so
                    the 10pt pill 2px inside it is concentric. */
-                "relative isolate gap-0.5 px-0.5 before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-[12px] before:bg-muted before:content-['']"
+                "relative isolate gap-0.5 px-0.5 before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-xl before:bg-muted before:content-['']"
               : cn(
                   "relative isolate gap-1 p-1 rounded-xl bg-muted",
                   layout === "fill-wrap" && "flex-wrap"

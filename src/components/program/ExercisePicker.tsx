@@ -436,14 +436,12 @@ export default function ExercisePicker({
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 pt-3 pb-2 safe-area-pt">
-              <button
-                type="button"
-                onClick={handleClose}
+              <IconButton
+                variant="secondary"
                 aria-label="Close exercise picker"
-                className="size-11 flex items-center justify-center rounded-full bg-muted active:scale-[0.95] motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <X className="size-5 text-muted-foreground" />
-              </button>
+                icon={<X className="size-5" />}
+                onClick={handleClose}
+              />
               <p className="text-body font-semibold text-foreground">
                 {headerTitle}
               </p>
