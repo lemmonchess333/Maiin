@@ -2066,6 +2066,7 @@ export default function Food() {
       // (composition preserved); plain chips keep the single synthetic
       // item. Pure helper so the 1/2/3+-item shapes are unit-tested.
       const undo = await saveQuickMeal(uid, meal, selectedDate, slot);
+      haptic("success");
       let undoing = false;
       toast.success(
         navigator.onLine

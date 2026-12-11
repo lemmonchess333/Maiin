@@ -2,9 +2,12 @@ import { useMemo, useState } from "react";
 import { formatLoad, liftUnitLabel } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import EmptyState from "@/components/ui/EmptyState";
 import { Link } from "react-router-dom";
-import { Trophy, ChevronRight, Search } from "lucide-react";
+import { Trophy, ChevronRight, Search, X } from "lucide-react";
+import { haptic } from "@/lib/haptic";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { findCatalogueExercise } from "@/lib/exercises";
@@ -286,8 +289,20 @@ function LiftPRList({
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Filter lifting bests"
               placeholder="Search exercises"
-              className="ds-input pl-9 text-sm"
+              className={cn("ds-input pl-9 text-sm", query && "pr-11")}
             />
+            {query && (
+              <IconButton
+                variant="ghost"
+                aria-label="Clear search"
+                icon={<X className="size-4" />}
+                onClick={() => {
+                  haptic("select");
+                  setQuery("");
+                }}
+                className="absolute right-0 top-1/2 -translate-y-1/2"
+              />
+            )}
           </div>
           {availableBuckets.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
@@ -302,10 +317,14 @@ function LiftPRList({
                     aria-pressed={selected}
                     className={cn(
                       "min-h-11 px-3 text-xs",
+                      !selected && SECONDARY_ON_CARD_EDGE,
                       selected &&
                         "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90 border-transparent"
                     )}
-                    onClick={() => setBucket(option)}
+                    onClick={() => {
+                      haptic("select");
+                      setBucket(option);
+                    }}
                   >
                     {option}
                   </Button>
@@ -327,7 +346,10 @@ function LiftPRList({
               type="button"
               variant="ghost"
               fullWidth
-              onClick={() => setExpanded(true)}
+              onClick={() => {
+                haptic("select");
+                setExpanded(true);
+              }}
               className="rounded-none border-t border-border/40 text-xs font-medium text-foreground"
             >
               Show all ({filtered.length})
@@ -340,7 +362,10 @@ function LiftPRList({
                 type="button"
                 variant="ghost"
                 fullWidth
-                onClick={() => setExpanded(false)}
+                onClick={() => {
+                  haptic("select");
+                  setExpanded(false);
+                }}
                 className="rounded-none border-t border-border/40 text-xs font-medium text-muted-foreground"
               >
                 Show fewer
@@ -348,8 +373,20 @@ function LiftPRList({
             )}
         </>
       ) : isFiltered ? (
-        <div className="px-4 py-6 text-center">
+        <div className="px-4 py-6 text-center space-y-2">
           <p className="text-xs text-muted-foreground">No matching exercises</p>
+          <Button
+            type="button"
+            variant="secondary"
+            className={SECONDARY_ON_CARD_EDGE}
+            onClick={() => {
+              haptic("select");
+              setQuery("");
+              setBucket("All");
+            }}
+          >
+            Clear filters
+          </Button>
         </div>
       ) : emptyText ? (
         <div className="px-4 py-6 text-center">

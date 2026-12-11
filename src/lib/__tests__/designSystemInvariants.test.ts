@@ -424,7 +424,8 @@ describe("DS ratchets — surface-level drift", () => {
   // controls onto primitives / cleaned up workout dock markup.
   // 281 → 273: migrated ExercisePicker close, Program header Done/overflow,
   // ProgrammeRunSection dismiss X (×3) and Edit run plan onto Button/IconButton.
-  const RAW_BUTTON_BASELINE = 273;
+  // 273 → 272: migrated PerformanceSection info trigger onto IconButton.
+  const RAW_BUTTON_BASELINE = 272;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length
@@ -834,6 +835,25 @@ describe("DS ratchets — surface-level drift", () => {
       return n;
     });
     expectRatchet("shadow-card trap", total, SHADOW_TRAP_BASELINE, byFile);
+  });
+
+  // `ring-ring` is undefined in Tropos's theme tokens — paired with
+  // `focus-visible:outline-none`, it silently removes keyboard focus
+  // indicators. Use `ring-primary` instead.
+  const UNDEFINED_RING_BASELINE = 0;
+  it("the undefined ring-ring class does not appear (use ring-primary)", () => {
+    const { total, byFile } = scan((src) => {
+      let n = 0;
+      for (const chunk of classNameChunks(src))
+        n += (chunk.match(/\bring-ring\b/g) ?? []).length;
+      return n;
+    });
+    expectRatchet(
+      "undefined ring-ring",
+      total,
+      UNDEFINED_RING_BASELINE,
+      byFile
+    );
   });
 
   /* Capitals with letter-spacing have no place in the app (DESIGN_GUIDE

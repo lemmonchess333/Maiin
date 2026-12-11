@@ -546,7 +546,7 @@ function ProfileContent({
                         type="button"
                         {...menuItemProps}
                         onClick={chooseFromMenu(() => setShowReport(true))}
-                        className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
+                        className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
                       >
                         <Flag className="size-4" />
                         Report user
@@ -558,7 +558,7 @@ function ProfileContent({
                           onClick={chooseFromMenu(() =>
                             setShowBlockConfirm(true)
                           )}
-                          className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none transition-colors"
+                          className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
                         >
                           <Ban className="size-4" />
                           Block user
@@ -714,10 +714,11 @@ function ProfileContent({
                           key={cell.dateKey}
                           className={cn(
                             "block h-2 rounded-[2.5px]",
-                            cell.inFuture && "opacity-25 bg-muted",
+                            cell.inFuture &&
+                              "opacity-25 bg-muted-foreground/15 dark:bg-muted",
                             !cell.inFuture &&
                               cell.kind === "none" &&
-                              "bg-muted",
+                              "bg-muted-foreground/15 dark:bg-muted",
                             cell.kind === "lift" && "bg-lifting",
                             cell.kind === "run" && "bg-running"
                           )}

@@ -65,19 +65,27 @@ export default function RecapStory({
   );
 
   useEffect(() => {
-    if (slides.length <= 1) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        haptic("light");
+        onClose();
+        return;
+      }
+      if (slides.length <= 1) return;
       if (e.key === "ArrowRight") {
         e.preventDefault();
+        haptic("select");
         goTo(index + 1);
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
+        haptic("select");
         goTo(index - 1);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goTo, index, slides.length]);
+  }, [goTo, index, onClose, slides.length]);
 
   return (
     <div
@@ -151,8 +159,10 @@ export default function RecapStory({
           const el = event.currentTarget;
           if (el.clientWidth > 0) {
             const nextIndex = Math.round(el.scrollLeft / el.clientWidth);
-            setIndex(nextIndex);
-            onSlideChange?.(nextIndex);
+            if (nextIndex !== index) {
+              setIndex(nextIndex);
+              onSlideChange?.(nextIndex);
+            }
           }
         }}
         className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain motion-safe:scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -166,7 +176,10 @@ export default function RecapStory({
             className="flex w-full shrink-0 snap-start snap-always flex-col overflow-y-auto px-4 pb-5 pt-3"
           >
             <div className="mx-auto flex w-full max-w-lg flex-1 flex-col">
-              {slide.render(() => goTo(i + 1))}
+              {slide.render(() => {
+                haptic("select");
+                goTo(i + 1);
+              })}
             </div>
           </section>
         ))}

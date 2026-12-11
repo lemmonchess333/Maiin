@@ -622,7 +622,7 @@ export default function Space() {
           icon={Users}
           headline="Space not found"
           sub="This space may have been merged or renamed."
-          action={{ label: "Back to Community", href: "/social?tab=crews" }}
+          action={{ label: "Back to Together", href: "/social?tab=together" }}
         />
       </div>
     );

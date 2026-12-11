@@ -185,7 +185,7 @@ export default function MyFoodsSheet({
             No saved foods match &ldquo;{filter.trim()}&rdquo;.
           </p>
         ) : (
-          <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+          <div className="@container rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
             {visible.map((food) => {
               const subtitle = food.recipe
                 ? `Recipe · ${formatRecipeSummary(food.recipe)}`
@@ -193,36 +193,42 @@ export default function MyFoodsSheet({
               return (
                 <div
                   key={food.id}
-                  className="flex items-center justify-between gap-2 px-3 py-3"
+                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-3"
                 >
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className="text-sm font-medium text-foreground truncate">
+                  <div className="min-w-[10rem] flex-1 space-y-1">
+                    <p className="text-sm font-medium text-foreground break-words">
                       {food.name}
                     </p>
-                    <p className="text-xs text-muted-foreground truncate">
+                    <p className="text-xs text-muted-foreground break-words">
                       {subtitle}
                     </p>
-                    <p className="text-xs text-muted-foreground font-mono tabular-nums truncate">
+                    <p className="text-xs text-muted-foreground font-mono tabular-nums break-words">
                       {formatCalories(food.calories)} {CALORIE_UNIT} · P{" "}
                       {formatMacro(food.protein)}g · C {formatMacro(food.carbs)}
                       g · F {formatMacro(food.fat)}g
                     </p>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex items-center gap-1 shrink-0 @max-[21rem]:w-full @max-[21rem]:justify-end">
                     <IconButton
                       aria-label={`Edit ${food.name}`}
                       disabled={loggingId !== null}
-                      onClick={() => onEdit(food)}
+                      onClick={() => {
+                        haptic("select");
+                        onEdit(food);
+                      }}
                       icon={<Pencil className="size-4" />}
                     />
                     <IconButton
                       aria-label={`Change portion for ${food.name}`}
                       disabled={loggingId !== null}
-                      onClick={() => onChoosePortion(food)}
+                      onClick={() => {
+                        haptic("select");
+                        onChoosePortion(food);
+                      }}
                       icon={<SlidersHorizontal className="size-4" />}
                     />
                     <Button
-                      variant="nutrition"
+                      variant="nutrition-tinted"
                       size="md"
                       aria-label={`Log ${food.name}`}
                       disabled={loggingId !== null}
