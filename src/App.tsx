@@ -546,6 +546,18 @@ function AppRoutes() {
               </MotionRoot>
             }
           />
+          {DesignSystemLab && (
+            <Route
+              path="/dev/ui"
+              element={
+                <MotionRoot>
+                  <RouteErrorBoundary>
+                    <DesignSystemLab />
+                  </RouteErrorBoundary>
+                </MotionRoot>
+              }
+            />
+          )}
           <Route path="*" element={<Login />} />
         </Routes>
       </Suspense>

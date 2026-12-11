@@ -193,7 +193,7 @@ function FoodComposerCard({
               included, is the full height of the row. It is one row at
               every width: the pencil and the camera are 92px between
               them, which leaves the text 196px on a 320px phone. */}
-          <div className="relative flex min-w-0 items-stretch">
+          <div className="relative flex min-w-0 items-stretch rounded-xl has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary">
             <div
               aria-hidden="true"
               data-field-box=""
@@ -256,7 +256,9 @@ function FoodComposerCard({
                 onParse();
               }}
               placeholder={
-                voiceListening ? "Listening… say what you ate" : placeholderPrompt
+                voiceListening
+                  ? "Listening… say what you ate"
+                  : placeholderPrompt
               }
               aria-label="What did you eat"
               rows={1}
@@ -285,7 +287,8 @@ function FoodComposerCard({
                 showSendButton ? "pr-11" : "pr-1"
               )}
               /* The global rule for a plain text box draws a focus ring
-                 on it; this one's is the layer's. */
+                 on it; this one's focus ring is painted on the outer
+                 multi-control wrapper via `has-[textarea:focus-visible]`. */
               style={{ outline: "none", boxShadow: "none" }}
             />
             {/* Send is there only while there is text to send. It sits
@@ -295,7 +298,9 @@ function FoodComposerCard({
               <div
                 className={cn(
                   "absolute top-1/2 z-[2] flex -translate-y-1/2 items-center",
-                  showVoiceButton ? "right-[98px]" : "right-[54px]"
+                  showVoiceButton && (!typing || voiceListening)
+                    ? "right-[98px]"
+                    : "right-[54px]"
                 )}
               >
                 <button
@@ -315,9 +320,10 @@ function FoodComposerCard({
                 </button>
               </div>
             )}
-            {/* Voice dictation stays available whenever SpeechRecognition is
-                supported so users can dictate fresh meals or append to typed text. */}
-            {showVoiceButton && voice && (
+            {/* Voice dictation stays available at rest and while actively
+                listening; tucked away while manually typing so narrow
+                320px phones keep comfortable input width. */}
+            {showVoiceButton && voice && (!typing || voiceListening) && (
               <IconButton
                 variant="ghost"
                 aria-label={
@@ -370,7 +376,6 @@ function FoodComposerCard({
               aria-label="Scan a meal"
               icon={<Camera className="size-[24px]" />}
               onClick={(e) => {
-                haptic();
                 scanOverrides.onClick(e.currentTarget.getBoundingClientRect());
               }}
               className="relative z-[1] size-[48px] shrink-0 self-center text-nutrition-strong hover:bg-transparent"

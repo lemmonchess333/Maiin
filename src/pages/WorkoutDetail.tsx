@@ -225,7 +225,7 @@ function ExerciseRecord({
           wherever else it is listed. */}
       <Link
         to={`/history/exercise/${encodeURIComponent(exercise.exerciseName)}`}
-        className="flex items-center gap-3 p-3 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex items-center gap-3 p-3 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       >
         <ExerciseThumb
           exerciseId={exercise.exerciseId}

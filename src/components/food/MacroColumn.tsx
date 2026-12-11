@@ -37,11 +37,11 @@ interface MacroColumnProps {
   target: number;
   /** The macro's name, as said: "Protein". */
   label: string;
-  /** The macro's colour, for its bar. The icon is the secondary grey:
-   *  the name beside it already says which macro it is, so the colour
-   *  goes where it carries meaning, the bar that matches the meal bars
-   *  and Progress's donut (owner, 28 November 2026). */
+  /** The macro's colour, for its bar (and icon fallback). */
   color: string;
+  /** Optional AA-contrast colour override for the macro glyph icon (e.g.
+   *  `useMacroPalette().text.*` so yellow Carbs icons clear 3:1+ on light cards). */
+  iconColor?: string;
   /** Display mode — "left" shows remaining, "eaten" shows what's logged */
   mode: CalorieRingMode;
   /** Forward-compat tap hook (no-op for phase 1) */
@@ -161,6 +161,7 @@ export default function MacroColumn({
   target,
   label,
   color,
+  iconColor,
   mode,
   onTap = () => {},
   numberDurationSec = 0.6,
@@ -347,7 +348,7 @@ export default function MacroColumn({
     >
       <Icon
         className={cn("relative", iconClass(size))}
-        style={{ color }}
+        style={{ color: iconColor ?? color }}
         strokeWidth={2}
         aria-hidden="true"
       />
