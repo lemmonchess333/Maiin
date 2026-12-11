@@ -24,14 +24,14 @@ struct WatchRunView: View {
                         stepView(step)
                     }
                     HStack(alignment: .firstTextBaseline) {
-                        metric("TIME", value: duration(model.elapsedSeconds))
+                        metric("Time", value: duration(model.elapsedSeconds))
                         Spacer()
-                        metric("DISTANCE", value: model.distanceText)
+                        metric("Distance", value: model.distanceText)
                     }
                     HStack(alignment: .firstTextBaseline) {
-                        metric("PACE", value: model.paceText)
+                        metric("Pace", value: model.paceText)
                         Spacer()
-                        metric("HEART", value: heartRate(at: timeline.date))
+                        metric("Heart", value: heartRate(at: timeline.date))
                     }
                     if !model.message.isEmpty {
                         Text(model.message).font(.footnote).foregroundStyle(.secondary)
@@ -89,7 +89,7 @@ struct WatchRunView: View {
                 }
                 if let left = remaining(step) {
                     Text(left)
-                        .font(.system(.title2, design: .rounded).weight(.semibold))
+                        .font(.system(.title2).weight(.bold))
                         .monospacedDigit()
                 }
                 if let progress = step.progress {
@@ -139,7 +139,7 @@ struct WatchRunView: View {
     private func metric(_ title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption2).foregroundStyle(.secondary)
-            Text(value).font(.system(.title3, design: .rounded)).monospacedDigit()
+            Text(value).font(.system(.title3).weight(.bold)).monospacedDigit()
         }
     }
 

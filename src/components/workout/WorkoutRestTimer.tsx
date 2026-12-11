@@ -53,6 +53,7 @@ export default function WorkoutRestTimer({
   exerciseName,
   next,
   onStop,
+  onTargetChange,
   onAnnounce,
 }: {
   startedAt: number;
@@ -61,20 +62,27 @@ export default function WorkoutRestTimer({
   /** The set the rest leads to, named under the countdown. */
   next?: RestNextSet;
   onStop: () => void;
+  onTargetChange?: (nextTarget: number) => void;
   onAnnounce?: (words: string) => void;
 }) {
   const seconds = useElapsedSeconds(startedAt);
   const [target, setTarget] = useState(initialTarget);
+  const [syncedInitialTarget, setSyncedInitialTarget] = useState(initialTarget);
+  if (initialTarget !== syncedInitialTarget) {
+    setSyncedInitialTarget(initialTarget);
+    setTarget(initialTarget);
+  }
   const chimeFired = useRef(false);
   const lastCountdownSec = useRef<number | null>(null);
+  const initialTargetForAnnounce = useRef(initialTarget);
 
   const announce = useEffectEvent((words: string) => onAnnounce?.(words));
   useEffect(() => {
     announce(
-      `Rest, ${formatClock(initialTarget - elapsedSecondsSince(startedAt))}`
+      `Rest, ${formatClock(initialTargetForAnnounce.current - elapsedSecondsSince(startedAt))}`
     );
     return () => announce("");
-  }, [initialTarget, startedAt]);
+  }, [startedAt]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -110,6 +118,12 @@ export default function WorkoutRestTimer({
 
   useEffect(() => {
     const remaining = target - seconds;
+    if (remaining > 0 && chimeFired.current) {
+      chimeFired.current = false;
+    }
+    if (remaining > 3) {
+      lastCountdownSec.current = null;
+    }
     if (
       remaining >= 1 &&
       remaining <= 3 &&
@@ -135,6 +149,7 @@ export default function WorkoutRestTimer({
     const nextTarget = Math.max(elapsed, target + extra);
     if (nextTarget - elapsed > 3) lastCountdownSec.current = null;
     setTarget(nextTarget);
+    onTargetChange?.(nextTarget);
   };
   return (
     <RestRing

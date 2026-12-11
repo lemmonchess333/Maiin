@@ -14,6 +14,10 @@ final class WatchRunPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "clearSession", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getPendingCommands", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getPendingHeartRates", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "publishLiftSnapshot", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "acknowledgeLiftCommand", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearLiftSession", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getPendingLiftCommands", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "isWorkoutWriteAvailable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "getWorkoutWriteAuthorization", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "requestWorkoutWritePermission", returnType: CAPPluginReturnPromise),
@@ -34,7 +38,7 @@ final class WatchRunPlugin: CAPPlugin, CAPBridgedPlugin {
             self?.notifyListeners(
                 event,
                 data: payload,
-                retainUntilConsumed: event == "watchCommand"
+                retainUntilConsumed: event == "watchCommand" || event == "watchLiftCommand"
             )
         }
     }
@@ -195,6 +199,91 @@ final class WatchRunPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func getPendingHeartRates(_ call: CAPPluginCall) {
         call.resolve(["samples": coordinator.pendingHeartRates()])
+    }
+
+    @objc func publishLiftSnapshot(_ call: CAPPluginCall) {
+        guard let sessionId = call.getString("sessionId"), !sessionId.isEmpty, sessionId.count <= 128,
+              let revision = call.getInt("revision"), revision >= 0,
+              let workoutName = call.getString("workoutName"), !workoutName.isEmpty, workoutName.count <= 64,
+              let exerciseIndex = call.getInt("exerciseIndex"), (0...200).contains(exerciseIndex),
+              let exerciseName = call.getString("exerciseName"), exerciseName.count <= 64,
+              let setIndex = call.getInt("setIndex"), (0...200).contains(setIndex),
+              let setNumber = call.getInt("setNumber"), (1...200).contains(setNumber),
+              let totalSets = call.getInt("totalSets"), (1...200).contains(totalSets),
+              let weightDisplay = call.getDouble("weightDisplay"), weightDisplay.isFinite,
+              (0...1500).contains(weightDisplay),
+              let weightUnit = call.getString("weightUnit"), ["kg", "lb"].contains(weightUnit),
+              let weightStep = call.getDouble("weightStep"), weightStep.isFinite,
+              (0.25...50).contains(weightStep),
+              let reps = call.getInt("reps"), (0...999).contains(reps),
+              let recordedAtMs = call.getDouble("recordedAtMs"), recordedAtMs.isFinite,
+              recordedAtMs > 0, recordedAtMs < 8.64e15 else {
+            call.reject("Invalid lift snapshot")
+            return
+        }
+        let setsDone = max(0, min(1000, call.getInt("setsDone") ?? 0))
+        var snapshot: [String: Any] = [
+            "sessionId": sessionId,
+            "revision": revision,
+            "workoutName": workoutName,
+            "exerciseIndex": exerciseIndex,
+            "exerciseName": exerciseName,
+            "setIndex": setIndex,
+            "setNumber": setNumber,
+            "totalSets": totalSets,
+            "weightDisplay": weightDisplay,
+            "weightUnit": weightUnit,
+            "weightStep": weightStep,
+            "reps": reps,
+            "isBodyweight": call.getBool("isBodyweight") ?? false,
+            "isTimed": call.getBool("isTimed") ?? false,
+            "allDone": call.getBool("allDone") ?? false,
+            "setsDone": setsDone,
+            "recordedAtMs": recordedAtMs
+        ]
+        if let restEndsAtMs = call.getDouble("restEndsAtMs"),
+           restEndsAtMs.isFinite, restEndsAtMs > 0, restEndsAtMs < 8.64e15 {
+            snapshot["restEndsAtMs"] = restEndsAtMs
+        }
+        guard coordinator.publishLift(snapshot) else {
+            call.reject("Watch lift snapshot was not accepted")
+            return
+        }
+        call.resolve()
+    }
+
+    @objc func acknowledgeLiftCommand(_ call: CAPPluginCall) {
+        guard let sessionId = call.getString("sessionId"), !sessionId.isEmpty,
+              let commandId = call.getString("commandId"), !commandId.isEmpty,
+              let revision = call.getInt("revision"), revision >= 0,
+              let accepted = call.getBool("accepted") else {
+            call.reject("Invalid Watch lift command acknowledgment")
+            return
+        }
+        var acknowledgment: [String: Any] = [
+            "sessionId": sessionId,
+            "commandId": commandId,
+            "revision": revision,
+            "accepted": accepted
+        ]
+        if let reason = call.getString("reason") { acknowledgment["reason"] = reason }
+        guard coordinator.acknowledgeLift(acknowledgment) else {
+            call.reject("Lift command is no longer pending")
+            return
+        }
+        call.resolve()
+    }
+
+    @objc func clearLiftSession(_ call: CAPPluginCall) {
+        guard coordinator.clearLift(call.getString("sessionId")) else {
+            call.reject("Unable to clear Watch lift session")
+            return
+        }
+        call.resolve(coordinator.status())
+    }
+
+    @objc func getPendingLiftCommands(_ call: CAPPluginCall) {
+        call.resolve(["commands": coordinator.pendingLiftCommands()])
     }
 
     @objc func isWorkoutWriteAvailable(_ call: CAPPluginCall) {
