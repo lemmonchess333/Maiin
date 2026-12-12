@@ -163,7 +163,9 @@ export default function HealthSection({
               ? "Connection lost"
               : watch.activeSessionId
                 ? "Active run"
-                : "Ready";
+                : watch.activeLiftSessionId
+                  ? "Active workout"
+                  : "Ready";
   const showPendingExports = isNativePlatform() && pendingExports > 0;
 
   const handleWatchToggle = async () => {
@@ -223,7 +225,7 @@ export default function HealthSection({
           return;
         }
         if (!(await setWatchRunEnabled(false))) {
-          toast.error("Couldn’t turn off Watch runs. Try again.");
+          toast.error("Couldn’t turn off Apple Watch. Try again.");
           return;
         }
         trackSettingsEvent("settings_toggle_changed", {
@@ -232,7 +234,7 @@ export default function HealthSection({
         });
         if (!(await update("useWatchForRuns", false))) {
           toast.error(
-            "Watch runs are off here, but the setting could not sync."
+            "Apple Watch is off here, but the setting could not sync."
           );
         }
       }
@@ -306,7 +308,7 @@ export default function HealthSection({
       title="Apple Health"
       subtitle={
         CONNECTED_TRAINING_RELEASED
-          ? "Steps, Watch runs, workout export"
+          ? "Steps, Apple Watch, workout export"
           : "Steps for your activity level"
       }
     >
@@ -379,14 +381,14 @@ export default function HealthSection({
 
       {CONNECTED_TRAINING_RELEASED && (
         <div className="space-y-3">
-          <SectionHeading size="compact">Apple Watch runs</SectionHeading>
+          <SectionHeading size="compact">Apple Watch</SectionHeading>
           <div className={ROW}>
             <div className={LABEL}>
-              <p className="text-sm text-foreground">Use Watch for runs</p>
+              <p className="text-sm text-foreground">Use Apple Watch</p>
               <p className="text-xs text-muted-foreground">
-                The iPhone records your run. The Watch shows pace, distance,
-                heart rate and a session’s steps, and can control a connected
-                run.
+                The iPhone owns your session. During runs the Watch shows pace,
+                distance, heart rate and steps; during workouts it logs sets and
+                times rest.
               </p>
               <p className="text-xs font-medium text-foreground mt-1">
                 {watchStatusText}
@@ -395,7 +397,7 @@ export default function HealthSection({
             <Toggle
               className="ml-auto"
               checked={watchEnabled}
-              label="Use Watch for runs"
+              label="Use Apple Watch"
               disabled={
                 loading ||
                 failed ||
@@ -410,8 +412,8 @@ export default function HealthSection({
           {watch && !watch.available && (
             <p className="text-xs text-muted-foreground px-1">
               {isNativePlatform()
-                ? "Apple Watch runs need a supported Tropos iPhone app and a paired Watch."
-                : "Apple Watch runs are available in the Tropos iPhone app."}
+                ? "Apple Watch companion needs a supported Tropos iPhone app and a paired Watch."
+                : "Apple Watch companion is available in the Tropos iPhone app."}
             </p>
           )}
           {watch?.available && !watch.paired && (

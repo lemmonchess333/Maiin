@@ -202,6 +202,10 @@ export default function TrialOffer() {
               </ul>
             </div>
           </div>
+          <p className="text-xs text-muted-foreground leading-snug">
+            As you train, Pro also unlocks an adaptive calorie target, adaptive
+            running paces, Apple Health readiness, and full history.
+          </p>
           <p className="text-xs text-muted-foreground">{FREE_KEEPS}</p>
         </section>
 
@@ -258,6 +262,16 @@ export default function TrialOffer() {
       <footer className="shrink-0 border-t border-border pt-4 space-y-2">
         {canBuy && (
           <>
+            {withTrial && (
+              <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
+                <Check
+                  className="size-4 text-success-strong"
+                  strokeWidth={3}
+                  aria-hidden="true"
+                />
+                No payment due today
+              </p>
+            )}
             <Button
               variant="neutral"
               size="lg"

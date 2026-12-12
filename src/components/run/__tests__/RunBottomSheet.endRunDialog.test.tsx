@@ -67,10 +67,43 @@ describe("RunBottomSheet — the End-run dialog's buttons", () => {
   it("gives End run the run's own fill and keeps red for Discard", () => {
     const dialog = openEndRunDialog("km");
     const end = within(dialog).getByRole("button", { name: "End run" });
-    expect(end.getAttribute("style")).toContain("--running-fill");
-    expect(end.getAttribute("style")).not.toContain("--destructive");
+    expect(end).toHaveClass("bg-running-fill");
+    expect(end).not.toHaveClass("bg-destructive");
+    expect(end).toHaveClass("focus-visible:ring-2");
     expect(
       within(dialog).getByRole("button", { name: "Discard run" })
     ).toHaveStyle({ color: HUD_DESTRUCTIVE });
+  });
+
+  it("renders readable, focusable Button actions on a sub-threshold run", () => {
+    h.unit = "km";
+    render(
+      <RunBottomSheet
+        elapsed={15}
+        distance={20}
+        points={[]}
+        formatTime={(s: number) => `0:${String(s).padStart(2, "0")}`}
+        onPause={vi.fn()}
+        onLock={vi.fn()}
+        isPaused
+        onResume={vi.fn()}
+        onStop={vi.fn()}
+        onDiscard={vi.fn()}
+        isInvalid
+        weightKg={72}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Hold to stop run" }));
+    const dialog = screen.getByRole("alertdialog", { name: "End run?" });
+    const discard = within(dialog).getByRole("button", { name: "Discard run" });
+    const keepGoing = within(dialog).getByRole("button", {
+      name: "Keep going",
+    });
+    const review = within(dialog).getByRole("button", {
+      name: "Review anyway",
+    });
+    expect(discard).toHaveClass("bg-destructive", "focus-visible:ring-2");
+    expect(keepGoing).toHaveClass("text-white/85", "focus-visible:ring-2");
+    expect(review).toHaveClass("text-white/75", "focus-visible:ring-2");
   });
 });

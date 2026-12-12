@@ -79,7 +79,7 @@ import { formatDayMonthYear, formatClock } from "@/utils/formatters";
    with 44px minimum touch height and dark-mode chip-edge. */
 function presetChipClass(selected: boolean): string {
   return cn(
-    "min-h-11 px-2.5 rounded-xl text-xs border text-center transition active:scale-[0.97] chip-edge",
+    "min-h-11 px-2.5 rounded-xl text-xs border text-center transition active:scale-[0.97] chip-edge focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
     selected
       ? "bg-segment-selected font-semibold text-foreground border-transparent"
       : "bg-muted font-medium text-muted-foreground border-border/50 dark:border-transparent"
@@ -391,14 +391,14 @@ export default function RunSetupModal({
           scrolled ? "border-border/50 bg-background/95" : "border-transparent"
         )}
       >
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          leftIcon={<ArrowLeft className="size-4" />}
           onClick={onCancel}
-          className="inline-flex items-center gap-1.5 min-h-[44px] pr-3 -my-1.5 text-sm text-muted-foreground active:scale-[0.97] transition-transform"
+          className="-ml-3 -my-1.5 font-normal text-muted-foreground hover:text-foreground"
         >
-          <ArrowLeft className="size-4" />
           Back
-        </button>
+        </Button>
       </header>
       <div
         onScroll={(e) => {
@@ -442,7 +442,7 @@ export default function RunSetupModal({
             <button
               type="button"
               onClick={() => setShowChooser(true)}
-              className="w-full p-4 rounded-2xl bg-card border border-border flex items-center gap-3 active:scale-[0.98] transition-transform text-left surface-flat dark:border-transparent"
+              className="w-full p-4 rounded-2xl bg-card border border-border flex items-center gap-3 active:scale-[0.98] transition-transform text-left surface-flat dark:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label={`Selected run type: ${selected.name}. Tap to change.`}
             >
               {SelectedIcon && (
@@ -715,7 +715,7 @@ export default function RunSetupModal({
             onClick={() => setShowCustomise((v) => !v)}
             aria-expanded={showCustomise}
             aria-controls="interval-customise-panel"
-            className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-medium active:scale-[0.98] transition-transform surface-flat dark:border-transparent"
+            className="w-full min-h-11 flex items-center justify-between px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-medium active:scale-[0.98] transition-transform surface-flat dark:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <span>Customise</span>
             <ChevronDown
@@ -812,6 +812,7 @@ export default function RunSetupModal({
                             <button
                               type="button"
                               key={m}
+                              aria-pressed={active}
                               onClick={() => {
                                 setDistanceDraft(null);
                                 updateConfig({
@@ -827,6 +828,7 @@ export default function RunSetupModal({
                         })}
                         <button
                           type="button"
+                          aria-pressed={isCustom}
                           onClick={() => {
                             setDistanceDraft(null);
                             if (!isCustom)
@@ -950,6 +952,7 @@ export default function RunSetupModal({
                             <button
                               type="button"
                               key={s}
+                              aria-pressed={active}
                               onClick={() =>
                                 updateConfig({
                                   target: { type: "time", value: s },
@@ -963,6 +966,7 @@ export default function RunSetupModal({
                         })}
                         <button
                           type="button"
+                          aria-pressed={isCustom}
                           onClick={() => {
                             if (!isCustom)
                               updateConfig({
@@ -1061,6 +1065,7 @@ export default function RunSetupModal({
                             <button
                               type="button"
                               key={s}
+                              aria-pressed={active}
                               onClick={() =>
                                 updateConfig({
                                   target: { type: "pace", value: s },
@@ -1074,6 +1079,7 @@ export default function RunSetupModal({
                         })}
                         <button
                           type="button"
+                          aria-pressed={isCustom}
                           onClick={() => {
                             if (!isCustom) {
                               const fallbackPaceS =
@@ -1191,7 +1197,9 @@ export default function RunSetupModal({
             <button
               type="button"
               onClick={() => setShowAdvanced((v) => !v)}
-              className="flex items-start justify-between w-full py-2.5 text-left gap-3"
+              aria-expanded={showAdvanced}
+              aria-controls="run-controls-panel"
+              className="flex min-h-11 items-start justify-between w-full py-2.5 text-left gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <div className="flex-1 min-w-0">
                 <span className="text-sm text-muted-foreground">
@@ -1217,7 +1225,7 @@ export default function RunSetupModal({
           );
         })()}
 
-        <Collapse open={showAdvanced}>
+        <Collapse open={showAdvanced} id="run-controls-panel">
           {/* Single iOS-grouped card with hairline dividers instead of
               four separate stacked boxes. Auto-pause hides for
               manual-distance modes; state is preserved. */}
@@ -1420,6 +1428,7 @@ export default function RunSetupModal({
                     <button
                       type="button"
                       key={at.type}
+                      aria-pressed={isActive}
                       onClick={() => {
                         // H12: another type leaves the plan's steps behind.
                         setConfig((prev) =>
@@ -1435,7 +1444,7 @@ export default function RunSetupModal({
                         setShowChooser(false);
                       }}
                       className={cn(
-                        "w-full flex items-center gap-3 rounded-xl border bg-card p-3 text-left surface-flat motion-safe:transition motion-safe:active:scale-[0.98]",
+                        "w-full flex items-center gap-3 rounded-xl border bg-card p-3 text-left surface-flat motion-safe:transition motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                         isActive
                           ? "border-primary ring-1 ring-primary"
                           : "border-border/50 dark:border-transparent"

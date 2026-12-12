@@ -100,10 +100,10 @@ extension WidgetDay {
         state == .done && kicker == "Skipped today"
     }
 
-    /// The kicker's colour: green once completed, neutral if skipped, else the sport's.
+    /// The kicker's colour: AA green once completed, neutral if skipped, else the sport's.
     var kickerColor: Color {
         if isSkipped { return .secondary }
-        return state == .done ? Palette.done : WidgetPalette.sportText(sport)
+        return state == .done ? Palette.doneText : WidgetPalette.sportText(sport)
     }
 
     var kickerSymbol: String? {
@@ -120,7 +120,7 @@ struct TodayHeading: View {
         VStack(alignment: .leading, spacing: 3) {
             WidgetKicker(symbol: day.kickerSymbol, title: day.kicker, color: day.kickerColor)
             Text(day.title)
-                .font(.system(size: titleSize, weight: .heavy))
+                .font(.system(size: titleSize, weight: .bold))
                 .foregroundStyle(.primary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.75)
@@ -141,7 +141,7 @@ struct TodaySmall: View {
                         .frame(maxWidth: drawn ? CGFloat(96) : CGFloat.infinity, alignment: .leading)
                     Spacer(minLength: 4)
                     footer(day)
-                        .frame(maxWidth: drawn ? CGFloat(64) : CGFloat.infinity, alignment: .leading)
+                        .frame(maxWidth: drawn ? CGFloat(84) : CGFloat.infinity, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }

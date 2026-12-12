@@ -22,6 +22,7 @@ import {
   ScanBarcode,
 } from "lucide-react";
 import Button from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Spinner";
 import ScanProButton from "@/components/food/ScanProButton";
 import StepDetails from "@/components/StepDetails";
@@ -939,18 +940,19 @@ export default function FoodCameraModal({
           text. The one surface where reading the button IS the way
           out cannot be the one that fails contrast. */}
       {actionButtons.map((b, i) => (
-        <button
+        <Button
           key={b.key}
-          type="button"
+          variant={i === 0 ? "nutrition" : "ghost"}
+          fullWidth
+          leftIcon={b.icon}
           onClick={() => handleFailureAction(b.key)}
           className={cn(
-            "w-full h-12 rounded-xl text-white font-medium text-sm flex items-center justify-center gap-2",
-            i === 0 ? "bg-nutrition-fill" : "bg-white/10"
+            "min-h-12 font-medium focus-visible:ring-white focus-visible:ring-offset-black",
+            i !== 0 && "bg-white/10 text-white hover:bg-white/15"
           )}
         >
-          {b.icon}
           {b.label}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -1298,14 +1300,13 @@ export default function FoodCameraModal({
         {/* Same escape-hatch rule as the camera return: the close X
             stays above the z-20 analysis overlay. */}
         <div className="relative z-30 flex items-center justify-between p-4">
-          <button
-            type="button"
+          <IconButton
+            icon={<X className="size-5" />}
+            variant="secondary"
             onClick={onClose}
-            className="size-11 rounded-full bg-muted text-foreground flex items-center justify-center"
+            className="rounded-full"
             aria-label="Close"
-          >
-            <X className="size-5" />
-          </button>
+          />
         </div>
         {/* Inert under the overlay for the same reason the camera
             chrome is: this branch's own recovery buttons (Upload a
@@ -1354,32 +1355,34 @@ export default function FoodCameraModal({
             {/* onFileChange routes by mode: a barcode photo to the reader
                 on the device, any other photo to AI analysis. */}
             {(barcodeUpload || !photoBlocked) && (
-              <button
-                type="button"
+              <Button
+                variant="nutrition"
+                fullWidth
+                leftIcon={<ImageIcon className="size-4" />}
                 onClick={() => {
                   haptic("light");
                   fileInputRef.current?.click();
                 }}
-                className="w-full h-12 rounded-xl bg-nutrition-fill text-white font-medium text-sm flex items-center justify-center gap-2"
+                className="min-h-12 font-medium"
               >
-                <ImageIcon className="size-4" />
                 {barcodeUpload
                   ? "Upload a barcode photo"
                   : "Upload a photo instead"}
-              </button>
+              </Button>
             )}
             {onRequestTypedInput && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                fullWidth
+                leftIcon={<Keyboard className="size-4" />}
                 onClick={() => {
                   haptic("light");
                   onRequestTypedInput();
                 }}
-                className="w-full h-12 rounded-xl bg-muted text-foreground font-medium text-sm flex items-center justify-center gap-2"
+                className="min-h-12 font-medium"
               >
-                <Keyboard className="size-4" />
                 Type it instead
-              </button>
+              </Button>
             )}
             {/* The reader's answer to a barcode photo, such as "No barcode
                 found in that photo". The camera screen shows it above the
@@ -1418,37 +1421,37 @@ export default function FoodCameraModal({
           z-10 UNDER the overlay, so an iOS user (no hardware back,
           no Escape key) had no way out until the request resolved. */}
       <div className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between p-4 pt-[calc(var(--safe-top)+1rem)]">
-        <button
-          type="button"
+        <IconButton
+          icon={<X className="size-5" />}
+          variant="ghost"
           onClick={onClose}
-          className="size-11 rounded-full bg-black/50 text-white flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.95] motion-safe:transition"
+          className="rounded-full bg-black/50 text-white hover:bg-black/60 focus-visible:ring-white focus-visible:ring-offset-black"
           aria-label="Close"
-        >
-          <X className="size-5" />
-        </button>
+        />
         {torchSupported &&
           !overlayUp &&
           (tab === "barcode" || tab === "label") && (
-            <button
-              type="button"
+            <IconButton
+              variant="ghost"
               onClick={() => void toggleTorch()}
               aria-label={
                 torchOn ? "Turn flashlight off" : "Turn flashlight on"
               }
               aria-pressed={torchOn}
+              icon={
+                torchOn ? (
+                  <Flashlight className="size-5" />
+                ) : (
+                  <FlashlightOff className="size-5" />
+                )
+              }
               className={cn(
-                "size-11 rounded-full flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.95] motion-safe:transition",
+                "rounded-full focus-visible:ring-white focus-visible:ring-offset-black",
                 torchOn
-                  ? "bg-stage-foreground text-stage"
-                  : "bg-black/50 text-white"
+                  ? "bg-stage-foreground text-stage hover:bg-stage-foreground/90"
+                  : "bg-black/50 text-white hover:bg-black/60"
               )}
-            >
-              {torchOn ? (
-                <Flashlight className="size-5" aria-hidden="true" />
-              ) : (
-                <FlashlightOff className="size-5" aria-hidden="true" />
-              )}
-            </button>
+            />
           )}
       </div>
 
@@ -1643,7 +1646,7 @@ export default function FoodCameraModal({
                   setTab(key);
                 }}
                 className={cn(
-                  "inline-flex min-h-11 min-w-[84px] items-center justify-center gap-1 rounded-full px-4 text-sm transition-colors",
+                  "inline-flex min-h-11 min-w-[84px] items-center justify-center gap-1 rounded-full px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black",
                   tab === key
                     ? "bg-stage-foreground font-semibold text-stage"
                     : "font-medium text-white/85 hover:text-white"
@@ -1708,18 +1711,18 @@ export default function FoodCameraModal({
                 surface. On Meal and Label a picked photo goes to AI
                 analysis; in Barcode mode it is read on the device, which
                 is why a locked account gets it there too. */}
-              <button
-                type="button"
+              <IconButton
+                size="lg"
+                variant="ghost"
                 onClick={() => {
                   haptic("light");
                   pickFromLibrary();
                 }}
-                className="size-12 rounded-full bg-black/50 text-white flex items-center justify-center"
+                icon={<ImageIcon className="size-5" />}
+                className="rounded-full bg-black/50 text-white hover:bg-black/60 focus-visible:ring-white focus-visible:ring-offset-black"
                 aria-label="Photo library"
                 disabled={loading || busy}
-              >
-                <ImageIcon className="size-5" />
-              </button>
+              />
 
               {/* Shutter — only rendered in modes that actually capture
                 (Meal, Label). Barcode mode reads codes by itself, so
@@ -1739,7 +1742,7 @@ export default function FoodCameraModal({
                   }}
                   disabled={disableShutter}
                   className={cn(
-                    "size-[72px] rounded-full border-[5px] flex items-center justify-center transition-transform active:scale-90",
+                    "size-[72px] rounded-full border-[5px] flex items-center justify-center transition-transform active:scale-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black",
                     disableShutter && "opacity-50"
                   )}
                   style={{ borderColor: THEME.food.scan }}
@@ -1753,19 +1756,19 @@ export default function FoodCameraModal({
               )}
 
               {/* Flip camera — balances the library icon on the left */}
-              <button
-                type="button"
+              <IconButton
+                size="lg"
+                variant="ghost"
                 onClick={() => {
                   haptic("light");
                   setFacing((p) =>
                     p === "environment" ? "user" : "environment"
                   );
                 }}
-                className="size-12 rounded-full bg-black/50 text-white flex items-center justify-center"
+                icon={<RefreshCw className="size-5" />}
+                className="rounded-full bg-black/50 text-white hover:bg-black/60 focus-visible:ring-white focus-visible:ring-offset-black"
                 aria-label="Flip camera"
-              >
-                <RefreshCw className="size-5" />
-              </button>
+              />
             </div>
           )}
         </div>

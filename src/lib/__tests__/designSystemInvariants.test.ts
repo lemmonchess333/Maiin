@@ -424,8 +424,11 @@ describe("DS ratchets — surface-level drift", () => {
   // controls onto primitives / cleaned up workout dock markup.
   // 281 → 273: migrated ExercisePicker close, Program header Done/overflow,
   // ProgrammeRunSection dismiss X (×3) and Edit run plan onto Button/IconButton.
-  // 273 → 272: migrated PerformanceSection info trigger onto IconButton.
-  const RAW_BUTTON_BASELINE = 272;
+  // 273 → 271: migrated PerformanceSection info trigger and remaining controls.
+  // 271 → 254: migrated RunBottomSheet stop dialog (×6), FoodCameraModal
+  // camera/blocked/failure controls (×8), RunSetupModal Back, LiftSessionView
+  // Add exercise, and DayPeekCard Manage day onto Button/IconButton primitives.
+  const RAW_BUTTON_BASELINE = 254;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

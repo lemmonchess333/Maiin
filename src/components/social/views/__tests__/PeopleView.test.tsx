@@ -114,11 +114,16 @@ it("reads as loading while the block list loads, not as nobody to suggest", () =
   expect(screen.queryByText("No suggestions yet")).toBeNull();
 });
 
-it("says there is nobody to suggest once the list has answered empty", () => {
+it("says there is nobody to suggest once the list has answered empty and leads with Bring a friend", () => {
   renderPeople(true);
   expect(H.activeArgs).toContain(true);
   expect(screen.getByText("No suggestions yet")).toBeInTheDocument();
   expect(screen.queryByLabelText("Loading suggested people")).toBeNull();
+  const bring = screen.getByRole("heading", { name: "Bring a friend" });
+  const suggested = screen.getByRole("heading", { name: "Suggested people" });
+  expect(
+    bring.compareDocumentPosition(suggested) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy();
 });
 
 it("asks someone in no space to join one, and someone in a space where suggestions come from", () => {

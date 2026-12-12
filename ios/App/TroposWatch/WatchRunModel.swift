@@ -48,7 +48,7 @@ struct WatchRunStep: Equatable {
     }
 }
 
-final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWorkoutSessionDelegate {
+final class WatchRunModel: NSObject, ObservableObject, HKWorkoutSessionDelegate {
     @Published private(set) var sessionId: String?
     @Published private(set) var phase = "idle"
     @Published private(set) var saveStatus: String?
@@ -72,9 +72,6 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
     private var heartRateQuery: HKAnchoredObjectQuery?
     private var pendingCommandId: String?
     private var heartRateStart: Date?
-    private let generationKey = "TroposWatchTransportGeneration"
-    private var highestTransportGeneration = UserDefaults.standard.double(forKey: "TroposWatchTransportGeneration")
-    private var appliedGenerationThisLaunch = false
     private var expiryTimer: Timer?
     /// The unit the phone last wrote, for a snapshot that came without labels
     /// and for distance-step formatting in WatchRunView.
@@ -87,19 +84,11 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
     /// than this on the phone buzz once.
     private let stepHapticSpacing: TimeInterval = 1.5
 
-    override init() {
+    init(releaseEnabled: Bool = Bundle.main.object(forInfoDictionaryKey: "TroposConnectedTrainingEnabled") as? String == "YES") {
         super.init()
-        if !highestTransportGeneration.isFinite || highestTransportGeneration < 0 {
-            highestTransportGeneration = 0
-        }
-        guard Bundle.main.object(forInfoDictionaryKey: "TroposConnectedTrainingEnabled") as? String == "YES" else {
+        guard releaseEnabled else {
             message = "Watch runs are coming soon"
             return
-        }
-        if WCSession.isSupported() {
-            let connection = WCSession.default
-            connection.delegate = self
-            connection.activate()
         }
         let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
             self?.expireLocalStateIfNeeded()
@@ -179,24 +168,21 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
         self.message = message
     }
 
-    private func receive(_ payload: [String: Any]) {
-        DispatchQueue.main.async { [weak self] in self?.apply(payload) }
+    func resetFromRouter(message: String) {
+        resetLocalState(message: message)
     }
 
-    /// A snapshot and its fast direct copy carry the same generation. The
-    /// high-water mark survives a Watch process restart; only the current
-    /// application context may replay that generation on the new process.
-    private func acceptStateGeneration(_ payload: [String: Any]) -> Bool {
-        guard let generation = payload["transportGeneration"] as? Double,
-              generation.isFinite, generation > 0, generation < 8.64e15,
-              generation >= highestTransportGeneration,
-              generation > highestTransportGeneration || !appliedGenerationThisLaunch else {
-            return false
+    func updateReachability(_ reachable: Bool, onActivation: Bool) {
+        phoneReachable = reachable
+        expireLocalStateIfNeeded()
+        guard !onActivation, sessionId != nil, phase != "review" else { return }
+        if !reachable {
+            message = "Phone disconnected"
+        } else if lastUpdate.map({ Date().timeIntervalSince($0) > 15 }) ?? true {
+            // Reachable again, with nothing fresh yet: the controls stay
+            // off until the phone's next snapshot clears this line.
+            message = "Reconnecting to iPhone…"
         }
-        highestTransportGeneration = generation
-        appliedGenerationThisLaunch = true
-        UserDefaults.standard.set(generation, forKey: generationKey)
-        return true
     }
 
     private func saveRank(_ value: String?) -> Int {
@@ -238,115 +224,111 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
         }
     }
 
-    private func apply(_ payload: [String: Any]) {
-        switch payload["kind"] as? String {
-        case "snapshot":
-            guard let value = payload["snapshot"] as? [String: Any],
-                  let newSessionId = value["sessionId"] as? String,
-                  !newSessionId.isEmpty,
-                  let newRevision = value["revision"] as? Int,
-                  newRevision >= 0,
-                  let newPhase = value["phase"] as? String,
-                  ["running", "paused", "review"].contains(newPhase),
-                  let recordedAtMs = value["recordedAtMs"] as? Double,
-                  recordedAtMs.isFinite, recordedAtMs > 0,
-                  recordedAtMs < 8.64e15 else { return }
-            let nextSaveStatus = value["saveStatus"] as? String
-            if let nextSaveStatus = nextSaveStatus {
-                guard newPhase == "review", ["queued", "synced"].contains(nextSaveStatus) else { return }
-            }
-            let isNewSession = newSessionId != sessionId
-            if !isNewSession {
-                guard newRevision >= revision,
-                      !(newRevision == revision && newPhase != phase),
-                      !(phase == "review" && newPhase != "review"),
-                      saveRank(nextSaveStatus) >= saveRank(saveStatus) else { return }
-            }
-            guard acceptStateGeneration(payload) else { return }
-            let recordedAt = Date(timeIntervalSince1970: recordedAtMs / 1000)
-            let maxAge = newPhase == "review" ? reviewMaxAge : activeMaxAge
-            if recordedAt.timeIntervalSinceNow > 60 ||
-                Date().timeIntervalSince(recordedAt) > maxAge {
-                resetLocalState(message: "Run no longer available")
-                return
-            }
-            if isNewSession {
-                stopHeartRate()
-                heartRateBpm = nil
-                lastHeartRate = nil
-                pendingAction = nil
-                pendingCommandId = nil
-                sessionId = newSessionId
-                saveStatus = nil
-                step = nil
-            }
-            let nextStep = newPhase == "review" ? nil : WatchRunStep(value["step"])
-            // A step the phone moved on to buzzes once. The first step of a
-            // run, a Watch app relaunched mid-run and a replayed older
-            // snapshot (a lower index) all show the step without one.
-            if let previous = step, let incoming = nextStep,
-               incoming.total == previous.total, incoming.index > previous.index {
-                playStepHaptic(incoming.haptic)
-            }
-            let previousRevision = revision
-            step = nextStep
-            revision = newRevision
-            phase = newPhase
-            saveStatus = nextSaveStatus
-            if saveStatus != nil || newRevision > previousRevision || newPhase == "review" {
-                pendingAction = nil
-                pendingCommandId = nil
-            }
-            // Figures held to the ranges a run can have, as a step's are:
-            // the view turns them into whole numbers, and `Int(_:)` stops
-            // the app on a NaN or a number past its range.
-            elapsedSeconds = Self.figure(value["elapsedSeconds"], 0...864_000) ?? elapsedSeconds
-            distanceMeters = Self.figure(value["distanceMeters"], 0...10_000_000) ?? distanceMeters
-            paceSecondsPerKm = Self.figure(value["paceSecondsPerKm"], 1...3_600)
-            if let label = value["distanceLabel"] as? String, label.count <= 24 {
-                distanceLabel = label
-                usesMiles = label.hasSuffix(" mi")
-            } else {
-                distanceLabel = nil
-            }
-            paceLabel = (value["paceLabel"] as? String).flatMap { $0.count <= 24 ? $0 : nil }
-            lastUpdate = recordedAt
-            if saveStatus == "queued" {
-                message = "Saved on iPhone · syncing"
-            } else if saveStatus == "synced" {
-                message = "Synced to Tropos"
-            } else {
-                message = newPhase == "review" ? "Review and save on iPhone" : ""
-            }
-            if newPhase == "review" { stopHeartRate() }
-            else if isNewSession { startHeartRate() }
-        case "ack":
-            guard let ack = payload["ack"] as? [String: Any],
-                  let commandId = ack["commandId"] as? String,
-                  commandId == pendingCommandId,
-                  ack["sessionId"] as? String == sessionId else { return }
-            pendingCommandId = nil
+    @discardableResult
+    func handleSnapshot(_ payload: [String: Any], acceptGeneration: () -> Bool) -> Bool {
+        guard let value = payload["snapshot"] as? [String: Any],
+              let newSessionId = value["sessionId"] as? String,
+              !newSessionId.isEmpty,
+              let newRevision = value["revision"] as? Int,
+              newRevision >= 0,
+              let newPhase = value["phase"] as? String,
+              ["running", "paused", "review"].contains(newPhase),
+              let recordedAtMs = value["recordedAtMs"] as? Double,
+              recordedAtMs.isFinite, recordedAtMs > 0,
+              recordedAtMs < 8.64e15 else { return false }
+        let nextSaveStatus = value["saveStatus"] as? String
+        if let nextSaveStatus = nextSaveStatus {
+            guard newPhase == "review", ["queued", "synced"].contains(nextSaveStatus) else { return false }
+        }
+        let isNewSession = newSessionId != sessionId
+        if !isNewSession {
+            guard newRevision >= revision,
+                  !(newRevision == revision && newPhase != phase),
+                  !(phase == "review" && newPhase != "review"),
+                  saveRank(nextSaveStatus) >= saveRank(saveStatus) else { return false }
+        }
+        guard acceptGeneration() else { return false }
+        let recordedAt = Date(timeIntervalSince1970: recordedAtMs / 1000)
+        let maxAge = newPhase == "review" ? reviewMaxAge : activeMaxAge
+        if recordedAt.timeIntervalSinceNow > 60 ||
+            Date().timeIntervalSince(recordedAt) > maxAge {
+            resetLocalState(message: "Run no longer available")
+            return false
+        }
+        if isNewSession {
+            stopHeartRate()
+            heartRateBpm = nil
+            lastHeartRate = nil
             pendingAction = nil
-            if ack["accepted"] as? Bool == true {
-                if let value = ack["revision"] as? Int { revision = max(revision, value) }
-                // Only a phase a snapshot could carry.
-                if let value = ack["phase"] as? String,
-                   ["running", "paused", "review"].contains(value) {
-                    phase = value
-                }
-                message = phase == "review" ? "Review and save on iPhone" : ""
-                if phase == "review" {
-                    step = nil
-                    stopHeartRate()
-                }
-            } else {
-                message = "iPhone did not change the run"
+            pendingCommandId = nil
+            sessionId = newSessionId
+            saveStatus = nil
+            step = nil
+        }
+        let nextStep = newPhase == "review" ? nil : WatchRunStep(value["step"])
+        // A step the phone moved on to buzzes once. The first step of a
+        // run, a Watch app relaunched mid-run and a replayed older
+        // snapshot (a lower index) all show the step without one.
+        if let previous = step, let incoming = nextStep,
+           incoming.total == previous.total, incoming.index > previous.index {
+            playStepHaptic(incoming.haptic)
+        }
+        let previousRevision = revision
+        step = nextStep
+        revision = newRevision
+        phase = newPhase
+        saveStatus = nextSaveStatus
+        if saveStatus != nil || newRevision > previousRevision || newPhase == "review" {
+            pendingAction = nil
+            pendingCommandId = nil
+        }
+        // Figures held to the ranges a run can have, as a step's are:
+        // the view turns them into whole numbers, and `Int(_:)` stops
+        // the app on a NaN or a number past its range.
+        elapsedSeconds = Self.figure(value["elapsedSeconds"], 0...864_000) ?? elapsedSeconds
+        distanceMeters = Self.figure(value["distanceMeters"], 0...10_000_000) ?? distanceMeters
+        paceSecondsPerKm = Self.figure(value["paceSecondsPerKm"], 1...3_600)
+        if let label = value["distanceLabel"] as? String, label.count <= 24 {
+            distanceLabel = label
+            usesMiles = label.hasSuffix(" mi")
+        } else {
+            distanceLabel = nil
+        }
+        paceLabel = (value["paceLabel"] as? String).flatMap { $0.count <= 24 ? $0 : nil }
+        lastUpdate = recordedAt
+        if saveStatus == "queued" {
+            message = "Saved on iPhone · syncing"
+        } else if saveStatus == "synced" {
+            message = "Synced to Tropos"
+        } else {
+            message = newPhase == "review" ? "Review and save on iPhone" : ""
+        }
+        if newPhase == "review" { stopHeartRate() }
+        else if isNewSession { startHeartRate() }
+        return true
+    }
+
+    func handleAck(_ payload: [String: Any]) {
+        guard let ack = payload["ack"] as? [String: Any],
+              let commandId = ack["commandId"] as? String,
+              commandId == pendingCommandId,
+              ack["sessionId"] as? String == sessionId else { return }
+        pendingCommandId = nil
+        pendingAction = nil
+        if ack["accepted"] as? Bool == true {
+            if let value = ack["revision"] as? Int { revision = max(revision, value) }
+            // Only a phase a snapshot could carry.
+            if let value = ack["phase"] as? String,
+               ["running", "paused", "review"].contains(value) {
+                phase = value
             }
-        case "clear":
-            guard acceptStateGeneration(payload) else { return }
-            resetLocalState(message: "Start a run on your iPhone")
-        default:
-            break
+            message = phase == "review" ? "Review and save on iPhone" : ""
+            if phase == "review" {
+                step = nil
+                stopHeartRate()
+            }
+        } else {
+            message = "iPhone did not change the run"
         }
     }
 
@@ -473,36 +455,4 @@ final class WatchRunModel: NSObject, ObservableObject, WCSessionDelegate, HKWork
             self?.message = "Heart rate unavailable"
         }
     }
-
-    // MARK: WCSessionDelegate
-
-    func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
-        DispatchQueue.main.async { [weak self] in
-            self?.phoneReachable = session.isReachable
-            self?.expireLocalStateIfNeeded()
-        }
-        if !session.receivedApplicationContext.isEmpty {
-            receive(session.receivedApplicationContext)
-        }
-    }
-
-    func sessionReachabilityDidChange(_ session: WCSession) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            self.phoneReachable = session.isReachable
-            self.expireLocalStateIfNeeded()
-            guard self.sessionId != nil, self.phase != "review" else { return }
-            if !session.isReachable {
-                self.message = "Phone disconnected"
-            } else if self.lastUpdate.map({ Date().timeIntervalSince($0) > 15 }) ?? true {
-                // Reachable again, with nothing fresh yet: the controls stay
-                // off until the phone's next snapshot clears this line.
-                self.message = "Reconnecting to iPhone…"
-            }
-        }
-    }
-
-    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) { receive(message) }
-    func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) { receive(applicationContext) }
-    func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) { receive(userInfo) }
 }
