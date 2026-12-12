@@ -10,7 +10,7 @@ export default function SettingsHealth() {
       title="Apple Health"
       subtitle={
         CONNECTED_TRAINING_RELEASED
-          ? "Steps, Watch runs, workout export"
+          ? "Steps, Apple Watch, workout export"
           : "Steps for your activity level"
       }
       section="health"

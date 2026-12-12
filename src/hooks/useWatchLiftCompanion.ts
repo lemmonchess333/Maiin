@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
 import { isNativePlatform } from "@/lib/platform";
 import type {
   WatchLiftCommand,
@@ -6,6 +7,7 @@ import type {
   WatchLiftCommandLedger,
   WatchLiftWeightUnit,
 } from "@/lib/watchLiftBridge";
+import type { WatchRunStatus } from "@/lib/watchRunBridge";
 
 export const WATCH_LIFT_HEARTBEAT_MS = 5_000;
 
@@ -42,10 +44,39 @@ export interface UseWatchLiftCompanionOptions {
   onExtendRest: (deltaSeconds: number) => void;
 }
 
+export interface WatchLiftCompanionStatus {
+  /** True while Watch lifting companion is opted in, enabled, installed, and reachable. */
+  connected: boolean;
+}
+
 let bridgeModule: Promise<typeof import("@/lib/watchLiftBridge")> | null = null;
 function loadWatchLiftBridge() {
   bridgeModule ??= import("@/lib/watchLiftBridge");
   return bridgeModule;
+}
+
+let runBridgeModule: Promise<typeof import("@/lib/watchRunBridge")> | null =
+  null;
+function loadWatchRunBridge() {
+  runBridgeModule ??= import("@/lib/watchRunBridge");
+  return runBridgeModule;
+}
+
+let prefsModule: Promise<typeof import("@/lib/connectedTrainingPrefs")> | null =
+  null;
+function loadConnectedPrefsModule() {
+  prefsModule ??= import("@/lib/connectedTrainingPrefs");
+  return prefsModule;
+}
+
+function isWatchStatusConnected(status: WatchRunStatus): boolean {
+  return Boolean(
+    status.available &&
+    status.paired &&
+    status.installed &&
+    status.enabled &&
+    status.reachable
+  );
 }
 
 function createWatchLiftSessionId(): string {
@@ -60,8 +91,9 @@ function createWatchLiftSessionId(): string {
 
 /**
  * Keeps the Apple Watch lifting companion synced with the active workout on
- * iOS native builds. Lazily imports `@/lib/watchLiftBridge` only on native so
- * web users pay zero bundle cost.
+ * native iOS builds when connected training is released and opted in. Lazily
+ * loads all Watch/pref modules only on native so web users pay zero bundle
+ * cost and opted-out accounts do zero background bridge work.
  */
 export function useWatchLiftCompanion({
   uid,
@@ -69,18 +101,91 @@ export function useWatchLiftCompanion({
   onLogSet,
   onSkipRest,
   onExtendRest,
-}: UseWatchLiftCompanionOptions): void {
+}: UseWatchLiftCompanionOptions): WatchLiftCompanionStatus {
   const [sessionId] = useState(createWatchLiftSessionId);
+  const [eligible, setEligible] = useState(false);
+  const [connected, setConnected] = useState(false);
   const revisionRef = useRef(0);
   const publishedRef = useRef(false);
   const lastKeyRef = useRef<string | null>(null);
   const ledgerRef = useRef<WatchLiftCommandLedger | null>(null);
 
+  const canUseNative =
+    CONNECTED_TRAINING_RELEASED && isNativePlatform() && uid !== null;
+
+  // Verify account opt-in, reconcile native switch after re-sign-in, and
+  // observe live Watch reachability only on eligible native builds.
+  useEffect(() => {
+    if (!canUseNative || !uid) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear native Watch eligibility when unavailable/signed out
+      setEligible(false);
+      setConnected(false);
+      return;
+    }
+
+    let cancelled = false;
+    let unsubscribeConnection: (() => void) | null = null;
+
+    void (async () => {
+      try {
+        const prefsMod = await loadConnectedPrefsModule();
+        if (cancelled || prefsMod.isWatchRunLocallyDisabled(uid)) {
+          if (!cancelled) {
+            setEligible(false);
+            setConnected(false);
+          }
+          return;
+        }
+        const { prefs, ok } = await prefsMod.loadConnectedTrainingPrefs(uid);
+        if (cancelled) return;
+        const allowed =
+          ok &&
+          prefs.useWatchForRuns &&
+          !prefsMod.isWatchRunLocallyDisabled(uid);
+        setEligible(allowed);
+        if (!allowed) {
+          setConnected(false);
+          return;
+        }
+
+        const runBridge = await loadWatchRunBridge();
+        if (cancelled) return;
+        let status = await runBridge.getWatchRunStatus();
+        if (cancelled) return;
+        // Mirror useWatchRunSwitch: signing out clears the native switch, so
+        // an opted-in lifter re-enables it on the first workout after sign-in.
+        if (status.available && !status.enabled) {
+          await runBridge.setWatchRunEnabled(true);
+          if (cancelled) return;
+          status = await runBridge.getWatchRunStatus();
+          if (cancelled) return;
+        }
+        setConnected(isWatchStatusConnected(status));
+
+        const unsub = await runBridge.subscribeWatchRunConnection((next) => {
+          if (!cancelled) setConnected(isWatchStatusConnected(next));
+        });
+        if (cancelled) unsub();
+        else unsubscribeConnection = unsub;
+      } catch {
+        if (!cancelled) {
+          setEligible(false);
+          setConnected(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      unsubscribeConnection?.();
+    };
+  }, [canUseNative, uid]);
+
   const stateKey = state === null ? "" : JSON.stringify(state);
-  const active = state !== null && uid !== null;
+  const active = canUseNative && eligible && state !== null;
 
   const publishCurrent = useEffectEvent((advanceRevision: boolean) => {
-    if (!isNativePlatform() || !state) return;
+    if (!active || !state) return;
     if (advanceRevision && lastKeyRef.current !== null) {
       revisionRef.current += 1;
     }
@@ -109,7 +214,7 @@ export function useWatchLiftCompanion({
   });
 
   // Publish on start and on every workout/rest/cursor transition; clear when
-  // the session finishes or becomes inactive.
+  // the session finishes or Watch becomes ineligible.
   useEffect(() => {
     if (!isNativePlatform()) return;
     if (!active) {
@@ -122,7 +227,7 @@ export function useWatchLiftCompanion({
   // 5-second heartbeat keeps the Watch's 15-second freshness window alive
   // without bumping revision (so the lifter's local stepper edits stay intact).
   useEffect(() => {
-    if (!isNativePlatform() || !active) return;
+    if (!active) return;
     const id = window.setInterval(() => {
       publishCurrent(false);
     }, WATCH_LIFT_HEARTBEAT_MS);
@@ -142,7 +247,7 @@ export function useWatchLiftCompanion({
     }
 
     const context =
-      state && uid
+      state && uid && active
         ? {
             uid,
             sessionId,
@@ -232,7 +337,7 @@ export function useWatchLiftCompanion({
   });
 
   useEffect(() => {
-    if (!isNativePlatform() || !active) return;
+    if (!active) return;
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
     void loadWatchLiftBridge()
@@ -261,4 +366,6 @@ export function useWatchLiftCompanion({
     },
     [sessionId]
   );
+
+  return { connected: active && connected };
 }

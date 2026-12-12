@@ -54,6 +54,7 @@ import {
   ChevronDown,
   Pin,
   PinOff,
+  Watch,
 } from "lucide-react";
 import type { Exercise } from "@/lib/exercises";
 import { useCustomExercises } from "@/lib/customExercises";
@@ -1988,7 +1989,7 @@ export default function WorkoutSession({
   /* Apple Watch lifting companion (pure WatchConnectivity, zero HealthKit):
      mirrors the live cursor set and rest countdown to the Watch and accepts
      validated log_set / skip_rest / extend_rest wrist commands. */
-  useWatchLiftCompanion({
+  const { connected: watchConnected } = useWatchLiftCompanion({
     uid: user?.uid ?? null,
     state:
       sessionComplete || day.exercises.length === 0
@@ -2970,10 +2971,21 @@ export default function WorkoutSession({
               >
                 {dayLabel ?? liftDayLine(sessionName)}
               </p>
-              <SessionClock
-                key={sessionStartedAt}
-                startedAt={sessionStartedAt}
-              />
+              <div className="inline-flex items-center justify-center gap-1.5">
+                <SessionClock
+                  key={sessionStartedAt}
+                  startedAt={sessionStartedAt}
+                />
+                {watchConnected && (
+                  <span
+                    aria-label="Apple Watch connected"
+                    className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-1.5 py-0.5 text-micro font-semibold text-primary"
+                  >
+                    <Watch className="size-3" aria-hidden="true" />
+                    Watch
+                  </span>
+                )}
+              </div>
             </div>
             <NewBestMoment
               variant="pill"

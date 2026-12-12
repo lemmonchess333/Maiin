@@ -6,11 +6,27 @@ import type {
   WatchLiftCommandAck,
   WatchLiftSnapshot,
 } from "@/lib/watchLiftBridge";
+import type { WatchRunStatus } from "@/lib/watchRunBridge";
 
 const H = vi.hoisted(() => ({
   native: true,
+  released: true,
+  optedIn: true,
+  locallyDisabled: false,
+  watchStatus: {
+    available: true,
+    paired: true,
+    installed: true,
+    reachable: true,
+    enabled: true,
+  } as WatchRunStatus,
+  connectionListener: null as ((status: WatchRunStatus) => void) | null,
   commandListener: null as
     ((command: WatchLiftCommand) => void | Promise<void>) | null,
+  setWatchRunEnabled: vi.fn(async (enabled: boolean) => {
+    H.watchStatus = { ...H.watchStatus, enabled };
+    return true;
+  }),
   publish: vi.fn(async (_snapshot: WatchLiftSnapshot) => true),
   ack: vi.fn(async (_ack: WatchLiftCommandAck) => true),
   clear: vi.fn(async (_sessionId?: string) => {}),
@@ -18,6 +34,36 @@ const H = vi.hoisted(() => ({
 
 vi.mock("@/lib/platform", () => ({
   isNativePlatform: () => H.native,
+}));
+
+vi.mock("@/lib/connectedTrainingRelease", () => ({
+  get CONNECTED_TRAINING_RELEASED() {
+    return H.released;
+  },
+}));
+
+vi.mock("@/lib/connectedTrainingPrefs", () => ({
+  isWatchRunLocallyDisabled: () => H.locallyDisabled,
+  loadConnectedTrainingPrefs: async () => ({
+    prefs: {
+      useWatchForRuns: H.optedIn,
+      saveWorkoutsToHealth: false,
+    },
+    ok: true,
+  }),
+}));
+
+vi.mock("@/lib/watchRunBridge", () => ({
+  getWatchRunStatus: async () => ({ ...H.watchStatus }),
+  setWatchRunEnabled: (enabled: boolean) => H.setWatchRunEnabled(enabled),
+  subscribeWatchRunConnection: async (
+    handler: (status: WatchRunStatus) => void
+  ) => {
+    H.connectionListener = handler;
+    return () => {
+      H.connectionListener = null;
+    };
+  },
 }));
 
 vi.mock("@/lib/watchLiftBridge", async (importOriginal) => {
@@ -65,6 +111,17 @@ const BASE_STATE: WatchLiftState = {
 
 beforeEach(() => {
   H.native = true;
+  H.released = true;
+  H.optedIn = true;
+  H.locallyDisabled = false;
+  H.watchStatus = {
+    available: true,
+    paired: true,
+    installed: true,
+    reachable: true,
+    enabled: true,
+  };
+  H.connectionListener = null;
   H.commandListener = null;
   vi.clearAllMocks();
 });
@@ -75,9 +132,9 @@ afterEach(() => {
 });
 
 describe("useWatchLiftCompanion", () => {
-  it("stays completely inert on web", async () => {
+  it("stays completely inert on web or when Apple Watch is opted out", async () => {
     H.native = false;
-    renderHook(() =>
+    const webHook = renderHook(() =>
       useWatchLiftCompanion({
         uid: "u1",
         state: BASE_STATE,
@@ -87,8 +144,60 @@ describe("useWatchLiftCompanion", () => {
       })
     );
     await Promise.resolve();
+    expect(webHook.result.current.connected).toBe(false);
     expect(H.publish).not.toHaveBeenCalled();
     expect(H.commandListener).toBeNull();
+    webHook.unmount();
+
+    H.native = true;
+    H.optedIn = false;
+    const optOutHook = renderHook(() =>
+      useWatchLiftCompanion({
+        uid: "u1",
+        state: BASE_STATE,
+        onLogSet: vi.fn(async () => "logged" as const),
+        onSkipRest: vi.fn(),
+        onExtendRest: vi.fn(),
+      })
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(optOutHook.result.current.connected).toBe(false);
+    expect(H.publish).not.toHaveBeenCalled();
+    expect(H.commandListener).toBeNull();
+  });
+
+  it("re-enables native Watch switch after re-sign-in and tracks live reachability", async () => {
+    H.watchStatus = {
+      available: true,
+      paired: true,
+      installed: true,
+      reachable: true,
+      enabled: false,
+    };
+
+    const { result } = renderHook(() =>
+      useWatchLiftCompanion({
+        uid: "u1",
+        state: BASE_STATE,
+        onLogSet: vi.fn(async () => "logged" as const),
+        onSkipRest: vi.fn(),
+        onExtendRest: vi.fn(),
+      })
+    );
+
+    await vi.waitFor(() => {
+      expect(H.setWatchRunEnabled).toHaveBeenCalledWith(true);
+      expect(result.current.connected).toBe(true);
+    });
+
+    // Losing reachability flips connected off cleanly.
+    act(() => {
+      H.connectionListener?.({ ...H.watchStatus, reachable: false });
+    });
+    expect(result.current.connected).toBe(false);
   });
 
   it("publishes transitions with monotonic revisions, heartbeats at same revision, and clears on end/unmount", async () => {
