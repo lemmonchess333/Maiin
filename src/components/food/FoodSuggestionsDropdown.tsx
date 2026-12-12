@@ -319,7 +319,7 @@ function FoodSuggestionsDropdown({
   return (
     <div
       ref={ref}
-      className="absolute z-20 left-0 right-0 mt-1 bg-card border border-border rounded-xl shadow-lg overflow-hidden pb-20 max-h-80 overflow-y-auto"
+      className="absolute z-20 left-0 right-0 mt-1 bg-card border border-border rounded-xl elevated-shadow overflow-hidden pb-1 max-h-80 overflow-y-auto"
     >
       {quickAdd && quickAdd.items.length > 0 && (
         <div>
@@ -348,7 +348,7 @@ function FoodSuggestionsDropdown({
           {quickAdd.items.map((item) => (
             <div
               key={item.key}
-              className="flex items-center border-b border-border/30"
+              className="flex items-center border-b border-border/30 last:border-0"
             >
               <button
                 type="button"
@@ -375,7 +375,7 @@ function FoodSuggestionsDropdown({
                   userSelect: "none",
                 }}
                 className={cn(
-                  "flex-1 min-w-0 min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2 border-b border-border/30 last:border-0",
+                  "flex-1 min-w-0 min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2",
                   quickAdd.adding !== null && "opacity-60 cursor-not-allowed"
                 )}
               >
@@ -597,13 +597,19 @@ function FoodSuggestionsDropdown({
                         hex-literal lint cannot see it. tokens.css is
                         explicit that calorie/macro context belongs to
                         --nutrition, never the generic warm ramp. */}
-                    <span className="text-nutrition-strong font-medium">
+                    <span className="text-nutrition-strong font-medium font-mono tabular-nums">
                       {food.calories} {CALORIE_UNIT}
                     </span>
                     <span>&middot;</span>
-                    <span>P {food.protein}g</span>
-                    <span>C {food.carbs}g</span>
-                    <span>F {food.fat}g</span>
+                    <span className="font-mono tabular-nums">
+                      P {food.protein}g
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      C {food.carbs}g
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      F {food.fat}g
+                    </span>
                     {food.unitConfidence === "low" ? (
                       // OFF omitted a serving_size, so the macros above are
                       // per-100g and the ServingSizeDrawer will ask on select.

@@ -513,37 +513,44 @@ export default function TrainingHistory() {
                 ? "Updating this period…"
                 : null}
           </p>
-          {!waiting && visible.length > 0 && (() => {
-            const shownKeys = new Set(visible.map((row) => row.key));
-            const liftCount = visible.filter((row) => row.kind === "lift").length;
-            const visibleRuns = runItems.filter((r) =>
-              shownKeys.has(`run:${r.id}`)
-            );
-            const runDistanceM = visibleRuns.reduce(
-              (sum, r) => sum + (Number.isFinite(r.distance) ? r.distance : 0),
-              0
-            );
-            const parts: string[] = [];
-            if (liftCount > 0) {
-              parts.push(`${liftCount} ${liftCount === 1 ? "lift" : "lifts"}`);
-            }
-            if (visibleRuns.length > 0) {
-              parts.push(
-                `${visibleRuns.length} ${visibleRuns.length === 1 ? "run" : "runs"}`
+          {!waiting &&
+            visible.length > 0 &&
+            (() => {
+              const shownKeys = new Set(visible.map((row) => row.key));
+              const liftCount = visible.filter(
+                (row) => row.kind === "lift"
+              ).length;
+              const visibleRuns = runItems.filter((r) =>
+                shownKeys.has(`run:${r.id}`)
               );
-              if (runDistanceM > 0) {
+              const runDistanceM = visibleRuns.reduce(
+                (sum, r) =>
+                  sum + (Number.isFinite(r.distance) ? r.distance : 0),
+                0
+              );
+              const parts: string[] = [];
+              if (liftCount > 0) {
                 parts.push(
-                  `${distanceIn(runDistanceM, unit).toFixed(1)} ${distanceUnitLabel(unit)}`
+                  `${liftCount} ${liftCount === 1 ? "lift" : "lifts"}`
                 );
               }
-            }
-            if (parts.length < 2) return null;
-            return (
-              <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
-                {parts.join(" · ")}
-              </p>
-            );
-          })()}
+              if (visibleRuns.length > 0) {
+                parts.push(
+                  `${visibleRuns.length} ${visibleRuns.length === 1 ? "run" : "runs"}`
+                );
+                if (runDistanceM > 0) {
+                  parts.push(
+                    `${distanceIn(runDistanceM, unit).toFixed(1)} ${distanceUnitLabel(unit)}`
+                  );
+                }
+              }
+              if (parts.length < 2) return null;
+              return (
+                <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+                  {parts.join(" · ")}
+                </p>
+              );
+            })()}
         </div>
         {waiting ? (
           <Card
@@ -598,7 +605,7 @@ export default function TrainingHistory() {
                                 behavior: "instant",
                               });
                             }}
-                            className="flex min-h-[100px] items-center gap-[12px] p-[12px] text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            className="flex min-h-[100px] items-center gap-[12px] p-[12px] text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                           >
                             <span
                               className={cn(
@@ -725,8 +732,7 @@ export default function TrainingHistory() {
                   canWidenSearch
                     ? {
                         label: "Search all time",
-                        onClick: () =>
-                          change({ from: allTimeFrom, to: today }),
+                        onClick: () => change({ from: allTimeFrom, to: today }),
                         variant: "neutral",
                       }
                     : filters.search.trim()

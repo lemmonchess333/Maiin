@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import "@fontsource-variable/archivo/wdth-italic.css";
 import { m } from "framer-motion";
 import {
   Activity,
   Bell,
   Dumbbell,
+  EyeOff,
   Flame,
   Info,
   Moon,
@@ -11,6 +13,7 @@ import {
   Plus,
   Search,
   Settings,
+  Smartphone,
   Sun,
   Trash2,
 } from "lucide-react";
@@ -29,6 +32,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ChoiceSheet } from "@/components/ui/ChoiceSheet";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { Skeleton } from "@/components/LoadingSkeleton";
 import SectionHeading from "@/components/ui/SectionHeading";
 import SectionLabel from "@/components/ui/SectionLabel";
 import ProgressRing from "@/components/ui/ProgressRing";
@@ -48,6 +52,7 @@ import {
 import { THEME } from "@/lib/theme";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
 import { haptic } from "@/lib/haptic";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 /*
@@ -55,14 +60,15 @@ import { cn } from "@/lib/utils";
  * builds via `import.meta.env.MODE !== "production"` in App.tsx.
  *
  * Shows every core stateful primitive, token swatch, typography tier, motion
- * curve/duration, and the natural-colour food art set in live light/dark mode
- * and enlarged Dynamic Type scales so regressions show up in one place.
+ * curve/duration, and the natural-colour food art set in live light/dark mode,
+ * enlarged Dynamic Type scales up to 2x, Reduce Transparency, and 320px width.
  */
 
 const TEXT_SCALES = [
   { value: "1", label: "1x" },
   { value: "1.35", label: "1.35x" },
   { value: "1.75", label: "1.75x" },
+  { value: "2", label: "2x" },
 ] as const;
 
 const FOOD_KINDS = Object.keys(FOOD_ART) as FoodArtKind[];
@@ -74,6 +80,8 @@ export default function DesignSystemLab() {
       : true
   );
   const [textScale, setTextScale] = useState<string>("1");
+  const [reduceTransparency, setReduceTransparency] = useState(false);
+  const [narrowFrame, setNarrowFrame] = useState(false);
   const [segTrack, setSegTrack] = useState("lift");
   const [segTab, setSegTab] = useState("following");
   const [toggleOn, setToggleOn] = useState(true);
@@ -94,9 +102,12 @@ export default function DesignSystemLab() {
     const root = document.documentElement;
     const hadDark = root.classList.contains("dark");
     const prevFontSize = root.style.fontSize;
+    const prevTrans = root.dataset.reducedTransparency;
     return () => {
       root.classList.toggle("dark", hadDark);
       root.style.fontSize = prevFontSize;
+      if (prevTrans === undefined) delete root.dataset.reducedTransparency;
+      else root.dataset.reducedTransparency = prevTrans;
     };
   }, []);
 
@@ -110,6 +121,14 @@ export default function DesignSystemLab() {
       scale === 1 ? "" : `${Math.round(scale * 16)}px`;
   }, [textScale]);
 
+  useEffect(() => {
+    if (reduceTransparency) {
+      document.documentElement.dataset.reducedTransparency = "true";
+    } else {
+      delete document.documentElement.dataset.reducedTransparency;
+    }
+  }, [reduceTransparency]);
+
   return (
     <div className="min-h-dvh bg-background text-foreground pb-16">
       {/* Sticky dev toolbar */}
@@ -121,9 +140,10 @@ export default function DesignSystemLab() {
               Design system
             </h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <SegmentedControl<string>
               ariaLabel="Dynamic Type scale"
+              layout="wrap"
               value={textScale}
               onChange={(v) => {
                 haptic("select");
@@ -133,6 +153,26 @@ export default function DesignSystemLab() {
                 value: s.value,
                 label: s.label,
               }))}
+            />
+            <IconButton
+              aria-label="Toggle 320px narrow frame"
+              aria-pressed={narrowFrame}
+              variant={narrowFrame ? "primary" : "secondary"}
+              icon={<Smartphone />}
+              onClick={() => {
+                haptic("select");
+                setNarrowFrame((n) => !n);
+              }}
+            />
+            <IconButton
+              aria-label="Toggle Reduce Transparency"
+              aria-pressed={reduceTransparency}
+              variant={reduceTransparency ? "primary" : "secondary"}
+              icon={<EyeOff />}
+              onClick={() => {
+                haptic("select");
+                setReduceTransparency((r) => !r);
+              }}
             />
             <IconButton
               aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
@@ -147,7 +187,14 @@ export default function DesignSystemLab() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl space-y-8 px-4 pt-6">
+      <main
+        className={cn(
+          "mx-auto space-y-8 px-4 pt-6",
+          narrowFrame
+            ? "max-w-[320px] border-x border-dashed border-border"
+            : "max-w-2xl"
+        )}
+      >
         {/* 1. Colours */}
         <section className="space-y-3" aria-labelledby="ds-colours">
           <SectionHeading id="ds-colours">Colours</SectionHeading>
@@ -256,12 +303,15 @@ export default function DesignSystemLab() {
                 11 px floor (dense numerals only)
               </p>
             </div>
-            <div className="border-t border-border pt-3">
+            <div className="border-t border-border pt-3 overflow-hidden">
               <SectionLabel>
                 Arena display register (Archivo Variable)
               </SectionLabel>
-              <p className="ds-display-figure text-display font-bold text-lifting">
-                12,480 KG
+              <p className="ds-display-figure text-lifting break-words">
+                2,340
+                <span className="ml-2 font-sans not-italic text-h3 font-medium text-muted-foreground">
+                  kg
+                </span>
               </p>
             </div>
           </Card>
@@ -274,7 +324,7 @@ export default function DesignSystemLab() {
             action={
               <Button
                 variant="ghost"
-                size="sm"
+                size="md"
                 onClick={() => {
                   haptic("select");
                   setMotionTick((t) => t + 1);
@@ -286,19 +336,25 @@ export default function DesignSystemLab() {
           >
             Surfaces &amp; motion
           </SectionHeading>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-2xl bg-card p-4 card-shadow">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Card size="hero" tone="card">
               <SectionLabel>Hero card</SectionLabel>
               <p className="mt-1 text-small font-semibold">
                 rounded-2xl · card-shadow
               </p>
-            </div>
-            <div className="rounded-xl bg-card p-3 surface-flat">
-              <SectionLabel>Compact tile</SectionLabel>
+            </Card>
+            <Card size="compact" tone="flat">
+              <SectionLabel>Compact flat</SectionLabel>
               <p className="mt-1 text-small font-semibold">
                 rounded-xl · surface-flat
               </p>
-            </div>
+            </Card>
+            <Card size="compact" tone="muted">
+              <SectionLabel>Muted inset</SectionLabel>
+              <p className="mt-1 text-small font-semibold">
+                rounded-xl · bg-muted
+              </p>
+            </Card>
           </div>
           <Card size="compact" tone="flat" className="space-y-2">
             <SectionLabel>Duration scale &amp; springs</SectionLabel>
@@ -378,6 +434,13 @@ export default function DesignSystemLab() {
               </Button>
               <Button variant="nutrition">Log food</Button>
               <Button variant="nutrition-tinted">Food tinted</Button>
+              <Button variant="destructive-tinted">Remove</Button>
+              <a
+                href="#ds-colours"
+                className="link-standalone inline-flex min-h-11 items-center px-2 text-sm font-medium"
+              >
+                Standalone link
+              </a>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm">Small (36 px)</Button>
@@ -416,7 +479,7 @@ export default function DesignSystemLab() {
               <Tooltip content="Tooltip opens on tap and closes on outside tap.">
                 <Button
                   variant="secondary"
-                  size="sm"
+                  size="md"
                   leftIcon={<Info className="size-4" />}
                 >
                   Tooltip
@@ -543,7 +606,7 @@ export default function DesignSystemLab() {
             Banners, sheets &amp; states
           </SectionHeading>
           <div className="space-y-2">
-            {bannerOpen && (
+            {bannerOpen ? (
               <Banner
                 variant="info"
                 title="Info banner"
@@ -551,6 +614,17 @@ export default function DesignSystemLab() {
                 onDismiss={() => setBannerOpen(false)}
                 dismissLabel="Dismiss info banner"
               />
+            ) : (
+              <Button
+                variant="ghost"
+                size="md"
+                onClick={() => {
+                  haptic("select");
+                  setBannerOpen(true);
+                }}
+              >
+                Restore info banner
+              </Button>
             )}
             <Banner
               variant="warning"
@@ -559,7 +633,7 @@ export default function DesignSystemLab() {
             />
             <Banner
               variant="neutral"
-              description="Quiet neutral notice without a bold headline."
+              description="Offline: saved on this device and queued to sync."
             />
           </div>
           <Card size="compact" tone="flat" className="flex flex-wrap gap-2">
@@ -575,6 +649,34 @@ export default function DesignSystemLab() {
             <Button variant="secondary" onClick={() => setChoiceOpen(true)}>
               Open ChoiceSheet
             </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                haptic("success");
+                toast.success("Sample success toast");
+              }}
+            >
+              Success toast
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                haptic("error");
+                toast.error("Sample error toast");
+              }}
+            >
+              Error toast
+            </Button>
+          </Card>
+          <Card size="compact" tone="flat" className="space-y-2">
+            <SectionLabel>Loading skeleton (soft opacity pulse)</SectionLabel>
+            <div className="flex items-center gap-3">
+              <Skeleton className="size-11 rounded-full shrink-0" />
+              <div className="flex-1 space-y-2">
+                <Skeleton className="h-4 w-2/3" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+            </div>
           </Card>
           <div className="grid gap-3 sm:grid-cols-2">
             <Card size="compact" tone="flat">
@@ -607,7 +709,7 @@ export default function DesignSystemLab() {
             Food art (natural-colour v2)
           </SectionHeading>
           <Card size="hero" tone="flat">
-            <div className="grid grid-cols-5 gap-3">
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
               {FOOD_KINDS.map((kind) => (
                 <div
                   key={kind}

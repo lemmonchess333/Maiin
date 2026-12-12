@@ -300,7 +300,7 @@ export default function FoodHeroCard({
                 haptic("light");
                 setShareOpen(true);
               }}
-              className="size-[44px] flex items-center justify-center rounded-lg text-nutrition hover:bg-muted/60 active:scale-95 transition"
+              className="size-[44px] flex items-center justify-center rounded-lg text-nutrition-strong hover:bg-muted/60 active:scale-95 transition-[background-color,transform] duration-fast"
             >
               <Share2 className="size-4" aria-hidden="true" />
             </button>

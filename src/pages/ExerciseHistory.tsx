@@ -422,7 +422,7 @@ export default function ExerciseHistory() {
             onClick={goBack}
             aria-label="Back"
             icon={<ChevronLeft className="size-5 text-foreground" />}
-            className="rounded-full bg-card hover:bg-card card-shadow"
+            className="rounded-full bg-card hover:bg-card surface-flat"
           />
           <ExerciseThumb
             exerciseId={exercise?.id ?? decodedName}
@@ -698,7 +698,9 @@ export default function ExerciseHistory() {
                         ? "Reps"
                         : m === "1RM"
                           ? "Est. 1RM"
-                          : m,
+                          : m === "Max Weight"
+                            ? "Max weight"
+                            : m,
                   }))}
                   className="p-0.5 rounded-full [&_button]:flex-none [&_button]:min-w-[44px] [&_button]:rounded-full [&_button]:px-2 [&_button]:text-micro @max-[12em]:w-full @max-[12em]:flex-col @max-[12em]:rounded-2xl"
                 />
@@ -746,7 +748,7 @@ export default function ExerciseHistory() {
                       key={s.workoutId}
                       to={`/workout/${encodeURIComponent(s.workoutId)}`}
                       onClick={() => haptic("light")}
-                      className="flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                     >
                       <div className="min-w-[min(100%,8em)] flex-1">
                         <div className="flex items-center gap-1.5">

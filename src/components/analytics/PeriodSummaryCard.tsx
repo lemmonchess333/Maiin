@@ -20,6 +20,7 @@ import { abbreviateK } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
 import { binAxis } from "@/components/analytics/binAxis";
 import { buttonClasses } from "@/components/ui/buttonClasses";
+import { haptic } from "@/lib/haptic";
 import ChartReading, {
   type ChartReadingLine,
 } from "@/components/analytics/ChartReading";
@@ -179,6 +180,7 @@ export default function PeriodSummaryCard({
   function choose(index: number) {
     const figure = figures[index];
     if (!figure) return;
+    haptic("select");
     optionRefs.current[index]?.focus();
     setMetric(figure.metric);
   }
@@ -263,7 +265,7 @@ export default function PeriodSummaryCard({
                   "min-w-0 rounded-lg px-2 py-2 text-left",
                   "active:scale-[0.97] motion-safe:transition-[background-color,scale]",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                  selected && "bg-muted"
+                  selected && "bg-muted ring-1 ring-inset ring-border"
                 )}
               >
                 <span className="block text-h2 font-extrabold font-figure tabular-nums leading-tight text-foreground">

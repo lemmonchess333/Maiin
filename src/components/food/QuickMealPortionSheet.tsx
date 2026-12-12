@@ -315,6 +315,8 @@ export default function QuickMealPortionSheet({
             </option>
           ))}
         </Select>
+      </div>
+      <div className="shrink-0 border-t border-border/40 bg-background px-4 py-3">
         <Button
           variant="nutrition"
           fullWidth

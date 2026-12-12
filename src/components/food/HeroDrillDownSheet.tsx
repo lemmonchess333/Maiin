@@ -127,7 +127,7 @@ function MacroRow({ label, consumed, target, color, mode }: MacroRowProps) {
           </span>
         </span>
       </div>
-      <div className="h-1.5 rounded-full overflow-hidden bg-muted">
+      <div className="h-1.5 rounded-full overflow-hidden bg-muted-foreground/20">
         <div
           className="h-full rounded-full transition-[width]"
           style={{ width: `${pct}%`, background: color }}
@@ -208,7 +208,7 @@ function MicroRow({
           </span>
         </span>
       </div>
-      <div className="h-1.5 rounded-full overflow-hidden bg-muted">
+      <div className="h-1.5 rounded-full overflow-hidden bg-muted-foreground/20">
         <div
           className="h-full rounded-full transition-[width]"
           style={{ width: `${pct}%`, background: barColor }}
@@ -333,7 +333,7 @@ export default function HeroDrillDownSheet({
                 {calorieBarPct}%
               </span>
             </div>
-            <div className="h-2 rounded-full overflow-hidden bg-muted">
+            <div className="h-2 rounded-full overflow-hidden bg-muted-foreground/20">
               <div
                 className="h-full rounded-full transition-[width]"
                 style={{
@@ -389,7 +389,7 @@ export default function HeroDrillDownSheet({
                   </span>
                 )}
               </div>
-              <div className="h-1.5 rounded-full overflow-hidden bg-muted">
+              <div className="h-1.5 rounded-full overflow-hidden bg-muted-foreground/20">
                 <div
                   className="h-full rounded-full transition-[width]"
                   style={{

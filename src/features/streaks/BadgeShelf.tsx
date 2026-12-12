@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { Trophy } from "lucide-react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Button } from "@/components/ui/Button";
+import { haptic } from "@/lib/haptic";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
@@ -125,43 +126,51 @@ export default function BadgeShelf({
             </p>
           )}
           {badges.length > 0 ? (
-            <ul className="grid grid-cols-4 gap-2" aria-label="Recent badges">
-              {badges.map((badge) => (
-                <li key={badge.id} className="min-w-0">
-                  {isOwn ? (
-                    <Button
-                      variant="ghost"
-                      className="w-full h-auto flex-col items-center justify-start gap-1 px-1 py-1.5 font-normal"
-                      onClick={() => setInspecting(badge)}
-                    >
-                      <BadgeHex
-                        Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
-                        tier={badge.tier}
-                        earned
-                        size={56}
-                        imageSrc={BADGE_ART[badge.id]}
-                      />
-                      <span className="text-xs text-muted-foreground text-center leading-tight">
-                        {badge.name}
-                      </span>
-                    </Button>
-                  ) : (
-                    <div className="flex flex-col items-center gap-1">
-                      <BadgeHex
-                        Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
-                        tier={badge.tier}
-                        earned
-                        size={56}
-                        imageSrc={BADGE_ART[badge.id]}
-                      />
-                      <span className="text-xs text-muted-foreground text-center leading-tight">
-                        {badge.name}
-                      </span>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <div className="@container">
+              <ul
+                className="grid grid-cols-4 @max-[20rem]:grid-cols-2 gap-2"
+                aria-label="Recent badges"
+              >
+                {badges.map((badge) => (
+                  <li key={badge.id} className="min-w-0">
+                    {isOwn ? (
+                      <Button
+                        variant="ghost"
+                        className="w-full h-auto flex-col items-center justify-start gap-1 px-1 py-1.5 font-normal"
+                        onClick={() => {
+                          haptic("light");
+                          setInspecting(badge);
+                        }}
+                      >
+                        <BadgeHex
+                          Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
+                          tier={badge.tier}
+                          earned
+                          size={56}
+                          imageSrc={BADGE_ART[badge.id]}
+                        />
+                        <span className="text-xs text-muted-foreground text-center leading-tight">
+                          {badge.name}
+                        </span>
+                      </Button>
+                    ) : (
+                      <div className="flex flex-col items-center gap-1">
+                        <BadgeHex
+                          Icon={BADGE_ICONS[badge.lucideIcon] ?? Trophy}
+                          tier={badge.tier}
+                          earned
+                          size={56}
+                          imageSrc={BADGE_ART[badge.id]}
+                        />
+                        <span className="text-xs text-muted-foreground text-center leading-tight">
+                          {badge.name}
+                        </span>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : (
             ready &&
             !failed && (

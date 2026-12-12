@@ -3,6 +3,7 @@ import { Timestamp } from "firebase/firestore";
 import { createMealEntry, notifyMealsLogged } from "@/lib/mealEntry";
 import { useUid } from "@/lib/auth";
 import { toast } from "@/lib/toast";
+import { haptic } from "@/lib/haptic";
 import { localDateString } from "@/lib/dateHelpers";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -105,6 +106,7 @@ export function ManualFoodLogger({
       notifyMealsLogged(uid, [savedMeal.id], "Logged manually", {
         path: "manual",
       });
+      haptic("success");
 
       /* F2d grill — auto-add to Quick Add pantry. Fire-and-forget;
          the favourites collection is a best-effort cache (see

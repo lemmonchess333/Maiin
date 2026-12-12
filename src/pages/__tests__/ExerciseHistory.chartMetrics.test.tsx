@@ -132,7 +132,7 @@ describe("charts older than 3 months are Pro (whole-app grill Q84)", () => {
 describe("exercise chart metric records", () => {
   it("keeps a weight best outside the selected range in the record comparison", async () => {
     await open();
-    select("Max Weight");
+    select("Max weight");
     expect(chart().data.map((p: { isPR: boolean }) => p.isPR)).toEqual([
       false,
       false,
@@ -169,7 +169,7 @@ describe("exercise chart metric records", () => {
   it("keeps fractional loads and the same record decisions in pounds", async () => {
     h.unit = "lbs";
     await open();
-    select("Max Weight");
+    select("Max weight");
     expect(chart().data.at(-1).value).toBe(181.9);
     expect(chart().unit).toBe("lb");
     expect(chart().data.every((p: { isPR: boolean }) => !p.isPR)).toBe(true);
@@ -215,13 +215,13 @@ describe("exercise chart metric records", () => {
   it("does not mark a tied weight as a new record", async () => {
     h.workouts = [session("old", 120, 100, 1), session("tie", 1, 100, 8)];
     await open();
-    select("Max Weight");
+    select("Max weight");
     expect(chart().data[0].isPR).toBe(false);
   });
 
   it("reads the chosen metric's latest point against its first in the range", async () => {
     await open();
-    select("Max Weight");
+    select("Max weight");
     // 90 kg three days ago, 82.5 kg yesterday; the 120-day-old session
     // is outside the 3-month range.
     expect(screen.getByTestId("chart-reading").textContent).toMatch(
