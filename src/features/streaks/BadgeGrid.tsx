@@ -198,7 +198,7 @@ export function BadgeGrid() {
           <div key={cat} className="@container space-y-2">
             <SectionHeading>{CATEGORY_LABELS[cat]}</SectionHeading>
             <div
-              className="grid grid-cols-2 @min-[20rem]:grid-cols-3 gap-2"
+              className="grid grid-cols-3 @max-[20rem]:grid-cols-2 gap-2"
               style={{ perspective: "800px" }}
             >
               {badges.map((badge, i) => {

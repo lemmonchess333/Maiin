@@ -128,7 +128,7 @@ export default function BadgeShelf({
           {badges.length > 0 ? (
             <div className="@container">
               <ul
-                className="grid grid-cols-2 @min-[20rem]:grid-cols-4 gap-2"
+                className="grid grid-cols-4 @max-[20rem]:grid-cols-2 gap-2"
                 aria-label="Recent badges"
               >
                 {badges.map((badge) => (
