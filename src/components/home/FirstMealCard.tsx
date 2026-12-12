@@ -39,7 +39,7 @@ export default function FirstMealCard({
       })}
     >
       <div className="flex flex-wrap items-center gap-3">
-        <div className="size-[40px] shrink-0 rounded-lg bg-nutrition/15 flex items-center justify-center">
+        <div className="size-[40px] shrink-0 rounded-lg bg-nutrition/10 flex items-center justify-center">
           <UtensilsCrossed className="size-[20px] text-nutrition-strong" />
         </div>
         <div className="flex-1 min-w-0 basis-[10em]">

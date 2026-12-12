@@ -1847,7 +1847,7 @@ export default function Onboarding() {
                 inputMode="numeric"
                 enterKeyHint={field.key === "weeklyMinutes" ? "next" : "done"}
                 placeholder={field.placeholder}
-                className="ds-input min-h-11 w-full font-mono tabular-nums placeholder:text-muted-foreground/45"
+                className="ds-input min-h-11 w-full font-mono tabular-nums placeholder:text-muted-foreground"
                 value={field.value}
                 aria-invalid={field.value !== "" && !runningStartValid}
                 onChange={(event) =>

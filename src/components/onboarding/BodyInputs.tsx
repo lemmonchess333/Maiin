@@ -12,7 +12,7 @@ import {
 
 type WeightUnit = "kg" | "lbs" | "st";
 const valueBaseClass =
-  "ds-input w-full min-w-0 min-h-16 text-center font-figure tabular-nums placeholder:text-muted-foreground/40";
+  "ds-input w-full min-w-0 min-h-16 text-center font-figure tabular-nums placeholder:text-muted-foreground";
 /* Each box says its unit under it, and, before anything is entered, shows
    the figure the dial points at as its placeholder: an unanswered box
    stays empty (nothing advances on numbers nobody entered), but an empty

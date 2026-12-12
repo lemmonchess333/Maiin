@@ -131,6 +131,7 @@ export default function Login() {
                 mode (DESIGN_GUIDE §14v, 6 December 2026). */}
             <div className="flex flex-col items-center gap-1">
               <Button
+                variant="neutral"
                 fullWidth
                 size="md"
                 className="bg-stage-foreground text-stage hover:bg-stage-foreground/90 focus-visible:ring-stage-foreground focus-visible:ring-offset-stage"
