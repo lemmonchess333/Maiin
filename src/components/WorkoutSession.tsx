@@ -3008,7 +3008,7 @@ export default function WorkoutSession({
                       >
                         {drawing ? (
                           <>
-                            <span className="absolute bottom-2 h-4 w-1/2 rounded-[50%] bg-foreground/[0.07] blur-md" />
+                            <span className="absolute bottom-2 h-4 w-1/2 rounded-full bg-foreground/[0.07] blur-md" />
                             <img
                               key={drawing.src}
                               src={formArtCutoutUrl(drawing)}

@@ -63,20 +63,34 @@ import PeriodSummaryCard, {
 import PerformanceSection from "@/components/analytics/PerformanceSection";
 import AnalyticsTrends from "@/components/analytics/AnalyticsTrends";
 import AnalyticsMuscles from "@/components/analytics/AnalyticsMuscles";
-import TrainingWeeksCard from "@/components/analytics/TrainingWeeksCard";
+const TrainingWeeksCard = lazyRetry(
+  () => import("@/components/analytics/TrainingWeeksCard")
+);
 import {
   liftingBins,
   liftingFigures,
   runningBins,
   runningFigures,
 } from "@/lib/trainingWeeks";
-import LiftProgressCard from "@/components/analytics/LiftProgressCard";
-import MuscleVolumeCard from "@/components/analytics/MuscleVolumeCard";
+const LiftProgressCard = lazyRetry(
+  () => import("@/components/analytics/LiftProgressCard")
+);
+const MuscleVolumeCard = lazyRetry(
+  () => import("@/components/analytics/MuscleVolumeCard")
+);
 import { volumeTargetsFor } from "@/features/program/volumeTargets";
-import RunPaceCard from "@/components/analytics/RunPaceCard";
-import FastestKilometresCard from "@/components/analytics/FastestKilometresCard";
-import WeightRateCard from "@/components/analytics/WeightRateCard";
-import FoodDaysCard from "@/components/analytics/FoodDaysCard";
+const RunPaceCard = lazyRetry(
+  () => import("@/components/analytics/RunPaceCard")
+);
+const FastestKilometresCard = lazyRetry(
+  () => import("@/components/analytics/FastestKilometresCard")
+);
+const WeightRateCard = lazyRetry(
+  () => import("@/components/analytics/WeightRateCard")
+);
+const FoodDaysCard = lazyRetry(
+  () => import("@/components/analytics/FoodDaysCard")
+);
 import { foodDaysReading } from "@/lib/foodDays";
 import { useDailyTargetsInRange } from "@/hooks/useDailyTargetsInRange";
 import {
@@ -108,16 +122,24 @@ import {
   paceTableFromFitness,
   predictedRaceTimesFromFitness,
 } from "@/lib/runPaces";
-import FoodAverages from "@/components/analytics/FoodAverages";
-import WorkoutHistoryList from "@/components/workout/WorkoutHistoryList";
+const FoodAverages = lazyRetry(
+  () => import("@/components/analytics/FoodAverages")
+);
+const WorkoutHistoryList = lazyRetry(
+  () => import("@/components/workout/WorkoutHistoryList")
+);
 import SectionEmptyCTA from "@/components/analytics/SectionEmptyCTA";
 import ProgressDayOne from "@/components/analytics/ProgressDayOne";
 import AnalyticsGoDeeper, {
   AnalyticsBackRow,
   type AnalyticsPage,
 } from "@/components/analytics/AnalyticsGoDeeper";
-import RacePredictionsCard from "@/components/analytics/RacePredictionsCard";
-import RunIntensitySplitCard from "@/components/analytics/RunIntensitySplitCard";
+const RacePredictionsCard = lazyRetry(
+  () => import("@/components/analytics/RacePredictionsCard")
+);
+const RunIntensitySplitCard = lazyRetry(
+  () => import("@/components/analytics/RunIntensitySplitCard")
+);
 import { distanceLabel } from "@/lib/runLabels";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";

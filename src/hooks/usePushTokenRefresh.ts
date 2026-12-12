@@ -1,11 +1,9 @@
 import { useEffect } from "react";
 import { useUid } from "@/lib/auth";
 import {
-  refreshDeviceTokenForCurrentUser,
   getPushTokenLifecycleGeneration,
   onPushTokenLifecycleReady,
-} from "@/lib/pushNotifications";
-import { listenForNativePushRefresh } from "@/lib/nativePush";
+} from "@/lib/pushTokenLifecycle";
 import { logger } from "@/lib/logger";
 
 /**
@@ -25,15 +23,24 @@ export function usePushTokenRefresh(): void {
 
     const refresh = () => {
       if (cancelled) return;
-      void refreshDeviceTokenForCurrentUser(
-        uid,
-        getPushTokenLifecycleGeneration()
-      );
+      const generation = getPushTokenLifecycleGeneration();
+      void import("@/lib/pushNotifications")
+        .then(({ refreshDeviceTokenForCurrentUser }) => {
+          if (cancelled) return;
+          return refreshDeviceTokenForCurrentUser(uid, generation);
+        })
+        .catch((error) => {
+          if (!cancelled)
+            logger.warn("[push] token refresh module failed", error);
+        });
     };
 
     refresh();
     const stopLifecycle = onPushTokenLifecycleReady(refresh);
-    void listenForNativePushRefresh(refresh)
+    void import("@/lib/nativePush")
+      .then(({ listenForNativePushRefresh }) =>
+        listenForNativePushRefresh(refresh)
+      )
       .then((stop) => {
         if (cancelled) stop();
         else stopNative = stop;

@@ -422,7 +422,9 @@ describe("DS ratchets — surface-level drift", () => {
   // they were drawn as, counted here now instead of as motion buttons.
   // 285 → 281: locked in after PR #3833 migrated four remaining hand-rolled
   // controls onto primitives / cleaned up workout dock markup.
-  const RAW_BUTTON_BASELINE = 281;
+  // 281 → 273: migrated ExercisePicker close, Program header Done/overflow,
+  // ProgrammeRunSection dismiss X (×3) and Edit run plan onto Button/IconButton.
+  const RAW_BUTTON_BASELINE = 273;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length
@@ -1062,10 +1064,62 @@ describe("DS ratchets — surface-level drift", () => {
       const src = readFileSync(file, "utf8");
       for (const m of src.matchAll(/\brounded-\[([^\]]+)\]/g)) {
         const val = m[1];
-        // Tiny chart/calendar bar tips (2–3px), inherit, and 50% circles.
-        if (/^(?:2|2\.5|3)px$|^inherit$|^50%$/.test(val)) continue;
+        // Tiny chart/calendar bar tips (2–3px) and inherit.
+        if (/^(?:2|2\.5|3)px$|^inherit$/.test(val)) continue;
         const line = src.slice(0, m.index).split("\n").length;
         offenders.push(`${rel}:${line} (${m[0]})`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  // Inline `style={{ borderRadius / boxShadow }}` must not become a backdoor
+  // around the Tailwind radius and shadow scale guards above. Token values
+  // (`var(--ds-shadow-*)`), `"none"`, Framer Motion transforms, and the
+  // documented non-elevation geometry sites below are permitted; any new
+  // off-scale inline radius or shadow fails here.
+  const INLINE_RADIUS_SHADOW_EXEMPT_FILES = new Set([
+    "components/Avatar.tsx", // ring border halo around circular avatar
+    "components/FoodCameraModal.tsx", // live scan laser glow
+    "components/SortableExerciseRow.tsx", // drag-ghost elevation & grip dots
+    "components/food/FoodComposerCard.tsx", // focus ring halo on multi-control box
+    "components/food/MacroColumn.tsx", // inset bar shadow
+    "components/food/ScanGrow.tsx", // animated Framer Motion borderRadius transform
+    "components/paywall/ScanDemo.tsx", // demo scan laser glow
+    "components/program/ProgrammeWeekSelector.tsx", // sport glow transition
+    "components/run/PlaceDisc.tsx", // podium rank inset ring
+    "components/run/RunBottomSheet.tsx", // dark map stage sheet elevation & bar tips
+    "components/share/ShareCardRenderer.tsx", // rasterised share-card canvas layout
+    "components/social/LeaderboardRow.tsx", // podium rank inset ring
+    "components/ui/RunControlButton.tsx", // dark map stage floating control shadow
+    "components/workout/AnniversaryReveal.tsx", // medal aura glow
+    "features/challenges/ChallengeCard.tsx", // challenge tier inset ring
+    "features/challenges/ChallengeFinaleCard.tsx", // challenge tier inset ring
+    "pages/Run.tsx", // pace zone micro bar tip (3px)
+  ]);
+  it("inline style borderRadius and boxShadow values stay on tokens or documented geometry exceptions", () => {
+    const offenders: string[] = [];
+    for (const file of FILES) {
+      const rel = relative(srcRoot, file);
+      if (
+        rel.startsWith("website/") ||
+        INLINE_RADIUS_SHADOW_EXEMPT_FILES.has(rel)
+      )
+        continue;
+      const raw = readFileSync(file, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
+        .replace(
+          /(^|[^:\\])\/\/[^\n]*/g,
+          (m, lead: string) => lead + " ".repeat(m.length - lead.length)
+        );
+      for (const m of raw.matchAll(
+        /\b(borderRadius|boxShadow)\s*:\s*([^,}\n]+)/g
+      )) {
+        const val = m[2].trim();
+        if (/^["']none["']$/.test(val) || /var\(--ds-shadow-/.test(val))
+          continue;
+        const line = raw.slice(0, m.index).split("\n").length;
+        offenders.push(`${rel}:${line} (${m[1]}: ${val})`);
       }
     }
     expect(offenders).toEqual([]);

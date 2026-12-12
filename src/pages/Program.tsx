@@ -33,6 +33,7 @@ import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { Collapse } from "@/components/ui/Collapse";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import LiftSessionView from "@/components/program/LiftSessionView";
@@ -867,25 +868,22 @@ function ProgramInner() {
           {activeTab === "lift" &&
             (programState?.workouts?.length ?? 0) > 0 &&
             reorderMode && (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
                 onClick={() => setReorderMode(false)}
-                className="px-3 py-1.5 min-h-[44px] inline-flex items-center rounded-lg text-xs font-semibold text-foreground"
+                className="px-3 text-xs font-semibold text-foreground"
               >
                 Done
-              </button>
+              </Button>
             )}
-          <button
-            type="button"
+          <IconButton
+            variant="ghost"
             onClick={() => setShowOverflow(true)}
-            className="p-2 rounded-lg hover:bg-muted transition-colors"
-            style={{ minWidth: 44, minHeight: 44 }}
             aria-label="More options"
             aria-haspopup="dialog"
             aria-expanded={showOverflow}
-          >
-            <MoreHorizontal className="size-4 text-muted-foreground" />
-          </button>
+            icon={<MoreHorizontal className="size-4" />}
+          />
         </>
       }
       /* Sport-coded 2-tab switch: purple = lift, coral = run. */

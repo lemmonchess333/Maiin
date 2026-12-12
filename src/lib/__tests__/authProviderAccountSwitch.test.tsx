@@ -98,6 +98,12 @@ vi.mock("../firebaseApp", () => ({
   app: {},
   firebaseConfig: {},
 }));
+vi.mock("@/lib/pushTokenLifecycle", () => ({
+  withPushTokenLifecycleTransition: (operation: () => Promise<unknown>) =>
+    H.transition(operation),
+  invalidatePushTokenLifecycle: vi.fn(),
+  waitForPendingPushRegistration: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("@/lib/pushNotifications", () => ({
   withPushTokenLifecycleTransition: (operation: () => Promise<unknown>) =>
     H.transition(operation),

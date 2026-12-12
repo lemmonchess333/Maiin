@@ -24,7 +24,6 @@ import {
   type User,
   type UserCredential,
 } from "firebase/auth";
-import { getFunctions, httpsCallable } from "firebase/functions";
 import { toast } from "@/lib/toast";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { clearEmailChange, emailChangeLanded } from "./emailChangeNote";
@@ -48,11 +47,9 @@ import { getDeviceTimezone, shouldUpdateTimezone } from "@/lib/captureTimezone";
 import { onAppResume } from "./appResume";
 import {
   invalidatePushTokenLifecycle,
-  stopListeningForForegroundPush,
-  unregisterDeviceToken,
   waitForPendingPushRegistration,
   withPushTokenLifecycleTransition,
-} from "@/lib/pushNotifications";
+} from "@/lib/pushTokenLifecycle";
 import { useAccountUsageAnalytics } from "@/hooks/useAccountUsageAnalytics";
 import { forgetAnalyticsNoticeShown } from "@/lib/analyticsProvider";
 import { stripUndefined } from "@/lib/firestoreGuards";
@@ -1339,9 +1336,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           .then(({ forgetPlacingHistory }) => forgetPlacingHistory())
           .catch(() => {});
         void Promise.allSettled([
-          import("./customExercises").then((m) => m.resetCustomExercisesCache()),
+          import("./customExercises").then((m) =>
+            m.resetCustomExercisesCache()
+          ),
           import("./crossTraining").then((m) => m.resetCrossTrainingCache()),
-          import("./customIntervals").then((m) => m.resetCustomIntervalsCache()),
+          import("./customIntervals").then((m) =>
+            m.resetCustomIntervalsCache()
+          ),
           import("./shoeRotation").then((m) => m.resetShoeRolesCache()),
         ]);
       }
@@ -1581,6 +1582,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const outgoingUid = auth.currentUser?.uid;
       if (!outgoingUid) return;
       invalidatePushTokenLifecycle();
+      const { stopListeningForForegroundPush, unregisterDeviceToken } =
+        await import("@/lib/pushNotifications");
       stopListeningForForegroundPush();
       await waitForPendingPushRegistration(outgoingUid);
       await unregisterDeviceToken(outgoingUid);
@@ -1842,6 +1845,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
        link via the Admin SDK (works for any account) and emails it via
        Resend, so a Google/Apple user can set a password. Matches Spotify /
        MyFitnessPal. Native uses the same callable. */
+    const { getFunctions, httpsCallable } = await import("firebase/functions");
     const fn = httpsCallable<{ email: string }, { ok: boolean }>(
       getFunctions(),
       "sendPasswordResetLinkCallable"

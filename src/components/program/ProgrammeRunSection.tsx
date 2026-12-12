@@ -1629,17 +1629,16 @@ export default function ProgrammeRunSection({
                 </div>
                 <ChevronRight className="size-4 text-muted-foreground shrink-0 @max-[16em]:hidden" />
               </button>
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                aria-label="Dismiss the 30-minute goal"
+                icon={<X className="size-4" />}
+                className="-my-2 -mr-2 shrink-0 text-muted-foreground"
                 onClick={() => {
                   haptic();
                   dismissStarterOffer();
                 }}
-                aria-label="Dismiss the 30-minute goal"
-                className="size-11 -my-2 -mr-2 flex items-center justify-center shrink-0 text-muted-foreground"
-              >
-                <X className="size-4" />
-              </button>
+              />
             </Card>
           )}
 
@@ -1677,17 +1676,16 @@ export default function ProgrammeRunSection({
                 </div>
                 <ChevronRight className="size-4 text-muted-foreground shrink-0 @max-[16em]:hidden" />
               </button>
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                aria-label="Dismiss the plan with no race date"
+                icon={<X className="size-4" />}
+                className="-my-2 -mr-2 shrink-0 text-muted-foreground"
                 onClick={() => {
                   haptic();
                   dismissRollingOffer();
                 }}
-                aria-label="Dismiss the plan with no race date"
-                className="size-11 -my-2 -mr-2 flex items-center justify-center shrink-0 text-muted-foreground"
-              >
-                <X className="size-4" />
-              </button>
+              />
             </Card>
           )}
 
@@ -1729,17 +1727,16 @@ export default function ProgrammeRunSection({
                 </div>
                 <ChevronRight className="size-4 text-muted-foreground shrink-0 @max-[16em]:hidden" />
               </button>
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
+                aria-label="Dismiss set a race goal"
+                icon={<X className="size-4" />}
+                className="-my-2 -mr-2 shrink-0 text-muted-foreground"
                 onClick={() => {
                   haptic();
                   dismissSetRaceGoal();
                 }}
-                aria-label="Dismiss set a race goal"
-                className="size-11 -my-2 -mr-2 flex items-center justify-center shrink-0 text-muted-foreground"
-              >
-                <X className="size-4" />
-              </button>
+              />
             </Card>
           )}
         </div>
@@ -2358,19 +2355,19 @@ export default function ProgrammeRunSection({
           the one way in. */}
       {!showRaceCard && !raceElapsedBanner && (
         <div className="flex justify-end pt-2 border-t border-border/30">
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             onClick={() => {
               haptic();
               navigate("/settings/run-plan", {
                 state: { backTo: "/program", backLabel: "Train" },
               });
             }}
-            className="inline-flex items-center gap-0.5 min-h-[44px] px-2 -my-1 -mr-1 text-xs font-medium text-muted-foreground hover:text-foreground motion-safe:active:scale-[0.97] transition-transform rounded-md"
+            className="gap-0.5 px-2 -my-1 -mr-1 text-xs font-medium text-muted-foreground hover:text-foreground"
           >
             Edit run plan
             <ChevronRight className="size-3.5" />
-          </button>
+          </Button>
         </div>
       )}
 

@@ -109,7 +109,9 @@ import {
 import { useSubscription } from "@/lib/subscription";
 import { useFoodAnalysis } from "@/hooks/useFoodAnalysis";
 import { useAiConsent } from "@/hooks/useAiConsent";
-import AiConsentSheet from "@/components/food/AiConsentSheet";
+const AiConsentSheet = lazyRetry(
+  () => import("@/components/food/AiConsentSheet")
+);
 import { useEffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useVoiceFoodInput } from "@/hooks/useVoiceFoodInput";
@@ -3266,7 +3268,11 @@ export default function Food() {
 
       {/* The one AI question, for the composer and the scanner alike. It
           raises itself above the scanner when a photo asks. */}
-      <AiConsentSheet {...aiConsent.sheet} />
+      {aiConsent.sheet.open && (
+        <Suspense fallback={null}>
+          <AiConsentSheet {...aiConsent.sheet} />
+        </Suspense>
+      )}
     </PageShell>
   );
 }

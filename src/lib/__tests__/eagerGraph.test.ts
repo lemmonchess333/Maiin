@@ -70,6 +70,19 @@ const DEFERRED: { path: string; kb: number; why: string }[] = [
     kb: 81,
     why: "pulls leo-profanity, whose bundled French word list alone is 81 KB",
   },
+  {
+    path: "src/lib/pushNotifications.ts",
+    kb: 24,
+    why:
+      "FCM registration/revocation + Cloud Functions callables + SW " +
+      "registration — only needed once signed in or signing out; coordinate " +
+      "lifecycle state via @/lib/pushTokenLifecycle instead",
+  },
+  {
+    path: "src/lib/nativePush.ts",
+    kb: 5,
+    why: "native FCM plugin wrapper — only needed once signed in",
+  },
 ];
 
 /**
@@ -213,6 +226,13 @@ const DEFERRED_PACKAGES: { spec: string; why: string }[] = [
     why:
       "the web analytics SDK. analyticsProvider starts it once the app " +
       "has, on the web only; nothing waits on it to draw",
+  },
+  {
+    spec: "firebase/functions",
+    why:
+      "the Cloud Functions SDK. Login never calls a function on first paint " +
+      "(only resetPassword, sign-out token release, and signed-in flows do); " +
+      "load it with import() where it is used",
   },
   {
     spec: "framer-motion",
@@ -372,6 +392,23 @@ describe("signed-in app chrome (Layout)", () => {
       expect(
         chain ? chain.join("\n    → ") : null,
         `Layout eagerly imports ${path}:\n    `
+      ).toBeNull();
+    }
+  });
+});
+
+describe("Food's closed sheets", () => {
+  it("draws Food without sheets that are closed when it first draws", () => {
+    const graph = eagerGraph(resolve(SRC, "pages/Food.tsx"));
+    for (const path of [
+      "components/ui/BottomSheet.tsx",
+      "components/food/AiConsentSheet.tsx",
+      "components/share/ShareCardSheet.tsx",
+    ]) {
+      const chain = graph.get(resolve(SRC, path));
+      expect(
+        chain ? chain.join("\n    → ") : null,
+        `Food eagerly imports ${path}:\n    `
       ).toBeNull();
     }
   });
