@@ -225,7 +225,7 @@ import type { LiftMomentFacts, PostMoment } from "@/lib/postMoments";
 import GuideHint from "@/components/guide/GuideHint";
 import { firstSetBody } from "@/lib/firstGuide";
 import { nothingToLoad } from "@/lib/homeHero";
-import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
+import { liftUnitLabel, loadIn, loadToKg, type LiftUnit } from "@/lib/liftLoad";
 import { sessionWork, workFigure } from "@/lib/liftFigures";
 import {
   formatKitLoad,
@@ -235,6 +235,7 @@ import {
 } from "@/features/program/loadSteps";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useLiftLiveActivity } from "@/hooks/useLiftLiveActivity";
+import { useWatchLiftCompanion } from "@/hooks/useWatchLiftCompanion";
 import { liftArtFor } from "@/lib/liveActivityArt";
 import RevealBoundary from "@/components/RevealBoundary";
 const NO_RELOAD = { reloadOnChunkError: false } as const;
@@ -1399,7 +1400,13 @@ export default function WorkoutSession({
     const sets = at ? setLogs[at.exerciseIndex] : undefined;
     const set = at && sets ? sets[at.setIndex] : undefined;
     if (!at || !exercise || !sets || !set) return undefined;
-    return { exercise, sets, set, setIndex: at.setIndex };
+    return {
+      exercise,
+      exerciseIndex: at.exerciseIndex,
+      sets,
+      set,
+      setIndex: at.setIndex,
+    };
   })();
   const [expandedWarmups, setExpandedWarmups] = useState<
     Record<number, boolean>
@@ -1531,6 +1538,20 @@ export default function WorkoutSession({
   );
 
   const stopRest = useCallback(() => setRest(null), []);
+  const extendRestFromWatch = useCallback((deltaSeconds: number) => {
+    setRest((prev) => {
+      if (!prev) return null;
+      const elapsed = elapsedSecondsSince(prev.startedAt);
+      return { ...prev, target: Math.max(elapsed, prev.target + deltaSeconds) };
+    });
+  }, []);
+  const syncRestTarget = useCallback((nextTarget: number) => {
+    setRest((prev) =>
+      prev && prev.target !== nextTarget
+        ? { ...prev, target: nextTarget }
+        : prev
+    );
+  }, []);
 
   /* What the rest timer says to a screen reader, held here in a region
      that is always on the page (the card's own would arrive with its
@@ -1691,18 +1712,35 @@ export default function WorkoutSession({
     });
   };
 
-  // Row checkmarks and the primary CTA share validation, PRs, undo and
-  // progression, including when a lifter completes sets out of order.
-  const completeSet = async (setIdx = currentSetIndex, confirmed = false) => {
-    const set = currentSets[setIdx];
-    if (!set) return;
+  // Row checkmarks, the primary CTA, and the Watch lifting companion share
+  // validation, PRs, undo and progression, including out-of-order sets.
+  const completeSet = async (
+    setIdx = currentSetIndex,
+    confirmed = false,
+    override?: {
+      exIdx?: number;
+      weightKg?: number;
+      reps?: number;
+    }
+  ): Promise<"logged" | "needs_confirm" | "rejected"> => {
+    const targetExIdx = override?.exIdx ?? currentExIndex;
+    const targetExercise = day.exercises[targetExIdx];
+    const targetSets = setLogs[targetExIdx] ?? [];
+    const rawSet = targetSets[setIdx];
+    if (!targetExercise || !rawSet) return "rejected";
     /* A set already marked complete is done. Completing it again re-ran
        the last-set path below — the volume-PR check and `onLogExercise`,
        which mints a fresh commandId per call, so the server's receipt
        dedupe never saw it as a retry — and progressed the exercise twice.
        Reachable from the exercise pills: returning to a finished exercise
        lands the cursor on set 1. Undo (handleUndo) is how a set reopens. */
-    if (set.completed) return;
+    if (rawSet.completed) return "rejected";
+
+    const set = {
+      ...rawSet,
+      weight: override?.weightKg ?? rawSet.weight,
+      reps: override?.reps ?? rawSet.reps,
+    };
 
     // PR E (audit P0 #4): central validator gates PR detection and
     // confetti. Pre-PR-E `checkSetPR` ran directly on unvalidated
@@ -1718,7 +1756,7 @@ export default function WorkoutSession({
     //              lifted, so a typo can't just skip the PR. A yes
     //              completes it and it counts like any other set.
     //   - ok     → proceed.
-    const exName = currentExercise.name;
+    const exName = targetExercise.name;
     const repBucket = getRepBucket(set.reps || 0);
     const currentBucketPR = prMap[exName]?.[repBucket];
     const validation = validateSet({
@@ -1727,36 +1765,48 @@ export default function WorkoutSession({
       // The catalog says what the lift is: a bodyweight lift completes
       // at 0 kg, and a barbell, dumbbell, machine, cable or kettlebell
       // lift asks for a weight first.
-      isBodyweight: isBodyweightExerciseId(currentExercise.exerciseId),
-      equipment: getExerciseById(currentExercise.exerciseId)?.equipment,
-      timed: currentExercise.repUnit === "seconds",
+      isBodyweight: isBodyweightExerciseId(targetExercise.exerciseId),
+      equipment: getExerciseById(targetExercise.exerciseId)?.equipment,
+      timed: targetExercise.repUnit === "seconds",
       currentBestForBucket: currentBucketPR?.weight,
-      plannedWeight: weightToCheckAgainst(currentExercise, currentSets),
+      plannedWeight: weightToCheckAgainst(targetExercise, targetSets),
       unit: liftUnit,
     });
 
     if (!validation.ok) {
       haptic("error");
       toast.error(validation.message);
-      return;
+      return "rejected";
     }
     if (validation.warn && !confirmed && set.confirmedWeight !== set.weight) {
+      if (override?.weightKg !== undefined || override?.reps !== undefined) {
+        setSetLogs((prev) => {
+          const updated = prev.map((sets) => sets.map((s) => ({ ...s })));
+          if (updated[targetExIdx]?.[setIdx]) {
+            updated[targetExIdx][setIdx].weight = set.weight;
+            updated[targetExIdx][setIdx].reps = set.reps;
+          }
+          return updated;
+        });
+      }
       haptic("warning");
       setJumpQuestion({
-        exIdx: currentExIndex,
+        exIdx: targetExIdx,
         setIdx,
         warn: validation.warn,
       });
       setAskingJump(true);
-      return;
+      return "needs_confirm";
     }
 
     // Log the set
     setSetLogs((prev) => {
       const updated = prev.map((sets) => sets.map((s) => ({ ...s })));
-      updated[currentExIndex][setIdx].completed = true;
+      updated[targetExIdx][setIdx].weight = set.weight;
+      updated[targetExIdx][setIdx].reps = set.reps;
+      updated[targetExIdx][setIdx].completed = true;
       if (validation.warn)
-        updated[currentExIndex][setIdx].confirmedWeight = set.weight;
+        updated[targetExIdx][setIdx].confirmedWeight = set.weight;
       return updated;
     });
 
@@ -1766,7 +1816,7 @@ export default function WorkoutSession({
     // once the person has said its weight is right.
     let prContext: NonNullable<typeof lastCompleted>["pr"] | undefined;
     let earnedNewBest = false;
-    if (isSetEligibleForStrengthPr(set.type, currentExercise.repUnit)) {
+    if (isSetEligibleForStrengthPr(set.type, targetExercise.repUnit)) {
       const prResult = checkSetPR(
         exName,
         set.weight,
@@ -1798,7 +1848,7 @@ export default function WorkoutSession({
           setPrResults((previous) =>
             new Map(previous).set(`${exName}:${prBucket}`, {
               ...prResult,
-              setKey: `${currentExIndex}:${setIdx}`,
+              setKey: `${targetExIdx}:${setIdx}`,
               bestBeforeSession,
             })
           );
@@ -1811,8 +1861,8 @@ export default function WorkoutSession({
             );
             haptic("newBest");
             showNewBest({
-              setKey: `${currentExIndex}:${setIdx}`,
-              exerciseId: currentExercise.exerciseId,
+              setKey: `${targetExIdx}:${setIdx}`,
+              exerciseId: targetExercise.exerciseId,
               exerciseName: exName,
               result: prResult,
             });
@@ -1829,7 +1879,7 @@ export default function WorkoutSession({
     // addition to setLogs.
     if (undoTimeoutRef.current) clearTimeout(undoTimeoutRef.current);
     setLastCompleted({
-      exIdx: currentExIndex,
+      exIdx: targetExIdx,
       setIdx,
       pr: prContext,
     });
@@ -1837,13 +1887,13 @@ export default function WorkoutSession({
 
     const updatedLogs = setLogs.map((sets, exIndex) =>
       sets.map((st, setIndex) =>
-        exIndex === currentExIndex && setIndex === setIdx
-          ? { ...st, completed: true }
+        exIndex === targetExIdx && setIndex === setIdx
+          ? { ...st, weight: set.weight, reps: set.reps, completed: true }
           : st
       )
     );
-    const isLastSet = isExerciseDone(updatedLogs[currentExIndex]);
-    const next = nextIncompleteSet(updatedLogs, currentExIndex);
+    const isLastSet = isExerciseDone(updatedLogs[targetExIdx]);
+    const next = nextIncompleteSet(updatedLogs, targetExIdx);
     /* In a superset (Mob1 call 2) the next set is the next exercise's in
        the group, A1 → B1 → A2 → B2, and the rest waits for the end of the
        round: it runs after the group's last exercise, before its first
@@ -1853,22 +1903,17 @@ export default function WorkoutSession({
     const members = supersetAt(
       day.exercises,
       prescription.supersets,
-      currentExIndex
+      targetExIdx
     );
     const turn = members
-      ? nextInSuperset(
-          updatedLogs,
-          members,
-          currentExIndex,
-          set.type === "warmup"
-        )
+      ? nextInSuperset(updatedLogs, members, targetExIdx, set.type === "warmup")
       : null;
     const takeTurn = (to: NonNullable<typeof turn>) => {
       setCurrentExIndex(to.exerciseIndex);
       setCurrentSetIndex(to.setIndex);
       if (!to.rest) stopRest();
       else if (autoRest)
-        startRest(day.exercises[currentExIndex], set.type === "warmup");
+        startRest(day.exercises[targetExIdx], set.type === "warmup");
     };
 
     if (isLastSet) {
@@ -1876,11 +1921,11 @@ export default function WorkoutSession({
       // total work for this exercise in one session. Quietly visible per
       // the presentation policy: one toast, no mechanism talk.
       if (
-        isSetEligibleForStrengthPr(set.type, currentExercise.repUnit) &&
+        isSetEligibleForStrengthPr(set.type, targetExercise.repUnit) &&
         !firedVolumePRs.current.has(exName)
       ) {
         const sessionVolume = exerciseSessionVolume(
-          currentSets
+          targetSets
             .map((st, i) => (i === setIdx ? { ...set, completed: true } : st))
             .filter((st) => st.completed && st.type !== "warmup")
             .map((st) => ({ weightKg: st.weight, reps: st.reps }))
@@ -1924,17 +1969,70 @@ export default function WorkoutSession({
         setCurrentExIndex(next.exerciseIndex);
         setCurrentSetIndex(next.setIndex);
         if (autoRest)
-          startRest(day.exercises[currentExIndex], set.type === "warmup");
+          startRest(day.exercises[targetExIdx], set.type === "warmup");
       }
     } else if (turn) {
       takeTurn(turn);
     } else {
       // Move to next set, start rest timer (unless auto-start is off)
+      if (next && next.exerciseIndex !== currentExIndex) {
+        setCurrentExIndex(next.exerciseIndex);
+      }
       setCurrentSetIndex(next?.setIndex ?? 0);
       if (autoRest)
-        startRest(day.exercises[currentExIndex], set.type === "warmup");
+        startRest(day.exercises[targetExIdx], set.type === "warmup");
     }
+    return "logged";
   };
+
+  /* Apple Watch lifting companion (pure WatchConnectivity, zero HealthKit):
+     mirrors the live cursor set and rest countdown to the Watch and accepts
+     validated log_set / skip_rest / extend_rest wrist commands. */
+  useWatchLiftCompanion({
+    uid: user?.uid ?? null,
+    state:
+      sessionComplete || day.exercises.length === 0
+        ? null
+        : {
+            workoutName: dayLabel ?? liftDayLine(sessionName),
+            exerciseIndex: cursorSet?.exerciseIndex ?? safeExIndex,
+            exerciseName: cursorSet?.exercise.name ?? "",
+            setIndex: cursorSet?.setIndex ?? 0,
+            setNumber: Math.max(1, cursorOrdinal),
+            totalSets: Math.max(1, cursorTotal),
+            weightDisplay: cursorSet
+              ? loadIn(cursorSet.set.weight, liftUnit)
+              : 0,
+            weightUnit: liftUnitLabel(liftUnit),
+            weightStep:
+              liftUnit === "lbs"
+                ? smallPlates
+                  ? 2.5
+                  : 5
+                : smallPlates
+                  ? 1.25
+                  : 2.5,
+            reps: cursorSet?.set.reps ?? 0,
+            isBodyweight: cursorSet
+              ? isBodyweightExerciseId(cursorSet.exercise.exerciseId)
+              : false,
+            isTimed: cursorSet?.exercise.repUnit === "seconds",
+            restEndsAtMs: rest ? rest.startedAt + rest.target * 1000 : null,
+            allDone: !cursorSet,
+            setsDone: totalSetsCompleted,
+          },
+    onLogSet: async ({ exerciseIndex, setIndex, weightDisplay, reps }) =>
+      completeSet(setIndex, false, {
+        exIdx: exerciseIndex,
+        weightKg:
+          weightDisplay !== undefined
+            ? loadToKg(weightDisplay, liftUnit)
+            : undefined,
+        reps,
+      }),
+    onSkipRest: stopRest,
+    onExtendRest: extendRestFromWatch,
+  });
 
   /* Supersets (Mob1 call 2), from an exercise's menu: with the exercise
      after it, or out of its group again. */
@@ -2982,6 +3080,7 @@ export default function WorkoutSession({
                         exerciseName={day.exercises[currentExIndex]?.name}
                         next={restNext}
                         onStop={stopRest}
+                        onTargetChange={syncRestTarget}
                         onAnnounce={announceRest}
                       />
                     </m.div>
@@ -3873,13 +3972,18 @@ export default function WorkoutSession({
           cancelLabel="Change it"
           onCancel={() => {
             setAskingJump(false);
-            if (jumpQuestion?.exIdx === currentExIndex)
+            if (jumpQuestion) {
+              if (jumpQuestion.exIdx !== currentExIndex)
+                setCurrentExIndex(jumpQuestion.exIdx);
               setCurrentSetIndex(jumpQuestion.setIdx);
+            }
           }}
           onConfirm={() => {
             setAskingJump(false);
-            if (jumpQuestion?.exIdx === currentExIndex)
-              void completeSet(jumpQuestion.setIdx, true);
+            if (jumpQuestion)
+              void completeSet(jumpQuestion.setIdx, true, {
+                exIdx: jumpQuestion.exIdx,
+              });
           }}
         />
 

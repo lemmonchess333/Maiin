@@ -17,8 +17,11 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
     private var snapshot: [String: Any]?
     private var commands: [[String: Any]] = []
     private var heartRates: [[String: Any]] = []
+    private var liftSnapshot: [String: Any]?
+    private var liftCommands: [[String: Any]] = []
     private var enabled = false
     private var retiredSessionIds: [String] = []
+    private var retiredLiftSessionIds: [String] = []
     private let maxRetiredSessionIds = 64
     // Shared by applicationContext and sendMessage. Persist it before either
     // channel sends so delayed messages cannot resurrect an older session.
@@ -48,10 +51,13 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
         restore()
         if !releaseEnabled {
             retireSession(snapshot?["sessionId"] as? String)
+            retireLiftSession(liftSnapshot?["sessionId"] as? String)
             enabled = false
             snapshot = nil
             commands.removeAll()
             heartRates.removeAll()
+            liftSnapshot = nil
+            liftCommands.removeAll()
             seenHeartRateIds.removeAll()
             seenHeartRateOrder.removeAll()
             restoredHeartRateBuckets.removeAll()
@@ -82,6 +88,10 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
            phase == "running" || phase == "paused" {
             result["activeSessionId"] = sessionId
         }
+        if let liftId = liftSnapshot?["sessionId"] as? String,
+           liftSnapshot?["allDone"] as? Bool != true {
+            result["activeLiftSessionId"] = liftId
+        }
         return result
     }
 
@@ -93,6 +103,9 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
         let previousRetiredSessionIds = retiredSessionIds
         let previousCommands = commands
         let previousHeartRates = heartRates
+        let previousLiftSnapshot = liftSnapshot
+        let previousRetiredLiftSessionIds = retiredLiftSessionIds
+        let previousLiftCommands = liftCommands
         let previousSeenHeartRateIds = seenHeartRateIds
         let previousSeenHeartRateOrder = seenHeartRateOrder
         let previousRestoredBuckets = restoredHeartRateBuckets
@@ -100,9 +113,12 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
         enabled = value
         if !value {
             retireSession(snapshot?["sessionId"] as? String)
+            retireLiftSession(liftSnapshot?["sessionId"] as? String)
             snapshot = nil
             commands.removeAll()
             heartRates.removeAll()
+            liftSnapshot = nil
+            liftCommands.removeAll()
             seenHeartRateIds.removeAll()
             seenHeartRateOrder.removeAll()
             restoredHeartRateBuckets.removeAll()
@@ -114,6 +130,9 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
             retiredSessionIds = previousRetiredSessionIds
             commands = previousCommands
             heartRates = previousHeartRates
+            liftSnapshot = previousLiftSnapshot
+            retiredLiftSessionIds = previousRetiredLiftSessionIds
+            liftCommands = previousLiftCommands
             seenHeartRateIds = previousSeenHeartRateIds
             seenHeartRateOrder = previousSeenHeartRateOrder
             restoredHeartRateBuckets = previousRestoredBuckets
@@ -236,14 +255,14 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
             let previousRetiredSessionIds = retiredSessionIds
             let previousTransportGeneration = transportGeneration
             retireSession(sessionId)
-            if snapshot == nil { advanceTransportGeneration() }
+            if snapshot == nil && liftSnapshot == nil { advanceTransportGeneration() }
             guard persist() else {
                 retiredSessionIds = previousRetiredSessionIds
                 transportGeneration = previousTransportGeneration
                 lock.unlock()
                 return false
             }
-            if snapshot == nil { send(["kind": "clear"]) }
+            if snapshot == nil && liftSnapshot == nil { send(["kind": "clear"]) }
             lock.unlock()
             return true
         }
@@ -252,6 +271,9 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
         let previousRetiredSessionIds = retiredSessionIds
         let previousCommands = commands
         let previousHeartRates = heartRates
+        let previousLiftSnapshot = liftSnapshot
+        let previousRetiredLiftSessionIds = retiredLiftSessionIds
+        let previousLiftCommands = liftCommands
         let previousSeenHeartRateIds = seenHeartRateIds
         let previousSeenHeartRateOrder = seenHeartRateOrder
         let previousRestoredBuckets = restoredHeartRateBuckets
@@ -264,13 +286,21 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
         seenHeartRateIds.removeAll()
         seenHeartRateOrder.removeAll()
         restoredHeartRateBuckets.removeAll()
-        if sessionId == nil { enabled = false }
+        if sessionId == nil {
+            enabled = false
+            retireLiftSession(previousLiftSnapshot?["sessionId"] as? String)
+            liftSnapshot = nil
+            liftCommands.removeAll()
+        }
         guard persist() else {
             enabled = previousEnabled
             snapshot = previousSnapshot
             retiredSessionIds = previousRetiredSessionIds
             commands = previousCommands
             heartRates = previousHeartRates
+            liftSnapshot = previousLiftSnapshot
+            retiredLiftSessionIds = previousRetiredLiftSessionIds
+            liftCommands = previousLiftCommands
             seenHeartRateIds = previousSeenHeartRateIds
             seenHeartRateOrder = previousSeenHeartRateOrder
             restoredHeartRateBuckets = previousRestoredBuckets
@@ -278,7 +308,11 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
             lock.unlock()
             return false
         }
-        send(["kind": "clear"])
+        if let activeLift = liftSnapshot {
+            send(["kind": "liftSnapshot", "snapshot": activeLift])
+        } else {
+            send(["kind": "clear"])
+        }
         lock.unlock()
         emitStatus()
         return true
@@ -318,6 +352,140 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
         }
         lock.unlock()
         send(["kind": "ack", "ack": acknowledgment])
+        return true
+    }
+
+    // MARK: Lifting Companion
+
+    func publishLift(_ newSnapshot: [String: Any]) -> Bool {
+        lock.lock()
+        guard releaseEnabled && enabled,
+              let incomingSessionId = newSnapshot["sessionId"] as? String,
+              !incomingSessionId.isEmpty,
+              !retiredLiftSessionIds.contains(incomingSessionId) else {
+            lock.unlock()
+            return false
+        }
+        if let current = liftSnapshot,
+           (current["sessionId"] as? String) == incomingSessionId {
+            let currentRevision = current["revision"] as? Int ?? -1
+            let nextRevision = newSnapshot["revision"] as? Int ?? -1
+            let currentTime = current["recordedAtMs"] as? Double ?? 0
+            let nextTime = newSnapshot["recordedAtMs"] as? Double ?? 0
+            if nextRevision < currentRevision ||
+                (nextRevision == currentRevision && nextTime < currentTime) {
+                lock.unlock()
+                return false
+            }
+        }
+        let previousLiftSnapshot = liftSnapshot
+        let previousRetiredLiftSessionIds = retiredLiftSessionIds
+        let previousLiftCommands = liftCommands
+        let previousTransportGeneration = transportGeneration
+        let durable = previousLiftSnapshot == nil ||
+            (previousLiftSnapshot?["sessionId"] as? String) != incomingSessionId ||
+            (previousLiftSnapshot?["revision"] as? Int) != (newSnapshot["revision"] as? Int) ||
+            (previousLiftSnapshot?["allDone"] as? Bool) != (newSnapshot["allDone"] as? Bool)
+        liftSnapshot = newSnapshot
+        advanceTransportGeneration()
+        if previousLiftSnapshot?["sessionId"] as? String != incomingSessionId {
+            retireLiftSession(previousLiftSnapshot?["sessionId"] as? String)
+        }
+        liftCommands.removeAll { ($0["sessionId"] as? String) != incomingSessionId }
+        if newSnapshot["allDone"] as? Bool == true {
+            liftCommands.removeAll()
+        }
+        guard !durable || persist() else {
+            liftSnapshot = previousLiftSnapshot
+            retiredLiftSessionIds = previousRetiredLiftSessionIds
+            liftCommands = previousLiftCommands
+            transportGeneration = previousTransportGeneration
+            lock.unlock()
+            return false
+        }
+        send(["kind": "liftSnapshot", "snapshot": newSnapshot])
+        lock.unlock()
+        if durable { emitStatus() }
+        return true
+    }
+
+    @discardableResult func clearLift(_ sessionId: String?) -> Bool {
+        lock.lock()
+        if let sessionId = sessionId,
+           sessionId != (liftSnapshot?["sessionId"] as? String) {
+            let previousRetiredLiftSessionIds = retiredLiftSessionIds
+            let previousTransportGeneration = transportGeneration
+            retireLiftSession(sessionId)
+            if liftSnapshot == nil { advanceTransportGeneration() }
+            guard persist() else {
+                retiredLiftSessionIds = previousRetiredLiftSessionIds
+                transportGeneration = previousTransportGeneration
+                lock.unlock()
+                return false
+            }
+            if liftSnapshot == nil {
+                if let activeRun = snapshot {
+                    send(["kind": "snapshot", "snapshot": activeRun])
+                } else {
+                    send(["kind": "liftClear"])
+                }
+            }
+            lock.unlock()
+            return true
+        }
+        let previousLiftSnapshot = liftSnapshot
+        let previousRetiredLiftSessionIds = retiredLiftSessionIds
+        let previousLiftCommands = liftCommands
+        let previousTransportGeneration = transportGeneration
+        liftSnapshot = nil
+        retireLiftSession(previousLiftSnapshot?["sessionId"] as? String)
+        advanceTransportGeneration()
+        liftCommands.removeAll()
+        guard persist() else {
+            liftSnapshot = previousLiftSnapshot
+            retiredLiftSessionIds = previousRetiredLiftSessionIds
+            liftCommands = previousLiftCommands
+            transportGeneration = previousTransportGeneration
+            lock.unlock()
+            return false
+        }
+        if let activeRun = snapshot {
+            send(["kind": "snapshot", "snapshot": activeRun])
+        } else {
+            send(["kind": "liftClear"])
+        }
+        lock.unlock()
+        emitStatus()
+        return true
+    }
+
+    func pendingLiftCommands() -> [[String: Any]] {
+        _ = expireStaleSession()
+        lock.lock()
+        defer { lock.unlock() }
+        let nowMs = Date().timeIntervalSince1970 * 1000
+        return liftCommands.filter { ($0["expiresAtMs"] as? Double ?? 0) > nowMs }
+    }
+
+    func acknowledgeLift(_ acknowledgment: [String: Any]) -> Bool {
+        guard let commandId = acknowledgment["commandId"] as? String,
+              let sessionId = acknowledgment["sessionId"] as? String else { return false }
+        lock.lock()
+        guard let index = liftCommands.firstIndex(where: {
+            ($0["commandId"] as? String) == commandId &&
+            ($0["sessionId"] as? String) == sessionId
+        }) else {
+            lock.unlock()
+            return false
+        }
+        let command = liftCommands.remove(at: index)
+        guard persist() else {
+            liftCommands.insert(command, at: index)
+            lock.unlock()
+            return false
+        }
+        lock.unlock()
+        send(["kind": "liftAck", "ack": acknowledgment])
         return true
     }
 
@@ -383,6 +551,81 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
                         "commandId": commandId,
                         "revision": currentRevision ?? -1,
                         "phase": currentPhase,
+                        "accepted": false,
+                        "reason": "stale_or_unavailable"
+                    ]])
+                }
+            }
+        case "liftCommand":
+            guard let command = payload["command"] as? [String: Any],
+                  let sessionId = command["sessionId"] as? String, !sessionId.isEmpty,
+                  let commandId = command["commandId"] as? String, !commandId.isEmpty,
+                  let action = command["action"] as? String,
+                  ["log_set", "skip_rest", "extend_rest"].contains(action),
+                  let expectedRevision = command["expectedRevision"] as? Int else {
+                replyHandler?(["received": false])
+                return
+            }
+            lock.lock()
+            let currentId = liftSnapshot?["sessionId"] as? String
+            let currentRevision = liftSnapshot?["revision"] as? Int
+            let currentAllDone = liftSnapshot?["allDone"] as? Bool ?? false
+            let nowMs = Date().timeIntervalSince1970 * 1000
+            let previousLiftCommands = liftCommands
+            liftCommands.removeAll { ($0["expiresAtMs"] as? Double ?? 0) <= nowMs }
+            if liftCommands.count != previousLiftCommands.count && !persist() {
+                liftCommands = previousLiftCommands
+                lock.unlock()
+                replyHandler?(["received": false])
+                return
+            }
+            let isCurrent = releaseEnabled && enabled && !currentAllDone &&
+                sessionId == currentId && expectedRevision == currentRevision
+            let isDuplicate = liftCommands.contains { ($0["commandId"] as? String) == commandId }
+            if isCurrent && !isDuplicate && liftCommands.count < maxCommands {
+                let createdAtMs = nowMs
+                var sanitized: [String: Any] = [
+                    "sessionId": sessionId,
+                    "commandId": commandId,
+                    "expectedRevision": expectedRevision,
+                    "action": action,
+                    "createdAtMs": createdAtMs,
+                    "expiresAtMs": createdAtMs + 8_000
+                ]
+                if let exIdx = command["exerciseIndex"] as? Int, (0...200).contains(exIdx) {
+                    sanitized["exerciseIndex"] = exIdx
+                }
+                if let setIdx = command["setIndex"] as? Int, (0...200).contains(setIdx) {
+                    sanitized["setIndex"] = setIdx
+                }
+                if let weight = command["weightDisplay"] as? Double,
+                   weight.isFinite, (0...1500).contains(weight) {
+                    sanitized["weightDisplay"] = weight
+                }
+                if let reps = command["reps"] as? Int, (0...999).contains(reps) {
+                    sanitized["reps"] = reps
+                }
+                if let deltaSeconds = command["deltaSeconds"] as? Int, (1...300).contains(deltaSeconds) {
+                    sanitized["deltaSeconds"] = deltaSeconds
+                }
+                liftCommands.append(sanitized)
+                guard persist() else {
+                    liftCommands.removeLast()
+                    lock.unlock()
+                    replyHandler?(["received": false])
+                    return
+                }
+                lock.unlock()
+                emit("watchLiftCommand", sanitized)
+                replyHandler?(["received": true])
+            } else {
+                lock.unlock()
+                replyHandler?(["received": isDuplicate])
+                if !isDuplicate {
+                    send(["kind": "liftAck", "ack": [
+                        "sessionId": sessionId,
+                        "commandId": commandId,
+                        "revision": currentRevision ?? -1,
                         "accepted": false,
                         "reason": "stale_or_unavailable"
                     ]])
@@ -459,14 +702,15 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
         let session = WCSession.default
         if session.activationState == .activated && session.isWatchAppInstalled {
             var outbound = payload
-            if payload["kind"] as? String == "snapshot" || payload["kind"] as? String == "clear" {
+            let kind = payload["kind"] as? String
+            if kind == "snapshot" || kind == "clear" || kind == "liftSnapshot" || kind == "liftClear" {
                 // All callers of state sends hold `lock` while this value is
                 // read, so the context and direct message carry one version.
                 outbound["transportGeneration"] = transportGeneration
                 do {
                     try session.updateApplicationContext(outbound)
                 } catch {
-                    watchLog.error("Run state not sent to the Watch: \(error.localizedDescription, privacy: .public)")
+                    watchLog.error("Watch state not sent to the Watch: \(error.localizedDescription, privacy: .public)")
                 }
             } else {
                 session.transferUserInfo(outbound)
@@ -491,6 +735,15 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
         }
     }
 
+    private func retireLiftSession(_ sessionId: String?) {
+        guard let sessionId = sessionId, !sessionId.isEmpty else { return }
+        retiredLiftSessionIds.removeAll { $0 == sessionId }
+        retiredLiftSessionIds.append(sessionId)
+        if retiredLiftSessionIds.count > maxRetiredSessionIds {
+            retiredLiftSessionIds.removeFirst(retiredLiftSessionIds.count - maxRetiredSessionIds)
+        }
+    }
+
     private func emit(_ name: String, _ data: [String: Any]) {
         DispatchQueue.main.async { [weak self] in self?.onEvent?(name, data) }
     }
@@ -504,7 +757,10 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
             "retiredSessionIds": retiredSessionIds,
             "snapshot": snapshot ?? NSNull(),
             "commands": commands,
-            "heartRates": heartRates
+            "heartRates": heartRates,
+            "retiredLiftSessionIds": retiredLiftSessionIds,
+            "liftSnapshot": liftSnapshot ?? NSNull(),
+            "liftCommands": liftCommands
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: state) else {
             watchLog.error("Run state could not be written as JSON")
@@ -535,6 +791,9 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
         snapshot = state["snapshot"] as? [String: Any]
         commands = state["commands"] as? [[String: Any]] ?? []
         heartRates = state["heartRates"] as? [[String: Any]] ?? []
+        retiredLiftSessionIds = Array((state["retiredLiftSessionIds"] as? [String] ?? []).suffix(maxRetiredSessionIds))
+        liftSnapshot = state["liftSnapshot"] as? [String: Any]
+        liftCommands = state["liftCommands"] as? [[String: Any]] ?? []
         seenHeartRateOrder = heartRates.compactMap { $0["sampleId"] as? String }
         seenHeartRateIds = Set(seenHeartRateOrder)
         restoredHeartRateBuckets = Set(heartRates.compactMap {
@@ -543,13 +802,17 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
             return Int64((ms / 5000).rounded(.down))
         })
         // A same-account relaunch may preserve Watch preference, but a stale
-        // run and its beats must expire with the phone's recoverable run.
-        if !expireStaleSession(), snapshot == nil {
+        // run or lift and its commands must expire with the phone's session.
+        _ = expireStaleSession()
+        if snapshot == nil {
             commands.removeAll()
             heartRates.removeAll()
             seenHeartRateIds.removeAll()
             seenHeartRateOrder.removeAll()
             restoredHeartRateBuckets.removeAll()
+        }
+        if liftSnapshot == nil {
+            liftCommands.removeAll()
         }
     }
 
@@ -558,23 +821,50 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
     private func expireStaleSession() -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        guard let snapshot = snapshot else { return false }
-        let recordedAt = snapshot["recordedAtMs"] as? Double ?? 0
         let now = Date().timeIntervalSince1970 * 1000
-        let maxAge = snapshot["phase"] as? String == "review"
-            ? reviewMaxAgeMs : activeMaxAgeMs
-        guard !recordedAt.isFinite || recordedAt <= 0 ||
-                recordedAt > now + 60_000 || now - recordedAt > maxAge else { return false }
-        self.snapshot = nil
-        retireSession(snapshot["sessionId"] as? String)
+        var runExpired = false
+        var liftExpired = false
+
+        if let currentRun = snapshot {
+            let recordedAt = currentRun["recordedAtMs"] as? Double ?? 0
+            let maxAge = currentRun["phase"] as? String == "review"
+                ? reviewMaxAgeMs : activeMaxAgeMs
+            if !recordedAt.isFinite || recordedAt <= 0 ||
+                recordedAt > now + 60_000 || now - recordedAt > maxAge {
+                self.snapshot = nil
+                retireSession(currentRun["sessionId"] as? String)
+                commands.removeAll()
+                heartRates.removeAll()
+                seenHeartRateIds.removeAll()
+                seenHeartRateOrder.removeAll()
+                restoredHeartRateBuckets.removeAll()
+                runExpired = true
+            }
+        }
+
+        if let currentLift = liftSnapshot {
+            let recordedAt = currentLift["recordedAtMs"] as? Double ?? 0
+            if !recordedAt.isFinite || recordedAt <= 0 ||
+                recordedAt > now + 60_000 || now - recordedAt > activeMaxAgeMs {
+                self.liftSnapshot = nil
+                retireLiftSession(currentLift["sessionId"] as? String)
+                liftCommands.removeAll()
+                liftExpired = true
+            }
+        }
+
+        guard runExpired || liftExpired else { return false }
         advanceTransportGeneration()
-        commands.removeAll()
-        heartRates.removeAll()
-        seenHeartRateIds.removeAll()
-        seenHeartRateOrder.removeAll()
-        restoredHeartRateBuckets.removeAll()
         _ = persist()
-        send(["kind": "clear"])
+        if let activeRun = snapshot {
+            send(["kind": "snapshot", "snapshot": activeRun])
+        } else if let activeLift = liftSnapshot {
+            send(["kind": "liftSnapshot", "snapshot": activeLift])
+        } else if runExpired {
+            send(["kind": "clear"])
+        } else {
+            send(["kind": "liftClear"])
+        }
         return true
     }
 
@@ -591,6 +881,8 @@ final class WatchRunCoordinator: NSObject, WCSessionDelegate {
             }
             if let snapshot = snapshot {
                 send(["kind": "snapshot", "snapshot": snapshot])
+            } else if let liftSnapshot = liftSnapshot {
+                send(["kind": "liftSnapshot", "snapshot": liftSnapshot])
             } else {
                 send(["kind": "clear"])
             }

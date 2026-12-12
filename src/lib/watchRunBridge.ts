@@ -28,6 +28,7 @@ export interface WatchRunStatus {
   reachable: boolean;
   enabled: boolean;
   activeSessionId?: string;
+  activeLiftSessionId?: string;
 }
 
 /** Metrics are derived on the phone. No route, profile, or account ID crosses
@@ -124,7 +125,7 @@ export interface WatchRunCommandContext {
   phase: WatchRunPhase;
 }
 
-interface WatchRunPlugin {
+export interface WatchRunPlugin {
   getStatus(): Promise<WatchRunStatus>;
   setEnabled(options: { enabled: boolean }): Promise<void>;
   publishSnapshot(snapshot: NativeWatchRunSnapshot): Promise<void>;
@@ -132,10 +133,22 @@ interface WatchRunPlugin {
   getPendingCommands(): Promise<{ commands: WatchRunCommand[] }>;
   getPendingHeartRates(): Promise<{ samples: WatchHeartRateSample[] }>;
   clearSession(options: { sessionId?: string }): Promise<void>;
+  publishLiftSnapshot(snapshot: Record<string, unknown>): Promise<void>;
+  acknowledgeLiftCommand(ack: Record<string, unknown>): Promise<void>;
+  getPendingLiftCommands(): Promise<{ commands: unknown[] }>;
+  clearLiftSession(options: { sessionId?: string }): Promise<void>;
   addListener(
-    eventName: "watchCommand" | "heartRateSample" | "connectionChanged",
+    eventName:
+      | "watchCommand"
+      | "watchLiftCommand"
+      | "heartRateSample"
+      | "connectionChanged",
     listener: (
-      event: WatchRunCommand | WatchHeartRateSample | WatchRunStatus
+      event:
+        | WatchRunCommand
+        | WatchHeartRateSample
+        | WatchRunStatus
+        | Record<string, unknown>
     ) => void
   ): Promise<PluginListenerHandle>;
 }
@@ -149,6 +162,16 @@ function nativePlugin(): WatchRunPlugin | null {
 
 function releasedPlugin(): WatchRunPlugin | null {
   return CONNECTED_TRAINING_RELEASED ? nativePlugin() : null;
+}
+
+/** Internal shared accessor for the lifting companion bridge so only this
+ * module registers the native `WatchRun` Capacitor plugin. */
+export function getWatchNativePlugin(): WatchRunPlugin | null {
+  return nativePlugin();
+}
+
+export function getWatchReleasedPlugin(): WatchRunPlugin | null {
+  return releasedPlugin();
 }
 
 const UNAVAILABLE_STATUS: WatchRunStatus = {

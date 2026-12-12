@@ -12,29 +12,33 @@ enum Palette {
     static let lifting = Color(rgb: 0x7B72E9)
     /// THEME.running, coral: a fill, never small text.
     static let running = Color(rgb: 0xD4637A)
-    /// THEME.success, green: a session done.
+    /// THEME.success, green: a session done fill.
     static let done = Color(rgb: 0x4DB872)
     /// THEME.semantic.nutrition, the food orange: the calorie ring and
     /// protein bar. A fill, never text.
     static let food = Color(rgb: 0xD9884E)
     /// THEME.calorieRing.deep: the ring's lap past the target.
     static let foodDeep = Color(rgb: 0xA34B08)
-    /// THEME.semantic.hydration, teal: the food widget's water.
-    static let water = Color(rgb: 0x52A3BD)
+    /// `--teal` in index.css: 5.68:1 on white by day, 6.08:1 on dark card by night.
+    static let water = Color(light: 0x326E85, dark: 0x69A6BF)
     /// Protein's colour as Food draws it: MACROS_LIGHT's fuchsia-orchid by
     /// day, THEME.macros.protein's orchid by night. The night value is under
     /// 3:1 on white.
     static let protein = Color(light: 0xA21CAF, dark: 0xEC8AF5)
-    /// THEME.purpleRamp 600 and 400: the streak flame's body, from its
-    /// base to its tip, as the app's flame draws its first tiers.
-    static let flameBase = Color(rgb: 0x6560C8)
+    /// THEME.purpleRamp 400/500/600/700 + tier.platinum: the streak flame's
+    /// four tiers (`flameTiers.ts`), deepening with streak length.
     static let flameTip = Color(rgb: 0x9590E0)
+    static let flameMid = Color(rgb: 0x7B72E9)
+    static let flameBase = Color(rgb: 0x6560C8)
+    static let flameDeep = Color(rgb: 0x4E4AA8)
+    static let flamePlatinum = Color(rgb: 0xE5E4E2)
 
-    /// Small text in a sport's colour: `--lifting-strong` and
-    /// `--running-strong`, the tokens the app sets its own coloured words
-    /// in, which hold 4.5:1 on the card by day and by night.
+    /// Small text in a sport's or semantic colour: `--lifting-strong`,
+    /// `--running-strong`, and `--success-strong`, which hold 4.5:1 on the
+    /// card by day and by night.
     static let liftingText = Color(light: 0x5548E2, dark: 0x9B93EE)
     static let runningText = Color(light: 0xAC2F48, dark: 0xDF8B9C)
+    static let doneText = Color(light: 0x127035, dark: 0x4ADE80)
 }
 
 extension Color {
@@ -73,8 +77,8 @@ extension UIColor {
 enum WidgetPalette {
     static let card = Color(light: 0xFFFFFF, dark: 0x17171B)
 
-    /// A track or an empty segment: the text colour, faint.
-    static let track = Color.primary.opacity(0.12)
+    /// A track or an empty segment: strong enough to read cleanly in both themes.
+    static let track = Color.primary.opacity(0.20)
 
     /// A sport's fill: a segment, a light.
     static func sport(_ sport: WidgetSport) -> Color {
@@ -113,16 +117,16 @@ enum WidgetGlyph {
     static let stale = "arrow.clockwise"
 }
 
-/// The soft light a widget's drawing stands in (Wid2 call 5, DS6): the
-/// session's colour, about a quarter strong in the corner the drawing
-/// stands in, gone before the card's far side. One per widget, never on a
-/// rest day, and only where the widget is drawn in colour.
+/// The soft light a widget's drawing stands in (Wid2 call 5, DS6): calmer on
+/// the white card by day, luminous on the dark card by night. One per widget,
+/// never on a rest day, and only where the widget is drawn in colour.
 struct SessionLight: View {
     let color: Color
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         RadialGradient(
-            colors: [color.opacity(0.26), color.opacity(0)],
+            colors: [color.opacity(colorScheme == .dark ? 0.28 : 0.16), color.opacity(0)],
             center: UnitPoint(x: 0.8, y: 0.85),
             startRadius: 0,
             endRadius: 130
@@ -193,6 +197,7 @@ extension View {
 struct SessionDrawing: View {
     let art: String
     let height: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         if !art.isEmpty, UIImage(named: art) != nil {
@@ -200,13 +205,18 @@ struct SessionDrawing: View {
                 .resizable()
                 .scaledToFit()
                 .frame(maxHeight: height, alignment: .bottom)
+                .shadow(
+                    color: colorScheme == .light ? Color.black.opacity(0.12) : .clear,
+                    radius: 2,
+                    y: 1
+                )
                 .accessibilityHidden(true)
         }
     }
 }
 
-/// The small line over a widget's figure: its glyph and words in the
-/// data's colour where colour is drawn, the text colour on the Lock Screen.
+/// The small sentence-case line over a widget's figure: its glyph and words in
+/// the data's colour where colour is drawn, the text colour on the Lock Screen.
 struct WidgetKicker: View {
     let symbol: String?
     let title: String
@@ -217,11 +227,10 @@ struct WidgetKicker: View {
         HStack(spacing: 4) {
             if let symbol {
                 Image(systemName: symbol)
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: 11, weight: .semibold))
             }
-            Text(title.uppercased())
-                .font(.system(size: 11, weight: .bold))
-                .tracking(0.6)
+            Text(title)
+                .font(.system(size: 11, weight: .semibold))
                 .lineLimit(1)
         }
         .foregroundStyle(mode == .fullColor ? color : .primary)
@@ -230,9 +239,9 @@ struct WidgetKicker: View {
 }
 
 /// The week's seven segments, Monday first, as Home's strip draws them:
-/// done filled in the sport's colour, planned outlined in it, a planned day
-/// gone by dashed, rest the bare track. Today is outlined in the text
-/// colour over whichever it is.
+/// done filled in the sport's colour, planned outlined in it (stronger on
+/// today, softer on upcoming days), a planned day gone by dashed, rest the
+/// bare track. Today gets an outer focus ring so the sport colour stays intact.
 struct WeekSegments: View {
     let week: WidgetWeek
     /// Today's place in the week.
@@ -247,16 +256,18 @@ struct WeekSegments: View {
         HStack(spacing: 4) {
             ForEach(0..<7, id: \.self) { index in
                 VStack(spacing: 3) {
-                    segment(shown(index))
+                    segment(shown(index), isToday: index == today)
                         .frame(height: 6)
                         .overlay {
                             if index == today {
-                                Capsule().strokeBorder(Color.primary, lineWidth: 1.5)
+                                Capsule()
+                                    .strokeBorder(Color.primary.opacity(0.85), lineWidth: 1.25)
+                                    .padding(-2)
                             }
                         }
                     if letters {
                         Text(Self.weekdays[index])
-                            .font(.system(size: 10, weight: index == today ? .heavy : .semibold))
+                            .font(.system(size: 11, weight: index == today ? .bold : .medium))
                             .foregroundStyle(index == today ? Color.primary : Color.secondary)
                     }
                 }
@@ -279,7 +290,8 @@ struct WeekSegments: View {
     }
 
     @ViewBuilder
-    private func segment(_ segment: WidgetSegment) -> some View {
+    private func segment(_ segment: WidgetSegment, isToday: Bool) -> some View {
+        let plannedOpacity = isToday ? 1.0 : 0.45
         switch segment {
         case .liftDone:
             Capsule().fill(color(Palette.lifting))
@@ -292,12 +304,12 @@ struct WeekSegments: View {
             }
             .clipShape(Capsule())
         case .plannedLift, .plannedBoth:
-            Capsule().strokeBorder(color(Palette.lifting).opacity(0.7), lineWidth: 1.5)
+            Capsule().strokeBorder(color(Palette.lifting).opacity(plannedOpacity), lineWidth: 1.5)
         case .plannedRun:
-            Capsule().strokeBorder(color(Palette.running).opacity(0.7), lineWidth: 1.5)
+            Capsule().strokeBorder(color(Palette.running).opacity(plannedOpacity), lineWidth: 1.5)
         case .missed:
             Capsule().strokeBorder(
-                Color.primary.opacity(0.3),
+                Color.primary.opacity(0.35),
                 style: StrokeStyle(lineWidth: 1.5, dash: [2, 2])
             )
         case .rest:
