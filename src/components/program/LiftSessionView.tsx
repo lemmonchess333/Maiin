@@ -1043,16 +1043,18 @@ export default function LiftSessionView({
 
                 {/* ── + Add exercise (only on a day still to do) ── */}
                 {(status === "today" || status === "upcoming") && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    leftIcon={<Plus className="size-4" />}
                     onClick={() => {
                       setAddPickerDayIndex(idx);
                       setShowAddPicker(true);
                     }}
-                    className="w-full py-3 text-center active:scale-[0.97] transition flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm surface-flat"
+                    className="min-h-12 bg-card hover:bg-card/80 surface-flat"
                   >
-                    <Plus className="size-4" /> Add exercise
-                  </button>
+                    Add exercise
+                  </Button>
                 )}
               </div>
 
@@ -1212,7 +1214,7 @@ export default function LiftSessionView({
                   });
                   setContextMenu(null);
                 }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted transition-colors border-b border-border/30"
+                className="w-full min-h-11 flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors border-b border-border/30"
               >
                 <Repeat
                   className="size-4 text-muted-foreground"
@@ -1227,7 +1229,7 @@ export default function LiftSessionView({
                   removeExFromDay(contextMenu.dayIndex, contextMenu.exIndex);
                   setContextMenu(null);
                 }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm text-destructive-strong hover:bg-muted transition-colors border-b border-border/30"
+                className="w-full min-h-11 flex items-center gap-3 px-4 py-3 text-left text-sm text-destructive-strong hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors border-b border-border/30"
               >
                 <Trash2 className="size-4" aria-hidden="true" /> Remove exercise
               </button>
@@ -1238,7 +1240,7 @@ export default function LiftSessionView({
                   moveExercise(contextMenu.dayIndex, contextMenu.exIndex, -1);
                 }}
                 disabled={contextMenu.exIndex === 0}
-                className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted transition-colors border-b border-border/30 disabled:opacity-30"
+                className="w-full min-h-11 flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors border-b border-border/30 disabled:opacity-30"
               >
                 <ArrowUp
                   className="size-4 text-muted-foreground"
@@ -1258,7 +1260,7 @@ export default function LiftSessionView({
                     1) -
                     1
                 }
-                className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted transition-colors disabled:opacity-30"
+                className="w-full min-h-11 flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors disabled:opacity-30"
               >
                 <ArrowDown
                   className="size-4 text-muted-foreground"

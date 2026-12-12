@@ -1504,91 +1504,87 @@ export default function RunBottomSheet({
               summary screen and choose then. */}
           {isInvalid && onDiscard ? (
             <div className="space-y-2">
-              <button
-                type="button"
+              <Button
+                variant="destructive"
+                fullWidth
                 onClick={() => {
                   haptic("warning");
                   setShowStopConfirm(false);
                   onDiscard();
                 }}
-                className="w-full py-3.5 rounded-xl font-semibold text-destructive-foreground text-sm"
-                style={{ background: "hsl(var(--destructive))" }}
+                className="min-h-12 focus-visible:ring-white focus-visible:ring-offset-black"
               >
                 Discard run
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="ghost"
+                fullWidth
                 onClick={() => {
                   haptic("light");
                   setShowStopConfirm(false);
                 }}
-                className="w-full py-3.5 rounded-xl font-semibold text-sm"
-                style={{
-                  color: "rgba(255,255,255,0.6)",
-                  border: "1px solid rgba(255,255,255,0.15)",
-                }}
+                className="min-h-12 border border-white/20 text-white/85 hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
               >
                 Keep going
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                fullWidth
                 onClick={() => {
                   haptic("light");
                   setShowStopConfirm(false);
                   onStop();
                 }}
-                className="w-full min-h-11 py-2 text-xs"
-                style={{ color: "rgba(255,255,255,0.5)" }}
+                className="min-h-11 font-medium text-white/75 hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
               >
                 Review anyway
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="space-y-2">
-              <button
-                type="button"
+              <Button
+                variant="sport"
+                fullWidth
                 onClick={() => {
                   setShowStopConfirm(false);
                   onStop();
                 }}
                 /* Ending keeps the run, so it is the run's own button;
                    red belongs to Discard, which deletes it. */
-                className="w-full py-3.5 rounded-xl font-semibold text-white text-sm"
-                style={{ background: "hsl(var(--running-fill))" }}
+                className="min-h-12 focus-visible:ring-white focus-visible:ring-offset-black"
               >
                 End run
-              </button>
+              </Button>
               {onDiscard && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  fullWidth
                   onClick={() => {
                     haptic("warning");
                     setShowStopConfirm(false);
                     onDiscard();
                   }}
-                  className="w-full py-3.5 rounded-xl font-semibold text-sm"
+                  className="min-h-12 hover:bg-destructive/15 focus-visible:ring-white focus-visible:ring-offset-black"
                   style={{
                     color: HUD_DESTRUCTIVE,
                     border: `1px solid ${HUD_DESTRUCTIVE}4D`,
                   }}
                 >
                   Discard run
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                fullWidth
                 onClick={() => {
                   haptic("light");
                   setShowStopConfirm(false);
                 }}
-                className="w-full py-3.5 rounded-xl font-semibold text-sm"
-                style={{
-                  color: "rgba(255,255,255,0.6)",
-                  border: "1px solid rgba(255,255,255,0.15)",
-                }}
+                className="min-h-12 border border-white/20 text-white/85 hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
               >
                 Keep going
-              </button>
+              </Button>
             </div>
           )}
         </div>
