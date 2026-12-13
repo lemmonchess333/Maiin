@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import Button from "@/components/ui/Button";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
 export default function OptionCard({
@@ -31,7 +32,10 @@ export default function OptionCard({
       <Button
         variant="outline"
         fullWidth
-        onClick={onSelect}
+        onClick={() => {
+          haptic("select");
+          onSelect();
+        }}
         disabled={disabled}
         aria-pressed={selected}
         className={cn(

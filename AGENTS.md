@@ -40,29 +40,33 @@ tests — `package.json` has the exact chain) before you hand work back.
 ## Design work — READ THIS
 
 Anything visual follows the Tropos design system, so the app keeps one
-style. The full spec is **[`DESIGN_GUIDE.md`](./DESIGN_GUIDE.md)**: read it
-before touching UI, starting with "How this guide works" (owner, 5 December
-2026). In short:
+style. The living reference is **[`DESIGN_GUIDE.md`](./DESIGN_GUIDE.md)**
+(historical decision log in [`docs/DESIGN_DECISIONS.md`](./docs/DESIGN_DECISIONS.md),
+art/photo rules in [`docs/ART_DIRECTION.md`](./docs/ART_DIRECTION.md), live
+component gallery at `/dev/ui` in dev/test builds):
 
 - **The floors are fixed:** 44px touch targets, WCAG AA contrast, readable
-  text, a still version under Reduce Motion, light AND dark both working,
-  and a design that holds for 1000+ users (cold-start, empty and sparse
-  states get the same care as the happy path).
-- **The rest is the house style as it stands:** the five colours with one
-  meaning each (purple lifting, coral running), two fonts (Archivo for a
-  figure that stands on its own, Barlow for everything else, both
-  `tabular-nums` for numbers), the primitives (`Button`, `IconButton`,
-  `Banner`, `BottomSheet`, `Dialog`, `Card`, `.ds-input`) and tokens rather
-  than hex (Tailwind classes, or `THEME` from `@/lib/theme` for charts and
-  SVG). Follow it by default.
+  text, a still version under Reduce Motion, a solid fallback under Reduce
+  Transparency, light AND dark both working, and a design that holds for
+  1000+ users (cold-start, empty and sparse states get the same care as the
+  happy path).
+- **The rest is the house style as it stands:** the five domain colours with
+  one meaning each (purple lifting, coral running, orange food, teal water,
+  gold PRs; chrome neutral), two fonts (Barlow 400–700 for UI copy, inline
+  `font-mono` numbers, and everyday `font-figure` KPIs; Archivo Variable
+  `font-arena` for Arena display/finish/live HUD surfaces only; both
+  `tabular-nums`), the primitives (`Button`, `IconButton`, `Banner`,
+  `BottomSheet`, `Dialog`, `Card`, `.ds-input`), named motion tokens
+  (`src/lib/motion.ts`), and tokens rather than hex (Tailwind classes, or
+  `THEME` from `@/lib/theme` for charts and SVG). Follow it by default.
 - **To do something new, change the style, not one screen.** Better motion,
   3D, video or haptics are welcome. Write the new rule into `DESIGN_GUIDE.md`
   in the same change, update the test that pins the old one, and say where
   else it applies. A one-off look on one screen is the thing to avoid.
 
 Source of truth for tokens: `src/styles/tokens.css`, `src/index.css`,
-`src/lib/theme.ts`, `src/styles/components.css`, `src/styles/animations.css`,
-`src/components/ui/`.
+`src/lib/theme.ts`, `src/lib/motion.ts`, `src/styles/components.css`,
+`src/styles/animations.css`, `src/components/ui/`.
 
 ## Never report a failure as pre-existing without measuring the baseline
 

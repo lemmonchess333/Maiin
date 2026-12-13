@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { generateProgram } from "@/features/program/programEngine";
 import {
   dayFocusLabel,
+  generatedDayPinnedName,
   generatedDayType,
   liftDayLine,
   liftDayNameIn,
@@ -92,6 +93,35 @@ describe("a week's days as the screen names them", () => {
     expect(
       liftWeekDayNames(["Push — Chest Focus", "Arms — Pump", "Leg Day"])
     ).toEqual(["Push", "Arms · Pump", "Leg Day"]);
+  });
+
+  it("pins each letter to its template even when a rolled week reorders the days", () => {
+    // Week 1 only finished Squat Focus (A); week 2 starts with Deadlift Focus (B).
+    // B stays B and A stays A instead of renaming Deadlift Focus to A.
+    expect(
+      liftWeekDayNames([
+        "Full Body — Deadlift Focus",
+        "Full Body — Posterior Focus",
+        "Full Body — Squat Focus",
+      ])
+    ).toEqual(["Full Body B", "Full Body C", "Full Body A"]);
+    expect(
+      liftWeekDayNames(["Push — Shoulder Focus", "Push — Chest Focus"])
+    ).toEqual(["Push B", "Push A"]);
+  });
+
+  it("exposes the pinned name for saved workout history without a week array", () => {
+    expect(generatedDayPinnedName("Full Body — Squat Focus")).toBe(
+      "Full Body A"
+    );
+    expect(generatedDayPinnedName("Full Body — Deadlift Focus")).toBe(
+      "Full Body B"
+    );
+    expect(generatedDayPinnedName("Full Body — Posterior Focus")).toBe(
+      "Full Body C"
+    );
+    expect(generatedDayPinnedName("Pull — Row Focus")).toBe("Pull B");
+    expect(generatedDayPinnedName("Arms — Pump")).toBeNull();
   });
 });
 

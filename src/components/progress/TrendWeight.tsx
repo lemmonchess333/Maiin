@@ -3,6 +3,7 @@ import { Scale } from "lucide-react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import EmptyState from "@/components/ui/EmptyState";
 import { useAuth } from "@/lib/auth";
+import { haptic } from "@/lib/haptic";
 import { useBodyweightTrend } from "@/hooks/useBodyweightTrend";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
 import { userGoalWeightKg, projectGoalDate } from "@/utils/weightTrend";
@@ -67,6 +68,8 @@ export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
   })();
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
   const draggingRef = useRef(false);
+  const lastScrubIdxRef = useRef<number | null>(null);
+  const lastHapticAtRef = useRef(0);
   /* The weigh-ins land one after another, then the trend draws through
      them, once a visit. Recharts' own entrance stays off on both series
      (`isAnimationActive={false}`): it is a requestAnimationFrame loop. */
@@ -92,8 +95,7 @@ export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
   if (data.length === 1 || data.length === 2) {
     const latest = entries[entries.length - 1];
     const d = parseLocalDate(latest.date);
-    const delta =
-      data.length === 2 ? data[1].actual - data[0].actual : null;
+    const delta = data.length === 2 ? data[1].actual - data[0].actual : null;
     return (
       <div className="p-4 rounded-2xl bg-card text-center py-6 space-y-2 surface-flat">
         <SectionLabel>Weight trend</SectionLabel>
@@ -242,8 +244,18 @@ export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
   const updateScrub = (clientX: number, rect: DOMRect) => {
     const plotLeft = hideNumber ? 13 : 50;
     const plotWidth = Math.max(1, rect.width - plotLeft - 5);
-    const ratio = Math.min(1, Math.max(0, (clientX - rect.left - plotLeft) / plotWidth));
+    const ratio = Math.min(
+      1,
+      Math.max(0, (clientX - rect.left - plotLeft) / plotWidth)
+    );
     const idx = Math.round(ratio * (chartData.length - 1));
+    if (idx === lastScrubIdxRef.current) return;
+    lastScrubIdxRef.current = idx;
+    const now = Date.now();
+    if (now - lastHapticAtRef.current >= 40) {
+      lastHapticAtRef.current = now;
+      haptic("select");
+    }
     setScrubIndex(idx);
   };
 
@@ -262,8 +274,7 @@ export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
           {activePoint ? (
             <span className="font-mono tabular-nums text-foreground font-semibold">
               {formatBinLabel(activePoint.date, "daily")}
-              {!hideNumber &&
-                ` · ${formatBodyWeight(activePoint.trend, unit)}`}
+              {!hideNumber && ` · ${formatBodyWeight(activePoint.trend, unit)}`}
             </span>
           ) : hideNumber ? (
             <span className="text-foreground font-bold">{hiddenHeadline}</span>
@@ -288,6 +299,7 @@ export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
 
       <div
         ref={entrance}
+        data-no-page-swipe=""
         className="h-48 touch-pan-y select-none"
         onPointerDown={(e) => {
           draggingRef.current = true;
@@ -299,10 +311,12 @@ export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
         }}
         onPointerUp={() => {
           draggingRef.current = false;
+          lastScrubIdxRef.current = null;
           setScrubIndex(null);
         }}
         onPointerCancel={() => {
           draggingRef.current = false;
+          lastScrubIdxRef.current = null;
           setScrubIndex(null);
         }}
       >

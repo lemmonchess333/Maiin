@@ -7,8 +7,8 @@
  * - a value moving: `select`, the tick of a picker or a segmented control
  * - an outcome: `success`, `warning`, `error`
  * - a moment with a shape of its own: `tick` and `go` (a countdown),
- *   `setLogged`, `newBest`, `restOver`, `intervalHard`, `intervalEasy`,
- *   `finish` (`hapticPatterns.ts` holds the shapes)
+ *   `split` (a km/mile/time split), `setLogged`, `newBest`, `restOver`,
+ *   `intervalHard`, `intervalEasy`, `finish` (`hapticPatterns.ts` holds the shapes)
  *
  * The old forms still work: a length in ms is a press of that weight, and
  * an on/off list in ms is played as taps and buzzes at those times.

@@ -37,7 +37,7 @@ import {
 import { layoutKey } from "@/lib/sessionPages";
 import { useUid } from "@/lib/auth";
 import { m, AnimatePresence } from "framer-motion";
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 import { useDesktopNavShortcuts } from "@/hooks/useDesktopNavShortcuts";
@@ -304,7 +304,7 @@ export default function Layout() {
               transition={
                 prefersReducedMotion
                   ? { duration: 0 }
-                  : { duration: 0.2, ease: EASE_OUT }
+                  : { duration: DURATION_BASE, ease: EASE_OUT }
               }
               className="overflow-hidden"
             >
@@ -361,7 +361,7 @@ export default function Layout() {
               transition={
                 prefersReducedMotion
                   ? { duration: 0 }
-                  : { duration: 0.2, ease: EASE_OUT }
+                  : { duration: DURATION_BASE, ease: EASE_OUT }
               }
               className="overflow-hidden"
             >

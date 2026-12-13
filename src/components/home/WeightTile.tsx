@@ -50,12 +50,7 @@ function WeightSparkline({ points }: { points: readonly number[] }) {
         strokeLinejoin="round"
         points={polyline}
       />
-      <circle
-        cx={last.x}
-        cy={last.y}
-        r="2.25"
-        fill="hsl(var(--foreground))"
-      />
+      <circle cx={last.x} cy={last.y} r="2.25" fill="hsl(var(--foreground))" />
     </svg>
   );
 }
@@ -199,7 +194,7 @@ export default function WeightTile({
       >
         <span
           aria-hidden="true"
-          className="absolute top-3 right-3 @max-[9em]:hidden size-8 rounded-full bg-muted text-foreground chip-edge dark:border-transparent inline-flex items-center justify-center shrink-0"
+          className="absolute top-3 right-3 @max-[9em]:hidden size-8 rounded-full bg-muted text-foreground border border-border chip-edge dark:border-transparent inline-flex items-center justify-center shrink-0"
         >
           <Plus className="size-4" />
         </span>

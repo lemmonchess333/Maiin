@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import { haptic } from "@/lib/haptic";
 import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
 import { kitLoadIn, kitLoadToKg } from "@/features/program/loadSteps";
 
@@ -55,6 +56,7 @@ export default function EditSetSheet({
   const save = async (confirmed: boolean) => {
     if (pending.current) return;
     if (!weight.trim() || !reps.trim()) {
+      haptic("error");
       setError("Enter a weight and a rep or time value.");
       return;
     }
@@ -74,9 +76,15 @@ export default function EditSetSheet({
         },
         confirmed
       );
-      if (asked) setQuestion(asked);
-      else onClose();
+      if (asked) {
+        haptic("warning");
+        setQuestion(asked);
+      } else {
+        haptic("success");
+        onClose();
+      }
     } catch (cause) {
+      haptic("error");
       setError(
         cause instanceof Error
           ? cause.message
@@ -100,7 +108,7 @@ export default function EditSetSheet({
       overlayClassName="z-[60]"
     >
       <form
-        className="p-4 space-y-4"
+        className="min-h-0 flex-1 overflow-y-auto p-4 space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
           void save(false);
@@ -162,7 +170,10 @@ export default function EditSetSheet({
               variant="ghost"
               fullWidth
               disabled={saving}
-              onClick={() => setQuestion(null)}
+              onClick={() => {
+                haptic("light");
+                setQuestion(null);
+              }}
             >
               Change it
             </Button>
@@ -177,7 +188,10 @@ export default function EditSetSheet({
                 variant="secondary"
                 fullWidth
                 disabled={saving}
-                onClick={onChangeType}
+                onClick={() => {
+                  haptic("light");
+                  onChangeType();
+                }}
               >
                 Change set type
               </Button>
@@ -186,7 +200,10 @@ export default function EditSetSheet({
               variant="ghost"
               fullWidth
               disabled={saving}
-              onClick={onClose}
+              onClick={() => {
+                haptic("light");
+                onClose();
+              }}
             >
               Cancel
             </Button>

@@ -114,6 +114,19 @@ describe("the hero on a day with no session", () => {
     expect(container.querySelector("[data-hero-week-next]")).toBeNull();
   });
 
+  it("shows extra unplanned sessions beside the planned count without inflating the total", () => {
+    const { container } = render(
+      <SessionHero
+        sport="rest"
+        title="Rest day"
+        week={{ counted: true, done: 1, of: 3, extra: 1, next: null }}
+      />
+    );
+    expect(read(container.querySelector("[data-hero-week-line]"))).toBe(
+      "1 of 3 sessions this week · +1 extra"
+    );
+  });
+
   it("holds the count's place while the sessions are read, never a zero", () => {
     const { container } = render(
       <SessionHero

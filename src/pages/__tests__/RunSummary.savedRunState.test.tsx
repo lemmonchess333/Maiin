@@ -1473,6 +1473,9 @@ describe("RunSummary — a planned run on the treadmill (Pgm8)", () => {
     expect(
       screen.queryByText(/on target|Faster than|Slower than|Quicker than/)
     ).toBeNull();
+    // No trace, no climb: "0 m" would say it was flat.
+    expect(screen.queryByText("Elevation gain")).toBeNull();
+    expect(screen.getByText("Calories")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: RUN.save }));
     // POSITIVE anchor: the run is saved, which is when the summary would

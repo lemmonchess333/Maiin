@@ -251,7 +251,15 @@ const RevealSeason = lazyRetry(
 );
 
 const STEP_IDS = ONBOARDING_STEP_IDS;
-const CHAPTERS = ["Your aim", "Your week", "Your setup", "About you", "Start"];
+/* The first chapter asks the sport, then the goal: "Your training" names
+   both, where "Your aim" stood over "How do you want to train?". */
+const CHAPTERS = [
+  "Your training",
+  "Your week",
+  "Your setup",
+  "About you",
+  "Start",
+];
 /* By stored step number. About you opens on the agreement to store health
    details (8, Priv1 call 1), then a lifter's limitations (4), then the
    numbers (5): every question about the person's body comes after it, so
@@ -1828,12 +1836,14 @@ export default function Onboarding() {
               {
                 key: "weeklyMinutes",
                 label: "Minutes a week",
+                placeholder: "90",
                 value: runningWeekMinutes,
                 set: setRunningWeekMinutes,
               },
               {
                 key: "longestRunMinutes",
                 label: "Longest run, min",
+                placeholder: "30",
                 value: runningLongestMinutes,
                 set: setRunningLongestMinutes,
               },
@@ -1843,7 +1853,9 @@ export default function Onboarding() {
               <span className="text-muted-foreground">{field.label}</span>
               <input
                 inputMode="numeric"
-                className="ds-input min-h-11 w-full font-mono tabular-nums"
+                enterKeyHint={field.key === "weeklyMinutes" ? "next" : "done"}
+                placeholder={field.placeholder}
+                className="ds-input min-h-11 w-full font-mono tabular-nums placeholder:text-muted-foreground"
                 value={field.value}
                 aria-invalid={field.value !== "" && !runningStartValid}
                 onChange={(event) =>
@@ -3139,26 +3151,103 @@ export default function Onboarding() {
       ) : (
         !declinedHere && (
           <footer className="@container shrink-0 border-t border-border pt-4 space-y-2">
-            {step === 5 &&
-              buttonDisabled &&
+            {buttonDisabled &&
               (() => {
-                const missing: string[] = [];
-                if (!bodyAnswered || !metricsValid)
-                  missing.push("weight and height");
-                if (birthYear === null || birthYearIssue !== null)
-                  missing.push("year of birth");
-                if (
-                  goalWeightMissing ||
-                  goalWeightInvalid ||
-                  goalWeightNotBelow
-                )
-                  missing.push("goal weight");
-                if (missing.length === 0) return null;
-                return (
-                  <p className="text-xs text-muted-foreground">
-                    Enter your {missing.join(", ")} to continue.
-                  </p>
-                );
+                if (step === 1 && !usualDaysOnRunStep && !usualDaysHold) {
+                  return (
+                    <p className="text-xs text-muted-foreground">
+                      Pick at least {fewestDays} training{" "}
+                      {fewestDays === 1 ? "day" : "days"} to continue.
+                    </p>
+                  );
+                }
+                if (step === 2) {
+                  const missing: string[] = [];
+                  if (!equipmentConfirmed) missing.push("equipment");
+                  if (!experienceConfirmed) missing.push("experience");
+                  if (missing.length === 0) return null;
+                  return (
+                    <p className="text-xs text-muted-foreground">
+                      Choose your {missing.join(" and ")} to continue.
+                    </p>
+                  );
+                }
+                if (step === 3) {
+                  if (!runConfirmed) {
+                    return (
+                      <p className="text-xs text-muted-foreground">
+                        Choose how you want to run to continue.
+                      </p>
+                    );
+                  }
+                  const missing: string[] = [];
+                  if (
+                    runFrequency !== "none" &&
+                    runMode === "race_prep" &&
+                    raceEntry === undefined
+                  ) {
+                    missing.push("whether this is a race or on your own");
+                  }
+                  if (
+                    runFrequency !== "none" &&
+                    runMode === "race_prep" &&
+                    racePreview.status === "invalid"
+                  ) {
+                    missing.push("a future race date");
+                  }
+                  if (
+                    runFrequency !== "none" &&
+                    runMode === "race_prep" &&
+                    raceClimbM === null
+                  ) {
+                    missing.push("race elevation");
+                  }
+                  if (!runningStartValid) {
+                    missing.push("your current weekly and longest run minutes");
+                  }
+                  if (recentRace && "error" in recentRace) {
+                    missing.push("a valid recent race time");
+                  }
+                  if (usualDaysOnRunStep && !usualDaysHold) {
+                    missing.push(
+                      `at least ${fewestDays} training ${fewestDays === 1 ? "day" : "days"}`
+                    );
+                  }
+                  if (missing.length === 0) return null;
+                  return (
+                    <p className="text-xs text-muted-foreground">
+                      Complete {missing.join(", ")} to continue.
+                    </p>
+                  );
+                }
+                if (step === 4 && injuries.length === 0) {
+                  return (
+                    <p className="text-xs text-muted-foreground">
+                      Select any areas to work around, or choose None, to
+                      continue.
+                    </p>
+                  );
+                }
+                if (step === 5) {
+                  const missing: string[] = [];
+                  if (!bodyAnswered || !metricsValid)
+                    missing.push("weight and height");
+                  if (birthYear === null || birthYearIssue !== null)
+                    missing.push("year of birth");
+                  if (
+                    goalWeightMissing ||
+                    goalWeightInvalid ||
+                    goalWeightNotBelow
+                  )
+                    missing.push("goal weight");
+                  if (missing.length === 0) return null;
+                  return (
+                    <p className="text-xs text-muted-foreground">
+                      Enter your {missing.join(", ")} to continue.
+                    </p>
+                  );
+                }
+                return null;
               })()}
             {step === 7 && !user && (
               <p className="text-sm text-muted-foreground">

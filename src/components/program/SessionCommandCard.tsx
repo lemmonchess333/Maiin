@@ -114,8 +114,10 @@ export default function SessionCommandCard({
 }: SessionCommandCardProps) {
   const isRun = sport === "run";
   const Icon = isRun ? Footprints : Dumbbell;
-  // DS1b: sport tint via tokens (both branches are in-scope sport colours).
-  const surfaceClass = isRun ? "bg-running/12" : "bg-lifting/12";
+  // Single-hue directional colour bleed matching Home's SessionHero.
+  const surfaceClass = isRun
+    ? "session-bleed-card session-bleed-card--run"
+    : "session-bleed-card session-bleed-card--lift";
   const tileClass = isRun ? "bg-running/12" : "bg-lifting/12";
   const accentText = isRun ? "text-running-strong" : "text-lifting-strong";
   const hasPhotoCover = Boolean(coverPhoto && !compact);
@@ -149,7 +151,9 @@ export default function SessionCommandCard({
       aria-label={`${eyebrow}: ${title}`}
       className={cn(
         "relative overflow-hidden card-shadow",
-        hasPhotoCover ? "rounded-2xl bg-card" : cn("rounded-xl", surfaceClass)
+        hasPhotoCover
+          ? "rounded-2xl bg-card"
+          : cn(compact ? "rounded-xl" : "rounded-2xl", surfaceClass)
       )}
     >
       {hasPhotoCover && coverPhoto ? (
@@ -294,7 +298,21 @@ export default function SessionCommandCard({
               of heading) left an empty band between the title and
               "~57 min". */}
             <div className="flex-1 min-w-0">
-              <p className={cn("text-sm font-bold", accentText)}>{eyebrow}</p>
+              <p
+                className={cn(
+                  "inline-flex items-center gap-1.5 text-sm font-bold",
+                  accentText
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "size-2 shrink-0 rounded-full",
+                    isRun ? "bg-running" : "bg-lifting"
+                  )}
+                />
+                {eyebrow}
+              </p>
               {/* The name at Home's hero size, 36px (DS4 §14m rule 2: the
                 hero holds the screen's largest text), so one session has
                 one size on Home and on Train. The plan page's compact
@@ -342,11 +360,16 @@ export default function SessionCommandCard({
                 aria-label={figureLabel}
                 onClick={onFigurePress}
               >
-                <span aria-hidden="true">{figure}</span>
+                <span
+                  aria-hidden="true"
+                  className="inline-flex bleed-figure-host"
+                >
+                  {figure}
+                </span>
               </Button>
             ) : figure ? (
               <div
-                className="shrink-0 -my-1 @max-[14em]:hidden"
+                className="shrink-0 -my-1 @max-[14em]:hidden bleed-figure-host"
                 aria-hidden="true"
               >
                 {figure}
@@ -375,7 +398,14 @@ export default function SessionCommandCard({
             )}
           </div>
 
-          {line && <HeroLineRow line={line} sport={sport} onWash />}
+          {line && (
+            <HeroLineRow
+              line={line}
+              sport={sport}
+              onWash
+              className="border-t border-border/60 pt-3"
+            />
+          )}
 
           {actionButton}
         </div>

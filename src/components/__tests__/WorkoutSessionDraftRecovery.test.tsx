@@ -33,6 +33,7 @@ const h = vi.hoisted(() => ({
   error: vi.fn(),
   success: vi.fn(),
   message: vi.fn(),
+  dismiss: vi.fn(),
 }));
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({
@@ -69,7 +70,12 @@ vi.mock("@/hooks/RemindersProvider", () => ({
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/toast", () => ({
-  toast: { error: h.error, success: h.success, message: h.message },
+  toast: {
+    error: h.error,
+    success: h.success,
+    message: h.message,
+    dismiss: h.dismiss,
+  },
 }));
 vi.mock("@/lib/restTimerNotification", () => ({
   restNotificationDelaySeconds: () => 0,
@@ -309,7 +315,7 @@ it("requires an explicit recovery choice and safely leaves the workout on modal 
    which carries on without asking again. */
 const KEPT = [
   "Workout kept",
-  { description: "Resume it from Home or Train." },
+  { id: "workout-kept", description: "Resume it from Home or Train." },
 ] as const;
 /** Open the workout as a page does: leaving it takes the screen away. */
 async function openLeaving(
@@ -513,6 +519,23 @@ describe("every way out of a kept workout says so, once", () => {
     expect(keptSaid()).toEqual([]);
     resumed!.unmount();
     await waitFor(() => expect(keptSaid()).toEqual([KEPT]));
+  });
+
+  it("takes the toast away when Resume opens the workout again", async () => {
+    const first = await open();
+    await doFirstSet();
+    first.unmount();
+    await waitFor(() => expect(keptSaid()).toEqual([KEPT]));
+    h.dismiss.mockClear();
+
+    // Resume within the toast's few seconds: it would sit over Log.
+    await act(async () => {
+      render(<WorkoutSession {...props} resumeDraft />);
+    });
+    expect(h.dismiss).toHaveBeenCalledWith(KEPT[1].id);
+    expect(
+      screen.getByRole("button", { name: "Edit completed set 1" })
+    ).toBeInTheDocument();
   });
 
   it("nothing once the account has signed out", async () => {

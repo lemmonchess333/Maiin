@@ -89,8 +89,9 @@ type Hex = `#${string}`;
 const CARD_BG = "#17171B" as const; // THEME.surface — the run overlay is always-dark
 /* Literal hex is DELIBERATE here (DS2 exemption): the Live Activity plugin
    renders natively and cannot resolve CSS custom properties, and this
-   overlay is always-dark, where #8E8E93 measures ~4.9:1 — passing. */
-const TEXT_MUTED = "#8E8E93" as const;
+   overlay is always-dark. #B7B7BE matches dark --muted-foreground (>6.8:1
+   even over the coral glow). */
+const TEXT_MUTED = "#B7B7BE" as const;
 /* The plugin's ColorString wants a template-literal hex; THEME.running is
    typed plain string. The value IS "#D4637A" — assert the shape once. */
 const CORAL = THEME.running as Hex;
@@ -297,7 +298,7 @@ export function runCardData(
   const distanceValue = cut < 0 ? data.distance : data.distance.slice(0, cut);
   const distanceUnit = cut < 0 ? "" : data.distance.slice(cut + 1);
   return {
-    kicker: data.label.toUpperCase(),
+    kicker: data.label,
     distanceValue,
     distanceUnit,
     elapsed: data.elapsed,

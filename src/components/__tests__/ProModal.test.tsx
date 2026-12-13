@@ -582,4 +582,19 @@ describe("ProModal — close button", () => {
     );
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("fires paywall_viewed on open and reassures what Free keeps", async () => {
+    const analytics = await import("@/lib/paywallAnalytics");
+    const spy = vi.spyOn(analytics, "track");
+    renderModal({ onClose: () => {}, featureKey: "adaptive_tdee" });
+    expect(spy).toHaveBeenCalledWith("paywall_viewed", {
+      source: "feature_gate",
+      featureKey: "adaptive_tdee",
+      platform: "web",
+    });
+    expect(
+      screen.getByText(/Free keeps your training plan/)
+    ).toBeInTheDocument();
+    spy.mockRestore();
+  });
 });

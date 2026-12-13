@@ -389,13 +389,13 @@ export default function FeedView({
                   </span>{" "}
                   {headCount === 1 ? "person" : "people"}
                   <span aria-hidden="true"> · </span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
                     onClick={openPeople}
-                    className="inline-flex min-h-11 items-center font-semibold link-standalone hover:text-foreground/80 transition-colors"
+                    className="inline-flex min-h-11 px-0 py-0 font-semibold link-standalone hover:bg-transparent hover:text-foreground/80"
                   >
                     Find people
-                  </button>
+                  </Button>
                 </Held>
               </p>
             )}
@@ -407,6 +407,14 @@ export default function FeedView({
                 <Held on={headHeld}>
                   Sessions shared publicly. Follow someone to see theirs under
                   Following.
+                  <span aria-hidden="true"> · </span>
+                  <Button
+                    variant="ghost"
+                    onClick={openPeople}
+                    className="inline-flex min-h-11 px-0 py-0 font-semibold link-standalone hover:bg-transparent hover:text-foreground/80"
+                  >
+                    Find people
+                  </Button>
                 </Held>
               </p>
             )}
@@ -563,9 +571,7 @@ export default function FeedView({
                   <ActivityCard
                     key={item.id}
                     feedItem={item}
-                    onShare={
-                      item.authorId === uid ? openShareCard : undefined
-                    }
+                    onShare={item.authorId === uid ? openShareCard : undefined}
                     followAuthor={shown === "explore" && !isRestricted}
                   />
                 ))}
@@ -624,15 +630,24 @@ export default function FeedView({
               !(shown === "explore" && exploreFeed.error) && (
                 <div className="mt-6" aria-live="polite">
                   {shown === "explore" ? (
-                    <HexEmptyState
-                      icon={Globe}
-                      headline="Tropos is quiet right now"
-                      sub="Your circles don’t need a crowd"
-                      action={{
-                        label: "Open Together",
-                        onClick: openTogether,
-                      }}
-                    />
+                    <div className="flex flex-col items-center">
+                      <HexEmptyState
+                        icon={Globe}
+                        headline="Tropos is quiet right now"
+                        sub="Your circles don’t need a crowd"
+                        action={{
+                          label: "Open Together",
+                          onClick: openTogether,
+                        }}
+                      />
+                      <Button
+                        variant="ghost"
+                        onClick={openPeople}
+                        className="mt-1 text-muted-foreground hover:text-foreground"
+                      >
+                        Find or invite friends
+                      </Button>
+                    </div>
                   ) : (
                     <HexEmptyState
                       compact

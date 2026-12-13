@@ -274,7 +274,7 @@ export default function RoutePlannerSheet({
           <p className="text-xs text-muted-foreground">
             Point-to-point distance. Segments don’t follow roads.
           </p>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Undo/clear act on dropped points, so they only appear once
                 there's something to act on. Shown-but-disabled at 0 points
                 read as broken navigation (users tapped them expecting a way
@@ -304,9 +304,9 @@ export default function RoutePlannerSheet({
                 Close the loop
               </Button>
             )}
-            <div className="flex-1" />
             <Button
               variant="sport"
+              className="ml-auto"
               onClick={openSave}
               disabled={waypoints.length < 2}
             >

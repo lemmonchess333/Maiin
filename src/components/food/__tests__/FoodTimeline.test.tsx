@@ -378,6 +378,32 @@ describe("FoodTimeline — the portion on each row", () => {
     expect(caption("Egg whites")).toBe("Lunch · 11:43");
   });
 
+  /* A second serving added late from the row's + joined the breakfast
+     row as "Breakfast · 23:00" and moved it to the top of the day. */
+  it("keeps a grouped row at its first serving's time and place", () => {
+    render(
+      diary([
+        meal("m1", "Oats", {
+          items: one("1 serving"),
+          meal: "breakfast",
+          createdAt: at(8, 0),
+        }),
+        meal("m3", "Soup", { items: one("1 bowl"), createdAt: at(13, 0) }),
+        meal("m2", "Oats", {
+          items: one("1 serving"),
+          meal: "breakfast",
+          createdAt: at(23, 0),
+        }),
+      ])
+    );
+    expect(caption("Oats")).toBe("Breakfast · 08:00");
+    // Newest first: the 13:00 soup stays above the breakfast row.
+    expect(
+      rowFor("Soup")!.compareDocumentPosition(rowFor("Oats")!) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
   it("says grams unspaced, as the food surface does", () => {
     render(
       diary([
@@ -451,8 +477,12 @@ describe("FoodTimeline — interleaved training sessions", () => {
     );
 
     expect(screen.getByText(/Day log/i)).toBeInTheDocument();
-    expect(container.querySelector('[data-training-timeline-row="lift"]')).not.toBeNull();
-    expect(container.querySelector('[data-training-timeline-row="run"]')).not.toBeNull();
+    expect(
+      container.querySelector('[data-training-timeline-row="lift"]')
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-training-timeline-row="run"]')
+    ).not.toBeNull();
     expect(screen.getByText("Refuelled after")).toBeInTheDocument();
     expect(
       screen.getByText("Post-run · top up carbs & fluids")

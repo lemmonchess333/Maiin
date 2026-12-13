@@ -28,7 +28,8 @@ export default function HeroMotion({
   const reducedMotion = useReducedMotion();
   const ref = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
-  const [loaded, setLoaded] = useState(false);
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const loaded = loadedSrc === sheet.src;
   const total = sheet.frames * cycles;
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export default function HeroMotion({
     // half-decoded; the load event where it does not (jsdom, an older
     // WebView).
     (typeof image.decode === "function" ? image.decode() : loads)
-      .then(() => !cancelled && setLoaded(true))
+      .then(() => !cancelled && setLoadedSrc(sheet.src))
       .catch(() => {
         /* The first frame stays: the sheet is a nicety, not the picture. */
       });
@@ -77,12 +78,21 @@ export default function HeroMotion({
     };
   }, [reducedMotion]);
 
-  // Frames shown so far, kept across pauses so a scroll away and back
-  // carries on rather than starting again.
+  // Frames shown so far, kept across pauses for the same sheet so a scroll
+  // away and back carries on, and reset whenever the sheet swaps to another
+  // exercise so the new lift always plays its full animation from frame 0.
   const shown = useRef(0);
+  const shownForSrc = useRef(sheet.src);
   useEffect(() => {
-    if (reducedMotion || !active || !loaded || shown.current >= total) return;
     const element = ref.current;
+    if (shownForSrc.current !== sheet.src) {
+      shownForSrc.current = sheet.src;
+      shown.current = 0;
+      if (element) {
+        element.style.backgroundPosition = sheetPosition(sheet, 0);
+      }
+    }
+    if (reducedMotion || !active || !loaded || shown.current >= total) return;
     if (!element) return;
     let frame = 0;
     let last: number | null = null;

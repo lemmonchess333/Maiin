@@ -103,15 +103,24 @@ describe("MuscleVolumeCard", () => {
     ).toBeInTheDocument();
   });
 
-  it("names one week as a week, not an average", () => {
-    render(
+  it("names one week as a week, not an average, and holds off on Below warnings until 2 weeks", () => {
+    const { container } = render(
       <MuscleVolumeCard
-        rows={[row("Chest", 10)]}
+        rows={[row("Chest", 4), row("SideDelts", 2), row("Calves", 0)]}
         weeks={1}
         focus="Get stronger"
       />
     );
     expect(screen.getByText(/^Your last full week\./)).toBeInTheDocument();
+    expect(
+      screen.getByText("First full week. Volume ranges settle after 2 weeks.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Below")).toBeNull();
+    expect(screen.queryByText(/below their range/i)).toBeNull();
+    const statuses = [...container.querySelectorAll("[data-status]")].map((d) =>
+      d.getAttribute("data-status")
+    );
+    expect(statuses).toEqual(["settling", "settling", "settling"]);
   });
 
   it("waits for a first full week rather than averaging a part", () => {

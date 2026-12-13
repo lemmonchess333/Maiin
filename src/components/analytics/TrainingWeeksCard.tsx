@@ -162,6 +162,7 @@ export default function TrainingWeeksCard({
   const firstLabelled = (bins.length - 1) % every;
 
   const pick = (b: SummaryBin) => {
+    haptic("select");
     setPicked(b.key);
     onPick?.(b);
   };
@@ -199,7 +200,7 @@ export default function TrainingWeeksCard({
     if (!b || b.key === slide.key) return;
     slide.key = b.key;
     setPicked(b.key);
-    haptic("light");
+    haptic("select");
   };
 
   /* A slide counts as one pick, told when it ends. A tap is left to the

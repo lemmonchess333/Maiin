@@ -11,11 +11,14 @@ import InlineNumerals from "@/components/ui/InlineNumerals";
 export default function WeekSessions({
   done,
   of,
+  extra = 0,
   next,
 }: {
   done: number;
   /** The sessions the week plans, or null when it plans none. */
   of: number | null;
+  /** Unplanned or bonus sessions beyond the plan's total. */
+  extra?: number;
   /** The next session, or null. */
   next: string | null;
 }) {
@@ -30,6 +33,12 @@ export default function WeekSessions({
           <>
             of <span className="font-mono tabular-nums">{of}</span> {noun} this
             week
+            {extra > 0 && (
+              <>
+                {" · "}
+                <span className="font-mono tabular-nums">+{extra}</span> extra
+              </>
+            )}
           </>
         ) : (
           `${noun} this week`

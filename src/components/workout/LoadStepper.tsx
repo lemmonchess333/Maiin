@@ -100,15 +100,15 @@ export default function LoadStepper({
         size: "compact",
         padded: false,
         className:
-          "@container relative flex min-w-0 flex-col items-center px-2 pb-3 pt-1",
+          "@container relative flex min-w-0 flex-col items-center px-2 pb-2.5 pt-1.5",
       })}
     >
-      <div className="grid w-full min-h-[44px] grid-cols-[44px_minmax(0,1fr)_44px] items-center">
+      <div className="grid w-full min-h-8 grid-cols-[44px_minmax(0,1fr)_44px] items-center">
         <span aria-hidden="true" />
         <p className="text-center text-small font-semibold text-muted-foreground">
           {caption}
         </p>
-        <div className="flex justify-end">{accessory}</div>
+        <div className="-my-1.5 flex justify-end">{accessory}</div>
       </div>
       <input
         type="number"

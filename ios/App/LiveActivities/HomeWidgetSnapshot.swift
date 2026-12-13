@@ -247,7 +247,9 @@ enum HomeWidgetLinks {
 
     /// A day's link as the app wrote it, or Home.
     static func url(_ link: String) -> URL {
-        guard let url = URL(string: link), url.host == "troposfit.com" else { return home }
+        guard let url = URL(string: link),
+              url.scheme == "https",
+              url.host == "troposfit.com" else { return home }
         return url
     }
 }

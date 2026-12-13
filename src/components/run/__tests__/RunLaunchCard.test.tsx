@@ -23,6 +23,10 @@ vi.mock("@/hooks/useDistanceUnit", () => ({
 vi.mock("../ShoeSelector", () => ({
   default: () => <div data-testid="shoe" />,
 }));
+vi.mock("../RunMapLazy", () => ({
+  default: () => <div data-testid="mock-run-map" />,
+}));
+vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 afterEach(() => cleanup());
 
@@ -266,4 +270,18 @@ it("opens run help without starting or customizing the planned run", () => {
   expect(onStart).not.toHaveBeenCalled();
   expect(onCustomize).not.toHaveBeenCalled();
   expect(onBack).not.toHaveBeenCalled();
+});
+
+it("switches between Outdoor map and Treadmill indoor cockpit and updates the Start label", () => {
+  const { onStart } = setup();
+  expect(screen.getByTestId("mock-run-map")).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("radio", { name: "Treadmill" }));
+  expect(screen.queryByTestId("mock-run-map")).toBeNull();
+  expect(screen.getByText("Indoor treadmill")).toBeInTheDocument();
+
+  fireEvent.click(
+    screen.getByRole("button", { name: "Start Easy 30 on treadmill" })
+  );
+  expect(onStart).toHaveBeenCalledTimes(1);
 });

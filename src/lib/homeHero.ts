@@ -437,22 +437,31 @@ export function focusPhrase(groups: string): string {
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
-/** The week's sessions: how many are done, out of how many the plan holds
- *  (null when it plans none, as a free runner's week). */
+/** The week's sessions: how many planned sessions are done out of how many
+ *  the plan holds (null when it plans none, as a free runner's week), plus
+ *  any extra/unplanned sessions done beyond the plan (e.g. a free run beside
+ *  a 3-day lifting plan stays "1 of 3 · +1 extra" instead of inflating the
+ *  plan total to "2 of 4"). */
 export function weekSessions(
   counts: Pick<WeekSummaryCounts, "lifts" | "runs">
 ): {
   done: number;
   of: number | null;
+  extra: number;
 } {
   const { lifts, runs } = counts;
-  const done = lifts.done + runs.done;
   if (lifts.planned === null && runs.planned === null)
-    return { done, of: null };
-  // A discipline the week plans nothing in still counts what was done in
-  // it, so an extra run beside a lifting plan is not "4 of 3".
-  const of = (lifts.planned ?? lifts.done) + (runs.planned ?? runs.done);
-  return { done, of };
+    return { done: lifts.done + runs.done, of: null, extra: 0 };
+  const of = (lifts.planned ?? 0) + (runs.planned ?? 0);
+  const plannedDone =
+    (lifts.planned !== null ? Math.min(lifts.done, lifts.planned) : 0) +
+    (runs.planned !== null ? Math.min(runs.done, runs.planned) : 0);
+  const extra =
+    (lifts.planned === null
+      ? lifts.done
+      : Math.max(0, lifts.done - lifts.planned)) +
+    (runs.planned === null ? runs.done : Math.max(0, runs.done - runs.planned));
+  return { done: plannedDone, of, extra };
 }
 
 /** "Long run tomorrow", "Lower A on Monday". */
@@ -507,8 +516,8 @@ export function heroLeadsWithWeek(session: TodaySession): boolean {
   return heroIsFreeRun(session);
 }
 
-/** The week a hero leads with: the sessions done of those planned, and
- *  the next session with its day. */
+/** The week a hero leads with: the sessions done of those planned, any
+ *  extra sessions beyond the plan, and the next session with its day. */
 export interface HeroWeek {
   /** False while the week's sessions are read: a zero then is a guess,
    *  so the hero holds the count's place rather than say it. */
@@ -517,6 +526,8 @@ export interface HeroWeek {
   /** Null when the week plans none (a free runner's), which then counts
    *  what was done. */
   of: number | null;
+  /** Unplanned or bonus sessions beyond the plan's total. */
+  extra?: number;
   /** "Pull A tomorrow", "Lower A on Monday"; null with none ahead. */
   next: string | null;
 }
@@ -536,7 +547,7 @@ export function heroWeek(
   counted = true
 ): HeroWeek | null {
   if (!heroLeadsWithWeek(session)) return null;
-  const { done, of } = weekSessions(counts);
+  const { done, of, extra } = weekSessions(counts);
   const tomorrow = session.rest?.kind === "rest" ? session.rest.tomorrow : null;
   const next = session.next
     ? nextSessionWords(session.next)
@@ -545,5 +556,5 @@ export function heroWeek(
       : tomorrow
         ? `${tomorrow.label} tomorrow`
         : null;
-  return { counted, done, of, next };
+  return { counted, done, of, ...(extra > 0 ? { extra } : {}), next };
 }

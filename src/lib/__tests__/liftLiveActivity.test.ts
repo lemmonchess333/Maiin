@@ -112,7 +112,7 @@ describe("a set", () => {
     expect(plugin.startActivity).toHaveBeenCalledOnce();
     const { layout, data, behavior } = started();
     expect(data).toEqual({
-      kicker: "SET 2 OF 4",
+      kicker: "Set 2 of 4",
       figure: "100 kg × 5",
       line: "Deadlift",
       fact: "2/4",
@@ -139,7 +139,7 @@ describe("a set", () => {
     expect(plugin.startActivity).toHaveBeenCalledOnce();
     expect(plugin.updateActivity).toHaveBeenCalledWith({
       activityId: "card-1",
-      data: expect.objectContaining({ kicker: "SET 3 OF 4", fact: "3/4" }),
+      data: expect.objectContaining({ kicker: "Set 3 of 4", fact: "3/4" }),
     });
     // The same set again sends nothing.
     await showLiftSession({ ...SET_3 });
@@ -166,7 +166,7 @@ describe("a rest", () => {
     });
     expect(plugin.startActivity).toHaveBeenCalledTimes(2);
     const { layout, dynamicIslandLayout, data } = started();
-    expect(data.kicker).toBe("REST");
+    expect(data.kicker).toBe("Rest");
     expect(data.pose).toBe("deadlift-pose-3");
     expect(data.line).toBe("Next: Deadlift · set 2 of 4 · 100 kg × 5");
     const timers = [layout, ...Object.values(dynamicIslandLayout)].flatMap(
@@ -190,7 +190,7 @@ describe("a rest", () => {
     await showLiftRest({ endsAt: Date.now() + 90_000 });
     await showLiftRest(null);
     expect(plugin.startActivity).toHaveBeenCalledTimes(3);
-    expect(started().data.kicker).toBe("SET 2 OF 4");
+    expect(started().data.kicker).toBe("Set 2 of 4");
     expect(plugin.endActivity).toHaveBeenLastCalledWith({
       activityId: "card-2",
       data: {},
@@ -219,7 +219,7 @@ describe("a rest", () => {
     const { layout, data } = started();
     expect(JSON.stringify(layout)).not.toContain('"timer"');
     expect(data).toMatchObject({
-      kicker: "REST OVER",
+      kicker: "Rest over",
       figure: "Set 2 of 4",
       line: "Deadlift · 100 kg × 5",
       fact: "Go",
@@ -252,7 +252,7 @@ describe("a rest", () => {
       await vi.waitFor(() =>
         expect(plugin.startActivity).toHaveBeenCalledTimes(2)
       );
-      expect(started().data.kicker).toBe("REST");
+      expect(started().data.kicker).toBe("Rest");
     } finally {
       if (desc) Object.defineProperty(document, "visibilityState", desc);
       else delete (document as { visibilityState?: unknown }).visibilityState;
@@ -274,7 +274,7 @@ describe("the end", () => {
   it("says every set is done until the workout is finished", () => {
     expect(liftCardWords({ ...SET_2, set: null, setsDone: 18 }, "set")).toEqual(
       {
-        kicker: "ALL SETS DONE",
+        kicker: "All sets done",
         figure: "18 sets",
         line: "Finish when you’re ready",
         fact: "Done",
@@ -300,7 +300,7 @@ describe("the Settings switch", () => {
     setLiveActivitiesOn(true);
     await showLiftSession(SET_3);
     expect(plugin.startActivity).toHaveBeenCalledTimes(2);
-    expect(started().data.kicker).toBe("SET 3 OF 4");
+    expect(started().data.kicker).toBe("Set 3 of 4");
   });
 });
 

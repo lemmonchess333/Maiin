@@ -38,13 +38,14 @@
  * buttons with one demoted to a text link, etc.).
  */
 import { useEffect, useEffectEvent, useId } from "react";
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type DialogSize = "sm" | "md" | "lg";
@@ -169,12 +170,15 @@ export function Dialog({
     };
   }, [open]);
 
-  return (
+  const content = (
     <AnimatePresence>
       {open ? (
         <>
           <m.div
-            className={cn("fixed inset-0 bg-black/50 z-50", overlayClassName)}
+            className={cn(
+              "fixed inset-0 bg-black/50 z-50 pointer-events-auto",
+              overlayClassName
+            )}
             role="presentation"
             onClick={closeOnBackdrop ? onClose : undefined}
             initial={reducedMotion ? false : { opacity: 0 }}
@@ -183,7 +187,7 @@ export function Dialog({
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : { duration: 0.18, ease: EASE_OUT }
+                : { duration: DURATION_FAST, ease: EASE_OUT }
             }
           />
           <m.div
@@ -193,9 +197,9 @@ export function Dialog({
             aria-labelledby={titleId}
             aria-describedby={descId}
             className={cn(
-              "fixed z-50",
+              "fixed z-50 pointer-events-auto",
               POSITION_CLASSES[position],
-              "rounded-2xl p-5 shadow-xl",
+              "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 shadow-xl",
               TONE_PANEL[tone],
               SIZE_CLASSES[size],
               className
@@ -206,7 +210,7 @@ export function Dialog({
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : { duration: 0.2, ease: EASE_OUT }
+                : { duration: DURATION_BASE, ease: EASE_OUT }
             }
           >
             {closeButton ? (
@@ -249,6 +253,10 @@ export function Dialog({
       ) : null}
     </AnimatePresence>
   );
+
+  return typeof document !== "undefined"
+    ? createPortal(content, document.body)
+    : content;
 }
 
 export default Dialog;

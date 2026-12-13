@@ -2,7 +2,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 const hapticMock = vi.fn();
-vi.mock("@/lib/haptic", () => ({ haptic: (...args: unknown[]) => hapticMock(...args) }));
+vi.mock("@/lib/haptic", () => ({
+  haptic: (...args: unknown[]) => hapticMock(...args),
+}));
 
 let rendererShouldThrow = false;
 const disposeSpy = vi.fn();
@@ -13,17 +15,34 @@ vi.mock("three", () => {
     dispose = disposeSpy;
   }
   class Object3D {
-    position = { x: 0, y: 0, z: 0, set(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; } };
+    position = {
+      x: 0,
+      y: 0,
+      z: 0,
+      set(x: number, y: number, z: number) {
+        this.x = x;
+        this.y = y;
+        this.z = z;
+      },
+    };
     rotation = { x: 0, y: 0, z: 0 };
-    add() { return this; }
+    add() {
+      return this;
+    }
   }
   class BufferGeometry extends Disposable {
     attributes = {
       position: { count: 4, getX: () => 0, getY: () => 0 },
     };
-    translate() { return this; }
-    rotateX() { return this; }
-    setAttribute() { return this; }
+    translate() {
+      return this;
+    }
+    rotateX() {
+      return this;
+    }
+    setAttribute() {
+      return this;
+    }
   }
   return {
     ACESFilmicToneMapping: 4,
@@ -103,9 +122,9 @@ afterEach(() => {
 });
 
 describe("Medal3DCanvas — Three.js 3D metallic badge & medal", () => {
-  it("renders a 360-degree interactive canvas, flips with haptic feedback, and disposes resources on unmount", () => {
+  it("renders a 360-degree interactive canvas with tap and keyboard flip (no floating redo button) and disposes on unmount", () => {
     const onFallback = vi.fn();
-    const { unmount } = render(
+    const { container, unmount } = render(
       <Medal3DCanvas
         spec={{
           shape: "hex",
@@ -121,23 +140,30 @@ describe("Medal3DCanvas — Three.js 3D metallic badge & medal", () => {
     );
 
     expect(onFallback).not.toHaveBeenCalled();
+    expect(container.querySelectorAll("button")).toHaveLength(0);
+
     const canvas = screen.getByTestId("medal-3d-canvas");
     expect(canvas).toHaveAttribute(
       "aria-label",
       expect.stringContaining("30 days in a row")
     );
 
-    // Drag across the canvas without throwing
+    // Drag across the canvas spins without triggering tap-to-flip
     fireEvent.pointerDown(canvas, { clientX: 60, clientY: 60, pointerId: 1 });
     fireEvent.pointerMove(canvas, { clientX: 110, clientY: 50, pointerId: 1 });
-    fireEvent.pointerUp(canvas, { pointerId: 1 });
+    fireEvent.pointerUp(canvas, { clientX: 110, clientY: 50, pointerId: 1 });
+    expect(hapticMock).not.toHaveBeenCalled();
 
-    // Accessible 44px Flip button triggers selection haptic
-    const flipButton = screen.getByRole("button", {
-      name: "Flip to engraved back",
-    });
-    fireEvent.click(flipButton);
+    // Clean tap (< 6px travel) flips the medal with selection haptic
+    fireEvent.pointerDown(canvas, { clientX: 60, clientY: 60, pointerId: 2 });
+    fireEvent.pointerUp(canvas, { clientX: 62, clientY: 61, pointerId: 2 });
+    expect(hapticMock).toHaveBeenCalledTimes(1);
     expect(hapticMock).toHaveBeenCalledWith("select");
+
+    // Keyboard Enter / Space flips the medal for accessibility
+    fireEvent.keyDown(canvas, { key: "Enter" });
+    fireEvent.keyDown(canvas, { key: " " });
+    expect(hapticMock).toHaveBeenCalledTimes(3);
 
     unmount();
     expect(disposeSpy).toHaveBeenCalled();

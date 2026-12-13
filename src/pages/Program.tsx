@@ -33,21 +33,16 @@ import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import Card from "@/components/ui/Card";
+import { IconButton } from "@/components/ui/IconButton";
 import { Collapse } from "@/components/ui/Collapse";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import LiftSessionView from "@/components/program/LiftSessionView";
 import LiftSessionOverlays from "@/components/program/LiftSessionOverlays";
-// The Lift tab's ways into a workout that is not the plan's day, each
-// loaded on its own: the saved routines read their list after the page
-// has drawn anyway, and Train's own chunk has no room to spare.
-const EmptyWorkoutEntry = lazyRetry(
-  () => import("@/components/program/EmptyWorkoutEntry")
-);
-const CircuitEntry = lazyRetry(
-  () => import("@/components/program/CircuitEntry")
-);
-const SavedRoutinesSection = lazyRetry(
-  () => import("@/components/program/SavedRoutinesSection")
+// The Lift tab's secondary ways to train (empty workout, circuit, saved
+// routines), grouped in one quiet card loaded off Train's main chunk.
+const OtherTrainingWaysCard = lazyRetry(
+  () => import("@/components/program/OtherTrainingWaysCard")
 );
 import ProgrammeWeekSelector from "@/components/program/ProgrammeWeekSelector";
 import type { ProgrammeWeekSelectorCell } from "@/components/program/ProgrammeWeekSelector";
@@ -332,12 +327,11 @@ function ProgramInner() {
 
   // Exercise card state — read-only, tap opens info sheet
   const [reorderMode, setReorderMode] = useState(false);
-  /* The training block's detail sheet, driven from the page ⋯ now that
-     the running block's own row is gone — its title was the week row's
-     string and its subtitle repeated the number. The card still renders
-     "Start a training block" and "Block complete" itself; only the
-     running state moved. */
+  /* The training block's create and detail sheets, driven from the page ⋯
+     Plan options menu so neither sits as a permanent banner on Train.
+     "Block complete" still renders inline when a block finishes. */
   const [blockDetailOpen, setBlockDetailOpen] = useState(false);
+  const [blockCreateOpen, setBlockCreateOpen] = useState(false);
   // PR-2: reorderMode is meaningless outside the Lift tab — the
   // DndContext that consumes it only renders when activeTab === "lift"
   // (and only when there are exercises). Without this effect the
@@ -720,14 +714,22 @@ function ProgramInner() {
   // onProgramStateWritten).
   const handleAdvanceWeek = async () => {
     setAdvancing(true);
-    await advanceToNextWeek();
-    setAdvancing(false);
+    try {
+      await advanceToNextWeek();
+      haptic("success");
+    } catch {
+      haptic("error");
+      toast.error("Couldn’t start next week. Try again.");
+    } finally {
+      setAdvancing(false);
+    }
   };
 
   // Week navigation
   const canGoBack = history.length > 0;
   const canGoForward = isViewingHistory;
   const goBack = () => {
+    setReorderMode(false);
     if (isViewingHistory) {
       const newIdx = (viewingHistoryIndex ?? 0) - 1;
       viewWeek(newIdx >= 0 ? newIdx : null);
@@ -737,6 +739,7 @@ function ProgramInner() {
   };
   const goForward = () => {
     if (!isViewingHistory) return;
+    setReorderMode(false);
     const vi = viewingHistoryIndex ?? 0;
     if (vi < history.length - 1) viewWeek(vi + 1);
     else viewWeek(null);
@@ -762,7 +765,7 @@ function ProgramInner() {
     const dy = e.changedTouches[0].clientY - touchStartRef.current.y;
     const delta = resolveDayPagerDelta(dx, dy, idx, displayWorkouts.length);
     if (delta !== 0) {
-      haptic("light");
+      haptic("select");
       handleSelect(idx + delta);
     }
   };
@@ -825,6 +828,7 @@ function ProgramInner() {
     <PageShell
       {...pullBindProps}
       title="Train"
+      bleed={activeTab === "run" ? "run" : "lift"}
       banner={<ProgramOfflineBanner />}
       /* Tab-aware, so the Run tab does not read as an add-on under a
          lifting-only header. One line the header's full width at 393 and
@@ -865,25 +869,22 @@ function ProgramInner() {
           {activeTab === "lift" &&
             (programState?.workouts?.length ?? 0) > 0 &&
             reorderMode && (
-              <button
-                type="button"
+              <Button
+                variant="ghost"
                 onClick={() => setReorderMode(false)}
-                className="px-3 py-1.5 min-h-[44px] inline-flex items-center rounded-lg text-xs font-semibold text-foreground"
+                className="px-3 text-xs font-semibold text-foreground"
               >
                 Done
-              </button>
+              </Button>
             )}
-          <button
-            type="button"
+          <IconButton
+            variant="ghost"
             onClick={() => setShowOverflow(true)}
-            className="p-2 rounded-lg hover:bg-muted transition-colors"
-            style={{ minWidth: 44, minHeight: 44 }}
             aria-label="More options"
             aria-haspopup="dialog"
             aria-expanded={showOverflow}
-          >
-            <MoreHorizontal className="size-4 text-muted-foreground" />
-          </button>
+            icon={<MoreHorizontal className="size-4" />}
+          />
         </>
       }
       /* Sport-coded 2-tab switch: purple = lift, coral = run. */
@@ -968,7 +969,7 @@ function ProgramInner() {
               onClick={() => {
                 haptic("light");
                 if (!otherIsRun && todayIndex >= 0) {
-                  setSelectedDayIndex(todayIndex);
+                  selectDay(todayIndex);
                 }
                 selectTab(otherIsRun ? "run" : "lift");
               }}
@@ -1137,7 +1138,36 @@ function ProgramInner() {
 
       {/* ── Session Content — LIFT tab only: the day's session, as a
             lift's own page draws it (`LiftSessionView`), with the week's
-            notices between its card and its exercises. ── */}
+            notices between its card and its exercises. Run-only accounts
+            get a clear way to add lifting instead of an empty void. ── */}
+      {activeTab === "lift" &&
+        !isViewingHistory &&
+        displayWorkouts.length === 0 && (
+          <Card tone="flat" className="space-y-3">
+            <div className="space-y-1">
+              <p className="text-xs font-semibold text-lifting">Lift plan</p>
+              <h2 className="text-h2 font-extrabold leading-tight text-foreground">
+                Add lifting to your week
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Build 1 to 6 strength sessions around your runs and equipment.
+              </p>
+            </div>
+            <Button
+              fullWidth
+              size="lg"
+              leftIcon={<Dumbbell className="size-4" aria-hidden="true" />}
+              onClick={() => {
+                haptic("light");
+                navigate("/settings/lift-plan", {
+                  state: { backTo: "/program", backLabel: "Train" },
+                });
+              }}
+            >
+              Add lifting
+            </Button>
+          </Card>
+        )}
       {activeTab === "lift" && (
         <TrackProgrammeSectionView section="session_card">
           <LiftSessionView
@@ -1219,6 +1249,9 @@ function ProgramInner() {
                   onRelease={releaseTrainingBlock}
                   onKeepFocus={keepTrainingBlockFocus}
                   hideRunningRow
+                  hideCreateRow
+                  createOpen={blockCreateOpen}
+                  onCreateOpenChange={setBlockCreateOpen}
                   detailOpen={blockDetailOpen}
                   onDetailOpenChange={setBlockDetailOpen}
                 />
@@ -1228,24 +1261,11 @@ function ProgramInner() {
         </TrackProgrammeSectionView>
       )}
 
-      {/* Saved routines (PR 4) — workouts the user copied from the
-          social feed via "Save as routine". Hides itself entirely
-          when the user has no saved entries, so users who don't use
-          the feature never see the section. Lift tab only — the
-          surfaces are workout-centric. */}
-      {/* The weekly sets-per-muscle table moved to Settings › Lift plan
-          (D-LIFT-1 lives on, in a new home). Collapsed, it said "4 muscles
-          below target" — a count of problems, not a finding, two screens
-          away from the fields that fix it. Expanded it is a plan-quality
-          readout, and the lift editor is where the days it rates are
-          edited. */}
-      {/* An empty workout (Mob1 call 1): a lift with no plan day; a
-          circuit (Circ1 (8)) beside it. */}
+      {/* Secondary ways to train (empty workout, circuit, saved routines)
+          grouped in one calm hairline card so the bottom of Train stays quiet. */}
       {activeTab === "lift" && (
         <Suspense fallback={null}>
-          <EmptyWorkoutEntry />
-          <CircuitEntry />
-          <SavedRoutinesSection />
+          <OtherTrainingWaysCard />
         </Suspense>
       )}
 
@@ -1315,15 +1335,14 @@ function ProgramInner() {
               </span>
             </button>
           )}
-          {/* Managing a RUNNING block, which no longer has a row of
-              its own on the page. Only while one is running: the
-              card still renders "Start a training block" when there
-              is none and "Block complete" when one has finished,
-              because those two say something the page does not. */}
+          {/* Training blocks live in Plan options (and Your plan) instead of
+              sitting as a permanent banner on Train; only "Block complete"
+              renders inline when a block finishes. */}
           {activeTab === "lift" && programState?.trainingBlock && (
             <button
               type="button"
               onClick={() => {
+                haptic("light");
                 setShowOverflow(false);
                 setBlockDetailOpen(true);
               }}
@@ -1340,12 +1359,44 @@ function ProgramInner() {
               </span>
             </button>
           )}
+          {activeTab === "lift" &&
+            !programState?.trainingBlock &&
+            (programState?.workouts?.length ?? 0) > 0 &&
+            !blockOfferBlockedByRace({
+              runMode: profile?.runMode,
+              raceDistance: profile?.raceGoal?.distance,
+              raceTargetDate: profile?.raceGoal?.targetDate,
+              today: todayKey,
+            }) && (
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={() => {
+                  haptic("light");
+                  setShowOverflow(false);
+                  setBlockCreateOpen(true);
+                }}
+                className="justify-start gap-3 px-3 py-3 rounded-xl text-left font-normal hover:bg-muted"
+              >
+                <CalendarRange className="size-5 shrink-0 text-muted-foreground" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-medium text-foreground">
+                    Start a training block
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Pick what the next few weeks are for
+                  </span>
+                </span>
+              </Button>
+            )}
 
           {activeTab === "lift" &&
+            !isViewingHistory &&
             (programState?.workouts?.length ?? 0) > 0 && (
               <button
                 type="button"
                 onClick={() => {
+                  haptic("light");
                   setShowOverflow(false);
                   setReorderMode(true);
                 }}
@@ -1428,11 +1479,17 @@ function ProgramInner() {
             <Settings2 className="size-5 shrink-0 text-muted-foreground" />
             <span className="flex-1 min-w-0">
               <span className="block text-sm font-medium text-foreground">
-                {activeTab === "lift" ? "Edit lift plan" : "Edit run plan"}
+                {activeTab === "lift"
+                  ? liftDayCount === 0
+                    ? "Add lifting"
+                    : "Edit lift plan"
+                  : "Edit run plan"}
               </span>
               <span className="block text-xs text-muted-foreground">
                 {activeTab === "lift"
-                  ? "Focus, lift days, equipment, injuries, weekly volume"
+                  ? liftDayCount === 0
+                    ? "Build 1 to 6 strength sessions a week"
+                    : "Focus, lift days, equipment, injuries, weekly volume"
                   : "Race or no race, run days, long runs, zones"}
               </span>
             </span>

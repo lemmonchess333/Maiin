@@ -12,6 +12,10 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, globSync } from "node:fs";
 import {
+  DURATION_BASE,
+  DURATION_FAST,
+  DURATION_INSTANT,
+  DURATION_SLOW,
   EASE_DRAWER,
   EASE_MOVE,
   EASE_OUT,
@@ -41,10 +45,13 @@ function sites(pattern: RegExp, allowed: readonly string[] = []): string[] {
   return found;
 }
 
-describe("the theme and motion.ts hold the same curves", () => {
+describe("the theme and motion.ts hold the same curves and durations", () => {
   const css = read("src/index.css");
+  const tokensCss = read("src/styles/tokens.css");
   const themed = (name: string) =>
     new RegExp(`--${name}:\\s*([^;]+);`).exec(css)?.[1].trim();
+  const tokenVal = (name: string) =>
+    new RegExp(`--${name}:\\s*([^;]+);`).exec(tokensCss)?.[1].trim();
 
   it.each([
     ["ease-out", EASE_OUT],
@@ -58,6 +65,18 @@ describe("the theme and motion.ts hold the same curves", () => {
   it("the arriving curve is what a transition class draws by default", () => {
     expect(themed("default-transition-timing-function")).toBe(
       "var(--ease-out)"
+    );
+  });
+
+  it("tokens.css transition durations match motion.ts DURATION_* scale", () => {
+    expect(DURATION_INSTANT).toBeLessThan(DURATION_FAST);
+    expect(DURATION_FAST).toBeLessThan(DURATION_BASE);
+    expect(DURATION_BASE).toBeLessThan(DURATION_SLOW);
+    expect(tokenVal("ds-transition-fast")).toBe(
+      `${Math.round(DURATION_FAST * 1000)}ms var(--ease-out)`
+    );
+    expect(tokenVal("ds-transition-normal")).toBe(
+      `${Math.round(DURATION_BASE * 1000)}ms var(--ease-out)`
     );
   });
 });
@@ -80,6 +99,13 @@ describe("a curve is written in one place", () => {
   it("framer takes a named curve, not its weak built-in ease-out or a list of numbers", () => {
     expect(sites(/ease:\s*"ease(?:Out|In)"/)).toEqual([]);
     expect(sites(/ease:\s*\[\s*[\d.]/, ["src/lib/motion.ts"])).toEqual([]);
+    // Also catch 4-number bezier tuples bound to a local constant (e.g. `const X_EASE = [0.4, 0, 0.2, 1]`).
+    expect(
+      sites(
+        /EASE\w*\s*=\s*\[\s*[\d.]+\s*,\s*[\d.-]+\s*,\s*[\d.]+\s*,\s*[\d.-]+\s*\]/,
+        ["src/lib/motion.ts"]
+      )
+    ).toEqual([]);
   });
 
   it("a spring is one of the two, or the water's own", () => {

@@ -54,6 +54,7 @@ struct FoodWidgetView: View {
             switch family {
             case .accessoryCircular:
                 FoodGauge(figures: figures)
+                    .opacity(entry.foodStale ? 0.6 : 1)
                     .accessoryCard(disc: false)
             case .systemMedium:
                 FoodMedium(entry: entry, figures: figures)
@@ -81,7 +82,7 @@ struct CalorieRingView: View {
             VStack(spacing: 0) {
                 if let figures {
                     Text(figures.figure, format: .number)
-                        .font(.system(size: figureSize, weight: .heavy).monospacedDigit())
+                        .font(.system(size: figureSize, weight: .bold).monospacedDigit())
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
@@ -90,8 +91,8 @@ struct CalorieRingView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 } else {
-                    Text("–")
-                        .font(.system(size: figureSize, weight: .heavy))
+                    Text("—")
+                        .font(.system(size: figureSize, weight: .bold))
                         .foregroundStyle(.secondary)
                     Text("Open Tropos")
                         .font(.system(size: 11, weight: .medium))
@@ -161,7 +162,7 @@ struct ProteinRow: View {
     let food: WidgetFood?
 
     private var figure: String {
-        guard let food else { return "–" }
+        guard let food else { return "—" }
         return food.proteinTarget > 0 ? "\(food.protein)g of \(food.proteinTarget)g" : "\(food.protein)g"
     }
 
@@ -192,6 +193,16 @@ struct WaterRow: View {
     let ml: Int
     let water: WidgetWater
 
+    private var summary: String {
+        if water.targetMl > 0 {
+            if ml >= water.targetMl {
+                return "\(waterVolume(ml)) · reached"
+            }
+            return "\(waterVolume(ml)) of \(waterVolume(water.targetMl))"
+        }
+        return waterVolume(ml)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
@@ -199,11 +210,7 @@ struct WaterRow: View {
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 4)
-                Text(
-                    water.targetMl > 0
-                        ? "\(waterVolume(ml)) of \(waterVolume(water.targetMl))"
-                        : waterVolume(ml)
-                )
+                Text(summary)
                     .font(.system(size: 13, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.primary)
                     .lineLimit(1)
@@ -222,7 +229,7 @@ struct WaterRow: View {
 
 /// "+ Glass": the person's usual drink, Home's water step. On iOS 17 it
 /// queues the drink without opening the app; before that it opens Home,
-/// where the water card's "+" logs it.
+/// where the water card's "+" logs it. Hit area meets the 44pt iOS floor.
 struct AddDrinkButton: View {
     let water: WidgetWater
     @Environment(\.widgetRenderingMode) private var mode
@@ -230,9 +237,9 @@ struct AddDrinkButton: View {
     private var label: some View {
         HStack(spacing: 2) {
             Image(systemName: "plus")
-                .font(.system(size: 12, weight: .bold))
+                .font(.system(size: 12, weight: .semibold))
             Text(water.servingLabel)
-                .font(.system(size: 13, weight: .bold))
+                .font(.system(size: 13, weight: .semibold))
                 .lineLimit(1)
         }
         .foregroundStyle(.primary)
@@ -241,6 +248,8 @@ struct AddDrinkButton: View {
         .background {
             Capsule().fill(mode == .fullColor ? Palette.water.opacity(0.22) : Color.primary.opacity(0.15))
         }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Add \(waterVolume(water.servingMl)) of water")
     }
@@ -273,7 +282,7 @@ struct FoodGauge: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             } else {
-                Text("–")
+                Text("—")
             }
         }
         .gaugeStyle(.accessoryCircularCapacity)

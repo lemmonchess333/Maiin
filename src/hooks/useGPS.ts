@@ -23,6 +23,9 @@ interface GPSState {
    *  memoize without O(N) array cloning on every GPS fix. */
   pointsVersion: number;
   currentPoint: GPSPoint | null;
+  /** Latest location received during the pre-run warm watch, used to centre
+   *  the launch map without touching the recording trace (`points` / `currentPoint`). */
+  warmPoint: GPSPoint | null;
   distance: number;
   isTracking: boolean;
   error: string | null;
@@ -93,6 +96,7 @@ export function useGPS(elapsedSeconds = 0) {
     points: [],
     pointsVersion: 0,
     currentPoint: null,
+    warmPoint: null,
     distance: 0,
     isTracking: false,
     error: null,
@@ -209,9 +213,21 @@ export function useGPS(elapsedSeconds = 0) {
     warmRef.current = getLocationSource().watch(
       { enableHighAccuracy: true, maximumAge: 0 },
       (pos) => {
-        latestFixRef.current = latestFixOf(pos, Date.now());
+        const fix = latestFixOf(pos, Date.now());
+        latestFixRef.current = fix;
+        const warmPoint: GPSPoint = {
+          lat: fix.lat,
+          lon: fix.lon,
+          altitude: fix.altitude,
+          accuracy: fix.accuracy,
+          speed: fix.speed,
+          timestamp: fix.at,
+          rawLat: fix.lat,
+          rawLon: fix.lon,
+        };
         setState((s) => ({
           ...s,
+          warmPoint,
           gpsAccuracy: pos.coords.accuracy,
           signalQuality: getSignalQuality(pos.coords.accuracy),
         }));
@@ -574,10 +590,7 @@ export function useGPS(elapsedSeconds = 0) {
     );
 
     const pollOnce = () => {
-      if (
-        sessionToken !== sessionTokenRef.current ||
-        watchHealthyRef.current
-      ) {
+      if (sessionToken !== sessionTokenRef.current || watchHealthyRef.current) {
         return;
       }
       getLocationSource().getCurrent(

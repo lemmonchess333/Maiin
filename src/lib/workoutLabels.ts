@@ -1,7 +1,21 @@
-/** The name saved for a programme/routine workout, shared by its calendar
- * and detail surfaces. Legacy/freeform entries may have no notes. */
+import { generatedDayPinnedName } from "./liftDayLabel";
+
+/** The name saved for a programme/routine workout, shared by its calendar,
+ *  history and detail surfaces. Generated programme notes store
+ *  `<Type> — <Focus> — Programme Week N`; reading the first two segments
+ *  preserves its pinned A/B/C identity ("Full Body A", "Full Body B")
+ *  instead of collapsing every row to "Full Body". Legacy/freeform entries
+ *  may have no notes. */
 export function workoutTitle(workout: { notes?: string }): string {
-  return workout.notes?.split(" — ")[0]?.trim() || "Workout";
+  const parts = workout.notes?.split(" — ");
+  if (!parts || parts.length === 0) return "Workout";
+  if (parts.length >= 2) {
+    const pinned = generatedDayPinnedName(
+      `${parts[0].trim()} — ${parts[1].trim()}`
+    );
+    if (pinned) return pinned;
+  }
+  return parts[0]?.trim() || "Workout";
 }
 
 /**

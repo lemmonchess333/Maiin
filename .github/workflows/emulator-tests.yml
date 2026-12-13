@@ -326,7 +326,7 @@ jobs:
     # its width as "at 393px", which the filters read. The last part takes
     # every large-text test the phone part does not, so a new width or a
     # title without one still runs somewhere: the three cover every test
-    # exactly once (112 + 38 + 38 of 188 on 10 December 2026).
+    # exactly once (120 + 38 + 38 of 196 on 13 December 2026).
     strategy:
       fail-fast: false
       matrix:

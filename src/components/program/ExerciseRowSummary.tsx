@@ -8,7 +8,7 @@ import ExerciseThumb from "./ExerciseThumb";
 import LoweredLine from "./LoweredLine";
 import StretchedLine from "./StretchedLine";
 import { liftUnitLabel } from "@/lib/liftLoad";
-import { kitLoadIn } from "@/features/program/loadSteps";
+import { kitLoadIn, targetLoadIn } from "@/features/program/loadSteps";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 
 /**
@@ -31,6 +31,7 @@ export default function ExerciseRowSummary({
   showNotes = false,
   thumbSize = "md",
   showThumb = true,
+  smallPlates = false,
 }: {
   exercise: Pick<
     ProgramExercise,
@@ -58,6 +59,9 @@ export default function ExerciseRowSummary({
    *  Train's drawing opens the exercise's form guide, and a button cannot
    *  sit inside the row's own. */
   showThumb?: boolean;
+  /** Whether the lifter has small plates (2.5 lb / 1.25 kg steps) for
+   *  snapping prescribed lb target weights to loadable steps. */
+  smallPlates?: boolean;
 }) {
   const liftUnit = useLiftUnit();
   const isBW = getExerciseById(exercise.exerciseId)?.equipment === "Bodyweight";
@@ -97,7 +101,12 @@ export default function ExerciseRowSummary({
               <span className="whitespace-nowrap">
                 <span className="font-mono tabular-nums">
                   {isBW ? "+" : ""}
-                  {kitLoadIn(exercise.weight, liftUnit, exercise.exerciseId)}
+                  {targetLoadIn(
+                    exercise.weight,
+                    liftUnit,
+                    exercise.exerciseId,
+                    smallPlates
+                  )}
                 </span>
                 {` ${liftUnitLabel(liftUnit)}`}
               </span>

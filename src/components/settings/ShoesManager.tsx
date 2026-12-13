@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useShoes, type Shoe } from "@/hooks/useShoes";
@@ -21,11 +22,7 @@ import {
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useUid } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
-import {
-  SHOE_ROLES,
-  SHOE_ROLE_SHORT,
-  useShoeRoles,
-} from "@/lib/shoeRotation";
+import { SHOE_ROLES, SHOE_ROLE_SHORT, useShoeRoles } from "@/lib/shoeRotation";
 
 function MileageBar({ shoe }: { shoe: Shoe }) {
   const unit = useDistanceUnit();
@@ -288,7 +285,7 @@ export default function ShoesManager() {
                     aria-selected={false}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleSelectSuggestion(s)}
-                    className="w-full text-left px-3 py-2 hover:bg-muted/60 transition-colors flex items-center justify-between gap-2 border-b border-border/40 last:border-0"
+                    className="w-full min-h-11 text-left px-3 py-2 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none transition-colors flex items-center justify-between gap-2 border-b border-border/40 last:border-0"
                   >
                     <span className="text-sm text-foreground">{s.name}</span>
                     <span className="text-xs text-muted-foreground shrink-0">
@@ -375,11 +372,17 @@ export default function ShoesManager() {
               )}
             </div>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
                 onClick={() => void handleSetDefault(shoe.id)}
+                icon={
+                  <Star
+                    className="size-4"
+                    fill={shoe.isDefault ? "currentColor" : "none"}
+                  />
+                }
                 className={cn(
-                  "size-11 inline-flex items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  "rounded-lg transition-colors",
                   shoe.isDefault
                     ? "text-achievement"
                     : "text-muted-foreground hover:text-achievement"
@@ -390,21 +393,15 @@ export default function ShoesManager() {
                     : `Set ${shoe.name} as default`
                 }
                 title="Set as default"
-              >
-                <Star
-                  className="size-4"
-                  fill={shoe.isDefault ? "currentColor" : "none"}
-                />
-              </button>
-              <button
-                type="button"
+              />
+              <IconButton
+                variant="ghost"
                 onClick={() => setPendingRetire(shoe)}
-                className="size-11 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-destructive-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                icon={<Archive className="size-4" />}
+                className="rounded-lg text-muted-foreground hover:text-destructive-strong transition-colors"
                 aria-label={`Retire ${shoe.name}`}
                 title="Retire shoe"
-              >
-                <Archive className="size-4" />
-              </button>
+              />
             </div>
           </div>
           <MileageBar shoe={shoe} />

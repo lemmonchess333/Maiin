@@ -52,6 +52,8 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { haptic } from "@/lib/haptic";
+import { goBackOr } from "@/lib/backNavigation";
 import {
   DEFAULT_PLAN,
   findPlan,
@@ -248,8 +250,10 @@ export default function Upgrade() {
   // the analytics event, and clear the query so a reload doesn't
   // double-fire the banner / toast.
   const checkoutStatus = searchParams.get("checkout");
+  const returnedFromCheckoutRef = useRef(Boolean(checkoutStatus));
   useEffect(() => {
     if (!checkoutStatus) return;
+    returnedFromCheckoutRef.current = true;
     if (checkoutStatus === "success") {
       track("checkout_success_returned", { source: "upgrade_page", platform });
       // Back from RevenueCat's web checkout: read the new entitlement now
@@ -283,25 +287,30 @@ export default function Upgrade() {
 
   /** Leave without buying. Onboarding handed us where to go next; a
    *  reload loses that state, so the onboarding entry falls back to
-   *  Home rather than to a Back that has nowhere to go. Going forward
-   *  starts the next screen at its top: on a small phone this page is
-   *  scrolled to reach the button, and the app keeps a page's scroll
-   *  across a route change, so Home would open part-way down. */
+   *  Home rather than to a Back that has nowhere to go. Returning from
+   *  external Stripe checkout also goes Home rather than navigate(-1)
+   *  back onto checkout.stripe.com. Going forward starts the next screen
+   *  at its top: on a small phone this page is scrolled to reach the
+   *  button, and the app keeps a page's scroll across a route change,
+   *  so Home would open part-way down. */
   const leave = () => {
-    if (next || fromOnboarding) {
+    haptic("light");
+    if (next || fromOnboarding || returnedFromCheckoutRef.current) {
       window.scrollTo(0, 0);
       navigate(next ?? "/", { replace: true });
     } else {
-      navigate(-1);
+      goBackOr(navigate, "/");
     }
   };
 
   const handleContinue = () => {
+    haptic("light");
     track("paywall_cta_clicked", { source, platform });
     setBeat("plans");
   };
 
   const handlePlanSelect = (plan: PlanId) => {
+    haptic("select");
     setSelectedPlan(plan);
     track("paywall_plan_selected", {
       source,
@@ -528,10 +537,7 @@ export default function Upgrade() {
       {isInTrial && (
         <Card tone="flat" className="space-y-2">
           <div className="flex items-center gap-2">
-            <Sparkles
-              className="size-4 text-foreground"
-              aria-hidden="true"
-            />
+            <Sparkles className="size-4 text-foreground" aria-hidden="true" />
             <p className="text-sm font-medium text-foreground">
               Full Pro access
             </p>
@@ -544,162 +550,167 @@ export default function Upgrade() {
       )}
 
       {/* ── Beat 1: the offer ─────────────────────────────────────── */}
-      {canBuy && shownBeat === "offer" && (() => {
-        const offerCopy = (() => {
-          switch (source) {
-            case "onboarding":
-              return {
-                heading: "Your plan is ready",
-                sub: "Pro logs meals from a photo and keeps your calorie target up to date.",
-                feature: undefined,
-              };
-            case "personal_target":
-              return {
-                heading: "Your calorie target, kept up to date",
-                sub: "Pro learns your maintenance from your weight and food logs and updates your target each week.",
-                feature: "adaptive_tdee" as const,
-              };
-            case "history":
-              return {
-                heading: "See your full training history",
-                sub: "See every time range, plus photo meal logging and weekly adaptive calorie targets.",
-                feature: undefined,
-              };
-            case "race_plan":
-              return {
-                heading: "Unlock your full race plan",
-                sub: "Continue your half marathon, marathon, or ultra build beyond week 1, with adaptive paces and weekly fuel targets.",
-                feature: undefined,
-              };
-            case "paces":
-              return {
-                heading: "Running paces that follow your fitness",
-                sub: "Pro updates your easy, tempo, and interval paces as your runs get faster, alongside photo logging and adaptive calories.",
-                feature: undefined,
-              };
-            case "trial_end":
-            case "trial_strip":
-              return {
-                heading: "Keep your Pro tools",
-                sub: "Keep photo meal logging and your weekly adaptive calorie target running.",
-                feature: "adaptive_tdee" as const,
-              };
-            case "food_page":
-              return {
-                heading: "Log a meal from a photo",
-                sub: "Pro logs a meal from a photo and keeps your calorie target up to date.",
-                feature: "ai_food_logging" as const,
-              };
-            default:
-              return {
-                heading: "Log a meal from a photo",
-                sub: "Pro logs a meal from a photo and keeps your calorie target up to date.",
-                feature: undefined,
-              };
-          }
-        })();
-        return (
-        <section className="space-y-4" aria-labelledby="pro-offer-heading">
-          <div className="text-center space-y-2 pt-2">
-            <h1
-              ref={beatHeadingRef}
-              tabIndex={-1}
-              id="pro-offer-heading"
-              className="text-h1 font-extrabold tracking-tight text-foreground leading-tight text-balance focus:outline-none"
-            >
-              {offerCopy.heading}
-            </h1>
-            <p className="text-sm text-muted-foreground max-w-[340px] mx-auto leading-relaxed">
-              {offerCopy.sub}
-            </p>
-          </div>
+      {canBuy &&
+        shownBeat === "offer" &&
+        (() => {
+          const offerCopy = (() => {
+            switch (source) {
+              case "onboarding":
+                return {
+                  heading: "Your plan is ready",
+                  sub: "Pro logs meals from a photo and keeps your calorie target up to date.",
+                  feature: undefined,
+                };
+              case "personal_target":
+                return {
+                  heading: "Your calorie target, kept up to date",
+                  sub: "Pro learns your maintenance from your weight and food logs and updates your target each week.",
+                  feature: "adaptive_tdee" as const,
+                };
+              case "history":
+                return {
+                  heading: "See your full training history",
+                  sub: "See every time range, plus photo meal logging and weekly adaptive calorie targets.",
+                  feature: undefined,
+                };
+              case "race_plan":
+                return {
+                  heading: "Unlock your full race plan",
+                  sub: "Continue your half marathon, marathon, or ultra build beyond week 1, with adaptive paces and weekly fuel targets.",
+                  feature: undefined,
+                };
+              case "paces":
+                return {
+                  heading: "Running paces that follow your fitness",
+                  sub: "Pro updates your easy, tempo, and interval paces as your runs get faster, alongside photo logging and adaptive calories.",
+                  feature: undefined,
+                };
+              case "trial_end":
+              case "trial_strip":
+                return {
+                  heading: "Keep your Pro tools",
+                  sub: "Keep photo meal logging and your weekly adaptive calorie target running.",
+                  feature: "adaptive_tdee" as const,
+                };
+              case "food_page":
+                return {
+                  heading: "Log a meal from a photo",
+                  sub: "Pro logs a meal from a photo and keeps your calorie target up to date.",
+                  feature: "ai_food_logging" as const,
+                };
+              default:
+                return {
+                  heading: "Log a meal from a photo",
+                  sub: "Pro logs a meal from a photo and keeps your calorie target up to date.",
+                  feature: undefined,
+                };
+            }
+          })();
+          return (
+            <section className="space-y-4" aria-labelledby="pro-offer-heading">
+              <div className="text-center space-y-2 pt-2">
+                <h1
+                  ref={beatHeadingRef}
+                  tabIndex={-1}
+                  id="pro-offer-heading"
+                  className="text-h1 font-extrabold tracking-tight text-foreground leading-tight text-balance focus:outline-none"
+                >
+                  {offerCopy.heading}
+                </h1>
+                <p className="text-sm text-muted-foreground max-w-[340px] mx-auto leading-relaxed">
+                  {offerCopy.sub}
+                </p>
+              </div>
 
-          {/* The recording of the real app when there is one to play; the
+              {/* The recording of the real app when there is one to play; the
               drawn frames otherwise, and as the poster meanwhile. The
               feature that brought the user leads the rail. */}
-          <ProDemoVideo
-            label="Sample: Tropos reading a meal photo and filling in the macros, then the calorie target on Home"
-            fallback={
-              <ProPreview frames={framesForFeature(offerCopy.feature)} />
-            }
-          />
+              <ProDemoVideo
+                label="Sample: Tropos reading a meal photo and filling in the macros, then the calorie target on Home"
+                fallback={
+                  <ProPreview frames={framesForFeature(offerCopy.feature)} />
+                }
+              />
 
-          {/* What Pro adds, and what Free keeps, before any price: a
+              {/* What Pro adds, and what Free keeps, before any price: a
               runner who has just finished setup would otherwise read an
               offer about meal photos and nothing else. */}
-          <div className="space-y-2 max-w-[340px] mx-auto">
-            <ProIncludes />
-            <p className="text-xs text-muted-foreground">{FREE_KEEPS}</p>
-          </div>
+              <div className="space-y-2 max-w-[340px] mx-auto">
+                <ProIncludes />
+                <p className="text-xs text-muted-foreground">{FREE_KEEPS}</p>
+              </div>
 
-          {/* What it costs leads. With the trial, the trial and the price
+              {/* What it costs leads. With the trial, the trial and the price
               are one bold sentence, so the amount billed is as prominent as
               the trial (Guideline 3.1.2), and "No payment due today" is the
               reassurance under it rather than the headline over a page
               with no price on it. Sticky on mobile so the price and primary
               CTA stay reachable without scrolling past the full list. */}
-          <div className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:border-t-0 md:bg-transparent md:px-0 md:pt-0 md:pb-0">
-            {!onSale ? (
-              <ProNotOnSale />
-            ) : !plans || !selected ? (
-              <PlanPricesPending failed={pricesFailed} onRetry={retryPrices} />
-            ) : withTrial ? (
-              <div className="space-y-1 text-center">
-                <p className="text-base font-bold text-foreground text-balance">
-                  {getBilledPriceLine(selected, true)}
-                </p>
-                <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
-                  <Check
-                    className="size-4 text-success-strong"
-                    strokeWidth={3}
-                    aria-hidden="true"
+              <div className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:border-t-0 md:bg-transparent md:px-0 md:pt-0 md:pb-0">
+                {!onSale ? (
+                  <ProNotOnSale />
+                ) : !plans || !selected ? (
+                  <PlanPricesPending
+                    failed={pricesFailed}
+                    onRetry={retryPrices}
                   />
-                  No payment due today
-                </p>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground text-center">
-                {getInlinePriceSummary(plans)}
-              </p>
-            )}
+                ) : withTrial ? (
+                  <div className="space-y-1 text-center">
+                    <p className="text-base font-bold text-foreground text-balance">
+                      {getBilledPriceLine(selected, true)}
+                    </p>
+                    <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
+                      <Check
+                        className="size-4 text-success-strong"
+                        strokeWidth={3}
+                        aria-hidden="true"
+                      />
+                      No payment due today
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground text-center">
+                    {getInlinePriceSummary(plans)}
+                  </p>
+                )}
 
-            <div className="space-y-2">
-              {/* The app's primary button: it was a purple-to-teal gradient,
+                <div className="space-y-2">
+                  {/* The app's primary button: it was a purple-to-teal gradient,
                   the one decorative gradient left on a button. */}
-              {onSale && plans && (
-                <Button
-                  variant="neutral"
-                  size="lg"
-                  fullWidth
-                  onClick={handleContinue}
-                >
-                  Continue
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                fullWidth
-                className="text-muted-foreground"
-                onClick={leave}
-              >
-                {leaveLabel}
-              </Button>
-            </div>
-          </div>
+                  {onSale && plans && (
+                    <Button
+                      variant="neutral"
+                      size="lg"
+                      fullWidth
+                      onClick={handleContinue}
+                    >
+                      Continue
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    fullWidth
+                    className="text-muted-foreground"
+                    onClick={leave}
+                  >
+                    {leaveLabel}
+                  </Button>
+                </div>
+              </div>
 
-          {/* Renewal terms belong under a price: with none yet there is
+              {/* Renewal terms belong under a price: with none yet there is
               nothing for them to qualify. */}
-          {onSale && plans && (
-            <p className="text-micro text-muted-foreground text-center leading-snug">
-              {withTrial
-                ? `Billing starts when your free trial ends, unless you cancel before then. ${getRenewalTerms(platform)}`
-                : getRenewalTerms(platform)}
-            </p>
-          )}
-          {footer}
-        </section>
-        );
-      })()}
+              {onSale && plans && (
+                <p className="text-micro text-muted-foreground text-center leading-snug">
+                  {withTrial
+                    ? `Billing starts when your free trial ends, unless you cancel before then. ${getRenewalTerms(platform)}`
+                    : getRenewalTerms(platform)}
+                </p>
+              )}
+              {footer}
+            </section>
+          );
+        })()}
 
       {/* ── Beat 2: choose a plan ─────────────────────────────────── */}
       {canBuy && onSale && plans && selected && shownBeat === "plans" && (

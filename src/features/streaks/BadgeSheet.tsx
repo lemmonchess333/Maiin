@@ -71,9 +71,11 @@ export default function BadgeSheet({
             <p className="text-small text-muted-foreground text-pretty">
               {badgeDescription(badge, liftUnit)}
             </p>
+            {/* formatEarnedDate says "Earned 7 Dec 2026" itself: written
+                after "Earned " here it read "Earned Earned 7 Dec 2026". */}
             {formatEarnedDate(badge.earnedAt) && (
               <p className="text-xs font-mono tabular-nums text-muted-foreground pt-1">
-                Earned {formatEarnedDate(badge.earnedAt)}
+                {formatEarnedDate(badge.earnedAt)}
               </p>
             )}
           </div>

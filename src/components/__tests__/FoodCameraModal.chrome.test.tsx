@@ -288,6 +288,43 @@ describe("FoodCameraModal — the live barcode reader", () => {
     }
   });
 
+  it("pauses scanning behind a not-found failure and lets Scan again retry the same barcode", async () => {
+    const onBarcodeDetected = vi.fn().mockResolvedValue("not-found");
+    const onScanRetry = vi.fn();
+    const props = {
+      ...baseProps(),
+      initialTab: "barcode" as const,
+      onBarcodeDetected,
+      onScanRetry,
+    };
+    const { rerender } = render(<FoodCameraModal {...props} />);
+    await waitFor(() => expect(z.liveCallbacks).toHaveLength(1));
+
+    await act(async () => {
+      z.liveCallbacks[0]({ getText: () => "111" }, null);
+    });
+    expect(onBarcodeDetected).toHaveBeenCalledTimes(1);
+
+    // Parent shows the not-found failure overlay: scanner pauses.
+    rerender(<FoodCameraModal {...props} failure="barcode-not-found" />);
+    const countWhileFailed = z.liveCallbacks.length;
+
+    // Tapping Scan again clears the cached failed code and restarts scanning once failure clears.
+    fireEvent.click(screen.getByRole("button", { name: "Scan again" }));
+    expect(onScanRetry).toHaveBeenCalledTimes(1);
+    rerender(<FoodCameraModal {...props} failure={null} />);
+    await waitFor(() =>
+      expect(z.liveCallbacks.length).toBeGreaterThan(countWhileFailed)
+    );
+    await act(async () => {
+      z.liveCallbacks[z.liveCallbacks.length - 1](
+        { getText: () => "111" },
+        null
+      );
+    });
+    expect(onBarcodeDetected).toHaveBeenCalledTimes(2);
+  });
+
   it("holds the orange corners while the lookup runs", async () => {
     let finishLookup: () => void = () => {};
     const props = {

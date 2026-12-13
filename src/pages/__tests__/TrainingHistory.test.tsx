@@ -92,6 +92,20 @@ afterEach(() => {
 });
 
 describe("Training history", () => {
+  it("sends a new account, with nothing saved yet, to Train", async () => {
+    resetFirestore();
+    open();
+    // Another date range would find nothing either.
+    expect(await screen.findByText("No sessions yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your lifts and runs show here once you finish one.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Change dates" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Go to Train" })
+    ).toBeInTheDocument();
+  });
+
   it("takes a returning account to its last session", async () => {
     resetFirestore();
     seedFirestore({
@@ -643,7 +657,8 @@ describe("Training history while its reads are out", () => {
     // The lifts have answered alone: drawn now, the run would push them apart.
     expect(sessionLinks()).toHaveLength(0);
     expect(screen.getByText("Loading sessions…")).toBeInTheDocument();
-    expect(readingLine()).toHaveTextContent("Loading saved lifts and runs…");
+    // Said once, in the count: the line under it stays empty.
+    expect(readingLine()).toBeEmptyDOMElement();
     reads.answer({ runs: read(run("run", "2026-10-29"), true) });
     expect(sessionLinks().map((row) => row.getAttribute("href"))).toEqual([
       "/run/run",

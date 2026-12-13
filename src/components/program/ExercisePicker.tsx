@@ -1,4 +1,10 @@
-import { EASE_DRAWER, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
+import {
+  DURATION_BASE,
+  DURATION_SLOW,
+  EASE_DRAWER,
+  EASE_OUT,
+  SPRING_SNAP,
+} from "@/lib/motion";
 import {
   useState,
   useMemo,
@@ -34,6 +40,7 @@ import { Button } from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import { toast } from "@/lib/toast";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useBackDismiss } from "@/lib/backDismiss";
 
 const ALL_CATEGORIES = ["All", ...EXERCISE_CATEGORIES] as const;
 const EQUIPMENT_FILTERS = [
@@ -351,8 +358,10 @@ export default function ExercisePicker({
     }
   }, [newlySelectedCount, onClose]);
 
-  // With the detail sheet open, Escape belongs to that sheet. While its
-  // progress confirmation is shown, Escape cancels the confirmation and
+  useBackDismiss(open && !detail && !creatorState.open, handleClose);
+
+  // With the detail sheet or custom-exercise creator open, Escape belongs to
+  // that sheet. While progress confirmation is shown, Escape cancels it and
   // keeps the sheet open. Capture before Vaul's own Escape handler.
   useEffect(() => {
     if (!open) return;
@@ -364,11 +373,11 @@ export default function ExercisePicker({
         setPendingProgressName(null);
         return;
       }
-      if (!detail) handleClose();
+      if (!detail && !creatorState.open) handleClose();
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [open, pendingProgressName, detail, handleClose]);
+  }, [open, pendingProgressName, detail, creatorState.open, handleClose]);
 
   const confirmDiscard = () => {
     if (savingRef.current) return;
@@ -407,8 +416,8 @@ export default function ExercisePicker({
             initial={motionSafe({ opacity: 0 })}
             animate={{ opacity: 1 }}
             exit={motionSafe({ opacity: 0 })}
-            transition={{ duration: 0.2, ease: EASE_OUT }}
-            className="fixed inset-0 z-[69]"
+            transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
+            className="pointer-events-auto fixed inset-0 z-[69]"
             style={{ backgroundColor: "rgba(0,0,0,0.4)" }}
             onClick={handleClose}
           />
@@ -419,22 +428,20 @@ export default function ExercisePicker({
             role="dialog"
             aria-modal="true"
             aria-label={headerTitle}
-            initial={{ y: "100%" }}
+            initial={motionSafe({ y: "100%" })}
             animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ duration: 0.3, ease: EASE_DRAWER }}
-            className="fixed inset-0 z-[70] flex flex-col bg-background pl-[var(--safe-left)] pr-[var(--safe-right)]"
+            exit={motionSafe({ y: "100%" })}
+            transition={{ duration: DURATION_SLOW, ease: EASE_DRAWER }}
+            className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-background pl-[var(--safe-left)] pr-[var(--safe-right)]"
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 pt-3 pb-2 safe-area-pt">
-              <button
-                type="button"
-                onClick={handleClose}
+              <IconButton
+                variant="secondary"
                 aria-label="Close exercise picker"
-                className="size-11 flex items-center justify-center rounded-full bg-muted active:scale-[0.95] motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                <X className="size-5 text-muted-foreground" />
-              </button>
+                icon={<X className="size-5" />}
+                onClick={handleClose}
+              />
               <p className="text-body font-semibold text-foreground">
                 {headerTitle}
               </p>
@@ -463,7 +470,7 @@ export default function ExercisePicker({
                   initial={motionSafe({ height: 0, opacity: 0 })}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={motionSafe({ height: 0, opacity: 0 })}
-                  transition={{ duration: 0.2, ease: EASE_OUT }}
+                  transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
                   className="overflow-hidden px-4 pb-3"
                 >
                   {/* The question keeps 8em beside its two answers, or
@@ -522,7 +529,7 @@ export default function ExercisePicker({
                     initial={motionSafe({ opacity: 0, width: 0 })}
                     animate={{ opacity: 1, width: "auto" }}
                     exit={motionSafe({ opacity: 0, width: 0 })}
-                    transition={{ duration: 0.2, ease: EASE_OUT }}
+                    transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
                     className="shrink-0 overflow-hidden"
                   >
                     <Button variant="ghost" onClick={cancelSearch}>

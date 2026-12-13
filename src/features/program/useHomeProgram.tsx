@@ -36,6 +36,17 @@ type Actions = Pick<
   | "revertDeloadWeek"
 >;
 
+/**
+ * How long Home waits for the plan's upkeep (a rollover, a race week, a
+ * build) before it draws the stored plan instead. The engine acts only on
+ * the server's copy, so with no connection its upkeep never finishes: at
+ * every new week's first open in a gym basement Home held a grey card
+ * where the session goes, indefinitely. After this long, or at once when
+ * the phone says it is offline, the upkeep counts as failed until it
+ * finishes, and the plan the phone has is drawn.
+ */
+export const HOME_MAINTENANCE_PATIENCE_MS = 5000;
+
 export function useHomeProgram() {
   const { user, profile } = useAuth();
   const uid = user?.uid;
@@ -142,6 +153,12 @@ export function useHomeProgram() {
   useEffect(() => {
     if (!uid || !profile) return;
     let active = true;
+    let hasPlan = false;
+    let waiting: ReturnType<typeof setTimeout> | undefined;
+    const stopWaiting = () => {
+      if (waiting !== undefined) clearTimeout(waiting);
+      waiting = undefined;
+    };
     const stop = subscribeProgramState(
       uid,
       (value) => {
@@ -149,19 +166,46 @@ export function useHomeProgram() {
         // An empty cache is not proof that a new programme needs generating.
         if (!value.exists && value.fromCache) return;
         const read = homeProgramSnapshot(value.data, profile, today);
+        hasPlan = !!read.programState;
         setSnapshot({ uid, ...read });
-        if (read.needsMaintenance)
-          void prepare().then(
+        if (!read.needsMaintenance) {
+          // The upkeep is done: whatever it was waiting on came through.
+          stopWaiting();
+          setMaintenanceFailed((failed) => (failed === uid ? null : failed));
+          return;
+        }
+        /* The wait is on the upkeep, not only on the engine: an engine that
+           has read the server's copy can still fail to write the rolled
+           week (the verify rig has no Functions, and Home sat grey there
+           too), and until a snapshot says the plan is current the stored
+           one is all Home has. */
+        if (waiting === undefined) {
+          const offline =
+            typeof navigator !== "undefined" && navigator.onLine === false;
+          waiting = setTimeout(
             () => {
-              if (active) setMaintenanceFailed(null);
-            },
-            (error) => {
-              logger.warn("Home programme maintenance pending", error);
+              waiting = undefined;
               if (!active) return;
+              logger.warn("Home programme maintenance still waiting");
               setMaintenanceFailed(uid);
-              if (!read.programState) setBuildFailed(uid);
-            }
+              if (!hasPlan) setBuildFailed(uid);
+            },
+            offline ? 0 : HOME_MAINTENANCE_PATIENCE_MS
           );
+        }
+        // Ready is not done: only a current snapshot (above) clears a
+        // failure, so the hero does not go back to grey while the engine
+        // writes.
+        void prepare().then(
+          () => undefined,
+          (error) => {
+            stopWaiting();
+            logger.warn("Home programme maintenance pending", error);
+            if (!active) return;
+            setMaintenanceFailed(uid);
+            if (!read.programState) setBuildFailed(uid);
+          }
+        );
       },
       (error) => {
         if (active) {
@@ -172,6 +216,7 @@ export function useHomeProgram() {
     );
     return () => {
       active = false;
+      stopWaiting();
       stop();
     };
     // On a new day the listener starts again, and its first snapshot asks
@@ -226,8 +271,13 @@ export function useHomeProgram() {
         (!current.programState &&
           current.needsMaintenance &&
           buildFailed !== uid)),
-    /** The plan's upkeep failed. While it is under way this is false, and
-     *  a week it is still building reads as loading. */
+    /** True while the stored plan needs rollover or upkeep from the engine. */
+    needsMaintenance: !!uid && !!current?.needsMaintenance,
+    /** The plan's upkeep failed, or has not finished within
+     *  `HOME_MAINTENANCE_PATIENCE_MS` (at once when offline); it clears if
+     *  the upkeep then finishes. While it is under way, and not yet that
+     *  long, this is false, and a week it is still building reads as
+     *  loading. */
     maintenanceFailed: !!uid && maintenanceFailed === uid,
     recentLayoff:
       layoff && layoff.uid === uid ? layoff.value : ("none" as LayoffClass),

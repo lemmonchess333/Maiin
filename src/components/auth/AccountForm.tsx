@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import type { AccountFormMessage } from "@/components/auth/AccountFormLead";
 import { readLastSignInMethod, type SignInMethod } from "@/lib/signInMethod";
+import { haptic } from "@/lib/haptic";
 
 /** The mark on the way in this phone last used (Polish2 call 3): with Hide
  *  My Email, signing in another way makes a second, empty account. */
@@ -104,11 +105,13 @@ export default function AccountForm({
      afresh (`answer`), so a screen reader hears the same words again. */
   const [answer, setAnswer] = useState(0);
   const showError = (message: string) => {
+    haptic("error");
     setNotice("");
     setError(message);
     setAnswer((n) => n + 1);
   };
   const showNotice = (message: string) => {
+    haptic("success");
     setError("");
     setNotice(message);
     setAnswer((n) => n + 1);

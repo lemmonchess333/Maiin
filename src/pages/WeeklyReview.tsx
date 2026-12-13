@@ -43,6 +43,7 @@ import {
   liftVolumeIn,
   loadIn,
 } from "@/lib/liftLoad";
+import { haptic } from "@/lib/haptic";
 
 /** How long the recap's counts take: the Food ring's count, not the
  *  counter's slower default, so they land before the eye moves on. */
@@ -280,11 +281,11 @@ function YourWeek({
           on (the verdict and its button) stays on the first screen while
           the counts scroll under it, as the finish screens keep Share and
           Done in reach. On a slide that fits it simply ends the column.
-          It sticks past the slide's 16 px foot padding (`-bottom-4`), which
+          It sticks past the slide's 20 px foot padding (`-bottom-5`), which
           sticky positioning keeps clear, so nothing shows beneath it. */}
       <div
         data-slide-foot
-        className="sticky -bottom-4 z-10 -mx-4 -mb-4 mt-auto space-y-3 border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-4 pt-4 pb-4"
+        className="sticky -bottom-5 z-10 -mx-4 -mb-5 mt-auto space-y-3 border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-4 pt-4 pb-5"
       >
         {/* The week's verdict, in words alone (App1 Q12): the 0–100
             score is shown on Progress alone, its number on the lead and
@@ -342,6 +343,9 @@ function BestMoment({
 }) {
   const more = Math.max(0, count - 1);
   const liftUnit = useLiftUnit();
+  useEffect(() => {
+    haptic("newBest");
+  }, []);
   return (
     <div className="flex flex-1 flex-col">
       <h2 className="text-sm font-semibold text-achievement-strong">
@@ -587,7 +591,10 @@ export default function WeeklyReview() {
               onShare={
                 review.training &&
                 (review.training.lifts || review.training.runs)
-                  ? () => setShareOpen(true)
+                  ? () => {
+                      haptic("light");
+                      setShareOpen(true);
+                    }
                   : null
               }
             />

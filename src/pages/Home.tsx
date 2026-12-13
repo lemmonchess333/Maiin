@@ -9,6 +9,7 @@ import {
 import { lazyRetry } from "@/lib/lazyRetry";
 import TrialEndingStrip from "@/components/home/TrialEndingStrip";
 import HomeProOffer from "@/components/home/HomeProOffer";
+import TwoPanes, { Pane } from "@/components/ui/TwoPanes";
 import { lbToKg, resolveBodyWeightUnit } from "@/lib/weightUnits";
 import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
@@ -49,9 +50,8 @@ import { useWeeklyDayMap } from "@/hooks/useFirestore";
 import { useStreaks } from "@/features/streaks/useStreaks";
 import { Link, useNavigate } from "react-router-dom";
 import { m, AnimatePresence } from "framer-motion";
-import { EASE_OUT } from "@/lib/motion";
 import PageShell from "@/components/ui/PageShell";
-import TwoPanes, { Pane } from "@/components/ui/TwoPanes";
+import { pageItemVariant } from "@/components/ui/pageMotion";
 import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import BrandMark from "@/components/ui/BrandMark";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
@@ -67,17 +67,13 @@ import { layOutWeek, manageLiftOn } from "@/lib/layOutWeek";
 import { todaySession } from "@/lib/todaySession";
 import { weekStripDays } from "@/lib/weekStripDays";
 import { useHomeWidgetSnapshot } from "@/hooks/useHomeWidgetSnapshot";
-import {
-  rollingGoalOf,
-  runModeWithPlan,
-} from "@/features/program/programMaintenance";
-import { resolveLiftCoverPhoto, resolveRunCoverPhoto } from "@/lib/planPhotos";
-import { spaceEditorialImage } from "@/lib/editorialImages";
+import { runModeWithPlan } from "@/features/program/programMaintenance";
 import { setupSport, trainingKind } from "@/lib/trainingKind";
 import {
   freeRunHeroLine,
   heroIsFreeRun,
   heroKicker,
+  heroLead,
   heroWeek,
   nextSessionLine,
   planPosition,
@@ -219,6 +215,7 @@ export default function Home() {
   const {
     programState,
     loading: programLoading,
+    needsMaintenance: programNeedsMaintenance,
     maintenanceFailed: programMaintenanceFailed,
     overrideRunDay,
     markManualComplete,
@@ -1086,19 +1083,30 @@ export default function Home() {
   }, [welcomeCard.visible, firstWeekState, user?.uid, profile]);
 
   const homeVisitSettled = firstWeekCountsLoaded;
-  // A race plan's week being built is loading, not an error: the engine
-  // builds it as Home opens. Only a build that failed says so.
+  // A race plan's week being built or a stored week rolling over / reconciling
+  // is loading, not an error: holding the hero placeholder prevents an outdated
+  // lift animation (e.g. yesterday's row) from flashing before today's lands.
+  // It is held only so long: upkeep that has not finished in a few seconds,
+  // or at all offline, reads as failed (`HOME_MAINTENANCE_PATIENCE_MS`), and
+  // the stored plan is drawn rather than a grey card for as long as there
+  // is no signal.
   const raceWeekBuilding = racePlanNeedsBuild && !programMaintenanceFailed;
+  const maintenanceReconciling =
+    Boolean(programNeedsMaintenance) && !programMaintenanceFailed;
   const trainingUnavailable =
     !programLoading &&
     (!programState ||
       (firstWeekLifts && !workoutsLoading && workoutsFailed) ||
       (racePlanNeedsBuild && programMaintenanceFailed));
-  /* The hero waits for what decides it: the programme, a race plan's
-     week being built, and the workouts (a new account's first-workout
-     offer must not flash before the real count). */
+  /* The hero waits for what decides it: the programme, pending programme
+     maintenance/rollover, a race plan's week being built, and the workouts
+     (a new account's first-workout offer must not flash before the real
+     count). */
   const heroPlaceholder =
-    programLoading || raceWeekBuilding || (firstWeekLifts && workoutsLoading);
+    programLoading ||
+    maintenanceReconciling ||
+    raceWeekBuilding ||
+    (firstWeekLifts && workoutsLoading);
   const showWeekStrip =
     !programLoading &&
     (!firstWeekLifts || (!workoutsLoading && !workoutsFailed)) &&
@@ -1340,9 +1348,18 @@ export default function Home() {
 
   if (!profile) return <HomeSkeleton />;
 
+  const lead = heroLead(session);
+  const homeBleed =
+    !heroPlaceholder &&
+    !trainingUnavailable &&
+    (lead === "lift" || lead === "run")
+      ? lead
+      : null;
+
   return (
     <PageShell
       {...pullBindProps}
+      bleed={homeBleed}
       /* The launch animation waits for this before it sets its mark down
          on the header's, so it reveals today's session and food and not
          their loading placeholders (LaunchSplash, bounded by its
@@ -1468,7 +1485,7 @@ export default function Home() {
           Food's date picker; native reminders are deferred in POST_LAUNCH.md. */}
 
       {/* Two panes where the screen has room for two (the iPhone Duo's
-          inner display open on its side, DESIGN_GUIDE §14y): training on
+          inner display open on its side, DESIGN_DECISIONS §14y): training on
           one side; anything to answer, food, water and weight on the
           other, the gap on the fold. One column on a phone, as before,
           and the same elements either way, so a fold re-flows them. */}
@@ -1485,14 +1502,7 @@ export default function Home() {
           <m.div
             role="group"
             aria-label="Today’s training"
-            variants={{
-              hidden: { opacity: 0, y: 12 },
-              visible: {
-                opacity: 1,
-                y: 0,
-                transition: { duration: 0.3, ease: EASE_OUT },
-              },
-            }}
+            variants={pageItemVariant}
           >
             {heroPlaceholder ? (
               // The height the hero last had today, so what is under it does
@@ -1500,7 +1510,7 @@ export default function Home() {
               // that is not known: a session day's is the guess, and a rest
               // day's hero, which is shorter, still moves the page once.
               <div
-                className="h-[420px] rounded-2xl bg-muted motion-safe:animate-pulse"
+                className="h-[310px] rounded-2xl bg-muted motion-safe:animate-pulse"
                 style={heroHeight ? { height: heroHeight } : undefined}
               />
             ) : trainingUnavailable ? (
@@ -1530,24 +1540,7 @@ export default function Home() {
                       freeRunLine={freeRunLine}
                       lastSetsOf={lastSetsOf}
                       week={weekInHero}
-                      liftCoverPhoto={resolveLiftCoverPhoto(
-                        programState?.trainingBlock?.focus ??
-                          programState?.primaryGoal ??
-                          profile?.primaryGoal
-                      )}
-                      runCoverPhoto={resolveRunCoverPhoto({
-                        raceSpacePhoto: profile?.raceGoal?.eventSpaceId
-                          ? spaceEditorialImage(profile.raceGoal.eventSpaceId)
-                          : null,
-                        runMode: runModeWithPlan(profile, programState),
-                        raceDistance:
-                          profile?.raceGoal?.distance ??
-                          programState?.runPlan?.raceGoal?.distance,
-                        rollingGoal: rollingGoalOf(programState, profile),
-                        starterActive: Boolean(
-                          profile?.starterGoal && !starterDone
-                        ),
-                      })}
+                      isPro={isPro}
                       navigate={function (p: string) {
                         closePeek();
                         navigate(p);
@@ -1574,17 +1567,7 @@ export default function Home() {
           from it, the week's sessions done and the next one over seven
           segments, each a day that opens its peek. */}
           {showWeekStrip && (
-            <m.div
-              variants={{
-                hidden: { opacity: 0, y: 12 },
-                visible: {
-                  opacity: 1,
-                  y: 0,
-                  transition: { duration: 0.3, ease: EASE_OUT },
-                },
-              }}
-              className="space-y-3"
-            >
+            <m.div variants={pageItemVariant} className="space-y-3">
               {/* WeekStrip + DayPeekCard render raw program/profile/claim data.
             Isolated in a SectionErrorBoundary so a data-shape bug here
             degrades to a single "couldn't load" card (and still logs via
@@ -1604,6 +1587,7 @@ export default function Home() {
                     <WeekSessions
                       done={weekSessionCount.done}
                       of={weekSessionCount.of}
+                      extra={weekSessionCount.extra}
                       next={nextSession}
                     />
                   )}
@@ -1618,7 +1602,7 @@ export default function Home() {
                   Weekly Review while one waits (Trim1 call 1). Both were
                   a "This week" card at the foot of Home, which read the
                   same counts as the line above the segments. */}
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-border pt-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-2.5">
                     <SectionErrorBoundary sectionName="week-summary">
                       <WeekSummary
                         counts={weekCounts}
@@ -1672,16 +1656,7 @@ export default function Home() {
           Routed through the education lane so it doesn't stack with the
           explainer banners (#995). */}
           {welcomeCard.visible && firstWeekState && (
-            <m.div
-              variants={{
-                hidden: { opacity: 0, y: 8 },
-                visible: {
-                  opacity: 1,
-                  y: 0,
-                  transition: { duration: 0.3, ease: EASE_OUT },
-                },
-              }}
-            >
+            <m.div variants={pageItemVariant}>
               <FirstWeekCard
                 week={firstWeekState}
                 onDismiss={dismissCoachMarks}
@@ -1710,16 +1685,7 @@ export default function Home() {
             <VerifyEmailBanner />
           </SectionErrorBoundary>
 
-          <m.div
-            variants={{
-              hidden: { opacity: 0, y: 12 },
-              visible: {
-                opacity: 1,
-                y: 0,
-                transition: { duration: 0.3, ease: EASE_OUT },
-              },
-            }}
-          >
+          <m.div variants={pageItemVariant}>
             <TrackSectionView section="today_energy">
               <SectionErrorBoundary sectionName="today-intake">
                 <TodayEnergy
@@ -1741,17 +1707,7 @@ export default function Home() {
 
           {/* Water and weight share a row; items-stretch keeps the pair
           equal-height. */}
-          <m.div
-            variants={{
-              hidden: { opacity: 0, y: 12 },
-              visible: {
-                opacity: 1,
-                y: 0,
-                transition: { duration: 0.3, ease: EASE_OUT },
-              },
-            }}
-            className="@container"
-          >
+          <m.div variants={pageItemVariant} className="@container">
             <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
               <SectionErrorBoundary sectionName="water">
                 <WaterCard

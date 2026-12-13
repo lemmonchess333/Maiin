@@ -85,7 +85,7 @@ describe("FoodMacroRow — the wheel's mode, from the wheel's store", () => {
     renderRow();
     fireEvent.click(screen.getByRole("button", { name: /carbs/i }));
     expect(window.localStorage.getItem(MODE_STORAGE_KEY)).toBe("eaten");
-    expect(haptic).toHaveBeenCalledWith("light");
+    expect(haptic).toHaveBeenCalledWith("select");
     // The word flips at once; the figure counts across to the new value.
     for (const name of [/protein/i, /carbs/i, /fat/i]) {
       expect(screen.getByRole("button", { name })).toHaveTextContent(

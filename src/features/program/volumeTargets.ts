@@ -7,9 +7,10 @@ import {
   weeklyVolumeByJudgementMuscle,
   JUDGEMENT_MUSCLE_ORDER,
   type JudgementMuscle,
+  type VolumeDay,
   type VolumeLandmark,
 } from "./volumeModel";
-import type { Experience, PrimaryGoal } from "./programTypes";
+import type { Experience, PrimaryGoal, ProgramState } from "./programTypes";
 
 /**
  * What the Weekly volume card judges each muscle against (Lift4 (5): "the
@@ -20,11 +21,11 @@ import type { Experience, PrimaryGoal } from "./programTypes";
  * where less fits, what fits: the sets a first plan built from the same
  * answers gives the muscle (`freshLiftWeek`), on the person's kit,
  * injuries and bodyweight as well as their days, focus, level and session
- * length, so their own plan, untouched, never reads below it. A muscle under
- * that is short of what the week can hold, which is worth saying; one under
- * the floor but at what fits is not. The ceiling is the band's, or what that
- * same first plan holds where it holds more (Lift21: no ceiling takes a set
- * from a built plan), so only what the person added past both reads high.
+ * length, so their own plan, untouched, never reads below it. When the
+ * person's active plan workouts are supplied (`planWorkouts`), the floor
+ * also respects what that active plan actually prescribes so following the
+ * app's own plan never flags muscles as "Below". The ceiling is the band's,
+ * or what the plan holds where it holds more (Lift21).
  */
 export function weeklyVolumeTargets(input: {
   goal: PrimaryGoal | undefined;
@@ -39,6 +40,10 @@ export function weeklyVolumeTargets(input: {
   pullUpBar?: boolean;
   bodyweightKg?: number;
   sex?: string;
+  /** The person's active plan days when available, so History calibrates
+   *  against the plan they are actually following rather than a hypothetical
+   *  fresh week that may differ in days, budget, or swapped exercises. */
+  planWorkouts?: readonly VolumeDay[];
 }): Map<JudgementMuscle, VolumeLandmark> {
   const experience = toExperience(input.experience);
   const reference = freshLiftWeek({
@@ -56,11 +61,28 @@ export function weeklyVolumeTargets(input: {
   const fits = new Map(
     weeklyVolumeByJudgementMuscle(reference).map((v) => [v.muscle, v.sets])
   );
+  const activePlanSets =
+    input.planWorkouts && input.planWorkouts.length > 0
+      ? new Map(
+          weeklyVolumeByJudgementMuscle(input.planWorkouts).map((v) => [
+            v.muscle,
+            v.sets,
+          ])
+        )
+      : null;
   return new Map(
     JUDGEMENT_MUSCLE_ORDER.map((muscle) => {
       const band = judgementLandmark(input.goal, muscle, experience);
       const fitted = fits.get(muscle) ?? 0;
-      const low = Math.min(band.low, fitted);
+      const planVol = activePlanSets ? (activePlanSets.get(muscle) ?? 0) : null;
+      const low =
+        planVol !== null
+          ? Math.min(band.low, fitted, planVol)
+          : Math.min(band.low, fitted);
+      const high =
+        planVol !== null
+          ? Math.max(band.high, fitted, planVol)
+          : Math.max(band.high, fitted);
       // The minimum below the floor comes down with it: a floor lowered to
       // what fits under a higher minimum still read the fitted week as low.
       return [
@@ -69,7 +91,7 @@ export function weeklyVolumeTargets(input: {
           ...band,
           mv: Math.min(band.mv, low),
           low,
-          high: Math.max(band.high, fitted),
+          high,
         },
       ];
     })
@@ -96,10 +118,10 @@ export function targetKit(profile: Partial<TargetKit> | null | undefined) {
 }
 
 /**
- * A person's targets from their profile alone, for a surface that doesn't
- * hold their plan: History's sets per muscle. The days and session length
- * are the profile's, read as the plan settings read them, so this matches
- * what Train's volume card judges the same person against.
+ * A person's targets for History's sets per muscle. When the user's active
+ * lifting plan is loaded, calibrates against its actual days, goal, time
+ * budget, and prescribed sets; otherwise falls back to the profile's
+ * answers so History matches Train's volume card.
  */
 export function volumeTargetsFor(
   profile: TargetKit &
@@ -109,13 +131,26 @@ export function volumeTargetsFor(
       | "experience"
       | "weeklyWorkoutsTarget"
       | "liftTimeBudgetMinutes"
-    >
+    >,
+  activePlan?: Pick<
+    ProgramState,
+    "workouts" | "primaryGoal" | "sessionMinutes"
+  > | null
 ): Map<JudgementMuscle, VolumeLandmark> {
+  const workouts = activePlan?.workouts;
   return weeklyVolumeTargets({
-    goal: profile.primaryGoal as PrimaryGoal | undefined,
+    goal:
+      activePlan?.primaryGoal ??
+      (profile.primaryGoal as PrimaryGoal | undefined),
     experience: profile.experience,
-    days: profile.weeklyWorkoutsTarget,
-    sessionMinutes: sessionMinutesFor(profile.liftTimeBudgetMinutes),
+    days:
+      workouts && workouts.length > 0
+        ? workouts.length
+        : profile.weeklyWorkoutsTarget,
+    sessionMinutes:
+      activePlan?.sessionMinutes ??
+      sessionMinutesFor(profile.liftTimeBudgetMinutes),
     ...targetKit(profile),
+    planWorkouts: workouts,
   });
 }

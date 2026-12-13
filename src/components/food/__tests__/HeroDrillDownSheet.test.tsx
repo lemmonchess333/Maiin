@@ -279,22 +279,26 @@ describe("HeroDrillDownSheet — bars follow the switch, as the card does", () =
     );
   }
 
-  it("draws what is logged in LOGGED mode and what is left in LEFT mode", () => {
+  it("draws what is logged in both LOGGED and LEFT modes", () => {
     const { unmount } = renderAt("eaten");
     // 56 of 140g, 110 of 273g, 30 of 61g.
     expect(barWidths()).toEqual(["40%", "40%", "49%"]);
     unmount();
 
     renderAt("left");
-    expect(barWidths()).toEqual(["60%", "60%", "51%"]);
+    expect(barWidths()).toEqual(["40%", "40%", "49%"]);
   });
 
-  it("prints the bar's share beside the grams logged in LEFT mode", () => {
+  it("prints the logged share beside the grams logged in LEFT mode", () => {
     renderAt("left");
-    // The headline counts what is left; the line under the bar says what
-    // is logged, and the percentage is the bar's.
-    expect(screen.getByText("56g logged · 60%")).toBeInTheDocument();
-    expect(screen.getByText("30g logged · 51%")).toBeInTheDocument();
+    expect(screen.getByText("56g logged · 40% of target")).toBeInTheDocument();
+    expect(screen.getByText("30g logged · 49% of target")).toBeInTheDocument();
+  });
+
+  it("names the bar's share in LOGGED mode too", () => {
+    renderAt("eaten");
+    expect(screen.getByText("84g left · 40% logged")).toBeInTheDocument();
+    expect(screen.getByText("31g left · 49% logged")).toBeInTheDocument();
   });
 
   /** A colour as the DOM gives an inline style back. */
@@ -316,7 +320,7 @@ describe("HeroDrillDownSheet — bars follow the switch, as the card does", () =
 
   it.each([
     ["eaten", 1000, 45],
-    ["left", 1000, 55],
+    ["left", 1000, 45],
   ] as const)(
     "draws the calorie bar the same way (%s: %i of 2,200 is %i%%)",
     (mode, calories, pct) => {
@@ -337,7 +341,7 @@ describe("HeroDrillDownSheet — bars follow the switch, as the card does", () =
     }
   );
 
-  it("past the target in LEFT mode shows what is over in the deeper orange, as the wheel's second lap does", () => {
+  it("past the target in LEFT mode stays full in the deeper overshoot orange", () => {
     window.localStorage.setItem("tropos.food.calorieRingMode", "left");
     render(
       <HeroDrillDownSheet
@@ -350,8 +354,7 @@ describe("HeroDrillDownSheet — bars follow the switch, as the card does", () =
       />
     );
     const bar = calorieBar();
-    // 550 over 2,200: a quarter.
-    expect(bar.pct).toBe(25);
+    expect(bar.pct).toBe(100);
     expect(bar.fill.style.background).toBe(cssColour(THEME.calorieRing.deep));
     expect(bar.section).toHaveTextContent(
       new RegExp(`550\\s*over ${groupTextRe(2200)} kcal`)
@@ -646,7 +649,9 @@ describe("HeroDrillDownSheet — vitamins & electrolytes", () => {
     expect(screen.getByText("Vitamin D")).toBeInTheDocument();
     expect(screen.getByText("Caffeine")).toBeInTheDocument();
     expect(
-      screen.getByText(/Combines scanned nutrition labels with standard estimates/i)
+      screen.getByText(
+        /Combines scanned nutrition labels with standard estimates/i
+      )
     ).toBeInTheDocument();
   });
 

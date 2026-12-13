@@ -145,12 +145,27 @@ describe("ExerciseRowSummary — one row's words", () => {
         />
       </LiftUnitContext>
     );
-    expect(container).toHaveTextContent("· 198.4 lb");
+    // Prescribed target snaps to loadable lb plates (90 kg = 198.4 lb → 200 lb),
+    // while historical Last sets keep exact recorded loads.
+    expect(container).toHaveTextContent("· 200 lb");
     expect(container).toHaveTextContent("Last: 220.5 lb × 4, 4 · 198.4 lb × 5");
     expect(container).toHaveTextContent(
       "Down from 220.5 lb: two sessions under 5 reps"
     );
     expect(container).not.toHaveTextContent("kg");
+  });
+
+  it("respects small plates when rounding prescribed lb barbell targets", () => {
+    const { container } = render(
+      <LiftUnitContext value="lbs">
+        <ExerciseRowSummary
+          exercise={exercise({ weight: 80, reps: 8 })}
+          smallPlates
+        />
+      </LiftUnitContext>
+    );
+    // 80 kg = 176.37 lb → 177.5 lb with 2.5 lb small-plate steps.
+    expect(container).toHaveTextContent("· 177.5 lb");
   });
 
   it("reads a kettlebell in whole lb, as the bell is labelled (Lift18)", () => {

@@ -239,6 +239,18 @@ describe("HealthSection", () => {
       },
       true,
     ],
+    [
+      "Active workout",
+      {
+        available: true,
+        paired: true,
+        installed: true,
+        reachable: true,
+        enabled: true,
+        activeLiftSessionId: "lift-1",
+      },
+      true,
+    ],
   ])("names the Watch's state: %s", async (label, status, useWatchForRuns) => {
     // The proposal's connection states, each from what native reports.
     prefs.value.prefs.useWatchForRuns = useWatchForRuns;
@@ -254,13 +266,13 @@ describe("HealthSection", () => {
     health.available = false;
     render(<HealthSection />);
     await screen.findByText(
-      "Apple Watch runs are available in the Tropos iPhone app."
+      "Apple Watch companion is available in the Tropos iPhone app."
     );
     expect(
-      screen.getByText("Steps, Watch runs, workout export")
+      screen.getByText("Steps, Apple Watch, workout export")
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("switch", { name: "Use Watch for runs" })
+      screen.getByRole("switch", { name: "Use Apple Watch" })
     ).toBeDisabled();
     expect(
       screen.getByRole("switch", { name: "Save workouts to Apple Health" })
@@ -290,7 +302,7 @@ describe("HealthSection", () => {
       screen.getByText("Steps for your activity level")
     ).toBeInTheDocument();
     expect(screen.queryByRole("switch")).toBeNull();
-    expect(screen.queryByText("Apple Watch runs")).toBeNull();
+    expect(screen.queryByText("Apple Watch")).toBeNull();
     expect(screen.queryByText("Save workouts")).toBeNull();
     expect(screen.queryByText(/in this version/)).toBeNull();
     expect(prefs.value.update).not.toHaveBeenCalled();
@@ -316,7 +328,7 @@ describe("HealthSection", () => {
     };
     render(<HealthSection />);
     const toggle = await screen.findByRole("switch", {
-      name: "Use Watch for runs",
+      name: "Use Apple Watch",
     });
     await waitFor(() => expect(toggle).toBeEnabled());
     fireEvent.click(toggle);
@@ -347,7 +359,7 @@ describe("HealthSection", () => {
     watch.setEnabled.mockImplementation(async () => false);
     render(<HealthSection />);
     const toggle = await screen.findByRole("switch", {
-      name: "Use Watch for runs",
+      name: "Use Apple Watch",
     });
     await waitFor(() => expect(toggle).toBeEnabled());
     fireEvent.click(toggle);
@@ -382,7 +394,7 @@ describe("HealthSection", () => {
     });
     const view = render(<HealthSection />);
     const toggle = await screen.findByRole("switch", {
-      name: "Use Watch for runs",
+      name: "Use Apple Watch",
     });
     await waitFor(() => expect(toggle).toBeChecked());
     fireEvent.click(toggle);
@@ -396,7 +408,7 @@ describe("HealthSection", () => {
     render(<HealthSection />);
     await waitFor(() =>
       expect(
-        screen.getByRole("switch", { name: "Use Watch for runs" })
+        screen.getByRole("switch", { name: "Use Apple Watch" })
       ).not.toBeChecked()
     );
     expect(watch.setEnabled).not.toHaveBeenCalledWith(true);
@@ -419,7 +431,7 @@ describe("HealthSection", () => {
     });
     render(<HealthSection />);
     const toggle = await screen.findByRole("switch", {
-      name: "Use Watch for runs",
+      name: "Use Apple Watch",
     });
     await waitFor(() => expect(toggle).toBeEnabled());
     expect(toggle).not.toBeChecked();

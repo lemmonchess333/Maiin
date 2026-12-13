@@ -149,7 +149,7 @@ export default function ConsistencyCalendarCard({
     if (!cell || cell.inFuture || cell.dateKey === slide.key) return;
     slide.key = cell.dateKey;
     setPickedKey(cell.dateKey);
-    haptic("light");
+    haptic("select");
   };
 
   const endSlide = (e: PointerEvent<HTMLDivElement>) => {

@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Check } from "lucide-react";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
 /**
@@ -75,7 +76,10 @@ export default function PhotoChoiceCards<T extends string>({
     const option = options[index];
     if (!option) return;
     refs.current[index]?.focus();
-    if (!isRadio || option.value !== value) onChange(option.value);
+    if (!isRadio || option.value !== value) {
+      haptic("select");
+      onChange(option.value);
+    }
   }
 
   function onKeyDown(e: React.KeyboardEvent, index: number) {

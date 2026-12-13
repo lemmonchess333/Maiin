@@ -1,4 +1,9 @@
-import { EASE_OUT, SPRING_SNAP } from "@/lib/motion";
+import {
+  DURATION_BASE,
+  DURATION_FAST,
+  EASE_OUT,
+  SPRING_SNAP,
+} from "@/lib/motion";
 import {
   useEffect,
   useMemo,
@@ -531,13 +536,19 @@ export default function RunBottomSheet({
   }, [snapIdx, snapTops, top]);
 
   const onSheetPointerDown = (e: React.PointerEvent) => {
-    // Let interactive controls keep their taps — don't hijack into a drag.
-    if (
-      (e.target as HTMLElement).closest(
-        "button,[role='button'],a,input,select,textarea"
-      )
-    ) {
-      return;
+    const target = e.target as HTMLElement;
+    const isHandle = Boolean(target.closest("[data-sheet-handle]"));
+    if (!isHandle) {
+      // Let interactive controls keep their taps — don't hijack into a drag.
+      if (target.closest("button,[role='button'],a,input,select,textarea")) {
+        return;
+      }
+      // Let overflowing scroll containers scroll natively on touch; the
+      // drag handle (and non-overflowing sheet surface) still resizes the sheet.
+      const scrollHost = target.closest<HTMLElement>("[data-sheet-scroll]");
+      if (scrollHost && scrollHost.scrollHeight > scrollHost.clientHeight + 2) {
+        return;
+      }
     }
     draggingRef.current = true;
     // Caught mid-settle: the spring stops where the sheet is, so the
@@ -653,7 +664,7 @@ export default function RunBottomSheet({
   }
   useEffect(() => {
     if (!splitBanner) return;
-    haptic("select");
+    haptic("split");
     const timer = window.setTimeout(() => setSplitBanner(null), 4500);
     return () => window.clearTimeout(timer);
   }, [splitBanner]);
@@ -685,7 +696,7 @@ export default function RunBottomSheet({
               transition={
                 reducedMotion
                   ? { duration: 0 }
-                  : { duration: 0.24, ease: EASE_OUT }
+                  : { duration: DURATION_BASE, ease: EASE_OUT }
               }
               className="pointer-events-auto flex min-h-[44px] max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-2xl border border-white/15 bg-stage-raised/95 px-4 py-2 text-center text-white shadow-xl backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
             >
@@ -760,6 +771,7 @@ export default function RunBottomSheet({
           // The sheet is the run's dark stage in both themes, so its focus
           // ring is the running coral (5:1 on it), not the lifting purple
           // with a page-coloured offset.
+          data-sheet-handle
           className="flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing select-none flex-shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-running"
           role="button"
           tabIndex={0}
@@ -839,7 +851,10 @@ export default function RunBottomSheet({
               .map((k) => metricItems[k]);
 
             return (
-              <div className="flex-1 flex flex-col px-[20px] pb-6 overflow-y-auto">
+              <div
+                data-sheet-scroll
+                className="flex-1 flex flex-col px-[20px] pb-[calc(1.5rem+var(--safe-bottom))] overflow-y-auto touch-pan-y"
+              >
                 {paceZone && (
                   <div className="-mx-2 mb-1 flex-shrink-0">
                     <PaceZoneBar
@@ -863,7 +878,7 @@ export default function RunBottomSheet({
                     transition={
                       reducedMotion
                         ? { duration: 0 }
-                        : { duration: 0.2, ease: EASE_OUT }
+                        : { duration: DURATION_FAST, ease: EASE_OUT }
                     }
                     className="text-center"
                   >
@@ -1226,7 +1241,10 @@ export default function RunBottomSheet({
                     a tap / keyboard opens the confirm dialog (Discard path). */}
                     <HoldToFinishButton
                       onFinish={onStop}
-                      onRequestConfirm={() => setShowStopConfirm(true)}
+                      onRequestConfirm={() => {
+                        haptic("light");
+                        setShowStopConfirm(true);
+                      }}
                     />
                   </div>
                 ) : (
@@ -1243,7 +1261,10 @@ export default function RunBottomSheet({
                       label="Stop"
                       size="lg"
                       onFinish={onStop}
-                      onRequestConfirm={() => setShowStopConfirm(true)}
+                      onRequestConfirm={() => {
+                        haptic("light");
+                        setShowStopConfirm(true);
+                      }}
                       icon={
                         <div
                           style={{
@@ -1402,7 +1423,12 @@ export default function RunBottomSheet({
 
         {/* ── SPLITS LIST (middle snap only) ── */}
         {isSplitsView && (
-          <SplitsList splits={splits} distance={distance} unit={unit} />
+          <div
+            data-sheet-scroll
+            className="min-h-0 flex-1 overflow-y-auto touch-pan-y pb-[calc(1rem+var(--safe-bottom))]"
+          >
+            <SplitsList splits={splits} distance={distance} unit={unit} />
+          </div>
         )}
       </m.div>
       {/* Sprint 3: stop-confirmation migrated onto the shared <Dialog>
@@ -1480,82 +1506,87 @@ export default function RunBottomSheet({
               summary screen and choose then. */}
           {isInvalid && onDiscard ? (
             <div className="space-y-2">
-              <button
-                type="button"
+              <Button
+                variant="destructive"
+                fullWidth
                 onClick={() => {
+                  haptic("warning");
                   setShowStopConfirm(false);
                   onDiscard();
                 }}
-                className="w-full py-3.5 rounded-xl font-semibold text-destructive-foreground text-sm"
-                style={{ background: "hsl(var(--destructive))" }}
+                className="min-h-12 focus-visible:ring-white focus-visible:ring-offset-black"
               >
                 Discard run
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowStopConfirm(false)}
-                className="w-full py-3.5 rounded-xl font-semibold text-sm"
-                style={{
-                  color: "rgba(255,255,255,0.6)",
-                  border: "1px solid rgba(255,255,255,0.15)",
+              </Button>
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={() => {
+                  haptic("light");
+                  setShowStopConfirm(false);
                 }}
+                className="min-h-12 border border-white/20 text-white/85 hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
               >
                 Keep going
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                fullWidth
                 onClick={() => {
+                  haptic("light");
                   setShowStopConfirm(false);
                   onStop();
                 }}
-                className="w-full min-h-11 py-2 text-xs"
-                style={{ color: "rgba(255,255,255,0.5)" }}
+                className="min-h-11 font-medium text-white/75 hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
               >
                 Review anyway
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="space-y-2">
-              <button
-                type="button"
+              <Button
+                variant="sport"
+                fullWidth
                 onClick={() => {
                   setShowStopConfirm(false);
                   onStop();
                 }}
                 /* Ending keeps the run, so it is the run's own button;
                    red belongs to Discard, which deletes it. */
-                className="w-full py-3.5 rounded-xl font-semibold text-white text-sm"
-                style={{ background: "hsl(var(--running-fill))" }}
+                className="min-h-12 focus-visible:ring-white focus-visible:ring-offset-black"
               >
                 End run
-              </button>
+              </Button>
               {onDiscard && (
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  fullWidth
                   onClick={() => {
+                    haptic("warning");
                     setShowStopConfirm(false);
                     onDiscard();
                   }}
-                  className="w-full py-3.5 rounded-xl font-semibold text-sm"
+                  className="min-h-12 hover:bg-destructive/15 focus-visible:ring-white focus-visible:ring-offset-black"
                   style={{
                     color: HUD_DESTRUCTIVE,
                     border: `1px solid ${HUD_DESTRUCTIVE}4D`,
                   }}
                 >
                   Discard run
-                </button>
+                </Button>
               )}
-              <button
-                type="button"
-                onClick={() => setShowStopConfirm(false)}
-                className="w-full py-3.5 rounded-xl font-semibold text-sm"
-                style={{
-                  color: "rgba(255,255,255,0.6)",
-                  border: "1px solid rgba(255,255,255,0.15)",
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={() => {
+                  haptic("light");
+                  setShowStopConfirm(false);
                 }}
+                className="min-h-12 border border-white/20 text-white/85 hover:bg-white/10 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
               >
                 Keep going
-              </button>
+              </Button>
             </div>
           )}
         </div>

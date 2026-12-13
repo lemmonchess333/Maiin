@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { listenForNativePushActions } from "@/lib/nativePush";
 import { nativePushRoute } from "@/lib/nativePushRoute";
 import { logger } from "@/lib/logger";
 
@@ -29,9 +28,12 @@ export function useNativePushNavigation(
   useEffect(() => {
     let cancelled = false;
     let stop = () => {};
-    void listenForNativePushActions((data) => {
-      if (!cancelled) receive(data);
-    })
+    void import("@/lib/nativePush")
+      .then(({ listenForNativePushActions }) =>
+        listenForNativePushActions((data) => {
+          if (!cancelled) receive(data);
+        })
+      )
       .then((unsubscribe) => {
         if (cancelled) unsubscribe();
         else stop = unsubscribe;

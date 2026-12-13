@@ -343,132 +343,148 @@ export default function PeopleView({
       implemented; surfaces (and the modal + state) re-add
       cleanly when there's a real flow to attach. */}
 
-        {/* Suggested People */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <SectionHeading>Suggested people</SectionHeading>
-            {suggestedPeople.length > 0 && !suggestionsPending && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={refreshSuggestions}
-                className="min-h-11 px-3 text-xs text-muted-foreground hover:text-foreground"
-                aria-label="Refresh suggestions"
-              >
-                Refresh
-              </Button>
-            )}
-          </div>
-          {suggestionsPending && suggestedPeople.length === 0 ? (
-            <div
-              role="status"
-              aria-label="Loading suggested people"
-              className="space-y-2"
-            >
-              {[0, 1].map((i) => (
-                <div
-                  key={i}
-                  className="flex items-center gap-3 p-3 rounded-xl bg-card surface-flat"
-                >
-                  <Skeleton className="size-10 rounded-full shrink-0" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-3.5 w-28 rounded" />
-                    <Skeleton className="h-3 w-20 rounded" />
-                  </div>
-                  <Skeleton className="h-9 w-20 rounded-full shrink-0" />
-                </div>
-              ))}
+        {(() => {
+          const suggestionsEmpty =
+            !suggestionsPending &&
+            !suggestedError &&
+            suggestedPeople.length === 0;
+          const bringAFriendSection = (
+            <div key="bring-a-friend" className="space-y-3">
+              <SectionHeading>Bring a friend</SectionHeading>
+              {/* The link carries the person's invite code, and the code is
+                  shown to read out or type (Soc15). A brand-new account got a
+                  coach mark here, "Share your profile link to get started"
+                  (Soc5c). It drew behind this overlay and saved itself as seen
+                  after six seconds, so nobody ever saw it, and the card already
+                  says it. Removed with the coach-mark component (FV2). */}
+              <InviteFriendCard active={active} disabled={isRestricted} />
             </div>
-          ) : suggestedError && suggestedPeople.length === 0 ? (
-            <ErrorState
-              title="Couldn’t load suggestions"
-              description="Check your connection and try again."
-              retry={{ label: "Retry", onClick: refreshSuggestions }}
-            />
-          ) : suggestedPeople.length === 0 ? (
-            /* Wave3 F — designed hexagon empty state, complementing
-               (not replacing) the "Invite a training partner" card
-               lower on this tab. Action routes to Together, where
-               Circles and Spaces are the joinable groups (crews
-               retired 2026-07-20). */
-            <div className="rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
-              <HexEmptyState
-                icon={Users}
-                headline="No suggestions yet"
-                sub={
-                  /* Someone already in a space has done what the first
-                     line asks; tell them where suggestions come from. */
-                  joinedSpaceIds.length > 0
-                    ? "Suggestions come from your spaces and the people you follow."
-                    : "Follow people or join a space to start seeing suggestions."
-                }
-                action={{
-                  label: "Browse spaces",
-                  onClick: openTogether,
-                }}
-              />
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {suggestedPeople.map((p) => (
-                <div
-                  key={p.uid}
-                  className="flex items-center gap-3 p-3 rounded-xl bg-card surface-flat"
-                >
-                  <Link
-                    to={`/user/${p.uid}`}
-                    className="flex items-center gap-3 flex-1 min-w-0"
+          );
+          const suggestedSection = (
+            <div key="suggested-people" className="space-y-3">
+              <div className="flex items-center justify-between">
+                <SectionHeading>Suggested people</SectionHeading>
+                {suggestedPeople.length > 0 && !suggestionsPending && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    onClick={refreshSuggestions}
+                    className="min-h-11 px-3 text-xs text-muted-foreground hover:text-foreground"
+                    aria-label="Refresh suggestions"
                   >
-                    <BlockAwareAvatar
-                      uid={p.uid}
-                      photoURL={p.photoURL}
-                      displayName={p.displayName}
-                      size="md"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <p className="text-sm font-medium text-foreground truncate">
-                          {p.displayName}
-                        </p>
-                        <FollowsYouBadge uid={p.uid} />
+                    Refresh
+                  </Button>
+                )}
+              </div>
+              {suggestionsPending && suggestedPeople.length === 0 ? (
+                <div
+                  role="status"
+                  aria-label="Loading suggested people"
+                  className="space-y-2"
+                >
+                  {[0, 1].map((i) => (
+                    <div
+                      key={i}
+                      className="flex items-center gap-3 p-3 rounded-xl bg-card surface-flat"
+                    >
+                      <Skeleton className="size-10 rounded-full shrink-0" />
+                      <div className="flex-1 space-y-2">
+                        <Skeleton className="h-3.5 w-28 rounded" />
+                        <Skeleton className="h-3 w-20 rounded" />
                       </div>
-                      {/* No reason, no line: the name sits alone. */}
-                      {suggestionReason(p) && (
-                        <p className="text-sm text-muted-foreground">
-                          {suggestionReason(p)}
-                        </p>
-                      )}
+                      <Skeleton className="h-9 w-20 rounded-full shrink-0" />
                     </div>
-                  </Link>
-                  <FollowButton
-                    targetUid={p.uid}
-                    disabled={isRestricted}
-                    onFollowChange={(now) => {
-                      // Followed, or asked to: off the suggestion list at
-                      // once.
-                      if (now !== "not-following") removeSuggestion(p.uid);
+                  ))}
+                </div>
+              ) : suggestedError && suggestedPeople.length === 0 ? (
+                <ErrorState
+                  title="Couldn’t load suggestions"
+                  description="Check your connection and try again."
+                  retry={{ label: "Retry", onClick: refreshSuggestions }}
+                />
+              ) : suggestedPeople.length === 0 ? (
+                /* Wave3 F — designed hexagon empty state, complementing
+                   (not replacing) the "Invite a training partner" card.
+                   Action routes to Together, where Circles and Spaces are
+                   the joinable groups (crews retired 2026-07-20). */
+                <div className="rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
+                  <HexEmptyState
+                    icon={Users}
+                    headline="No suggestions yet"
+                    sub={
+                      /* Someone already in a space has done what the first
+                         line asks; tell them where suggestions come from. */
+                      joinedSpaceIds.length > 0
+                        ? "Suggestions come from your spaces and the people you follow."
+                        : "Follow people or join a space to start seeing suggestions."
+                    }
+                    action={{
+                      label: "Browse spaces",
+                      onClick: openTogether,
                     }}
                   />
                 </div>
-              ))}
+              ) : (
+                <div className="space-y-2">
+                  {suggestedPeople.map((p) => (
+                    <div
+                      key={p.uid}
+                      className="flex items-center gap-3 p-3 rounded-xl bg-card surface-flat"
+                    >
+                      <Link
+                        to={`/user/${p.uid}`}
+                        className="flex items-center gap-3 flex-1 min-w-0"
+                      >
+                        <BlockAwareAvatar
+                          uid={p.uid}
+                          photoURL={p.photoURL}
+                          displayName={p.displayName}
+                          size="md"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <p className="text-sm font-medium text-foreground truncate">
+                              {p.displayName}
+                            </p>
+                            <FollowsYouBadge uid={p.uid} />
+                          </div>
+                          {/* No reason, no line: the name sits alone. */}
+                          {suggestionReason(p) && (
+                            <p className="text-sm text-muted-foreground">
+                              {suggestionReason(p)}
+                            </p>
+                          )}
+                        </div>
+                      </Link>
+                      <FollowButton
+                        targetUid={p.uid}
+                        disabled={isRestricted}
+                        onFollowChange={(now) => {
+                          // Followed, or asked to: off the suggestion list at
+                          // once.
+                          if (now !== "not-following") removeSuggestion(p.uid);
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-
-        {/* Bring a friend — moved to bottom. Still the primary growth
-      path but no longer the dominant element on the page; the
-      previous arrangement put it above search which is wrong
-      for high-intent users trying to find someone specific. */}
-        <div className="space-y-3">
-          <SectionHeading>Bring a friend</SectionHeading>
-          {/* The link carries the person's invite code, and the code is
-              shown to read out or type (Soc15). A brand-new account got a
-              coach mark here, "Share your profile link to get started"
-              (Soc5c). It drew behind this overlay and saved itself as seen
-              after six seconds, so nobody ever saw it, and the card already
-              says it. Removed with the coach-mark component (FV2). */}
-          <InviteFriendCard active={active} disabled={isRestricted} />
-        </div>
+          );
+          // On cold start with zero suggestions, lead with the actionable
+          // invite link + code rather than a dead-end empty box.
+          return suggestionsEmpty ? (
+            <>
+              {bringAFriendSection}
+              {suggestedSection}
+            </>
+          ) : (
+            <>
+              {suggestedSection}
+              {bringAFriendSection}
+            </>
+          );
+        })()}
       </div>
     </section>
   );
