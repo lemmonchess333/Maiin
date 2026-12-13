@@ -265,7 +265,7 @@ export default function TrialOffer() {
             {withTrial && (
               <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
                 <Check
-                  className="size-4 text-success-strong"
+                  className="size-4 text-primary"
                   strokeWidth={3}
                   aria-hidden="true"
                 />
