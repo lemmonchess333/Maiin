@@ -84,14 +84,14 @@ interface PerformanceSectionProps {
 
 function Heading() {
   return (
-    <div className="flex items-center gap-0.5">
+    <div className="flex flex-wrap items-center gap-0.5">
       <SectionHeading>Performance</SectionHeading>
       <UITooltip content={LEAD_EXPLAINER}>
         <IconButton
           variant="ghost"
           aria-label="About your usual week"
           icon={<Info className="size-3.5" />}
-          className="-my-2"
+          className="-my-2 size-[44px]"
         />
       </UITooltip>
     </div>

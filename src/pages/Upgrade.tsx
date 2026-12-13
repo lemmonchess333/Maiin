@@ -645,8 +645,11 @@ export default function Upgrade() {
               the trial (Guideline 3.1.2), and "No payment due today" is the
               reassurance under it rather than the headline over a page
               with no price on it. Sticky on mobile so the price and primary
-              CTA stay reachable without scrolling past the full list. */}
-              <div className="sticky bottom-0 z-10 -mx-4 space-y-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:border-t-0 md:bg-transparent md:px-0 md:pt-0 md:pb-0">
+              CTA stay reachable without scrolling past the full list. Its
+              edge-to-edge margin is Layout's gutter, 16 px, not 1rem: in
+              rem it grew with large text past the gutter it cancels, and
+              the page scrolled sideways. */}
+              <div className="sticky bottom-0 z-10 -mx-[16px] space-y-3 border-t border-border bg-background px-[16px] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:border-t-0 md:bg-transparent md:px-0 md:pt-0 md:pb-0">
                 {!onSale ? (
                   <ProNotOnSale />
                 ) : !plans || !selected ? (
