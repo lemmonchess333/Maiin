@@ -1454,6 +1454,21 @@ export default function History() {
               recentLiftPRs={liftingData.recentLiftPRs}
               hasAnyLifetimeRun={lifetimeTotals.runCount > 0}
               hasAnyLifetimeWorkout={lifetimeTotals.liftCount > 0}
+              loading={runsLoading || workoutsLoading || lifetimeRuns.loading}
+              sportMode={(() => {
+                const schedule = profile?.weekSchedule;
+                if (!schedule || schedule.length === 0) return "both";
+                const hasLift = schedule.some(
+                  (d) => d.type === "lift" || d.type === "both"
+                );
+                const hasRun =
+                  schedule.some((d) => d.type === "run" || d.type === "both") ||
+                  (profile?.runFrequency != null &&
+                    profile.runFrequency !== "none");
+                if (!hasLift && hasRun) return "run";
+                if (hasLift && !hasRun) return "lift";
+                return "both";
+              })()}
             />
           </SectionErrorBoundary>
         ) : (

@@ -52,6 +52,7 @@ import {
 import type { SavedRunDoc } from "@/lib/runClaims";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import FollowHeight from "@/components/ui/FollowHeight";
 import { workoutTitle } from "@/hooks/useWorkouts";
@@ -828,7 +829,7 @@ export default function DayPeekCard({
                     type="button"
                     onClick={() => setExtrasSheetOpen(true)}
                     aria-label={`${overflowCount} more extra ${overflowCount === 1 ? "run" : "runs"} logged for this date, open all`}
-                    className="inline-flex min-h-11 items-center gap-1.5 text-muted-foreground hover:text-foreground -ml-1 px-1 rounded-md transition active:scale-[0.97]"
+                    className="inline-flex min-h-11 items-center gap-1.5 text-muted-foreground hover:text-foreground -ml-1 px-1 rounded-md transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <Footprints className="size-3.5 shrink-0 opacity-50 text-running" />
                     <span>
@@ -862,14 +863,15 @@ export default function DayPeekCard({
               (resolved.run.runDay !== null ||
                 manageLiftOn(day).workout !== null) && (
                 <div className="pt-1 border-t border-border/40">
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    fullWidth
+                    leftIcon={<Settings2 className="size-3.5" />}
                     onClick={() => onManage(dateKey)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-foreground px-2 min-h-[44px] rounded-lg transition-transform active:scale-[0.97]"
+                    className="text-xs font-semibold text-foreground px-2 rounded-lg"
                   >
-                    <Settings2 className="size-3.5" />
                     Manage day
-                  </button>
+                  </Button>
                 </div>
               )}
           </m.div>

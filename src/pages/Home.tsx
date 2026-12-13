@@ -1525,6 +1525,7 @@ export default function Home() {
                   freeRunLine={freeRunLine}
                   lastSetsOf={lastSetsOf}
                   week={weekInHero}
+                  isPro={isPro}
                   navigate={function (p: string) {
                     closePeek();
                     navigate(p);

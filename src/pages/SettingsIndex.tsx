@@ -133,7 +133,7 @@ const GROUPS: SectionGroup[] = [
         slug: "health",
         label: "Apple Health",
         description: CONNECTED_TRAINING_RELEASED
-          ? "Steps, Watch runs, workouts"
+          ? "Steps, Apple Watch, workouts"
           : "Steps for your activity level",
         icon: HeartPulse,
         migrated: true,

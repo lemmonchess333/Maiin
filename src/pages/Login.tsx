@@ -9,8 +9,10 @@ import { readString, remove } from "@/lib/localStore";
 import { cancelSetupSave } from "@/lib/setupSave";
 import { pendingEmailChange } from "@/lib/emailChangeNote";
 import { hasSignedInOnThisDevice } from "@/lib/auth";
-import { CheckCircle2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { hasFreshSignedOutDraft } from "@/lib/signedOutDraft";
 import InviteNote from "@/components/onboarding/InviteNote";
 import AuthLockup from "@/components/auth/AuthLockup";
 import WelcomePhotos from "@/components/auth/WelcomePhotos";
@@ -76,6 +78,7 @@ export default function Login() {
   // Whether this device has had an account, read once: the welcome opens
   // for both, and the funnel's first rung tells them apart.
   const [returningDevice] = useState(hasSignedInOnThisDevice);
+  const [hasSetupDraft] = useState(() => hasFreshSignedOutDraft());
   /* The form's message, drawn in the line under the heading. */
   const [formMessage, setFormMessage] = useState<AccountFormMessage | null>(
     null
@@ -128,12 +131,13 @@ export default function Login() {
                 mode (DESIGN_GUIDE §14v, 6 December 2026). */}
             <div className="flex flex-col items-center gap-1">
               <Button
+                variant="neutral"
                 fullWidth
                 size="md"
                 className="bg-stage-foreground text-stage hover:bg-stage-foreground/90 focus-visible:ring-stage-foreground focus-visible:ring-offset-stage"
                 onClick={startSetup}
               >
-                Get started
+                {hasSetupDraft ? "Continue setup" : "Get started"}
               </Button>
               <Button
                 size="md"
@@ -172,6 +176,13 @@ export default function Login() {
       <div className="ds-auth-page ds-page-stack">
         {/* The lockup, then the heading at the foot of the lifter. */}
         <div className="signin-head">
+          <div className="-ml-2 mb-1">
+            <IconButton
+              aria-label="Back to welcome"
+              onClick={() => setView("welcome")}
+              icon={<ArrowLeft className="size-5 text-foreground" />}
+            />
+          </div>
           <div className="signin-row">
             <AuthLockup />
             <SignInFigure />

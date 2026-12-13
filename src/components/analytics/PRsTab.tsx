@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import EmptyState from "@/components/ui/EmptyState";
+import { Skeleton } from "@/components/LoadingSkeleton";
 import { Link } from "react-router-dom";
 import { Trophy, ChevronRight, Search, X } from "lucide-react";
 import { haptic } from "@/lib/haptic";
@@ -129,6 +130,8 @@ interface PRsTabProps {
   recentLiftPRs: LiftPR[];
   hasAnyLifetimeWorkout: boolean;
   hasAnyLifetimeRun: boolean;
+  loading?: boolean;
+  sportMode?: "run" | "lift" | "both";
 }
 
 function LiftPRRow({ pr }: { pr: LiftPR }) {
@@ -403,6 +406,8 @@ export default function PRsTab({
   recentLiftPRs,
   hasAnyLifetimeWorkout,
   hasAnyLifetimeRun,
+  loading = false,
+  sportMode = "both",
 }: PRsTabProps) {
   const hasNoPRs = !hasAnyLifetimeRun && !hasAnyLifetimeWorkout;
 
@@ -417,18 +422,61 @@ export default function PRsTab({
     liftPRKey
   );
 
+  if (hasNoPRs && loading) {
+    return (
+      <section
+        aria-label="Loading bests"
+        role="status"
+        className="space-y-4 mt-4"
+      >
+        {[0, 1].map((i) => (
+          <div
+            key={i}
+            className="rounded-2xl bg-card p-4 space-y-3 surface-flat"
+          >
+            <Skeleton className="h-4 w-32 rounded" />
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full rounded-xl" />
+              <Skeleton className="h-10 w-full rounded-xl" />
+            </div>
+          </div>
+        ))}
+      </section>
+    );
+  }
+
   if (hasNoPRs) {
+    const emptySub =
+      sportMode === "run"
+        ? "Finish your first run and every record you set lands here."
+        : sportMode === "lift"
+          ? "Finish your first workout and every record you set lands here."
+          : "Finish your first workout or run and every record you set lands here.";
+    const emptyAction =
+      sportMode === "run"
+        ? {
+            label: "Start a run",
+            href: "/program?tab=run",
+            variant: "neutral" as const,
+          }
+        : sportMode === "lift"
+          ? {
+              label: "Start a workout",
+              href: "/program?tab=lift",
+              variant: "neutral" as const,
+            }
+          : {
+              label: "Start a workout",
+              href: "/program",
+              variant: "neutral" as const,
+            };
     return (
       <section aria-label="Bests" className="mt-4">
         <EmptyState
           icon={Trophy}
           headline="Your bests appear here"
-          sub="Finish your first workout or run and every record you set lands here."
-          action={{
-            label: "Start a workout",
-            href: "/program",
-            variant: "neutral",
-          }}
+          sub={emptySub}
+          action={emptyAction}
         />
       </section>
     );

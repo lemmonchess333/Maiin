@@ -24,6 +24,9 @@
 		B10000000000000000000005 /* TroposWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000005 /* TroposWatchApp.swift */; };
 		B10000000000000000000006 /* WatchRunModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* WatchRunModel.swift */; };
 		B10000000000000000000007 /* WatchRunView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000007 /* WatchRunView.swift */; };
+		B1000000000000000000000C /* WatchSessionRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000E /* WatchSessionRouter.swift */; };
+		B1000000000000000000000D /* WatchLiftModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000F /* WatchLiftModel.swift */; };
+		B1000000000000000000000E /* WatchLiftView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* WatchLiftView.swift */; };
 		B10000000000000000000008 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000A /* Assets.xcassets */; };
 		B1000000000000000000000B /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000D /* PrivacyInfo.xcprivacy */; };
 		B10000000000000000000009 /* TroposWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A1000000000000000000000B /* TroposWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -109,6 +112,9 @@
 		A10000000000000000000005 /* TroposWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TroposWatchApp.swift; sourceTree = "<group>"; };
 		A10000000000000000000006 /* WatchRunModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRunModel.swift; sourceTree = "<group>"; };
 		A10000000000000000000007 /* WatchRunView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRunView.swift; sourceTree = "<group>"; };
+		A1000000000000000000000E /* WatchSessionRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSessionRouter.swift; sourceTree = "<group>"; };
+		A1000000000000000000000F /* WatchLiftModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLiftModel.swift; sourceTree = "<group>"; };
+		A10000000000000000000010 /* WatchLiftView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLiftView.swift; sourceTree = "<group>"; };
 		A10000000000000000000008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A10000000000000000000009 /* TroposWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = TroposWatch.entitlements; sourceTree = "<group>"; };
 		A1000000000000000000000A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -219,6 +225,9 @@
 				A10000000000000000000005 /* TroposWatchApp.swift */,
 				A10000000000000000000006 /* WatchRunModel.swift */,
 				A10000000000000000000007 /* WatchRunView.swift */,
+				A1000000000000000000000E /* WatchSessionRouter.swift */,
+				A1000000000000000000000F /* WatchLiftModel.swift */,
+				A10000000000000000000010 /* WatchLiftView.swift */,
 				A10000000000000000000008 /* Info.plist */,
 				A10000000000000000000009 /* TroposWatch.entitlements */,
 				A1000000000000000000000A /* Assets.xcassets */,
@@ -403,6 +412,9 @@
 				B10000000000000000000005 /* TroposWatchApp.swift in Sources */,
 				B10000000000000000000006 /* WatchRunModel.swift in Sources */,
 				B10000000000000000000007 /* WatchRunView.swift in Sources */,
+				B1000000000000000000000C /* WatchSessionRouter.swift in Sources */,
+				B1000000000000000000000D /* WatchLiftModel.swift in Sources */,
+				B1000000000000000000000E /* WatchLiftView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

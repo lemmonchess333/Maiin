@@ -212,6 +212,35 @@ describe("Login — who sees which screen", () => {
     expect(screens()).toEqual(["welcome", "sign_in"]);
   });
 
+  it("offers Continue setup on Welcome when a fresh signed-out draft exists", () => {
+    localStorage.setItem(
+      "tropos.onboarding.draft.signedOut",
+      JSON.stringify({
+        v: 2,
+        uid: "(signed out)",
+        savedAt: Date.now(),
+        draft: { activityConfirmed: true },
+      })
+    );
+    show();
+    expect(
+      screen.getByRole("button", { name: "Continue setup" })
+    ).toBeInTheDocument();
+  });
+
+  it("lets the sign-in screen return to Welcome via Back to welcome", () => {
+    showSignIn();
+    expect(
+      screen.getByRole("heading", { name: "Welcome back" })
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back to welcome" }));
+    expect(
+      screen.getByRole("heading", {
+        name: "Your training and food, planned together",
+      })
+    ).toBeInTheDocument();
+  });
+
   it("the funnel tells a device's first welcome from a returning one", () => {
     show();
     cleanup();

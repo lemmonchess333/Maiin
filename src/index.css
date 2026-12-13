@@ -559,7 +559,7 @@
      tint). The token still exists in both themes so call sites can name
      the text step once instead of branching on the theme — which is
      exactly what `useMacroPalette` does in JS (`text = accent` in dark). */
-  --success-strong: 142 69% 58%;
+  --success-strong: 142 69% 58%; /* #4ADE80 */
   --warning: 38 92% 50%;
   --warning-foreground: 240 10% 3.9%;
   --warning-bg: 38 45% 15%;

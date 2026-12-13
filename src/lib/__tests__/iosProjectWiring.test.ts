@@ -776,6 +776,48 @@ describe("iOS project wiring — what the TestFlight workflow would build", () =
       expect(bundle).toContain(widget);
   });
 
+  it("compiles every Swift file in TroposWatch into the watchOS target and wires lift companion methods", () => {
+    const target = pbxproj.match(
+      /\/\* TroposWatch \*\/ = \{\s*isa = PBXNativeTarget;[\s\S]*?buildPhases = \(([\s\S]*?)\);/
+    );
+    expect(target).not.toBeNull();
+    const sourcesId = target![1].match(
+      new RegExp(`(${OBJECT_ID.source}) /\\* Sources \\*/`)
+    )![1];
+    const phase = pbxproj.match(
+      new RegExp(
+        `${sourcesId} /\\* Sources \\*/ = \\{[\\s\\S]*?files = \\(([\\s\\S]*?)\\);`
+      )
+    )![1];
+    const compiled = [...phase.matchAll(/\/\* (.+?) in Sources \*\//g)]
+      .map((m) => m[1])
+      .sort();
+    const swift = readdirSync(resolve(repoRoot, "ios/App/TroposWatch"))
+      .filter((name) => name.endsWith(".swift"))
+      .sort();
+    expect(swift).toEqual(
+      expect.arrayContaining([
+        "TroposWatchApp.swift",
+        "WatchLiftModel.swift",
+        "WatchLiftView.swift",
+        "WatchRunModel.swift",
+        "WatchRunView.swift",
+        "WatchSessionRouter.swift",
+      ])
+    );
+    expect(compiled).toEqual(swift);
+    const plugin = read("ios/App/App/WatchRunPlugin.swift");
+    for (const method of [
+      "publishLiftSnapshot",
+      "acknowledgeLiftCommand",
+      "clearLiftSession",
+      "getPendingLiftCommands",
+    ]) {
+      expect(plugin).toContain(`CAPPluginMethod(name: "${method}"`);
+      expect(plugin).toContain(`@objc func ${method}(`);
+    }
+  });
+
   it("names in the guide every secret the run checks for, and checks every secret it reads", () => {
     const preflight = workflowStep("Check the signing secrets are set");
     const checked = [
