@@ -515,6 +515,9 @@ export default function Run() {
   // Both reset naturally on each /run mount.
   const [forceModal, setForceModal] = useState(false);
   const [launchShoeId, setLaunchShoeId] = useState<string | null>(null);
+  const [launchPlace, setLaunchPlace] = useState<"outdoor" | "treadmill">(
+    "outdoor"
+  );
   // Home's run card asks for its run to start as the page opens
   // (`?start=1`, startOnArrival). "deciding" until the page knows enough
   // to start or to show itself, "starting" from the start until the GPS
@@ -550,9 +553,12 @@ export default function Run() {
      Start and through the countdown, and the setup screen shows the
      signal, so Go usually finds the fix that starts the clock in hand
      (useGpsWarmup, Run25 call 2, Run27 (1)). Never before location is
-     allowed: a warm-up must not be the ask. */
+     allowed: a warm-up must not be the ask. Switching the launch cockpit
+     to Treadmill cools the warm watch to save battery. */
   const showSetupSignal = useGpsWarmup({
-    active: phase === "waiting" || phase === "countdown",
+    active:
+      (phase === "waiting" && launchPlace === "outdoor") ||
+      phase === "countdown",
     permissionState: gps.permissionState,
     warm: gps.warm,
     cool: gps.cool,
@@ -1172,7 +1178,8 @@ export default function Run() {
           ? "longEasy"
           : null;
   /* The planned run as its Start begins it: adjusted for heat when the
-     runner said so. */
+     runner said so, and marked indoor when Treadmill is chosen on the launch
+     cockpit. */
   const plannedLaunchConfig = (): RunConfig => {
     const base = buildLaunchConfig(
       heatAdjusted && heatPrefill
@@ -1181,9 +1188,11 @@ export default function Run() {
       profile?.audioCues !== false,
       launchShoeId
     );
-    return heatAdjusted && heatOffer
-      ? { ...base, heatAdjustment: heatOffer }
-      : base;
+    const withHeat =
+      heatAdjusted && heatOffer ? { ...base, heatAdjustment: heatOffer } : base;
+    return launchPlace === "treadmill"
+      ? { ...withHeat, place: "treadmill" as const }
+      : withHeat;
   };
   /* A swap starts the easy run at once, adjusted for heat as an easy run
      of its own when the runner had adjusted the session. */
@@ -2898,7 +2907,7 @@ export default function Run() {
           requested={runHelpRequest > 0}
           id="first-run"
           layer="session"
-          placement="bottom"
+          placement="top"
           when={
             phase === "waiting" &&
             arrival === "done" &&
@@ -2920,8 +2929,8 @@ export default function Run() {
                 <RunSetupSkeleton />
               ) : null
             ) : canFastLaunch && launchWorkout ? (
-              // Confident named planned run → one-tap launch card (preserves the
-              // gesture so audio primes). Customize drops to the full modal.
+              // Confident named planned run → one-tap launch cockpit (preserves
+              // the gesture so audio primes). Customise drops to the full modal.
               <RunLaunchCard
                 workout={launchWorkout}
                 racePace={launchRacePace}
@@ -2951,6 +2960,11 @@ export default function Run() {
                 onHelp={() => setRunHelpRequest((request) => request + 1)}
                 onBack={leaveSetup}
                 gpsSignal={setupSignal}
+                place={launchPlace}
+                onPlaceChange={setLaunchPlace}
+                warmPoint={gps.warmPoint}
+                gpsPermission={gps.permissionState}
+                targetRoute={targetRoute}
                 heat={
                   hotNow && heatLineNow && heat.level !== "none"
                     ? {
@@ -3018,6 +3032,9 @@ export default function Run() {
                     autoPause: true,
                     audioCues: profile?.audioCues !== false,
                     shoeId: launchShoeId ?? undefined,
+                    ...(launchPlace === "treadmill"
+                      ? { place: "treadmill" as const }
+                      : {}),
                     // Plan-derived prefill: activityType, target, intervals.
                     // Empty object on freeform / rest_day / completed_day /
                     // elapsed-plan / missing-template paths.
@@ -3031,25 +3048,32 @@ export default function Run() {
                 />
               </div>
             ) : (
-              // Freeform / rest / completed / ad-hoc → one-tap tile picker.
-              // Structured sessions (intervals/race/route) and any run
-              // on the treadmill live behind "More options" → the full modal.
+              // Freeform / rest / completed / ad-hoc → map-backed launch cockpit.
+              // Structured sessions (intervals/race/route) live behind
+              // "More options" → the full modal.
               <RunTilePicker
                 paceTable={paceTable}
                 selectedShoeId={launchShoeId}
                 onSelectShoe={setLaunchShoeId}
                 repeatType={repeatType}
-                onPickType={(type) =>
-                  handleStart(
-                    buildTileConfig(
-                      type,
-                      paceTable,
-                      planDecision.metadata,
-                      profile?.audioCues !== false,
-                      launchShoeId
-                    )
-                  )
-                }
+                place={launchPlace}
+                onPlaceChange={setLaunchPlace}
+                warmPoint={gps.warmPoint}
+                gpsPermission={gps.permissionState}
+                targetRoute={targetRoute}
+                onPickType={(type, pickedPlace) => {
+                  const base = buildTileConfig(
+                    type,
+                    paceTable,
+                    planDecision.metadata,
+                    profile?.audioCues !== false,
+                    launchShoeId
+                  );
+                  const place =
+                    pickedPlace ??
+                    (launchPlace === "treadmill" ? "treadmill" : undefined);
+                  handleStart(place ? { ...base, place } : base);
+                }}
                 onMoreOptions={() => setForceModal(true)}
                 onHelp={() => setRunHelpRequest((request) => request + 1)}
                 onBack={leaveSetup}

@@ -1,30 +1,26 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { runSessionAbout, runSessionName } from "@/lib/runSessionAbout";
 import type { RacePaceWork } from "@/lib/racePace";
 import RunAbout from "./RunAbout";
 import RunPurpose from "./RunPurpose";
+import RunLaunchShell, { type LaunchPlace } from "./RunLaunchShell";
 import HeatPanel, {
   type HeatPanelAdjust,
   type HeatPanelSwap,
 } from "./HeatPanel";
 /**
- * RunLaunchCard — the planned-run "launch surface" (run fast-launch arc,
- * 2026-07).
+ * RunLaunchCard — the planned-run launch cockpit.
  *
  * When Run.tsx resolves a confident, named planned run (a real RUN_TEMPLATE —
- * `metadata.actualTemplateId !== null`), the waiting phase shows THIS instead
- * of the full RunSetupModal config form. It's a glanceable "here's your run →
- * go" card: identity + metric + pace + phase eyebrow + one Start.
- *
- * The Start is a real on-screen gesture, so `useAudioCues.prime()` (called in
- * Run.tsx's handleStart) unlocks speech on iOS — a countdown auto-fired from
- * an effect would be silent. "Customize" swaps to the full modal for the rare
- * case that needs it. See scratchpad spec `spec-run-fast-launch.md` §4.
+ * `metadata.actualTemplateId !== null`), the waiting phase shows THIS inside
+ * RunLaunchShell (live MapLibre backdrop outdoors, calm indoor cockpit on
+ * treadmill, location-off fallback when GPS is denied). The Start button is a
+ * real on-screen gesture so `useAudioCues.prime()` unlocks speech on iOS;
+ * "Customise" drops to the full RunSetupModal for the rare case that needs it.
  */
-import { ArrowLeft, HelpCircle, Play } from "lucide-react";
+import { Play } from "lucide-react";
 import RunTemplateIcon from "./RunTemplateIcon";
 import Button from "@/components/ui/Button";
-import IconButton from "@/components/ui/IconButton";
 import ShoeSelector from "./ShoeSelector";
 import { paceMinSec } from "@/lib/runLabels";
 import { formatDuration } from "@/utils/formatters";
@@ -35,6 +31,7 @@ import {
   paceUnitLabel,
 } from "@/lib/distanceUnits";
 import type { RunTemplate } from "@/lib/workoutTemplates";
+import type { GPSPoint } from "@/lib/gps";
 import type { RunConfig } from "./runConfigDefaults";
 import type { ProgramContextStrip } from "./RunSetupModal";
 
@@ -56,9 +53,16 @@ interface RunLaunchCardProps {
   onBack: () => void;
   onHelp?: () => void;
   purpose?: string | null;
-  /** The GPS signal, warmed while this screen is open, at the header's
-   *  end. */
+  /** The GPS signal, warmed while this screen is open, in the floating chrome. */
   gpsSignal?: ReactNode;
+  /** Controlled Outdoor / Treadmill toggle state (falls back to local state). */
+  place?: LaunchPlace;
+  onPlaceChange?: (place: LaunchPlace) => void;
+  /** Latest warm GPS fix used to centre the outdoor map before Start. */
+  warmPoint?: GPSPoint | null;
+  gpsPermission?: PermissionState | null;
+  /** Optional ghost polyline when following a route. */
+  targetRoute?: GPSPoint[] | null;
   /** A hot or extreme day (heatAdjustment.ts): the heat line, today's
    *  coolest hour still ahead, the offer to adjust this run for heat and
    *  any swap. Null on any other day. */
@@ -112,11 +116,20 @@ export default function RunLaunchCard({
   onHelp,
   purpose,
   gpsSignal,
+  place,
+  onPlaceChange,
+  warmPoint = null,
+  gpsPermission = null,
+  targetRoute = null,
   heat = null,
   paceRange = null,
   readiness = null,
 }: RunLaunchCardProps) {
   const unit = useDistanceUnit();
+  const [localPlace, setLocalPlace] = useState<LaunchPlace>("outdoor");
+  const effectivePlace = place ?? localPlace;
+  const handlePlaceChange = onPlaceChange ?? setLocalPlace;
+
   const name = runSessionName(workout, racePace, unit);
   const about = runSessionAbout(workout, { racePace });
 
@@ -160,30 +173,17 @@ export default function RunLaunchCard({
       : "Today · Run day";
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-background text-foreground px-4">
-      <header className="flex flex-wrap items-center gap-x-2 min-h-14 py-1.5 shrink-0">
-        <IconButton
-          aria-label="Back"
-          variant="ghost"
-          icon={<ArrowLeft className="size-5" />}
-          onClick={onBack}
-        />
-        {(gpsSignal || onHelp) && (
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-1 max-w-full">
-            {gpsSignal}
-            {onHelp && (
-              <IconButton
-                aria-label="How runs work"
-                variant="ghost"
-                icon={<HelpCircle className="size-5" />}
-                onClick={onHelp}
-              />
-            )}
-          </div>
-        )}
-      </header>
-
-      <div className="flex-1 flex flex-col gap-4 min-h-0 overflow-y-auto pt-2">
+    <RunLaunchShell
+      place={effectivePlace}
+      onPlaceChange={handlePlaceChange}
+      warmPoint={warmPoint}
+      gpsPermission={gpsPermission}
+      targetRoute={targetRoute}
+      gpsSignal={gpsSignal}
+      onBack={onBack}
+      onHelp={onHelp}
+    >
+      <div className="space-y-3">
         <div className="rounded-2xl border border-border/50 bg-card p-4 surface-flat dark:border-transparent">
           <div className="flex items-center gap-2">
             <RunTemplateIcon
@@ -234,10 +234,10 @@ export default function RunLaunchCard({
           </RunPurpose>
         </div>
 
-        {/* A hot or extreme day: the heat line, the offer to adjust this
-            run for heat (and to clear it), and a swap, which starts at
-            once. The plan keeps the session either way. */}
-        {heat && (
+        {/* A hot or extreme day outdoors: the heat line, the offer to adjust this
+            run for heat (and to clear it), and a swap, which starts at once.
+            The plan keeps the session either way. */}
+        {heat && effectivePlace === "outdoor" && (
           <HeatPanel
             level={heat.level}
             line={heat.line}
@@ -251,7 +251,7 @@ export default function RunLaunchCard({
           <div
             role="note"
             aria-label="Readiness"
-            className="rounded-2xl border border-border/50 bg-card px-4 py-3.5 space-y-2 surface-flat dark:border-transparent"
+            className="rounded-2xl border border-border/50 bg-card p-4 space-y-2 surface-flat dark:border-transparent"
           >
             <div className="space-y-1">
               <p className="text-sm font-semibold text-foreground">
@@ -273,24 +273,26 @@ export default function RunLaunchCard({
           onSelect={onSelectShoe}
           activityType={workout.type}
         />
-      </div>
 
-      <div className="safe-area-pb pb-5 pt-3 space-y-2 shrink-0">
-        <Button
-          variant="sport"
-          size="lg"
-          fullWidth
-          leftIcon={<Play className="size-5" fill="currentColor" />}
-          onClick={onStart}
-          className="text-lg"
-          data-guide-anchor="first-run"
-        >
-          Start {name}
-        </Button>
-        <Button variant="ghost" fullWidth onClick={onCustomize}>
-          Customise
-        </Button>
+        <div className="space-y-2 pt-1">
+          <Button
+            variant="sport"
+            size="lg"
+            fullWidth
+            leftIcon={<Play className="size-5" fill="currentColor" />}
+            onClick={onStart}
+            className="text-lg"
+            data-guide-anchor="first-run"
+          >
+            {effectivePlace === "treadmill"
+              ? `Start ${name} on treadmill`
+              : `Start ${name}`}
+          </Button>
+          <Button variant="ghost" fullWidth onClick={onCustomize}>
+            Customise
+          </Button>
+        </div>
       </div>
-    </div>
+    </RunLaunchShell>
   );
 }
