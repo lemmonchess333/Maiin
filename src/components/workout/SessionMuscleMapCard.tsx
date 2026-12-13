@@ -109,13 +109,7 @@ function DualSilhouette({
         {glowPolys.length > 0 && (
           <>
             <defs>
-              <filter
-                id={glowId}
-                x="-25%"
-                y="-25%"
-                width="150%"
-                height="150%"
-              >
+              <filter id={glowId} x="-25%" y="-25%" width="150%" height="150%">
                 <feGaussianBlur stdDeviation="3.2" />
               </filter>
             </defs>
@@ -302,11 +296,11 @@ export default function SessionMuscleMapCard({
       >
         {selectedSummary ? (
           <>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[min(100%,10rem)] flex-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
                   aria-hidden="true"
-                  className="size-2 shrink-0 rounded-full bg-lifting"
+                  className="size-[8px] shrink-0 rounded-full bg-lifting"
                 />
                 <span className="text-xs font-bold text-foreground">
                   {selectedSummary.group}
@@ -348,7 +342,7 @@ export default function SessionMuscleMapCard({
           </div>
         ) : (
           <>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[min(100%,10rem)] flex-1">
               <p className="text-xs font-bold text-foreground">
                 {lead.group} led · {model.groups.length}{" "}
                 {model.groups.length === 1 ? "group" : "groups"}
@@ -364,15 +358,15 @@ export default function SessionMuscleMapCard({
               title="Set share intensity"
             >
               <span
-                className="size-2 rounded-full"
+                className="size-[8px] rounded-full"
                 style={{ backgroundColor: tiers.low }}
               />
               <span
-                className="size-2 rounded-full"
+                className="size-[8px] rounded-full"
                 style={{ backgroundColor: tiers.mid }}
               />
               <span
-                className="size-2 rounded-full"
+                className="size-[8px] rounded-full"
                 style={{ backgroundColor: tiers.high }}
               />
             </div>
@@ -394,11 +388,6 @@ export default function SessionMuscleMapCard({
                 type="button"
                 variant="ghost"
                 aria-pressed={active}
-                aria-label={
-                  chipFormat === "count"
-                    ? `${item.group}: ${item.sets} ${setWord}`
-                    : undefined
-                }
                 onClick={() => {
                   haptic("select");
                   onSelectGroup(active ? null : item.group);
@@ -420,16 +409,20 @@ export default function SessionMuscleMapCard({
                     active ? undefined : { backgroundColor: tiers[item.tier] }
                   }
                 />
-                <span>{item.group}</span>
+                <span>{item.group}</span>{" "}
                 <span
                   className={cn(
                     "font-mono tabular-nums",
                     active ? "text-white/85" : "text-muted-foreground"
                   )}
                 >
-                  {chipFormat === "count"
-                    ? item.sets
-                    : `${item.sets} ${setWord}`}
+                  {chipFormat === "count" ? (
+                    <>
+                      {item.sets} <span className="sr-only">{setWord}</span>
+                    </>
+                  ) : (
+                    `${item.sets} ${setWord}`
+                  )}
                 </span>
               </Button>
             </li>

@@ -238,9 +238,10 @@ describe("WorkoutDetail", () => {
   it("leads with the finish screen's three figures", async () => {
     seedFirestore({ "users/u1/workouts/w1": SAVED });
     renderAt("w1");
-    expect(await screen.findByText("minutes")).toBeTruthy();
+    const minutesUnit = await screen.findByText("minutes");
+    const figureStrip = minutesUnit.parentElement!.parentElement!;
     const figure = (unit: string) =>
-      screen.getByText(unit).previousElementSibling?.textContent;
+      within(figureStrip).getByText(unit).previousElementSibling?.textContent;
     expect(figure("minutes")).toBe("52");
     expect(figure("sets")).toBe("2");
     expect(figure("kg lifted")).toBe(

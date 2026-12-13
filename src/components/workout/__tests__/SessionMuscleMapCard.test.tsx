@@ -66,4 +66,21 @@ describe("SessionMuscleMapCard", () => {
     expect(chestBtn).toHaveAttribute("aria-pressed", "false");
     expect(readout).toHaveTextContent("Chest led · 2 groups");
   });
+
+  it("keeps count chips WCAG 2.5.3 compliant without an aria-label mismatch", () => {
+    render(
+      <SessionMuscleMapCard
+        model={MODEL}
+        selectedGroup={null}
+        onSelectGroup={vi.fn()}
+        chipFormat="count"
+      />
+    );
+
+    const chestBtn = screen.getByRole("button", { name: "Chest 2 sets" });
+    expect(chestBtn).not.toHaveAttribute("aria-label");
+    expect(
+      screen.getByRole("button", { name: "Triceps 1 set" })
+    ).not.toHaveAttribute("aria-label");
+  });
 });

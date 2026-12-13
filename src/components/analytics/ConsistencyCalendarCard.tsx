@@ -243,8 +243,8 @@ export default function ConsistencyCalendarCard({
                   "block whitespace-nowrap leading-none",
                   m.alignEnd && "text-right",
                   m.label.length > 3
-                    ? "@max-[2.4em]:invisible"
-                    : "@max-[2em]:invisible"
+                    ? "@max-[3em]:invisible"
+                    : "@max-[2.6em]:invisible"
                 )}
               >
                 {m.label}

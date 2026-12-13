@@ -778,12 +778,12 @@ export default function TrainingPlan() {
                               >
                                 {activity.kind === "run" ? (
                                   <Footprints
-                                    className="size-4"
+                                    className="size-[16px]"
                                     aria-hidden="true"
                                   />
                                 ) : (
                                   <Dumbbell
-                                    className="size-4"
+                                    className="size-[16px]"
                                     aria-hidden="true"
                                   />
                                 )}
@@ -808,7 +808,7 @@ export default function TrainingPlan() {
                               {activity.completed ? (
                                 <CheckCircle2
                                   className={cn(
-                                    "size-4 mt-1 shrink-0 text-muted-foreground",
+                                    "size-[16px] mt-1 shrink-0 text-muted-foreground",
                                     rowsHeld && "invisible"
                                   )}
                                   aria-label="Completed"
@@ -816,7 +816,7 @@ export default function TrainingPlan() {
                               ) : moveOffer ? null : (
                                 <ChevronRight
                                   className={cn(
-                                    "size-4 mt-1 shrink-0 text-muted-foreground",
+                                    "size-[16px] mt-1 shrink-0 text-muted-foreground",
                                     rowsHeld && "invisible"
                                   )}
                                   aria-hidden="true"
@@ -832,7 +832,7 @@ export default function TrainingPlan() {
                             .filter(Boolean)
                             .join(", ");
                           const rowSurface = cn(
-                            "flex min-h-[44px] flex-1 items-start gap-2 rounded-xl px-2.5 py-1.5",
+                            "flex min-h-[44px] flex-1 items-start gap-[8px] rounded-xl px-[10px] py-1.5",
                             !rowsHeld &&
                               (day.isToday
                                 ? "border border-border/60 bg-background/80"

@@ -485,8 +485,8 @@ describe("SessionCompleteScreen — what the session did (DS3)", () => {
     const heading = screen.getByRole("heading", { name: "Muscles worked" });
     const rows = within(heading.parentElement!).getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
-      "Chest3 sets",
-      "Triceps1 set",
+      "Chest 3 sets",
+      "Triceps 1 set",
     ]);
     /* Bench Press has a released drawing and is the first working lift:
        it is the first screen's object, so the muscles card draws the
