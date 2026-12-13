@@ -78,7 +78,7 @@ export default function RunRouteMapOverlays({
         <span aria-hidden="true" />
       )}
       {hasRight && (
-        <div className="pointer-events-auto ml-auto flex items-center gap-2">
+        <div className="pointer-events-auto ml-auto flex flex-wrap items-center justify-end gap-2">
           {showFlyover && (
             <Button
               variant="sport"

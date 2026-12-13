@@ -103,13 +103,21 @@ export default function LoadStepper({
           "@container relative flex min-w-0 flex-col items-center px-2 pb-2.5 pt-1.5",
       })}
     >
-      <div className="grid w-full min-h-8 grid-cols-[44px_minmax(0,1fr)_44px] items-center">
-        <span aria-hidden="true" />
-        <p className="text-center text-small font-semibold text-muted-foreground">
-          {caption}
-        </p>
-        <div className="-my-1.5 flex justify-end">{accessory}</div>
-      </div>
+      {accessory ? (
+        <div className="grid w-full min-h-8 grid-cols-[44px_minmax(0,1fr)_44px] @max-[10rem]:grid-cols-[minmax(0,1fr)_auto] items-center">
+          <span aria-hidden="true" className="@max-[10rem]:hidden" />
+          <p className="text-center @max-[10rem]:text-left text-small font-semibold text-muted-foreground">
+            {caption}
+          </p>
+          <div className="-my-1.5 flex justify-end">{accessory}</div>
+        </div>
+      ) : (
+        <div className="flex w-full min-h-8 items-center justify-center">
+          <p className="text-center text-small font-semibold text-muted-foreground">
+            {caption}
+          </p>
+        </div>
+      )}
       <input
         type="number"
         step="any"

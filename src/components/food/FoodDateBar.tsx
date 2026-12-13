@@ -62,7 +62,7 @@ function FoodDateBar({
        its 44px hit area would otherwise indent the row. In px, like the
        gutter it answers: a rem margin doubled at 2x text and put the
        chevron past the screen's edge. */
-    <div className="-ml-[12px] inline-flex items-center">
+    <div className="-ml-[12px] inline-flex max-w-full items-center">
       <IconButton
         variant="ghost"
         onClick={() => {
@@ -72,9 +72,9 @@ function FoodDateBar({
         disabled={!canGoBack}
         aria-label="Previous day"
         icon={<ChevronLeft className="size-5 text-muted-foreground" />}
-        className="rounded-full"
+        className="size-[44px] rounded-full"
       />
-      <div className="relative inline-flex items-center">
+      <div className="relative inline-flex min-w-0 items-center">
         <button
           type="button"
           onClick={() => {
@@ -86,7 +86,7 @@ function FoodDateBar({
           }}
           /* The name carries what the button shows, then what it does. */
           aria-label={`${isToday ? "Today, " : ""}${shortDate}. Select date`}
-          className="flex min-h-[44px] items-center rounded-lg px-0.5 active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="flex min-h-[44px] min-w-0 items-center rounded-lg px-0.5 active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {/* The row's own line of text: "Today" at the body size and bold,
               the date beside it and quieter. On another day the date is the
@@ -138,7 +138,7 @@ function FoodDateBar({
         disabled={!canGoForward}
         aria-label="Next day"
         icon={<ChevronRight className="size-5 text-muted-foreground" />}
-        className="rounded-full"
+        className="size-[44px] rounded-full"
       />
     </div>
   );
