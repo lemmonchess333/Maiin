@@ -1,19 +1,13 @@
 /**
- * RunTilePicker contract (run fast-launch arc). Pins the freeform one-tap
- * surface: the four direct-launch tiles (Easy/Tempo/Long/Free), a tile tap
- * emitting its activityType, and "More options" → the full modal.
- * See spec `spec-run-fast-launch.md` §10.
+ * RunTilePicker contract (map-backed launch cockpit). Pins the freeform
+ * launch surface: segmented selection of Easy/Tempo/Long/Free, Outdoor vs
+ * Treadmill toggle, primary coral Start CTA emitting the chosen type (+ place),
+ * repeatType pre-selection, "More options" → full modal, and hot-day HeatPanel.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import RunTilePicker from "../RunTilePicker";
 
-/* These components read the display unit, which resolves from the auth
-   profile — and `useAuth` throws outside an AuthProvider, which none of
-   these render inside. Mocking the one-export hook rather than `@/lib/auth`
-   keeps the blast radius at one symbol: a bare factory mock of `auth` would
-   leave its other exports undefined and fail at some unrelated call site.
-   Metric is the app default, so the existing assertions are unaffected. */
 vi.mock("@/hooks/useDistanceUnit", () => ({
   useDistanceUnit: () => "km" as const,
 }));
@@ -21,6 +15,11 @@ vi.mock("@/hooks/useDistanceUnit", () => ({
 vi.mock("../ShoeSelector", () => ({
   default: () => <div data-testid="shoe" />,
 }));
+
+vi.mock("../RunMapLazy", () => ({
+  default: () => <div data-testid="mock-run-map" />,
+}));
+
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 afterEach(() => cleanup());
@@ -47,17 +46,55 @@ function setup(
 }
 
 describe("RunTilePicker", () => {
-  it("renders the four direct-launch tiles", () => {
+  it("renders the four direct-launch types as radio options and a primary Start run button", () => {
     setup();
-    ["Easy run", "Tempo run", "Long run", "Free run"].forEach((name) =>
-      expect(screen.getByText(name)).toBeInTheDocument()
+    ["Easy", "Tempo", "Long", "Free"].forEach((label) =>
+      expect(screen.getByRole("radio", { name: label })).toBeInTheDocument()
     );
+    const startBtn = screen.getByRole("button", { name: "Start run" });
+    expect(startBtn).toBeInTheDocument();
+    expect(startBtn).toHaveAttribute("data-guide-anchor", "first-run");
+    expect(screen.getByTestId("mock-run-map")).toBeInTheDocument();
   });
 
-  it("tapping a tile calls onPickType with its activityType", () => {
+  it("selecting a run type and tapping Start run calls onPickType with that activityType", () => {
     const { onPickType } = setup();
-    fireEvent.click(screen.getByText("Tempo run"));
+    fireEvent.click(screen.getByRole("radio", { name: "Tempo" }));
+    expect(onPickType).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start run" }));
     expect(onPickType).toHaveBeenCalledWith("tempo");
+  });
+
+  it("pre-selects repeatType without auto-starting and shows a quiet habit caption", () => {
+    const { onPickType } = setup({ repeatType: "long" });
+    expect(screen.getByRole("radio", { name: "Long" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    expect(screen.getByText("Usually long run")).toBeInTheDocument();
+    expect(onPickType).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start run" }));
+    expect(onPickType).toHaveBeenCalledWith("long");
+  });
+
+  it("switches to Treadmill mode, hides the map, updates the CTA, and emits treadmill place", () => {
+    const { onPickType } = setup();
+    fireEvent.click(screen.getByRole("radio", { name: "Treadmill" }));
+    expect(screen.queryByTestId("mock-run-map")).toBeNull();
+    expect(screen.getByText("Indoor treadmill")).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Start on the treadmill" })
+    );
+    expect(onPickType).toHaveBeenCalledWith("easy", "treadmill");
+  });
+
+  it("uses DS SegmentedControl radio pills without bg-running washes", () => {
+    setup();
+    const tempo = screen.getByRole("radio", { name: "Tempo" });
+    expect(tempo.className).not.toContain("bg-running/");
   });
 
   it("More options calls onMoreOptions (→ full modal)", () => {
@@ -70,23 +107,6 @@ describe("RunTilePicker", () => {
     const { onBack } = setup();
     fireEvent.click(screen.getByRole("button", { name: /Back/i }));
     expect(onBack).toHaveBeenCalledTimes(1);
-  });
-
-  it("starts the tiles at the top, under the heading, not centred", () => {
-    setup();
-    const column = screen.getByText("Tempo run").closest("div.flex-col.gap-3");
-    expect(column).not.toBeNull();
-    expect(column).not.toHaveClass("justify-center");
-  });
-
-  it("draws tiles on the card surface with unboxed coral icons rather than pink washes", () => {
-    setup({ repeatType: "easy" });
-    const tile = screen.getByText("Tempo run").closest("button")!;
-    expect(tile).toHaveClass("bg-card", "surface-flat");
-    expect(tile.className).not.toContain("bg-running/");
-    const repeat = screen.getByText("Repeat easy run").closest("button")!;
-    expect(repeat).toHaveClass("bg-card", "surface-flat");
-    expect(repeat.className).not.toContain("bg-running/");
   });
 });
 
@@ -105,18 +125,21 @@ describe("RunTilePicker on a hot day (heatAdjustment.ts)", () => {
   const HOT_LINE =
     "By a common rule of thumb, this heat slows the same effort by 2–3%.";
 
-  it("says it is hot under the tiles, with MET Norway's credit, and offers nothing to adjust", () => {
+  it("says it is hot outdoors under the type picker, with MET Norway's credit, and hides heat on treadmill", () => {
     setup({ heat: { level: "hot", line: HOT_LINE } });
     const note = screen.getByRole("note", { name: "Hot day" });
     expect(note).toHaveTextContent(HOT_LINE);
     expect(note).toHaveTextContent("Weather data from MET Norway");
     // A free run has no planned targets to adjust and no session to swap.
     expect(note.querySelector("button")).toBeNull();
-    // Under the tiles, so the note arriving never moves them.
-    const tile = screen.getByText("Free run");
+    // Under the run-type selector, so the note arriving never moves it.
+    const picker = screen.getByRole("radiogroup", { name: "Run type" });
     expect(
-      tile.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING
+      picker.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Treadmill" }));
+    expect(screen.queryByRole("note", { name: "Hot day" })).toBeNull();
   });
 
   it("says nothing of heat on a mild day", () => {
