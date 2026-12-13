@@ -16,7 +16,7 @@
  * of such routes complete, so a new one cannot miss it.
  *
  * The iPhone Duo keeps its status bar in a column at the side, on its outer
- * display and on the inner one open on its side (DESIGN_GUIDE §14y), so the
+ * display and on the inner one open on its side (DESIGN_DECISIONS §14y), so the
  * same layers also pad by `--safe-left` and `--safe-right` (0 on every
  * portrait iPhone), as Layout's shell, the tab bar and the live run do.
  */

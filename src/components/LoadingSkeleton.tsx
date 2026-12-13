@@ -100,7 +100,7 @@ export function HomeSkeleton() {
         <Skeleton className="h-4 w-32" stagger={1} />
       </div>
       {/* In Home's two panes on the iPhone Duo's inner display open on its
-          side (DESIGN_GUIDE §14y), in this placeholder's own 24 px
+          side (DESIGN_DECISIONS §14y), in this placeholder's own 24 px
           rhythm, so the page arriving moves nothing across. One column on
           a phone, as before. */}
       <TwoPanes className="space-y-6">

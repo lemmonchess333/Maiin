@@ -41,7 +41,7 @@
  * Each screen is opened at 393px and at 320px (Display Zoom on an SE or
  * a mini), and on the iPhone Duo's two screens as touch screens, the
  * outer display (466 x 678) and the inner one open on its side (951 x
- * 669), where Home lays out in two panes (DESIGN_GUIDE §14y). Each is
+ * 669), where Home lays out in two panes (DESIGN_DECISIONS §14y). Each is
  * measured with the root font at 135% (the largest standard size) and
  * 200% (where the app's scaling stops), with layoutBreaks:
  * nothing may reach past the screen, and no text may be wider than its

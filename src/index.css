@@ -29,7 +29,7 @@
 /* Room for two panes side by side: the iPhone Duo's inner display open
    on its side (951 pt, less the status bar's side column, which the
    other side matches so the panes stay on the fold; docs/ios/iphone-duo.md,
-   DESIGN_GUIDE §14y). Its outer display
+   DESIGN_DECISIONS §14y). Its outer display
    (466), an app in half of Split View (about 475) and the inner display
    standing up (669) keep one column, as Apple's split arrangement stacks
    when taller than wide. Touch only, so a desktop window keeps the layout
@@ -639,7 +639,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   /* The sides: 0 on every portrait iPhone. The iPhone Duo keeps its
      status bar and Dynamic Island in a column on one side, on the outer
-     display and on the inner one open on its side (DESIGN_GUIDE §14y). */
+     display and on the inner one open on its side (DESIGN_DECISIONS §14y). */
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   /* Enough room below scroll content that the bottom tab bar never

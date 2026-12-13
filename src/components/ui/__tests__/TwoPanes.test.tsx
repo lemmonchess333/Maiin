@@ -1,5 +1,5 @@
 /**
- * The two panes the iPhone Duo's inner display gets (DESIGN_GUIDE §14y).
+ * The two panes the iPhone Duo's inner display gets (DESIGN_DECISIONS §14y).
  * What has to hold on a phone is that nothing changes: the wrapper and
  * its panes add only the page's own rhythm there, and every other class
  * waits for `split`. What has to hold through a fold is that both panes

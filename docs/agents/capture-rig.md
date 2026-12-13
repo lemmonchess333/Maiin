@@ -42,7 +42,7 @@ To verify a change rather than capture frames, use the verify skill
 itself, keeps it up between runs, and drives the features a change touches.
 Full suite locally: 64 passed in 6.8 minutes.
 
-**The iPhone Duo's sizes are touch screens.** Its wide layouts (DESIGN_GUIDE
+**The iPhone Duo's sizes are touch screens.** Its wide layouts (DESIGN_DECISIONS
 §14y) answer `(pointer: coarse)` only, so a capture at 951 × 669 in a plain
 desktop context still draws the phone layout. Size a page with `sizeTo`
 (`e2e/helpers/screenSize.ts`), which turns touch on for the page's own

@@ -1,5 +1,5 @@
 /**
- * The iPhone Duo (docs/ios/iphone-duo.md, DESIGN_GUIDE §14y): its outer
+ * The iPhone Duo (docs/ios/iphone-duo.md, DESIGN_DECISIONS §14y): its outer
  * display behaves like any iPhone, its inner display open on its side lays
  * Home out in two panes with the gap on the fold, and folding or unfolding
  * mid-workout or mid-run loses nothing.

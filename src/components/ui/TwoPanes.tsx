@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 /**
  * Two panes side by side where the screen has room for two (`split`: the
  * iPhone Duo's inner display open on its side), the gap on the fold, and
- * one column on every phone (DESIGN_GUIDE §14y).
+ * one column on every phone (DESIGN_DECISIONS §14y).
  *
  * - Both panes are always mounted, so a fold re-flows the same elements
  *   rather than mounting new ones: a half-typed figure or an open sheet
