@@ -24,6 +24,7 @@ import {
 } from "@/lib/goalWeightPlan";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { resolveTargetDrift, shouldShowTargetDrift } from "@/lib/targetDrift";
 import AccordionSection from "@/components/AccordionSection";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
@@ -364,17 +365,16 @@ export default function NutritionSection({
 
         {/* Target weight stepper: 0.5 kg or 1 lb per tap. */}
         <div className="flex items-center justify-between rounded-xl bg-muted/30 p-2">
-          <button
-            type="button"
+          <IconButton
+            variant="outline"
             aria-label="Lower goal weight"
+            icon={<Minus className="size-4" />}
             onClick={() => {
               haptic("light");
               adjustGoalWeight(-1);
             }}
-            className="size-11 rounded-lg bg-card border border-border/50 flex items-center justify-center text-foreground active:scale-95 transition-transform chip-edge dark:border-transparent"
-          >
-            <Minus className="size-4" />
-          </button>
+            className="rounded-lg bg-card border-border/50 chip-edge dark:border-transparent"
+          />
           <div className="text-center">
             <p className="text-2xl font-figure tabular-nums font-bold text-foreground">
               {weightUnit === "st"
@@ -385,17 +385,16 @@ export default function NutritionSection({
               {weightUnit === "st" ? "target" : `${rateUnit} target`}
             </p>
           </div>
-          <button
-            type="button"
+          <IconButton
+            variant="outline"
             aria-label="Raise goal weight"
+            icon={<Plus className="size-4" />}
             onClick={() => {
               haptic("light");
               adjustGoalWeight(1);
             }}
-            className="size-11 rounded-lg bg-card border border-border/50 flex items-center justify-center text-foreground active:scale-95 transition-transform chip-edge dark:border-transparent"
-          >
-            <Plus className="size-4" />
-          </button>
+            className="rounded-lg bg-card border-border/50 chip-edge dark:border-transparent"
+          />
         </div>
 
         {/* Weekly pace — only meaningful when not maintaining */}

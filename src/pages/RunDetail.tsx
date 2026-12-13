@@ -12,6 +12,7 @@ import { goBackOr } from "@/lib/backNavigation";
 import { haptic } from "@/lib/haptic";
 import { lazyRetry } from "@/lib/lazyRetry";
 import {
+  ArrowLeft,
   Info,
   AlertTriangle,
   Navigation,
@@ -527,32 +528,16 @@ function RunDetailContent() {
             }
           />
           {/* Back button over map */}
-          <button
-            type="button"
+          <IconButton
+            variant="ghost"
             onClick={() => {
               haptic("light");
               goBackOr(navigate, historyReturnTo ?? "/history");
             }}
             aria-label="Back"
-            className="absolute top-4 left-4 size-11 rounded-full flex items-center justify-center backdrop-blur-md z-10 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-            style={{
-              background: "rgba(0,0,0,0.45)",
-              border: "1px solid rgba(255,255,255,0.15)",
-            }}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="white"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 12H5M12 5l-7 7 7 7" />
-            </svg>
-          </button>
+            icon={<ArrowLeft className="size-[18px]" strokeWidth={2.5} />}
+            className="absolute top-4 left-4 rounded-full bg-black/45 border border-white/15 text-white hover:bg-black/60 backdrop-blur-md z-10 focus-visible:ring-white focus-visible:ring-offset-black transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
+          />
           <RunRouteMapOverlays
             selectedSplit={splitHighlight ? selectedSplit : null}
             lapUnit={lapUnit}
@@ -565,51 +550,35 @@ function RunDetailContent() {
               setFlyoverOpen(true);
             }}
             extraRightActions={
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
                   haptic("light");
                   setSelectedSplitKm(null);
                   startReplay();
                 }}
                 disabled={replaying}
-                className="inline-flex items-center px-3 min-h-[44px] rounded-lg text-xs font-medium backdrop-blur-md disabled:opacity-50 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-                style={{
-                  background: "rgba(0,0,0,0.55)",
-                  color: "white",
-                  border: "1px solid rgba(255,255,255,0.15)",
-                }}
+                className="min-h-[44px] rounded-lg bg-black/55 border border-white/15 text-white font-medium hover:bg-black/70 backdrop-blur-md focus-visible:ring-white focus-visible:ring-offset-black transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
               >
                 {replaying ? "▶ Replaying…" : "▶ Replay"}
-              </button>
+              </Button>
             }
           />
         </div>
       ) : (
         /* No map — show back button inline */
         <div className="flex items-center gap-3 pt-2 pb-2">
-          <button
-            type="button"
+          <IconButton
+            variant="secondary"
             onClick={() => {
               haptic("light");
               goBackOr(navigate, historyReturnTo ?? "/history");
             }}
             aria-label="Back"
-            className="size-11 rounded-full flex items-center justify-center bg-muted"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 12H5M12 5l-7 7 7 7" />
-            </svg>
-          </button>
+            icon={<ArrowLeft className="size-[18px]" strokeWidth={2.5} />}
+            className="rounded-full"
+          />
         </div>
       )}
 
