@@ -1054,7 +1054,7 @@ describe("DayPeekCard — lift row tap-through", () => {
       savedWorkout("w-2", "Arms — Pump"),
     ]);
 
-    expect(screen.getByText("Push")).toBeInTheDocument();
+    expect(screen.getByText("Push A")).toBeInTheDocument();
     expect(screen.getByText("Arms")).toBeInTheDocument();
     expect(screen.queryByText(/2 sessions/i)).not.toBeInTheDocument();
 

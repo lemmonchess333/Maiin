@@ -440,6 +440,15 @@ export default function SessionHero({
                 )}{" "}
                 <p className="mt-1.5 text-base font-medium text-muted-foreground">
                   {noun} this week
+                  {week.counted && week.extra && week.extra > 0 ? (
+                    <>
+                      {" · "}
+                      <span className="font-mono tabular-nums">
+                        +{week.extra}
+                      </span>{" "}
+                      extra
+                    </>
+                  ) : null}
                 </p>
               </div>
               {week.next && (

@@ -1,6 +1,6 @@
 import { Suspense, useMemo, useState } from "react";
 import type { CalorieRingMode } from "./CalorieRing";
-import { overshootFill, ringFill } from "@/lib/calorieRingFill";
+import { ringFill } from "@/lib/calorieRingFill";
 import { useCalorieRingMode } from "@/hooks/useCalorieRingMode";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { CalendarDays, Check, ChevronDown, Lock } from "lucide-react";
@@ -98,16 +98,11 @@ interface MacroRowProps {
 }
 
 function MacroRow({ label, consumed, target, color, mode }: MacroRowProps) {
-  /* Lockstep with the macro that opened this sheet: the bar and its
-     percentage follow the switch, as the macro's own bar and the calorie
-     wheel do (`ringFill` has the rule, and what happened when two of
-     them disagreed): what is left in left mode, what is logged in logged
-     mode. */
+  /* Lockstep with the macro that opened this sheet: the bar fills with what
+     is logged in both views (`ringFill`), while the headline follows the
+     left/logged switch. */
   const pct = Math.round(ringFill(consumed, target, mode) * 100);
   const remaining = Math.max(0, Math.round(target - consumed));
-  /* The headline follows the switch too, as the macro's figure does
-     (Food10 (1)). In left mode the line under the bar carries the grams
-     logged, and the bar's percentage sits beside them. */
   const over = consumed > target && target > 0;
   const leftMode = mode === "left";
   return (
@@ -135,14 +130,12 @@ function MacroRow({ label, consumed, target, color, mode }: MacroRowProps) {
       </div>
       <p className="text-caption text-muted-foreground font-mono tabular-nums">
         {leftMode
-          ? `${formatMacro(consumed)}g logged`
-          : remaining > 0
-            ? `${formatMacro(remaining)}g left`
-            : `${formatMacro(consumed - target)}g over`}
-        {/* The bar's share says which share it is: printed bare beside
-            the grams logged, a full day read "140g logged · 0%". */}
-        {" · "}
-        {pct}% {leftMode ? "left" : "logged"}
+          ? `${formatMacro(consumed)}g logged · ${pct}% of target`
+          : `${
+              remaining > 0
+                ? `${formatMacro(remaining)}g left`
+                : `${formatMacro(consumed - target)}g over`
+            } · ${pct}% logged`}
       </p>
     </div>
   );
@@ -257,14 +250,11 @@ export default function HeroDrillDownSheet({
   const { accent: macroAccent } = useMacroPalette();
   const target = dailyTargets.finalTarget;
   const remaining = target - dailyTotals.calories;
-  /* The calorie bar is drawn as the wheel is (`ringFill`): what is left
-     in left mode, what is logged in logged mode. Past the target the
-     left view's first lap is empty, so the bar shows what is over, in
-     the wheel's deeper second-lap orange. The percentage is the bar's. */
-  const calorieBarPct =
-    mode === "left" && remaining < 0
-      ? Math.round(overshootFill(dailyTotals.calories, target) * 100)
-      : Math.round(ringFill(dailyTotals.calories, target, mode) * 100);
+  /* The calorie bar fills with what is logged in both views (`ringFill`),
+     holding at 100% in the deeper overshoot orange once past target. */
+  const calorieBarPct = Math.round(
+    ringFill(dailyTotals.calories, target, mode) * 100
+  );
   const showBurnBreakdown = dailyTargets.actualBurn > 0;
   const weeklyBank = weekDays
     ? computeWeeklyCalorieBank(weekDays, incompleteDates)

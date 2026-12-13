@@ -377,14 +377,14 @@ describe("MacroColumn — the bar fades only when it is empty", () => {
     return bar!;
   }
 
-  it("LEFT mode with nothing logged is a full bar at full strength", () => {
+  it("LEFT mode with nothing logged fades the empty track", () => {
     const bar = renderAt("left", 0);
     expect(
       screen.getByRole("button", {
         name: "150g left Protein. 0g logged of 150g. Show protein logged",
       })
     ).toBeInTheDocument();
-    expect(bar.style.opacity).toBe("1");
+    expect(bar.style.opacity).toBe("0.4");
   });
 
   it("EATEN mode with nothing eaten fades the empty track", () => {
@@ -397,12 +397,12 @@ describe("MacroColumn — the bar fades only when it is empty", () => {
     expect(bar.style.opacity).toBe("0.4");
   });
 
-  it("LEFT mode with the target reached fades the emptied track", () => {
+  it("LEFT mode with the target reached draws the full bar at full strength", () => {
     const bar = renderAt("left", 150);
     expect(
       screen.getByRole("button", { name: /150g logged of 150g\./ })
     ).toBeInTheDocument();
-    expect(bar.style.opacity).toBe("0.4");
+    expect(bar.style.opacity).toBe("1");
   });
 
   it("LEFT mode past the target keeps the track at full strength under its second lap", () => {
@@ -460,12 +460,11 @@ describe("MacroColumn — the bar fades only when it is empty", () => {
 });
 
 /**
- * Which way the bar runs: with the left and logged switch, as the wheel's
- * arc does (`ringFill`; owner, 23 November 2026, reversing Food11 call 5).
- * Logged fills with what is logged; left starts full and empties. Past
- * the target the second lap shows what is over, in both.
+ * Which way the bar runs: fills 0 → 100% with what is logged in BOTH views
+ * (`ringFill`), matching the calorie wheel. Past the target the first lap
+ * stays full and the second lap shows what is over, in both views.
  */
-describe("MacroColumn — the bar follows the left and logged switch", () => {
+describe("MacroColumn — the bar fills with what is logged in both views", () => {
   function widths(mode: "left" | "eaten", consumed: number) {
     const { container } = render(
       <MacroColumn
@@ -492,22 +491,21 @@ describe("MacroColumn — the bar follows the left and logged switch", () => {
   }
 
   it.each([
-    // [logged, logged view, left view]
-    [0, "0%", "100%"],
-    [60, "40%", "60%"],
-    [150, "100%", "0%"],
-  ])("%i of 150g: logged %s, left %s", (consumed, logged, left) => {
-    expect(widths("eaten", consumed)).toEqual({ fill: logged, over: null });
-    expect(widths("left", consumed)).toEqual({ fill: left, over: null });
+    [0, "0%"],
+    [60, "40%"],
+    [150, "100%"],
+  ])("%i of 150g: %s in both views", (consumed, expected) => {
+    expect(widths("eaten", consumed)).toEqual({ fill: expected, over: null });
+    expect(widths("left", consumed)).toEqual({ fill: expected, over: null });
   });
 
-  it("past the target: logged full, left empty, and both carry what is over", () => {
+  it("past the target: full in both views with the excess on the second lap", () => {
     // 180 of 150g: 30g over, a fifth of the target.
     expect(widths("eaten", 180)).toEqual({ fill: "100%", over: "20%" });
-    expect(widths("left", 180)).toEqual({ fill: "0%", over: "20%" });
+    expect(widths("left", 180)).toEqual({ fill: "100%", over: "20%" });
   });
 
-  it("LEFT mode counts the figure down while the bar empties", () => {
+  it("LEFT mode counts the figure down while the bar fills", () => {
     render(
       <MacroColumn
         macroKey="protein"

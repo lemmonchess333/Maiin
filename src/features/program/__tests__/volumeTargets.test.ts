@@ -178,4 +178,24 @@ describe("weeklyVolumeTargets — the person's own week", () => {
       expect(mv, muscle).toBeLessThanOrEqual(low);
     }
   });
+
+  it("calibrates History targets against the active plan when it differs from profile defaults", () => {
+    const { state, profile } = firstPlan({
+      daysPerWeek: 2,
+      sessionMinutes: 30,
+      experience: "beginner",
+    });
+    // Suppose the profile's weeklyWorkoutsTarget still says 4 days / 60 min,
+    // while the person's active plan has 2 days / 30 min.
+    const staleProfile = {
+      ...profile,
+      weeklyWorkoutsTarget: 4,
+      liftTimeBudgetMinutes: 60,
+    } as unknown as UserProfile;
+    const targets = volumeTargetsFor(staleProfile, state);
+    const low = weeklyVolumeByJudgementMuscle(state.workouts).filter(
+      ({ muscle, sets }) => classifyVolume(sets, targets.get(muscle)!) === "low"
+    );
+    expect(low).toEqual([]);
+  });
 });
