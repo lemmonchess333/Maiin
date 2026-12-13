@@ -141,6 +141,10 @@ export const WORKOUT = {
    *  × 8", "Log warm-up 1 · 20 kg × 5"), then Next exercise and Finish
    *  workout; the unit tests reach it through `src/test/workoutScreen.ts`. */
   logSet: /^Log (set|warm-up)\b/,
+  /** Beside it for a few seconds after a set is logged, in the same bar
+   *  (`[data-workout-bar]`): a journey pressing the bar's one button
+   *  leaves it out. */
+  undoSet: "Undo last set",
   nextExercise: "Next exercise",
   finish: "Finish workout",
   /** The session's own Add exercise, and its picker's title

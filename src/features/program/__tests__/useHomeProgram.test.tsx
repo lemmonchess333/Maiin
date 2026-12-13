@@ -77,7 +77,11 @@ vi.mock("../HomeProgramController", () => {
     },
   };
 });
-import { useHomeProgram } from "../useHomeProgram";
+import {
+  HOME_MAINTENANCE_PATIENCE_MS,
+  useHomeProgram,
+} from "../useHomeProgram";
+import { restoreRealTimers } from "@/test/fakeTimers";
 
 function Harness() {
   const model = useHomeProgram();
@@ -261,6 +265,114 @@ describe("Home defers the programme controller", () => {
     await waitFor(() =>
       expect(screen.getByTestId("maintenance-failed")).toHaveTextContent("true")
     );
+  });
+
+  /* Offline at a rollover the engine never reads the server's copy, so
+     its upkeep never finishes: Home held a grey card where the session
+     goes for as long as there was no signal. */
+  it("draws the stored plan when the upkeep is still waiting after a while", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      h.readiness = "pending";
+      emit({ ...(h.state as ProgramState), liftWeekKey: "2020-01-06" });
+      render(<Harness />);
+      await waitFor(() => expect(h.controllerMounts).toBe(1));
+      expect(screen.getByTestId("maintenance-failed")).toHaveTextContent(
+        "false"
+      );
+      await act(async () => {
+        vi.advanceTimersByTime(HOME_MAINTENANCE_PATIENCE_MS - 100);
+      });
+      expect(screen.getByTestId("maintenance-failed")).toHaveTextContent(
+        "false"
+      );
+      await act(async () => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(screen.getByTestId("maintenance-failed")).toHaveTextContent(
+        "true"
+      );
+      expect(screen.getByText("Week 3")).toBeInTheDocument();
+
+      // The engine reads the server's copy: still the stored plan until
+      // the rolled week is written.
+      act(() =>
+        h.publish!({
+          loading: false,
+          readiness: "ready",
+          programState: h.state,
+          skipRunDay: h.skip,
+        })
+      );
+      await flushSnapshots();
+      expect(screen.getByTestId("maintenance-failed")).toHaveTextContent(
+        "true"
+      );
+      // The signal comes back and the week is written: no longer failed.
+      emit(h.state as ProgramState);
+      await waitFor(() =>
+        expect(screen.getByTestId("maintenance-failed")).toHaveTextContent(
+          "false"
+        )
+      );
+    } finally {
+      await restoreRealTimers();
+    }
+  });
+  /* The engine can read the server's copy and still fail to write the
+     rolled week (the verify rig runs no Functions): the wait is on the
+     upkeep, not the engine. */
+  it("draws the stored plan when a ready engine has not written the week", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      emit({ ...(h.state as ProgramState), liftWeekKey: "2020-01-06" });
+      render(<Harness />);
+      await waitFor(() => expect(h.controllerMounts).toBe(1));
+      expect(screen.getByTestId("maintenance-failed")).toHaveTextContent(
+        "false"
+      );
+      await act(async () => {
+        vi.advanceTimersByTime(HOME_MAINTENANCE_PATIENCE_MS + 100);
+      });
+      expect(screen.getByTestId("maintenance-failed")).toHaveTextContent(
+        "true"
+      );
+    } finally {
+      await restoreRealTimers();
+    }
+  });
+  it("draws the stored plan at once when the phone is offline", async () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      h.readiness = "pending";
+      emit({ ...(h.state as ProgramState), liftWeekKey: "2020-01-06" });
+      render(<Harness />);
+      await waitFor(() =>
+        expect(screen.getByTestId("maintenance-failed")).toHaveTextContent(
+          "true"
+        )
+      );
+      expect(screen.getByText("Week 3")).toBeInTheDocument();
+    } finally {
+      onLine.mockRestore();
+    }
+  });
+  it("stops loading when a missing programme can't be built offline", async () => {
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      h.readiness = "pending";
+      emit(null, true);
+      render(<Harness />);
+      await flushSnapshots();
+      setSnapshotMetadata("users/alice/programState/current", {
+        fromCache: false,
+      });
+      await waitFor(() =>
+        expect(screen.getByTestId("loading")).toHaveTextContent("false")
+      );
+    } finally {
+      onLine.mockRestore();
+    }
   });
 
   it("loads maintenance when a real stored week is stale", async () => {

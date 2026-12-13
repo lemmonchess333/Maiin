@@ -56,7 +56,10 @@ function makeMockCanvas(size = 512) {
 
 describe("medalTextures — procedural 3D medal artwork & engraving", () => {
   it("formats earned ISO timestamps in en-GB order and ignores invalid dates", () => {
-    expect(formatEarnedDate("2026-12-07T14:30:00.000Z")).toBe(
+    // The day the person earned it on their own clock: 14:30 UTC on 7
+    // December is already the 8th in Auckland, so the instant is built from
+    // a local time, not pinned in UTC (the nightly time-zone runs).
+    expect(formatEarnedDate(new Date(2026, 11, 7, 14, 30).toISOString())).toBe(
       "Earned 7 Dec 2026"
     );
     expect(formatEarnedDate(null)).toBeNull();
@@ -71,11 +74,7 @@ describe("medalTextures — procedural 3D medal artwork & engraving", () => {
       "Challenge",
     ]);
     expect(
-      wrapTextLines(
-        "Super Ultra Marathon Endurance Finisher Medal",
-        14,
-        2
-      )
+      wrapTextLines("Super Ultra Marathon Endurance Finisher Medal", 14, 2)
     ).toEqual(["Super Ultra", "Marathon…"]);
     expect(wrapTextLines("   ", 14, 2)).toEqual([]);
   });
@@ -161,16 +160,20 @@ describe("medalTextures — procedural 3D medal artwork & engraving", () => {
       height: 256,
       getContext: () => null,
     } as unknown as HTMLCanvasElement;
-    expect(() => drawMedalFrontCanvas(nullCanvas, {
-      shape: "hex",
-      tier: "bronze",
-      title: "Test",
-    })).not.toThrow();
-    expect(() => drawMedalBackCanvas(nullCanvas, {
-      shape: "round",
-      tier: "silver",
-      title: "Test",
-    })).not.toThrow();
+    expect(() =>
+      drawMedalFrontCanvas(nullCanvas, {
+        shape: "hex",
+        tier: "bronze",
+        title: "Test",
+      })
+    ).not.toThrow();
+    expect(() =>
+      drawMedalBackCanvas(nullCanvas, {
+        shape: "round",
+        tier: "silver",
+        title: "Test",
+      })
+    ).not.toThrow();
     expect(() => drawMedalRoughnessCanvas(nullCanvas, "round")).not.toThrow();
   });
 });

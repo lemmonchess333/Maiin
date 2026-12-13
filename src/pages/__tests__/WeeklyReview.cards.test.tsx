@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import {
+  act,
   render,
   screen,
   cleanup,
@@ -349,6 +350,15 @@ describe("WeeklyReview — the recap as cards", () => {
     expect(screen.getByText("lifts planned")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Looks good" })).toBeNull();
+  });
+
+  it("before any review, asks nothing of a week that has not gone by", async () => {
+    mockProfile = { weekSchedule: LIFT_WEEK } as Partial<UserProfile>;
+    mockReview = null;
+    renderRecap();
+    // Long enough for the check-in's read to answer, were it asked.
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(screen.queryByText(/How did this week’s plan feel\?/)).toBeNull();
   });
 
   it("before any review, a free plan's week ahead says it counts what is logged", () => {

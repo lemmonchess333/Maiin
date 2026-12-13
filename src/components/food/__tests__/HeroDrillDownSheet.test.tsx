@@ -289,12 +289,18 @@ describe("HeroDrillDownSheet — bars follow the switch, as the card does", () =
     expect(barWidths()).toEqual(["60%", "60%", "51%"]);
   });
 
-  it("prints the bar's share beside the grams logged in LEFT mode", () => {
+  it("prints the bar's share, named, beside the grams logged in LEFT mode", () => {
     renderAt("left");
     // The headline counts what is left; the line under the bar says what
     // is logged, and the percentage is the bar's.
-    expect(screen.getByText("56g logged · 60%")).toBeInTheDocument();
-    expect(screen.getByText("30g logged · 51%")).toBeInTheDocument();
+    expect(screen.getByText("56g logged · 60% left")).toBeInTheDocument();
+    expect(screen.getByText("30g logged · 51% left")).toBeInTheDocument();
+  });
+
+  it("names the bar's share in LOGGED mode too", () => {
+    renderAt("eaten");
+    expect(screen.getByText("84g left · 40% logged")).toBeInTheDocument();
+    expect(screen.getByText("31g left · 49% logged")).toBeInTheDocument();
   });
 
   /** A colour as the DOM gives an inline style back. */
@@ -646,7 +652,9 @@ describe("HeroDrillDownSheet — vitamins & electrolytes", () => {
     expect(screen.getByText("Vitamin D")).toBeInTheDocument();
     expect(screen.getByText("Caffeine")).toBeInTheDocument();
     expect(
-      screen.getByText(/Combines scanned nutrition labels with standard estimates/i)
+      screen.getByText(
+        /Combines scanned nutrition labels with standard estimates/i
+      )
     ).toBeInTheDocument();
   });
 

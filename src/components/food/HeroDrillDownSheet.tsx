@@ -139,8 +139,10 @@ function MacroRow({ label, consumed, target, color, mode }: MacroRowProps) {
           : remaining > 0
             ? `${formatMacro(remaining)}g left`
             : `${formatMacro(consumed - target)}g over`}
+        {/* The bar's share says which share it is: printed bare beside
+            the grams logged, a full day read "140g logged · 0%". */}
         {" · "}
-        {pct}%
+        {pct}% {leftMode ? "left" : "logged"}
       </p>
     </div>
   );

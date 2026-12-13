@@ -251,7 +251,15 @@ const RevealSeason = lazyRetry(
 );
 
 const STEP_IDS = ONBOARDING_STEP_IDS;
-const CHAPTERS = ["Your aim", "Your week", "Your setup", "About you", "Start"];
+/* The first chapter asks the sport, then the goal: "Your training" names
+   both, where "Your aim" stood over "How do you want to train?". */
+const CHAPTERS = [
+  "Your training",
+  "Your week",
+  "Your setup",
+  "About you",
+  "Start",
+];
 /* By stored step number. About you opens on the agreement to store health
    details (8, Priv1 call 1), then a lifter's limitations (4), then the
    numbers (5): every question about the person's body comes after it, so

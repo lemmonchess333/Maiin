@@ -201,6 +201,7 @@ import {
   sessionLeadArt,
 } from "@/lib/formArtCutouts";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useScreenOverApp } from "@/hooks/useScreenOverApp";
 import NewBestMoment, {
   type NewBest,
 } from "@/components/workout/NewBestMoment";
@@ -240,6 +241,9 @@ import { useWatchLiftCompanion } from "@/hooks/useWatchLiftCompanion";
 import { liftArtFor } from "@/lib/liveActivityArt";
 import RevealBoundary from "@/components/RevealBoundary";
 const NO_RELOAD = { reloadOnChunkError: false } as const;
+
+/** The one "Workout kept" toast, which opening a workout clears. */
+const WORKOUT_KEPT_TOAST = "workout-kept";
 // An exercise's menu (swap, skip, superset), loaded when it is first
 // opened: the workout screen's chunk has no room to spare.
 const ExerciseMenuSheet = lazyRetry(
@@ -1108,6 +1112,10 @@ export default function WorkoutSession({
   const onScreen = useRef(false);
   useEffect(() => {
     onScreen.current = true;
+    // Resume opens the workout again within the toast's few seconds, and
+    // the toast then sits over the Log button: the workout it spoke of is
+    // back on screen, so it has said what it had to.
+    toast.dismiss(WORKOUT_KEPT_TOAST);
     return () => {
       onScreen.current = false;
       // Development runs each cleanup once at mount and sets the effect up
@@ -1123,6 +1131,7 @@ export default function WorkoutSession({
         if (!sessionUid || auth.currentUser?.uid !== sessionUid) return;
         // A programme day's and a routine's alike: both are offered back.
         toast.message("Workout kept", {
+          id: WORKOUT_KEPT_TOAST,
           description: "Resume it from Home or Train.",
         });
       });
@@ -1143,6 +1152,10 @@ export default function WorkoutSession({
   } | null>(null);
   const restSequence = useRef(0);
   const reduceMotion = useReducedMotion();
+  /* The session's own screen, once drawn: the app under it is out of
+     reach (the tab bar, Train, the page's scroll) while it is up. */
+  const [screenEl, setScreenEl] = useState<HTMLDivElement | null>(null);
+  useScreenOverApp(screenEl);
   /* The 3-2-1 before the first set (owner, 5 December 2026), as a run
      starts with one: over the first exercise, a tick to feel each second
      and a knock at Go. Nothing waits on it: the clock is already running,
@@ -2847,7 +2860,10 @@ export default function WorkoutSession({
     : undefined;
 
   return (
-    <div className="fixed inset-0 z-50 bg-background flex flex-col pt-[var(--safe-top)] safe-area-pb">
+    <div
+      ref={setScreenEl}
+      className="fixed inset-0 z-50 bg-background flex flex-col pt-[var(--safe-top)] safe-area-pb"
+    >
       <div className="flex-1 min-h-0 flex flex-col max-w-lg mx-auto w-full">
         <GuideHint
           key={setHelpRequest}

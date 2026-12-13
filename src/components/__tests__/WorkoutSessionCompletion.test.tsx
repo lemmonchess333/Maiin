@@ -90,7 +90,12 @@ vi.mock("@/hooks/RemindersProvider", () => ({
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/toast", () => ({
-  toast: { error: h.error, success: h.success, message: h.message },
+  toast: {
+    error: h.error,
+    success: h.success,
+    message: h.message,
+    dismiss: vi.fn(),
+  },
 }));
 /* The sheet draws itself in its own suite; here, what it is handed. */
 const plateSheet = vi.hoisted(() => ({
@@ -359,7 +364,7 @@ describe("set completion through row controls", () => {
     openSession();
     logOutstandingSet(1);
     expect(doneChip("Set 2")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Undo last set" }));
+    fireEvent.click(screen.getByRole("button", { name: WORKOUT.undoSet }));
     expect(doneChip("Set 2")).toBeNull();
     expect(setField("Set 2", "reps")).toBeEnabled();
   });
@@ -507,7 +512,7 @@ it("a supported PR appears only on its row and Undo removes it", async () => {
   expect(h.message).not.toHaveBeenCalled();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   // Undo sits inline in the bottom bar for both normal and PR sets.
-  fireEvent.click(screen.getByRole("button", { name: "Undo last set" }));
+  fireEvent.click(screen.getByRole("button", { name: WORKOUT.undoSet }));
   expect(bestChips()).toHaveLength(0);
 });
 
@@ -706,7 +711,7 @@ describe("the new-best moment (non-blocking header pill)", () => {
     });
     liftFirstSet("62.5");
     expect(screen.getByTestId("new-best-moment")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Undo last set" }));
+    fireEvent.click(screen.getByRole("button", { name: WORKOUT.undoSet }));
     expect(spoken()).toBeNull();
     expect(outstandingChips()).toHaveLength(3);
     expect(bestChips()).toHaveLength(0);
@@ -2293,7 +2298,7 @@ it("Undo followed by finishing early saves only the final completed work", async
     ).toBeInTheDocument()
   );
   fireEvent.click(screen.getByRole("button", { name: "Edit workout" }));
-  fireEvent.click(screen.getByRole("button", { name: "Undo last set" }));
+  fireEvent.click(screen.getByRole("button", { name: WORKOUT.undoSet }));
   expect(complete).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Finish workout" }));
   fireEvent.click(screen.getByRole("button", { name: "Save workout" }));

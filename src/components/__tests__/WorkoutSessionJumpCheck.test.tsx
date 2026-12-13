@@ -48,7 +48,12 @@ vi.mock("@/hooks/RemindersProvider", () => ({
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/toast", () => ({
-  toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() },
+  toast: {
+    error: vi.fn(),
+    success: vi.fn(),
+    message: vi.fn(),
+    dismiss: vi.fn(),
+  },
 }));
 vi.mock("@/components/workout/PlateCalculatorSheet", () => ({
   default: () => null,

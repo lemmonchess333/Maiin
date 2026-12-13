@@ -735,11 +735,17 @@ function RunDetailContent() {
               value: paceMinSec(avgPace, unit),
               unit: paceUnitLabel(unit),
             },
-            {
-              label: "Elevation gain",
-              value: elevationLabel(run.elevationGain ?? 0, unit, false),
-              unit: elevationUnitLabel(unit),
-            },
+            // Climb is read from the trace: a treadmill or typed-in run
+            // has none to show, and "0 m" would say it was flat.
+            ...(hasGpsTrace
+              ? [
+                  {
+                    label: "Elevation gain",
+                    value: elevationLabel(run.elevationGain ?? 0, unit, false),
+                    unit: elevationUnitLabel(unit),
+                  },
+                ]
+              : []),
             {
               label: "Calories",
               value: formatCalories(run.calories ?? 0),
