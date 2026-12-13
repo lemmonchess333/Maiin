@@ -162,20 +162,20 @@ describe("arcEndPoint", () => {
     });
   });
 
-  describe("the left view: the arc is what is left", () => {
-    it("is all the way round, at twelve o'clock, with nothing logged", () => {
+  describe("the left view: the arc also grows clockwise with what is logged", () => {
+    it("is twelve o'clock with nothing logged", () => {
       expect(arcEndPoint(wheel, 0, 2200, "left")).toEqual(twelve);
     });
 
-    it("is nine o'clock with a quarter logged", () => {
-      expect(arcEndPoint(wheel, 550, 2200, "left")).toEqual(nine);
+    it("is three o'clock with a quarter logged", () => {
+      expect(arcEndPoint(wheel, 550, 2200, "left")).toEqual(three);
     });
 
-    it("is three o'clock with three quarters logged", () => {
-      expect(arcEndPoint(wheel, 1650, 2200, "left")).toEqual(three);
+    it("is nine o'clock with three quarters logged", () => {
+      expect(arcEndPoint(wheel, 1650, 2200, "left")).toEqual(nine);
     });
 
-    it("is at twelve, the empty arc's start, at the target and past it", () => {
+    it("is back at twelve at the target and past it", () => {
       for (const calories of [2200, 3000]) {
         expect(arcEndPoint(wheel, calories, 2200, "left")).toEqual(twelve);
       }

@@ -902,6 +902,9 @@ export default function LiftSessionView({
                                 exercise={ex}
                                 lastSets={lastSetsOf(ex)}
                                 thumbSize="sm"
+                                smallPlates={
+                                  programState.settings?.smallPlates === true
+                                }
                               />
                             </div>
                           </SortableExerciseRow>
@@ -995,6 +998,9 @@ export default function LiftSessionView({
                                   lastSets={lastSetsOf(ex)}
                                   showNotes
                                   showThumb={false}
+                                  smallPlates={
+                                    programState.settings?.smallPlates === true
+                                  }
                                 />
                               </button>
                               {!isViewingHistory && (
@@ -1140,10 +1146,11 @@ export default function LiftSessionView({
               {/* ── Completed Session Summary ── */}
               {status === "completed" && (
                 <div className="rounded-2xl border border-border bg-card p-4 space-y-2 surface-flat dark:border-transparent">
+                  {/* Said as a person would: it is done and kept. */}
                   <p className="text-sm text-muted-foreground">
                     {completedWorkoutId
-                      ? "Your recorded sets and actual totals are ready to view."
-                      : "This programme day is complete. Find your recorded session in History."}
+                      ? "Done. Your sets are saved."
+                      : "Done. Your session is in History."}
                   </p>
                   <Button
                     variant="secondary"

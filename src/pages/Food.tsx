@@ -306,6 +306,11 @@ export default function Food() {
   useEffect(() => {
     keepFoodDraft(uid, nlInput, selectedDate);
   }, [uid, nlInput, selectedDate]);
+  // The draft's revision now, for a save that finishes later.
+  const nlRevisionRef = useRef(nlInputRevision);
+  useEffect(() => {
+    nlRevisionRef.current = nlInputRevision;
+  }, [nlInputRevision]);
   const setNlInput = useCallback((text: string) => {
     setNlDraft((draft) => ({ text, revision: draft.revision + 1 }));
   }, []);
@@ -1356,6 +1361,14 @@ export default function Food() {
             ? { text: "", revision: draft.revision + 1 }
             : draft
         );
+        /* Done with the box, unless more was typed while this saved: left
+           focused and empty, it opened its Log again list over the row
+           just logged, under the toast that names it. */
+        if (nlRevisionRef.current === nlInputRevision) {
+          if (document.activeElement === inputRef.current)
+            inputRef.current?.blur();
+          setInputFocused(false);
+        }
         const inputSegmentCount = nlInput
           .split(/[,\n]+/)
           .map((s) => s.trim())

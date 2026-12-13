@@ -8,6 +8,11 @@ import {
   type SpeechRecognitionLike,
 } from "../useVoiceFoodInput";
 
+const platform = vi.hoisted(() => ({ native: false }));
+vi.mock("@/lib/platform", () => ({
+  isNativePlatform: () => platform.native,
+}));
+
 let latestInstance: MockRecognition | null = null;
 
 class MockRecognition implements SpeechRecognitionLike {
@@ -30,6 +35,7 @@ class MockRecognition implements SpeechRecognitionLike {
 
 beforeEach(() => {
   latestInstance = null;
+  platform.native = false;
 });
 
 afterEach(() => {
@@ -43,6 +49,15 @@ describe("useVoiceFoodInput helpers", () => {
     expect(isVoiceFoodInputSupported()).toBe(false);
     (window as unknown as Record<string, unknown>).webkitSpeechRecognition =
       MockRecognition;
+    expect(isVoiceFoodInputSupported()).toBe(true);
+  });
+
+  it("offers no mic in the phone app, whose keyboard dictates instead", () => {
+    (window as unknown as Record<string, unknown>).webkitSpeechRecognition =
+      MockRecognition;
+    platform.native = true;
+    expect(isVoiceFoodInputSupported()).toBe(false);
+    platform.native = false;
     expect(isVoiceFoodInputSupported()).toBe(true);
   });
 

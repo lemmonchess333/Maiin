@@ -2446,11 +2446,17 @@ export default function RunSummary() {
                   value: formatCalories(calories),
                   unit: CALORIE_UNIT,
                 },
-                {
-                  label: "Elevation gain",
-                  value: elevationLabel(elevationGain, unit, false),
-                  unit: elevationUnitLabel(unit),
-                },
+                // Climb is read from the trace: a treadmill or typed-in
+                // run has none to show, and "0 m" would say it was flat.
+                ...(state.points.length > 1
+                  ? [
+                      {
+                        label: "Elevation gain",
+                        value: elevationLabel(elevationGain, unit, false),
+                        unit: elevationUnitLabel(unit),
+                      },
+                    ]
+                  : []),
               ]}
             />
           </div>

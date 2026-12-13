@@ -46,13 +46,12 @@ function renderRing({
 }
 
 /**
- * Which way the arc runs: it follows the left and logged switch, as
- * MacroFactor's does (`ringFill`; owner, 23 November 2026, reversing
- * Food11 call 5). Logged fills with what is logged from the grey track;
- * left starts full and empties. Past the target the left view's first
- * lap is empty and the deeper second lap shows what is over, in both.
+ * Which way the arc runs: it fills 0 → 100% with what is logged in BOTH
+ * views (`ringFill`), while the centre figure and label follow the
+ * left/logged switch ("kcal left" by default). Past the target the first
+ * lap stays full and the deeper second lap shows what is over in both views.
  */
-describe("CalorieRing — the arc follows the left and logged switch", () => {
+describe("CalorieRing — the arc fills with what is logged in both views", () => {
   /** The share of the circle the orange arc covers, 0 to 1. */
   function arcShare(container: HTMLElement) {
     const arc = container.querySelector(
@@ -82,25 +81,24 @@ describe("CalorieRing — the arc follows the left and logged switch", () => {
   };
 
   it.each([
-    // [logged, logged view, left view]
-    [0, 0, 1],
-    [550, 0.25, 0.75],
-    [1790, 0.8136, 0.1864],
-    [2200, 1, 0],
-  ])("%i of 2,200: logged %f full, left %f full", (consumed, logged, left) => {
-    expect(drawn(consumed, "eaten").arc).toBeCloseTo(logged, 3);
-    expect(drawn(consumed, "left").arc).toBeCloseTo(left, 3);
+    [0, 0],
+    [550, 0.25],
+    [1790, 0.8136],
+    [2200, 1],
+  ])("%i of 2,200: %f full in both views", (consumed, expected) => {
+    expect(drawn(consumed, "eaten").arc).toBeCloseTo(expected, 3);
+    expect(drawn(consumed, "left").arc).toBeCloseTo(expected, 3);
     expect(drawn(consumed, "eaten").lap).toBe(0);
     expect(drawn(consumed, "left").lap).toBe(0);
   });
 
-  it("over the target: logged is a full first lap, left an empty one, and both show the excess", () => {
+  it("over the target: both views keep a full first lap and show the excess on the second lap", () => {
     // 2,750 of 2,200: 550 over, a quarter lap.
     expect(drawn(2750, "eaten")).toEqual({ arc: 1, lap: 0.25 });
-    expect(drawn(2750, "left")).toEqual({ arc: 0, lap: 0.25 });
+    expect(drawn(2750, "left")).toEqual({ arc: 1, lap: 0.25 });
   });
 
-  it("a tap moves the arc to the other view's fill", () => {
+  it("toggling mode switches the centre reading while keeping the arc fill steady", () => {
     const { container, rerender } = renderRing({
       consumed: 550,
       target: 2200,
@@ -118,32 +116,8 @@ describe("CalorieRing — the arc follows the left and logged switch", () => {
         drawIn={false}
       />
     );
-    return vi.waitFor(() => expect(arcShare(container)).toBeCloseTo(0.75, 3));
-  });
-
-  it("a tap is answered at once, whatever the page's own timing for a log", async () => {
-    // Home's wheel waits and grows slowly on a log; a tap does not wait.
-    const ring = (consumed: number, mode: CalorieRingMode) => (
-      <CalorieRing
-        consumed={consumed}
-        target={2200}
-        mode={mode}
-        onToggleMode={() => {}}
-        trajectoryLabel={null}
-        ringDurationMs={4000}
-        ringDelayMs={1000}
-        drawIn={false}
-      />
-    );
-    const { container, rerender } = render(ring(550, "eaten"));
-    rerender(ring(550, "left"));
-    await new Promise((r) => setTimeout(r, 700));
-    expect(arcShare(container)).toBeCloseTo(0.75, 2);
-
-    // A log on the same wheel is still waiting at the same moment.
-    rerender(ring(1100, "left"));
-    await new Promise((r) => setTimeout(r, 700));
-    expect(arcShare(container)).toBeCloseTo(0.75, 2);
+    expect(arcShare(container)).toBeCloseTo(0.25, 3);
+    expect(screen.getByText(/^kcal left of/)).toBeInTheDocument();
   });
 
   it("LEFT mode still counts the number down while the arc fills", () => {
@@ -265,9 +239,9 @@ describe("CalorieRing — the second lap's head stands clear of the first lap", 
     ).toBeNull();
   });
 
-  it("draws none in the left view, whose first lap is empty past the target", () => {
+  it("draws the sliver in the left view too, since the first lap stays full past the target", () => {
     const { container } = renderRing({ consumed: 2600, mode: "left" });
-    expect(gap(container)).toBeNull();
+    expect(gap(container)).not.toBeNull();
     expect(
       container.querySelector(`circle[stroke="${THEME.calorieRing.deep}"]`)
     ).not.toBeNull();

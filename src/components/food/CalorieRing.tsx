@@ -122,10 +122,8 @@ export default function CalorieRing({
     isLeftMode,
   });
 
-  /* The arc follows the left and logged switch, as MacroFactor's does
-     (`ringFill` has the reasons): in the logged view it grows as food is
-     logged, from the bare grey track; in the left view it is full with
-     nothing logged and empties as food is logged. */
+  /* The first lap always fills as food is logged (`ringFill`), in both
+     views, while the centre figure and label follow the left/logged switch. */
   const fillRatio = ringFill(consumed, target, mode);
   const strokeDashoffset = CIRCUMFERENCE * (1 - fillRatio);
 
@@ -247,7 +245,7 @@ export default function CalorieRing({
               travels with the head: the same transition. Only over a
               full first lap: on the left view's empty one there is
               nothing to keep the head apart from. */}
-          {isOver && !isLeftMode && (
+          {isOver && (
             <m.circle
               data-lap-gap=""
               cx={CENTER}

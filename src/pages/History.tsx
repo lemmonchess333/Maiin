@@ -993,9 +993,10 @@ export default function History() {
   // What Train's volume card judges each muscle against, so the two never
   // disagree: the band at the person's level, its floor lowered to what
   // their days and time fit.
+  const activePlan = trainingFuel.program;
   const muscleTargets = useMemo(
-    () => (profile ? volumeTargetsFor(profile) : undefined),
-    [profile]
+    () => (profile ? volumeTargetsFor(profile, activePlan) : undefined),
+    [profile, activePlan]
   );
   const liftingInsight = useMemo(
     () =>

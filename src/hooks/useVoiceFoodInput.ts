@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isNativePlatform } from "@/lib/platform";
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -46,7 +47,16 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+/**
+ * The meal mic is the web's speech recognition, offered only in a browser.
+ * In the iPhone app the web view may still expose the constructor, but it
+ * cannot listen: the app declares no microphone or speech-recognition use
+ * (Info.plist), so a tap ended in "Microphone access is blocked". The
+ * keyboard's own dictation key types into the same composer there, which
+ * is the native way to say a meal, so the app offers no second mic.
+ */
 export function isVoiceFoodInputSupported(): boolean {
+  if (isNativePlatform()) return false;
   return getSpeechRecognitionCtor() !== null;
 }
 
@@ -56,7 +66,7 @@ export function voiceErrorMessage(code: string): string | null {
       return null;
     case "not-allowed":
     case "service-not-allowed":
-      return "Microphone access is blocked. Allow it in browser settings to dictate meals.";
+      return "Microphone access is blocked. Allow it for this site in your browser’s settings to say a meal.";
     case "no-speech":
       return "Didn’t hear anything. Tap the mic and speak clearly.";
     case "audio-capture":

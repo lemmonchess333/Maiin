@@ -1085,6 +1085,10 @@ export default function Home() {
   // A race plan's week being built or a stored week rolling over / reconciling
   // is loading, not an error: holding the hero placeholder prevents an outdated
   // lift animation (e.g. yesterday's row) from flashing before today's lands.
+  // It is held only so long: upkeep that has not finished in a few seconds,
+  // or at all offline, reads as failed (`HOME_MAINTENANCE_PATIENCE_MS`), and
+  // the stored plan is drawn rather than a grey card for as long as there
+  // is no signal.
   const raceWeekBuilding = racePlanNeedsBuild && !programMaintenanceFailed;
   const maintenanceReconciling =
     Boolean(programNeedsMaintenance) && !programMaintenanceFailed;
@@ -1572,6 +1576,7 @@ export default function Home() {
                 <WeekSessions
                   done={weekSessionCount.done}
                   of={weekSessionCount.of}
+                  extra={weekSessionCount.extra}
                   next={nextSession}
                 />
               )}

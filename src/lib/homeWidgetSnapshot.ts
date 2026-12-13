@@ -82,7 +82,7 @@ export interface HomeWidgetInput {
   /** The week's seven days, as Home's strip draws them. */
   strip: readonly { key: string; sType: string; state: WeekDayState }[];
   /** The week's count (`weekSessions`). */
-  week: { done: number; of: number | null };
+  week: { done: number; of: number | null; extra?: number };
   /** The person has a training plan at all. */
   hasPlan: boolean;
   /** Free running: every day without a planned session offers a run. */
@@ -443,8 +443,9 @@ const PLANNED_SEGMENT: Record<string, WidgetSegment> = {
 /** The week's segments and its count, as Home's week card draws them. */
 export function widgetWeek(input: HomeWidgetInput): WidgetWeek | null {
   if (input.strip.length !== 7) return null;
-  const { done, of } = input.week;
+  const { done, of, extra = 0 } = input.week;
   const noun = (of ?? done) === 1 ? "session" : "sessions";
+  const extraSuffix = extra > 0 ? ` · +${extra} extra` : "";
   return {
     start: input.strip[0].key,
     segments: input.strip.map((day) =>
@@ -457,7 +458,7 @@ export function widgetWeek(input: HomeWidgetInput): WidgetWeek | null {
     // WeekSessions' words.
     summary:
       of !== null
-        ? `${done} of ${of} ${noun} this week`
+        ? `${done} of ${of} ${noun} this week${extraSuffix}`
         : `${done} ${noun} this week`,
   };
 }

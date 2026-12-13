@@ -13,35 +13,30 @@ export type CalorieRingMode = "left" | "eaten";
 
 /**
  * How full the calorie wheel's first lap, and the bars beside it, are
- * drawn: 0 to 1, in the view the person has chosen.
+ * drawn: 0 to 1 as food is logged, in both views.
  *
- * The drawing follows the left and logged switch, as MacroFactor's does
- * (owner, 23 November 2026, reversing Food11 call 5). In the logged view
- * it is what is logged: nothing logged is the bare grey track, and it
- * fills to the target. In the left view it is what is left: a full ring
- * with nothing logged, emptying as food is logged, and empty at the
- * target. A tap on the wheel then visibly changes it, where with one
- * drawing for both views only a number and a word changed.
+ * The wheel and macro bars always fill up as food is logged (nothing
+ * logged is the bare grey track; hitting the target is a full ring),
+ * while the centre figure and macro numbers follow the left/logged switch
+ * ("kcal left" by default, toggling to "kcal logged" on tap). That way a
+ * completed day reads as full instead of empty, and going slightly over
+ * target shows the deeper overshoot lap over a full ring rather than a
+ * small mark on an empty grey track.
  *
- * Past the target the first lap is full in the logged view and empty in
- * the left one; in both, what is over is the second lap
- * (`overshootFill`), which the wheel and the bars each draw in the deeper
- * shade. The week strip is not drawn from this: a past day only reads as
- * what was logged.
+ * Past the target the first lap stays full in both views, and what is
+ * over is the second lap (`overshootFill`), drawn over the first lap in
+ * the deeper shade. The week strip also reads as what was logged.
  *
  * It is one function because the wheel, the macros, the Details sheet and
- * the flight of a logged food have to agree. When one of them drew what
- * was left and another what was logged, the same protein was a 9% bar on
- * the page and an 89% bar in the sheet, one tap apart (Food10 call 1).
+ * the flight of a logged food have to agree.
  */
 export function ringFill(
   consumed: number,
   target: number,
-  mode: CalorieRingMode
+  _mode?: CalorieRingMode
 ): number {
   if (!(target > 0)) return 0;
-  const logged = consumed > 0 ? Math.min(consumed / target, 1) : 0;
-  return mode === "left" ? 1 - logged : logged;
+  return consumed > 0 ? Math.min(consumed / target, 1) : 0;
 }
 
 /**

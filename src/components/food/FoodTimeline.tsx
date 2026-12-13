@@ -25,10 +25,7 @@ import {
   formatMacro,
 } from "@/utils/formatNutrition";
 
-function formatSessionDistance(
-  distanceM: number,
-  unit: DistanceUnit
-): string {
+function formatSessionDistance(distanceM: number, unit: DistanceUnit): string {
   const km = distanceM / 1000;
   if (unit === "mi") return `${(km * 0.621371).toFixed(1)} mi`;
   return `${km.toFixed(1)} km`;
@@ -218,10 +215,7 @@ function TrainingSessionRow({
   }
 
   return (
-    <div
-      data-training-timeline-row={session.kind}
-      className="px-3.5 py-3"
-    >
+    <div data-training-timeline-row={session.kind} className="px-3.5 py-3">
       {content}
     </div>
   );
@@ -242,7 +236,10 @@ export default function FoodTimeline({
   // A serving step must copy/remove an equivalent recorded portion.
   // Include its contents in the stable key so adding/removing another
   // portion cannot make an open row switch to a different portion size.
-  // Each group tracks its latest log time for the timeline and caption.
+  // Each group keeps its first log time for the timeline and caption: a
+  // row of several is one meal with more servings, and its + adds one now.
+  // With the newest time, a second bowl of breakfast oats added at night
+  // read "Breakfast · 23:00" and jumped to the top of the day.
   const grouped = new Map<
     string,
     {
@@ -250,7 +247,7 @@ export default function FoodTimeline({
       foodName: string;
       slot: ReturnType<typeof mealSlotFor>;
       meals: Meal[];
-      latestMs: number;
+      firstMs: number;
       totalCal: number;
       totalPro: number;
       totalCarb: number;
@@ -265,7 +262,11 @@ export default function FoodTimeline({
     const existing = grouped.get(key);
     if (existing) {
       existing.meals.push(m);
-      existing.latestMs = Math.max(existing.latestMs, loggedMs);
+      if (
+        loggedMs > 0 &&
+        (existing.firstMs === 0 || loggedMs < existing.firstMs)
+      )
+        existing.firstMs = loggedMs;
       existing.totalCal += safeNum(m.totalCalories);
       existing.totalPro += safeNum(m.totalProtein);
       existing.totalCarb += safeNum(m.totalCarbs);
@@ -276,7 +277,7 @@ export default function FoodTimeline({
         foodName: m.foodName || "Meal",
         slot,
         meals: [m],
-        latestMs: loggedMs,
+        firstMs: loggedMs,
         totalCal: safeNum(m.totalCalories),
         totalPro: safeNum(m.totalProtein),
         totalCarb: safeNum(m.totalCarbs),
@@ -286,7 +287,7 @@ export default function FoodTimeline({
   }
   // Newest first; entries with no readable timestamp sink to the bottom.
   const entries = Array.from(grouped.values()).sort(
-    (a, b) => b.latestMs - a.latestMs
+    (a, b) => b.firstMs - a.firstMs
   );
   const nameCounts = new Map<string, number>();
   for (const group of entries) {
@@ -353,7 +354,7 @@ export default function FoodTimeline({
   const timelineNodes: TimelineNode[] = [
     ...entries.map((group) => ({
       kind: "meal" as const,
-      sortMs: group.latestMs,
+      sortMs: group.firstMs,
       group,
     })),
     ...sessions.map((session) => ({
@@ -486,11 +487,11 @@ export default function FoodTimeline({
                       </>
                     )}
                     {MEAL_LABELS[group.slot]}
-                    {group.latestMs > 0 && (
+                    {group.firstMs > 0 && (
                       <>
                         {" · "}
                         <span className="font-mono tabular-nums">
-                          {formatTimeOfDay(new Date(group.latestMs))}
+                          {formatTimeOfDay(new Date(group.firstMs))}
                         </span>
                       </>
                     )}
