@@ -14,6 +14,7 @@ const {
   foodModelUrl,
   foodGenerationConfig,
   foodResponseText,
+  sanitizeFoodAnalysisResponse,
 } = require("../lib/foodModel");
 
 const index = readFileSync(
@@ -93,5 +94,56 @@ describe("foodResponseText", () => {
     expect(
       foodResponseText({ candidates: [{ finishReason: "SAFETY" }] })
     ).toBeNull();
+  });
+});
+
+describe("sanitizeFoodAnalysisResponse", () => {
+  it("rejects non-objects, arrays, and payloads missing foodName or items", () => {
+    expect(sanitizeFoodAnalysisResponse(null)).toBeNull();
+    expect(sanitizeFoodAnalysisResponse([])).toBeNull();
+    expect(sanitizeFoodAnalysisResponse({ evil: "essay" })).toBeNull();
+    expect(sanitizeFoodAnalysisResponse({ foodName: "Chicken" })).toBeNull();
+  });
+
+  it("strips extra injected fields, clamps numbers, and preserves contract fields", () => {
+    const clean = sanitizeFoodAnalysisResponse({
+      foodName: "  Chicken Bowl  ",
+      injectedScript: "<script>alert(1)</script>",
+      items: [
+        {
+          name: "Chicken",
+          portionSize: "200g",
+          calories: 330,
+          protein: 62,
+          carbs: -5,
+          fat: 7.25,
+          extra: "drop me",
+        },
+      ],
+      totalCalories: 330,
+      totalProtein: 62,
+      totalCarbs: 0,
+      totalFat: 7.25,
+      confidence: "HIGH",
+    });
+    expect(clean).toEqual({
+      foodName: "Chicken Bowl",
+      items: [
+        {
+          name: "Chicken",
+          portionSize: "200g",
+          calories: 330,
+          protein: 62,
+          carbs: 0,
+          fat: 7.3,
+        },
+      ],
+      totalCalories: 330,
+      totalProtein: 62,
+      totalCarbs: 0,
+      totalFat: 7.3,
+      confidence: "high",
+    });
+    expect(clean).not.toHaveProperty("injectedScript");
   });
 });

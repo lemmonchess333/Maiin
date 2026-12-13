@@ -1,7 +1,9 @@
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
+import { haptic } from "@/lib/haptic";
 import { m } from "framer-motion";
 import { useStreaks } from "./useStreaks";
 import {
@@ -68,7 +70,7 @@ function ProgressBar({
         style={{ background: `${color}1f` }}
       >
         <div
-          className="h-full rounded-full transition-[width] duration-500"
+          className="h-full rounded-full motion-safe:transition-[width] motion-safe:duration-slow"
           style={{ width: `${Math.round(pct * 100)}%`, background: color }}
         />
       </div>
@@ -125,7 +127,7 @@ export function BadgeGrid() {
       {/* Next badge — surfaced so there's always a near goal to chase. */}
       {next && (
         <m.div
-          initial={{ opacity: 0, y: 8 }}
+          initial={reduce ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           className="relative flex items-center gap-4 p-4 rounded-2xl bg-card border border-border/50 overflow-hidden surface-flat dark:border-transparent"
         >
@@ -161,27 +163,29 @@ export function BadgeGrid() {
       )}
 
       {/* Streak summary. */}
-      <div className="grid grid-cols-3 gap-3 text-center">
-        <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
-          {/* Gold is for bests only (DS10 call 4): the longest streak is
-              the record, so it is gold, and the current one is the text
-              colour. */}
-          <p className="text-3xl font-extrabold font-figure tabular-nums text-foreground">
-            {currentStreak}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">Current streak</p>
-        </div>
-        <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
-          <p className="text-3xl font-extrabold font-figure tabular-nums text-achievement-strong">
-            {Number.isFinite(longestStreak) ? longestStreak : 0}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">Longest streak</p>
-        </div>
-        <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
-          <p className="text-3xl font-extrabold font-figure tabular-nums text-foreground">
-            {earnedBadges.length}
-          </p>
-          <p className="text-xs text-muted-foreground mt-1">Badges earned</p>
+      <div className="@container">
+        <div className="grid grid-cols-3 @max-[16rem]:grid-cols-1 gap-3 text-center">
+          <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
+            {/* Gold is for bests only (DS10 call 4): the longest streak is
+                the record, so it is gold, and the current one is the text
+                colour. */}
+            <p className="text-3xl font-extrabold font-figure tabular-nums text-foreground">
+              {currentStreak}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">Current streak</p>
+          </div>
+          <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
+            <p className="text-3xl font-extrabold font-figure tabular-nums text-achievement-strong">
+              {Number.isFinite(longestStreak) ? longestStreak : 0}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">Longest streak</p>
+          </div>
+          <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
+            <p className="text-3xl font-extrabold font-figure tabular-nums text-foreground">
+              {earnedBadges.length}
+            </p>
+            <p className="text-xs text-muted-foreground mt-1">Badges earned</p>
+          </div>
         </div>
       </div>
 
@@ -191,10 +195,10 @@ export function BadgeGrid() {
         if (badges.length === 0) return null;
 
         return (
-          <div key={cat} className="space-y-2">
+          <div key={cat} className="@container space-y-2">
             <SectionHeading>{CATEGORY_LABELS[cat]}</SectionHeading>
             <div
-              className="grid grid-cols-3 gap-2"
+              className="grid grid-cols-3 @max-[20rem]:grid-cols-2 gap-2"
               style={{ perspective: "800px" }}
             >
               {badges.map((badge, i) => {
@@ -271,11 +275,21 @@ export function BadgeGrid() {
                        by a step; the rest land with them. */
                     initial={reduce ? false : { opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: Math.min(i, 2) * 0.03 }}
+                    transition={
+                      reduce
+                        ? { duration: 0 }
+                        : {
+                            duration: DURATION_BASE,
+                            ease: EASE_OUT,
+                            delay: Math.min(i, 2) * 0.03,
+                          }
+                    }
                     whileHover={
-                      earned
-                        ? { rotateY: 6, rotateX: -4, scale: 1.04, y: -2 }
-                        : { scale: 1.02 }
+                      reduce
+                        ? undefined
+                        : earned
+                          ? { rotateY: 6, rotateX: -4, scale: 1.04, y: -2 }
+                          : { scale: 1.02 }
                     }
                     className={cn(
                       "relative rounded-xl bg-card border border-border/50 text-center flex flex-col surface-flat dark:border-transparent",
@@ -286,12 +300,13 @@ export function BadgeGrid() {
                     {earned ? (
                       <Button
                         variant="ghost"
-                        onClick={() =>
+                        onClick={() => {
+                          haptic("light");
                           setInspecting({
                             ...badge,
                             earnedAt: badge.earnedAt!,
-                          })
-                        }
+                          });
+                        }}
                         className="h-full w-full flex-col items-stretch justify-start rounded-xl p-3 text-center font-normal"
                       >
                         {cardBody}

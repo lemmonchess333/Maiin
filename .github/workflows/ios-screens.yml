@@ -1,0 +1,464 @@
+name: iOS screens
+
+# Screenshots of the real iPhone app: the Capacitor build, in WKWebView, on
+# Apple's iOS Simulator. Every other capture in this repo is Chromium or
+# WebKitGTK on Linux, and a bug that only showed in iOS WebKit (a hero
+# picture drawn 0 px wide) reached the owner's phone through them.
+#
+# The app is built as the compile check builds it (ios-native-compile.yml:
+# Xcode 27.1, Release, for the Simulator, unsigned), with the web bundle the
+# capture rig uses (emulator wiring, docs/agents/capture-rig.md), installed
+# on a 6.1-inch iPhone Simulator and driven by Maestro
+# (github.com/mobile-dev-inc/maestro, open source, flows in e2e/ios/).
+# The signed-in flow signs in to the capture rig's seeded account against
+# the Firebase emulators on this runner, which the Simulator reaches at
+# 127.0.0.1.
+#
+# The frames, a contact sheet, Maestro's logs and the app's log go to the
+# `ios-screens` branch (one commit, the latest run's, as app-screenshots.yml
+# keeps its branch), which an agent can `git fetch` where it cannot download
+# an artifact, and to the run's `ios-screens` artifact. The run's summary
+# shows the contact sheet.
+#
+# Run it from the Actions tab, or for a branch:
+#   gh api repos/lemmonchess333/Maiin/actions/workflows/ios-screens.yml/dispatches -f ref=<branch>
+#
+# Tropos decision (29 November 2026): dispatch only, not on pull requests.
+# A pull_request trigger on src/ would start a macOS job of 20 minutes or
+# more for every push to such a pull request, and auto-update-pr-branches
+# pushes main into every merge-intent pull request each time main moves (76
+# commits reached main between 28 Nov 00:00 and 29 Nov 16:30 UTC, with 30
+# pull requests open). macOS runners are free for this public repository,
+# but GitHub caps how many run at once, and ios-native-compile.yml and
+# deploy-ios.yml wait behind whatever holds them.
+#
+# Needs no secret and no Apple signing: the build is unsigned, its Firebase
+# plist is the compile check's placeholder, and every Firebase call goes to
+# the emulators. The job's own token pushes the ios-screens branch and is
+# kept off the disk until then.
+
+on:
+  workflow_dispatch:
+    inputs:
+      flows:
+        description: Which screens to take
+        type: choice
+        options:
+          - all
+          - signed-out
+          - signed-in
+        default: all
+
+concurrency:
+  group: ios-screens-${{ github.ref }}
+  cancel-in-progress: true
+
+# Write, for the ios-screens branch alone (the publish step).
+permissions:
+  contents: write
+
+jobs:
+  screens:
+    runs-on: xcode-27
+    # Runners vary: the native build took 7.5 minutes on one and 24.5 on
+    # another (29 Nov 2026), so a run that must build it on a slow one
+    # needs most of this. The build is cached, and a run that reuses it
+    # takes well under.
+    timeout-minutes: 75
+    env:
+      FLOWS: ${{ inputs.flows || 'all' }}
+      # A current 6.1-inch iPhone: the first of these the runtime has. The
+      # summary names the one used.
+      SIM_DEVICES: iPhone 17e,iPhone 16e,iPhone 16
+      # cli-2.10.0's maestro.zip, its digest from the release's
+      # checksums_sha256.txt.
+      MAESTRO_VERSION: 2.10.0
+      MAESTRO_SHA256: 29b675e10cc12080e445e9bfb2e2b4e4dfb9c0f2e30d5884120d258b5e1cd991
+      MAESTRO_CLI_NO_ANALYTICS: "true"
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: "true"
+      MAESTRO_DISABLE_UPDATE_CHECK: "true"
+      # The driver's first start on a cold Simulator is slow on a runner.
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: "180000"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Name the output folders
+        run: |
+          {
+            echo "OUT=$RUNNER_TEMP/ios-screens"
+            echo "APP=$RUNNER_TEMP/ios-app/App.app"
+          } >> "$GITHUB_ENV"
+
+      # As ios-native-compile.yml: Xcode 27.1, the one the release builds
+      # with, and its platforms when the image lacks them.
+      - name: Select Xcode 27.1
+        id: xcode
+        run: |
+          set -euo pipefail
+          XCODE=$(python3 scripts/verify_ios_xcode.py --want 27.1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          SDK=$(xcrun --sdk iphoneos --show-sdk-version)
+          python3 scripts/verify_ios_xcode.py --want 27.1 --sdk "$SDK"
+          for PLATFORM in iOS watchOS; do
+            if xcrun simctl list runtimes | grep -q "^$PLATFORM 27\.1"; then
+              echo "$PLATFORM 27.1 platform present"
+            else
+              echo "Downloading the $PLATFORM platform for $(basename "$XCODE")"
+              xcodebuild -downloadPlatform "$PLATFORM"
+            fi
+          done
+          echo "XCODE_NAME=$(basename "$XCODE") ($(xcodebuild -version | tr '\n' ' '))" >> "$GITHUB_ENV"
+          echo "build=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
+
+      # The native app, kept by everything a native build reads and nothing
+      # else (this run's web bundle is copied into it below), so a run whose
+      # change is in the web app alone skips the 8 to 18 minute build. Keyed
+      # before anything writes into ios/.
+      - name: Restore the native build
+        id: native
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ios-app
+          key: ios-screens-app-v2-${{ steps.xcode.outputs.build }}-${{ hashFiles('ios/**', 'package-lock.json', 'capacitor.config.ts', 'patches/**') }}
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # The phone on the newest iOS runtime the SDK covers that has it, made
+      # there when the image has none. It boots in the background while the
+      # app builds (about a minute, 29 Nov 2026), after the cache and npm
+      # have unpacked: a first boot's disk work beside the native build's
+      # unpacking stretched 10 seconds to 5 minutes (run 46296887311).
+      - name: Pick and boot the iPhone Simulator
+        run: |
+          set -euo pipefail
+          SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          PICKED=$(SDK="$SDK" python3 - <<'PY'
+          import json, os, re, subprocess, sys
+          def listed(kind, *only):
+              out = subprocess.check_output(["xcrun", "simctl", "list", kind, *only, "--json"])
+              return json.loads(out)[kind]
+          def version(identifier):
+              m = re.search(r"\.iOS-(\d+)-(\d+)", identifier)
+              return (int(m.group(1)), int(m.group(2))) if m else None
+          sdk = tuple(int(p) for p in os.environ["SDK"].split(".")[:2])
+          runtimes = sorted(
+              (r for r in listed("runtimes") if r.get("isAvailable", True) and version(r["identifier"])),
+              key=lambda r: version(r["identifier"]),
+          )
+          covered = [r for r in runtimes if version(r["identifier"]) <= sdk] or runtimes
+          if not covered:
+              sys.exit("::error::No iOS Simulator runtime on this runner")
+          wanted = [n.strip() for n in os.environ["SIM_DEVICES"].split(",") if n.strip()]
+          types = {t["name"]: t["identifier"] for t in listed("devicetypes")}
+          devices = listed("devices", "available")
+          def is_phone(name):
+              return name.startswith("iPhone") and not name.startswith("iPhone Duo")
+          def pick():
+              # Newest runtime first. An image can carry a runtime made for
+              # one device (27.1 held only the iPhone Duo on 29 Nov 2026),
+              # where any other phone is refused as incompatible.
+              for runtime in reversed(covered):
+                  rname = runtime["name"]
+                  made = devices.get(runtime["identifier"], [])
+                  print(f"{rname} has {sorted(d['name'] for d in made)}", file=sys.stderr)
+                  for want in wanted:
+                      found = next((d for d in made if d["name"] == want), None)
+                      if found:
+                          return found["udid"], want, rname
+                      if want in types:
+                          made_now = subprocess.run(
+                              ["xcrun", "simctl", "create", want, types[want], runtime["identifier"]],
+                              capture_output=True, text=True,
+                          )
+                          if made_now.returncode == 0:
+                              return made_now.stdout.strip(), want, rname
+                          print(f"{want} on {rname}: {made_now.stderr.strip()}", file=sys.stderr)
+              for runtime in reversed(covered):
+                  phones = sorted((d for d in devices.get(runtime["identifier"], []) if is_phone(d["name"])), key=lambda d: d["name"])
+                  if phones:
+                      print(f"::warning::None of {wanted} could be had; using {phones[0]['name']}", file=sys.stderr)
+                      return phones[0]["udid"], phones[0]["name"], runtime["name"]
+              sys.exit("::error::No iPhone Simulator on this runner")
+          udid, name, rname = pick()
+          print(f"{udid}\t{name}\t{rname}")
+          PY
+          )
+          IFS=$'\t' read -r UDID NAME RUNTIME <<< "$PICKED"
+          {
+            echo "SIM_UDID=$UDID"
+            echo "SIM_NAME=$NAME"
+            echo "SIM_RUNTIME=$RUNTIME"
+          } >> "$GITHUB_ENV"
+          echo "$NAME on $RUNTIME: $UDID"
+          nohup xcrun simctl bootstatus "$UDID" -b > "$RUNNER_TEMP/boot.log" 2>&1 &
+
+      # The Firebase emulators and Maestro both run on the JVM; firebase-tools
+      # needs 21 or later.
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Maestro and firebase-tools
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-${MAESTRO_VERSION}/maestro.zip"
+          echo "${MAESTRO_SHA256}  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/maestro/bin/maestro" --version
+          npm install -g firebase-tools@15.34.0
+
+      # The capture rig's bundle (`npm run build:e2e`'s mode and env) with
+      # the iPhone app's base path, so the app on the Simulator is the one
+      # the rig's seeds and specs are written against. The policy and banner
+      # change is scripts/ios/emulator-web-bundle.ts's, which refuses any
+      # bundle but this e2e one.
+      - name: Build the web bundle against the emulators
+        env:
+          CAPACITOR_BUILD: "true"
+          VITE_USE_EMULATORS: "true"
+          VITE_FIREBASE_API_KEY: emulator-dummy-key
+          VITE_FIREBASE_AUTH_DOMAIN: demo-tropos.firebaseapp.com
+          VITE_FIREBASE_PROJECT_ID: demo-tropos
+          VITE_FIREBASE_STORAGE_BUCKET: demo-tropos.appspot.com
+          VITE_FIREBASE_MESSAGING_SENDER_ID: "000000000000"
+          VITE_FIREBASE_APP_ID: "1:000000000000:web:0000000000000000000000"
+        run: |
+          set -euo pipefail
+          npx vite build --mode=test
+          npx tsx scripts/ios/emulator-web-bundle.ts dist
+          npx cap sync ios
+
+      # The compile check's build and its placeholder Firebase plist: the
+      # native Firebase plugins need a plist to start, and nothing they send
+      # reaches a project.
+      - name: Build the app for the Simulator
+        if: steps.native.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          cat > ios/App/App/GoogleService-Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>API_KEY</key><string>compile-only</string>
+            <key>GCM_SENDER_ID</key><string>123456789</string>
+            <key>GOOGLE_APP_ID</key><string>1:123456789:ios:compileonly</string>
+            <key>PROJECT_ID</key><string>compile-only</string>
+            <key>BUNDLE_ID</key><string>com.tropos.app</string>
+          </dict></plist>
+          PLIST
+          plutil -lint ios/App/App/GoogleService-Info.plist
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/tropos-ios-build" \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          mkdir -p "$(dirname "$APP")"
+          cp -R "$RUNNER_TEMP/tropos-ios-build/Build/Products/Release-iphonesimulator/App.app" "$APP"
+          # The web bundle is this run's, copied in below: kept out of the
+          # cache, whose thousands of small files are most of its unpacking.
+          rm -rf "$APP/public"
+
+      - name: Keep the native build
+        if: steps.native.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/ios-app
+          key: ${{ steps.native.outputs.cache-primary-key }}
+
+      # This run's web bundle into the app, then two changes to this copy,
+      # neither of them to what ships: the compile check's Firebase-format
+      # IDs, so the native SDKs' checks at launch pass; and ATS's
+      # local-networking exception, since iOS 17 refuses plain HTTP to an IP
+      # address (Apple's NSAllowsLocalNetworking page), which is where the
+      # emulators are.
+      - name: Ready the app for the emulators
+        id: app
+        run: |
+          set -euo pipefail
+          rm -rf "$APP/public"
+          cp -R ios/App/App/public "$APP/public"
+          cp ios/App/App/capacitor.config.json ios/App/App/config.xml "$APP/"
+          test -f "$APP/public/TROPOS_E2E_BUILD_DO_NOT_DEPLOY"
+          PLIST="$APP/GoogleService-Info.plist"
+          plutil -replace GOOGLE_APP_ID -string "1:123456789012:ios:0123456789abcdef012345" "$PLIST"
+          plutil -replace GCM_SENDER_ID -string "123456789012" "$PLIST"
+          plutil -replace API_KEY -string "AIzaSyA00000000000000000000000000000000" "$PLIST"
+          plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$APP/Info.plist"
+
+      - name: Install the app on the booted Simulator
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          tail -n 3 "$RUNNER_TEMP/boot.log" || true
+          # en-GB, the owner's own, before the app first starts.
+          xcrun simctl spawn "$SIM_UDID" defaults write "Apple Global Domain" AppleLanguages -array en-GB
+          xcrun simctl spawn "$SIM_UDID" defaults write "Apple Global Domain" AppleLocale -string en_GB
+          # Reduce Motion, as the capture rig takes its frames with
+          # animations off: Home's endless water animation kept the
+          # Simulator, which draws without a GPU on a runner, too busy to
+          # answer Maestro for minutes at a time (run 46292763147).
+          xcrun simctl spawn "$SIM_UDID" defaults write com.apple.Accessibility ReduceMotionEnabled -bool true
+          xcrun simctl status_bar "$SIM_UDID" override --time "09:41" \
+            --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 \
+            --batteryState charged --batteryLevel 100
+          xcrun simctl install "$SIM_UDID" "$APP"
+          mkdir -p "$OUT/frames"
+
+      # The web view's console, sent by the emulator bundle's relay script.
+      - name: Start the console relay
+        run: |
+          nohup python3 scripts/ios/console_relay.py "$OUT/console.log" 9877 \
+            > "$RUNNER_TEMP/console-relay.log" 2>&1 &
+          # Python took more than a second to start on a slow runner.
+          for _ in $(seq 1 30); do
+            curl -fsS "http://127.0.0.1:9877/console?l=info&m=relay%20up" && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/console-relay.log"
+          exit 1
+
+      - name: Signed-out screens
+        id: signed-out
+        if: ${{ !cancelled() && steps.app.outcome == 'success' && env.FLOWS != 'signed-in' }}
+        timeout-minutes: 12
+        run: bash scripts/ios/maestro-flow.sh e2e/ios/signed-out.yaml
+
+      # The capture rig's seed chain, exactly (iosScreens.test.ts holds the
+      # two lists together), then the flow, inside one emulator session.
+      - name: Signed-in screens
+        id: signed-in
+        if: ${{ !cancelled() && steps.app.outcome == 'success' && env.FLOWS != 'signed-out' }}
+        timeout-minutes: 20
+        env:
+          E2E_AUTH_EMULATOR: "1"
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          GCLOUD_PROJECT: demo-tropos
+        run: |
+          firebase emulators:exec --only auth,firestore --project demo-tropos \
+            'npm run seed:e2e && npm run seed:rich && npm run seed:circles && npm run seed:experience && npm run seed:fellbehind && npm run seed:liftreturn && npm run seed:season && bash scripts/ios/maestro-flow.sh e2e/ios/signed-in.yaml'
+
+      # The app's native log (XCTest's own lines left out: they are most of
+      # it) and the Firestore emulator's; the console relay's errors.
+      - name: Keep the logs
+        if: ${{ always() && env.SIM_UDID != '' }}
+        run: |
+          mkdir -p "$OUT"
+          xcrun simctl spawn "$SIM_UDID" log show --last 30m --style compact \
+            --predicate 'process == "App" AND subsystem != "com.apple.dt.xctest"' \
+            2>&1 | tail -n 20000 > "$OUT/app.log" || true
+          grep -E "App Transport Security|NSURLErrorDomain|WebContent" "$OUT/app.log" | tail -n 40 || true
+          grep -E "\[(error|warn|uncaught|unhandled|csp)\]" "$OUT/console.log" | tail -n 60 || true
+          cp firestore-debug.log "$OUT/" 2>/dev/null || true
+          xcrun simctl shutdown "$SIM_UDID" || true
+
+      - name: Contact sheet
+        if: ${{ always() && env.SIM_UDID != '' }}
+        run: |
+          if [ -n "$(find "$OUT/frames" -name '*.png' 2>/dev/null)" ]; then
+            npx tsx scripts/ios/contact-sheet.ts "$OUT/frames" "$OUT/contact-sheet.png"
+          fi
+
+      # One commit holding this run's output alone, force-pushed, so the
+      # branch is always one fetch of the latest run.
+      - name: Publish to the ios-screens branch
+        id: publish
+        if: ${{ always() && env.SIM_UDID != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -d "$OUT" ] || { echo "nothing to publish"; exit 0; }
+          PUB="$RUNNER_TEMP/ios-screens-branch"
+          rm -rf "$PUB"
+          cp -R "$OUT" "$PUB"
+          # GitHub refuses a file over 100 MB; the Simulator's own log,
+          # which Maestro keeps, ran to 121 MB. Anything that size stays in
+          # the artifact.
+          find "$PUB" -type f -size +20M -print -delete
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          {
+            echo "# iOS screens"
+            echo
+            echo "Run $RUN_URL, of \`$GITHUB_REF_NAME\` at \`$GITHUB_SHA\`."
+            echo "$SIM_NAME, $SIM_RUNTIME, $XCODE_NAME; Release build against the Firebase emulators."
+            echo
+            echo "- \`frames/\`: the Simulator's screenshots, named by the flows in e2e/ios/"
+            echo "- \`contact-sheet.png\`: all of them on one page"
+            echo "- \`maestro/<flow>/\`: Maestro's logs, and its own screenshot of a step that failed"
+            echo "- \`console.log\`: the web view's console, uncaught errors and refused loads"
+            echo "- \`app.log\`, \`firestore-debug.log\`: the app's native log and the Firestore emulator's"
+          } > "$PUB/README.md"
+          cd "$PUB"
+          git init -q -b ios-screens
+          git config user.name "tropos-screenshot-bot"
+          git config user.email "bot@tropos.local"
+          git add -A
+          git commit -q -m "iOS screens: run $GITHUB_RUN_ID of $GITHUB_REF_NAME at ${GITHUB_SHA::8} [skip ci]"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ios-screens
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Summary
+        if: ${{ always() && env.SIM_UDID != '' }}
+        env:
+          PUBLISHED: ${{ steps.publish.outputs.sha }}
+          NATIVE: ${{ steps.native.outputs.cache-hit == 'true' && 'from the cache' || 'made in this run' }}
+          SIGNED_OUT: ${{ steps.signed-out.outcome }}
+          SIGNED_IN: ${{ steps.signed-in.outcome }}
+        run: |
+          {
+            echo "### iOS screens"
+            echo
+            echo "$SIM_NAME, $SIM_RUNTIME, $XCODE_NAME. Release build of \`${GITHUB_SHA::8}\` against the Firebase emulators; native build $NATIVE."
+            echo
+            echo "Signed out: ${SIGNED_OUT:-not run}. Signed in: ${SIGNED_IN:-not run}."
+            echo
+            if [ -n "$PUBLISHED" ]; then
+              echo "On the \`ios-screens\` branch at \`$PUBLISHED\` (\`git fetch origin ios-screens\`), and the \`ios-screens\` artifact."
+              echo
+              if [ -f "$OUT/contact-sheet.png" ]; then
+                echo "![Contact sheet](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$PUBLISHED/contact-sheet.png)"
+                echo
+              fi
+            fi
+            find "$OUT/frames" -name '*.png' 2>/dev/null | sort | while read -r f; do echo "- $(basename "$f")"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+          # A flow takes a screen inside a tab only when its way in is
+          # there, so a frame can be missing from a flow that passed.
+          MISSING=""
+          for FLOW in signed-out signed-in; do
+            OUTCOME=$([ "$FLOW" = signed-out ] && echo "$SIGNED_OUT" || echo "$SIGNED_IN")
+            [ -n "$OUTCOME" ] && [ "$OUTCOME" != skipped ] || continue
+            for NAME in $(sed -n 's/^ *- takeScreenshot: *//p' "e2e/ios/$FLOW.yaml"); do
+              [ -f "$OUT/frames/$NAME.png" ] || MISSING="$MISSING $NAME"
+            done
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::warning::Frames not taken:$MISSING"
+            echo "Not taken:$MISSING" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep the screens
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ios-screens
+          path: ${{ runner.temp }}/ios-screens/
+          retention-days: 14
+          if-no-files-found: ignore

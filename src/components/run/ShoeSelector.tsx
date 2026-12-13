@@ -1,9 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useShoes } from "@/hooks/useShoes";
 import { Check, ChevronDown, Footprints, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { storedKmLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useUidForStorageKey } from "@/lib/auth";
+import {
+  SHOE_ROLE_LABEL,
+  recommendedShoeForActivity,
+  useShoeRoles,
+} from "@/lib/shoeRotation";
+import type { ActivityType } from "@/types/run";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import Button from "@/components/ui/Button";
@@ -15,17 +22,42 @@ interface Props {
   /** "card" stands alone (RunTilePicker / RunLaunchCard); "row" sits flush
    *  inside a grouped card (RunSetupModal). */
   variant?: "card" | "row";
+  /** Optional run activity type for smart shoe-rotation auto-selection. */
+  activityType?: ActivityType | null;
 }
 
 export default function ShoeSelector({
   selectedShoeId,
   onSelect,
   variant = "card",
+  activityType = null,
 }: Props) {
   const unit = useDistanceUnit();
+  const storageUid = useUidForStorageKey();
   const { activeShoes, defaultShoe, loading } = useShoes();
+  const { roles } = useShoeRoles(storageUid);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+
+  const recommended = recommendedShoeForActivity(
+    activeShoes,
+    defaultShoe,
+    roles,
+    activityType
+  );
+
+  // Auto-apply a role-matched shoe once when the runner hasn't manually picked
+  // one yet and has tagged their rotation for this run type.
+  useEffect(() => {
+    if (
+      !loading &&
+      selectedShoeId === null &&
+      recommended?.matchedRole &&
+      recommended.shoeId
+    ) {
+      onSelect(recommended.shoeId);
+    }
+  }, [loading, selectedShoeId, recommended?.matchedRole, recommended?.shoeId, onSelect]);
 
   if (loading) return null;
 
@@ -64,12 +96,16 @@ export default function ShoeSelector({
     );
   }
 
-  const selected = selectedShoeId
-    ? (activeShoes.find((s) => s.id === selectedShoeId) ?? defaultShoe)
+  const fallbackShoe = recommended
+    ? (activeShoes.find((s) => s.id === recommended.shoeId) ?? defaultShoe)
     : defaultShoe;
+  const selected = selectedShoeId
+    ? (activeShoes.find((s) => s.id === selectedShoeId) ?? fallbackShoe)
+    : fallbackShoe;
   const selectedDistance = selected
     ? storedKmLabel(selected.totalKm, unit)
     : null;
+  const selectedRole = selected ? roles[selected.id] : undefined;
 
   return (
     <>
@@ -99,8 +135,15 @@ export default function ShoeSelector({
             className="size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-            {selected?.name ?? "Choose shoe"}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium text-foreground">
+              {selected?.name ?? "Choose shoe"}
+            </span>
+            {selectedRole && (
+              <span className="block truncate text-xs text-muted-foreground">
+                {SHOE_ROLE_LABEL[selectedRole]}
+              </span>
+            )}
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-2">
@@ -126,6 +169,7 @@ export default function ShoeSelector({
           <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/50 bg-card surface-flat dark:border-transparent">
             {activeShoes.map((shoe) => {
               const isSelected = shoe.id === selected?.id;
+              const role = roles[shoe.id];
               return (
                 <Button
                   key={shoe.id}
@@ -149,6 +193,7 @@ export default function ShoeSelector({
                       <span className="font-mono tabular-nums">
                         {storedKmLabel(shoe.totalKm, unit)}
                       </span>
+                      {role ? ` · ${SHOE_ROLE_LABEL[role]}` : ""}
                       {shoe.isDefault ? " · Default" : ""}
                     </span>
                   </span>

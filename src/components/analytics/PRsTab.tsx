@@ -2,9 +2,13 @@ import { useMemo, useState } from "react";
 import { formatLoad, liftUnitLabel } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import EmptyState from "@/components/ui/EmptyState";
+import { Skeleton } from "@/components/LoadingSkeleton";
 import { Link } from "react-router-dom";
-import { Trophy, ChevronRight, Search } from "lucide-react";
+import { Trophy, ChevronRight, Search, X } from "lucide-react";
+import { haptic } from "@/lib/haptic";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { findCatalogueExercise } from "@/lib/exercises";
@@ -126,6 +130,8 @@ interface PRsTabProps {
   recentLiftPRs: LiftPR[];
   hasAnyLifetimeWorkout: boolean;
   hasAnyLifetimeRun: boolean;
+  loading?: boolean;
+  sportMode?: "run" | "lift" | "both";
 }
 
 function LiftPRRow({ pr }: { pr: LiftPR }) {
@@ -163,7 +169,7 @@ function LiftPRRow({ pr }: { pr: LiftPR }) {
       </div>
       <div className="text-right flex-shrink-0 flex items-center gap-2">
         <div>
-          <p className="text-sm font-bold font-mono tabular-nums tracking-tight text-foreground">
+          <p className="text-sm font-bold font-mono tabular-nums text-foreground">
             {isBW && pr.weight === 0 ? (
               "BW"
             ) : isBW && pr.weight > 0 ? (
@@ -286,8 +292,20 @@ function LiftPRList({
               onChange={(e) => setQuery(e.target.value)}
               aria-label="Filter lifting bests"
               placeholder="Search exercises"
-              className="ds-input pl-9 text-sm"
+              className={cn("ds-input pl-9 text-sm", query && "pr-11")}
             />
+            {query && (
+              <IconButton
+                variant="ghost"
+                aria-label="Clear search"
+                icon={<X className="size-4" />}
+                onClick={() => {
+                  haptic("select");
+                  setQuery("");
+                }}
+                className="absolute right-0 top-1/2 -translate-y-1/2"
+              />
+            )}
           </div>
           {availableBuckets.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
@@ -297,15 +315,19 @@ function LiftPRList({
                   <Button
                     key={option}
                     type="button"
-                    size="sm"
+                    size="md"
                     variant="secondary"
                     aria-pressed={selected}
                     className={cn(
-                      "px-3 text-xs",
+                      "min-h-11 px-3 text-xs",
+                      !selected && SECONDARY_ON_CARD_EDGE,
                       selected &&
                         "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90 border-transparent"
                     )}
-                    onClick={() => setBucket(option)}
+                    onClick={() => {
+                      haptic("select");
+                      setBucket(option);
+                    }}
                   >
                     {option}
                   </Button>
@@ -327,7 +349,10 @@ function LiftPRList({
               type="button"
               variant="ghost"
               fullWidth
-              onClick={() => setExpanded(true)}
+              onClick={() => {
+                haptic("select");
+                setExpanded(true);
+              }}
               className="rounded-none border-t border-border/40 text-xs font-medium text-foreground"
             >
               Show all ({filtered.length})
@@ -340,7 +365,10 @@ function LiftPRList({
                 type="button"
                 variant="ghost"
                 fullWidth
-                onClick={() => setExpanded(false)}
+                onClick={() => {
+                  haptic("select");
+                  setExpanded(false);
+                }}
                 className="rounded-none border-t border-border/40 text-xs font-medium text-muted-foreground"
               >
                 Show fewer
@@ -348,8 +376,20 @@ function LiftPRList({
             )}
         </>
       ) : isFiltered ? (
-        <div className="px-4 py-6 text-center">
+        <div className="px-4 py-6 text-center space-y-2">
           <p className="text-xs text-muted-foreground">No matching exercises</p>
+          <Button
+            type="button"
+            variant="secondary"
+            className={SECONDARY_ON_CARD_EDGE}
+            onClick={() => {
+              haptic("select");
+              setQuery("");
+              setBucket("All");
+            }}
+          >
+            Clear filters
+          </Button>
         </div>
       ) : emptyText ? (
         <div className="px-4 py-6 text-center">
@@ -366,6 +406,8 @@ export default function PRsTab({
   recentLiftPRs,
   hasAnyLifetimeWorkout,
   hasAnyLifetimeRun,
+  loading = false,
+  sportMode = "both",
 }: PRsTabProps) {
   const hasNoPRs = !hasAnyLifetimeRun && !hasAnyLifetimeWorkout;
 
@@ -380,18 +422,61 @@ export default function PRsTab({
     liftPRKey
   );
 
+  if (hasNoPRs && loading) {
+    return (
+      <section
+        aria-label="Loading bests"
+        role="status"
+        className="space-y-4 mt-4"
+      >
+        {[0, 1].map((i) => (
+          <div
+            key={i}
+            className="rounded-2xl bg-card p-4 space-y-3 surface-flat"
+          >
+            <Skeleton className="h-4 w-32 rounded" />
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full rounded-xl" />
+              <Skeleton className="h-10 w-full rounded-xl" />
+            </div>
+          </div>
+        ))}
+      </section>
+    );
+  }
+
   if (hasNoPRs) {
+    const emptySub =
+      sportMode === "run"
+        ? "Finish your first run and every record you set lands here."
+        : sportMode === "lift"
+          ? "Finish your first workout and every record you set lands here."
+          : "Finish your first workout or run and every record you set lands here.";
+    const emptyAction =
+      sportMode === "run"
+        ? {
+            label: "Start a run",
+            href: "/program?tab=run",
+            variant: "neutral" as const,
+          }
+        : sportMode === "lift"
+          ? {
+              label: "Start a workout",
+              href: "/program?tab=lift",
+              variant: "neutral" as const,
+            }
+          : {
+              label: "Start a workout",
+              href: "/program",
+              variant: "neutral" as const,
+            };
     return (
       <section aria-label="Bests" className="mt-4">
         <EmptyState
           icon={Trophy}
           headline="Your bests appear here"
-          sub="Finish your first workout or run and every record you set lands here."
-          action={{
-            label: "Start a workout",
-            href: "/program",
-            variant: "neutral",
-          }}
+          sub={emptySub}
+          action={emptyAction}
         />
       </section>
     );

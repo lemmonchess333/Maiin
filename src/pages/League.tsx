@@ -4,6 +4,8 @@ import { ArrowDown, ArrowUp, ChevronLeft } from "lucide-react";
 import { useAuth, useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
+import { goBackOr } from "@/lib/backNavigation";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
@@ -132,7 +134,7 @@ export default function League() {
                 size={48}
                 className="shrink-0"
               />
-              <h2 className="min-w-0 flex-1 text-h3 font-bold leading-tight">
+              <h2 className="min-w-0 flex-1 text-h3 font-semibold leading-tight">
                 {locked ? "You’re in" : `${tierName(state.tier)} league`}
               </h2>
             </div>
@@ -183,9 +185,12 @@ export default function League() {
   return (
     <div className="space-y-4">
       <Button
-        onClick={() => navigate(-1)}
+        onClick={() => {
+          haptic("light");
+          goBackOr(navigate, "/social");
+        }}
         variant="ghost"
-        size="sm"
+        size="md"
         leftIcon={<ChevronLeft className="size-4" />}
         className="-ml-2 text-muted-foreground hover:text-foreground"
       >
@@ -342,26 +347,37 @@ function StandingRow({
       aria-current={self ? "true" : undefined}
       className={cn(
         "flex flex-wrap items-center gap-x-[10px] gap-y-1 rounded-xl p-3",
-        self
-          ? "border border-primary/25 bg-primary/10"
-          : "bg-card surface-flat"
+        self ? "border border-primary/25 bg-primary/10" : "bg-card surface-flat"
       )}
     >
       <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center text-sm font-bold font-mono tabular-nums text-foreground">
         {standing.rank}
       </span>
       {self ? (
-        <Avatar
-          photoURL={selfPhoto ?? standing.photo}
-          displayName="You"
-          fallbackInitial={selfInitial}
-          size="md"
-        />
+        <>
+          <Avatar
+            photoURL={selfPhoto ?? standing.photo}
+            displayName="You"
+            fallbackInitial={selfInitial}
+            size="md"
+          />
+          <div className="min-w-[min(6em,100%)] flex-1">
+            <p
+              dir="auto"
+              className="truncate text-sm font-semibold text-foreground"
+            >
+              {name}
+            </p>
+            <p className="text-xs font-mono tabular-nums text-muted-foreground">
+              {sessionsLine(standing.done, standing.planned)}
+            </p>
+          </div>
+        </>
       ) : (
         <ProfileLink
           uid={standing.uid}
           ariaLabel={`View ${name}’s profile`}
-          className="shrink-0"
+          className="flex min-h-11 min-w-[min(8em,100%)] flex-1 items-center gap-2.5 rounded-lg -my-1 py-1 hover:underline"
         >
           <BlockAwareAvatar
             uid={standing.uid}
@@ -369,28 +385,19 @@ function StandingRow({
             displayName={name}
             size="md"
           />
+          <div className="min-w-0 flex-1">
+            <span
+              dir="auto"
+              className="block truncate text-sm font-semibold text-foreground"
+            >
+              {name}
+            </span>
+            <p className="text-xs font-mono tabular-nums text-muted-foreground no-underline">
+              {sessionsLine(standing.done, standing.planned)}
+            </p>
+          </div>
         </ProfileLink>
       )}
-      <div className="min-w-[min(6em,100%)] flex-1">
-        {self ? (
-          <p
-            dir="auto"
-            className="truncate text-sm font-semibold text-foreground"
-          >
-            {name}
-          </p>
-        ) : (
-          <ProfileLink
-            uid={standing.uid}
-            className="block truncate text-sm font-semibold text-foreground hover:underline"
-          >
-            <span dir="auto">{name}</span>
-          </ProfileLink>
-        )}
-        <p className="text-xs font-mono tabular-nums text-muted-foreground">
-          {sessionsLine(standing.done, standing.planned)}
-        </p>
-      </div>
       <TierBadge tier={standing.tier} size={20} className="shrink-0" />
       <span className="ml-auto shrink-0 whitespace-nowrap text-right">
         <span className="text-body font-bold font-mono tabular-nums text-foreground">

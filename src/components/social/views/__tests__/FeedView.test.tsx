@@ -480,9 +480,7 @@ describe("FeedView — before the visit's source is chosen", () => {
       "aria-checked",
       "true"
     );
-    // The person's own week follows the posts, once it is read.
-    await screen.findByTestId("points");
-    expect(feedOrder()).toEqual(["a", "b", "points"]);
+    expect(feedOrder()).toEqual(["a", "b"]);
     expect(placeholder()).toBeNull();
     // Following was read, and Explore never was.
     expect(reads.following).toContain(true);
@@ -566,23 +564,15 @@ describe("FeedView — explore empty state routes somewhere useful", () => {
     expect(openTogether).toHaveBeenCalled();
   });
 
-  it("shows no pulse over it, which would say the opposite", () => {
-    // "Today: 14 sessions on Tropos" above "Tropos is quiet right now".
-    setup();
-    expect(screen.getByText("Tropos is quiet right now")).toBeInTheDocument();
-    expect(screen.queryByTestId("pulse-line")).toBeNull();
-  });
-
-  it("shows the pulse over Explore once it has posts", () => {
+  it("never shows the live pulse counter on Explore", () => {
     feedItems = ["a", "b"].map(post);
     setup();
     expect(screen.queryByText("Tropos is quiet right now")).toBeNull();
-    expect(screen.getByTestId("pulse-line")).toBeInTheDocument();
+    expect(screen.queryByTestId("pulse-line")).toBeNull();
   });
 });
 
-/** The feed's children in document order: posts by id, the points
- *  card as "points". */
+/** The feed's children in document order: posts by id. */
 function feedOrder(): string[] {
   return Array.from(
     document.querySelectorAll(
@@ -616,108 +606,29 @@ describe("FeedView — who you follow could not be read", () => {
   });
 });
 
-describe("FeedView — posts first (2026-10-01)", () => {
-  /* The points card arms on Following for anyone who follows someone.
-     A thin graph (under three follows) also gets the people row. */
+describe("FeedView — chronological posts without spliced cards", () => {
   const thinGraph = {
     feedSubTab: "following" as const,
     followingCount: 1,
     followingFeedUnlocked: false,
   };
 
-  it("nothing sits above the posts: no recap, no Spaces row, no points card", async () => {
+  it("renders Following posts cleanly with no spliced trajectory or people cards", () => {
     feedItems = ["a", "b", "c", "d"].map(post);
     setup(thinGraph);
-    expect(await screen.findByTestId("points")).toBeInTheDocument();
-    expect(feedOrder()).toEqual(["a", "b", "c", "points", "d"]);
+    expect(feedOrder()).toEqual(["a", "b", "c", "d"]);
+    expect(screen.queryByTestId("points")).toBeNull();
+    expect(screen.queryByTestId("people-row")).toBeNull();
     expect(screen.queryByText(/build recap/i)).toBeNull();
     expect(screen.queryByText(/spaces for you/i)).toBeNull();
   });
 
-  it("on a shorter list the points card follows the last post", async () => {
-    feedItems = ["a", "b"].map(post);
-    setup(thinGraph);
-    expect(await screen.findByTestId("points")).toBeInTheDocument();
-    expect(feedOrder()).toEqual(["a", "b", "points"]);
-  });
-
-  it("an empty week shows no points card at all", async () => {
-    mockGetPersonalTrajectory.mockResolvedValue(trajectory(0));
-    feedItems = ["a", "b", "c", "d"].map(post);
-    setup(thinGraph);
-    // Anchor on the read having landed, then on the absence.
-    await vi.waitFor(() =>
-      expect(mockGetPersonalTrajectory).toHaveBeenCalledTimes(1)
-    );
-    await screen.findByRole("article", { name: "Post d" });
-    await new Promise((r) => setTimeout(r, 0));
-    expect(feedOrder()).toEqual(["a", "b", "c", "d"]);
-  });
-
-  it("with two follows or more the slot is still the person's own week", async () => {
-    /* Until 11 November 2026 the friends' board took the slot from the
-       second follow and the person's own week was never read (Trim1 call
-       3(a)). */
-    feedItems = ["a", "b", "c", "d"].map(post);
-    setup({ feedSubTab: "following", followingCount: 3 });
-    expect(await screen.findByTestId("points")).toBeInTheDocument();
-    expect(feedOrder()).toEqual(["a", "b", "c", "points", "d"]);
-    expect(mockGetPersonalTrajectory).toHaveBeenCalledTimes(1);
-  });
-
-  it("with nothing posted yet, the row and the points card follow the empty state", async () => {
-    social.people = [
-      { uid: "priya", displayName: "Priya", reason: "recent_post" },
-    ];
-    setup(thinGraph);
-    const empty = screen.getByText("Nothing from people you follow yet");
-    expect(await screen.findByTestId("points")).toBeInTheDocument();
-    expect(feedOrder()).toEqual(["people", "points"]);
-    expect(
-      empty.compareDocumentPosition(screen.getByTestId("people-row")) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
-  });
-
-  it("with three follows and nothing posted, the week card stays", async () => {
-    setup({ feedSubTab: "following", followingCount: 3 });
-    expect(
-      screen.getByText("Nothing from people you follow yet")
-    ).toBeInTheDocument();
-    expect(await screen.findByTestId("points")).toBeInTheDocument();
-    expect(feedOrder()).toEqual(["points"]);
-  });
-
-  it("Explore has no points card", () => {
+  it("Explore stays pure posts without spliced cards", () => {
     feedItems = ["a", "b", "c", "d"].map(post);
     setup({ feedSubTab: "explore", followingCount: 1 });
     expect(feedOrder()).toEqual(["a", "b", "c", "d"]);
-  });
-
-  it("a returning slot reads as loading until its new read lands — never as the last read", async () => {
-    /* The slot re-reads every time it turns back on. Until that read
-       lands, the previous answer must not decide the slot. */
-    mockGetPersonalTrajectory
-      .mockResolvedValueOnce(trajectory(2))
-      .mockReturnValueOnce(new Promise(() => {}));
-    feedItems = ["a"].map(post);
-    const { rerender } = setup(thinGraph);
-    // POSITIVE anchor: the first read settled.
-    await vi.waitFor(() =>
-      expect(screen.getByTestId("points")).toHaveAttribute(
-        "data-loading",
-        "false"
-      )
-    );
-
-    rerender({ active: false });
-    rerender({ active: true });
-
-    expect(mockGetPersonalTrajectory).toHaveBeenCalledTimes(2);
-    expect(screen.getByTestId("points")).toHaveAttribute(
-      "data-loading",
-      "true"
-    );
+    expect(screen.queryByTestId("points")).toBeNull();
+    expect(screen.queryByTestId("people-row")).toBeNull();
   });
 });
 
@@ -960,8 +871,6 @@ describe("FeedView — the Spaces source (SOC-P3a)", () => {
 });
 
 describe("FeedView — following from the feed (2026-10-01)", () => {
-  const someone = { uid: "priya", displayName: "Priya", reason: "recent_post" };
-
   it("offers Follow on Explore's posts, not on Following's", () => {
     feedItems = ["a"].map(post);
     const { rerender } = setup({ feedSubTab: "explore", followingCount: 3 });
@@ -976,28 +885,20 @@ describe("FeedView — following from the feed (2026-10-01)", () => {
     );
   });
 
-  it("puts People to follow after the second post while the graph is thin", () => {
-    social.people = [someone];
+  it("never splices a People-to-follow carousel into the feed stream", () => {
+    social.people = [{ uid: "priya", displayName: "Priya", reason: "recent_post" }];
     feedItems = ["a", "b", "c"].map(post);
     setup({
       feedSubTab: "explore",
       followingCount: 1,
       followingFeedUnlocked: false,
     });
-    expect(feedOrder()).toEqual(["a", "b", "people", "c"]);
-  });
-
-  it("asks for no suggestions once three people are followed", () => {
-    social.people = [someone];
-    feedItems = ["a", "b", "c"].map(post);
-    setup({ feedSubTab: "explore", followingCount: 3 });
     expect(feedOrder()).toEqual(["a", "b", "c"]);
-    expect(social.suggestionsActive.every((a) => a === false)).toBe(true);
+    expect(screen.queryByTestId("people-row")).toBeNull();
   });
 
-  it("a restricted account gets neither Follow links nor the row", () => {
+  it("a restricted account gets no Follow links on Explore", () => {
     social.restricted = true;
-    social.people = [someone];
     feedItems = ["a", "b", "c"].map(post);
     setup({
       feedSubTab: "explore",

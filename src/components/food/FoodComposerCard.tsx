@@ -1,5 +1,5 @@
 import { useEffect, useRef, type Ref, type RefObject } from "react";
-import { Camera, PenLine, SendHorizontal } from "lucide-react";
+import { Camera, Mic, MicOff, PenLine, SendHorizontal } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
@@ -36,6 +36,12 @@ interface ScanUsageSnapshot {
   resetDate: Date;
 }
 
+export interface FoodComposerVoiceControl {
+  supported: boolean;
+  listening: boolean;
+  onToggle: () => void;
+}
+
 interface FoodComposerCardProps {
   // ── Input state ────────────────────────────────────────────────
   nlInput: string;
@@ -69,9 +75,10 @@ interface FoodComposerCardProps {
   onSelectPantry: (p: PantrySuggestion) => void;
   onEditPantryPortion?: (p: PantrySuggestion) => void;
   onOpenMyFoods?: () => void;
-  // ── Scan + manual log ─────────────────────────────────────────
+  // ── Scan + voice + manual log ─────────────────────────────────
   scanUsage: ScanUsageSnapshot;
   scanOverrides: ScanOverrides;
+  voice?: FoodComposerVoiceControl;
   onUpgrade: () => void;
   onManualOpen: () => void;
   ref?: Ref<HTMLDivElement>;
@@ -136,6 +143,7 @@ function FoodComposerCard({
   onOpenMyFoods,
   scanUsage,
   scanOverrides,
+  voice,
   onUpgrade,
   onManualOpen,
   ref: suggestionsRef,
@@ -152,7 +160,10 @@ function FoodComposerCard({
     []
   );
   /* In the field or with something written in it. */
-  const typing = inputFocused || nlInput.trim() !== "";
+  const voiceListening = Boolean(voice?.supported && voice.listening);
+  const typing = inputFocused || voiceListening || nlInput.trim() !== "";
+  const showVoiceButton = Boolean(voice?.supported);
+  const showSendButton = !voiceListening && Boolean(nlInput.trim());
 
   return (
     <div
@@ -182,18 +193,20 @@ function FoodComposerCard({
               included, is the full height of the row. It is one row at
               every width: the pencil and the camera are 92px between
               them, which leaves the text 196px on a 320px phone. */}
-          <div className="relative flex min-w-0 items-stretch">
+          <div className="relative flex min-w-0 items-stretch rounded-xl has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary">
             <div
               aria-hidden="true"
               data-field-box=""
               className="ds-input-box pointer-events-none absolute inset-0"
               style={{
-                borderColor: inputFocused
-                  ? "var(--ds-color-input-border-focus-nutrition)"
-                  : undefined,
-                boxShadow: inputFocused
-                  ? "var(--ds-shadow-input-focus-nutrition)"
-                  : undefined,
+                borderColor:
+                  inputFocused || voiceListening
+                    ? "var(--ds-color-input-border-focus-nutrition)"
+                    : undefined,
+                boxShadow:
+                  inputFocused || voiceListening
+                    ? "var(--ds-shadow-input-focus-nutrition)"
+                    : undefined,
               }}
             />
             {/* The pencil is a manual-entry shortcut — a 44px button
@@ -242,7 +255,11 @@ function FoodComposerCard({
                 haptic();
                 onParse();
               }}
-              placeholder={placeholderPrompt}
+              placeholder={
+                voiceListening
+                  ? "Listening… say what you ate"
+                  : placeholderPrompt
+              }
               aria-label="What did you eat"
               rows={1}
               maxLength={500}
@@ -267,20 +284,25 @@ function FoodComposerCard({
               className={cn(
                 "relative z-[1] block min-h-[48px] max-h-40 min-w-0 flex-1 field-sizing-content resize-none border-0 bg-transparent py-[14px] text-sm text-foreground placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap",
                 typing ? "pl-3" : "pl-0.5",
-                nlInput.trim() ? "pr-11" : "pr-1"
+                showSendButton ? "pr-11" : "pr-1"
               )}
               /* The global rule for a plain text box draws a focus ring
-                 on it; this one's is the layer's. */
+                 on it; this one's focus ring is painted on the outer
+                 multi-control wrapper via `has-[textarea:focus-visible]`. */
               style={{ outline: "none", boxShadow: "none" }}
             />
             {/* Send is there only while there is text to send. It sits
-                at the end of the text, before the camera, so the camera
-                never moves under a thumb. It is sized in px like the
-                field's other controls: in rem it was 64px at twice the
-                text size. Its 44px tap area stops where the camera's
-                begins. */}
-            {nlInput.trim() && (
-              <div className="absolute right-[54px] top-1/2 z-[2] flex -translate-y-1/2 items-center">
+                at the end of the text, before the voice/camera controls, so
+                the camera never moves under a thumb. */}
+            {showSendButton && (
+              <div
+                className={cn(
+                  "absolute top-1/2 z-[2] flex -translate-y-1/2 items-center",
+                  showVoiceButton && (!typing || voiceListening)
+                    ? "right-[98px]"
+                    : "right-[54px]"
+                )}
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -297,6 +319,36 @@ function FoodComposerCard({
                   <SendHorizontal className="size-[20px]" />
                 </button>
               </div>
+            )}
+            {/* Voice dictation stays available at rest and while actively
+                listening; tucked away while manually typing so narrow
+                320px phones keep comfortable input width. */}
+            {showVoiceButton && voice && (!typing || voiceListening) && (
+              <IconButton
+                variant="ghost"
+                aria-label={
+                  voiceListening ? "Stop voice input" : "Dictate a meal"
+                }
+                aria-pressed={voiceListening}
+                icon={
+                  voiceListening ? (
+                    <MicOff className="size-[20px] motion-safe:animate-pulse" />
+                  ) : (
+                    <Mic className="size-[20px]" />
+                  )
+                }
+                onClick={() => {
+                  haptic("light");
+                  setSuggestionsActive(false);
+                  voice.onToggle();
+                }}
+                className={cn(
+                  "relative z-[1] size-[44px] shrink-0 self-center hover:bg-transparent",
+                  voiceListening
+                    ? "text-nutrition-strong"
+                    : "text-muted-foreground"
+                )}
+              />
             )}
             {/* Scan: a camera at the end of the field, in the food
                 orange, with a 48px tap area and no fill (Food11 call 3;
@@ -324,7 +376,6 @@ function FoodComposerCard({
               aria-label="Scan a meal"
               icon={<Camera className="size-[24px]" />}
               onClick={(e) => {
-                haptic();
                 scanOverrides.onClick(e.currentTarget.getBoundingClientRect());
               }}
               className="relative z-[1] size-[48px] shrink-0 self-center text-nutrition-strong hover:bg-transparent"
@@ -352,6 +403,19 @@ function FoodComposerCard({
           />
         )}
       </div>
+      {voiceListening && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="mt-2 flex items-center gap-2 px-1 text-xs font-medium text-nutrition-strong"
+        >
+          <span
+            aria-hidden="true"
+            className="size-2 shrink-0 rounded-full bg-nutrition-strong motion-safe:animate-pulse"
+          />
+          Listening. Say e.g. “200g chicken, rice and broccoli”
+        </p>
+      )}
       {/* Quota caption (wave2 B) — a single 11px muted line directly under
           the input row, ONLY when a real quota is scarce: a consumable
           limit exists (limit > 0) and remaining <= 1. No standing quota

@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useId, useState } from "react";
 import { m } from "framer-motion";
 import { ChevronDown, Minus } from "lucide-react";
@@ -94,9 +94,7 @@ function layoutPlates(
     }
   }
   const scaleX =
-    cursor > maxSleeveRight
-      ? (maxSleeveRight - startX) / (cursor - startX)
-      : 1;
+    cursor > maxSleeveRight ? (maxSleeveRight - startX) / (cursor - startX) : 1;
   return { plates, scaleX };
 }
 
@@ -171,7 +169,7 @@ function BarbellSleeveDiagram({
                 reducedMotion
                   ? { duration: 0 }
                   : {
-                      duration: 0.2,
+                      duration: DURATION_BASE,
                       delay: Math.min(idx * 0.025, 0.15),
                       ease: EASE_OUT,
                     }
@@ -314,9 +312,9 @@ export default function PlateCalculatorSheet({
           {isCustom && (
             <Button
               variant="ghost"
-              size="sm"
+              size="md"
               onClick={handleReset}
-              className="-mr-2 -mt-1 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+              className="-mr-2 -mt-1 min-h-11 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
             >
               Reset
             </Button>
@@ -381,10 +379,10 @@ export default function PlateCalculatorSheet({
               <Button
                 key={plate}
                 variant="lifting-tinted"
-                size="sm"
+                size="md"
                 aria-label={`Remove one ${plate} ${label} plate per side`}
                 onClick={() => handleRemovePlate(plate)}
-                className="gap-1.5 whitespace-nowrap px-3"
+                className="min-h-11 gap-1.5 whitespace-nowrap px-3 text-xs"
               >
                 {/* One run of text, so a space and not a flex gap sits
                     between the plate and its unit. */}
@@ -423,9 +421,9 @@ export default function PlateCalculatorSheet({
             {activePerSide !== null && activePerSide.length > 0 && (
               <Button
                 variant="ghost"
-                size="sm"
+                size="md"
                 onClick={handleClear}
-                className="-mr-2 -my-2 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
+                className="-mr-2 -my-2 min-h-11 px-2 text-xs font-medium text-muted-foreground hover:text-foreground"
               >
                 Clear bar
               </Button>
@@ -440,10 +438,10 @@ export default function PlateCalculatorSheet({
               <Button
                 key={plate}
                 variant="secondary"
-                size="sm"
+                size="md"
                 aria-label={`Add ${plate} ${label} plate per side`}
                 onClick={() => handleAddPlate(plate)}
-                className="px-2 font-mono text-xs tabular-nums"
+                className="min-h-11 px-2 font-mono text-xs tabular-nums"
               >
                 +{plate}
               </Button>
@@ -455,11 +453,11 @@ export default function PlateCalculatorSheet({
           <div className="border-t border-border/50 pt-3 space-y-2">
             <Button
               variant="ghost"
-              size="sm"
+              size="md"
               fullWidth
               aria-expanded={showWarmup}
               aria-controls={warmupListId}
-              className="justify-between px-1 text-foreground"
+              className="min-h-11 justify-between px-1 text-foreground"
               onClick={() => setShowWarmup((openState) => !openState)}
             >
               <span>Warm-up ramp</span>

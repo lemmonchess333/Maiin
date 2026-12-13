@@ -150,7 +150,7 @@ describe("the lock screen", () => {
     });
     expect(plugin.startActivity).toHaveBeenCalledTimes(3);
     expect(plugin.startActivity.mock.calls[2][0].data.kicker).toBe(
-      "SET 2 OF 3"
+      "Set 2 of 3"
     );
   });
 
@@ -171,13 +171,13 @@ describe("the lock screen", () => {
     // No set's card came between the two rests.
     expect(
       plugin.startActivity.mock.calls.filter(
-        (call) => call[0].data.kicker === "SET 2 OF 3"
+        (call) => call[0].data.kicker === "Set 2 of 3"
       )
     ).toHaveLength(1);
     second();
     await settle();
     expect(plugin.startActivity.mock.calls.at(-1)![0].data.kicker).toBe(
-      "SET 2 OF 3"
+      "Set 2 of 3"
     );
   });
 

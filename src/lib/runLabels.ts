@@ -80,6 +80,7 @@ export function durationLabel(durationSec: number): string {
   if (m >= 60) {
     const h = Math.floor(m / 60);
     const mm = m % 60;
+    // eslint-disable-next-line tropos/unit-treatment -- durationLabel's hour form waits on this file's own rewording pass, which routes it through formatDuration
     return `${h}h ${String(mm).padStart(2, "0")}m`;
   }
   return `${m}:${String(s).padStart(2, "0")}`;

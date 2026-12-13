@@ -390,6 +390,9 @@ describe("RunDetail — a treadmill run says so", () => {
     renderDetail();
     expect(screen.getByText("Long run · Treadmill")).toBeInTheDocument();
     expect(screen.getByText("Splits · No GPS route")).toBeInTheDocument();
+    // No trace, no climb: "0 m" would say it was flat.
+    expect(screen.queryByText("Elevation gain")).toBeNull();
+    expect(screen.getByText("Calories")).toBeInTheDocument();
   });
 
   it("titles one saved before Pgm8, under the old treadmill type, Treadmill", () => {
@@ -403,6 +406,7 @@ describe("RunDetail — a treadmill run says so", () => {
     renderDetail();
     expect(screen.getByText("Long run")).toBeInTheDocument();
     expect(screen.queryByText(/Treadmill/)).toBeNull();
+    expect(screen.getByText("Elevation gain")).toBeInTheDocument();
   });
 });
 

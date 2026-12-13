@@ -491,6 +491,17 @@ describe("food text logging", () => {
     expect(api.createMealEntry).toHaveBeenCalledOnce();
   });
 
+  /* Logged with Return, the box kept its focus and, empty, opened its Log
+     again list over the row just logged. */
+  it("lets go of the box once the meal is logged", async () => {
+    const { input, finish } = startAnalysis();
+    act(() => input.focus());
+    expect(input).toHaveFocus();
+    await finish();
+    expect(input).not.toHaveFocus();
+    expect(screen.queryByText("Log again")).toBeNull();
+  });
+
   it("falls back to local food parsing after a stalled request and preserves the next draft", async () => {
     vi.useFakeTimers();
     /* Pin the clock to the middle of the day before advancing it.

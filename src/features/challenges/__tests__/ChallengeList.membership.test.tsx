@@ -530,13 +530,10 @@ describe("on a new Tropos", () => {
     });
   });
 
-  it("offers This week, the league and Discover, with Join, and the weekly challenge says it is filling up", async () => {
+  it("offers This week and Discover, with Join, and the weekly challenge says it is filling up", async () => {
     render(
       <MemoryRouter>
-        <ChallengeList
-          spaces={<p>Spaces slot</p>}
-          league={<p>League slot</p>}
-        />
+        <ChallengeList spaces={<p>Spaces slot</p>} />
       </MemoryRouter>
     );
     await flushSnapshots();
@@ -547,7 +544,6 @@ describe("on a new Tropos", () => {
       screen.getByRole("heading", { name: "This week" })
     ).toBeInTheDocument();
     expect(screen.getByText("Filling up")).toBeInTheDocument();
-    expect(screen.getByText("League slot")).toBeInTheDocument();
     const discover = screen.getByRole("heading", { name: "Discover" });
     expect(discover).toBeInTheDocument();
     expect(screen.getByText("Spaces slot")).toBeInTheDocument();
@@ -556,13 +552,13 @@ describe("on a new Tropos", () => {
         screen.getByRole("list", { name: "Challenges to join" })
       ).getByText("September Mileage")
     ).toBeInTheDocument();
-    // The community goal, once someone has added to it.
-    expect(screen.getByText("Together: 1,000 km")).toBeInTheDocument();
+    // Ghost-town global collective goal banner is intentionally pruned.
+    expect(screen.queryByText("Together: 1,000 km")).toBeNull();
   });
 });
 
 /* Which challenges someone is in is read after the list, and each is a
-   row under the weekly card. The league is drawn under those rows, so
+   row under the weekly card. Discover is drawn under those rows, so
    without their room held it moves down a row for each when they land.
    jsdom lays nothing out: the heights the page last had are put where
    the phone keeps them. */
@@ -573,8 +569,9 @@ describe("while the person's own places are being read", () => {
       `tropos.height.${name}:weekly-member`,
       JSON.stringify({ height, width: window.innerWidth, text: 16 })
     );
-  const league = () => screen.getByTestId("league-slot");
-  const weekTop = () => league().previousElementSibling as HTMLElement;
+  const weekTop = () =>
+    screen.getByRole("heading", { name: "This week" })
+      .nextElementSibling as HTMLElement;
 
   beforeEach(() => {
     seedFirestore({
@@ -606,11 +603,11 @@ describe("while the person's own places are being read", () => {
   const open = () =>
     render(
       <MemoryRouter>
-        <ChallengeList league={<div data-testid="league-slot" />} />
+        <ChallengeList />
       </MemoryRouter>
     );
 
-  it("holds the rows' room above the league, then draws them in it", async () => {
+  it("holds the rows' room above Discover, then draws them in it", async () => {
     remember("together-week", 356);
     remember("together-weekly", 268);
     deferReads();
@@ -628,7 +625,7 @@ describe("while the person's own places are being read", () => {
     resumeReads();
     releaseAllReads();
     const rows = await screen.findByRole("list", { name: "Your challenges" });
-    // The rows are in the box the league stands under, at their own height.
+    // The rows are in the box Discover stands under, at their own height.
     expect(weekTop()).toContainElement(rows);
     expect(weekTop().style.minHeight).toBe("");
     expect(screen.queryByTestId("joined-challenges-loading")).toBeNull();

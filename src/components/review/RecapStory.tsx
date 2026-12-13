@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
 export interface RecapSlide {
@@ -29,6 +30,7 @@ export default function RecapStory({
   eyebrow,
   slides,
   onClose,
+  onSlideChange,
   title = "Weekly Review",
   label = "Weekly recap",
 }: {
@@ -36,6 +38,8 @@ export default function RecapStory({
   eyebrow: string;
   slides: readonly RecapSlide[];
   onClose: () => void;
+  /** Called whenever the active slide index changes (0-based). */
+  onSlideChange?: (index: number) => void;
   /** The page's heading, for screen readers. The year recap is "Your year". */
   title?: string;
   /** What the cards are called, for screen readers. */
@@ -50,28 +54,38 @@ export default function RecapStory({
 
   const goTo = useCallback(
     (target: number) => {
-      if (!track) return;
       const i = Math.max(0, Math.min(slides.length - 1, target));
+      setIndex(i);
+      onSlideChange?.(i);
+      if (!track) return;
       // Optional only because jsdom has no element scrolling.
       track.scrollTo?.({ left: i * track.clientWidth });
     },
-    [track, slides.length]
+    [track, slides.length, onSlideChange]
   );
 
   useEffect(() => {
-    if (slides.length <= 1) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        haptic("light");
+        onClose();
+        return;
+      }
+      if (slides.length <= 1) return;
       if (e.key === "ArrowRight") {
         e.preventDefault();
+        haptic("select");
         goTo(index + 1);
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
+        haptic("select");
         goTo(index - 1);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goTo, index, slides.length]);
+  }, [goTo, index, onClose, slides.length]);
 
   return (
     <div
@@ -87,24 +101,31 @@ export default function RecapStory({
             and the card stay where they are when the review's cards arrive
             after its one loading card. Drawn only from two, the row came in
             and pushed both down 11 px. */}
-        <div
+        <nav
           data-story-bars
+          aria-label={slides.length > 1 ? "Review steps" : undefined}
           className="flex h-[3px] gap-1.5"
-          aria-hidden="true"
         >
           {slides.length > 1 &&
             slides.map((slide, i) => (
-              <span
+              <button
                 key={slide.key}
+                type="button"
                 data-seen={i <= index ? "" : undefined}
+                aria-label={`Jump to ${slide.label} (${i + 1} of ${slides.length})`}
+                aria-current={i === index ? "step" : undefined}
+                onClick={() => {
+                  haptic("select");
+                  goTo(i);
+                }}
                 className={cn(
-                  "h-[3px] flex-1 rounded-full transition-colors duration-200",
+                  "relative h-[3px] flex-1 rounded-full transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary after:content-[''] after:absolute after:-inset-y-[20px] after:inset-x-0",
                   i <= index ? "bg-foreground" : "bg-muted-foreground/25"
                 )}
               />
             ))}
-        </div>
-        <div className="flex items-center justify-between gap-3">
+        </nav>
+        <div className="relative z-10 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2">
             <p className="truncate text-sm font-medium text-muted-foreground font-mono tabular-nums">
               {eyebrow}
@@ -122,7 +143,10 @@ export default function RecapStory({
             aria-label="Close"
             variant="secondary"
             icon={<X />}
-            onClick={onClose}
+            onClick={() => {
+              haptic("light");
+              onClose();
+            }}
           />
         </div>
       </div>
@@ -134,7 +158,11 @@ export default function RecapStory({
         onScroll={(event) => {
           const el = event.currentTarget;
           if (el.clientWidth > 0) {
-            setIndex(Math.round(el.scrollLeft / el.clientWidth));
+            const nextIndex = Math.round(el.scrollLeft / el.clientWidth);
+            if (nextIndex !== index) {
+              setIndex(nextIndex);
+              onSlideChange?.(nextIndex);
+            }
           }
         }}
         className="flex min-h-0 flex-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain motion-safe:scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -148,7 +176,10 @@ export default function RecapStory({
             className="flex w-full shrink-0 snap-start snap-always flex-col overflow-y-auto px-4 pb-5 pt-3"
           >
             <div className="mx-auto flex w-full max-w-lg flex-1 flex-col">
-              {slide.render(() => goTo(i + 1))}
+              {slide.render(() => {
+                haptic("select");
+                goTo(i + 1);
+              })}
             </div>
           </section>
         ))}

@@ -24,7 +24,6 @@ import {
   type User,
   type UserCredential,
 } from "firebase/auth";
-import { getFunctions, httpsCallable } from "firebase/functions";
 import { toast } from "@/lib/toast";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { clearEmailChange, emailChangeLanded } from "./emailChangeNote";
@@ -41,17 +40,16 @@ import {
 } from "@/lib/nativeAuth";
 import { setErrorReportingUid } from "./errorReporting";
 import { readString, remove, writeString } from "@/lib/localStore";
+import { systemPrefersDark } from "./themePreference";
 import { signedOut as setupSignedOut } from "./setupSave";
 import type { FieldValue, Timestamp } from "firebase/firestore";
 import { getDeviceTimezone, shouldUpdateTimezone } from "@/lib/captureTimezone";
 import { onAppResume } from "./appResume";
 import {
   invalidatePushTokenLifecycle,
-  stopListeningForForegroundPush,
-  unregisterDeviceToken,
   waitForPendingPushRegistration,
   withPushTokenLifecycleTransition,
-} from "@/lib/pushNotifications";
+} from "@/lib/pushTokenLifecycle";
 import { useAccountUsageAnalytics } from "@/hooks/useAccountUsageAnalytics";
 import { forgetAnalyticsNoticeShown } from "@/lib/analyticsProvider";
 import { stripUndefined } from "@/lib/firestoreGuards";
@@ -721,12 +719,16 @@ export interface PublicProfile {
 ================================ */
 
 function syncDarkMode(dark: boolean) {
-  if (dark) {
+  const followSystem = readString("tropos-dark-mode") === "system";
+  const resolved = followSystem ? systemPrefersDark() : dark;
+  if (resolved) {
     document.documentElement.classList.add("dark");
   } else {
     document.documentElement.classList.remove("dark");
   }
-  writeString("tropos-dark-mode", String(dark));
+  if (!followSystem) {
+    writeString("tropos-dark-mode", String(dark));
+  }
 }
 
 /* ================================
@@ -1148,13 +1150,18 @@ async function clearOutgoingWatchAccount(
     const { syncWatchRunAccount } = await import("./watchRunBridge");
     await syncWatchRunAccount(uid);
     if (previousUid && previousUid !== uid) {
-      const [{ clearHeartRateSessionsForUser }, { clearWatchRunSyncStatus }] =
-        await Promise.all([
-          import("./heartRateSession"),
-          import("./watchRunSyncStatus"),
-        ]);
+      const [
+        { clearHeartRateSessionsForUser },
+        { clearWatchRunSyncStatus },
+        { clearHomeWidgets },
+      ] = await Promise.all([
+        import("./heartRateSession"),
+        import("./watchRunSyncStatus"),
+        import("./homeWidgets"),
+      ]);
       clearHeartRateSessionsForUser(previousUid);
       clearWatchRunSyncStatus(previousUid);
+      await clearHomeWidgets();
     }
   };
   if (!CONNECTED_TRAINING_RELEASED) {
@@ -1254,8 +1261,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // Dark mode sync — dark is the default, so a null profile (signed out /
   // still loading) and a profile without an explicit choice both resolve dark.
+  // When local preference is "system", follow prefers-color-scheme live.
   useEffect(() => {
     syncDarkMode(profile?.darkMode ?? true);
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onSchemeChange = () => {
+      if (readString("tropos-dark-mode") === "system") {
+        syncDarkMode(profile?.darkMode ?? true);
+      }
+    };
+    mq.addEventListener?.("change", onSchemeChange);
+    return () => {
+      mq.removeEventListener?.("change", onSchemeChange);
+    };
   }, [profile?.darkMode]);
 
   // Share usage analytics (Priv1): the account's answer wins on this device.
@@ -1316,6 +1335,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void import("./runPlacingHistory")
           .then(({ forgetPlacingHistory }) => forgetPlacingHistory())
           .catch(() => {});
+        void Promise.allSettled([
+          import("./customExercises").then((m) =>
+            m.resetCustomExercisesCache()
+          ),
+          import("./crossTraining").then((m) => m.resetCrossTrainingCache()),
+          import("./customIntervals").then((m) =>
+            m.resetCustomIntervalsCache()
+          ),
+          import("./shoeRotation").then((m) => m.resetShoeRolesCache()),
+        ]);
       }
       // The Watch bridge can retain an active run, pending controls and raw
       // heart rate while the web view is suspended. Clear those native values
@@ -1553,6 +1582,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const outgoingUid = auth.currentUser?.uid;
       if (!outgoingUid) return;
       invalidatePushTokenLifecycle();
+      const { stopListeningForForegroundPush, unregisterDeviceToken } =
+        await import("@/lib/pushNotifications");
       stopListeningForForegroundPush();
       await waitForPendingPushRegistration(outgoingUid);
       await unregisterDeviceToken(outgoingUid);
@@ -1571,6 +1602,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       ]);
       clearStoredRun(outgoingUid);
       clearWorkoutDraft(outgoingUid);
+      await Promise.allSettled([
+        import("./customExercises").then((m) => m.resetCustomExercisesCache()),
+        import("./crossTraining").then((m) => m.resetCrossTrainingCache()),
+        import("./customIntervals").then((m) => m.resetCustomIntervalsCache()),
+        import("./shoeRotation").then((m) => m.resetShoeRolesCache()),
+      ]);
       await cancelOutgoingAccountReminders();
     }, []);
 
@@ -1808,6 +1845,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
        link via the Admin SDK (works for any account) and emails it via
        Resend, so a Google/Apple user can set a password. Matches Spotify /
        MyFitnessPal. Native uses the same callable. */
+    const { getFunctions, httpsCallable } = await import("firebase/functions");
     const fn = httpsCallable<{ email: string }, { ok: boolean }>(
       getFunctions(),
       "sendPasswordResetLinkCallable"

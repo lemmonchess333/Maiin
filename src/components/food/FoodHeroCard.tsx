@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { lazyRetry } from "@/lib/lazyRetry";
 import { readString, writeString } from "@/lib/localStore";
 import {
   useCalorieRingMode,
   setCalorieRingMode,
 } from "@/hooks/useCalorieRingMode";
 import { m, AnimatePresence } from "framer-motion";
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
+import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { Check, ChevronRight, Share2 } from "lucide-react";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useAuth, useUidForStorageKey } from "@/lib/auth";
@@ -15,7 +17,9 @@ import {
   didJustCompleteAll,
   todayIsoDate,
 } from "@/lib/foodCelebration";
-import ShareCardSheet from "@/components/share/ShareCardSheet";
+const ShareCardSheet = lazyRetry(
+  () => import("@/components/share/ShareCardSheet")
+);
 import { buildGlanceLine } from "@/lib/foodDailySummary";
 import CalorieRing from "./CalorieRing";
 import { LOG_MOMENT_MS, WHEEL_GROW_MS } from "./logMoment";
@@ -81,6 +85,7 @@ export default function FoodHeroCard({
      to one line. If a second consumer ever needs it, promote to
      the hook. */
   const { profile } = useAuth();
+  const motionSafe = useMotionSafe();
   const celebratedKey = `${useUidForStorageKey()}:${CELEBRATED_KEY_BASE}`;
   const targetsAreDefault = !profile?.targetCalories;
   /* A day before the account began, with nothing logged on it (Food10
@@ -134,7 +139,7 @@ export default function FoodHeroCard({
   const firstMountRef = useRef(true);
 
   const toggleMode = () => {
-    haptic("light");
+    haptic("select");
     // The store owns persistence AND notifies the drill-down sheet, which
     // renders from Food.tsx and used to be unable to see this at all.
     setCalorieRingMode(mode === "left" ? "eaten" : "left");
@@ -198,7 +203,7 @@ export default function FoodHeroCard({
         setShowCelebrationCaption(true);
       }, 0);
       celebrationHapticTimer = setTimeout(
-        () => haptic("light"),
+        () => haptic("success"),
         LOG_MOMENT_MS + 100
       );
       celebrationCaptionTimer = setTimeout(
@@ -269,10 +274,10 @@ export default function FoodHeroCard({
             {showCelebrationCaption ? (
               <m.p
                 key="celebration"
-                initial={{ opacity: 0, y: -4 }}
+                initial={motionSafe({ opacity: 0, y: -4 })}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.3, ease: EASE_OUT }}
+                exit={motionSafe({ opacity: 0, y: -4 })}
+                transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
                 className="inline-flex items-center gap-1 text-micro font-semibold"
                 style={{
                   color: "hsl(var(--success-strong))",
@@ -295,7 +300,7 @@ export default function FoodHeroCard({
                 haptic("light");
                 setShareOpen(true);
               }}
-              className="size-[44px] flex items-center justify-center rounded-lg text-nutrition hover:bg-muted/60 active:scale-95 transition"
+              className="size-[44px] flex items-center justify-center rounded-lg text-nutrition-strong hover:bg-muted/60 active:scale-95 transition-[background-color,transform] duration-fast"
             >
               <Share2 className="size-4" aria-hidden="true" />
             </button>
@@ -410,24 +415,28 @@ export default function FoodHeroCard({
       )}
 
       {/* S2: goal-hit macro-day share card (nutrition template) */}
-      <ShareCardSheet
-        open={shareOpen}
-        onOpenChange={setShareOpen}
-        data={{
-          template: "nutrition",
-          handle: profile?.displayName || "Athlete",
-          date: new Date().toLocaleDateString("en-GB", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          }),
-          calories: dailyTotals.calories,
-          calorieTarget: dailyTargets.finalTarget,
-          protein: dailyTotals.protein,
-          carbs: dailyTotals.carbs,
-          fat: dailyTotals.fat,
-        }}
-      />
+      {shareOpen && (
+        <Suspense fallback={null}>
+          <ShareCardSheet
+            open={shareOpen}
+            onOpenChange={setShareOpen}
+            data={{
+              template: "nutrition",
+              handle: profile?.displayName || "Athlete",
+              date: new Date().toLocaleDateString("en-GB", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              }),
+              calories: dailyTotals.calories,
+              calorieTarget: dailyTargets.finalTarget,
+              protein: dailyTotals.protein,
+              carbs: dailyTotals.carbs,
+              fat: dailyTotals.fat,
+            }}
+          />
+        </Suspense>
+      )}
     </>
   );
 }

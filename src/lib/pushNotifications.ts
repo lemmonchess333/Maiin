@@ -16,7 +16,7 @@
  * path requests notification permission.
  */
 import { getFunctions, httpsCallable } from "firebase/functions";
-import { app, auth } from "@/lib/firebaseApp";
+import { app } from "@/lib/firebaseApp";
 
 /* The web push SDK on first use, not at import. AuthProvider imports this
    module eagerly, so a static import would put firebase/messaging on every
@@ -52,69 +52,35 @@ import {
 const VAPID_KEY = import.meta.env.VITE_FIREBASE_VAPID_KEY ?? "";
 const NOTIFICATION_ICON = `${import.meta.env.BASE_URL}icons/icon-192x192.png`;
 
-// ── token-lifecycle generation ──────────────────────────────────────────
-// Bumped on every account transition; async continuations captured under an
-// old generation abort rather than writing under a new account.
-let tokenLifecycleGeneration = 0;
-let activeCredentialTransitions = 0;
-const lifecycleReadyListeners = new Set<() => void>();
+import {
+  deletePendingPushRegistration,
+  getPendingPushRegistration,
+  getPushTokenLifecycleGeneration,
+  invalidatePushTokenLifecycle,
+  isPushRegistrationCurrent,
+  isPushUserCurrent,
+  onPushTokenLifecycleReady,
+  setPendingPushRegistration,
+  waitForPendingPushRegistration,
+  withPushTokenLifecycleTransition,
+} from "./pushTokenLifecycle";
+
+export {
+  getPushTokenLifecycleGeneration,
+  invalidatePushTokenLifecycle,
+  onPushTokenLifecycleReady,
+  waitForPendingPushRegistration,
+  withPushTokenLifecycleTransition,
+};
+
 let foregroundUnsub: (() => void) | null = null;
 
 function isCurrentUser(uid: string, generation?: number): boolean {
-  return (
-    auth.currentUser?.uid === uid &&
-    (generation === undefined || generation === tokenLifecycleGeneration)
-  );
-}
-
-export function invalidatePushTokenLifecycle(): void {
-  tokenLifecycleGeneration += 1;
-}
-
-export function getPushTokenLifecycleGeneration(): number {
-  return tokenLifecycleGeneration;
-}
-
-export function onPushTokenLifecycleReady(listener: () => void): () => void {
-  lifecycleReadyListeners.add(listener);
-  return () => {
-    lifecycleReadyListeners.delete(listener);
-  };
-}
-
-/** Suspend new claims through revoke AND the credential replacement. A failed
- * release, cancelled sign-in or failed sign-out resumes the same account. */
-export async function withPushTokenLifecycleTransition<T>(
-  operation: () => Promise<T>
-): Promise<T> {
-  const outgoingUid = auth.currentUser?.uid;
-  activeCredentialTransitions += 1;
-  invalidatePushTokenLifecycle();
-  try {
-    return await operation();
-  } finally {
-    activeCredentialTransitions -= 1;
-    invalidatePushTokenLifecycle();
-    const notify = () => {
-      if (activeCredentialTransitions !== 0) return;
-      for (const listener of lifecycleReadyListeners) {
-        try {
-          listener();
-        } catch (error) {
-          logger.warn("[push] lifecycle-ready callback failed", error);
-        }
-      }
-    };
-    const pending = outgoingUid
-      ? pendingRegistrations.get(outgoingUid)
-      : undefined;
-    if (pending) void pending.then(notify, notify);
-    else notify();
-  }
+  return isPushUserCurrent(uid, generation);
 }
 
 function isRegistrationCurrent(uid: string, generation?: number): boolean {
-  return activeCredentialTransitions === 0 && isCurrentUser(uid, generation);
+  return isPushRegistrationCurrent(uid, generation);
 }
 
 /**
@@ -229,7 +195,6 @@ type PushTokenCallableInput = {
 const DEVICE_TOKEN_STORAGE_KEY = "tropos_fcm_device_tokens:v2";
 const LEGACY_DEVICE_TOKEN_STORAGE_KEY = "tropos_fcm_device_tokens:v1";
 const skipServerReleaseForDeletedAccount = new Set<string>();
-const pendingRegistrations = new Map<string, Promise<PushRegisterResult>>();
 
 const claimPushDeviceToken = httpsCallable<
   PushTokenCallableInput,
@@ -330,13 +295,6 @@ function releaseBinding(
   }).then(() => undefined);
 }
 
-export async function waitForPendingPushRegistration(
-  uid: string
-): Promise<void> {
-  const pending = pendingRegistrations.get(uid);
-  if (pending) await pending;
-}
-
 /** True when a callable failed because it is NOT DEPLOYED (the Functions
  *  backend answered "no such function"). Our push callables never throw
  *  not-found themselves, so this uniquely identifies absent infra — e.g.
@@ -384,15 +342,13 @@ export function registerDeviceToken(
   uid: string,
   { reuseFreshClaim = false }: { reuseFreshClaim?: boolean } = {}
 ): Promise<PushRegisterResult> {
-  const existing = pendingRegistrations.get(uid);
+  const existing = getPendingPushRegistration<PushRegisterResult>(uid);
   if (existing) return existing;
 
   const operation = registerDeviceTokenInternal(uid, reuseFreshClaim);
-  pendingRegistrations.set(uid, operation);
+  setPendingPushRegistration(uid, operation);
   const clear = () => {
-    if (pendingRegistrations.get(uid) === operation) {
-      pendingRegistrations.delete(uid);
-    }
+    deletePendingPushRegistration(uid, operation);
   };
   void operation.then(clear, clear);
   return operation;
@@ -418,7 +374,7 @@ async function registerDeviceTokenInternal(
   reuseFreshClaim: boolean
 ): Promise<PushRegisterResult> {
   if (!uid) return { ok: false, reason: "no-uid" };
-  const generation = tokenLifecycleGeneration;
+  const generation = getPushTokenLifecycleGeneration();
   if (!isRegistrationCurrent(uid, generation)) {
     return { ok: false, reason: "account-changed" };
   }
@@ -498,7 +454,7 @@ async function registerDeviceTokenInternal(
  */
 export async function unregisterDeviceToken(uid: string): Promise<void> {
   if (!uid || !isCurrentUser(uid)) return;
-  const generation = tokenLifecycleGeneration;
+  const generation = getPushTokenLifecycleGeneration();
 
   if (skipServerReleaseForDeletedAccount.has(uid)) {
     // Account deletion already removed the canonical record server-side.

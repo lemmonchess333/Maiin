@@ -28,4 +28,15 @@ describe("homeMealsWindow", () => {
     expect(homeMealsWindow(week, daysAgo(15), today).from).toBe(monday);
     expect(homeMealsWindow(week, null, today).from).toBe(monday);
   });
+
+  it("extends back to an active store trial start even past the account's first fortnight", () => {
+    const trialStart = daysAgo(8);
+    const window = homeMealsWindow(week, daysAgo(40), today, trialStart);
+    expect(window.to).toBe(sunday);
+    expect(window.from).toBe(trialStart < monday ? trialStart : monday);
+    // Still bounded by the 14-day safety cap.
+    expect(homeMealsWindow(week, daysAgo(40), today, daysAgo(20)).from).toBe(
+      monday
+    );
+  });
 });

@@ -1,6 +1,9 @@
 import { useMemo, useState } from "react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { useShoes, type Shoe } from "@/hooks/useShoes";
 import { cn } from "@/lib/utils";
 import { Plus, Star, Archive, Footprints, RotateCw } from "lucide-react";
@@ -17,6 +20,9 @@ import {
   SHOE_MAX_MIN_KM,
 } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useUid } from "@/lib/auth";
+import { haptic } from "@/lib/haptic";
+import { SHOE_ROLES, SHOE_ROLE_SHORT, useShoeRoles } from "@/lib/shoeRotation";
 
 function MileageBar({ shoe }: { shoe: Shoe }) {
   const unit = useDistanceUnit();
@@ -49,6 +55,8 @@ function MileageBar({ shoe }: { shoe: Shoe }) {
 
 export default function ShoesManager() {
   const unit = useDistanceUnit();
+  const storageUid = useUid();
+  const { roles, assignRole } = useShoeRoles(storageUid);
   const {
     shoes,
     activeShoes,
@@ -58,6 +66,7 @@ export default function ShoesManager() {
     reconcileMileageFromRuns,
     loading,
     error,
+    retry,
   } = useShoes();
   const [showAdd, setShowAdd] = useState(false);
   const [newName, setNewName] = useState("");
@@ -68,6 +77,7 @@ export default function ShoesManager() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [pendingRetire, setPendingRetire] = useState<Shoe | null>(null);
 
   // Only show suggestions when the user is actively typing into the name
   // field and hasn't yet picked an exact match (substring match against
@@ -134,12 +144,11 @@ export default function ShoesManager() {
 
   if (error)
     return (
-      <div className="text-center py-4">
-        <p className="text-xs text-destructive-strong">
-          Couldn’t load your shoes
-        </p>
-        <p className="text-xs text-muted-foreground mt-1">Try again later</p>
-      </div>
+      <ErrorState
+        title="Couldn’t load your shoes"
+        description="Check your connection and try again."
+        retry={{ label: "Retry", onClick: retry }}
+      />
     );
 
   const retired = shoes.filter((s) => s.retired);
@@ -206,11 +215,11 @@ export default function ShoesManager() {
             My shoes
           </SectionHeading>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1">
           {activeShoes.length > 0 && (
             <Button
               variant="ghost"
-              size="sm"
+              size="md"
               onClick={handleRecalculate}
               disabled={recalculating}
               aria-label="Recalculate mileage from run history"
@@ -229,7 +238,7 @@ export default function ShoesManager() {
           )}
           <Button
             variant="ghost"
-            size="sm"
+            size="md"
             onClick={() => setShowAdd(!showAdd)}
             leftIcon={<Plus className="size-3.5" />}
           >
@@ -276,7 +285,7 @@ export default function ShoesManager() {
                     aria-selected={false}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleSelectSuggestion(s)}
-                    className="w-full text-left px-3 py-2 hover:bg-muted/60 transition-colors flex items-center justify-between gap-2 border-b border-border/40 last:border-0"
+                    className="w-full min-h-11 text-left px-3 py-2 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none transition-colors flex items-center justify-between gap-2 border-b border-border/40 last:border-0"
                   >
                     <span className="text-sm text-foreground">{s.name}</span>
                     <span className="text-xs text-muted-foreground shrink-0">
@@ -363,33 +372,68 @@ export default function ShoesManager() {
               )}
             </div>
             <div className="flex items-center gap-1">
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
                 onClick={() => void handleSetDefault(shoe.id)}
+                icon={
+                  <Star
+                    className="size-4"
+                    fill={shoe.isDefault ? "currentColor" : "none"}
+                  />
+                }
                 className={cn(
-                  "size-11 inline-flex items-center justify-center rounded-lg transition-colors",
+                  "rounded-lg transition-colors",
                   shoe.isDefault
                     ? "text-achievement"
                     : "text-muted-foreground hover:text-achievement"
                 )}
+                aria-label={
+                  shoe.isDefault
+                    ? `${shoe.name} is your default shoe`
+                    : `Set ${shoe.name} as default`
+                }
                 title="Set as default"
-              >
-                <Star
-                  className="size-4"
-                  fill={shoe.isDefault ? "currentColor" : "none"}
-                />
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleRetire(shoe.id)}
-                className="size-11 inline-flex items-center justify-center rounded-lg text-muted-foreground hover:text-destructive-strong transition-colors"
+              />
+              <IconButton
+                variant="ghost"
+                onClick={() => setPendingRetire(shoe)}
+                icon={<Archive className="size-4" />}
+                className="rounded-lg text-muted-foreground hover:text-destructive-strong transition-colors"
+                aria-label={`Retire ${shoe.name}`}
                 title="Retire shoe"
-              >
-                <Archive className="size-4" />
-              </button>
+              />
             </div>
           </div>
           <MileageBar shoe={shoe} />
+          <div
+            role="group"
+            aria-label={`Rotation role for ${shoe.name}`}
+            className="flex flex-wrap gap-1.5 pt-1"
+          >
+            {SHOE_ROLES.map((role) => {
+              const active = roles[shoe.id] === role;
+              return (
+                <Button
+                  key={role}
+                  variant="outline"
+                  size="md"
+                  aria-pressed={active}
+                  onClick={() => {
+                    haptic("light");
+                    assignRole(shoe.id, active ? null : role);
+                  }}
+                  className={cn(
+                    "rounded-full px-3 text-xs",
+                    active
+                      ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground"
+                      : "font-medium text-muted-foreground"
+                  )}
+                >
+                  {SHOE_ROLE_SHORT[role]}
+                </Button>
+              );
+            })}
+          </div>
         </div>
       ))}
 
@@ -413,6 +457,20 @@ export default function ShoesManager() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingRetire !== null}
+        title={pendingRetire ? `Retire ${pendingRetire.name}?` : "Retire shoe?"}
+        description="Retired shoes keep their logged mileage and move out of your active rotation."
+        confirmLabel="Retire shoe"
+        destructive
+        onConfirm={() => {
+          const target = pendingRetire;
+          setPendingRetire(null);
+          if (target) void handleRetire(target.id);
+        }}
+        onCancel={() => setPendingRetire(null)}
+      />
     </div>
   );
 }

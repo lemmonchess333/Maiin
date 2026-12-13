@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import WidgetKit
 
 /// The food widget's "+" (Wid1 call 2), on iOS 17 and later, where a widget
 /// button can run an App Intent without opening the app.
@@ -42,6 +43,7 @@ struct LogDrinkIntent: AppIntent {
                 at: (now.timeIntervalSince1970 * 1000).rounded()
             )
         )
+        WidgetCenter.shared.reloadTimelines(ofKind: FoodWidget.kind)
         return .result()
     }
 }

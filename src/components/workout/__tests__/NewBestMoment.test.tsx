@@ -120,4 +120,18 @@ describe("NewBestMoment", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo this set" }));
     expect(onUndo).toHaveBeenCalledTimes(1);
   });
+
+  it("renders a compact tap-to-dismiss header pill without a raised card when variant='pill'", () => {
+    const onDismiss = vi.fn();
+    render(
+      <NewBestMoment variant="pill" moment={moment()} onDismiss={onDismiss} />
+    );
+    const pill = screen.getByTestId("new-best-moment");
+    expect(pill.tagName).toBe("BUTTON");
+    expect(pill).toHaveTextContent("New best · Bench Press");
+    expect(pill).toHaveTextContent("82.5 kg × 8");
+    expect(pill).not.toHaveClass("card-shadow");
+    fireEvent.click(pill);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
 });

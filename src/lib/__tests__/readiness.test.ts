@@ -97,6 +97,28 @@ describe("readiness from training (free)", () => {
     });
     expect(r.word).toBe("Steady");
   });
+
+  it("recognizes same-day hard runs and leg lifts with earlier-today wording", () => {
+    const afterMorningRun = readinessFor({
+      ...quiet,
+      hardRunToday: true,
+      todayLoadsLegs: true,
+    });
+    expect(afterMorningRun.word).toBe("Steady");
+    expect(afterMorningRun.line).toBe(
+      "Hard run earlier today, and today loads the same legs"
+    );
+
+    const afterMorningLegs = readinessFor({
+      ...quiet,
+      legDayToday: true,
+      todayHardRun: true,
+    });
+    expect(afterMorningLegs.word).toBe("Steady");
+    expect(afterMorningLegs.line).toBe(
+      "Leg day earlier today, before today’s hard run"
+    );
+  });
 });
 
 describe("readiness from sleep and heart (Pro)", () => {

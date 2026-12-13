@@ -87,49 +87,79 @@ export default function SettingsNutrition() {
     [profile, age, activityLevel, currentKg, goalWeightKg, weeklyRateKg]
   );
 
-  // Reactive persistence — auto-save derived values when inputs change. The
-  // mount write is skipped (migration-safe: an existing user's stored
+  // Reactive persistence — auto-save derived values when inputs change,
+  // debounced so rapid 0.5 kg stepper taps collapse into a single profile
+  // update + programState mirror write. Any pending save flushes on unmount.
+  // The mount write is skipped (migration-safe: an existing user's stored
   // program.goal / targets are untouched until they actually change the goal).
   const hasMounted = useRef(false);
+  const pendingPersistRef = useRef<(() => void) | null>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (debounceTimerRef.current) {
+        clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      if (pendingPersistRef.current) {
+        const flush = pendingPersistRef.current;
+        pendingPersistRef.current = null;
+        flush();
+      }
+    };
+  }, []);
+
   useEffect(() => {
     if (!hasMounted.current) {
       hasMounted.current = true;
       return;
     }
-    // The whole patch comes from the shared builder — signed rate, carried
-    // program fields, custom-override precedence and all. See
-    // buildGoalWeightPersistPayload for the derivation rules.
-    updateProfile(payload);
 
-    // Mirror the derived nutrition phase into programState.goal in the same
-    // logical operation (see resolveProgramGoalMirror above). Without this the
-    // profile copy (macros) and the programState copy (lift rep scheme / header
-    // / regenerate preference) drift after a goal-weight change. Only the scalar
-    // `goal` field is merged — workouts and the rest of programState are left
-    // untouched (Pgm5: no silent restructure). Read-then-merge so we only write
-    // when a plan already exists and the phase actually changed; fire-and-forget
-    // with the same error discipline as the profile write.
-    if (!user) return;
-    const derivedPhase = goalPlan.fitnessGoal;
-    const programRef = doc(db, "users", user.uid, "programState", "current");
-    void (async () => {
-      try {
-        const snap = await getDoc(programRef);
-        const storedGoal = snap.exists()
-          ? (snap.data().goal as FitnessGoal | undefined)
-          : undefined;
-        const mirror = resolveProgramGoalMirror(derivedPhase, storedGoal);
-        if (mirror === null) return;
-        await setDocGuarded(programRef, { goal: mirror }, { merge: true });
-      } catch (error) {
-        logger.error(
-          "[SettingsNutrition] programState goal mirror failed:",
-          error
-        );
-      }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on the three inputs the persisted plan derives from; `user`, `updateProfile` and the derived payload/goalPlan follow them, and re-running on their identities would rewrite the profile on every render
-  }, [goalWeightKg, weeklyRateKg, tdee.targetCalories]);
+    const persistNow = () => {
+      // The whole patch comes from the shared builder — signed rate, carried
+      // program fields, custom-override precedence and all. See
+      // buildGoalWeightPersistPayload for the derivation rules.
+      updateProfile(payload);
+
+      // Mirror the derived nutrition phase into programState.goal in the same
+      // logical operation (see resolveProgramGoalMirror above). Without this the
+      // profile copy (macros) and the programState copy (lift rep scheme / header
+      // / regenerate preference) drift after a goal-weight change. Only the scalar
+      // `goal` field is merged — workouts and the rest of programState are left
+      // untouched (Pgm5: no silent restructure). Read-then-merge so we only write
+      // when a plan already exists and the phase actually changed; fire-and-forget
+      // with the same error discipline as the profile write.
+      if (!user) return;
+      const derivedPhase = goalPlan.fitnessGoal;
+      const programRef = doc(db, "users", user.uid, "programState", "current");
+      void (async () => {
+        try {
+          const snap = await getDoc(programRef);
+          const storedGoal = snap.exists()
+            ? (snap.data().goal as FitnessGoal | undefined)
+            : undefined;
+          const mirror = resolveProgramGoalMirror(derivedPhase, storedGoal);
+          if (mirror === null) return;
+          await setDocGuarded(programRef, { goal: mirror }, { merge: true });
+        } catch (error) {
+          logger.error(
+            "[SettingsNutrition] programState goal mirror failed:",
+            error
+          );
+        }
+      })();
+    };
+
+    pendingPersistRef.current = persistNow;
+    if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
+      pendingPersistRef.current = null;
+      persistNow();
+    }, 400);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on the inputs the persisted plan derives from; `user`, `updateProfile` and the derived payload/goalPlan follow them, and re-running on their identities would rewrite the profile on every render
+  }, [goalWeightKg, weeklyRateKg, tdee.targetCalories, age, activityLevel]);
 
   if (!profile)
     return (

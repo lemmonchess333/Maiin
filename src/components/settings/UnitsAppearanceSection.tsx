@@ -14,6 +14,7 @@ import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import { haptic } from "@/lib/haptic";
 import type { UserProfile } from "@/lib/auth";
+import type { ThemePreference } from "@/lib/themePreference";
 import { resolveLiftUnit } from "@/lib/liftLoad";
 
 interface UnitsAppearanceSectionProps {
@@ -28,23 +29,30 @@ interface UnitsAppearanceSectionProps {
     next?: string
   ) => void;
   toggleDark: () => void;
+  themeMode?: ThemePreference;
+  selectTheme?: (next: ThemePreference) => void;
   toggleHideWeightNumber: () => void;
   inline?: boolean;
 }
 
-/* Two-way switches show both options; body weight offers three (kg, lb, st)
-   and takes a slightly wider track so each touch target stays comfortable. */
+/* Two-way switches show both options; body weight and theme offer three
+   options and take a slightly wider track so each touch target stays
+   comfortable. */
 const CONTROL = "w-[124px] shrink-0";
 const WEIGHT_CONTROL = "w-[156px] shrink-0";
+const THEME_CONTROL = "w-[196px] shrink-0";
 
 export default function UnitsAppearanceSection({
   profile,
   toggleUnit,
   toggleDark,
+  themeMode,
+  selectTheme,
   toggleHideWeightNumber,
   inline = false,
 }: UnitsAppearanceSectionProps) {
-  const theme = profile.darkMode ? "dark" : "light";
+  const theme: ThemePreference =
+    themeMode ?? (profile.darkMode ? "dark" : "light");
   const liftUnit = resolveLiftUnit(profile.liftingWeightUnit);
   return (
     <AccordionSection
@@ -176,11 +184,12 @@ export default function UnitsAppearanceSection({
             label="Theme"
             trailing={
               <SegmentedControl
-                className={CONTROL}
+                className={THEME_CONTROL}
                 ariaLabel="Theme"
                 options={[
                   { value: "dark", label: "Dark" },
                   { value: "light", label: "Light" },
+                  { value: "system", label: "System" },
                 ]}
                 value={theme}
                 onChange={(next) => {
@@ -190,7 +199,11 @@ export default function UnitsAppearanceSection({
                     toggle: "theme",
                     value: next,
                   });
-                  toggleDark();
+                  if (selectTheme) {
+                    selectTheme(next);
+                  } else {
+                    toggleDark();
+                  }
                 }}
               />
             }

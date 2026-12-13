@@ -46,7 +46,13 @@ export interface WarmupSet {
    and re-exported here for the readers that import it from this module.
    Kept there so the load floors (`lowerWithinKit`) don't pull this module,
    and the volume model under it, into the load grid's chunk. */
-import { BAR_KG, BAR_LB, barWeight, gridForEquipment } from "./loadSteps";
+import {
+  BAR_KG,
+  BAR_LB,
+  barWeight,
+  gridForEquipment,
+  targetLoadKg,
+} from "./loadSteps";
 export { BAR_KG, BAR_LB, barWeight };
 
 /** Load at or above which the bar itself is worth a dedicated first set. */
@@ -159,30 +165,39 @@ export interface InitialSessionSet {
  */
 export function buildInitialSetLogs(
   exercises: ProgramExercise[],
-  /** The lifter's kit, which the warm-ups' weights round to (Lift18). */
-  unit: LiftUnit = "kg"
+  /** The lifter's kit, which warm-ups and prescribed lb working loads round to (Lift18). */
+  unit: LiftUnit = "kg",
+  smallPlates = false
 ): InitialSessionSet[][] {
-  const ramps = warmupTargets(exercises, unit);
-  return exercises.map((ex, i) => [
-    ...(ramps[i]
-      ? warmupRamp(
-          ex.weight,
-          getExerciseById(ex.exerciseId)?.equipment,
-          ex.repUnit === "seconds" ? undefined : ex.reps,
-          unit
-        ).map((set) => ({
-          ...set,
-          completed: false,
-          type: "warmup" as const,
-        }))
-      : []),
-    ...Array.from({ length: ex.sets }, () => ({
-      reps: ex.reps,
-      weight: ex.weight,
-      completed: false,
-      type: "working" as const,
-    })),
-  ]);
+  const ramps = warmupTargets(exercises, unit, smallPlates);
+  return exercises.map((ex, i) => {
+    const workingWeight = targetLoadKg(
+      ex.weight,
+      unit,
+      ex.exerciseId,
+      smallPlates
+    );
+    return [
+      ...(ramps[i]
+        ? warmupRamp(
+            workingWeight,
+            getExerciseById(ex.exerciseId)?.equipment,
+            ex.repUnit === "seconds" ? undefined : ex.reps,
+            unit
+          ).map((set) => ({
+            ...set,
+            completed: false,
+            type: "warmup" as const,
+          }))
+        : []),
+      ...Array.from({ length: ex.sets }, () => ({
+        reps: ex.reps,
+        weight: workingWeight,
+        completed: false,
+        type: "working" as const,
+      })),
+    ];
+  });
 }
 
 /**
@@ -251,13 +266,20 @@ export function toCompletionSetLogs<
 export function warmupTargets(
   exercises: ReadonlyArray<WarmupInput>,
   /** The lifter's kit (Lift18): an lb lifter's 45 lb bar ramps nothing. */
-  unit: LiftUnit = "kg"
+  unit: LiftUnit = "kg",
+  smallPlates = false
 ): boolean[] {
   const seen = new Set<string>();
   return exercises.map((ex) => {
+    const workingWeight = targetLoadKg(
+      ex.weight ?? 0,
+      unit,
+      ex.exerciseId,
+      smallPlates
+    );
     if (
       warmupRamp(
-        ex.weight ?? 0,
+        workingWeight,
         getExerciseById(ex.exerciseId ?? "")?.equipment,
         undefined,
         unit
@@ -293,13 +315,14 @@ export function warmupSetCounts(
   /** The lifter's kit (Lift18), as the session builds the ramp: priced on
    *  a 20 kg bar, an lb lifter's lifts counted warm-ups their 45 lb bar's
    *  session never gives (engine audit S11). */
-  unit: LiftUnit = "kg"
+  unit: LiftUnit = "kg",
+  smallPlates = false
 ): number[] {
-  const ramps = warmupTargets(exercises, unit);
+  const ramps = warmupTargets(exercises, unit, smallPlates);
   return exercises.map((ex, i) =>
     ramps[i]
       ? warmupRamp(
-          ex.weight ?? 0,
+          targetLoadKg(ex.weight ?? 0, unit, ex.exerciseId, smallPlates),
           getExerciseById(ex.exerciseId ?? "")?.equipment,
           ex.repUnit === "seconds" ? undefined : ex.reps,
           unit

@@ -242,6 +242,32 @@ describe("a lift's own page", () => {
     ).toBeInTheDocument();
   });
 
+  it("adapts today's workout non-destructively via Switch gym", async () => {
+    open("/program/lift/0");
+    const storedIds = state.workouts[0].exercises.map((e) => e.exerciseId);
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch gym" }));
+    const travelBtn = await screen.findByRole("button", {
+      name: /Travel \/ bodyweight/i,
+    });
+    fireEvent.click(travelBtn);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Start at Travel / bodyweight" })
+    );
+
+    expect(
+      await screen.findByText(`Workout for ${names()[0]}`)
+    ).toBeInTheDocument();
+    expect(h.session?.draftScope).toBe("gym:travel-bodyweight");
+    expect(h.session?.progressionBaseline?.map((e) => e.exerciseId)).toEqual(
+      storedIds
+    );
+    // Stored plan day was never mutated
+    expect(state.workouts[0].exercises.map((e) => e.exerciseId)).toEqual(
+      storedIds
+    );
+  });
+
   it("goes back to Train on that day when it was opened from outside the app", () => {
     open("/program/lift/1");
     fireEvent.click(screen.getByRole("link", { name: "Train" }));

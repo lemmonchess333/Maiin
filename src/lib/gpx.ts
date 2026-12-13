@@ -1,5 +1,8 @@
 import type { GPSPoint } from "./gps";
 
+export const MAX_GPX_ROUTE_BYTES = 15 * 1024 * 1024;
+export const MAX_GPX_ROUTE_POINTS = 50_000;
+
 const GPX_NAMESPACES = new Set([
   null,
   "http://www.topografix.com/GPX/1/0",
@@ -9,6 +12,8 @@ const GPX_NAMESPACES = new Set([
 /** Older Tropos exports had no namespace; keep those readable too. */
 function gpxRoot(xml: string): Element | null {
   if (typeof DOMParser === "undefined" || !xml) return null;
+  if (xml.length > MAX_GPX_ROUTE_BYTES) return null;
+  if (/<!(?:DOCTYPE|ENTITY)\b/i.test(xml)) return null;
   try {
     const doc = new DOMParser().parseFromString(xml, "application/xml");
     if (doc.getElementsByTagName("parsererror").length > 0) return null;
@@ -30,24 +35,7 @@ function gpxChildren(parent: Element, name: string): Element[] {
   );
 }
 
-/**
- * Parse a GPX document into the app's GPSPoint polyline — the inverse of
- * `toGPX` in gps.ts, used to import a route to follow.
- *
- * Reads `<trkpt>` track points (preferred) and falls back to `<rtept>` route
- * points. Matches namespace/local name regardless of the document's prefix,
- * and reads only the GPX track/segment/point or route/point hierarchy.
- *
- * Imported points are a PLAN, not measured fixes: accuracy is 0, speed null,
- * and timestamp comes from `<time>` when present (else 0). Only lat/lon (and
- * optional altitude) are meaningful downstream (route rendering + progress).
- * Returns [] for malformed / empty / non-GPX input — callers should surface a
- * "couldn't read that file" message rather than starting an empty route.
- */
-export function parseGpx(xml: string): GPSPoint[] {
-  const root = gpxRoot(xml);
-  if (!root) return [];
-
+function extractPointsFromRoot(root: Element): GPSPoint[] {
   const trkpts = gpxChildren(root, "trk").flatMap((track) =>
     gpxChildren(track, "trkseg").flatMap((segment) =>
       gpxChildren(segment, "trkpt")
@@ -63,6 +51,7 @@ export function parseGpx(xml: string): GPSPoint[] {
   const points: GPSPoint[] = [];
   let previousSegment: Element | null = null;
   for (const node of nodes) {
+    if (points.length >= MAX_GPX_ROUTE_POINTS) break;
     const lat = parseFloat(node.getAttribute("lat") ?? "");
     const lon = parseFloat(node.getAttribute("lon") ?? "");
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
@@ -92,6 +81,41 @@ export function parseGpx(xml: string): GPSPoint[] {
   return points;
 }
 
+function extractNameFromRoot(root: Element): string | null {
+  for (const tag of ["trk", "rte", "metadata"]) {
+    const parent = gpxChildren(root, tag)[0];
+    const txt = parent && gpxChildren(parent, "name")[0]?.textContent?.trim();
+    if (txt) return txt.slice(0, 120);
+  }
+  return null;
+}
+
+/**
+ * Single-pass GPX route parser returning both points and optional name without
+ * invoking DOMParser twice on the same XML document.
+ */
+export function parseGpxRoute(xml: string): {
+  points: GPSPoint[];
+  name: string | null;
+} {
+  const root = gpxRoot(xml);
+  if (!root) return { points: [], name: null };
+  return {
+    points: extractPointsFromRoot(root),
+    name: extractNameFromRoot(root),
+  };
+}
+
+/**
+ * Parse a GPX document into the app's GPSPoint polyline — the inverse of
+ * `toGPX` in gps.ts, used to import a route to follow.
+ */
+export function parseGpx(xml: string): GPSPoint[] {
+  const root = gpxRoot(xml);
+  if (!root) return [];
+  return extractPointsFromRoot(root);
+}
+
 /**
  * The route's name from a GPX, preferring <trk>/<rte> name, then <metadata>.
  * Returns null when absent — callers fall back to a generic default. Used to
@@ -100,10 +124,5 @@ export function parseGpx(xml: string): GPSPoint[] {
 export function parseGpxName(xml: string): string | null {
   const root = gpxRoot(xml);
   if (!root) return null;
-  for (const tag of ["trk", "rte", "metadata"]) {
-    const parent = gpxChildren(root, tag)[0];
-    const txt = parent && gpxChildren(parent, "name")[0]?.textContent?.trim();
-    if (txt) return txt;
-  }
-  return null;
+  return extractNameFromRoot(root);
 }

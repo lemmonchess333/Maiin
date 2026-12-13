@@ -4,6 +4,7 @@ import WeekDayLetter from "@/components/ui/WeekDayLetter";
 import WeekSegment from "@/components/home/WeekSegment";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { weekDayTraining, weekStripDays } from "@/lib/weekStripDays";
+import { haptic } from "@/lib/haptic";
 import { formatDayMonthLong, formatWeekdayDayMonth } from "@/utils/formatters";
 
 /* What each day shows, and why the strip is the calendar week holding
@@ -76,6 +77,7 @@ export default function WeekStrip({
             type="button"
             key={day.key}
             onClick={function () {
+              haptic("select");
               onDayTap(day.key);
             }}
             /* The strip is a 7-way selector. `aria-pressed` is the

@@ -31,7 +31,7 @@ export default function RunIntensitySplitCard({
         aria-hidden="true"
         className="flex h-2 w-full overflow-hidden rounded-full bg-muted"
       >
-        <div className="h-full bg-primary" style={{ width: `${easyShare}%` }} />
+        <div className="h-full bg-running" style={{ width: `${easyShare}%` }} />
       </div>
       <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>

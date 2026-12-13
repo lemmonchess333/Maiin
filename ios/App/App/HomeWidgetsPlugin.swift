@@ -121,7 +121,13 @@ final class HomeWidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func clearSnapshot(_ call: CAPPluginCall) {
         HomeWidgetStore.clearSnapshot()
-        reloadWidgets()
+        // Sign-out must clear the Lock Screen and Home Screen widgets immediately
+        // rather than waiting out the 10-second write coalesce window.
+        DispatchQueue.main.async { [weak self] in
+            self?.reloadScheduled = false
+            self?.lastReload = Date()
+            WidgetCenter.shared.reloadAllTimelines()
+        }
         call.resolve()
     }
 

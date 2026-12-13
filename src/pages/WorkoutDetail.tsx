@@ -30,6 +30,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import { trainingHistoryReturnTo } from "@/lib/trainingHistory";
+import { goBackOr } from "@/lib/backNavigation";
 import {
   ChevronLeft,
   ChevronRight,
@@ -84,6 +85,8 @@ import { workoutExercisesToRoutine } from "@/lib/savedRoutines";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, loadIn, type LiftUnit } from "@/lib/liftLoad";
 import { formatKitLoad } from "@/features/program/loadSteps";
+import { isBodyweightExerciseId } from "@/lib/exercises";
+import { useCustomExercises } from "@/lib/customExercises";
 import {
   workoutTonnageKg,
   workoutTitle,
@@ -122,8 +125,8 @@ function warmupSets(ex: Workout["exercises"][number]) {
   return (ex.sets ?? []).filter((s) => s.type === "warmup");
 }
 
-/** What a set did, as the workout screen writes it: "60 kg × 8", a hold's
- *  seconds, or a bodyweight set's reps. */
+/** What a set did, as the workout screen writes it: "60 kg × 8", "+10 kg × 8"
+ *  for weighted bodyweight, a hold's seconds, or a bodyweight set's reps. */
 function setResult(
   set: { reps: number; weightKg: number },
   timed: boolean,
@@ -136,10 +139,11 @@ function setResult(
   if (!(set.weightKg > 0)) {
     return { shown: `${reps} ${repWord}`, spoken: `${reps} ${repWord}` };
   }
+  const added = isBodyweightExerciseId(exerciseId) ? "+" : "";
   const load = formatKitLoad(set.weightKg, unit, exerciseId);
   return {
-    shown: `${load} × ${reps}`,
-    spoken: `${load}, ${reps} ${repWord}`,
+    shown: `${added}${load} × ${reps}`,
+    spoken: `${added ? "plus " : ""}${load}, ${reps} ${repWord}`,
   };
 }
 
@@ -154,7 +158,8 @@ function formatComparisonDelta(
   }
   if (cmp.currentTopWeightKg > 0 && cmp.previousTopWeightKg > 0) {
     if (cmp.weightDeltaKg !== 0) {
-      const displayDelta = Math.round(loadIn(Math.abs(cmp.weightDeltaKg), unit) * 10) / 10;
+      const displayDelta =
+        Math.round(loadIn(Math.abs(cmp.weightDeltaKg), unit) * 10) / 10;
       const sign = cmp.weightDeltaKg > 0 ? "+" : "−";
       return `${sign}${displayDelta} ${liftUnitLabel(unit)} top set vs last`;
     }
@@ -220,7 +225,7 @@ function ExerciseRecord({
           wherever else it is listed. */}
       <Link
         to={`/history/exercise/${encodeURIComponent(exercise.exerciseName)}`}
-        className="flex items-center gap-3 p-3 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="flex items-center gap-3 p-3 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       >
         <ExerciseThumb
           exerciseId={exercise.exerciseId}
@@ -313,10 +318,10 @@ function ExerciseRecord({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="md"
             aria-expanded={showWarmups}
             onClick={() => setShowWarmups((open) => !open)}
-            className="-ml-2 min-h-[36px] px-2 text-xs text-muted-foreground"
+            className="-ml-2 min-h-11 px-2 text-xs text-muted-foreground"
             rightIcon={
               <ChevronDown
                 aria-hidden="true"
@@ -445,6 +450,7 @@ function WorkoutDetailContent() {
   const navigate = useNavigate();
   const historyReturnTo = trainingHistoryReturnTo(useLocation().state);
   const { user, profile } = useAuth();
+  useCustomExercises(user?.uid);
   const liftUnit = useLiftUnit();
 
   const {
@@ -613,12 +619,15 @@ function WorkoutDetailContent() {
 
   return (
     <div className="min-h-screen bg-background pb-24">
-      <div className="px-[16px] pt-4 space-y-4">
+      <div className="pt-2 space-y-4">
         <IconButton
           icon={<ChevronLeft className="size-5" />}
           aria-label="Back"
           variant="ghost"
-          onClick={() => navigate(-1)}
+          onClick={() => {
+            haptic("light");
+            goBackOr(navigate, historyReturnTo ?? "/history");
+          }}
         />
 
         {/* Header (DS3), as RunDetail's: the sport, the session's name, when. */}

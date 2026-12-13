@@ -330,6 +330,50 @@ describe("ProModal — checkout", () => {
     expect(note.getAttribute("role")).toBe("status");
     expect(screen.queryByRole("alert")).toBeNull();
   });
+
+  it("closes the modal as soon as a native purchase completes", async () => {
+    purchaseMock.mockResolvedValueOnce({ kind: "bought" });
+    const onClose = vi.fn();
+    renderModal({ onClose });
+    fireEvent.click(screen.getByRole("button", { name: /Start Pro/ }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("closes the modal after Restore purchases succeeds on iOS", async () => {
+    isNativeIOSMock.mockReturnValue(true);
+    restoreMock.mockResolvedValueOnce({ success: true });
+    const onClose = vi.fn();
+    renderModal({ onClose });
+    fireEvent.click(screen.getByRole("button", { name: "Restore purchases" }));
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("closes the modal if subscription turns Pro while it is open", async () => {
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      subscriptionTier: "free",
+    });
+    const onClose = vi.fn();
+    const { rerender } = renderModal({ onClose });
+    expect(onClose).not.toHaveBeenCalled();
+
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      subscriptionTier: "pro",
+    });
+    rerender(
+      <MemoryRouter initialEntries={["/upgrade"]}>
+        <ProModal onClose={onClose} />
+      </MemoryRouter>
+    );
+    await waitFor(() => {
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 describe("ProModal — Sub1a P1 trial CTA", () => {
@@ -537,5 +581,20 @@ describe("ProModal — close button", () => {
       screen.getByRole("button", { name: /Close upgrade modal/i })
     );
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("fires paywall_viewed on open and reassures what Free keeps", async () => {
+    const analytics = await import("@/lib/paywallAnalytics");
+    const spy = vi.spyOn(analytics, "track");
+    renderModal({ onClose: () => {}, featureKey: "adaptive_tdee" });
+    expect(spy).toHaveBeenCalledWith("paywall_viewed", {
+      source: "feature_gate",
+      featureKey: "adaptive_tdee",
+      platform: "web",
+    });
+    expect(
+      screen.getByText(/Free keeps your training plan/)
+    ).toBeInTheDocument();
+    spy.mockRestore();
   });
 });

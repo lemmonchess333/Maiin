@@ -12,7 +12,7 @@ import { lazyRetry } from "@/lib/lazyRetry";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import GuideHint from "@/components/guide/GuideHint";
 import { useGuideHint } from "@/hooks/useGuideHint";
-import { hintDue } from "@/lib/firstGuide";
+import { foodComposerBody, hintDue } from "@/lib/firstGuide";
 import { useDailyLogs } from "@/hooks/useFirestore";
 import { useAuth, useUid } from "@/lib/auth";
 import { beforeStart, startDayKey } from "@/lib/startDay";
@@ -71,14 +71,15 @@ const QuickMealPortionSheet = lazyRetry(loadQuickMealPortionSheet);
 const HeroDrillDownSheet = lazyRetry(loadHeroDrillDownSheet);
 const ServingSizeDrawer = lazyRetry(loadServingSizeDrawer);
 const EditServingsSheet = lazyRetry(loadEditServingsSheet);
-const MyFoodsSheet = lazyRetry(
-  () => import("@/components/food/MyFoodsSheet")
-);
+const MyFoodsSheet = lazyRetry(() => import("@/components/food/MyFoodsSheet"));
 const CustomFoodSheet = lazyRetry(
   () => import("@/components/food/CustomFoodSheet")
 );
 const RecipeBuilderSheet = lazyRetry(
   () => import("@/components/food/RecipeBuilderSheet")
+);
+const GroceryListSheet = lazyRetry(
+  () => import("@/components/food/GroceryListSheet")
 );
 const ProModal = lazyRetry(() => import("@/components/ProModal"));
 /* The water row reads the water hook, which Home's glass reads too.
@@ -108,8 +109,12 @@ import {
 import { useSubscription } from "@/lib/subscription";
 import { useFoodAnalysis } from "@/hooks/useFoodAnalysis";
 import { useAiConsent } from "@/hooks/useAiConsent";
-import AiConsentSheet from "@/components/food/AiConsentSheet";
+const AiConsentSheet = lazyRetry(
+  () => import("@/components/food/AiConsentSheet")
+);
 import { useEffectiveTargets } from "@/hooks/useEffectiveTargets";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useVoiceFoodInput } from "@/hooks/useVoiceFoodInput";
 import { useWidgetFoodSection } from "@/hooks/useHomeWidgetSections";
 import FoodHeroCard from "@/components/food/FoodHeroCard";
 import FoodMacroRow from "@/components/food/FoodMacroRow";
@@ -206,6 +211,10 @@ interface OFFResult {
   protein: number;
   carbs: number;
   fat: number;
+  fiber?: number;
+  sugar?: number;
+  sodium?: number;
+  micros?: import("@/hooks/useMeals").MealMicros;
   servingSize: string;
   /** F2: signal from the OFF mapper. See the OFFResult export in
    *  FoodSuggestionsDropdown.tsx for the contract — the two type
@@ -297,6 +306,11 @@ export default function Food() {
   useEffect(() => {
     keepFoodDraft(uid, nlInput, selectedDate);
   }, [uid, nlInput, selectedDate]);
+  // The draft's revision now, for a save that finishes later.
+  const nlRevisionRef = useRef(nlInputRevision);
+  useEffect(() => {
+    nlRevisionRef.current = nlInputRevision;
+  }, [nlInputRevision]);
   const setNlInput = useCallback((text: string) => {
     setNlDraft((draft) => ({ text, revision: draft.revision + 1 }));
   }, []);
@@ -382,6 +396,7 @@ export default function Food() {
   const suggestionsRef = useRef<HTMLDivElement>(null);
   const {
     addFavourite,
+    touchFavourite,
     getTimeRelevant,
     favourites,
     removeFavourite,
@@ -505,6 +520,23 @@ export default function Food() {
   // eat-back). Day-type fuelling is a net-neutral macro shift; burn is
   // display-only.
   const dailyTargets = useEffectiveTargets(selectedDateObj);
+  const dayTrainingSessions = dailyTargets.daySessions;
+  const distanceUnit = useDistanceUnit();
+  const voiceInput = useVoiceFoodInput({
+    onTranscript: (text) => {
+      setNlInput(text);
+    },
+    onComplete: (text) => {
+      setNlInput(text);
+      setInputFocused(true);
+      setSuggestionsActive(true);
+      inputRef.current?.focus();
+    },
+    onError: (msg) => {
+      toast.error(msg, { id: "food-voice-error" });
+    },
+  });
+  const [groceryOpen, setGroceryOpen] = useState(false);
   const scanUsage = useScanUsage();
   // #978 — at the AI-scan gate, open the inline ProModal (contextual, at the
   // moment of intent) instead of a hard /upgrade redirect. Only free users
@@ -685,7 +717,7 @@ export default function Food() {
         previousDayCopy.selections
       );
       if (result.created.length > 0) {
-        haptic(15);
+        haptic("success");
         const count = result.created.length;
         notifyMealsLogged(
           uid,
@@ -695,6 +727,7 @@ export default function Food() {
         );
       }
       if (result.error !== null) {
+        haptic("error");
         logger.error("[copy-previous-day] Failed:", result.error);
         toast.error("Couldn’t copy meals. Try again.");
       }
@@ -915,6 +948,10 @@ export default function Food() {
         protein: f.protein,
         carbs: f.carbs,
         fat: f.fat,
+        ...(f.fiber != null ? { fiber: f.fiber } : {}),
+        ...(f.sugar != null ? { sugar: f.sugar } : {}),
+        ...(f.sodium != null ? { sodium: f.sodium } : {}),
+        ...(f.micros ? { micros: f.micros } : {}),
         servingSize: f.servingSize,
         useCount: f.useCount,
         source: f.source,
@@ -970,6 +1007,7 @@ export default function Food() {
           `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(offSearchQuery)}&search_simple=1&action=process&json=1&page_size=4&fields=product_name,brands,nutriments,serving_size&lc=en&countries_tags_contains=en`,
           { signal: controller.signal }
         );
+        if (!res.ok) throw new Error(`OFF HTTP ${res.status}`);
         const data = await res.json();
         const products: OFFResult[] = (data.products || [])
           .filter(
@@ -995,6 +1033,12 @@ export default function Food() {
               protein: portion.protein,
               carbs: portion.carbs,
               fat: portion.fat,
+              ...(portion.fiber !== undefined ? { fiber: portion.fiber } : {}),
+              ...(portion.sugar !== undefined ? { sugar: portion.sugar } : {}),
+              ...(portion.sodium !== undefined
+                ? { sodium: portion.sodium }
+                : {}),
+              ...(portion.micros ? { micros: portion.micros } : {}),
               servingSize: portion.servingSize,
               unitConfidence: portion.unitConfidence,
             };
@@ -1074,6 +1118,23 @@ export default function Food() {
       toast.error(verdict.reason, { id: "food-validation-error" });
       return;
     }
+    const scaledFiber =
+      food.fiber != null ? Math.round(food.fiber * s * 10) / 10 : undefined;
+    const scaledSugar =
+      food.sugar != null ? Math.round(food.sugar * s * 10) / 10 : undefined;
+    const scaledSodium =
+      food.sodium != null ? Math.round(food.sodium * s) : undefined;
+    const scaledMicros = food.micros
+      ? Object.fromEntries(
+          Object.entries(food.micros)
+            .filter(
+              ([, v]) => typeof v === "number" && Number.isFinite(v) && v > 0
+            )
+            .map(([k, v]) => [k, Math.round((v as number) * s * 10) / 10])
+        )
+      : undefined;
+    const hasScaledMicros =
+      scaledMicros && Object.keys(scaledMicros).length > 0;
     try {
       const added = await createMealEntry(uid, {
         date: selectedDate,
@@ -1084,12 +1145,20 @@ export default function Food() {
             portionSize:
               s !== 1 ? `${s}x ${food.servingSize}` : food.servingSize,
             ...entry,
+            ...(scaledFiber !== undefined ? { fiber: scaledFiber } : {}),
+            ...(scaledSugar !== undefined ? { sugar: scaledSugar } : {}),
+            ...(scaledSodium !== undefined ? { sodium: scaledSodium } : {}),
+            ...(hasScaledMicros ? { micros: scaledMicros } : {}),
           },
         ],
         totalCalories: entry.calories,
         totalProtein: entry.protein,
         totalCarbs: entry.carbs,
         totalFat: entry.fat,
+        ...(scaledFiber !== undefined ? { totalFiber: scaledFiber } : {}),
+        ...(scaledSugar !== undefined ? { totalSugar: scaledSugar } : {}),
+        ...(scaledSodium !== undefined ? { totalSodium: scaledSodium } : {}),
+        ...(hasScaledMicros ? { totalMicros: scaledMicros } : {}),
         confidence: "database",
         createdAt: Timestamp.now(),
         // The armed meal slot applies here exactly as on every other
@@ -1292,6 +1361,14 @@ export default function Food() {
             ? { text: "", revision: draft.revision + 1 }
             : draft
         );
+        /* Done with the box, unless more was typed while this saved: left
+           focused and empty, it opened its Log again list over the row
+           just logged, under the toast that names it. */
+        if (nlRevisionRef.current === nlInputRevision) {
+          if (document.activeElement === inputRef.current)
+            inputRef.current?.blur();
+          setInputFocused(false);
+        }
         const inputSegmentCount = nlInput
           .split(/[,\n]+/)
           .map((s) => s.trim())
@@ -1378,7 +1455,7 @@ export default function Food() {
     if (!uid) return { created: [], error: new Error("Sign in again.") };
     const result = await copySelectedMeals(uid, date, selections);
     if (result.created.length > 0) {
-      haptic(15);
+      haptic("success");
       const name = selections[0]?.source.foodName ?? "Meal";
       const dayName =
         date === todayStr
@@ -1391,8 +1468,10 @@ export default function Food() {
         { path: "copy" }
       );
     }
-    if (result.error !== null)
+    if (result.error !== null) {
+      haptic("error");
       logger.error("[copy-entry] Failed:", result.error);
+    }
     return result;
   };
 
@@ -1457,6 +1536,7 @@ export default function Food() {
           })
         );
       } catch (err) {
+        haptic("error");
         logger.error("[Food] meal edit failed", err);
         toast.error("Couldn’t save your changes");
         // Keep the editor open and do not change servings or announce success
@@ -1470,14 +1550,17 @@ export default function Food() {
       // multiple fire we lead with rename. Each axis lands its own
       // single-axis message. Count branch below has its own toast.
       if (targetName) {
+        haptic("success");
         toast.success(`Renamed to ${targetName}`, {
           id: `food-rename-${editingGroup.id}`,
         });
       } else if (targetMeal) {
+        haptic("success");
         toast.success(`Moved ${foodName} to ${MEAL_LABELS[targetMeal]}`, {
           id: `food-slot-${foodName}`,
         });
       } else if (targetMacros || targetPortion || targetItems) {
+        haptic("success");
         toast.success(`Updated ${foodName}`, {
           id: `food-macros-${editingGroup.id}`,
         });
@@ -1996,6 +2079,7 @@ export default function Food() {
       // (composition preserved); plain chips keep the single synthetic
       // item. Pure helper so the 1/2/3+-item shapes are unit-tested.
       const undo = await saveQuickMeal(uid, meal, selectedDate, slot);
+      haptic("success");
       let undoing = false;
       toast.success(
         navigator.onLine
@@ -2044,6 +2128,10 @@ export default function Food() {
     pro: fav.protein,
     carb: fav.carbs,
     fat: fav.fat,
+    ...(fav.fiber != null ? { fiber: fav.fiber } : {}),
+    ...(fav.sugar != null ? { sugar: fav.sugar } : {}),
+    ...(fav.sodium != null ? { sodium: fav.sodium } : {}),
+    ...(fav.micros ? { micros: fav.micros } : {}),
     favouriteId: fav.id,
     ...(fav.kind ? { kind: fav.kind } : {}),
     ...(fav.recipe ? { recipe: fav.recipe } : {}),
@@ -2057,6 +2145,10 @@ export default function Food() {
     pro: fav.protein,
     carb: fav.carbs,
     fat: fav.fat,
+    ...(fav.fiber != null ? { fiber: fav.fiber } : {}),
+    ...(fav.sugar != null ? { sugar: fav.sugar } : {}),
+    ...(fav.sodium != null ? { sodium: fav.sodium } : {}),
+    ...(fav.micros ? { micros: fav.micros } : {}),
     favouriteId: fav.id,
     ...(fav.kind ? { kind: fav.kind } : {}),
     ...(fav.recipe ? { recipe: fav.recipe } : {}),
@@ -2101,15 +2193,7 @@ export default function Food() {
     });
     const saved = await handleQuickMealAdd(pantryToQuickAdd(fav));
     if (saved) {
-      void addFavourite({
-        name: fav.name,
-        calories: fav.calories,
-        protein: fav.protein,
-        carbs: fav.carbs,
-        fat: fav.fat,
-        servingSize: fav.servingSize,
-        source: fav.source,
-      });
+      void touchFavourite?.(fav.id);
       setNlInput("");
       setSuggestionsActive(false);
     }
@@ -2121,15 +2205,7 @@ export default function Food() {
       targetMeal
     );
     if (saved) {
-      void addFavourite({
-        name: food.name,
-        calories: food.calories,
-        protein: food.protein,
-        carbs: food.carbs,
-        fat: food.fat,
-        servingSize: food.servingSize,
-        source: food.source,
-      });
+      void touchFavourite?.(food.id);
     }
     return saved;
   };
@@ -2150,6 +2226,7 @@ export default function Food() {
           pro: input.protein,
           carb: input.carbs,
           fat: input.fat,
+          ...(input.fiber != null ? { fiber: input.fiber } : {}),
           portionSize: input.servingSize || "1 serving",
           kind: "custom",
         },
@@ -2197,6 +2274,9 @@ export default function Food() {
           pro: input.perServing.protein,
           carb: input.perServing.carbs,
           fat: input.perServing.fat,
+          ...(input.perServing.fiber != null
+            ? { fiber: input.perServing.fiber }
+            : {}),
           portionSize: "1 serving",
           kind: "recipe",
           recipe: input.recipe,
@@ -2371,6 +2451,7 @@ export default function Food() {
       <m.div variants={pageItemVariant}>
         <m.div
           data-testid="food-hero-swipe-zone"
+          data-no-page-swipe
           className="space-y-2 touch-pan-y"
           style={{ x: daySwipe.offsetX }}
           {...daySwipe.bindProps}
@@ -2442,12 +2523,44 @@ export default function Food() {
               sugar: dailyTotals.sugar,
               sodium: dailyTotals.sodium,
             }}
+            meals={visibleTodaysMeals}
             dailyTargets={dailyTargets}
             weekDays={weekDays}
+            incompleteDates={Array.from(incompleteFoodDays)}
             onOpenWeek={() => {
               setHeroSheetOpen(false);
               navigate("/history?view=food&range=1W");
             }}
+            partialDay={
+              visibleTodaysMeals.length > 0 &&
+              uid &&
+              !accountProfile?.customCalorieTarget
+                ? {
+                    marked: dayMarkedIncomplete,
+                    onToggle: () => {
+                      haptic("light");
+                      const nextIncomplete = !dayMarkedIncomplete;
+                      void setFoodDayIncomplete(
+                        uid,
+                        selectedDate,
+                        nextIncomplete,
+                        todayStr
+                      ).then(
+                        () => {
+                          toast.success(
+                            nextIncomplete
+                              ? "Day marked partial and left out of calorie learning"
+                              : "Day counted in calorie learning again"
+                          );
+                        },
+                        () => {
+                          toast.error("Couldn’t save day status. Try again.");
+                        }
+                      );
+                    },
+                  }
+                : undefined
+            }
           />
         </Suspense>
       )}
@@ -2499,7 +2612,6 @@ export default function Food() {
             <IconButton
               aria-label="Dismiss refuel reminder"
               icon={<X className="w-4 h-4" aria-hidden="true" />}
-              size="sm"
               onClick={() =>
                 setSearchParams(
                   (params) => {
@@ -2581,6 +2693,11 @@ export default function Food() {
           }}
           scanUsage={scanUsage}
           scanOverrides={scanOverrides}
+          voice={{
+            supported: voiceInput.supported,
+            listening: voiceInput.listening,
+            onToggle: () => voiceInput.toggle(nlInput),
+          }}
           onUpgrade={handleUpgrade}
           onManualOpen={() => setManualOpen(true)}
         />
@@ -2588,6 +2705,7 @@ export default function Food() {
         <GuideHint
           id="food-composer"
           when
+          body={foodComposerBody(isPro)}
           onClose={() => setComposerHintClosed(true)}
         />
       </m.div>
@@ -2783,6 +2901,15 @@ export default function Food() {
         >
           <FoodTimeline
             meals={visibleTodaysMeals}
+            sessions={dayTrainingSessions}
+            distanceUnit={distanceUnit}
+            onOpenSession={(session) =>
+              navigate(
+                session.kind === "run"
+                  ? `/run/${session.id}`
+                  : `/workout/${session.id}`
+              )
+            }
             openRowId={openRowId}
             setOpenRowId={setOpenRowId}
             onDelete={handleDeleteMeal}
@@ -2794,42 +2921,7 @@ export default function Food() {
           />
         </div>
 
-        {visibleTodaysMeals.length > 0 &&
-          uid &&
-          !accountProfile?.customCalorieTarget && (
-            <Button
-              variant="secondary"
-              fullWidth
-              aria-pressed={dayMarkedIncomplete}
-              onClick={() => {
-                haptic("light");
-                const nextIncomplete = !dayMarkedIncomplete;
-                void setFoodDayIncomplete(
-                  uid,
-                  selectedDate,
-                  nextIncomplete,
-                  todayStr
-                ).then(
-                  () => {
-                    toast.success(
-                      nextIncomplete
-                        ? "Day marked partial and left out of calorie learning"
-                        : "Day counted in calorie learning again"
-                    );
-                  },
-                  () => {
-                    toast.error("Couldn’t save day status. Try again.");
-                  }
-                );
-              }}
-            >
-              {dayMarkedIncomplete
-                ? "Partial day · tap to count in calorie learning"
-                : "Mark as partial day"}
-            </Button>
-          )}
-
-        {visibleTodaysMeals.length === 0 &&
+        {visibleTodaysMeals.length <= 1 &&
           !mealsLoading &&
           previousDayCopy &&
           uid && (
@@ -2957,14 +3049,7 @@ export default function Food() {
             onLog={async (scaled, slot) => {
               const ok = await handleQuickMealAdd(scaled, slot);
               if (ok && scaled.favouriteId) {
-                void addFavourite({
-                  name: scaled.name,
-                  calories: scaled.cal,
-                  protein: scaled.pro,
-                  carbs: scaled.carb,
-                  fat: scaled.fat,
-                  servingSize: scaled.portionSize,
-                });
+                void touchFavourite?.(scaled.favouriteId);
               }
               return ok;
             }}
@@ -2999,6 +3084,21 @@ export default function Food() {
                 setCustomFoodSheet({ mode: "edit", food });
               }
             }}
+            uid={uid}
+            onOpenGroceryList={() => {
+              setMyFoodsOpen(false);
+              setGroceryOpen(true);
+            }}
+          />
+        </Suspense>
+      )}
+      {groceryOpen && (
+        <Suspense fallback={null}>
+          <GroceryListSheet
+            open
+            uid={uid}
+            onClose={() => setGroceryOpen(false)}
+            favourites={visibleFavourites}
           />
         </Suspense>
       )}
@@ -3183,7 +3283,11 @@ export default function Food() {
 
       {/* The one AI question, for the composer and the scanner alike. It
           raises itself above the scanner when a photo asks. */}
-      <AiConsentSheet {...aiConsent.sheet} />
+      {aiConsent.sheet.open && (
+        <Suspense fallback={null}>
+          <AiConsentSheet {...aiConsent.sheet} />
+        </Suspense>
+      )}
     </PageShell>
   );
 }

@@ -230,6 +230,7 @@ describe("the widgets draw in the app's words, colours and links", () => {
     expect(snapshotSwift).toContain(
       `static let food = URL(string: "${widgetUrl("/food")}")!`
     );
+    expect(snapshotSwift).toContain('url.scheme == "https"');
   });
 
   it("takes food and water's colours from the theme", () => {
@@ -238,7 +239,6 @@ describe("the widgets draw in the app's words, colours and links", () => {
       `#${palette.match(new RegExp(`static let ${name} = Color\\(rgb: 0x([0-9A-F]{6})\\)`))?.[1]}`;
     expect(hex("food")).toBe(THEME.semantic.nutrition);
     expect(hex("foodDeep")).toBe(THEME.calorieRing.deep);
-    expect(hex("water")).toBe(THEME.semantic.hydration);
     // Protein follows the theme, as Food's does (DS10 call 3).
     const protein = palette.match(
       /static let protein = Color\(light: 0x([0-9A-F]{6}), dark: 0x([0-9A-F]{6})\)/
@@ -248,15 +248,19 @@ describe("the widgets draw in the app's words, colours and links", () => {
     expect(hex("lifting")).toBe(THEME.lifting);
     expect(hex("running")).toBe(THEME.running);
     expect(hex("done")).toBe(THEME.success);
-    // The flame is the app's (flameTiers.ts): the brand purple's ramp.
-    expect(hex("flameBase")).toBe(THEME.purpleRamp[600]);
+    // The flame is the app's (flameTiers.ts): the brand purple's 4-tier ramp + platinum crown.
     expect(hex("flameTip")).toBe(THEME.purpleRamp[400]);
-    // A sport's words are set in the app's own "strong" tokens, which hold
-    // 4.5:1 on the card by day and by night (index.css).
+    expect(hex("flameMid")).toBe(THEME.purpleRamp[500]);
+    expect(hex("flameBase")).toBe(THEME.purpleRamp[600]);
+    expect(hex("flameDeep")).toBe(THEME.purpleRamp[700]);
+    expect(hex("flamePlatinum")).toBe(THEME.tier.platinum);
+    // Adaptive text & water tokens hold 4.5:1 on the card by day and by night (index.css).
     const css = readFileSync(resolve(repoRoot, "src/index.css"), "utf8");
     for (const [name, token] of [
       ["liftingText", "lifting-strong"],
       ["runningText", "running-strong"],
+      ["doneText", "success-strong"],
+      ["water", "teal"],
     ]) {
       const [, light, dark] = palette.match(
         new RegExp(

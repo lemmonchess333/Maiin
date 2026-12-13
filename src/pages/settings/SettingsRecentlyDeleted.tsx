@@ -26,7 +26,9 @@ import { haptic } from "@/lib/haptic";
 import SettingsSection from "@/components/settings/SettingsSection";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function deletedAtMs(meal: Meal): number {
   const v = meal.deletedAt;
@@ -81,8 +83,9 @@ export default function SettingsRecentlyDeleted() {
   /* The LIST comes from its own query ordered by deletion time. Restore and
      permanent delete call the stateless writers in `src/lib/mealEntry.ts`
      directly instead of mounting a wasted 400-doc `useMeals()` listener. */
-  const { deletedMeals, loading } = useDeletedMeals(uid);
+  const { deletedMeals, loading, error, retry } = useDeletedMeals(uid);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState<Meal | null>(null);
   // The days left are read against the time the page opened: a count in
   // whole days does not need to tick while it is open.
   const [nowMs] = useState(() => Date.now());
@@ -98,8 +101,10 @@ export default function SettingsRecentlyDeleted() {
     haptic();
     try {
       await restoreMealEntries(uid, [meal.id]);
+      haptic("success");
       toast.success(`${meal.foodName || "Meal"} restored.`);
     } catch (e) {
+      haptic("error");
       logger.error("[SettingsRecentlyDeleted] restore failed", e);
       toast.error("Couldn’t restore. Try again.");
     } finally {
@@ -109,13 +114,15 @@ export default function SettingsRecentlyDeleted() {
 
   async function handleHardDelete(meal: Meal) {
     if (pendingId) return;
+    setConfirmingDelete(null);
     setPendingId(meal.id);
-    haptic("error");
+    haptic("heavy");
     try {
       if (!uid) throw new Error("Sign in again before deleting this meal.");
       await hardDeleteMealWithPhoto(uid, meal.id);
       toast.success(`${meal.foodName || "Meal"} permanently deleted.`);
     } catch (e) {
+      haptic("error");
       logger.error("[SettingsRecentlyDeleted] hard-delete failed", e);
       toast.error(
         e instanceof Error && !("code" in e)
@@ -136,6 +143,12 @@ export default function SettingsRecentlyDeleted() {
     >
       {loading && sorted.length === 0 ? (
         <p className="text-sm text-muted-foreground">Loading…</p>
+      ) : error && sorted.length === 0 ? (
+        <ErrorState
+          title="Couldn’t load deleted meals"
+          description="Check your connection and try again."
+          retry={{ label: "Retry", onClick: retry }}
+        />
       ) : sorted.length === 0 ? (
         <Card tone="flat">
           <EmptyState
@@ -181,12 +194,12 @@ export default function SettingsRecentlyDeleted() {
                     Restore
                   </Button>
                   <Button
-                    variant="destructive"
-                    onClick={() => handleHardDelete(meal)}
+                    variant="ghost"
+                    onClick={() => setConfirmingDelete(meal)}
                     disabled={pendingId !== null}
                     aria-busy={isPending || undefined}
                     aria-label={`Permanently delete ${meal.foodName || "meal"}`}
-                    className="min-w-0"
+                    className="min-w-0 text-destructive-strong hover:bg-destructive/10"
                     leftIcon={<Trash2 className="size-4" />}
                   >
                     <span className="min-w-0 break-words">
@@ -199,6 +212,17 @@ export default function SettingsRecentlyDeleted() {
           })}
         </ul>
       )}
+      <ConfirmDialog
+        open={confirmingDelete !== null}
+        title={`Permanently delete ${confirmingDelete?.foodName || "this meal"}?`}
+        description="This removes the meal and any attached photo for good. It can’t be undone."
+        confirmLabel="Delete permanently"
+        destructive
+        onConfirm={() => {
+          if (confirmingDelete) void handleHardDelete(confirmingDelete);
+        }}
+        onCancel={() => setConfirmingDelete(null)}
+      />
     </SettingsSection>
   );
 }

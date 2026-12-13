@@ -107,3 +107,37 @@ export function keysWithPrefix(prefix: string): string[] {
 export function scopedKey(base: string, uid: string): string {
   return `${base}:${uid}`;
 }
+
+/**
+ * Remove every localStorage entry scoped to `uid` (whether suffix `:<uid>`,
+ * middle segment `:<uid>:`, URI-encoded `:<encodeURIComponent(uid)}:`, or
+ * prefix `<uid>:`). Used on account deletion so deleted users leave zero
+ * personal drafts, queues, or dismissals behind on a shared device.
+ */
+export function removeKeysForUid(uid: string): void {
+  if (!uid) return;
+  const s = store();
+  if (!s) return;
+  const encoded = encodeURIComponent(uid);
+  const toRemove: string[] = [];
+  try {
+    for (let i = 0; i < s.length; i++) {
+      const key = s.key(i);
+      if (
+        key !== null &&
+        (key.endsWith(`:${uid}`) ||
+          key.endsWith(`:${encoded}`) ||
+          key.includes(`:${uid}:`) ||
+          key.includes(`:${encoded}:`) ||
+          key.startsWith(`${uid}:`))
+      ) {
+        toRemove.push(key);
+      }
+    }
+    for (const key of toRemove) {
+      s.removeItem(key);
+    }
+  } catch {
+    // Best-effort device cleanup — never throw during account deletion.
+  }
+}

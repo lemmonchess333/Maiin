@@ -9,7 +9,7 @@ import {
   type RoutineLayout,
 } from "@/features/program/routineSession";
 import type { RoutinesInFlight } from "@/lib/sessionsInFlight";
-import { watchSavedRoutine } from "@/lib/savedRoutines";
+import { watchSavedRoutine } from "@/lib/savedRoutineWatch";
 
 export interface SessionsInFlight {
   /** The workout drafts on this phone, newest first. Which one can be

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   fetchSavedRuns: vi.fn(),
 }));
 
+vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 vi.mock("@/lib/offlineQueue", () => ({
   queueDurableWrite: (...args: unknown[]) => mocks.queueDurableWrite(...args),
@@ -22,6 +23,12 @@ import {
   parseRunFile,
   parseTcxRun,
 } from "@/lib/gpxImport";
+import {
+  failNextFirestore,
+  resetFirestore,
+  seedFirestore,
+  unfiredFailures,
+} from "@/test/firestoreHarness";
 
 /**
  * Generates a realistic GPX 1.1 track moving north at ~111 m per 0.001 deg lat.
@@ -100,6 +107,7 @@ ${segXml}
 
 beforeEach(() => {
   vi.clearAllMocks();
+  resetFirestore();
   mocks.fetchSavedRuns.mockResolvedValue([]);
 });
 
@@ -560,5 +568,45 @@ describe("only runs come in", () => {
     expect(
       parseTcxRun(buildSampleTcx({ includePosition: false })).distance
     ).toBeGreaterThan(1900);
+  });
+
+  it("ignores out-of-range XML numeric entities without throwing RangeError", () => {
+    const xml = buildSampleGpx({
+      name: "Run &#1114112; &#x110000; Safe",
+    });
+    const parsed = parseGpxRun(xml);
+    expect(parsed.name).toContain("Safe");
+  });
+
+  it("trims GPS coordinates inside user privacy zones before persisting imported runs", async () => {
+    seedFirestore({
+      "users/u1/privacyZones/home": {
+        name: "Home",
+        lat: 51.5,
+        lon: -0.12,
+        radiusMeters: 400,
+      },
+    });
+    const xml = buildSampleGpx({ pointCount: 80, stepLat: 0.0003 });
+    await importRunFile("u1", xml);
+    expect(mocks.queueDurableWrite).toHaveBeenCalledTimes(1);
+    const writtenDoc = mocks.queueDurableWrite.mock.calls[0][3] as {
+      points?: Array<{ lat: number; lon: number }>;
+    };
+    const persisted = writtenDoc.points ?? [];
+    expect(persisted.length).toBeLessThan(80);
+    expect(
+      persisted.every((p) => !(Math.abs(p.lat - 51.5) < 0.001 && p.lon === -0.12))
+    ).toBe(true);
+  });
+
+  it("fails closed when privacy zones cannot be verified from Firestore", async () => {
+    failNextFirestore("getDocs", { code: "unavailable" });
+    const xml = buildSampleGpx({ pointCount: 60 });
+    await expect(importRunFile("u1", xml)).rejects.toMatchObject({
+      code: "GPX_PRIVACY_ZONES_UNAVAILABLE",
+    });
+    expect(unfiredFailures()).toEqual([]);
+    expect(mocks.queueDurableWrite).not.toHaveBeenCalled();
   });
 });

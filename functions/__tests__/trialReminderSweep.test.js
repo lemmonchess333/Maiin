@@ -217,4 +217,26 @@ describe("trialReminderSweep", () => {
     expect(sent).toHaveLength(1);
     expect(refreshed).toEqual(["alice"]);
   });
+
+  it("sends a deterministic Resend idempotencyKey and stops cleanly at the time limit", async () => {
+    await runSweep(deps());
+    expect(sent[0].idempotencyKey).toBe(
+      `trialReminder/alice/${new Date(ENDS_AT).toISOString()}`
+    );
+
+    db = memoryFirestore({
+      "users/alice": inTrial(),
+      "users/bob": inTrial(),
+    });
+    sent = [];
+    let tick = 0;
+    const outcomes = await runSweep(
+      deps({
+        clock: () => (tick++ === 0 ? 0 : 10_000),
+        timeLimitMs: 1_000,
+      })
+    );
+    expect(outcomes).toEqual({ "stopped-at-time-limit": 1 });
+    expect(sent).toHaveLength(0);
+  });
 });

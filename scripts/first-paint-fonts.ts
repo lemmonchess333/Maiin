@@ -10,10 +10,10 @@
  *
  * Only the Latin subset of each, the one an English screen uses: the other
  * subsets (Vietnamese, Latin Extended) stay on demand through their
- * `unicode-range`. Barlow is the text face, one static file for each of
- * the five weights the app sets (src/styles/barlow.css); Archivo is the
- * stand-alone figures, one variable file (`--font-display` /
- * `--font-figure` in index.css).
+ * `unicode-range`. Barlow is the single UI face on first paint, one static
+ * file for each of the four weights the calmer ladder sets (400–700,
+ * src/styles/barlow.css). Archivo Variable (`--font-arena`) loads lazily
+ * on Arena finish, live HUD, medal, and share-card chunks.
  */
 import type { HtmlTagDescriptor } from "vite";
 
@@ -22,8 +22,6 @@ export const FIRST_PAINT_FONTS = [
   /^assets\/barlow-latin-500-normal-[\w-]+\.woff2$/,
   /^assets\/barlow-latin-600-normal-[\w-]+\.woff2$/,
   /^assets\/barlow-latin-700-normal-[\w-]+\.woff2$/,
-  /^assets\/barlow-latin-800-normal-[\w-]+\.woff2$/,
-  /^assets\/archivo-latin-wght-normal-[\w-]+\.woff2$/,
 ] as const;
 
 /**

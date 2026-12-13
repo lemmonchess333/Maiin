@@ -3,7 +3,9 @@ import {
   FIRST_SET_BODY_BODYWEIGHT,
   FIRST_SET_BODY_BODYWEIGHT_NO_AUTO_REST,
   FIRST_SET_BODY_NO_AUTO_REST,
+  FOOD_COMPOSER_BODY_FREE,
   firstSetBody,
+  foodComposerBody,
   GUIDE_HINTS,
   guideAllowed,
   hintDue,
@@ -41,6 +43,7 @@ describe("the guide's words", () => {
   const every = [
     ...Object.values(GUIDE_HINTS),
     { title: "", body: FIRST_SET_BODY_NO_AUTO_REST },
+    { title: "", body: FOOD_COMPOSER_BODY_FREE },
   ];
 
   it("are in the house voice: no cheer, and the app never says I", () => {
@@ -87,5 +90,13 @@ describe("the first-set hint in a session with no weight to pick", () => {
     expect(firstSetBody({ autoRest: false, nothingToLoad: false })).toBe(
       FIRST_SET_BODY_NO_AUTO_REST
     );
+  });
+});
+
+describe("foodComposerBody", () => {
+  it("guides Free users to typing or barcode scanning and keeps Pro default copy", () => {
+    expect(foodComposerBody(false)).toBe(FOOD_COMPOSER_BODY_FREE);
+    expect(FOOD_COMPOSER_BODY_FREE).toContain("barcode");
+    expect(foodComposerBody(true)).toBeUndefined();
   });
 });

@@ -4,6 +4,7 @@ import { Activity, ChevronDown, Info, Lock } from "lucide-react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
+import IconButton from "@/components/ui/IconButton";
 import SectionHeading from "@/components/ui/SectionHeading";
 import UITooltip from "@/components/ui/Tooltip";
 import { PerformanceCardSkeleton } from "@/components/LoadingSkeleton";
@@ -83,16 +84,15 @@ interface PerformanceSectionProps {
 
 function Heading() {
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-0.5">
       <SectionHeading>Performance</SectionHeading>
       <UITooltip content={LEAD_EXPLAINER}>
-        <button
-          type="button"
+        <IconButton
+          variant="ghost"
           aria-label="About your usual week"
-          className="p-4 -m-4 text-muted-foreground hover:text-foreground transition-colors"
-        >
-          <Info className="size-3" aria-hidden="true" />
-        </button>
+          icon={<Info className="size-3.5" />}
+          className="-my-2"
+        />
       </UITooltip>
     </div>
   );
@@ -232,11 +232,11 @@ export default function PerformanceSection({
             {/* The window, and the number at caption rank beside it:
                 free (owner, 18 November), never a second hero. */}
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <p className="text-xs font-semibold text-muted-foreground">
+              <p className="text-xs font-medium text-muted-foreground">
                 {scoreWindowLabel(currentWeek.weekKey, new Date())}
               </p>
               <p
-                className="text-xs font-semibold text-muted-foreground"
+                className="text-xs font-medium text-muted-foreground"
                 data-lead-score=""
               >
                 Your score{" "}

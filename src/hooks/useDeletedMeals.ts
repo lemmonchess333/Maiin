@@ -35,10 +35,15 @@ const EMPTY: Meal[] = [];
 export function useDeletedMeals(uid: string | null | undefined): {
   deletedMeals: Meal[];
   loading: boolean;
+  error: boolean;
+  retry: () => void;
 } {
+  const [attempt, setAttempt] = useState(0);
   const [settled, setSettled] = useState<{
     uid: string;
+    attempt: number;
     meals: Meal[];
+    error: boolean;
   } | null>(null);
 
   useEffect(() => {
@@ -62,27 +67,36 @@ export function useDeletedMeals(uid: string | null | undefined): {
            query instead. */
         setSettled({
           uid,
+          attempt,
           meals: snapshot.docs.map((d) =>
             parseMealDoc(d.id, d.data() as Record<string, unknown>)
           ),
+          error: false,
         });
       },
       (err) => {
         if (!active) return;
         logger.error("[useDeletedMeals] subscription failed", err);
-        setSettled({ uid, meals: [] });
+        setSettled({ uid, attempt, meals: [], error: true });
       }
     );
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [uid]);
+  }, [uid, attempt]);
+
+  const retry = () => setAttempt((n) => n + 1);
 
   /* Derived, not stored — see `useMealsInRange`. A signed-out caller is a
      fact about the argument, not something to write into state. */
-  if (!uid) return { deletedMeals: EMPTY, loading: false };
-  return settled?.uid === uid
-    ? { deletedMeals: settled.meals, loading: false }
-    : { deletedMeals: EMPTY, loading: true };
+  if (!uid) return { deletedMeals: EMPTY, loading: false, error: false, retry };
+  return settled?.uid === uid && settled.attempt === attempt
+    ? {
+        deletedMeals: settled.meals,
+        loading: false,
+        error: settled.error,
+        retry,
+      }
+    : { deletedMeals: EMPTY, loading: true, error: false, retry };
 }

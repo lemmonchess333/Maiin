@@ -11,8 +11,6 @@ import { formatClock } from "@/utils/formatters";
 import SectionLabel from "@/components/ui/SectionLabel";
 import MetaLine from "@/components/ui/MetaLine";
 import RollingNumber from "@/components/ui/RollingNumber";
-import PropsBurstOverlay from "./PropsBurstOverlay";
-import { useDoubleTapProps } from "@/hooks/useDoubleTapProps";
 import { Link } from "react-router-dom";
 import InlineFollow from "@/components/social/InlineFollow";
 import { useAuth } from "../../lib/auth";
@@ -62,6 +60,8 @@ import {
   shownPropsGivers,
 } from "@/lib/propsGivers";
 import { haptic } from "../../lib/haptic";
+import { useMenuButton } from "../../hooks/useMenuButton";
+import { cn } from "@/lib/utils";
 import {
   MessageCircle,
   Flame,
@@ -200,18 +200,15 @@ function ActivityCard({
      feed read, so the card adds what it saw happen. */
   const [commentDelta, setCommentDelta] = useState(0);
   const [flameAnimating, setFlameAnimating] = useState(false);
-  const [doubleTapBurst, setDoubleTapBurst] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [kudosError, setKudosError] = useState(false);
   // The flame's pulse ends on a timer; a card that goes away first clears
   // it, so it never sets state on an unmounted card.
   const flameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
       if (flameTimer.current) clearTimeout(flameTimer.current);
-      if (burstTimer.current) clearTimeout(burstTimer.current);
     },
     []
   );
@@ -219,7 +216,7 @@ function ActivityCard({
   const [kudosUsers, setKudosUsers] = useState<
     { userId: string; userName: string; photoURL?: string }[]
   >([]);
-  const [showMenu, setShowMenu] = useState(false);
+  const menu = useMenuButton();
   const [showReport, setShowReport] = useState(false);
   const [showBlockConfirm, setShowBlockConfirm] = useState(false);
   const [showSaveRoutine, setShowSaveRoutine] = useState(false);
@@ -319,26 +316,6 @@ function ActivityCard({
       else toast.error("Couldn’t give props. Try again.");
     }
   };
-
-  const triggerDoubleTapBurst = () => {
-    setDoubleTapBurst(true);
-    if (burstTimer.current) clearTimeout(burstTimer.current);
-    burstTimer.current = setTimeout(() => setDoubleTapBurst(false), 620);
-  };
-
-  const doubleTapHandlers = useDoubleTapProps(() => {
-    if (!user) return;
-    if (isRestricted) {
-      void handleHighFive();
-      return;
-    }
-    if (!liked) {
-      void handleHighFive();
-    } else {
-      haptic("light");
-    }
-    triggerDoubleTapBurst();
-  });
 
   const [kudosLoading, setKudosLoading] = useState(false);
   const givers = shownPropsGivers(readPropsGivers(activity?.recentPropsBy), {
@@ -1042,7 +1019,7 @@ function ActivityCard({
             <div className="min-w-0">
               <div className="flex items-center gap-1">
                 <Star className="size-4 text-achievement fill-achievement shrink-0" />
-                <p className="text-xl font-bold font-figure tabular-nums leading-none text-achievement whitespace-nowrap">
+                <p className="text-xl font-bold font-figure tabular-nums leading-none text-achievement-strong whitespace-nowrap">
                   {prCount}
                 </p>
               </div>
@@ -1074,11 +1051,7 @@ function ActivityCard({
        card's width in em, so they follow the text size as well as the
        screen. At double text a 393px phone's card is 11em wide, and rows
        sized for 22em squeezed the author's name to nothing. */
-    <div
-      className="relative @container bg-card rounded-2xl overflow-hidden surface-flat touch-manipulation"
-      {...doubleTapHandlers}
-    >
-      <PropsBurstOverlay visible={doubleTapBurst} />
+    <div className="relative @container bg-card rounded-2xl overflow-hidden surface-flat touch-manipulation">
       {/* Hybrid card: map on top (shorter), then divider, then workout
           content. Its height in rem, as the run card's: the numeral under
           the route grows with the text, and a fixed 120px left the route
@@ -1283,55 +1256,43 @@ function ActivityCard({
         {/* Actions — social bar. Divider sits at /20 (subtle hairline)
             so the action row reads as a continuation of the card
             rather than a hard split. */}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2.5 border-t border-border/20">
-          <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1.5 border-t border-border/20">
+          <div className="flex items-center -ml-2.5">
             <button
               type="button"
               onClick={handleHighFive}
               disabled={liked}
               aria-label={liked ? "Props given" : "Give props"}
-              /* p-3 -m-3 keeps the visible icon size but expands the
-                 hit area to ~44×44 (12px padding × 2 + 20px icon).
-                 The negative margin pulls the button back into the
-                 row's spacing so the inflated tap zone is invisible
-                 to layout. Same pattern applied to all action buttons
-                 in this row. Not `relative`: a positioned button paints
-                 over its unpositioned siblings, and this one's tap zone
-                 overlaps the count beside it, so a tap on "5" gave props
-                 instead of opening the list. The halo is placed by the
-                 span inside. */
-              className="p-3 -m-3 active:scale-90 transition-transform"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg active:scale-90 transition-transform"
             >
               <span className="relative inline-flex items-center justify-center">
                 {flameAnimating && (
                   <span
                     aria-hidden="true"
                     data-props-halo=""
-                    className="pointer-events-none absolute inset-0 rounded-full border-2 ds-props-halo"
-                    style={{ borderColor: THEME.amberLight }}
+                    className="pointer-events-none absolute inset-0 rounded-full border-2 border-nutrition-strong ds-props-halo"
                   />
                 )}
                 <Flame
-                  className={`size-5 ${liked ? "fill-current" : ""} ${
-                    flameAnimating ? "ds-props-pop" : ""
-                  }`}
-                  style={{
-                    color: liked
-                      ? THEME.amberLight
-                      : "var(--color-muted-foreground)",
-                  }}
+                  className={cn(
+                    "size-5",
+                    liked
+                      ? "fill-current text-nutrition-strong"
+                      : "text-muted-foreground",
+                    flameAnimating && "ds-props-pop"
+                  )}
                 />
               </span>
             </button>
             {kudosCount > 0 && (
-              /* Same p-3/-m-3 hit-area pattern as the sibling actions —
-                 this was a bare text-xs button (sub-44px target) next to
-                 a correctly-floored flame (audit W2). */
               <button
                 type="button"
-                onClick={handleShowKudosList}
+                onClick={() => {
+                  haptic("select");
+                  handleShowKudosList();
+                }}
                 aria-label={`${kudosCount.toLocaleString()} props, show list`}
-                className="p-3 -m-3 text-xs font-medium font-mono tabular-nums text-muted-foreground hover:text-foreground transition-colors"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-medium font-mono tabular-nums text-muted-foreground hover:text-foreground transition-colors"
               >
                 <RollingNumber value={kudosCount} />
               </button>
@@ -1339,9 +1300,11 @@ function ActivityCard({
           </div>
           <button
             type="button"
-            onClick={() =>
-              onComment ? onComment() : setShowCommentSheet(true)
-            }
+            onClick={() => {
+              haptic("light");
+              if (onComment) onComment();
+              else setShowCommentSheet(true);
+            }}
             /* With a count drawn beside the icon, the name starts with
                it ("2 comments"): Voice Control is spoken to with the
                words on the screen (WCAG 2.5.3, Label in Name). On the
@@ -1355,7 +1318,7 @@ function ActivityCard({
                   ? "Add a comment"
                   : "View comments"
             }
-            className="flex items-center gap-1.5 p-3 -m-3 text-muted-foreground active:scale-90 transition-transform"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2 text-muted-foreground active:scale-90 transition-transform"
           >
             <MessageCircle className="size-5" />
             {commentTotal > 0 && (
@@ -1367,8 +1330,11 @@ function ActivityCard({
           {canSaveRoutine && (
             <button
               type="button"
-              onClick={() => setShowSaveRoutine(true)}
-              className="flex items-center gap-1.5 p-3 -m-3 text-muted-foreground active:scale-90 transition-transform"
+              onClick={() => {
+                haptic("light");
+                setShowSaveRoutine(true);
+              }}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-muted-foreground active:scale-90 transition-transform"
             >
               <BookmarkPlus className="size-5" aria-hidden="true" />
               {/* The bookmark alone read as "save the post": the word says
@@ -1379,9 +1345,12 @@ function ActivityCard({
           {onShare && (
             <button
               type="button"
-              onClick={() => onShare(feedItem)}
+              onClick={() => {
+                haptic("light");
+                onShare(feedItem);
+              }}
               aria-label="Share activity"
-              className="ml-auto p-3 -m-3 text-muted-foreground active:scale-90 transition-transform"
+              className="ml-auto -mr-2.5 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted-foreground active:scale-90 transition-transform"
             >
               <Share2 className="size-5" />
             </button>
@@ -1415,18 +1384,6 @@ function ActivityCard({
             </span>
           </button>
         )}
-
-        {/* Nobody's given props yet, on someone else's session: one quiet
-            line, as the running apps say "Be the first to like this", so
-            a new post doesn't read as ignored. */}
-        {!givenBy &&
-          kudosCount === 0 &&
-          !liked &&
-          feedItem.authorId !== user?.uid && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              Be the first to give props
-            </p>
-          )}
 
         {/* Kudos list popup */}
         {showKudosList && (
@@ -1648,18 +1605,21 @@ function ActivityCard({
     return (
       <div className="relative">
         <IconButton
-          onClick={() => setShowMenu(!showMenu)}
+          {...menu.buttonProps}
+          onClick={() => {
+            haptic("light");
+            menu.buttonProps.onClick();
+          }}
           aria-label="More options"
-          aria-expanded={showMenu}
           icon={<MoreHorizontal />}
         />
-        {showMenu && (
+        {menu.open && (
           <>
             <div
               className="fixed inset-0 z-10"
               role="presentation"
               aria-hidden="true"
-              onClick={() => setShowMenu(false)}
+              onClick={menu.close}
             />
             {/* The menu grows from the ⋯ above its right edge, so it reads
                 as that button's, over 150 ms on the arriving curve; it
@@ -1667,25 +1627,18 @@ function ActivityCard({
                 the transition is taken out (animations.css) and it is
                 simply there. */}
             <div
-              className="absolute right-0 top-8 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 shadow-lg transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
-              role="menu"
-              tabIndex={-1}
-              ref={(el) => el?.focus()}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  setShowMenu(false);
-                }
-              }}
+              {...menu.menuProps}
+              className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
             >
               {isOwnPost ? (
                 <button
                   type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowMenu(false);
+                  {...menu.itemProps}
+                  onClick={menu.choose(() => {
+                    haptic("warning");
                     setShowDeleteConfirm(true);
-                  }}
-                  className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted transition-colors"
+                  })}
+                  className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
                 >
                   <Trash2 className="size-4" />
                   Remove post
@@ -1694,24 +1647,24 @@ function ActivityCard({
                 <>
                   <button
                     type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowMenu(false);
+                    {...menu.itemProps}
+                    onClick={menu.choose(() => {
+                      haptic("light");
                       setShowReport(true);
-                    }}
-                    className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors"
+                    })}
+                    className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
                   >
                     <Flag className="size-4 text-muted-foreground" />
                     Report activity
                   </button>
                   <button
                     type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowMenu(false);
+                    {...menu.itemProps}
+                    onClick={menu.choose(() => {
+                      haptic("warning");
                       setShowBlockConfirm(true);
-                    }}
-                    className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted transition-colors"
+                    })}
+                    className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
                   >
                     <Ban className="size-4" />
                     Block user

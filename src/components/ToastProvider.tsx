@@ -3,9 +3,10 @@ import { TOAST_DURATION_MS } from "@/lib/toastDurations";
 import { SHEET_CLEARANCE_VAR } from "@/lib/toastClearance";
 import { useSheetClearance } from "@/hooks/useSheetClearance";
 
-/** Clears the bottom tab bar (~64px) plus a small gap, so a toast never
- *  sits on the bar or takes its taps. */
-const ABOVE_TAB_BAR = "calc(env(safe-area-inset-bottom, 0px) + 80px)";
+/** Clears the bottom tab bar (~64px), any active-session mini bar, plus a
+ *  small gap, so a toast never sits on the bar or steals its taps. */
+const ABOVE_TAB_BAR =
+  "calc(env(safe-area-inset-bottom, 0px) + 80px + var(--mini-bar-height, 0px))";
 
 /** While a bottom sheet is open, its top edge plus the same 8px gap
  *  (`useSheetClearance`), so a toast stands over the dimmed page and never

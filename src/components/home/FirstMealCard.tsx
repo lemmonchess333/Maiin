@@ -1,7 +1,7 @@
-import { THEME } from "@/lib/theme";
 import { m } from "framer-motion";
 import { UtensilsCrossed, Plus } from "lucide-react";
 import { haptic } from "@/lib/haptic";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { cardClasses } from "@/components/ui/cardClasses";
 
@@ -16,13 +16,18 @@ import { cardClasses } from "@/components/ui/cardClasses";
  */
 export default function FirstMealCard({
   navigate,
+  isPro = false,
 }: {
   navigate: (p: string) => void;
+  /** Photo scanning is Pro; Free users are invited to type or scan a barcode
+   *  so Day-1 Home never baits a Free user into a paywall. */
+  isPro?: boolean;
 }) {
+  const reducedMotion = useReducedMotion();
   return (
     <m.button
       data-motion-driven
-      whileTap={{ scale: 0.97 }}
+      whileTap={reducedMotion ? undefined : { scale: 0.97 }}
       onClick={function () {
         haptic();
         trackHomeEvent("home_card_tapped", { card: "first_meal" });
@@ -30,33 +35,29 @@ export default function FirstMealCard({
       }}
       className={cardClasses({
         tone: "tinted",
-        className: "w-full rounded-xl text-left",
+        className: "w-full rounded-xl bg-nutrition/10 text-left",
       })}
-      style={{ backgroundColor: THEME.semantic.nutrition + "14" }}
     >
-      <div className="flex items-center gap-3">
-        <div
-          className="size-10 rounded-lg flex items-center justify-center"
-          style={{ backgroundColor: THEME.semantic.nutrition + "18" }}
-        >
-          <UtensilsCrossed className="size-5 text-nutrition-strong" />
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="size-[40px] shrink-0 rounded-lg bg-nutrition/10 flex items-center justify-center">
+          <UtensilsCrossed className="size-[20px] text-nutrition-strong" />
         </div>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-0 basis-[10em]">
           {/* The -strong step: the identity orange is a fill, and as 12px
               text on this tint it reads under 3:1. */}
           <p className="text-xs font-semibold mb-0.5 text-nutrition-strong">
             Today · Rest day
           </p>
-          <p className="text-sm font-bold text-foreground truncate">
+          <p className="text-sm font-bold text-foreground">
             Log your first meal
           </p>
           <p className="text-micro text-muted-foreground">
-            Snap a photo or search
+            {isPro ? "Snap a photo or search" : "Type a meal or scan a barcode"}
           </p>
         </div>
         {/* The nutrition variant's fill, so the white "Log" clears AA:
             on the identity orange it measured 2.8:1. */}
-        <div className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold shadow-sm bg-nutrition-fill text-white">
+        <div className="flex shrink-0 items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold shadow-sm bg-nutrition-fill text-white">
           <Plus className="size-3" />
           Log
         </div>

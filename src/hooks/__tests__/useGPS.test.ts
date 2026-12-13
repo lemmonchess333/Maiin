@@ -232,6 +232,12 @@ describe("useGPS — warm, the run screen's watch before Start", () => {
     act(() => h.watchOnFix?.(geoPos(51.5, -0.12, 6)));
     expect(result.current.gpsAccuracy).toBe(6);
     expect(result.current.signalQuality).toBe("strong");
+    expect(result.current.warmPoint).toMatchObject({
+      lat: 51.5,
+      lon: -0.12,
+      accuracy: 6,
+    });
+    expect(result.current.currentPoint).toBeNull();
     expect(result.current.points).toEqual([]);
     expect(result.current.isTracking).toBe(false);
   });

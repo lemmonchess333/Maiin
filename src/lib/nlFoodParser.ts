@@ -37,6 +37,9 @@ export interface ParsedFood {
   portionLabel?: string;
   /** Internal — canonical FOOD_DB key. Used for output dedup. Strip before persisting. */
   _canonicalKey?: string;
+  /** Internal — parsed count and base label for updating (xN) on canonical merge. Strip before persisting. */
+  _qty?: number;
+  _baseName?: string;
 }
 
 type Macros = {
@@ -1760,6 +1763,59 @@ function pieceGrams(key: string, rest: string): number | null {
 
 /** A British (imperial) pint. */
 const PINT_ML = 568;
+const OZ_GRAMS = 28.3495;
+const LB_GRAMS = 453.592;
+const FL_OZ_ML = 29.5735;
+
+function parseUnitMeasure(
+  num: number,
+  rawUnit: string,
+  rest: string,
+  labelNum?: string
+): {
+  qty: number;
+  grams?: number;
+  ml?: number;
+  portionLabel: string;
+  rest: string;
+} | null {
+  if (!Number.isFinite(num) || num < 0) return null;
+  const compact = rawUnit.toLowerCase().replace(/\./g, "").replace(/\s+/g, " ").trim();
+  const displayNum = labelNum ?? String(Math.round(num * 100) / 100);
+  if (compact === "fl oz" || compact === "fluid ounce" || compact === "fluid ounces") {
+    return {
+      qty: 1,
+      ml: num * FL_OZ_ML,
+      portionLabel: `${displayNum} fl oz`,
+      rest,
+    };
+  }
+  if (compact === "kg" || compact === "g" || compact === "oz" || compact === "lb" || compact === "lbs") {
+    const grams =
+      compact === "kg"
+        ? num * 1000
+        : compact === "oz"
+          ? num * OZ_GRAMS
+          : compact === "lb" || compact === "lbs"
+            ? num * LB_GRAMS
+            : num;
+    return {
+      qty: 1,
+      grams,
+      portionLabel: `${displayNum}${compact}`,
+      rest,
+    };
+  }
+  if (compact === "ml" || compact === "l") {
+    return {
+      qty: 1,
+      ml: compact === "l" ? num * 1000 : num,
+      portionLabel: `${displayNum}${compact}`,
+      rest,
+    };
+  }
+  return null;
+}
 
 const NUMBER_WORDS: Record<string, number> = {
   one: 1,
@@ -1871,31 +1927,44 @@ function extractQty(segment: string): {
   counted?: boolean;
   rest: string;
 } {
-  // Mass: "200g chicken" / "1.5kg rice" / "200 g chicken"
-  const massMatch = segment.match(/^(\d+(?:\.\d+)?)\s*(kg|g)\b\s+(.+)/i);
+  // Fluid ounces: "12 fl oz milk" / "8fl oz coffee" (must precede oz mass match)
+  const flOzMatch = segment.match(
+    /^(\d+(?:\.\d+)?)\s*(fl\.?\s*oz|fluid\s+ounces?)\b\s+(?:of\s+)?(.+)/i
+  );
+  if (flOzMatch) {
+    const parsed = parseUnitMeasure(
+      parseFloat(flOzMatch[1]),
+      flOzMatch[2],
+      flOzMatch[3].trim(),
+      String(parseFloat(flOzMatch[1]))
+    );
+    if (parsed) return parsed;
+  }
+  // Mass: "200g chicken" / "1.5kg rice" / "6oz chicken" / "0.5 lb beef"
+  const massMatch = segment.match(
+    /^(\d+(?:\.\d+)?)\s*(kg|g|oz|lbs?)\b\s+(?:of\s+)?(.+)/i
+  );
   if (massMatch) {
-    const num = parseFloat(massMatch[1]);
-    const unit = massMatch[2].toLowerCase();
-    const grams = unit === "kg" ? num * 1000 : num;
-    return {
-      qty: 1,
-      grams,
-      portionLabel: `${num}${unit}`,
-      rest: massMatch[3].trim(),
-    };
+    const parsed = parseUnitMeasure(
+      parseFloat(massMatch[1]),
+      massMatch[2],
+      massMatch[3].trim(),
+      String(parseFloat(massMatch[1]))
+    );
+    if (parsed) return parsed;
   }
   // Volume: "150ml milk" / "1l water" / "150 ml milk"
-  const volMatch = segment.match(/^(\d+(?:\.\d+)?)\s*(ml|l)\b\s+(.+)/i);
+  const volMatch = segment.match(
+    /^(\d+(?:\.\d+)?)\s*(ml|l)\b\s+(?:of\s+)?(.+)/i
+  );
   if (volMatch) {
-    const num = parseFloat(volMatch[1]);
-    const unit = volMatch[2].toLowerCase();
-    const ml = unit === "l" ? num * 1000 : num;
-    return {
-      qty: 1,
-      ml,
-      portionLabel: `${num}${unit}`,
-      rest: volMatch[3].trim(),
-    };
+    const parsed = parseUnitMeasure(
+      parseFloat(volMatch[1]),
+      volMatch[2],
+      volMatch[3].trim(),
+      String(parseFloat(volMatch[1]))
+    );
+    if (parsed) return parsed;
   }
   // Pints: "a pint of lager", "2 pints of milk", "half a pint of beer".
   // A British pint is 568 ml, and the drink scales against its row's ml
@@ -1922,7 +1991,8 @@ function extractQty(segment: string): {
       rest: pintMatch[3].trim(),
     };
   }
-  // "1/2 avocado", "half an avocado", "two eggs"; "two pints of lager".
+  // "1/2 avocado", "half an avocado", "two eggs"; "two pints of lager";
+  // "1/2 kg chicken", "half a lb beef", "1/2 oz almonds", "1/2 l milk".
   const written = fractionOrWordCount(segment);
   if (written) {
     const pints = written.rest.match(/^pints?\s+(?:of\s+)?(.+)/i);
@@ -1939,7 +2009,36 @@ function extractQty(segment: string): {
         rest: pints[1].trim(),
       };
     }
+    const writtenUnit = written.rest.match(
+      /^(fl\.?\s*oz|fluid\s+ounces?|kg|g|oz|lbs?|ml|l)\b\s+(?:of\s+)?(.+)/i
+    );
+    if (writtenUnit) {
+      const parsed = parseUnitMeasure(
+        written.qty,
+        writtenUnit[1],
+        writtenUnit[2].trim()
+      );
+      if (parsed) return parsed;
+    }
     return { qty: written.qty, counted: true, rest: written.rest };
+  }
+  // A measure written after the food: "chicken breast 200g", "milk 300ml",
+  // "chicken 6oz", "milk 12 fl oz", "1 chicken 200g". Checked before bare
+  // leading numbers so "1 chicken 200g" scales by 200g instead of logging
+  // 1 serving with "200g" stuck in the food name.
+  const trailing = segment.match(
+    /^(.+?)\s+(\d+(?:\.\d+)?)\s*(fl\.?\s*oz|fluid\s+ounces?|kg|g|oz|lbs?|ml|l)$/i
+  );
+  if (trailing) {
+    const num = parseFloat(trailing[2]);
+    const leftRaw = trailing[1].trim();
+    const leadingOne = leftRaw.match(/^(?:an?|1)\s+(.+)/i);
+    const hasLeadingCount = /^\d+(?:\.\d+)?\s+/.test(leftRaw) && !leadingOne;
+    if (!hasLeadingCount) {
+      const rest = (leadingOne ? leadingOne[1] : leftRaw).trim();
+      const parsed = parseUnitMeasure(num, trailing[3], rest, String(num));
+      if (parsed) return parsed;
+    }
   }
   // "2 eggs" or "2.5 servings"
   const match = segment.match(/^(\d+(?:\.\d+)?)\s+(.+)/);
@@ -1954,25 +2053,6 @@ function extractQty(segment: string): {
       counted: true,
       rest: gluedMatch[2].trim(),
     };
-  }
-  // A measure written after the food: "chicken breast 200g", "milk 300ml".
-  // Read only from the start before, so the serving was logged and the row
-  // still said "200g".
-  const trailing = segment.match(/^(.+?)\s+(\d+(?:\.\d+)?)\s*(kg|g|ml|l)$/i);
-  if (trailing) {
-    const num = parseFloat(trailing[2]);
-    const unit = trailing[3].toLowerCase();
-    const rest = trailing[1].replace(/^an?\s+/i, "").trim();
-    const portionLabel = `${num}${unit}`;
-    if (unit === "kg" || unit === "g") {
-      return {
-        qty: 1,
-        grams: unit === "kg" ? num * 1000 : num,
-        portionLabel,
-        rest,
-      };
-    }
-    return { qty: 1, ml: unit === "l" ? num * 1000 : num, portionLabel, rest };
   }
   // "a slice of toast" → qty=1, rest="slice of toast"
   const aMatch = segment.match(/^an?\s+(.+)/i);
@@ -2315,22 +2395,32 @@ function dishItem(dish: Dish): Macros {
 function mergeByCanonicalKey(rows: ParsedFood[]): ParsedFood[] {
   const out: ParsedFood[] = [];
   const idxByKey = new Map<string, number>();
+  const metaByIdx = new Map<number, { qty: number; baseName: string }>();
 
   for (const row of rows) {
-    const { _canonicalKey, ...clean } = row;
+    const { _canonicalKey, _qty, _baseName, ...clean } = row;
     if (!_canonicalKey) {
       out.push(clean);
       continue;
     }
+    const rowQty = typeof _qty === "number" && Number.isFinite(_qty) ? _qty : 1;
+    const rowBase = _baseName ?? clean.name;
     const existing = idxByKey.get(_canonicalKey);
     if (existing === undefined) {
-      idxByKey.set(_canonicalKey, out.length);
+      const idx = out.length;
+      idxByKey.set(_canonicalKey, idx);
+      metaByIdx.set(idx, { qty: rowQty, baseName: rowBase });
       out.push(clean);
       continue;
     }
     const merged = out[existing];
+    const meta = metaByIdx.get(existing)!;
+    const nextQty = meta.qty + rowQty;
+    meta.qty = nextQty;
+    const nextName = countedName(meta.baseName, nextQty);
     out[existing] = {
       ...merged,
+      name: nextName.charAt(0).toUpperCase() + nextName.slice(1),
       calories: merged.calories + clean.calories,
       protein: merged.protein + clean.protein,
       carbs: merged.carbs + clean.carbs,
@@ -2647,7 +2737,11 @@ export function parseFoodText(input: string): ParsedFood[] {
         // a sum, not its row, so it never merges with that row either.
         ...(hasUnitPrefix || combined
           ? {}
-          : { _canonicalKey: canonicalKey(key) }),
+          : {
+              _canonicalKey: canonicalKey(key),
+              _qty: qty,
+              _baseName: rest,
+            }),
       });
       continue;
     }
@@ -2732,10 +2826,21 @@ export function getFoodSuggestions(input: string, limit = 8): FoodSuggestion[] {
     }
   }
 
-  // Sort by score (lower is better), then alphabetically
+  // Sort by score (lower is better), then alphabetically, then deduplicate
+  // spelling/plural aliases (e.g. "egg"/"eggs", "yogurt"/"yoghurt") so the
+  // top-ranked entry wins one slot.
   results.sort((a, b) => a.score - b.score || a.key.localeCompare(b.key));
+  const seenCanonical = new Set<string>();
+  const deduped: { key: string; score: number }[] = [];
+  for (const item of results) {
+    const canon = canonicalKey(item.key);
+    if (seenCanonical.has(canon)) continue;
+    seenCanonical.add(canon);
+    deduped.push(item);
+    if (deduped.length >= limit) break;
+  }
 
-  return results.slice(0, limit).map(({ key }) => {
+  return deduped.map(({ key }) => {
     const m = FOOD_DB[key];
     return {
       name: key.charAt(0).toUpperCase() + key.slice(1),

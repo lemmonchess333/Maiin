@@ -2678,8 +2678,23 @@ export function getExercisesByCategory(category: string): Exercise[] {
 // the whole catalogue.
 const EXERCISES_BY_ID = new Map(EXERCISES.map((e) => [e.id, e]));
 
+type CustomExerciseLookup = (id: string) => Exercise | undefined;
+let customExerciseLookup: CustomExerciseLookup | null = null;
+
+/**
+ * Register the active account's custom-exercise resolver so downstream
+ * engines (`loadSteps`, `WorkoutSession`, `isBodyweightExerciseId`, muscle
+ * maps) resolve user-created exercises identically to catalogue lifts
+ * without creating an import cycle.
+ */
+export function registerCustomExerciseLookup(
+  lookup: CustomExerciseLookup | null
+): void {
+  customExerciseLookup = lookup;
+}
+
 export function getExerciseById(id: string): Exercise | undefined {
-  return EXERCISES_BY_ID.get(id);
+  return EXERCISES_BY_ID.get(id) ?? customExerciseLookup?.(id);
 }
 
 /** Case, spaces, hyphens and underscores do not tell two names apart:

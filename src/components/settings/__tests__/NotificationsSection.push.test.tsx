@@ -200,39 +200,14 @@ describe("NotificationsSection — one switch per reminder", () => {
     );
   });
 
-  it("says a reminder push carries arrives with the app closed, and tests it by push", async () => {
+  it("omits inline developer Send test and delivery diagnostics strips", () => {
     renderSection({
       mealReminders: MEALS_OFF,
       workoutReminders: { enabled: false, time: "17:00" },
-    });
-    // The streak and the review (once the permission read lands): both
-    // carried by push.
-    await waitFor(() =>
-      expect(
-        screen.getAllByText("Arrives even with the app closed.")
-      ).toHaveLength(2)
-    );
-    expect(screen.queryByText("No reminder is scheduled.")).toBeNull();
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Send test" })[0]);
-    });
-    expect(state.testPush).toHaveBeenCalledOnce();
-    expect(state.sendTest).not.toHaveBeenCalled();
-  });
-
-  it("tests a reminder the phone sends on the phone", async () => {
-    state.consent.enabled = false;
-    renderSection({
-      mealReminders: MEALS_OFF,
-      workoutReminders: { enabled: false, time: "17:00" },
-      reviewReminder: { enabled: false },
     });
     expect(screen.queryByText("Arrives even with the app closed.")).toBeNull();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Send test" }));
-    });
-    expect(state.sendTest).toHaveBeenCalledWith("streak");
-    expect(state.testPush).not.toHaveBeenCalled();
+    expect(screen.queryByText("No reminder is scheduled.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send test" })).toBeNull();
   });
 });
 

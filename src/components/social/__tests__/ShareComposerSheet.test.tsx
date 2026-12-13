@@ -198,19 +198,14 @@ describe("ShareComposerSheet", () => {
     expect(saved()).toEqual([]);
   });
 
-  it("saves a default only for the account that opened the sheet", async () => {
-    // Opened for a session of another account than the one signed in now:
-    // the post still resolves, but nothing is saved on the wrong account.
+  it("refuses to render or save defaults when opened for another account", async () => {
+    // Cross-account isolation: a composer opened for another uid must never
+    // expose that account's workout preview or let the signed-in account post
+    // or mutate share defaults on its behalf.
     render(<ShareComposerSheet />);
     const first = openSheet("someone-else");
-    fireEvent.click(rememberBox());
-    fireEvent.click(
-      screen.getByRole("button", { name: /share to followers/i })
-    );
-    await expect(first).resolves.toEqual({
-      visibility: "followers",
-      caption: "",
-    });
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    await expect(first).resolves.toBeNull();
     expect(saved()).toEqual([]);
   });
 });

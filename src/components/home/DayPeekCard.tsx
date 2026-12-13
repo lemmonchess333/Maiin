@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunAbout from "@/components/run/RunAbout";
@@ -52,6 +52,7 @@ import {
 import type { SavedRunDoc } from "@/lib/runClaims";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import FollowHeight from "@/components/ui/FollowHeight";
 import { workoutTitle } from "@/hooks/useWorkouts";
@@ -191,12 +192,12 @@ function DiaryRowShell({
   );
 }
 
-/* Opening and closing, so the strong ease-out at a section's 200 ms
+/* Opening and closing, so the strong ease-out at a section's base step
    (`Collapse`); it opened on framer's default curve. */
-const PEEK_MOTION = { duration: 0.2, ease: EASE_OUT } as const;
+const PEEK_MOTION = { duration: DURATION_BASE, ease: EASE_OUT } as const;
 const PEEK_OPEN = { opacity: 1, height: "auto" } as const;
 /** Another day's words come in quickly: the card is already there. */
-const DAY_FADE = { duration: 0.15, ease: EASE_OUT } as const;
+const DAY_FADE = { duration: DURATION_FAST, ease: EASE_OUT } as const;
 
 export default function DayPeekCard({
   dateKey,
@@ -278,6 +279,12 @@ export default function DayPeekCard({
   const liftUnit = useLiftUnit();
   const motionSafe = useMotionSafe();
   const peek = useRef<HTMLDivElement>(null);
+  const [prevDateKey, setPrevDateKey] = useState(dateKey);
+  const [peekDirection, setPeekDirection] = useState<-1 | 0 | 1>(0);
+  if (dateKey !== prevDateKey) {
+    setPeekDirection(dateKey > prevDateKey ? 1 : -1);
+    setPrevDateKey(dateKey);
+  }
   /** The tapped day's column in the week strip, Monday first. */
   const weekdayIndex = (parseLocalDate(dateKey).getDay() + 6) % 7;
   // Q5 P71 — overflow expand-sheet state. Mirrors RunWeekStrip's
@@ -376,20 +383,16 @@ export default function DayPeekCard({
   // decision, not an assumption.
   const typeColor =
     shownType === "lift"
-      ? THEME.lifting
+      ? "hsl(var(--lifting-strong))"
       : shownType === "run"
-        ? THEME.running
-        : shownType === "both"
-          ? THEME.lifting
-          : "hsl(var(--muted-foreground))";
+        ? "hsl(var(--running-strong))"
+        : "hsl(var(--muted-foreground))";
   const typeBg =
     shownType === "lift"
-      ? THEME.lifting + "18"
+      ? "hsl(var(--lifting) / 0.12)"
       : shownType === "run"
-        ? THEME.running + "18"
-        : shownType === "both"
-          ? THEME.teal + "18"
-          : "hsl(var(--muted-foreground) / 0.09)";
+        ? "hsl(var(--running) / 0.12)"
+        : "hsl(var(--muted-foreground) / 0.10)";
   let tonnage = 0;
   let totalMinutes = 0;
   workouts.forEach(function (w) {
@@ -524,7 +527,7 @@ export default function DayPeekCard({
       <div className="pt-1">
         <div aria-hidden="true" className="relative h-1">
           <div
-            className="absolute bottom-0 left-4 transition-transform duration-200 ease-out motion-reduce:transition-none"
+            className="absolute bottom-0 left-4 transition-transform duration-250 ease-move motion-reduce:transition-none"
             style={{
               width: "calc((100% - 2rem - 36px) / 7)",
               transform: `translateX(calc(${String(weekdayIndex)} * (100% + 6px)))`,
@@ -533,14 +536,18 @@ export default function DayPeekCard({
             <div className="mx-auto size-2.5 rotate-45 rounded-[2px] bg-card -mb-1.5" />
           </div>
         </div>
-        {/* Another day's card follows its height over 240 ms, so the
-            cards below move with it instead of jumping, and its words come
-            in with a short fade (`FollowHeight`). */}
+        {/* Another day's card follows its height over DURATION_BASE, so the
+            cards below move with it instead of jumping, and its words glide
+            in subtly from the direction of the tapped day (`FollowHeight`). */}
         <FollowHeight>
           <m.div
             key={dateKey}
-            initial={motionSafe({ opacity: 0 })}
-            animate={{ opacity: 1 }}
+            initial={
+              peekDirection === 0
+                ? false
+                : motionSafe({ opacity: 0, x: peekDirection * 10 })
+            }
+            animate={{ opacity: 1, x: 0 }}
             transition={DAY_FADE}
             className="relative rounded-xl bg-card px-3 py-3 space-y-2 surface-flat"
           >
@@ -696,7 +703,7 @@ export default function DayPeekCard({
                   >
                     <ClipboardList
                       className="size-3.5 shrink-0"
-                      style={{ color: THEME.success }}
+                      style={{ color: THEME.semantic.nutrition }}
                     />
                     {/* The food diary's row, so its grams are the food
                       surface's, unspaced ("140g"), as Home's Food card
@@ -775,7 +782,9 @@ export default function DayPeekCard({
                         {runTemplate.config.targetDistanceKm
                           ? runDoseLine(
                               runTemplate,
-                              planningEasyPaceSPerKm(profile?.runFitness)
+                              planningEasyPaceSPerKm(profile?.runFitness),
+                              undefined,
+                              unit
                             )
                           : `${
                               runMinutesLine(
@@ -820,7 +829,7 @@ export default function DayPeekCard({
                     type="button"
                     onClick={() => setExtrasSheetOpen(true)}
                     aria-label={`${overflowCount} more extra ${overflowCount === 1 ? "run" : "runs"} logged for this date, open all`}
-                    className="inline-flex min-h-11 items-center gap-1.5 text-muted-foreground hover:text-foreground -ml-1 px-1 rounded-md transition active:scale-[0.97]"
+                    className="inline-flex min-h-11 items-center gap-1.5 text-muted-foreground hover:text-foreground -ml-1 px-1 rounded-md transition active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   >
                     <Footprints className="size-3.5 shrink-0 opacity-50 text-running" />
                     <span>
@@ -854,14 +863,15 @@ export default function DayPeekCard({
               (resolved.run.runDay !== null ||
                 manageLiftOn(day).workout !== null) && (
                 <div className="pt-1 border-t border-border/40">
-                  <button
-                    type="button"
+                  <Button
+                    variant="ghost"
+                    fullWidth
+                    leftIcon={<Settings2 className="size-3.5" />}
                     onClick={() => onManage(dateKey)}
-                    className="w-full inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-foreground px-2 min-h-[44px] rounded-lg transition-transform active:scale-[0.97]"
+                    className="text-xs font-semibold text-foreground px-2 rounded-lg"
                   >
-                    <Settings2 className="size-3.5" />
                     Manage day
-                  </button>
+                  </Button>
                 </div>
               )}
           </m.div>

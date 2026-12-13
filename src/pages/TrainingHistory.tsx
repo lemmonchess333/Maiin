@@ -57,6 +57,7 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { workoutsWithBests } from "@/lib/workoutBests";
 import { formatDayMonthYear, formatMonthYear } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
@@ -255,6 +256,15 @@ export default function TrainingHistory() {
     .filter((day): day is string => !!day && day < filters.from)
     .sort()
     .at(-1);
+  /* Nothing of the kind shown was ever saved, by the server's word: a new
+     account, for whom another date range finds nothing either. */
+  const noneYet =
+    empty &&
+    !searching &&
+    (filters.sport === "runs" ||
+      (lastLift.evidenceReady && lastLift.items.length === 0)) &&
+    (filters.sport === "lifts" ||
+      (lastRun.evidenceReady && lastRun.items.length === 0));
   // The rows on screen that set a new best, worked out after the page.
   const [bests, setBests] = useState<{ key: string; ids: Set<string> }>();
   const visible = sessions.slice(0, shownCount);
@@ -506,12 +516,48 @@ export default function TrainingHistory() {
             data-testid="sessions-reading"
             className="min-h-4 text-xs leading-4 text-muted-foreground"
           >
-            {waiting
-              ? "Loading saved lifts and runs…"
-              : pending
-                ? "Updating this period…"
-                : null}
+            {/* The count above already says it is loading; one line
+                saying so is enough. */}
+            {!waiting && pending ? "Updating this period…" : null}
           </p>
+          {!waiting &&
+            visible.length > 0 &&
+            (() => {
+              const shownKeys = new Set(visible.map((row) => row.key));
+              const liftCount = visible.filter(
+                (row) => row.kind === "lift"
+              ).length;
+              const visibleRuns = runItems.filter((r) =>
+                shownKeys.has(`run:${r.id}`)
+              );
+              const runDistanceM = visibleRuns.reduce(
+                (sum, r) =>
+                  sum + (Number.isFinite(r.distance) ? r.distance : 0),
+                0
+              );
+              const parts: string[] = [];
+              if (liftCount > 0) {
+                parts.push(
+                  `${liftCount} ${liftCount === 1 ? "lift" : "lifts"}`
+                );
+              }
+              if (visibleRuns.length > 0) {
+                parts.push(
+                  `${visibleRuns.length} ${visibleRuns.length === 1 ? "run" : "runs"}`
+                );
+                if (runDistanceM > 0) {
+                  parts.push(
+                    `${distanceIn(runDistanceM, unit).toFixed(1)} ${distanceUnitLabel(unit)}`
+                  );
+                }
+              }
+              if (parts.length < 2) return null;
+              return (
+                <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+                  {parts.join(" · ")}
+                </p>
+              );
+            })()}
         </div>
         {waiting ? (
           <Card
@@ -566,7 +612,7 @@ export default function TrainingHistory() {
                                 behavior: "instant",
                               });
                             }}
-                            className="flex min-h-[100px] items-center gap-[12px] p-[12px] text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                            className="flex min-h-[100px] items-center gap-[12px] p-[12px] text-left active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                           >
                             <span
                               className={cn(
@@ -668,43 +714,72 @@ export default function TrainingHistory() {
             action={{ label: "Try again", onClick: retry }}
           />
         ) : !pending && !failed ? (
-          <EmptyState
-            headline={
-              filters.search.trim()
-                ? "No matching sessions"
-                : "No saved sessions in this period"
-            }
-            sub={
-              filters.search.trim()
-                ? "Try another name or clear the search to see this period’s sessions."
-                : "Choose another date range to look through older training."
-            }
-            action={
-              filters.search.trim()
-                ? {
-                    label: "Clear search",
-                    onClick: () => change({ search: "" }),
-                    variant: "neutral",
-                  }
-                : lastDay
-                  ? {
-                      label: "Jump to your last session",
-                      variant: "neutral",
-                      onClick: () =>
-                        change({
-                          from: localDateString(
-                            addLocalDays(parseLocalDate(lastDay), -29)
-                          ),
-                          to: lastDay,
-                        }),
-                    }
-                  : {
-                      label: "Change dates",
-                      onClick: () => setDatesOpen(true),
-                      variant: "neutral",
-                    }
-            }
-          />
+          (() => {
+            const allTimeFrom = localDateString(
+              addLocalDays(parseLocalDate(today), -365 * 5)
+            );
+            const canWidenSearch =
+              filters.search.trim().length > 0 &&
+              (filters.from > allTimeFrom || filters.to < today);
+            if (noneYet)
+              return (
+                <EmptyState
+                  headline={`No ${noun}s yet`}
+                  sub={`Your ${noun === "session" ? "lifts and runs" : `${noun}s`} show here once you finish one.`}
+                  action={{
+                    label: "Go to Train",
+                    onClick: () => navigate("/program"),
+                  }}
+                />
+              );
+            return (
+              <EmptyState
+                headline={
+                  filters.search.trim()
+                    ? "No matching sessions"
+                    : "No saved sessions in this period"
+                }
+                sub={
+                  canWidenSearch
+                    ? "Nothing matched in this date range. Search across all your training or clear the search."
+                    : filters.search.trim()
+                      ? "Try another name or clear the search to see this period’s sessions."
+                      : "Choose another date range to look through older training."
+                }
+                action={
+                  canWidenSearch
+                    ? {
+                        label: "Search all time",
+                        onClick: () => change({ from: allTimeFrom, to: today }),
+                        variant: "neutral",
+                      }
+                    : filters.search.trim()
+                      ? {
+                          label: "Clear search",
+                          onClick: () => change({ search: "" }),
+                          variant: "neutral",
+                        }
+                      : lastDay
+                        ? {
+                            label: "Jump to your last session",
+                            variant: "neutral",
+                            onClick: () =>
+                              change({
+                                from: localDateString(
+                                  addLocalDays(parseLocalDate(lastDay), -29)
+                                ),
+                                to: lastDay,
+                              }),
+                          }
+                        : {
+                            label: "Change dates",
+                            onClick: () => setDatesOpen(true),
+                            variant: "neutral",
+                          }
+                }
+              />
+            );
+          })()
         ) : null}
       </section>
       {datesOpen && (

@@ -118,9 +118,9 @@ describe("FoodLogFlight", () => {
     expect(to.opacity).toBe(0);
   });
 
-  it("in the left view lands where that view's arc ends", () => {
-    // A quarter logged leaves three quarters: the left view's arc ends at
-    // nine o'clock, 122.1px left of the wheel's centre at 197,224.
+  it("in the left view lands where the filled arc ends", () => {
+    // Both views fill clockwise with what is logged: a quarter logged
+    // ends at three o'clock, 122.1px right of the wheel's centre at 197,224.
     setCalorieRingMode("left");
     stubAnimate();
     page();
@@ -129,7 +129,7 @@ describe("FoodLogFlight", () => {
     );
     const picture =
       document.querySelector<HTMLImageElement>("[data-food-flight]")!;
-    expect(parseFloat(picture.style.left)).toBeCloseTo(197 - 122.1 - 22, 1);
+    expect(parseFloat(picture.style.left)).toBeCloseTo(197 + 122.1 - 22, 1);
     expect(parseFloat(picture.style.top)).toBeCloseTo(224 - 22, 1);
   });
 

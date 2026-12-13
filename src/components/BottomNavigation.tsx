@@ -53,7 +53,7 @@ export default function BottomNavigation({
         page-navigation pattern. Removing the role rather than
         implementing a half-tablist that would confuse screen
         readers. */}
-        <div className="bottom-nav-frost max-w-md md:max-w-lg mx-auto flex items-stretch rounded-full p-[4px] lg:max-w-none lg:mx-0 lg:flex-col lg:gap-1 lg:rounded-none lg:px-3 lg:py-2">
+        <div className="bottom-nav-frost max-w-md md:max-w-lg mx-auto flex items-stretch rounded-full p-[5px] lg:max-w-none lg:mx-0 lg:flex-col lg:gap-1 lg:rounded-none lg:px-3 lg:py-2">
           {tabs.map((tab, tabIndex) => {
             const hasDot = tab.to === "/social" && socialNewActivity;
             const Icon = tab.icon;
@@ -108,7 +108,7 @@ export default function BottomNavigation({
                   // doesn't push siblings off-screen. Active state comes
                   // from activeTabForPath; Link also preserves aria-current
                   // on owned routes such as /user/:uid outside /social.
-                  "bottom-nav-link relative flex-1 min-w-0 min-h-[54px] flex flex-col items-center justify-center gap-1 rounded-full py-1.5 motion-safe:transition-colors lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:min-h-[44px] lg:rounded-xl lg:px-3.5 lg:py-2.5",
+                  "bottom-nav-link relative flex-1 min-w-0 min-h-[54px] flex flex-col items-center justify-center gap-[4px] rounded-full py-[6px] motion-safe:transition-colors lg:flex-none lg:flex-row lg:justify-start lg:gap-3 lg:min-h-[44px] lg:rounded-xl lg:px-3.5 lg:py-2.5",
                   isActive
                     ? "bottom-nav-link--active"
                     : "text-foreground hover:bg-muted/45"
@@ -123,7 +123,7 @@ export default function BottomNavigation({
                         main thread just as the next page mounted
                         (DESIGN_GUIDE §14h). */}
                     {isActive && (
-                      <div className="bottom-nav-pill absolute inset-0 rounded-full lg:rounded-xl ring-1 ring-inset ring-primary/15 z-0" />
+                      <div className="bottom-nav-pill absolute inset-0 rounded-full lg:rounded-xl ring-1 ring-inset ring-primary/10 z-0" />
                     )}
                     <div className="bottom-nav-icon relative z-10">
                       {/* DS3's own tab icons: an outline, and a

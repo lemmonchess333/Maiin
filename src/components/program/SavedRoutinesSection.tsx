@@ -25,7 +25,13 @@ import RoutineEditorSheet from "./RoutineEditorSheet";
  * routine editor. Each row launches the routine runner, or lets the user
  * edit or remove the saved template.
  */
-export default function SavedRoutinesSection() {
+export default function SavedRoutinesSection({
+  embedded = false,
+  onCountChange,
+}: {
+  embedded?: boolean;
+  onCountChange?: (count: number) => void;
+} = {}) {
   const uid = useUid();
   const [routines, setRoutines] = useState<SavedRoutine[]>([]);
   const [loading, setLoading] = useState(true);
@@ -60,6 +66,12 @@ export default function SavedRoutinesSection() {
       cancelled = true;
     };
   }, [uid, attempt]);
+
+  useEffect(() => {
+    if (!loading && !loadFailed) {
+      onCountChange?.(routines.length);
+    }
+  }, [loading, loadFailed, routines.length, onCountChange]);
 
   if (!uid) return null;
 
@@ -114,29 +126,49 @@ export default function SavedRoutinesSection() {
     });
   };
 
-  return (
-    <section className="pt-6 space-y-2" aria-label="Saved routines">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Bookmark
-            className="size-5 shrink-0"
-            style={{ color: THEME.lifting }}
-            aria-hidden="true"
-          />
-          <SectionHeading>Saved routines</SectionHeading>
+  const content = (
+    <>
+      {!embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Bookmark
+              className="size-5 shrink-0"
+              style={{ color: THEME.lifting }}
+              aria-hidden="true"
+            />
+            <SectionHeading>Saved routines</SectionHeading>
+          </div>
+          {(routines.length > 0 || loading || loadFailed) && (
+            <Button
+              variant="ghost"
+              size="md"
+              className="min-h-11 text-xs"
+              leftIcon={<Plus className="size-4" aria-hidden="true" />}
+              onClick={() => {
+                haptic("light");
+                setEditorState({ open: true, routine: null });
+              }}
+            >
+              New
+            </Button>
+          )}
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          leftIcon={<Plus className="size-4" aria-hidden="true" />}
-          onClick={() => {
-            haptic("light");
-            setEditorState({ open: true, routine: null });
-          }}
-        >
-          New
-        </Button>
-      </div>
+      ) : routines.length > 0 ? (
+        <div className="flex justify-end">
+          <Button
+            variant="ghost"
+            size="md"
+            className="min-h-11 text-xs"
+            leftIcon={<Plus className="size-4" aria-hidden="true" />}
+            onClick={() => {
+              haptic("light");
+              setEditorState({ open: true, routine: null });
+            }}
+          >
+            New routine
+          </Button>
+        </div>
+      ) : null}
 
       {loadFailed && routines.length === 0 ? (
         <ErrorState
@@ -161,7 +193,8 @@ export default function SavedRoutinesSection() {
           </div>
           <Button
             variant="secondary"
-            size="sm"
+            size="md"
+            className="min-h-11 text-xs"
             leftIcon={<Plus className="size-4" aria-hidden="true" />}
             onClick={() => {
               haptic("light");
@@ -251,6 +284,16 @@ export default function SavedRoutinesSection() {
           onSaved={handleSaved}
         />
       )}
+    </>
+  );
+
+  if (embedded) {
+    return <div className="space-y-2">{content}</div>;
+  }
+
+  return (
+    <section className="pt-6 space-y-2" aria-label="Saved routines">
+      {content}
     </section>
   );
 }

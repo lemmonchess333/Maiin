@@ -16,6 +16,7 @@
 
 import { useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
 
@@ -82,15 +83,24 @@ export function ChoiceSheet({
   logTag = "choiceSheet",
 }: ChoiceSheetProps) {
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    if (!open) setPendingId(null);
+  }
 
   async function handleSelect(choice: Choice): Promise<void> {
     if (pendingId) return;
+    haptic("light");
     setPendingId(choice.id);
     try {
       await choice.onSelect();
+      haptic("success");
       onClose();
     } catch (err) {
+      haptic("error");
       logger.warn(`[${logTag}] ${choice.id} writer failed`, err);
+    } finally {
       setPendingId(null);
     }
   }
@@ -98,12 +108,13 @@ export function ChoiceSheet({
   return (
     <BottomSheet
       open={open}
-      onOpenChange={(o) => !o && onClose()}
+      onOpenChange={(o) => !o && !pendingId && onClose()}
+      dismissible={!pendingId}
       title={title}
       description={description}
       hideHeader={hideHeader}
     >
-      <div className="px-5 pb-6 pt-4 space-y-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-4 space-y-4">
         {/* The drag handle, ONLY when the sheet's own header (which draws
             one) is hidden. With a title the two stacked — a pill under the
             description on the session chooser and the goal-reached ask,

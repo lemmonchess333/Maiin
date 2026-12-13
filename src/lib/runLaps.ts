@@ -214,3 +214,26 @@ export function parseRunLapSplits(raw: unknown): RunLapSplit[] {
   }
   return out;
 }
+
+/** Safe reader for persisted manual lap anchors on run resume snapshots. */
+export function parseLapAnchors(raw: unknown): LapAnchor[] {
+  if (!Array.isArray(raw)) return [];
+  const out: LapAnchor[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const r = entry as Record<string, unknown>;
+    if (
+      typeof r.elapsed !== "number" ||
+      !Number.isFinite(r.elapsed) ||
+      r.elapsed < 0 ||
+      typeof r.distance !== "number" ||
+      !Number.isFinite(r.distance) ||
+      r.distance < 0
+    ) {
+      continue;
+    }
+    out.push({ elapsed: r.elapsed, distance: r.distance });
+  }
+  return out;
+}
+

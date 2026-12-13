@@ -822,12 +822,17 @@ describe("Upgrade — where 'not now' goes", () => {
   });
 
   it("from anywhere else, 'Not now' goes back, where the page it left keeps its place", () => {
-    renderWithProbe("?from=food");
-    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
-    expect(screen.getByLabelText("Current route")).toHaveTextContent(
-      "/settings"
-    );
-    expect(scrollTo).not.toHaveBeenCalled();
+    window.history.replaceState({ idx: 1 }, "");
+    try {
+      renderWithProbe("?from=food");
+      fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+      expect(screen.getByLabelText("Current route")).toHaveTextContent(
+        "/settings"
+      );
+      expect(scrollTo).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, "");
+    }
   });
 
   it("checkout from the trial-ended prompt is attributed to it", async () => {
@@ -881,10 +886,32 @@ describe("Upgrade — where 'not now' goes", () => {
       })
     ).toBeInTheDocument();
     cleanup();
+    renderPage("/upgrade?from=race_plan");
+    expect(
+      screen.getByRole("heading", {
+        name: "Unlock your full race plan",
+      })
+    ).toBeInTheDocument();
+    cleanup();
+    renderPage("/upgrade?from=paces");
+    expect(
+      screen.getByRole("heading", {
+        name: "Running paces that follow your fitness",
+      })
+    ).toBeInTheDocument();
+    cleanup();
     renderPage("/upgrade?from=trial_end");
     expect(
       screen.getByRole("heading", { name: "Keep your Pro tools" })
     ).toBeInTheDocument();
+  });
+
+  it("shows an immediate confirmation banner when a native purchase succeeds", async () => {
+    purchaseMock.mockResolvedValueOnce({ kind: "bought" });
+    renderPlans();
+    fireEvent.click(screen.getByRole("button", { name: /Start Pro/ }));
+    const message = await screen.findByText("You’re on Pro.");
+    expect(message.closest('[role="status"]')).toBeInTheDocument();
   });
 
   it("checkout from the Food entry is attributed to the Food page", async () => {
@@ -965,6 +992,32 @@ describe("Upgrade — checkout return banner", () => {
       "Payment received"
     );
     expect(screen.queryByText("Home screen")).toBeNull();
+  });
+
+  it("closing Upgrade after returning from cancelled checkout routes Home rather than browser back", () => {
+    window.history.replaceState({ idx: 1 }, "");
+    try {
+      render(
+        <MemoryRouter
+          initialEntries={["/external-checkout", "/upgrade?checkout=cancelled"]}
+          initialIndex={1}
+        >
+          <Routes>
+            <Route path="/external-checkout" element={<p>Stripe checkout</p>} />
+            <Route path="/upgrade" element={<Upgrade />} />
+            <Route path="/" element={<p>Home screen</p>} />
+          </Routes>
+        </MemoryRouter>
+      );
+      expect(screen.getByRole("status").textContent).toContain(
+        "Checkout cancelled"
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Close" }));
+      expect(screen.getByText("Home screen")).toBeInTheDocument();
+      expect(screen.queryByText("Stripe checkout")).toBeNull();
+    } finally {
+      window.history.replaceState(null, "");
+    }
   });
 });
 

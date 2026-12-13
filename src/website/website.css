@@ -41,14 +41,14 @@
   font-size: var(--ds-text-hero);
   line-height: 1.08;
   letter-spacing: -0.02em;
-  font-weight: 800;
+  font-weight: 700;
   text-wrap: balance;
 }
 .site-h2 {
   font-size: var(--ds-text-h1);
   line-height: 1.12;
   letter-spacing: -0.015em;
-  font-weight: 800;
+  font-weight: 700;
   text-wrap: balance;
 }
 .site-lede {

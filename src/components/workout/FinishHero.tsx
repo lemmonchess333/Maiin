@@ -182,7 +182,7 @@ export default function FinishHero({
                a little of its floor, so on a short phone (320 by 568) the
                week's caption, what comes next, stays on the first screen. */
             review
-              ? "h-[112px]"
+              ? "h-[136px]"
               : compactObject
                 ? fill
                   ? "min-h-[clamp(150px,24svh,220px)] flex-1"
@@ -197,7 +197,7 @@ export default function FinishHero({
           )}
         >
           <m.div
-            className="absolute inset-0 flex items-center justify-center"
+            className="absolute inset-0 flex items-center justify-center pb-1"
             initial={reduce ? false : { opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, ease: EASE_OVERSHOOT }}

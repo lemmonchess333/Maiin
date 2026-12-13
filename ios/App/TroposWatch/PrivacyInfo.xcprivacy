@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- The Apple Watch companion app's own privacy manifest. It collects
+	     nothing directly and makes no network requests; live run snapshots
+	     and heart-rate samples travel over WatchConnectivity to the paired
+	     iPhone app, whose manifest declares Tropos's data collection.
+	     Pinned by src/lib/__tests__/iosPrivacyDeclarations.test.ts. -->
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<!-- UserDefaults. CA92.1: app-local UserDefaults.standard stores
+		     TroposWatchTransportGeneration in WatchRunModel.swift so stale
+		     WatchConnectivity replays from an earlier session are ignored. -->
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

@@ -268,7 +268,7 @@ export default function Circuit() {
     ) {
       switchedIndexRef.current = index;
       audio.speak(CIRCUIT_SWITCH_CUE);
-      haptic("light");
+      haptic("medium");
     }
   }, [player, audio, steps, running]);
 
@@ -311,26 +311,33 @@ export default function Circuit() {
 
   // The screen is held on only while the clock runs.
   const pause = () => {
+    haptic("medium");
     timer.pause();
     void wakeLock.release();
     dispatch({ type: "pause" });
   };
   const resume = () => {
+    haptic("light");
     timer.resume();
     void wakeLock.request();
     dispatch({ type: "resume" });
   };
   const askEnd = () => {
+    haptic("light");
     timer.pause();
     void wakeLock.release();
     dispatch({ type: "askEnd" });
   };
   const keepGoing = () => {
+    haptic("light");
     timer.resume();
     void wakeLock.request();
     dispatch({ type: "keepGoing" });
   };
-  const askDiscard = () => dispatch({ type: "askDiscard" });
+  const askDiscard = () => {
+    haptic("warning");
+    dispatch({ type: "askDiscard" });
+  };
   // Back (the browser's, or a phone's) asks before it leaves anything
   // unsaved, as the buttons do: during a circuit, whether to end it; on a
   // finish that saves, whether to discard it; and while it saves, it
@@ -346,17 +353,20 @@ export default function Circuit() {
     { sticky: true }
   );
   const leave = () => {
+    haptic("medium");
     void wakeLock.release();
     dispatch({ type: "discard" });
     navigate("/program", { replace: true });
   };
   const end = () => {
+    haptic("light");
     void wakeLock.release();
     dispatch({ type: "end" });
   };
 
   const save = async () => {
     if (!circuit || !progress || !user) return;
+    haptic("medium");
     dispatch({ type: "save" });
     try {
       const receipt = await completeCircuit({
@@ -381,6 +391,7 @@ export default function Circuit() {
       // The finish stays, saved, with its post (Circ1 (11)): shared on the
       // person's standing answer, or the one question.
       setShare(receipt.share);
+      haptic("success");
       dispatch({ type: "saved", workoutId: receipt.workoutId });
       toast.success(
         receipt.syncStatus === "queued"
@@ -388,6 +399,7 @@ export default function Circuit() {
           : "Circuit saved"
       );
     } catch (error) {
+      haptic("error");
       logger.warn("[Circuit] save failed", error);
       dispatch({ type: "failed", error: "Couldn’t save. Try again." });
     }
@@ -399,7 +411,10 @@ export default function Circuit() {
         offers={offers}
         kit={kit}
         onChoose={choose}
-        onClose={() => navigate("/program", { replace: true })}
+        onClose={() => {
+          haptic("light");
+          navigate("/program", { replace: true });
+        }}
       />
     );
 
@@ -424,11 +439,17 @@ export default function Circuit() {
           saving={phase === "saving" || phase === "saved"}
           share={phase === "saved" ? share : null}
           error={session.error}
-          onRate={(effort) => dispatch({ type: "rate", effort })}
+          onRate={(effort) => {
+            haptic("select");
+            dispatch({ type: "rate", effort });
+          }}
           onSave={() => void save()}
           onDiscard={askDiscard}
           onClose={leave}
-          onDone={() => navigate("/program", { replace: true })}
+          onDone={() => {
+            haptic("light");
+            navigate("/program", { replace: true });
+          }}
         />
         <ConfirmDialog
           open={phase === "discarding"}
@@ -463,9 +484,15 @@ export default function Circuit() {
         upNext={nextWorkStep?.move.name ?? null}
         onPause={pause}
         onResume={resume}
-        onSkip={() => player.skip(timer.elapsed, 0)}
+        onSkip={() => {
+          haptic("light");
+          player.skip(timer.elapsed, 0);
+        }}
         onEnd={askEnd}
-        onToggleVoice={() => setVoice((on) => !on)}
+        onToggleVoice={() => {
+          haptic("rigid");
+          setVoice((on) => !on);
+        }}
       />
       <ConfirmDialog
         open={phase === "ending"}

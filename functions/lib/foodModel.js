@@ -70,10 +70,92 @@ function foodResponseText(data) {
     .join("");
 }
 
+/**
+ * Validate and normalize the JSON returned by Gemini for analyzeFood and
+ * analyzeFoodText so prompt-injected responses cannot return arbitrary JSON
+ * payloads, unbounded strings/arrays, or malformed non-object shapes as HTTP 200.
+ *
+ * Returns null when the payload is not a valid nutrition analysis object.
+ */
+const MAX_FOOD_ITEMS = 25;
+const MAX_NAME_CHARS = 120;
+const MAX_PORTION_CHARS = 80;
+const VALID_CONFIDENCE = new Set(["high", "medium", "low"]);
+
+function clampFoodNumber(value, max) {
+  if (typeof value === "string" && value.trim() !== "") {
+    value = Number(value);
+  }
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return 0;
+  }
+  return Math.min(Math.round(value * 10) / 10, max);
+}
+
+function sanitizeFoodAnalysisResponse(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const rawName = typeof raw.foodName === "string" ? raw.foodName.trim() : "";
+  if (!rawName) return null;
+  if (!Array.isArray(raw.items)) return null;
+
+  const items = [];
+  for (const entry of raw.items.slice(0, MAX_FOOD_ITEMS)) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+    const name = typeof entry.name === "string" ? entry.name.trim() : "";
+    if (!name) continue;
+    const portionSize =
+      typeof entry.portionSize === "string"
+        ? entry.portionSize.trim().slice(0, MAX_PORTION_CHARS)
+        : "1 serving";
+    items.push({
+      name: name.slice(0, MAX_NAME_CHARS),
+      portionSize: portionSize || "1 serving",
+      calories: clampFoodNumber(entry.calories, 15000),
+      protein: clampFoodNumber(entry.protein, 1000),
+      carbs: clampFoodNumber(entry.carbs, 2000),
+      fat: clampFoodNumber(entry.fat, 1000),
+    });
+  }
+
+  const rawConfidence =
+    typeof raw.confidence === "string"
+      ? raw.confidence.trim().toLowerCase()
+      : "medium";
+  const confidence = VALID_CONFIDENCE.has(rawConfidence)
+    ? rawConfidence
+    : "medium";
+
+  const sum = (field) =>
+    Math.round(items.reduce((acc, it) => acc + it[field], 0) * 10) / 10;
+
+  return {
+    foodName: rawName.slice(0, MAX_NAME_CHARS),
+    items,
+    totalCalories:
+      items.length > 0 && !(Number(raw.totalCalories) > 0)
+        ? sum("calories")
+        : clampFoodNumber(raw.totalCalories, 25000),
+    totalProtein:
+      items.length > 0 && !(Number(raw.totalProtein) > 0)
+        ? sum("protein")
+        : clampFoodNumber(raw.totalProtein, 1500),
+    totalCarbs:
+      items.length > 0 && !(Number(raw.totalCarbs) > 0)
+        ? sum("carbs")
+        : clampFoodNumber(raw.totalCarbs, 3000),
+    totalFat:
+      items.length > 0 && !(Number(raw.totalFat) > 0)
+        ? sum("fat")
+        : clampFoodNumber(raw.totalFat, 1500),
+    confidence,
+  };
+}
+
 module.exports = {
   FOOD_MODEL,
   FOOD_MODEL_LOCATION,
   foodModelUrl,
   foodGenerationConfig,
   foodResponseText,
+  sanitizeFoodAnalysisResponse,
 };

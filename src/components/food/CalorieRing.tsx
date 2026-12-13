@@ -122,10 +122,8 @@ export default function CalorieRing({
     isLeftMode,
   });
 
-  /* The arc follows the left and logged switch, as MacroFactor's does
-     (`ringFill` has the reasons): in the logged view it grows as food is
-     logged, from the bare grey track; in the left view it is full with
-     nothing logged and empties as food is logged. */
+  /* The first lap always fills as food is logged (`ringFill`), in both
+     views, while the centre figure and label follow the left/logged switch. */
   const fillRatio = ringFill(consumed, target, mode);
   const strokeDashoffset = CIRCUMFERENCE * (1 - fillRatio);
 
@@ -198,7 +196,7 @@ export default function CalorieRing({
         ariaLabel + ". Tap to toggle between calories left and calories logged."
       }
       className={cn(
-        "relative aspect-square block focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-full",
+        "relative aspect-square block rounded-full active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         // Never wider than what holds it: at larger text on the phone
         // the ring's rem size outgrew its card.
         /* Food's wheel is 264px (Food11 call 2; 176 before), a drawing
@@ -208,7 +206,7 @@ export default function CalorieRing({
            outgrows it at larger text. */
         hero
           ? "@container w-[264px] max-w-full mx-auto"
-          : "w-26 max-w-full shrink-0"
+          : "@container w-[104px] max-w-full shrink-0"
       )}
     >
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="relative size-full">
@@ -247,7 +245,7 @@ export default function CalorieRing({
               travels with the head: the same transition. Only over a
               full first lap: on the left view's empty one there is
               nothing to keep the head apart from. */}
-          {isOver && !isLeftMode && (
+          {isOver && (
             <m.circle
               data-lap-gap=""
               cx={CENTER}
@@ -312,7 +310,7 @@ export default function CalorieRing({
                     className={cn(
                       "font-extrabold font-figure tabular-nums leading-none tracking-tight text-foreground",
                       compact
-                        ? "text-2xl"
+                        ? "text-[clamp(1.25rem,23cqw,var(--text-2xl))]"
                         : "text-[clamp(1.75rem,25cqw,var(--text-display))]"
                     )}
                   >
@@ -347,8 +345,8 @@ export default function CalorieRing({
                     className={cn(
                       "font-medium text-muted-foreground",
                       hero
-                        ? "mt-2 max-w-[72cqw] text-center text-balance text-sm font-mono tabular-nums"
-                        : "mt-1 text-xs"
+                        ? "mt-2 max-w-[72cqw] text-center text-balance text-sm leading-tight font-mono tabular-nums"
+                        : "mt-1 max-w-[78cqw] text-center text-[clamp(0.6875rem,11.5cqw,0.875rem)] leading-tight"
                     )}
                   >
                     {hero ? (

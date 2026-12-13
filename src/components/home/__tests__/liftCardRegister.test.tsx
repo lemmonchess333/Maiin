@@ -170,5 +170,9 @@ describe("the lift card's muscle line", () => {
       /^about \d+ min$/.test(el?.textContent ?? "")
     );
     expect(minutes).toHaveClass("whitespace-nowrap");
+    // Clipped leading gutter prevents wrapped durations from starting line 2
+    // with an orphan leading middle dot ("· about 2 h 13 min").
+    expect(line).toHaveClass("overflow-hidden");
+    expect(line.querySelector("[data-meta-separator]")).not.toBeNull();
   });
 });

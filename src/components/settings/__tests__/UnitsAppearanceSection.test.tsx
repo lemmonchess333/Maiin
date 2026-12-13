@@ -239,6 +239,27 @@ describe("appearance", () => {
     });
   });
 
+  it("offers System as a third OS-following theme choice", () => {
+    const selectTheme = vi.fn();
+    render(
+      <UnitsAppearanceSection
+        inline
+        profile={makeProfile({ darkMode: true })}
+        toggleUnit={vi.fn()}
+        toggleDark={vi.fn()}
+        themeMode="dark"
+        selectTheme={selectTheme}
+        toggleHideWeightNumber={vi.fn()}
+      />
+    );
+    fireEvent.click(option("Theme", "System"));
+    expect(selectTheme).toHaveBeenCalledWith("system");
+    expect(track).toHaveBeenCalledWith("settings_toggle_changed", {
+      toggle: "theme",
+      value: "system",
+    });
+  });
+
   it("hides the weight number from its switch", () => {
     const { toggleHideWeightNumber } = renderSection({
       hideWeightNumber: false,

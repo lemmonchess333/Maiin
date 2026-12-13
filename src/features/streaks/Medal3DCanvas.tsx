@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { RotateCw } from "lucide-react";
-import { IconButton } from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
-import { cn } from "@/lib/utils";
 import { TIER_PALETTES } from "./tierPalettes";
 import {
   drawMedalBackCanvas,
@@ -28,7 +31,10 @@ export interface Medal3DCanvasProps {
  * silhouette. Corner rounding lets bevelled edges catch continuous specular
  * highlights as the medal spins.
  */
-function createRoundedHexShape(radius: number, cornerRadius: number): THREE.Shape {
+function createRoundedHexShape(
+  radius: number,
+  cornerRadius: number
+): THREE.Shape {
   const shape = new THREE.Shape();
   const vertices: Array<{ x: number; y: number }> = [];
   for (let i = 0; i < 6; i++) {
@@ -66,7 +72,10 @@ function createRoundedHexShape(radius: number, cornerRadius: number): THREE.Shap
 }
 
 /** Map ShapeGeometry XY coordinates [-radius..radius] onto [0..1] square UVs. */
-function normalizePlanarUVs(geometry: THREE.BufferGeometry, radius: number): void {
+function normalizePlanarUVs(
+  geometry: THREE.BufferGeometry,
+  radius: number
+): void {
   const pos = geometry.attributes.position;
   const uvs = new Float32Array(pos.count * 2);
   const span = radius * 2;
@@ -87,7 +96,6 @@ export default function Medal3DCanvas({
   spec,
   width,
   height,
-  surface = "surface",
   onFallback,
 }: Medal3DCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -99,6 +107,9 @@ export default function Medal3DCanvas({
     rotX: 0.08,
     velY: 0.042,
     dragging: false,
+    startX: 0,
+    startY: 0,
+    moved: false,
     lastX: 0,
     lastY: 0,
     lastMoveTime: 0,
@@ -150,7 +161,11 @@ export default function Medal3DCanvas({
     const aspect = width / Math.max(1, height);
     const camera = new THREE.PerspectiveCamera(32, aspect, 0.1, 20);
     // Keep the medal generously framed across both square (badge) and 3:4 (medal) stages.
-    camera.position.set(0, spec.shape === "round" ? 0.08 : 0, aspect < 0.9 ? 4.85 : 4.25);
+    camera.position.set(
+      0,
+      spec.shape === "round" ? 0.08 : 0,
+      aspect < 0.9 ? 4.85 : 4.25
+    );
 
     // Offline studio reflection environment — zero network requests.
     const pmrem = new THREE.PMREMGenerator(renderer);
@@ -307,13 +322,16 @@ export default function Medal3DCanvas({
 
     // Optional passive phone-tilt light sweep (never prompts for permissions).
     const onOrientation = (event: DeviceOrientationEvent) => {
-      if (typeof event.gamma !== "number" || typeof event.beta !== "number") return;
+      if (typeof event.gamma !== "number" || typeof event.beta !== "number")
+        return;
       const p = physicsRef.current;
       p.gyroX = Math.max(-1, Math.min(1, event.gamma / 45));
       p.gyroY = Math.max(-1, Math.min(1, (event.beta - 45) / 45));
     };
     if (typeof window.addEventListener === "function") {
-      window.addEventListener("deviceorientation", onOrientation, { passive: true });
+      window.addEventListener("deviceorientation", onOrientation, {
+        passive: true,
+      });
     }
 
     const onContextLost = (event: Event) => {
@@ -398,6 +416,16 @@ export default function Medal3DCanvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [specKey, width, height, onFallback]);
 
+  const handleFlip = () => {
+    haptic("select");
+    const p = physicsRef.current;
+    p.dragging = false;
+    p.velY = 0;
+    // Flip cleanly to the nearest opposite face (0 <-> PI mod 2PI).
+    const halfTurns = Math.round(p.rotY / Math.PI);
+    p.flipTargetY = (halfTurns + 1) * Math.PI;
+  };
+
   const handlePointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
     e.stopPropagation();
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -405,6 +433,9 @@ export default function Medal3DCanvas({
     p.dragging = true;
     p.flipTargetY = null;
     p.velY = 0;
+    p.startX = e.clientX;
+    p.startY = e.clientY;
+    p.moved = false;
     p.lastX = e.clientX;
     p.lastY = e.clientY;
     p.lastMoveTime = performance.now();
@@ -413,6 +444,12 @@ export default function Medal3DCanvas({
   const handlePointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
     const p = physicsRef.current;
     if (!p.dragging) return;
+    if (
+      !p.moved &&
+      Math.hypot(e.clientX - p.startX, e.clientY - p.startY) > 6
+    ) {
+      p.moved = true;
+    }
     const dx = e.clientX - p.lastX;
     const dy = e.clientY - p.lastY;
     const now = performance.now();
@@ -434,20 +471,29 @@ export default function Medal3DCanvas({
     const p = physicsRef.current;
     if (!p.dragging) return;
     p.dragging = false;
+    if (!p.moved) {
+      handleFlip();
+      return;
+    }
     // If the user paused their finger before lifting, zero out residual flick velocity.
     if (performance.now() - p.lastMoveTime > 90) {
       p.velY = 0;
     }
   };
 
-  const handleFlip = () => {
-    haptic("select");
+  const handlePointerCancel = () => {
     const p = physicsRef.current;
+    if (!p.dragging) return;
     p.dragging = false;
     p.velY = 0;
-    // Flip cleanly to the nearest opposite face (0 <-> PI mod 2PI).
-    const halfTurns = Math.round(p.rotY / Math.PI);
-    p.flipTargetY = (halfTurns + 1) * Math.PI;
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLCanvasElement>) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      handleFlip();
+    }
   };
 
   return (
@@ -460,32 +506,22 @@ export default function Medal3DCanvas({
       <canvas
         ref={canvasRef}
         data-testid="medal-3d-canvas"
+        role="button"
+        tabIndex={0}
         width={width}
         height={height}
-        aria-label={`${spec.title} 3D ${spec.tier} ${spec.shape === "hex" ? "badge" : "medal"}. Drag to spin 360 degrees.`}
-        className="block touch-none select-none cursor-grab active:cursor-grabbing"
+        aria-label={`${spec.title} 3D ${spec.tier} ${spec.shape === "hex" ? "badge" : "medal"}. ${
+          showingBack
+            ? "Showing engraved back. Tap to show front, or drag to spin."
+            : "Drag to spin 360 degrees, or tap to flip to engraved back."
+        }`}
+        className="block rounded-2xl touch-none select-none cursor-grab active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         style={{ width, height }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-      />
-      <IconButton
-        variant="ghost"
-        aria-label={
-          showingBack ? "Show front face" : "Flip to engraved back"
-        }
-        icon={<RotateCw className="size-4" />}
-        onClick={(e) => {
-          e.stopPropagation();
-          handleFlip();
-        }}
-        className={cn(
-          "absolute -right-3 -bottom-1 rounded-full border",
-          surface === "stage"
-            ? "border-stage-foreground/15 bg-stage-raised/85 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised text-stage-foreground hover:bg-stage-raised"
-            : "border-border/70 bg-card/85 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-card text-foreground hover:bg-card"
-        )}
+        onPointerCancel={handlePointerCancel}
+        onKeyDown={handleKeyDown}
       />
     </div>
   );

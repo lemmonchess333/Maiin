@@ -1,3 +1,4 @@
+import "@fontsource-variable/archivo/wght.css";
 import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
 import { THEME } from "@/lib/theme";
 import type { BadgeTier } from "./badges";

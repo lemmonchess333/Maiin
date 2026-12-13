@@ -340,12 +340,38 @@ async function dueEmail(kind, uid, data, deps) {
   };
 }
 
+/** Reason an existing emailState entry already settles this send, or null. */
+function settledReason(entry, nowMs) {
+  if (!entry) return null;
+  if (entry.state === "sent") return "sent";
+  if (entry.state === "failed") return "failed";
+  if (nowMs - entry.firstAttemptAt > IDEMPOTENCY_WINDOW_MS) return "expired";
+  if (nowMs - entry.lastAttemptAt < RETRY_AFTER_MS) return "in-flight";
+  return null;
+}
+
 /** One person, one email. Returns what happened, as a fixed code. */
 async function emailOne(kind, uid, data, deps) {
   const due = await dueEmail(kind, uid, data, deps);
   if (due.skip) return due.skip;
   // An email goes only with a link that works (lib/emailUnsubscribe.js).
   if (!emailUnsubscribe.isLinkableUid(uid)) return "no-link";
+  // Cheap pre-check against settings/emailState: skips deletion-lock reads,
+  // Auth getUser, and 4 subcollection queries on repeat hourly sweeps for
+  // users whose email for this period already went (or permanently failed).
+  const stateSnap = await deps.db
+    .collection("users")
+    .doc(uid)
+    .collection("settings")
+    .doc("emailState")
+    .get();
+  if (stateSnap.exists) {
+    const preSkip = settledReason(
+      entryOf(stateSnap.data() || {}, kind, due.key),
+      deps.nowMs
+    );
+    if (preSkip) return preSkip;
+  }
   if (!(await deps.shouldProceed(deps.db, uid))) return "account-deleting";
   const account = await deps.getAccount(uid);
   if (!account || !account.email) return "no-email";
@@ -476,16 +502,22 @@ async function authAccount(uid) {
   }
 }
 
-/** The time of the person's latest meal, by when it was logged. */
+/** The time of the person's latest non-deleted meal, by when it was logged. */
 async function latestMealMs(db, uid) {
   const snap = await db
     .collection("users")
     .doc(uid)
     .collection("meals")
     .orderBy("createdAt", "desc")
-    .limit(1)
+    .limit(5)
     .get();
-  return snap.empty ? null : millisOf((snap.docs[0].data() || {}).createdAt);
+  for (const doc of snap.docs) {
+    const data = doc.data() || {};
+    if (data.deletedAt != null) continue;
+    const ms = millisOf(data.createdAt);
+    if (ms !== null) return ms;
+  }
+  return null;
 }
 
 /** The day's allowance of these emails, claimed one at a time. */
