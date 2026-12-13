@@ -1,5 +1,6 @@
 import { memo, useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { IconButton } from "@/components/ui/IconButton";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import { haptic } from "@/lib/haptic";
 
@@ -62,23 +63,17 @@ function FoodDateBar({
        gutter it answers: a rem margin doubled at 2x text and put the
        chevron past the screen's edge. */
     <div className="-ml-[12px] inline-flex items-center">
-      <button
-        type="button"
+      <IconButton
+        variant="ghost"
         onClick={() => {
           haptic("select");
           onPrev();
         }}
         disabled={!canGoBack}
         aria-label="Previous day"
-        /* 44×44 hit area; the icon stays 16px so the cluster reads as
-           one pill rather than three buttons. */
-        className="size-[44px] flex items-center justify-center rounded-full hover:bg-muted active:scale-[0.95] transition disabled:opacity-40 disabled:active:scale-100"
-      >
-        <ChevronLeft
-          aria-hidden="true"
-          className="size-5 text-muted-foreground"
-        />
-      </button>
+        icon={<ChevronLeft className="size-5 text-muted-foreground" />}
+        className="rounded-full"
+      />
       <div className="relative inline-flex items-center">
         <button
           type="button"
@@ -91,7 +86,7 @@ function FoodDateBar({
           }}
           /* The name carries what the button shows, then what it does. */
           aria-label={`${isToday ? "Today, " : ""}${shortDate}. Select date`}
-          className="flex min-h-[44px] items-center px-0.5 active:scale-[0.97] transition-transform"
+          className="flex min-h-[44px] items-center rounded-lg px-0.5 active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {/* The row's own line of text: "Today" at the body size and bold,
               the date beside it and quieter. On another day the date is the
@@ -134,21 +129,17 @@ function FoodDateBar({
           className="absolute inset-0 h-full w-full opacity-0 cursor-pointer"
         />
       </div>
-      <button
-        type="button"
+      <IconButton
+        variant="ghost"
         onClick={() => {
           haptic("select");
           onNext();
         }}
         disabled={!canGoForward}
         aria-label="Next day"
-        className="size-[44px] flex items-center justify-center rounded-full hover:bg-muted active:scale-[0.95] transition disabled:opacity-40 disabled:active:scale-100"
-      >
-        <ChevronRight
-          aria-hidden="true"
-          className="size-5 text-muted-foreground"
-        />
-      </button>
+        icon={<ChevronRight className="size-5 text-muted-foreground" />}
+        className="rounded-full"
+      />
     </div>
   );
 }

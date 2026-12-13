@@ -428,7 +428,11 @@ describe("DS ratchets — surface-level drift", () => {
   // 271 → 254: migrated RunBottomSheet stop dialog (×6), FoodCameraModal
   // camera/blocked/failure controls (×8), RunSetupModal Back, LiftSessionView
   // Add exercise, and DayPeekCard Manage day onto Button/IconButton primitives.
-  const RAW_BUTTON_BASELINE = 254;
+  // 254 → 243: migrated RunDetail Back/Replay (×3), WorkoutSession plate
+  // calculator and Remove set (×2), FoodDateBar prev/next (×2),
+  // NutritionSection goal weight stepper (×2), and ShoesManager default/retire
+  // actions (×2) onto Button/IconButton primitives.
+  const RAW_BUTTON_BASELINE = 243;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

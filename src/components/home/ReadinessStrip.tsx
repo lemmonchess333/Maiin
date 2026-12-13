@@ -32,7 +32,7 @@ export default function ReadinessStrip({
   const connectLink = onConnectBody ? (
     <button
       type="button"
-      className="pointer-events-auto mt-1 inline-flex min-h-11 items-center text-sm font-medium text-foreground underline underline-offset-2"
+      className="pointer-events-auto mt-1 inline-flex min-h-11 items-center rounded-md text-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       onClick={function () {
         haptic("light");
         void onConnectBody();
@@ -56,7 +56,7 @@ export default function ReadinessStrip({
             {" "}
             <button
               type="button"
-              className="inline-flex min-h-11 items-center px-1 font-medium text-foreground underline underline-offset-2"
+              className="inline-flex min-h-11 items-center rounded-md px-1 font-medium text-foreground underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               onClick={function () {
                 onFeel(null);
               }}
@@ -72,7 +72,7 @@ export default function ReadinessStrip({
            sentence it is. */
         <button
           type="button"
-          className="mt-1 flex min-h-11 w-full items-center text-left text-sm"
+          className="mt-1 flex min-h-11 w-full items-center rounded-md text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           onClick={function () {
             haptic("light");
             onEasier();

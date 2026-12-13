@@ -1393,7 +1393,7 @@ export default function FoodAnalyzer({
                             aria-label={`Restore ${item.name}`}
                             /* 16px of text, reaching 14px past it each
                                side: a 44px tap area. */
-                            className="flex items-center gap-1 text-xs font-medium text-foreground hover:opacity-80 transition active:scale-95 shrink-0 relative before:absolute before:-inset-3.5 before:content-['']"
+                            className="flex items-center gap-1 rounded-md text-xs font-medium text-foreground hover:opacity-80 transition active:scale-95 shrink-0 relative before:absolute before:-inset-3.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                           >
                             <RotateCcw className="size-3" />
                             Restore
@@ -1439,7 +1439,7 @@ export default function FoodAnalyzer({
                               }
                               aria-label={`Decrease ${item.name} portion`}
                               disabled={item.multiplier <= 0.5}
-                              className="size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full bg-muted flex items-center justify-center text-muted-foreground hover:bg-muted/70 disabled:opacity-40 active:scale-90 transition-transform"
+                              className="size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full bg-muted flex items-center justify-center text-muted-foreground hover:bg-muted/70 disabled:opacity-40 active:scale-90 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
                               <Minus className="size-3.5" />
                             </button>
@@ -1453,7 +1453,7 @@ export default function FoodAnalyzer({
                               }
                               aria-label={`Increase ${item.name} portion`}
                               disabled={item.multiplier >= 4}
-                              className="size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full bg-muted flex items-center justify-center text-muted-foreground hover:bg-muted/70 disabled:opacity-40 active:scale-90 transition-transform"
+                              className="size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full bg-muted flex items-center justify-center text-muted-foreground hover:bg-muted/70 disabled:opacity-40 active:scale-90 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
                               <Plus className="size-3.5" />
                             </button>
@@ -1469,7 +1469,7 @@ export default function FoodAnalyzer({
                                16px gap lets the two reaches meet rather
                                than overlap, where this one, drawn later,
                                would take every tap. */
-                            className="ml-2 size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 active:scale-90 transition shrink-0"
+                            className="ml-2 size-7 relative before:absolute before:-inset-2 before:content-[''] rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive-strong hover:bg-destructive/10 active:scale-90 transition shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                           >
                             <X className="size-3.5" />
                           </button>

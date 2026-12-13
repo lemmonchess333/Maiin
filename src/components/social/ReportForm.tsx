@@ -186,7 +186,7 @@ export default function ReportForm({
                   setSubReason(null);
                 }}
                 className={cn(
-                  "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-sm border",
+                  "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-sm border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                   "motion-safe:transition-colors",
                   isSelected
                     ? "border-primary bg-primary/10 text-foreground"
@@ -224,7 +224,7 @@ export default function ReportForm({
                     setSubReason(sr);
                   }}
                   className={cn(
-                    "min-h-11 px-3 py-2 rounded-lg text-xs font-medium",
+                    "min-h-11 px-3 py-2 rounded-lg text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     "motion-safe:transition-colors",
                     isSelected
                       ? "bg-primary-strong text-primary-foreground"
@@ -332,7 +332,7 @@ function ActionCheckbox({
         onChange(!checked);
       }}
       className={cn(
-        "w-full flex items-start gap-3 px-3 py-2.5 rounded-lg border text-left",
+        "w-full min-h-11 flex items-start gap-3 px-3 py-2.5 rounded-lg border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         "motion-safe:transition motion-safe:active:scale-[0.99]",
         checked
           ? "border-primary/30 bg-primary/5"

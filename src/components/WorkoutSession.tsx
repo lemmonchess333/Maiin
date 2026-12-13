@@ -3359,17 +3359,16 @@ export default function WorkoutSession({
                       }
                       accessory={
                         isBarbell ? (
-                          <button
-                            type="button"
+                          <IconButton
+                            variant="ghost"
                             aria-label="Plate calculator"
+                            icon={<Disc className="size-[16px]" />}
                             onClick={() => {
                               haptic("light");
                               setShowPlates(true);
                             }}
-                            className="flex size-[44px] shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                          >
-                            <Disc className="size-[16px]" aria-hidden="true" />
-                          </button>
+                            className="rounded-lg text-muted-foreground hover:text-foreground"
+                          />
                         ) : undefined
                       }
                     />
@@ -3484,7 +3483,7 @@ export default function WorkoutSession({
                         <Tooltip content={<p>{cue.tooltip}</p>}>
                           <button
                             type="button"
-                            className="min-h-11 text-xs text-muted-foreground underline decoration-dotted underline-offset-2"
+                            className="min-h-11 rounded-md px-1 text-xs text-muted-foreground underline decoration-dotted underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                           >
                             {cue.text}
                           </button>
@@ -3745,7 +3744,7 @@ export default function WorkoutSession({
                           haptic("select");
                         }}
                         className={cn(
-                          "flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted",
+                          "flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                           // An outline, not a fill: the working set's chip
                           // is the muted fill, and vanished into a muted row.
                           selected &&
@@ -3778,18 +3777,19 @@ export default function WorkoutSession({
                     already has. Offered only for a removable extra, so the
                     normal case gains no control. */}
                   {extraSetIndex(currentExIndex) === typeSheet && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="ghost"
+                      fullWidth
+                      leftIcon={<Trash2 className="size-5" />}
                       onClick={() => {
                         removeSet(currentExIndex, typeSheet);
                         setTypeSheet(null);
                         haptic("medium");
                       }}
-                      className="flex w-full min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 text-left text-base font-semibold text-destructive-strong transition-colors hover:bg-muted"
+                      className="justify-start gap-3 px-3 py-2.5 text-base font-semibold text-destructive-strong hover:bg-muted"
                     >
-                      <Trash2 className="size-5" aria-hidden="true" />
                       Remove set
-                    </button>
+                    </Button>
                   )}
                 </div>
               </BottomSheet>
