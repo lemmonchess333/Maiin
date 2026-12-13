@@ -85,8 +85,14 @@ export async function writeHomeWidgetSnapshot(
 ): Promise<boolean> {
   const native = nativePlugin();
   if (!native) return false;
-  const { writtenAt, ...rest } = snapshot;
-  const content = JSON.stringify(rest);
+  const { writtenAt, food, water, ...rest } = snapshot;
+  // Strip per-section `updatedAt` timestamps alongside top-level `writtenAt`
+  // so unchanged Home re-renders don't defeat the 15-minute write throttle.
+  const content = JSON.stringify({
+    ...rest,
+    food: sectionContent(food),
+    water: sectionContent(water),
+  });
   if (
     lastWritten &&
     lastWritten.content === content &&
@@ -136,6 +142,10 @@ export async function writeHomeWidgetSections(
   };
   try {
     await native.writeSections({ sections: JSON.stringify(write) });
+    // The stored snapshot diverged from Home's last full snapshot: drop the
+    // cached full-snapshot key so returning to Home with reverted totals
+    // never gets wrongly deduped.
+    lastWritten = null;
     rememberSections(sections.account, write, nowMs);
     return true;
   } catch {

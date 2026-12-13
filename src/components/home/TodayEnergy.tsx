@@ -16,7 +16,6 @@ import MacroColumn, {
   MacroColumnPlaceholder,
   type MacroColumnKey,
 } from "@/components/food/MacroColumn";
-import { cn } from "@/lib/utils";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
@@ -130,53 +129,7 @@ export default function TodayEnergy({
       })}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-base font-bold text-foreground">Food</h2>
-          {/* Its place is kept while the day's meals are read, unseen and
-              out of reach: drawn only once they landed, it could wrap the
-              heading's row at large text and move the card under it. */}
-          {!hideUnknownTotals && (
-            <div
-              role="group"
-              aria-label="Calorie view"
-              aria-hidden={caloriesPending || undefined}
-              inert={caloriesPending}
-              className={cn(
-                "inline-flex items-center rounded-full bg-muted p-0.5 chip-edge dark:border-transparent",
-                caloriesPending && "invisible"
-              )}
-            >
-              {(
-                [
-                  { id: "left", label: "Left" },
-                  { id: "eaten", label: "Logged" },
-                ] as const
-              ).map((opt) => {
-                const active = mode === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      if (mode !== opt.id) {
-                        haptic("light");
-                        setCalorieRingMode(opt.id);
-                      }
-                    }}
-                    className={
-                      active
-                        ? "relative min-h-[28px] rounded-full bg-card px-3 py-1 text-caption font-semibold text-foreground shadow-sm before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                        : "relative min-h-[28px] rounded-full px-3 py-1 text-caption font-medium text-muted-foreground before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-[''] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    }
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <h2 className="text-base font-bold text-foreground">Food</h2>
         {/* The one way into the food log: nutrition-tinted, a full 44px
             target. The orange is the -strong step, not the identity: the
             identity is a fill colour and reads 2.77:1 as text here. */}
@@ -185,7 +138,7 @@ export default function TodayEnergy({
           onClick={() => haptic()}
           className={buttonClasses({
             variant: "nutrition-tinted",
-            className: "rounded-full",
+            className: "rounded-full px-3.5 gap-1.5",
           })}
         >
           <Plus className="size-4" aria-hidden="true" />
@@ -221,14 +174,14 @@ export default function TodayEnergy({
         </div>
       )}
       {!hideUnknownTotals && (
-        <div className="mt-3 flex items-center gap-2.5 @max-[12em]:flex-col">
+        <div className="mt-3 flex items-center gap-2.5 @max-[18em]:flex-col">
           {caloriesPending ? (
             <span
               role="status"
               aria-label="Today’s calories still loading"
               className="shrink-0"
             >
-              <Skeleton className="size-26 rounded-full" />
+              <Skeleton className="size-[104px] rounded-full" />
             </span>
           ) : (
             <CalorieRing
@@ -244,7 +197,7 @@ export default function TodayEnergy({
               ringDurationMs={600}
             />
           )}
-          <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5 @max-[12em]:w-full">
+          <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5 @max-[18em]:w-full @max-[14em]:grid-cols-1">
             {macros.map((m) => (
               <div key={m.key} className="flex min-w-0 px-0.5 py-1">
                 {caloriesPending ? (
@@ -259,6 +212,7 @@ export default function TodayEnergy({
                     label={m.label}
                     color={macroAccent[m.key]}
                     mode={mode}
+                    showTargetWhenLogged
                     onTap={toggleMode}
                   />
                 )}

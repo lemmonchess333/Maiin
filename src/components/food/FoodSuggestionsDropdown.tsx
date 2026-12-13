@@ -319,7 +319,7 @@ function FoodSuggestionsDropdown({
   return (
     <div
       ref={ref}
-      className="absolute z-20 left-0 right-0 mt-1 bg-card border border-border rounded-xl shadow-lg overflow-hidden pb-20 max-h-80 overflow-y-auto"
+      className="absolute z-20 left-0 right-0 mt-1 bg-card border border-border rounded-xl elevated-shadow overflow-hidden pb-1 max-h-80 overflow-y-auto"
     >
       {quickAdd && quickAdd.items.length > 0 && (
         <div>
@@ -336,7 +336,10 @@ function FoodSuggestionsDropdown({
               the same rows framed as EXAMPLES, not as their own history. */}
           <div className="px-4 pt-2 pb-1 flex items-center gap-1.5">
             {!quickAdd.asExamples && (
-              <Star aria-hidden="true" className="size-3 text-muted-foreground" />
+              <Star
+                aria-hidden="true"
+                className="size-3 text-muted-foreground"
+              />
             )}
             <SectionLabel as="span" tier="section">
               {quickAdd.asExamples ? "Examples" : "Log again"}
@@ -345,7 +348,7 @@ function FoodSuggestionsDropdown({
           {quickAdd.items.map((item) => (
             <div
               key={item.key}
-              className="flex items-center border-b border-border/30"
+              className="flex items-center border-b border-border/30 last:border-0"
             >
               <button
                 type="button"
@@ -372,7 +375,7 @@ function FoodSuggestionsDropdown({
                   userSelect: "none",
                 }}
                 className={cn(
-                  "flex-1 min-w-0 min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2 border-b border-border/30 last:border-0",
+                  "flex-1 min-w-0 min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2",
                   quickAdd.adding !== null && "opacity-60 cursor-not-allowed"
                 )}
               >
@@ -394,7 +397,10 @@ function FoodSuggestionsDropdown({
                   aria-label={`Change portion for ${item.name}`}
                   disabled={quickAdd.adding !== null}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => quickAdd.onEditPortion?.(item)}
+                  onClick={() => {
+                    haptic("light");
+                    quickAdd.onEditPortion?.(item);
+                  }}
                   icon={<Pencil className="size-4" />}
                 />
               )}
@@ -492,7 +498,10 @@ function FoodSuggestionsDropdown({
               <button
                 type="button"
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => onSelectPantry(p)}
+                onClick={() => {
+                  haptic("light");
+                  onSelectPantry(p);
+                }}
                 className="flex-1 min-w-0 min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2"
               >
                 <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
@@ -514,7 +523,10 @@ function FoodSuggestionsDropdown({
                 <IconButton
                   aria-label={`Change portion for ${p.name}`}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => onEditPantryPortion(p)}
+                  onClick={() => {
+                    haptic("light");
+                    onEditPantryPortion(p);
+                  }}
                   icon={<Pencil className="size-4" />}
                 />
               )}
@@ -529,7 +541,10 @@ function FoodSuggestionsDropdown({
               type="button"
               key={`ai-${i}`}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onSelectSuggestion(s)}
+              onClick={() => {
+                haptic("light");
+                onSelectSuggestion(s);
+              }}
               className="w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2 border-b border-border/30 last:border-0"
             >
               <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
@@ -557,7 +572,10 @@ function FoodSuggestionsDropdown({
               type="button"
               key={`off-${i}`}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onSelectOff(food)}
+              onClick={() => {
+                haptic("light");
+                onSelectOff(food);
+              }}
               className="w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors border-b border-border/30 last:border-0"
             >
               <div className="flex items-start justify-between gap-2">
@@ -570,7 +588,7 @@ function FoodSuggestionsDropdown({
                       {food.brand}
                     </p>
                   )}
-                  <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-muted-foreground">
                     {/* `text-nutrition-strong`, the theme-aware AA step for
                         orange text on a card — not `text-orange-500`, which
                         is raw Tailwind palette (#ff6900) and not a Tropos
@@ -579,13 +597,19 @@ function FoodSuggestionsDropdown({
                         hex-literal lint cannot see it. tokens.css is
                         explicit that calorie/macro context belongs to
                         --nutrition, never the generic warm ramp. */}
-                    <span className="text-nutrition-strong font-medium">
+                    <span className="text-nutrition-strong font-medium font-mono tabular-nums">
                       {food.calories} {CALORIE_UNIT}
                     </span>
                     <span>&middot;</span>
-                    <span>P {food.protein}g</span>
-                    <span>C {food.carbs}g</span>
-                    <span>F {food.fat}g</span>
+                    <span className="font-mono tabular-nums">
+                      P {food.protein}g
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      C {food.carbs}g
+                    </span>
+                    <span className="font-mono tabular-nums">
+                      F {food.fat}g
+                    </span>
                     {food.unitConfidence === "low" ? (
                       // OFF omitted a serving_size, so the macros above are
                       // per-100g and the ServingSizeDrawer will ask on select.

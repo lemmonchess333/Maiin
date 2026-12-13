@@ -2,6 +2,7 @@
 import "@fontsource-variable/archivo/wdth-italic.css";
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
 /** The set the rest leads to: "Set 2" or "Warm-up 3", its weight and
@@ -118,7 +119,10 @@ export default function RestRing({
             </span>
             <button
               type="button"
-              onClick={() => setPresetsOpen((open) => !open)}
+              onClick={() => {
+                haptic("select");
+                setPresetsOpen((open) => !open);
+              }}
               aria-expanded={presetsOpen}
               aria-label={`Rest time remaining ${clock(remaining)}. Tap to pick a quick duration`}
               className="rounded-xl px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition"
@@ -144,6 +148,7 @@ export default function RestRing({
               size="sm"
               className="min-h-11 px-3 font-mono tabular-nums"
               onClick={() => {
+                haptic("select");
                 onExtend(preset.seconds - (target - seconds));
                 setPresetsOpen(false);
               }}
@@ -163,7 +168,10 @@ export default function RestRing({
               size="sm"
               className="min-h-11 whitespace-nowrap px-3"
               aria-label="Remove 15 seconds of rest"
-              onClick={() => onExtend(-15)}
+              onClick={() => {
+                haptic("light");
+                onExtend(-15);
+              }}
             >
               <span>
                 −<span className="font-mono tabular-nums">15</span> s
@@ -175,7 +183,10 @@ export default function RestRing({
             size="sm"
             className="min-h-11 whitespace-nowrap px-3"
             aria-label="Add 15 seconds of rest"
-            onClick={() => onExtend(15)}
+            onClick={() => {
+              haptic("light");
+              onExtend(15);
+            }}
           >
             {/* One span: the Button lays its children out with a gap. */}
             <span>
@@ -186,7 +197,10 @@ export default function RestRing({
             variant="ghost"
             size="sm"
             className="min-h-11 whitespace-nowrap px-3"
-            onClick={onStop}
+            onClick={() => {
+              haptic("soft");
+              onStop();
+            }}
           >
             End rest
           </Button>

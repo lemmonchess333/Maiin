@@ -1,9 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import ReadinessStrip from "../ReadinessStrip";
 import { readinessFor, type ReadinessInput } from "@/lib/readiness";
 
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
+
+afterEach(cleanup);
 
 const quiet: ReadinessInput = {
   feel: null,
@@ -20,7 +22,7 @@ function draw(
 ) {
   const onFeel = vi.fn();
   const onEasier = vi.fn();
-  render(
+  const rendered = render(
     <ReadinessStrip
       readiness={readinessFor(input)}
       feel={input.feel}
@@ -30,24 +32,22 @@ function draw(
       onConnectBody={onConnectBody}
     />
   );
-  return { onFeel, onEasier };
+  return { ...rendered, onFeel, onEasier };
 }
 
 describe("ReadinessStrip", () => {
-  it("asks how you feel when nothing is known, and keeps the answer", () => {
-    const { onFeel } = draw(quiet);
-    const group = screen.getByRole("group", { name: "How do you feel today?" });
-    const answers = within(group)
-      .getAllByRole("button")
-      .map((b) => b.textContent);
-    expect(answers).toEqual(["Good", "Tired", "Rough"]);
-    fireEvent.click(within(group).getByRole("button", { name: "Tired" }));
-    expect(onFeel).toHaveBeenCalledWith("tired");
-    // No word is claimed before anything is known.
-    expect(screen.queryByText(/Ready|Steady|Go easy/)).toBeNull();
+  it("renders nothing on a normal day when no objective signal fired", () => {
+    const { container } = draw(quiet);
+    expect(container).toBeEmptyDOMElement();
+    expect(
+      screen.queryByRole("group", { name: "How do you feel today?" })
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Good" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tired" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Rough" })).toBeNull();
   });
 
-  it("says the word and its fact, offers the easier session, and lets the answer change", () => {
+  it("says the word and its fact, offers the easier session, and lets a stored answer clear", () => {
     const { onFeel, onEasier } = draw({ ...quiet, feel: "tired" });
     expect(screen.getByText("Steady")).toBeInTheDocument();
     expect(screen.getByText(/You said you’re tired/)).toBeInTheDocument();
@@ -69,7 +69,7 @@ describe("ReadinessStrip", () => {
     ).toBeNull();
   });
 
-  it("a fact the app read has no Change: only the person's own word does", () => {
+  it("a fact the app read has no Change: only a stored feel answer does", () => {
     draw({ ...quiet, hardRunYesterday: true, todayLoadsLegs: true });
     expect(screen.getByText("Steady")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change" })).toBeNull();
@@ -78,7 +78,7 @@ describe("ReadinessStrip", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers Pro on the phone sleep and heart once, and a free account nothing", () => {
+  it("offers Pro on the phone sleep and heart once even with no readiness signal, and a free account nothing", () => {
     const connect = vi.fn(() => Promise.resolve());
     draw(quiet, connect);
     fireEvent.click(
@@ -87,6 +87,7 @@ describe("ReadinessStrip", () => {
       })
     );
     expect(connect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("How do you feel today?")).toBeNull();
   });
 
   it("has no Apple Health link without the Pro connect", () => {

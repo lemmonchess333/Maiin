@@ -59,6 +59,18 @@ export function useEasierTodayRecommendation(day: WorkoutDay | undefined) {
   return useMemo(() => {
     if (!day) return null;
     const yesterday = localDateString(addLocalDays(parseLocalDate(today), -1));
+    const lowerBodyDay = isLowerBodyDay(day);
+    const hardRunToday =
+      evidenceReady &&
+      runs.some(
+        (run) =>
+          isVolumeEligible(run) &&
+          runEvidenceDate(run) === today &&
+          isHardRun(run)
+      );
+    if (hardRunToday && lowerBodyDay) {
+      return { recommended: true, reason: "you ran hard earlier today" };
+    }
     const hardRunYesterday =
       evidenceReady &&
       runs.some(
@@ -69,7 +81,7 @@ export function useEasierTodayRecommendation(day: WorkoutDay | undefined) {
       );
     const training = easierTodayRecommendation({
       hardRunYesterday,
-      lowerBodyDay: isLowerBodyDay(day),
+      lowerBodyDay,
     });
     if (training.recommended) return training;
     if (feel === "rough") {

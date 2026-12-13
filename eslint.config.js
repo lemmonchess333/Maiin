@@ -6,6 +6,7 @@ import reactRefresh from "eslint-plugin-react-refresh";
 import jsxA11y from "eslint-plugin-jsx-a11y";
 import tseslint from "typescript-eslint";
 import { defineConfig, globalIgnores } from "eslint/config";
+import tropos from "./scripts/eslint/tropos-rules.js";
 
 // The colour, theme and motion rules every source file is held to. A
 // file that needs one rule more (PALETTE_TABLES, below) spreads these
@@ -207,6 +208,41 @@ export default defineConfig([
         },
       ],
     },
+  },
+  // ── One date, one time of day, one unit treatment ──────────────────
+  // CLAUDE.md's Conventions, held by scripts/eslint/tropos-rules.js. An
+  // exception is an eslint-disable-next-line at its site with the reason;
+  // --max-warnings 0 fails on one that no longer disables anything.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: [
+      "src/test/**",
+      "src/**/__tests__/**",
+      "src/**/*.test.{ts,tsx}",
+      "src/**/*.spec.{ts,tsx}",
+    ],
+    plugins: { tropos },
+    rules: {
+      "tropos/date-treatment": "error",
+      "tropos/time-treatment": "error",
+      "tropos/unit-treatment": "error",
+    },
+  },
+  // The helpers' home, where a date's and a time's patterns are written.
+  {
+    files: ["src/utils/formatters.ts"],
+    plugins: { tropos },
+    rules: {
+      "tropos/date-treatment": ["error", { home: true }],
+      "tropos/time-treatment": ["error", { home: true }],
+    },
+  },
+  // The rasterised share card's compact stats ("12.3km") are a
+  // deliberate variant for its small figures: see distanceLabel2Compact.
+  {
+    files: ["src/components/share/ShareCardRenderer.tsx"],
+    plugins: { tropos },
+    rules: { "tropos/unit-treatment": "off" },
   },
   // ── No unconditionally disabled unit/rules tests (replaces noDisabledTests.test.ts) ──
   // Conditional skips (describe.skipIf, ternary describe.skip) remain allowed.

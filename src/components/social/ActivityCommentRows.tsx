@@ -1,6 +1,7 @@
 import { IconButton } from "@/components/ui/IconButton";
 import { m, AnimatePresence } from "framer-motion";
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
+import { useMotionSafe } from "@/hooks/useMotionSafe";
 import MotionMaxRoot from "@/components/MotionMaxRoot";
 import { MoreHorizontal, Trash2 } from "lucide-react";
 import type { CommentReaction } from "@/lib/socialApi";
@@ -26,6 +27,7 @@ export default function ActivityCommentRows({
   thread: ActivityComments;
 }) {
   const { comments, viewerUid, deletingId, setPanel, react } = thread;
+  const motionSafe = useMotionSafe();
   return (
     <MotionMaxRoot>
       {/* initial={false}: the thread opens settled; a comment added or
@@ -43,10 +45,10 @@ export default function ActivityCommentRows({
               /* Position only: a row whose height changes (its reactions
                  wrapping) is redrawn at its size, not stretched to it. */
               layout="position"
-              initial={{ opacity: 0, y: 10 }}
+              initial={motionSafe({ opacity: 0, y: 10 })}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, x: -100, height: 0 }}
-              transition={{ duration: 0.2, ease: EASE_OUT }}
+              exit={motionSafe({ opacity: 0, x: -100, height: 0 })}
+              transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
               className="flex gap-2 group"
             >
               <ProfileLink

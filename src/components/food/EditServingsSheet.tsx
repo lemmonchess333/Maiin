@@ -279,11 +279,11 @@ function EditServingsSheet({
   const [saving, setSaving] = useState(false);
   const saveGuard = useInFlightGuard();
   const stepServingsDown = useCallback(() => {
-    haptic("light");
+    haptic("select");
     setTarget((n) => Math.max(1, n - 1));
   }, []);
   const stepServingsUp = useCallback(() => {
-    haptic("light");
+    haptic("select");
     setTarget((n) => n + 1);
   }, []);
   const servingsLessHold = useHoldRepeat(
@@ -924,7 +924,7 @@ function EditServingsSheet({
           <button
             type="button"
             onClick={() => {
-              haptic("light");
+              haptic("warning");
               onDelete();
             }}
             disabled={saving}

@@ -31,6 +31,15 @@ describe("RunStatGrid", () => {
     );
   });
 
+  it("gives a run with no climb three figures, the last across the card", () => {
+    render(<RunStatGrid stats={[stats[0], stats[1], stats[3]]} />);
+    const calories = screen.getByText("Calories").parentElement!;
+    expect(calories).toHaveClass("col-span-2");
+    expect(calories).not.toHaveClass("border-r");
+    expect(screen.getByText("Time").parentElement).toHaveClass("border-r");
+    expect(screen.queryByText("Elevation gain")).toBeNull();
+  });
+
   it("sets the figures plain, with no colour of their own", () => {
     render(<RunStatGrid stats={stats} />);
     const pace = screen.getByText("Average pace").nextElementSibling!;

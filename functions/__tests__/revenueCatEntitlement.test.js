@@ -815,10 +815,42 @@ describe("trials", () => {
       { sandboxAllowed: true }
     );
     expect(allowed.write.subscriptionTrial).toMatchObject({ willRenew: true });
+    expect(allowed.write.hasUsedTrial).toBe(true);
     const refused = rc.planEntitlementWrite(
       LONDON,
       trialSnapshot({ sandbox: true })
     );
     expect(refused.write).not.toHaveProperty("subscriptionTrial");
+    expect(refused.write).not.toHaveProperty("hasUsedTrial");
+  });
+
+  it("stamps hasUsedTrial once a real RevenueCat trial is observed, including on lapse", () => {
+    const first = rc.planEntitlementWrite(LONDON, trialSnapshot());
+    expect(first.write.hasUsedTrial).toBe(true);
+    const again = rc.planEntitlementWrite(
+      { ...LONDON, ...first.write },
+      trialSnapshot({ requestMs: NOW + 1000 })
+    );
+    expect(again.write).not.toHaveProperty("hasUsedTrial");
+
+    // Legacy user who had a RevenueCat trial before hasUsedTrial was stamped:
+    // lapsing still stamps hasUsedTrial so they are not re-offered a free week.
+    const legacyTrialUser = {
+      ...LONDON,
+      subscriptionTier: "pro",
+      subscriptionSource: "ios_iap",
+      revenueCat: {
+        entitlementActive: true,
+        store: "app_store",
+        syncedAtMs: NOW,
+        periodType: "trial",
+      },
+    };
+    const lapsed = rc.planEntitlementWrite(
+      legacyTrialUser,
+      trialSnapshot({ requestMs: TRIAL_END + DAY })
+    );
+    expect(lapsed.result).toBe("revoked");
+    expect(lapsed.write.hasUsedTrial).toBe(true);
   });
 });

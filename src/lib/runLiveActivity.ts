@@ -79,6 +79,7 @@ let activityId: string | null = null;
 let starting: Promise<void> | null = null;
 let lastUpdateAt = 0;
 let lastPayloadKey = "";
+let lastPaused = false;
 /** Updates sent while the run was moving, which is what turns the pose. */
 let movingUpdates = 0;
 let listening = false;
@@ -88,8 +89,9 @@ type Hex = `#${string}`;
 const CARD_BG = "#17171B" as const; // THEME.surface — the run overlay is always-dark
 /* Literal hex is DELIBERATE here (DS2 exemption): the Live Activity plugin
    renders natively and cannot resolve CSS custom properties, and this
-   overlay is always-dark, where #8E8E93 measures ~4.9:1 — passing. */
-const TEXT_MUTED = "#8E8E93" as const;
+   overlay is always-dark. #B7B7BE matches dark --muted-foreground (>6.8:1
+   even over the coral glow). */
+const TEXT_MUTED = "#B7B7BE" as const;
 /* The plugin's ColorString wants a template-literal hex; THEME.running is
    typed plain string. The value IS "#D4637A" — assert the shape once. */
 const CORAL = THEME.running as Hex;
@@ -136,6 +138,8 @@ const runGlyph = (size: number): LayoutElement => ({
   type: "image",
   properties: [
     { systemName: "figure.run" },
+    { resizable: true },
+    { contentMode: "fit" },
     { color: CORAL },
     { width: size },
     { height: size },
@@ -294,7 +298,7 @@ export function runCardData(
   const distanceValue = cut < 0 ? data.distance : data.distance.slice(0, cut);
   const distanceUnit = cut < 0 ? "" : data.distance.slice(cut + 1);
   return {
-    kicker: data.label.toUpperCase(),
+    kicker: data.label,
     distanceValue,
     distanceUnit,
     elapsed: data.elapsed,
@@ -350,6 +354,7 @@ async function beginRunActivity(data: RunActivityData): Promise<void> {
     activityId = result.activityId;
     lastUpdateAt = Date.now();
     lastPayloadKey = JSON.stringify(data);
+    lastPaused = Boolean(data.paused);
     movingUpdates = 0;
   } catch (err) {
     logger.warn("[runLiveActivity] start failed", err);
@@ -359,18 +364,22 @@ async function beginRunActivity(data: RunActivityData): Promise<void> {
 /**
  * Push fresh stats. Throttled to one OS call per MIN_UPDATE_INTERVAL_MS
  * and skipped entirely when nothing changed — ActivityKit budgets
- * updates, and the caller ticks every second.
+ * updates, and the caller ticks every second. Pause/resume transitions
+ * bypass the throttle so the lock-screen badge reacts immediately.
  */
 export async function updateRunActivity(data: RunActivityData): Promise<void> {
   if (activityId === null) return;
   const key = JSON.stringify(data);
   const now = Date.now();
+  const paused = Boolean(data.paused);
+  const pausedChanged = paused !== lastPaused;
   if (key === lastPayloadKey) return;
-  if (now - lastUpdateAt < MIN_UPDATE_INTERVAL_MS) return;
+  if (!pausedChanged && now - lastUpdateAt < MIN_UPDATE_INTERVAL_MS) return;
   // Claim the slot before the await so a per-second caller can't stack
   // parallel updates while one is in flight.
   lastUpdateAt = now;
   lastPayloadKey = key;
+  lastPaused = paused;
   // A paused run holds its pose.
   if (!data.paused) movingUpdates += 1;
   const step = Math.floor(movingUpdates / UPDATES_PER_POSE);
@@ -393,6 +402,7 @@ export async function endRunActivity(final?: RunActivityData): Promise<void> {
   const id = activityId;
   activityId = null;
   lastPayloadKey = "";
+  lastPaused = false;
   if (id === null) return;
   try {
     const plugin = (await loadLiveActivities())?.plugin;
@@ -415,5 +425,6 @@ export function __resetRunActivityForTests(): void {
   starting = null;
   lastUpdateAt = 0;
   lastPayloadKey = "";
+  lastPaused = false;
   movingUpdates = 0;
 }

@@ -133,16 +133,14 @@ for (const name of baseline.coldStart ?? []) {
     shrunk.push(`${name}: no longer preloaded — remove it from coldStart`);
 }
 
-/* The first-paint fonts (scripts/first-paint-fonts.ts): Barlow's five
-   Latin weights and Archivo's Latin file, each preloaded from index.html
-   and each a file the build emitted. A preload that names a missing
-   file fetches nothing useful, and one that goes missing brings back the
-   swap from the fallback face on a first web visit. */
+/* The first-paint fonts (scripts/first-paint-fonts.ts): Barlow's four
+   Latin weights (400–700), each preloaded from index.html and each a file
+   the build emitted. Archivo Variable loads lazily on Arena/share chunks. */
 const html = readFileSync(indexPath, "utf8");
 const fontPreloads = [...html.matchAll(/<link\b[^>]*\bas="font"[^>]*>/g)].map(
   ([tag]) => tag
 );
-const FIRST_PAINT_FONT_FILES = 6;
+const FIRST_PAINT_FONT_FILES = 4;
 if (fontPreloads.length !== FIRST_PAINT_FONT_FILES) {
   failures.push(
     `index.html preloads ${fontPreloads.length} fonts, not the ${FIRST_PAINT_FONT_FILES} first-paint files (scripts/first-paint-fonts.ts)`

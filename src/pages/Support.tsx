@@ -33,7 +33,7 @@ export default function Support() {
           </p>
         </div>
 
-        <div className="space-y-5 text-sm text-foreground/80 leading-relaxed">
+        <div className="space-y-6 max-w-prose text-body text-foreground/80 leading-relaxed">
           <section className="space-y-3">
             <p>
               Something broken, confusing, or missing? Email us and we’ll get
@@ -49,7 +49,7 @@ export default function Support() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               Help us help you
             </h2>
             <p>Including these makes most issues a one-reply fix:</p>
@@ -62,7 +62,7 @@ export default function Support() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               Sign-in problems
             </h2>
             <p>

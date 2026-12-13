@@ -266,6 +266,7 @@ async function safeSearch(bytes, accessToken, fetchImpl = fetch) {
       "Content-Type": "application/json",
     },
     body,
+    signal: AbortSignal.timeout(15_000),
   });
   const data = await response.json().catch(() => null);
   const result = data && Array.isArray(data.responses) && data.responses[0];

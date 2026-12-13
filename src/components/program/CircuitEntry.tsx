@@ -15,14 +15,46 @@ import { CIRCUIT_PATH } from "@/features/circuit/circuitPath";
  * named by its words, the title and then the line under it, as they are
  * drawn: every word on a control is in its name (WCAG 2.5.3).
  */
-export default function CircuitEntry() {
+export default function CircuitEntry({
+  embedded = false,
+}: {
+  embedded?: boolean;
+} = {}) {
   const titleId = useId();
+
+  if (embedded) {
+    return (
+      <Link
+        to={CIRCUIT_PATH}
+        onClick={() => haptic("light")}
+        className="flex min-h-[52px] items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/40 active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+      >
+        <Timer
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-foreground">
+            Circuit
+          </span>{" "}
+          <span className="block text-xs text-muted-foreground">
+            Work and rest on a clock, 10 to 30 min.
+          </span>
+        </span>
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+      </Link>
+    );
+  }
+
   return (
     <section className="pt-3" aria-labelledby={titleId}>
       <Link
         to={CIRCUIT_PATH}
         onClick={() => haptic("light")}
-        className="flex min-h-[44px] items-center gap-[12px] rounded-xl bg-card p-[12px] surface-flat transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-[44px] items-center gap-[12px] rounded-xl bg-card p-[12px] surface-flat transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <span
           className="size-[36px] shrink-0 rounded-lg flex items-center justify-center"

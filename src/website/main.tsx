@@ -15,9 +15,8 @@
 import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
-// The app's two faces and its styles, as src/main.tsx loads them.
+// The app's UI face and its styles, as src/main.tsx loads them.
 import "@/styles/barlow.css";
-import "@fontsource-variable/archivo/wght.css";
 import "@/index.css";
 import "@/website/website.css";
 import WebsiteRoutes from "@/website/WebsiteRoutes";

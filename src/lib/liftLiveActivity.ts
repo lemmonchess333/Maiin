@@ -92,7 +92,7 @@ type Hex = `#${string}`;
 /* Literal hex, as the run's card has it: the plugin draws natively and
    reads no CSS custom property. The card is always dark. */
 const CARD_BG = "#17171B" as const;
-const TEXT_MUTED = "#8E8E93" as const;
+const TEXT_MUTED = "#B7B7BE" as const;
 const LIFT = THEME.lifting as Hex;
 const LIFT_LIGHT = THEME.liftingLight as Hex;
 /** The card's soft light: the lift's purple at about a fifth, in the
@@ -114,6 +114,8 @@ const glyph = (size: number): LayoutElement => ({
   type: "image",
   properties: [
     { systemName: "dumbbell.fill" },
+    { resizable: true },
+    { contentMode: "fit" },
     { color: LIFT },
     { width: size },
     { height: size },
@@ -315,14 +317,14 @@ export function liftCardWords(
   const set = session.set;
   if (phase === "allDone" || !set)
     return {
-      kicker: "ALL SETS DONE",
+      kicker: "All sets done",
       figure: `${session.setsDone} ${session.setsDone === 1 ? "set" : "sets"}`,
       line: "Finish when you’re ready",
       fact: "Done",
     };
   if (phase === "rest")
     return {
-      kicker: "REST",
+      kicker: "Rest",
       // The countdown is the system's own; this is its words' twin.
       figure: "",
       line: `Next: ${set.exerciseName} · ${set.setLabel.toLowerCase()} · ${set.load}`,
@@ -330,13 +332,13 @@ export function liftCardWords(
     };
   if (phase === "restOver")
     return {
-      kicker: "REST OVER",
+      kicker: "Rest over",
       figure: set.setLabel,
       line: `${set.exerciseName} · ${set.load}`,
       fact: "Go",
     };
   return {
-    kicker: set.setLabel.toUpperCase(),
+    kicker: set.setLabel,
     figure: set.load,
     line: set.exerciseName,
     fact: set.fact,
@@ -442,6 +444,15 @@ async function reconcile(): Promise<void> {
     }
     return;
   }
+  // ActivityKit rejects startActivity while the app is backgrounded
+  // (ActivityAuthorizationError.visibility). Keep the live card intact
+  // until the app wakes instead of tearing it down into nothing.
+  if (
+    typeof document !== "undefined" &&
+    document.visibilityState === "hidden"
+  ) {
+    return;
+  }
   await endShown();
   try {
     const plugin = (await loadLiveActivities())?.plugin;
@@ -474,6 +485,13 @@ function sync(): Promise<void> {
     listening = true;
     // The Settings switch: off ends the card, on brings it back mid-lift.
     onLiveActivitiesSetting(() => void sync());
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && session) {
+          void sync();
+        }
+      });
+    }
   }
   queue = queue.then(reconcile, reconcile);
   return queue;

@@ -241,6 +241,19 @@ describe("buildInitialSetLogs", () => {
     ).toEqual(["20x10", "50x5", "70x3", "85x2"]);
     expect(logs[0].filter((set) => set.type === "working")).toHaveLength(3);
   });
+
+  it("snaps prescribed kg working loads onto loadable lb kit steps when starting in lb", () => {
+    // 80 kg = 176.37 lb → 175 lb standard barbell step (177.5 lb with small plates).
+    const bench = { ...ex("bench-press", 80), sets: 3, reps: 8 };
+    const standard = buildInitialSetLogs([bench], "lbs", false)[0].filter(
+      (s) => s.type === "working"
+    );
+    expect(standard[0].weight).toBeCloseTo(lbToKg(175), 6);
+    const small = buildInitialSetLogs([bench], "lbs", true)[0].filter(
+      (s) => s.type === "working"
+    );
+    expect(small[0].weight).toBeCloseTo(lbToKg(177.5), 6);
+  });
 });
 
 /* Engine audit, 30 November 2026, S7 and S11: warm-ups on light dumbbells

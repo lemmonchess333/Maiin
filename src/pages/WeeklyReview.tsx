@@ -13,7 +13,6 @@ import {
 } from "@/lib/weeklyReviewViewModel";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { retireReviewReminder } from "@/hooks/useReviewReminder";
-import { markReminderAnswered } from "@/lib/reminderAnswers";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonth, withSign } from "@/utils/formatters";
 import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
@@ -44,6 +43,7 @@ import {
   liftVolumeIn,
   loadIn,
 } from "@/lib/liftLoad";
+import { haptic } from "@/lib/haptic";
 
 /** How long the recap's counts take: the Food ring's count, not the
  *  counter's slower default, so they land before the eye moves on. */
@@ -281,11 +281,11 @@ function YourWeek({
           on (the verdict and its button) stays on the first screen while
           the counts scroll under it, as the finish screens keep Share and
           Done in reach. On a slide that fits it simply ends the column.
-          It sticks past the slide's 16 px foot padding (`-bottom-4`), which
+          It sticks past the slide's 20 px foot padding (`-bottom-5`), which
           sticky positioning keeps clear, so nothing shows beneath it. */}
       <div
         data-slide-foot
-        className="sticky -bottom-4 z-10 -mx-4 -mb-4 mt-auto space-y-3 border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-4 pt-4 pb-4"
+        className="sticky -bottom-5 z-10 -mx-4 -mb-5 mt-auto space-y-3 border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-4 pt-4 pb-5"
       >
         {/* The week's verdict, in words alone (App1 Q12): the 0–100
             score is shown on Progress alone, its number on the lead and
@@ -343,6 +343,9 @@ function BestMoment({
 }) {
   const more = Math.max(0, count - 1);
   const liftUnit = useLiftUnit();
+  useEffect(() => {
+    haptic("newBest");
+  }, []);
   return (
     <div className="flex flex-1 flex-col">
       <h2 className="text-sm font-semibold text-achievement-strong">
@@ -356,7 +359,7 @@ function BestMoment({
           <Trophy className="size-4" aria-hidden="true" />
           New best
         </span>
-        <p className="text-h2 font-extrabold text-foreground">
+        <p className="text-h2 font-extrabold text-foreground text-balance">
           {best.exerciseName}
         </p>
         <p className="text-foreground">
@@ -588,7 +591,10 @@ export default function WeeklyReview() {
               onShare={
                 review.training &&
                 (review.training.lifts || review.training.runs)
-                  ? () => setShareOpen(true)
+                  ? () => {
+                      haptic("light");
+                      setShareOpen(true);
+                    }
                   : null
               }
             />
@@ -621,11 +627,8 @@ export default function WeeklyReview() {
     if (!reachedEnd || viewedRef.current) return;
     viewedRef.current = true;
     dismiss();
-    // Monday's notification for this week has nothing left to say, and a
-    // review read answers Monday's push (App1 Q62).
+    // Monday's notification for this week has nothing left to say.
     if (review) void retireReviewReminder(weekKey).catch(() => {});
-    if (review && user)
-      void markReminderAnswered(user.uid, "review").catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once: `dismiss` takes a new identity per render and must not re-fire
   }, [reachedEnd]);
 

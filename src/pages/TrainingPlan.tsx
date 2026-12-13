@@ -9,6 +9,7 @@ import { goalDayName } from "@/lib/raceGoalEntry";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
+  CalendarRange,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -35,11 +36,14 @@ import WeekRhythmStrip from "@/components/program/plan/WeekRhythmStrip";
 import WeekResetCard, {
   type WeekResetOutcome,
 } from "@/components/program/plan/WeekResetCard";
+import { haptic } from "@/lib/haptic";
+import { blockOfferBlockedByRace } from "@/features/program/blockOfferGate";
 import { useAuth } from "@/lib/auth";
 import { useProgram } from "@/features/program/useProgram";
 import { useSavedSessions } from "@/hooks/useSavedSessions";
 import { SAVED_WORKOUTS, type WorkoutWindow } from "@/lib/savedWorkouts";
 import { goalLabel } from "@/features/program/programLabels";
+import TrainingBlockCard from "@/components/program/TrainingBlockCard";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { useSessionsInFlight } from "@/hooks/useSessionsInFlight";
@@ -127,6 +131,10 @@ export default function TrainingPlan() {
     regenerateProgram,
     recentLayoff,
     recentRuns,
+    startTrainingBlock,
+    adoptLegacyTrainingBlock,
+    releaseTrainingBlock,
+    keepTrainingBlockFocus,
   } = useProgram();
   const todayKey = useLocalDateKey();
   // The plan's weeks (owner, 29 November 2026), as Train's strip draws
@@ -162,6 +170,9 @@ export default function TrainingPlan() {
   );
   const [move, setMove] = useState<{ id?: string } | null>(null);
   const [layout, setLayout] = useState(false);
+  const [blockSheet, setBlockSheet] = useState<"create" | "detail" | null>(
+    null
+  );
   const [resetResult, setResetResult] = useState<
     (WeekResetOutcome & { uid: string }) | null
   >(null);
@@ -887,7 +898,8 @@ export default function TrainingPlan() {
                             </p>
                             {evidenceFailed && (
                               <p className="text-xs text-muted-foreground">
-                                Saved sessions are still arriving or need a reload
+                                Saved sessions are still arriving or need a
+                                reload
                               </p>
                             )}
                             {/* Today's rest day can still take a session:
@@ -985,9 +997,81 @@ export default function TrainingPlan() {
               </span>
               <ChevronRight className="size-4" aria-hidden="true" />
             </Link>
+            {programState.workouts.length > 0 &&
+              typeof startTrainingBlock === "function" &&
+              (programState.trainingBlock ||
+                !blockOfferBlockedByRace({
+                  runMode: profile?.runMode,
+                  raceDistance: profile?.raceGoal?.distance,
+                  raceTargetDate: profile?.raceGoal?.targetDate,
+                  today: todayKey,
+                })) && (
+                <Button
+                  variant="ghost"
+                  fullWidth
+                  className="justify-between"
+                  disabled={readiness !== "ready"}
+                  leftIcon={<CalendarRange className="size-4" />}
+                  rightIcon={<ChevronRight className="size-4" />}
+                  onClick={() => {
+                    haptic("light");
+                    setBlockSheet(
+                      programState.trainingBlock ? "detail" : "create"
+                    );
+                  }}
+                >
+                  {programState.trainingBlock
+                    ? `Training block · ${goalLabel(programState.trainingBlock.focus)}`
+                    : "Start a training block"}
+                </Button>
+              )}
           </section>
         </>
       )}
+      {blockSheet !== null &&
+        user?.uid &&
+        programState &&
+        typeof startTrainingBlock === "function" &&
+        typeof adoptLegacyTrainingBlock === "function" &&
+        typeof releaseTrainingBlock === "function" &&
+        typeof keepTrainingBlockFocus === "function" && (
+          <TrainingBlockCard
+            uid={user.uid}
+            block={programState.trainingBlock}
+            currentFocus={programState.primaryGoal ?? "general"}
+            experience={profile?.experience}
+            liftDaysPerWeek={programState.workouts.length}
+            mainCompoundIds={[
+              ...new Set(
+                programState.workouts
+                  .flatMap((w) => w.exercises)
+                  .filter((ex) => ex.isAccessory === false)
+                  .map((ex) => ex.exerciseId)
+              ),
+            ].slice(0, 3)}
+            trainingWhy={profile?.trainingWhy?.trim() ?? ""}
+            raceTaperActive={blockOfferBlockedByRace({
+              runMode: profile?.runMode,
+              raceDistance: profile?.raceGoal?.distance,
+              raceTargetDate: profile?.raceGoal?.targetDate,
+              today: todayKey,
+            })}
+            onStart={startTrainingBlock}
+            onAdoptLegacy={adoptLegacyTrainingBlock}
+            onRelease={releaseTrainingBlock}
+            onKeepFocus={keepTrainingBlockFocus}
+            hideRunningRow
+            hideCreateRow
+            createOpen={blockSheet === "create"}
+            onCreateOpenChange={(open) => {
+              if (!open) setBlockSheet(null);
+            }}
+            detailOpen={blockSheet === "detail"}
+            onDetailOpenChange={(open) => {
+              if (!open) setBlockSheet(null);
+            }}
+          />
+        )}
       {move && programState && profile && (
         <MoveRunSheet
           runs={eligibleRuns}

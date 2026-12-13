@@ -30,19 +30,13 @@ describe("Skeleton — never hidden, motion only when welcome", () => {
     expect(el.classList.contains("ds-skeleton")).toBe(true);
   });
 
-  it("the skeleton's pulse and sweep are declared once, inside a no-preference query", () => {
-    // The block's pulse and the band that sweeps it, and nowhere else.
-    expect(css.match(/\.ds-skeleton\b/g)).toHaveLength(2);
+  it("the skeleton's pulse is declared once, inside a no-preference query, with no sweeping sheen", () => {
+    expect(css.match(/\.ds-skeleton\b/g)).toHaveLength(1);
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.ds-skeleton\s*\{[^}]*ds-skeleton-pulse[^}]*\}\s*\.ds-skeleton::after\s*\{[^}]*ds-skeleton-sweep 1\.5s linear infinite/
+      /@media \(prefers-reduced-motion: no-preference\)\s*\{\s*\.ds-skeleton\s*\{[^}]*ds-skeleton-pulse[^}]*\}/
     );
-  });
-
-  it("the sweep moves by transform, never by repainting the background", () => {
-    const sweep = /@keyframes ds-skeleton-sweep\s*\{([\s\S]*?)\n\}/.exec(
-      css
-    )?.[1];
-    expect(sweep).toMatch(/transform:\s*translateX/);
+    expect(css).not.toMatch(/\.ds-skeleton::after/);
+    expect(css).not.toMatch(/ds-skeleton-sweep/);
     expect(css).not.toMatch(/background-position/);
   });
 });

@@ -204,6 +204,38 @@ describe("update throttle + dedup", () => {
     await updateRunActivity({ ...DATA, elapsed: "6:16" });
     expect(updateActivity).toHaveBeenCalledTimes(1);
   });
+
+  it("bypasses the 2s throttle window when pause state toggles", async () => {
+    await startRunActivity(DATA);
+
+    // 500ms later, pausing fires immediately so the lock-screen badge updates.
+    vi.advanceTimersByTime(500);
+    await updateRunActivity({
+      ...DATA,
+      elapsed: "6:14",
+      label: "Paused",
+      paused: true,
+    });
+    expect(updateActivity).toHaveBeenCalledTimes(1);
+    expect(
+      (updateActivity.mock.calls[0][0] as { data: Record<string, string> }).data
+        .kicker
+    ).toBe("Paused");
+
+    // 500ms later, resuming also bypasses the throttle.
+    vi.advanceTimersByTime(500);
+    await updateRunActivity({
+      ...DATA,
+      elapsed: "6:15",
+      label: "Easy 30",
+      paused: false,
+    });
+    expect(updateActivity).toHaveBeenCalledTimes(2);
+    expect(
+      (updateActivity.mock.calls[1][0] as { data: Record<string, string> }).data
+        .kicker
+    ).toBe("Easy 30");
+  });
 });
 
 describe("the drawing's pose", () => {
@@ -241,7 +273,7 @@ describe("the drawing's pose", () => {
     expect(moving.poseOpacity).toBe("1");
     const paused = await sendAt("7:02", { label: "Paused", paused: true });
     const still = await sendAt("7:03", { label: "Paused", paused: true });
-    expect(paused.kicker).toBe("PAUSED");
+    expect(paused.kicker).toBe("Paused");
     expect(paused.poseOpacity).toBe("0.45");
     expect(still.pose).toBe(paused.pose);
     expect(paused.pose).toBe(moving.pose);
@@ -251,7 +283,7 @@ describe("the drawing's pose", () => {
 describe("what the card says", () => {
   it("splits the distance into its figure and its unit", () => {
     expect(runCardData(DATA, 0)).toMatchObject({
-      kicker: "EASY 30",
+      kicker: "Easy 30",
       distanceValue: "1.2",
       distanceUnit: "km",
       line: "5:12 /km · 6:14",

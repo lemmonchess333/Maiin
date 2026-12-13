@@ -30,12 +30,20 @@ function useFixture({ uid, ready }: { uid: string | null; ready: boolean }) {
   return location.pathname + location.search;
 }
 
+const flushImport = async () => {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+};
+
 describe("native notification tap navigation", () => {
   it("holds a cold-start tap until matching Auth is ready, then replaces the Feed destination", async () => {
     const { result, rerender } = renderHook(useFixture, {
       wrapper,
       initialProps: { uid: null as string | null, ready: false },
     });
+    await flushImport();
     await act(async () => {
       h.callbacks.at(-1)?.({ ownerUid: "me", route: "/social" });
     });
@@ -50,6 +58,7 @@ describe("native notification tap navigation", () => {
       wrapper,
       initialProps: { uid: null as string | null, ready: false },
     });
+    await flushImport();
     await act(async () => {
       h.callbacks.at(-1)?.({ ownerUid: "account-a", route: "/social" });
     });
@@ -61,9 +70,7 @@ describe("native notification tap navigation", () => {
       wrapper,
       initialProps: { uid: "account-a" as string | null, ready: true },
     });
-    await act(async () => {
-      await Promise.resolve();
-    });
+    await flushImport();
     const oldCallback = h.callbacks.at(-1)!;
     rerender({ uid: "account-b", ready: true });
     await act(async () => {
@@ -78,6 +85,7 @@ describe("native notification tap navigation", () => {
       wrapper,
       initialProps: { uid: null as string | null, ready: false },
     });
+    await flushImport();
     rerender({ uid: "me", ready: false });
     rerender({ uid: "me", ready: true });
     expect(h.callbacks).toHaveLength(1);

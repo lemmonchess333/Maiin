@@ -323,4 +323,12 @@ describe("sendVerificationEmailCallable — limits per account", () => {
     await expect(verify()).resolves.toEqual({ ok: true });
     expect(fetchMock).toHaveBeenCalledTimes(6);
   });
+
+  it("refuses an account that is currently being deleted", async () => {
+    db.data.set("accountDeletionRequests/newbie", { status: "running" });
+    await expect(verify()).rejects.toMatchObject({
+      code: "failed-precondition",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });

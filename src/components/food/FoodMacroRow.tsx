@@ -52,14 +52,14 @@ export default function FoodMacroRow({
 }: FoodMacroRowProps) {
   const mode = useCalorieRingMode();
   const toggleMode = () => {
-    haptic("light");
+    haptic("select");
     setCalorieRingMode(mode === "left" ? "eaten" : "left");
   };
   /* A target below the essential-fat floor's own cost leaves protein and
      carbs with no goal to count against (Nutr3); the wheel's card says
      so in words. */
   const noGoal = dailyTargets.targetInfeasible;
-  const { accent } = useMacroPalette();
+  const { accent, text } = useMacroPalette();
   const shared = {
     size: "row",
     mode,
@@ -79,6 +79,7 @@ export default function FoodMacroRow({
           target={noGoal ? 0 : dailyTargets.protein}
           label="Protein"
           color={accent.protein}
+          iconColor={text.protein}
         />
         <MacroColumn
           {...shared}
@@ -88,6 +89,7 @@ export default function FoodMacroRow({
           target={noGoal ? 0 : dailyTargets.carbs}
           label="Carbs"
           color={accent.carbs}
+          iconColor={text.carbs}
         />
         <MacroColumn
           {...shared}
@@ -97,6 +99,7 @@ export default function FoodMacroRow({
           target={dailyTargets.fat}
           label="Fat"
           color={accent.fat}
+          iconColor={text.fat}
         />
       </div>
     </div>

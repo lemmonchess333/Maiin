@@ -153,13 +153,18 @@ describe("body inputs before the user has answered", () => {
     expect(answeredSpy).toHaveBeenCalledWith(true);
   });
 
-  it("goes back to unanswered when a field is cleared", () => {
+  it("goes back to unanswered when a field is cleared without flashing a red error alert", () => {
     const { valid } = setup(true);
     valid.mockClear();
     fireEvent.change(screen.getByLabelText("Weight (lb)"), {
       target: { value: "" },
     });
     expect(valid).toHaveBeenLastCalledWith(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("Weight (lb)")).toHaveAttribute(
+      "aria-invalid",
+      "false"
+    );
   });
 });
 

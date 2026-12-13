@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { m, AnimatePresence } from "framer-motion";
 import type { EarnedBadge } from "./badges";
@@ -8,6 +9,7 @@ import {
   badgeDescription,
 } from "./badges";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { useBackDismiss } from "@/lib/backDismiss";
 import { BadgeHex } from "./BadgeHex";
 import InteractiveMedalStage from "./InteractiveMedalStage";
 import { formatEarnedDate } from "./medalDate";
@@ -53,6 +55,19 @@ export function BadgeEarnedContent({
   });
   const { reduce, revealed, tap: tapSeal } = seal;
   const tier = TIER_COLORS[badge.tier];
+
+  useBackDismiss(!inline, onDismiss);
+  useEffect(() => {
+    if (inline) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onDismiss();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [inline, onDismiss]);
 
   return (
     <m.div

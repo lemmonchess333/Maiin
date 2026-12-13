@@ -63,6 +63,7 @@ import {
   withoutPaceTargets,
 } from "../components/run/runConfigDefaults";
 import RunSetupSkeleton from "../components/run/RunSetupSkeleton";
+import { HUD_DESTRUCTIVE } from "../components/run/runHudTypography";
 import RunResumePrompt from "../components/run/RunResumePrompt";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -399,8 +400,12 @@ export default function Run() {
   /** Bumped by a tap on the map: RunBottomSheet rises to full. */
   const [panelExpandRequest, setPanelExpandRequest] = useState(0);
   const unlockButtonRef = useRef<HTMLButtonElement>(null);
+  const lastLockTapRef = useRef(0);
   useEffect(() => {
-    if (locked) unlockButtonRef.current?.focus();
+    if (locked) {
+      lastLockTapRef.current = 0;
+      unlockButtonRef.current?.focus();
+    }
   }, [locked]);
   const [autoPaused, setAutoPaused] = useState(false);
   const [runConfig, setRunConfig] = useState<RunConfig | null>(null);
@@ -510,14 +515,23 @@ export default function Run() {
   // Both reset naturally on each /run mount.
   const [forceModal, setForceModal] = useState(false);
   const [launchShoeId, setLaunchShoeId] = useState<string | null>(null);
+  const [launchPlace, setLaunchPlace] = useState<"outdoor" | "treadmill">(
+    "outdoor"
+  );
   // Home's run card asks for its run to start as the page opens
   // (`?start=1`, startOnArrival). "deciding" until the page knows enough
   // to start or to show itself, "starting" from the start until the GPS
   // screen takes over, "done" otherwise. The setup surfaces stay hidden
   // until "done", so the run's own card never flashes up on the way in.
+  const [easierRequested, setEasierRequested] = useState(
+    () => searchParams.get("easier") === "1"
+  );
   const [arrival, setArrival] = useState<"deciding" | "starting" | "done">(
     () =>
-      searchParams.get(START_ON_ARRIVAL_PARAM) === "1" ? "deciding" : "done"
+      searchParams.get(START_ON_ARRIVAL_PARAM) === "1" ||
+      searchParams.get("easier") === "1"
+        ? "deciding"
+        : "done"
   );
   /* Heat (heatAdjustment.ts): the weather where the phone is, read once as
      the page opens. On a hot day the planned run's card offers to adjust
@@ -539,9 +553,12 @@ export default function Run() {
      Start and through the countdown, and the setup screen shows the
      signal, so Go usually finds the fix that starts the clock in hand
      (useGpsWarmup, Run25 call 2, Run27 (1)). Never before location is
-     allowed: a warm-up must not be the ask. */
+     allowed: a warm-up must not be the ask. Switching the launch cockpit
+     to Treadmill cools the warm watch to save battery. */
   const showSetupSignal = useGpsWarmup({
-    active: phase === "waiting" || phase === "countdown",
+    active:
+      (phase === "waiting" && launchPlace === "outdoor") ||
+      phase === "countdown",
     permissionState: gps.permissionState,
     warm: gps.warm,
     cool: gps.cool,
@@ -1161,7 +1178,8 @@ export default function Run() {
           ? "longEasy"
           : null;
   /* The planned run as its Start begins it: adjusted for heat when the
-     runner said so. */
+     runner said so, and marked indoor when Treadmill is chosen on the launch
+     cockpit. */
   const plannedLaunchConfig = (): RunConfig => {
     const base = buildLaunchConfig(
       heatAdjusted && heatPrefill
@@ -1170,9 +1188,11 @@ export default function Run() {
       profile?.audioCues !== false,
       launchShoeId
     );
-    return heatAdjusted && heatOffer
-      ? { ...base, heatAdjustment: heatOffer }
-      : base;
+    const withHeat =
+      heatAdjusted && heatOffer ? { ...base, heatAdjustment: heatOffer } : base;
+    return launchPlace === "treadmill"
+      ? { ...withHeat, place: "treadmill" as const }
+      : withHeat;
   };
   /* A swap starts the easy run at once, adjusted for heat as an easy run
      of its own when the runner had adjusted the session. */
@@ -1262,25 +1282,22 @@ export default function Run() {
   const runReadiness = useTodayReadiness(undefined, bodySignals.signals, {
     todayHardRun: checkLaunchReadiness,
   });
-  const startReadinessEasySwap = () => {
+  const buildReadinessEasySwapConfig = () => {
     const base = buildLaunchConfig(
       planDecision,
       profile?.audioCues !== false,
       launchShoeId
     );
-    if (heatSwapMinutes !== null) {
-      handleStart(heatSwapConfig(base, heatSwapMinutes));
-      return;
-    }
-    if (structuredLongRun) {
-      handleStart(heatLongSwapConfig(base));
-      return;
-    }
+    if (heatSwapMinutes !== null) return heatSwapConfig(base, heatSwapMinutes);
+    if (structuredLongRun) return heatLongSwapConfig(base);
     const easyMinutes = Math.max(
       25,
       Math.round(((launchWorkout?.estimatedDuration ?? 45) * 0.65) / 5) * 5
     );
-    handleStart(heatSwapConfig(base, easyMinutes));
+    return heatSwapConfig(base, easyMinutes);
+  };
+  const startReadinessEasySwap = () => {
+    handleStart(buildReadinessEasySwapConfig());
   };
   const launchReadiness =
     launchIsHardRun &&
@@ -1449,7 +1466,9 @@ export default function Run() {
     const audioCuesOn = profile?.audioCues !== false;
     const config =
       kind === "planned"
-        ? buildLaunchConfig(planDecision, audioCuesOn, launchShoeId)
+        ? easierRequested
+          ? buildReadinessEasySwapConfig()
+          : buildLaunchConfig(planDecision, audioCuesOn, launchShoeId)
         : buildTileConfig(
             "freerun",
             paceTable,
@@ -1457,6 +1476,7 @@ export default function Run() {
             audioCuesOn,
             launchShoeId
           );
+    if (easierRequested) setEasierRequested(false);
     handleStart(config).catch((err) => {
       logger.error("[Run] Start from Home failed", err);
       setArrival("done");
@@ -1487,7 +1507,9 @@ export default function Run() {
   }, [arrival, arrivalWaitsForHeat]);
   const heatFirst =
     heat.level === "extreme" ||
-    (heat.level === "hot" && (heatCanAdjust || heatSwapKind !== null));
+    (!easierRequested &&
+      heat.level === "hot" &&
+      (heatCanAdjust || heatSwapKind !== null));
   const arrivalHeat: ArrivalHeat =
     heat.status === "read"
       ? heatFirst
@@ -1514,6 +1536,7 @@ export default function Run() {
     setSearchParams(
       (params) => {
         params.delete(START_ON_ARRIVAL_PARAM);
+        params.delete("easier");
         return params;
       },
       { replace: true, state: arrivalState }
@@ -1522,6 +1545,7 @@ export default function Run() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
     setArrival(decision === "show" ? "done" : "starting");
     if (decision !== "show") startArrivalRun(decision);
+    else if (easierRequested) setEasierRequested(false);
   }, [
     arrival,
     phase,
@@ -1532,6 +1556,7 @@ export default function Run() {
     arrivalPlannedRun,
     arrivalHeat,
     arrivalState,
+    easierRequested,
     setSearchParams,
   ]);
 
@@ -2044,17 +2069,19 @@ export default function Run() {
       typeName: ACTIVITY_TYPES.find((a) => a.type === runConfig?.activityType)
         ?.name,
     });
+    const isPaused = phase === "paused" || autoPaused;
     const data = {
       distance: distanceLabel(gps.distance, unit),
       pace: paceS !== null ? paceLabel(paceS, unit) : "—",
       elapsed: timer.formatTime(clockSeconds()),
-      label: phase === "paused" ? "Paused" : name,
-      paused: phase === "paused",
+      label: isPaused ? "Paused" : name,
+      paused: isPaused,
     };
     void startRunActivity(data);
     void updateRunActivity(data);
   }, [
     phase,
+    autoPaused,
     timer,
     timer.elapsed,
     clockSeconds,
@@ -2138,9 +2165,11 @@ export default function Run() {
     if (step.change === "pause") {
       timerRef.current.pause();
       setAutoPaused(true);
+      haptic("medium");
     } else if (step.change === "resume") {
       timerRef.current.resume();
       setAutoPaused(false);
+      haptic("light");
     }
     /* A window closes on time even when nothing new arrives: the
        evidence is read again then, so a fix that went stale meanwhile
@@ -2738,14 +2767,31 @@ export default function Run() {
   }, [gps, profile]);
 
   if (locked && (phase === "active" || phase === "paused")) {
+    const unlockScreen = () => {
+      lastLockTapRef.current = 0;
+      setLocked(false);
+      haptic("medium");
+    };
+    const handleLockSurfaceClick = (
+      event: React.MouseEvent<HTMLDivElement>
+    ) => {
+      // Keyboard / assistive activation is handled on the unlock button below.
+      if (event.detail === 0) return;
+      const now = Date.now();
+      if (now - lastLockTapRef.current <= 380) {
+        unlockScreen();
+      } else {
+        lastLockTapRef.current = now;
+        haptic("light");
+      }
+    };
     return (
+      // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- keyboard and assistive technology unlock through the focused Unlock run controls button inside
       <div
-        className="fixed inset-0 z-50 flex flex-col items-center justify-center"
+        className="fixed inset-0 z-50 flex flex-col items-center justify-center touch-manipulation select-none"
         style={{ backgroundColor: THEME.bg }}
-        onDoubleClick={() => {
-          setLocked(false);
-          haptic("light");
-        }}
+        onClick={handleLockSurfaceClick}
+        onDoubleClick={unlockScreen}
       >
         {(snapshotWriteFailed || continuedWithoutCoaching) && (
           <div className="absolute inset-x-0 top-[calc(var(--safe-top)+0.75rem)] space-y-2 px-4">
@@ -2767,10 +2813,10 @@ export default function Run() {
             <path d="M7 11V7a5 5 0 0 1 10 0v4" />
           </svg>
         </div>
-        <p className="text-5xl font-figure tabular-nums text-white/40 font-bold">
+        <p className="text-5xl font-figure tabular-nums text-white/75 font-bold">
           {timer.formatTime(timer.elapsed)}
         </p>
-        <p className="text-2xl font-figure tabular-nums text-white/30 mt-3">
+        <p className="text-2xl font-figure tabular-nums text-white/65 mt-3">
           {/* In the reader's unit, as the sheet under it reads: this said
               "km" over a kilometre figure to a runner who reads miles. */}
           {distanceValue(
@@ -2791,10 +2837,10 @@ export default function Run() {
             aria-label="Unlock run controls"
             onClick={(event) => {
               // Keyboard and assistive technology activate a button with
-              // detail zero. Pointer taps still need the double-tap above.
+              // detail zero. Pointer taps bubble to the surface double-tap
+              // check above so accidental single pocket taps still cannot unlock.
               if (event.detail === 0) {
-                setLocked(false);
-                haptic("light");
+                unlockScreen();
               }
             }}
             icon={
@@ -2805,15 +2851,18 @@ export default function Run() {
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
                 className="text-white"
               >
-                <path d="M4 12h16M12 4v16" />
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                <path d="M7 11V7a5 5 0 0 1 9.9-1" />
               </svg>
             }
           />
           {/* Still: a hint that pulsed for as long as the screen stayed
               locked, a whole run, was motion with nothing to say. */}
-          <p className="text-white/40 text-xs">Double-tap to unlock</p>
+          <p className="text-white/60 text-xs">Double-tap to unlock</p>
         </div>
       </div>
     );
@@ -2858,7 +2907,7 @@ export default function Run() {
           requested={runHelpRequest > 0}
           id="first-run"
           layer="session"
-          placement="bottom"
+          placement="top"
           when={
             phase === "waiting" &&
             arrival === "done" &&
@@ -2880,8 +2929,8 @@ export default function Run() {
                 <RunSetupSkeleton />
               ) : null
             ) : canFastLaunch && launchWorkout ? (
-              // Confident named planned run → one-tap launch card (preserves the
-              // gesture so audio primes). Customize drops to the full modal.
+              // Confident named planned run → one-tap launch cockpit (preserves
+              // the gesture so audio primes). Customise drops to the full modal.
               <RunLaunchCard
                 workout={launchWorkout}
                 racePace={launchRacePace}
@@ -2911,6 +2960,11 @@ export default function Run() {
                 onHelp={() => setRunHelpRequest((request) => request + 1)}
                 onBack={leaveSetup}
                 gpsSignal={setupSignal}
+                place={launchPlace}
+                onPlaceChange={setLaunchPlace}
+                warmPoint={gps.warmPoint}
+                gpsPermission={gps.permissionState}
+                targetRoute={targetRoute}
                 heat={
                   hotNow && heatLineNow && heat.level !== "none"
                     ? {
@@ -2978,6 +3032,9 @@ export default function Run() {
                     autoPause: true,
                     audioCues: profile?.audioCues !== false,
                     shoeId: launchShoeId ?? undefined,
+                    ...(launchPlace === "treadmill"
+                      ? { place: "treadmill" as const }
+                      : {}),
                     // Plan-derived prefill: activityType, target, intervals.
                     // Empty object on freeform / rest_day / completed_day /
                     // elapsed-plan / missing-template paths.
@@ -2991,25 +3048,32 @@ export default function Run() {
                 />
               </div>
             ) : (
-              // Freeform / rest / completed / ad-hoc → one-tap tile picker.
-              // Structured sessions (intervals/race/route) and any run
-              // on the treadmill live behind "More options" → the full modal.
+              // Freeform / rest / completed / ad-hoc → map-backed launch cockpit.
+              // Structured sessions (intervals/race/route) live behind
+              // "More options" → the full modal.
               <RunTilePicker
                 paceTable={paceTable}
                 selectedShoeId={launchShoeId}
                 onSelectShoe={setLaunchShoeId}
                 repeatType={repeatType}
-                onPickType={(type) =>
-                  handleStart(
-                    buildTileConfig(
-                      type,
-                      paceTable,
-                      planDecision.metadata,
-                      profile?.audioCues !== false,
-                      launchShoeId
-                    )
-                  )
-                }
+                place={launchPlace}
+                onPlaceChange={setLaunchPlace}
+                warmPoint={gps.warmPoint}
+                gpsPermission={gps.permissionState}
+                targetRoute={targetRoute}
+                onPickType={(type, pickedPlace) => {
+                  const base = buildTileConfig(
+                    type,
+                    paceTable,
+                    planDecision.metadata,
+                    profile?.audioCues !== false,
+                    launchShoeId
+                  );
+                  const place =
+                    pickedPlace ??
+                    (launchPlace === "treadmill" ? "treadmill" : undefined);
+                  handleStart(place ? { ...base, place } : base);
+                }}
                 onMoreOptions={() => setForceModal(true)}
                 onHelp={() => setRunHelpRequest((request) => request + 1)}
                 onBack={leaveSetup}
@@ -3043,124 +3107,128 @@ export default function Run() {
             const { lit: bars, colour: barColor } = gpsSignalBars(quality);
             return (
               <div
-                className="flex-1 flex flex-col items-center justify-center px-8"
+                className="flex-1 min-h-0 overflow-y-auto px-[24px] py-6"
                 style={{ background: THEME.bg }}
               >
-                {/* Signal rings */}
-                <div className="relative size-28 flex items-center justify-center mb-8">
-                  <div
-                    className="absolute inset-0 rounded-full border-2 motion-safe:animate-ping"
-                    style={{
-                      borderColor: `${THEME.running}30`,
-                      animationDuration: "2s",
-                    }}
-                  />
-                  <div
-                    className="absolute inset-3 rounded-full border-2 motion-safe:animate-ping"
-                    style={{
-                      borderColor: `${THEME.running}40`,
-                      animationDuration: "2s",
-                      animationDelay: "0.4s",
-                    }}
-                  />
-                  <div
-                    className="absolute inset-6 rounded-full border-2 motion-safe:animate-ping"
-                    style={{
-                      borderColor: `${THEME.running}50`,
-                      animationDuration: "2s",
-                      animationDelay: "0.8s",
-                    }}
-                  />
-                  <div
-                    className="size-14 rounded-full flex items-center justify-center"
-                    style={{
-                      background: `${THEME.running}1F`,
-                      border: `2px solid ${THEME.running}`,
-                    }}
-                  >
-                    <svg
-                      width="24"
-                      height="24"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke={THEME.running}
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <circle cx="12" cy="12" r="3" />
-                      <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-                    </svg>
-                  </div>
-                </div>
-
-                {/* Signal bars + accuracy */}
-                <div className="flex items-end gap-1 mb-4">
-                  {[1, 2, 3, 4].map((i) => (
+                <div className="min-h-full flex flex-col items-center justify-center">
+                  {/* Signal rings */}
+                  <div className="relative size-28 flex items-center justify-center mb-8">
                     <div
-                      key={i}
+                      className="absolute inset-0 rounded-full border-2 motion-safe:animate-ping"
                       style={{
-                        width: 8,
-                        height: 6 + i * 5,
-                        borderRadius: 3,
-                        background:
-                          i <= bars ? barColor : "rgba(255,255,255,0.1)",
-                        transition: "background 0.3s",
+                        borderColor: `${THEME.running}30`,
+                        animationDuration: "2s",
                       }}
                     />
-                  ))}
-                  <p
-                    className="text-micro ml-2 font-mono"
-                    style={{ color: "rgba(255,255,255,0.5)" }}
-                  >
-                    {acc ? `\u00B1${Math.round(acc)} m` : "---"}
-                  </p>
-                </div>
+                    <div
+                      className="absolute inset-3 rounded-full border-2 motion-safe:animate-ping"
+                      style={{
+                        borderColor: `${THEME.running}40`,
+                        animationDuration: "2s",
+                        animationDelay: "0.4s",
+                      }}
+                    />
+                    <div
+                      className="absolute inset-6 rounded-full border-2 motion-safe:animate-ping"
+                      style={{
+                        borderColor: `${THEME.running}50`,
+                        animationDuration: "2s",
+                        animationDelay: "0.8s",
+                      }}
+                    />
+                    <div
+                      className="size-14 rounded-full flex items-center justify-center"
+                      style={{
+                        background: `${THEME.running}1F`,
+                        border: `2px solid ${THEME.running}`,
+                      }}
+                    >
+                      <svg
+                        width="24"
+                        height="24"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke={THEME.running}
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <circle cx="12" cy="12" r="3" />
+                        <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+                      </svg>
+                    </div>
+                  </div>
 
-                {/* A refusal is not a search: no signal will arrive until
+                  {/* Signal bars + accuracy */}
+                  <div className="flex items-end gap-1 mb-4">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div
+                        key={i}
+                        style={{
+                          width: 8,
+                          height: 6 + i * 5,
+                          borderRadius: 3,
+                          background:
+                            i <= bars ? barColor : "rgba(255,255,255,0.1)",
+                          transition: "background 0.3s",
+                        }}
+                      />
+                    ))}
+                    <p
+                      className="text-micro ml-2 font-mono"
+                      style={{ color: "rgba(255,255,255,0.5)" }}
+                    >
+                      {acc ? `\u00B1${Math.round(acc)} m` : "---"}
+                    </p>
+                  </div>
+
+                  {/* A refusal is not a search: no signal will arrive until
                   location is turned back on, so it gets its own words.
                   Otherwise the run is waiting for the fix its clock starts
                   on (Run25 call 2). */}
-                <p className="text-white font-semibold text-lg mb-1">
-                  {locationDenied
-                    ? "Location is off for Tropos"
-                    : "Finding GPS"}
-                </p>
-                <p
-                  className="text-sm text-center max-w-[260px]"
-                  style={{ color: "rgba(255,255,255,0.6)" }}
-                >
-                  {locationDenied
-                    ? isNativePlatform()
-                      ? "Turn it on in Settings to track this run with GPS, or track it without GPS."
-                      : "Allow location for this site in your browser’s settings to track this run with GPS, or track it without GPS."
-                    : quality === "weak" || quality === "searching"
-                      ? "Move to an open area away from buildings"
-                      : "Getting an accurate signal…"}
-                </p>
-                {locationDenied ? (
-                  isNativePlatform() && (
-                    <div className="mt-4 w-full">
-                      <Button
-                        variant="ghost"
-                        fullWidth
-                        onClick={() => void openLocationSettings()}
-                        className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
-                      >
-                        Open settings
-                      </Button>
-                    </div>
-                  )
-                ) : gps.error ? (
-                  <p className="text-xs text-destructive-strong mt-2 text-center max-w-[280px]">
-                    Can’t get a GPS signal right now. Move outside, or track
-                    without GPS below.
+                  <p className="text-white font-semibold text-lg mb-1">
+                    {locationDenied
+                      ? "Location is off for Tropos"
+                      : "Finding GPS"}
                   </p>
-                ) : null}
+                  <p
+                    className="text-sm text-center max-w-[260px]"
+                    style={{ color: "rgba(255,255,255,0.6)" }}
+                  >
+                    {locationDenied
+                      ? isNativePlatform()
+                        ? "Turn it on in Settings to track this run with GPS, or track it without GPS."
+                        : "Allow location for this site in your browser’s settings to track this run with GPS, or track it without GPS."
+                      : quality === "weak" || quality === "searching"
+                        ? "Move to an open area away from buildings"
+                        : "Getting an accurate signal…"}
+                  </p>
+                  {locationDenied ? (
+                    isNativePlatform() && (
+                      <div className="mt-4 w-full">
+                        <Button
+                          variant="ghost"
+                          fullWidth
+                          onClick={() => void openLocationSettings()}
+                          className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
+                        >
+                          Open settings
+                        </Button>
+                      </div>
+                    )
+                  ) : gps.error ? (
+                    <p
+                      className="text-xs mt-2 text-center max-w-[280px]"
+                      style={{ color: HUD_DESTRUCTIVE }}
+                    >
+                      Can’t get a GPS signal right now. Move outside, or track
+                      without GPS below.
+                    </p>
+                  ) : null}
 
-                <div className="mt-8 flex flex-col items-center gap-3 w-full">
-                  {!locationDenied && (
-                    /* Run25 call 2: the clock starts now rather than on a
+                  <div className="mt-8 flex flex-col items-center gap-3 w-full">
+                    {!locationDenied && (
+                      /* Run25 call 2: the clock starts now rather than on a
                      good fix; the run still records GPS, and its distance
                      counts from the first fix the reading gate passes.
                      Not while location is refused, where none will come:
@@ -3169,78 +3237,79 @@ export default function Run() {
                      never finds a fix finishes as any unlocked GPS run
                      does, with the finish's "GPS never locked on" and the
                      validity rule's verdict on its distance. */
-                    <div className="w-full">
-                      <Button
-                        variant="sport"
-                        size="lg"
-                        fullWidth
-                        onClick={handleStartAnyway}
-                        className="rounded-2xl"
-                      >
-                        Start anyway
-                      </Button>
-                      <p
-                        className="text-xs text-center mt-2"
-                        style={{ color: "rgba(255,255,255,0.5)" }}
-                      >
-                        Your run starts by itself when GPS finds you.
-                      </p>
-                    </div>
-                  )}
-                  {(acquiringSeconds >= 15 ||
-                    !!gps.error ||
-                    locationDenied) && (
-                    /* Manual distance entry (TreadmillMode): a real time now,
+                      <div className="w-full">
+                        <Button
+                          variant="sport"
+                          size="lg"
+                          fullWidth
+                          onClick={handleStartAnyway}
+                          className="rounded-2xl"
+                        >
+                          Start anyway
+                        </Button>
+                        <p
+                          className="text-xs text-center mt-2"
+                          style={{ color: "rgba(255,255,255,0.5)" }}
+                        >
+                          Your run starts by itself when GPS finds you.
+                        </p>
+                      </div>
+                    )}
+                    {(acquiringSeconds >= 15 ||
+                      !!gps.error ||
+                      locationDenied) && (
+                      /* Manual distance entry (TreadmillMode): a real time now,
                      the distance typed in after. With location refused it
                      is the way to run and the one filled button; beside
                      Start anyway it is the quieter choice. */
-                    <div className="w-full">
-                      {locationDenied ? (
-                        <button
-                          type="button"
-                          onClick={handleSwitchToManual}
-                          className="w-full py-3.5 rounded-2xl font-semibold text-sm transition-transform active:scale-95"
-                          style={{
-                            background: THEME.running,
-                            color: "hsl(var(--stage))",
-                          }}
+                      <div className="w-full">
+                        {locationDenied ? (
+                          <button
+                            type="button"
+                            onClick={handleSwitchToManual}
+                            className="w-full py-3.5 rounded-2xl font-semibold text-sm transition-transform active:scale-95"
+                            style={{
+                              background: THEME.running,
+                              color: "hsl(var(--stage))",
+                            }}
+                          >
+                            Track without GPS
+                          </button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            fullWidth
+                            onClick={handleSwitchToManual}
+                            className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
+                          >
+                            Track without GPS
+                          </Button>
+                        )}
+                        <p
+                          className="text-xs text-center mt-2"
+                          style={{ color: "rgba(255,255,255,0.5)" }}
                         >
-                          Track without GPS
-                        </button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          fullWidth
-                          onClick={handleSwitchToManual}
-                          className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
-                        >
-                          Track without GPS
-                        </Button>
-                      )}
-                      <p
-                        className="text-xs text-center mt-2"
-                        style={{ color: "rgba(255,255,255,0.5)" }}
-                      >
-                        Record time now and enter distance after.
-                      </p>
-                    </div>
-                  )}
-                  <Button
-                    variant="ghost"
-                    fullWidth
-                    onClick={handleMoveToTreadmill}
-                    className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
-                  >
-                    On a treadmill
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    fullWidth
-                    onClick={handleCancelAcquiring}
-                    className="min-h-11 text-sm text-white/70 hover:bg-white/10 hover:text-white"
-                  >
-                    Cancel
-                  </Button>
+                          Record time now and enter distance after.
+                        </p>
+                      </div>
+                    )}
+                    <Button
+                      variant="ghost"
+                      fullWidth
+                      onClick={handleMoveToTreadmill}
+                      className="rounded-2xl bg-stage-raised text-white hover:bg-white/10"
+                    >
+                      On a treadmill
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      fullWidth
+                      onClick={handleCancelAcquiring}
+                      className="min-h-11 text-sm text-white/70 hover:bg-white/10 hover:text-white"
+                    >
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
               </div>
             );
@@ -3316,7 +3385,7 @@ export default function Run() {
                 } as CSSProperties
               }
             >
-              <div className="absolute top-[calc(var(--safe-top)+0.75rem)] left-4 z-50">
+              <div className="absolute top-[calc(var(--safe-top)+0.75rem)] left-4 z-30">
                 <GpsSignalChip
                   accuracy={gps.gpsAccuracy}
                   isTracking={gps.isTracking}
@@ -3369,7 +3438,7 @@ export default function Run() {
                 Clear of the left GPS indicator + the tempo/interval
                 PaceZoneBar at top-10. When following a route the route
                 guidance supersedes the generic back-to-start aid. */}
-              <div className="absolute inset-x-0 top-[calc(var(--safe-top)+0.75rem)] z-50 flex flex-col items-center gap-1.5 px-4">
+              <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--safe-top)+0.75rem)] z-30 flex flex-col items-center gap-1.5 px-4 [&>*]:pointer-events-auto">
                 {recoveryNotice}
                 {targetRoute ? (
                   <>
@@ -3392,11 +3461,11 @@ export default function Run() {
 
                 {autoPaused && (
                   <div
-                    className="max-w-full whitespace-nowrap rounded-full bg-warning-bg px-3 py-2 text-center"
+                    className="max-w-full rounded-2xl bg-warning-bg px-3 py-2 text-center"
                     role="status"
                     aria-live="polite"
                   >
-                    <p className="text-xs text-warning-strong">
+                    <p className="text-xs text-balance text-warning-strong">
                       Auto-paused · start moving to resume
                     </p>
                   </div>
@@ -3404,11 +3473,13 @@ export default function Run() {
 
                 {bgGapBanner && (
                   <div
-                    className="max-w-full whitespace-nowrap rounded-full bg-warning-bg px-4 py-2 text-center motion-safe:animate-pulse"
+                    className="max-w-full rounded-2xl bg-warning-bg px-4 py-2 text-center motion-safe:animate-pulse"
                     role="status"
                     aria-live="polite"
                   >
-                    <p className="text-xs text-warning-strong">{bgGapBanner}</p>
+                    <p className="text-xs text-balance text-warning-strong">
+                      {bgGapBanner}
+                    </p>
                   </div>
                 )}
 
@@ -3452,11 +3523,11 @@ export default function Run() {
                   if (gapSeconds < 8) return null;
                   return (
                     <div
-                      className="max-w-full whitespace-nowrap rounded-full bg-destructive-bg px-4 py-2 text-center motion-safe:animate-pulse"
+                      className="max-w-full rounded-2xl bg-destructive-bg px-4 py-2 text-center motion-safe:animate-pulse"
                       role="status"
                       aria-live="polite"
                     >
-                      <p className="text-xs text-destructive-strong">
+                      <p className="text-xs text-balance text-destructive-strong">
                         GPS recovering · last fix {Math.round(gapSeconds)}s ago
                       </p>
                     </div>
@@ -3488,6 +3559,7 @@ export default function Run() {
                down GPS / timer / wake-lock. */
                 onDiscard={() => {
                   if (invalidReasonNow() !== null) {
+                    haptic("medium");
                     timer.pause();
                     gps.stop();
                     wakeLock.release();
@@ -3498,6 +3570,7 @@ export default function Run() {
                       discardStoredSession(profile.uid, identityRef.current);
                     navigate("/");
                   } else {
+                    haptic("warning");
                     setShowDiscardConfirm(true);
                   }
                 }}
@@ -3570,6 +3643,7 @@ export default function Run() {
           confirmLabel="Discard"
           destructive
           onConfirm={() => {
+            haptic("heavy");
             setShowDiscardConfirm(false);
             timer.pause();
             gps.stop();

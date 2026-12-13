@@ -1,6 +1,7 @@
 import type { CSSProperties, Ref } from "react";
-// The display register's wide heavy italic (DESIGN_GUIDE §4): the card's
-// hero figure is set in it, as the finish screen sets its one figure.
+// The display register's wide heavy italic + upright variable weights for
+// share cards (loaded lazily inside the share chunk, off the first-paint path).
+import "@fontsource-variable/archivo/wght.css";
 import "@fontsource-variable/archivo/wdth-italic.css";
 import { formatClock, formatDuration } from "@/utils/formatters";
 import {

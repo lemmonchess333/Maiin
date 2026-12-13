@@ -359,6 +359,42 @@ describe("a run started from Home", () => {
     ).toBeInTheDocument();
   });
 
+  it("swaps a planned hard run to an easy run when opened with ?easier=1, keeping the plan link", async () => {
+    const today = new Date();
+    h.programState = {
+      runDays: [
+        {
+          id: "runday_tempo",
+          dayIndex: today.getDay(),
+          date: localDateString(today),
+          weekKey: localWeekKey(today),
+          templateId: "tempo_20",
+          type: "tempo",
+          completed: false,
+          status: "planned",
+        },
+      ],
+      runPlan: {
+        mode: "race_prep",
+        raceGoal: RACE_GOAL,
+        totalWeeks: 12,
+        currentWeek: 6,
+      },
+    } as unknown as ProgramState;
+    await open(
+      "/run?template=tempo_20&type=tempo&scheduledRunId=runday_tempo&start=1&easier=1"
+    );
+    await skipCountdown();
+    expect(screen.getByTestId("address")).toHaveTextContent(
+      /^\?template=tempo_20&type=tempo&scheduledRunId=runday_tempo$/
+    );
+    fireEvent.click(screen.getByRole("button", { name: RUN.gpsTreadmill }));
+    await saveOnTheTreadmill("5");
+    expect(
+      screen.getByText("easy · treadmill · runday_tempo · 5000 m")
+    ).toBeInTheDocument();
+  });
+
   it("goes back to the run's own card from the GPS screen's Cancel", async () => {
     planTodaysEasyRun();
     await open(HOME_START);

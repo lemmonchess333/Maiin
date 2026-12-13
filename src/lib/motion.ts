@@ -52,3 +52,18 @@ export const SPRING_POP = {
   stiffness: 280,
   damping: 16,
 } as const;
+
+/**
+ * Four named UI transition durations (seconds, matching tokens.css).
+ *   DURATION_INSTANT  immediate micro-swap or press feedback (80 ms)
+ *   DURATION_FAST     controls, chips, pills, quick exits (150 ms — --ds-transition-fast)
+ *   DURATION_BASE     standard panels, banners, reveals (250 ms — --ds-transition-normal)
+ *   DURATION_SLOW     sheets, hero transitions, larger fades (350 ms)
+ *
+ * Bespoke reward ceremonies, ambient breathing loops, and camera scan beams
+ * keep their own choreography rather than forcing onto this UI scale.
+ */
+export const DURATION_INSTANT = 0.08 as const;
+export const DURATION_FAST = 0.15 as const;
+export const DURATION_BASE = 0.25 as const;
+export const DURATION_SLOW = 0.35 as const;

@@ -675,8 +675,12 @@ export default function WeekAheadEnding({
           </p>
         </div>
       )}
-      {/* CHECKIN-01: gone for the week once answered or dismissed. */}
-      {uid && <MomentumCheckinCard uid={uid} weekKey={reviewedWeekKey} />}
+      {/* CHECKIN-01: gone for the week once answered or dismissed. Not
+          asked before a first review: no week has gone by to have felt
+          like anything (a quiet week still can: "A bit much"). */}
+      {uid && !preview && (
+        <MomentumCheckinCard uid={uid} weekKey={reviewedWeekKey} />
+      )}
     </>
   );
 

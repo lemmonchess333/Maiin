@@ -74,8 +74,10 @@ export default function CircleWeeklyFocusSheet({
       onOpenChange={onOpenChange}
       title="Weekly focus"
       description="One shared focus for the week. Only the focus you choose is shared, never your numbers, meals, photos or plans."
+      overlayClassName="z-[60]"
+      className="z-[70]"
     >
-      <div className="px-4 space-y-3 pb-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 space-y-3 pb-4">
         <div className="space-y-2" role="radiogroup" aria-label="Weekly focus">
           {options.map((focus) => (
             <button
@@ -84,7 +86,7 @@ export default function CircleWeeklyFocusSheet({
               role="radio"
               aria-checked={selected === focus}
               onClick={() => {
-                haptic("light");
+                haptic("select");
                 setSelected(focus);
               }}
               className={cn(

@@ -25,6 +25,8 @@ const NotificationsSheet = lazyRetry(
 );
 import { shouldShowFollowingFeed } from "@/lib/socialGates";
 import PageShell from "@/components/ui/PageShell";
+import { useBackDismiss } from "@/lib/backDismiss";
+import { haptic } from "@/lib/haptic";
 import { track as trackSocialEvent } from "@/lib/socialAnalytics";
 
 /* SOCIAL-HOME-01: the page leads with shared goals. Two top-level
@@ -121,9 +123,12 @@ export default function Social() {
     setParam("tab", "together");
   }, [tabFromUrl, setParam]);
   const openPeople = useCallback(() => {
+    haptic("light");
     setPeopleOpen(true);
     trackSocialEvent("social_tab_selected", { tab: "find" });
   }, []);
+  const closePeople = useCallback(() => setPeopleOpen(false), []);
+  useBackDismiss(peopleOpen, closePeople);
   useEffect(() => {
     if (!peopleOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -188,6 +193,25 @@ export default function Social() {
   // engagement loop — the server already writes these; this surfaces them.
   const [showNotifications, setShowNotifications] = useState(false);
   const notifications = useNotifications();
+  const peopleCloseRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!peopleOpen) return;
+    const prevFocused = document.activeElement as HTMLElement | null;
+    peopleCloseRef.current?.focus();
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        haptic("light");
+        setPeopleOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      prevFocused?.focus?.();
+    };
+  }, [peopleOpen]);
 
   // Pull-to-refresh with iOS conflict fix (#9).
   // Soc5 cross-cutting pin: pull-to-refresh re-fetches the active
@@ -280,6 +304,7 @@ export default function Social() {
               icon={<Bell className="size-5" />}
               variant="ghost"
               onClick={() => {
+                haptic("light");
                 setShowNotifications(true);
                 if (!notifications.error) notifications.markAllSeen();
               }}
@@ -364,13 +389,17 @@ export default function Social() {
           aria-label="People"
           className="fixed inset-0 z-50 bg-background overflow-y-auto pt-[var(--safe-top)]"
         >
-          <div className="max-w-lg mx-auto px-4 pt-3 pb-8 space-y-4">
+          <div className="max-w-lg mx-auto px-4 pt-3 pb-[calc(2rem+var(--safe-bottom))] space-y-4">
             <div className="flex items-center gap-2">
               <IconButton
+                ref={peopleCloseRef}
                 aria-label="Close people search"
                 icon={<X className="size-5" />}
                 variant="ghost"
-                onClick={() => setPeopleOpen(false)}
+                onClick={() => {
+                  haptic("light");
+                  setPeopleOpen(false);
+                }}
               />
               <h2 className="text-base font-bold text-foreground">People</h2>
             </div>

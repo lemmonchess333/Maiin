@@ -46,4 +46,53 @@ describe("lazy import recovery policy", () => {
     );
     expect(reload).not.toHaveBeenCalled();
   });
+
+  it("never deletes caches or reloads when the device is offline", async () => {
+    const reload = vi.fn();
+    const deleteCache = vi.fn();
+    vi.stubGlobal("navigator", { onLine: false });
+    vi.stubGlobal("window", {
+      location: { reload },
+      caches: {
+        keys: vi.fn(async () => ["tropos-v14-build"]),
+        delete: deleteCache,
+      },
+    });
+    vi.stubGlobal("caches", {
+      keys: vi.fn(async () => ["tropos-v14-build"]),
+      delete: deleteCache,
+    });
+    vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: vi.fn() });
+    const error = new Error("Failed to fetch dynamically imported module");
+    const load = lazyRetry(() => Promise.reject(error));
+    await expect((load as unknown as () => Promise<unknown>)()).rejects.toBe(
+      error
+    );
+    expect(reload).not.toHaveBeenCalled();
+    expect(deleteCache).not.toHaveBeenCalled();
+  });
+
+  it("preserves form-art caches while clearing stale app shell caches on online chunk retry", async () => {
+    const reload = vi.fn();
+    const deleteCache = vi.fn();
+    vi.stubGlobal("navigator", { onLine: true });
+    vi.stubGlobal("window", { location: { reload }, caches: {} });
+    vi.stubGlobal("caches", {
+      keys: vi.fn(async () => [
+        "tropos-v14-build",
+        "tropos-v14-form-art-build",
+      ]),
+      delete: deleteCache,
+    });
+    vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: vi.fn() });
+    const load = lazyRetry(() =>
+      Promise.reject(new Error("Failed to fetch dynamically imported module"))
+    );
+    void (load as unknown as () => Promise<unknown>)();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    await vi.waitFor(() =>
+      expect(deleteCache).toHaveBeenCalledWith("tropos-v14-build")
+    );
+    expect(deleteCache).not.toHaveBeenCalledWith("tropos-v14-form-art-build");
+  });
 });

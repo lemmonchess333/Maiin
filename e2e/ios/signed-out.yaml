@@ -1,0 +1,36 @@
+# The signed-out screens on the iPhone Simulator, for
+# .github/workflows/ios-screens.yml: the welcome, Sign in, and setup's
+# first question (Get started, where a new account begins: A6 makes the
+# account at setup's end). Frames are numbered so the contact sheet keeps
+# this order. The words matched here are pinned to the app's source by
+# scripts/ios/iosScreens.test.ts.
+appId: com.tropos.app
+name: Signed out
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+# A cold first start on a fresh Simulator, then the launch animation.
+- extendedWaitUntil:
+    visible: "Get started"
+    timeout: 120000
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 01-welcome
+
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 02-sign-in
+
+# Sign in's own "Don't have an account? Get started".
+- tapOn: "Get started"
+- extendedWaitUntil:
+    visible: ".*Build muscle.*"
+    timeout: 30000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 03-setup-goal

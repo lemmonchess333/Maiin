@@ -58,11 +58,6 @@ const LEGAL_BASES: ReadonlyArray<{ purpose: string; basis: string }> = [
       "Legitimate interests: knowing how many people start Tropos and where they stop, without telling anyone apart.",
   },
   {
-    purpose:
-      "Noting whether you opened Tropos after a reminder, so one you keep ignoring is turned off",
-    basis: "Legitimate interests: not sending you reminders you do not want.",
-  },
-  {
     purpose: "Usage analytics (Google Analytics)",
     basis:
       "Legitimate interests: knowing how the app is used so we can improve it. The Data (Use and Access) Act 2025 lets an app store and read what analytics needs on your device without asking first, when it is used for statistics to improve the app, you are told, and you have a simple, free way to object. The health-details agreement tells you, and you can object with Turn off there or with Share usage analytics in Settings > Social & privacy.",
@@ -94,7 +89,7 @@ export default function PrivacyPolicy() {
           </p>
         </div>
 
-        <div className="space-y-5 text-sm text-foreground/80 leading-relaxed">
+        <div className="space-y-6 max-w-prose text-body text-foreground/80 leading-relaxed">
           {/* Data controller. UK GDPR Art. 13(1)(a) requires the identity
               and contact details of the controller, and "Tropos" alone
               cannot satisfy it — a trading name is not a legal person, so
@@ -109,7 +104,7 @@ export default function PrivacyPolicy() {
               simply vanish; the test cannot know which is currently true,
               so this comment is the reminder. */}
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               Who we are
             </h2>
             <p>
@@ -124,7 +119,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               1. Information We Collect
             </h2>
             <p>
@@ -370,15 +365,15 @@ export default function PrivacyPolicy() {
                 units, theme, notification and sharing choices, and your
                 device’s time zone, so daily limits and reminders follow your
                 local day. For each email you can choose (section 2), whether
-                you said yes or no, when, where and to which wording. For the
-                evening streak reminder and the Monday review, when each was
-                last sent and whether you opened Tropos after it.
+                you said yes or no, when, where and to which wording. For server
+                notifications such as the evening streak reminder and the Monday
+                review, when each was sent so our daily and weekly limits hold.
               </li>
             </ul>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               2. How We Use Your Data
             </h2>
             <p>We use your data to:</p>
@@ -401,11 +396,8 @@ export default function PrivacyPolicy() {
                 Send the reminders and notifications you turn on. Our server
                 sends at most one notification a day, and 5 in any 7 days, that
                 is not about something a person did (such as the evening streak
-                reminder, the Monday review, a challenge or a badge). A reminder
-                you leave unanswered 3 times running (you did not open Tropos
-                that day, tap it or do what it asked) is turned off, and Home
-                tells you once. You can turn it back on in Settings &gt;
-                Notifications.
+                reminder, the Monday review, a challenge or a badge). You can
+                change or turn off any reminder in Settings &gt; Notifications.
               </li>
               <li>
                 Understand how the app is used and fix what breaks (analytics,
@@ -493,7 +485,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               3. Data Storage & Security
             </h2>
             <p>
@@ -522,7 +514,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               4. Data Sharing
             </h2>
             <p>
@@ -638,7 +630,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               5. Your Rights
             </h2>
             <p>You have the right to:</p>
@@ -671,7 +663,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               6. GDPR Compliance
             </h2>
             <p>
@@ -831,7 +823,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               7. Third-Party Services
             </h2>
             <p>
@@ -996,7 +988,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               8. Health & Fitness Data
             </h2>
             <p>
@@ -1061,7 +1053,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               9. Children’s Privacy
             </h2>
             <p>
@@ -1071,7 +1063,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               10. Changes to This Policy
             </h2>
             <p>
@@ -1081,7 +1073,7 @@ export default function PrivacyPolicy() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-base font-semibold text-foreground">
+            <h2 className="text-h3 font-semibold text-foreground">
               11. Contact
             </h2>
             <p>

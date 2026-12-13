@@ -29,6 +29,10 @@ vi.mock("@/hooks/useDistanceUnit", () => ({
 vi.mock("../ShoeSelector", () => ({
   default: () => <div data-testid="shoe" />,
 }));
+vi.mock("../RunMapLazy", () => ({
+  default: () => <div data-testid="mock-run-map" />,
+}));
+vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 
 afterEach(() => cleanup());
 

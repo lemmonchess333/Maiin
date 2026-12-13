@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import {
+  act,
   render,
   screen,
   cleanup,
@@ -351,6 +352,15 @@ describe("WeeklyReview — the recap as cards", () => {
     expect(screen.queryByRole("button", { name: "Looks good" })).toBeNull();
   });
 
+  it("before any review, asks nothing of a week that has not gone by", async () => {
+    mockProfile = { weekSchedule: LIFT_WEEK } as Partial<UserProfile>;
+    mockReview = null;
+    renderRecap();
+    // Long enough for the check-in's read to answer, were it asked.
+    await act(() => new Promise((done) => setTimeout(done, 50)));
+    expect(screen.queryByText(/How did this week’s plan feel\?/)).toBeNull();
+  });
+
   it("before any review, a free plan's week ahead says it counts what is logged", () => {
     mockProfile = FREE_PLAN;
     mockReview = null;
@@ -553,7 +563,12 @@ describe("WeeklyReview — the week's seven days lead", () => {
     renderRecap();
     const next = screen.getByRole("button", { name: "Your best moment" });
     const foot = next.closest("[data-slide-foot]");
-    expect(foot).toHaveClass("sticky", "-bottom-4", "border-t", "bg-background/95");
+    expect(foot).toHaveClass(
+      "sticky",
+      "-bottom-5",
+      "border-t",
+      "bg-background/95"
+    );
     expect(foot).toHaveTextContent("You trained more than your usual week.");
     // Under the counts, so they scroll beneath it.
     const sessions = screen.getByText("sessions, 2 of 3 lifts and 2 runs");

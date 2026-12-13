@@ -12,7 +12,9 @@ vi.mock("@/hooks/useChartEntrance", () => ({
   useChartEntrance: () => ({ current: null }),
 }));
 vi.mock("recharts", () => {
-  const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+  const Pass = ({ children }: { children?: ReactNode }) => (
+    <div>{children}</div>
+  );
   const Noop = () => null;
   return {
     ResponsiveContainer: Pass,
@@ -77,7 +79,7 @@ describe("thumb-free touch scrubbing on progress & score charts", () => {
     expect(readout.textContent).toContain("90 kg");
     expect(readout.textContent).toContain("+10 kg");
     expect(readout.textContent).toContain("Best");
-    expect(hapticMock).toHaveBeenCalledWith("tick");
+    expect(hapticMock).toHaveBeenCalledWith("select");
 
     // Drag back to first point (80 kg, no delta or Best)
     fireEvent.pointerMove(surface, { clientX: 40, clientY: 80, pointerId: 1 });
@@ -121,7 +123,7 @@ describe("thumb-free touch scrubbing on progress & score charts", () => {
     expect(breakdown.textContent).toContain("Lift 81");
     expect(breakdown.textContent).toContain("Run 74");
     expect(breakdown.textContent).toContain("Recovery 79");
-    expect(hapticMock).toHaveBeenCalledWith("tick");
+    expect(hapticMock).toHaveBeenCalledWith("select");
 
     fireEvent.pointerUp(surface, { pointerId: 1 });
     expect(screen.queryByTestId("pi-scrub-readout")).toBeNull();

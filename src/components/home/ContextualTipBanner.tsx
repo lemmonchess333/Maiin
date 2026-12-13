@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { m, AnimatePresence } from "framer-motion";
 import { X } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -93,7 +93,7 @@ export default function ContextualTipBanner({
           transition={
             prefersReducedMotion
               ? { duration: 0 }
-              : { duration: 0.25, ease: EASE_OUT }
+              : { duration: DURATION_BASE, ease: EASE_OUT }
           }
           className="overflow-hidden"
         >

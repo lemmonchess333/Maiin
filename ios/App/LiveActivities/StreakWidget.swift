@@ -32,10 +32,11 @@ struct StreakWidgetView: View {
         Group {
             if family == .accessoryCircular {
                 StreakCircle(days: days)
+                    .opacity(entry.stale && days != nil ? 0.6 : 1)
                     .accessoryCard(disc: true)
             } else {
                 StreakSmall(days: days)
-                    .staleMark(entry.stale)
+                    .staleMark(entry.stale && days != nil)
                     .homeWidgetCard()
             }
         }
@@ -52,13 +53,27 @@ struct StreakSmall: View {
     let days: Int?
     @Environment(\.widgetRenderingMode) private var mode
 
-    /// The flame in the brand purple, its base deeper than its tip, as the
-    /// app's flame is; the track's grey before a streak has begun.
+    /// The flame in the brand purple's four-tier ramp (`flameTiers.ts`):
+    /// deepening at 7 and 30 days, with a platinum crown at 100+.
     private var flame: AnyShapeStyle {
-        guard mode == .fullColor else { return AnyShapeStyle(Color.primary) }
-        guard let days, days > 0 else { return AnyShapeStyle(WidgetPalette.track) }
+        let count = days ?? 0
+        let active = count > 0
+        guard mode == .fullColor else {
+            return AnyShapeStyle(Color.primary.opacity(active ? 0.25 : 0.12))
+        }
+        guard active else { return AnyShapeStyle(WidgetPalette.track) }
+        let colors: [Color]
+        if count >= 100 {
+            colors = [Palette.flameDeep, Palette.flameBase, Palette.flamePlatinum]
+        } else if count >= 30 {
+            colors = [Palette.flameDeep, Palette.flameBase]
+        } else if count >= 7 {
+            colors = [Palette.flameBase, Palette.flameMid]
+        } else {
+            colors = [Palette.flameMid, Palette.flameTip]
+        }
         return AnyShapeStyle(
-            LinearGradient(colors: [Palette.flameBase, Palette.flameTip], startPoint: .bottom, endPoint: .top)
+            LinearGradient(colors: colors, startPoint: .bottom, endPoint: .top)
         )
     }
 
@@ -71,8 +86,17 @@ struct StreakSmall: View {
                         .foregroundStyle(flame)
                         .widgetAccentable()
                     Text("\(days)")
-                        .font(.system(size: 32, weight: .heavy, design: .rounded).monospacedDigit())
-                        .foregroundStyle(days > 0 && mode == .fullColor ? Color.white : Color.secondary)
+                        .font(.system(size: 32, weight: .bold).monospacedDigit())
+                        .foregroundStyle(
+                            mode == .fullColor
+                                ? (days > 0 ? Color.white : Color.secondary)
+                                : (days > 0 ? Color.primary : Color.secondary)
+                        )
+                        .shadow(
+                            color: mode == .fullColor && days > 0 ? Color.black.opacity(0.28) : .clear,
+                            radius: 1.5,
+                            y: 1
+                        )
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                         .frame(maxWidth: 58)
@@ -103,8 +127,8 @@ struct StreakCircle: View {
             Image(systemName: WidgetGlyph.streak)
                 .font(.system(size: 13, weight: .semibold))
                 .widgetAccentable()
-            Text(days.map { "\($0)" } ?? "–")
-                .font(.system(size: 20, weight: .bold, design: .rounded).monospacedDigit())
+            Text(days.map { "\($0)" } ?? "—")
+                .font(.system(size: 20, weight: .bold).monospacedDigit())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
         }

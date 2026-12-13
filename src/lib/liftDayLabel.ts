@@ -18,51 +18,75 @@
  */
 
 /**
- * The type of each day the generator names (`programEngine.ts`).
+ * The type and pinned letter of each day the generator names (`programEngine.ts`).
+ * Pinning the letter to the stored template ensures "Full Body A" always means
+ * the squat-led day and "Full Body B" always means the deadlift-led day, even
+ * when an unfinished week rolls the next session to the front of week 2.
  * `liftDayLabel.test.ts` fails if the generator produces a name this does
  * not cover.
  */
-const GENERATED_DAY_TYPES: Readonly<Record<string, string>> = {
-  "Full Body — Squat Focus": "Full Body",
-  "Full Body — Deadlift Focus": "Full Body",
-  "Full Body — Posterior Focus": "Full Body",
-  "Upper — Chest & Back": "Upper",
-  "Upper — Shoulders & Arms": "Upper",
-  "Lower — Squat Focus": "Lower",
-  "Lower — Deadlift Focus": "Lower",
-  "Push — Chest Focus": "Push",
-  "Push — Shoulder Focus": "Push",
-  "Pull — Lat Focus": "Pull",
-  "Pull — Row Focus": "Pull",
-  "Legs — Squat Focus": "Legs",
-  "Legs — Deadlift Focus": "Legs",
+const GENERATED_DAY_SLOTS: Readonly<
+  Record<string, { type: string; letter: string }>
+> = {
+  "Full Body — Squat Focus": { type: "Full Body", letter: "A" },
+  "Full Body — Deadlift Focus": { type: "Full Body", letter: "B" },
+  "Full Body — Posterior Focus": { type: "Full Body", letter: "C" },
+  "Upper — Chest & Back": { type: "Upper", letter: "A" },
+  "Upper — Shoulders & Arms": { type: "Upper", letter: "B" },
+  "Lower — Squat Focus": { type: "Lower", letter: "A" },
+  "Lower — Deadlift Focus": { type: "Lower", letter: "B" },
+  "Push — Chest Focus": { type: "Push", letter: "A" },
+  "Push — Shoulder Focus": { type: "Push", letter: "B" },
+  "Pull — Lat Focus": { type: "Pull", letter: "A" },
+  "Pull — Row Focus": { type: "Pull", letter: "B" },
+  "Legs — Squat Focus": { type: "Legs", letter: "A" },
+  "Legs — Deadlift Focus": { type: "Legs", letter: "B" },
 };
 
 /** The type of a day the generator named ("Pull"), or null for any other
- *  name. Where the week is not to hand (a saved session, a post), this is
- *  the day's whole name. */
+ *  name. Where the week is not to hand (a post), this is the day's type. */
 export function generatedDayType(dayName: string): string | null {
-  return GENERATED_DAY_TYPES[dayName.trim()] ?? null;
+  return GENERATED_DAY_SLOTS[dayName.trim()]?.type ?? null;
+}
+
+/** The pinned type + letter for a generator day ("Full Body A", "Pull B"),
+ *  or null for any custom/user-named day. Used for saved workout history
+ *  where a week array is not on hand, so rows keep their identity. */
+export function generatedDayPinnedName(dayName: string): string | null {
+  const slot = GENERATED_DAY_SLOTS[dayName.trim()];
+  return slot ? `${slot.type} ${slot.letter}` : null;
 }
 
 /**
  * The on-screen names of a week's days, in order. A generated day is its
- * type, lettered in the week's order when the type comes more than once
- * (a 6-day week: Push A, Pull A, Legs A, Push B, Pull B, Legs B; a 5-day
- * one: Push, Pull, Legs, Upper, Lower). Any other day is its own name, as
- * `liftDayLine` reads it.
+ * type, carrying its pinned letter when the week holds more than one day
+ * of that type (a 6-day week: Push A, Pull A, Legs A, Push B, Pull B,
+ * Legs B; a 5-day one: Push, Pull, Legs, Upper, Lower). Because the
+ * letter is pinned to the template rather than the week's index, rolling
+ * an unfinished week never renames Deadlift Focus from "Full Body B" to
+ * "Full Body A". Any other day is its own name, as `liftDayLine` reads it.
  */
 export function liftWeekDayNames(week: readonly string[]): string[] {
-  const types = week.map(generatedDayType);
-  const seen = new Map<string, number>();
+  const slots = week.map((name) => GENERATED_DAY_SLOTS[name.trim()] ?? null);
+  const typeCounts = new Map<string, number>();
+  for (const slot of slots) {
+    if (slot) typeCounts.set(slot.type, (typeCounts.get(slot.type) ?? 0) + 1);
+  }
+  const usedLetters = new Map<string, Set<string>>();
   return week.map((name, i) => {
-    const type = types[i];
-    if (!type) return liftDayLine(name);
-    const count = types.filter((t) => t === type).length;
-    if (count < 2) return type;
-    const n = seen.get(type) ?? 0;
-    seen.set(type, n + 1);
-    return `${type} ${String.fromCharCode(65 + n)}`;
+    const slot = slots[i];
+    if (!slot) return liftDayLine(name);
+    if ((typeCounts.get(slot.type) ?? 0) < 2) return slot.type;
+    const used = usedLetters.get(slot.type) ?? new Set<string>();
+    let letter = slot.letter;
+    if (used.has(letter)) {
+      let code = 65;
+      while (used.has(String.fromCharCode(code))) code += 1;
+      letter = String.fromCharCode(code);
+    }
+    used.add(letter);
+    usedLetters.set(slot.type, used);
+    return `${slot.type} ${letter}`;
   });
 }
 

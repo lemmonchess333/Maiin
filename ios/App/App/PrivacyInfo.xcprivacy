@@ -255,18 +255,18 @@
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<!-- UserDefaults. 1C8F.1: the App Group defaults the app shares
-		     with its widget extension: the Home Screen widgets' snapshot and
-		     queued drinks (HomeWidgetsPlugin.swift, HomeWidgetStore.swift),
-		     and capacitor-live-activities' own, which the plugin ships no
-		     privacy manifest to declare. Nothing in the app writes
-		     UserDefaults.standard, so CA92.1 is not declared; it went with
-		     @capacitor/preferences, which nothing imported. -->
+		     with its widget extension (HomeWidgetsPlugin.swift,
+		     HomeWidgetStore.swift, and capacitor-live-activities).
+		     CA92.1: app-local UserDefaults.standard used by
+		     HealthWorkoutStore.swift (pending HealthKit workout exports)
+		     and HeartRateSensorPlugin.swift (remembered BLE HR sensor). -->
 		<dict>
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>1C8F.1</string>
+				<string>CA92.1</string>
 			</array>
 		</dict>
 		<!-- File timestamps. C617.1: modification and creation dates of files

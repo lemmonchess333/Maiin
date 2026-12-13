@@ -50,6 +50,10 @@ describe("BadgeSheet", () => {
     expect(stage).toHaveAttribute("data-tier", SAMPLE_BADGE.tier);
     expect(stage).toHaveAttribute("data-enabled", "true");
     expect(within(dialog).getByText(SAMPLE_BADGE.name)).toBeInTheDocument();
-    expect(within(dialog).getByText(/Earned/i)).toBeInTheDocument();
+    // Once: the date line used to read "Earned Earned 12 Oct 2026".
+    expect(
+      within(dialog).getByText(/^Earned \d{1,2} \w{3} \d{4}$/)
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Earned Earned/)).toBeNull();
   });
 });

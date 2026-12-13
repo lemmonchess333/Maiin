@@ -123,7 +123,7 @@ describe("Home compact tiles share one numeral tier", () => {
       const label = labelOf(root, text);
       expect(label, `"${text}" is not the canonical label`).toHaveClass(
         "text-xs",
-        "font-semibold",
+        "font-medium",
         "text-muted-foreground"
       );
       expect(label).not.toHaveClass("uppercase");

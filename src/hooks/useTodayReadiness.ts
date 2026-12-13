@@ -32,6 +32,10 @@ import {
 
 export interface TodayReadiness {
   readiness: Readiness;
+  /** Sport-scoped readiness for today's lift (excludes run-only leg-day-yesterday reason). */
+  lift?: Readiness;
+  /** Sport-scoped readiness for today's hard run (excludes lift-only hard-run-yesterday reason). */
+  run?: Readiness;
   feel: Feel | null;
   /** Keep this morning's answer (null asks again). */
   setFeel: (feel: Feel | null) => void;
@@ -128,13 +132,23 @@ export function useTodayReadiness(
     );
   }, [todayLoadsLegs, queriedRuns.evidenceReady, queriedRuns.items, yesterday]);
 
-  // Only open a minimal yesterday-only workout listener when today has a hard
+  const hardRunToday = useMemo(() => {
+    if (!todayLoadsLegs || !queriedRuns.evidenceReady) return false;
+    return queriedRuns.items.some(
+      (run) =>
+        isVolumeEligible(run) &&
+        runEvidenceDate(run) === today &&
+        isHardRun(run)
+    );
+  }, [todayLoadsLegs, queriedRuns.evidenceReady, queriedRuns.items, today]);
+
+  // Only open a minimal two-day workout listener when today has a hard
   // run AND the caller did not already supply `recentWorkouts`.
   const needsWorkoutQuery =
     todayHardRun && options.recentWorkouts === undefined;
   const workoutWindow = useMemo<WorkoutWindow>(
-    () => ({ since: yesterday, until: yesterday, cap: 10 }),
-    [yesterday]
+    () => ({ since: yesterday, until: today, cap: 10 }),
+    [yesterday, today]
   );
   const queriedWorkouts = useSavedSessions(
     SAVED_WORKOUTS,
@@ -152,12 +166,21 @@ export function useTodayReadiness(
     );
   }, [todayHardRun, workoutsReady, recentWorkouts, yesterday]);
 
+  const legDayToday = useMemo(() => {
+    if (!todayHardRun || !workoutsReady) return false;
+    return recentWorkouts.some(
+      (workout) => workout.date === today && savedWorkoutLoadsLegs(workout)
+    );
+  }, [todayHardRun, workoutsReady, recentWorkouts, today]);
+
   const readiness = useMemo(
     () =>
       readinessFor({
         feel,
         hardRunYesterday,
+        hardRunToday,
         legDayYesterday,
+        legDayToday,
         todayLoadsLegs,
         todayHardRun,
         body,
@@ -165,11 +188,43 @@ export function useTodayReadiness(
     [
       feel,
       hardRunYesterday,
+      hardRunToday,
       legDayYesterday,
+      legDayToday,
       todayLoadsLegs,
       todayHardRun,
       body,
     ]
+  );
+
+  const lift = useMemo(
+    () =>
+      readinessFor({
+        feel,
+        hardRunYesterday,
+        hardRunToday,
+        legDayYesterday: false,
+        legDayToday: false,
+        todayLoadsLegs,
+        todayHardRun: false,
+        body,
+      }),
+    [feel, hardRunYesterday, hardRunToday, todayLoadsLegs, body]
+  );
+
+  const run = useMemo(
+    () =>
+      readinessFor({
+        feel,
+        hardRunYesterday: false,
+        hardRunToday: false,
+        legDayYesterday,
+        legDayToday,
+        todayLoadsLegs: false,
+        todayHardRun,
+        body,
+      }),
+    [feel, legDayYesterday, legDayToday, todayHardRun, body]
   );
 
   const setFeel = useCallback(
@@ -180,5 +235,5 @@ export function useTodayReadiness(
     [uid, today]
   );
 
-  return { readiness, feel, setFeel };
+  return { readiness, lift, run, feel, setFeel };
 }

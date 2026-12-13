@@ -28,70 +28,70 @@ export const FOOD_ART: Record<FoodArtKind, FoodArtCutout> = {
     src: "food-art/bowl.webp",
     source: "docs/food-art/bowl.jpg",
     sourceSha256:
-      "5b5be0db01f42902cb0a489bae314fda7041b35f7dddf7f3ff638d2df2c55275",
-    sha256: "0ecc1e7ff2031a2b8e809dbc5fd47762a2f4f37f4fb996eb8dc4ff82df9bb441",
+      "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+    sha256: "eb9588e6c10ded7e8fee4f32a2f4265aebeffa772082a6df69c72f688f3cc2b6",
   },
   eggs: {
     src: "food-art/eggs.webp",
     source: "docs/food-art/eggs.jpg",
     sourceSha256:
-      "3bd95aa0c52baa494a529a25036194db36fec6d0b18032f8d0f2aa44f8f53ded",
-    sha256: "55686dde89d3af24643083cf39a78a4a836c62045406a7ed024a69eec910d328",
+      "c50006c40b935bd675f1dc2c71b9dbc0da303a01b938c304b464d481ce15e716",
+    sha256: "bc5d1dbe751377240be4eac5f8a3865cbd6fa027cff864698cbcb6969475c26e",
   },
   bread: {
     src: "food-art/bread.webp",
     source: "docs/food-art/bread.jpg",
     sourceSha256:
-      "c37d6de5c3306d0bb64687d9b67f03b582906aff9dc4fc756eb2872c20335db8",
-    sha256: "8943b58fd370f800aa092b4a752921e3dfda3d8ea46279f6db312bb7da51544b",
+      "d62c0a6a99619b4ef8f7798f74c005a29c546037e001682ef4f528d6b3216836",
+    sha256: "3a04a89deb60c6517c5926825a6898f26ba044babdea3ddc589814d3d1e83696",
   },
   salad: {
     src: "food-art/salad.webp",
     source: "docs/food-art/salad.jpg",
     sourceSha256:
-      "e0160e9f93478a40aede47a4dc88b9de55d12b334e6c44dc9cf13e543fce8446",
-    sha256: "07628c3f40e37083a1807e529c683899d7bff0ed05bf75a846d70dd75702971b",
+      "b575a143411b5e25b17c998052d98f6fcce9856adaeb95c5ab53451d01f34b62",
+    sha256: "65bd81d33e930a0432f456f007120b884aced8dbe412a773a0bba90d662798fa",
   },
   fruit: {
     src: "food-art/fruit.webp",
     source: "docs/food-art/fruit.jpg",
     sourceSha256:
-      "b5b0298db8ed36bfa09eae4cae9bd50699a7be26eac72d76f5c6db0eef85df18",
-    sha256: "643838e8a47f1704e8424b7dd0427c35650b658abe684fbc63a39957f58a7158",
+      "bc965939340ec2b526799894dd63068452d82ef3b95fea30c7dd09d214b6b753",
+    sha256: "2fad1beade82f14a31c2919493a249bb4d5184b4e00bedd1321d528b91d88601",
   },
   protein: {
     src: "food-art/protein.webp",
     source: "docs/food-art/protein.jpg",
     sourceSha256:
-      "b63dc8811ac8163a4d852379dbbdb83eada06439c2a69a8b9c623da4d09be0ab",
-    sha256: "5a0125793207926ab2b99ded4b7e6cb6b36ce4d050e347565d7fbef46fb14938",
+      "9ac3e520e28209ce5eee13c698f01c6606b9675cb51804f1dc49b366a5d697e5",
+    sha256: "39777e886d6d775844162842c04b6db583379d42b329f4f4ebbf076431bb9729",
   },
   grains: {
     src: "food-art/grains.webp",
     source: "docs/food-art/grains.jpg",
     sourceSha256:
-      "5e8542c464de1f0b9bca56f8d5ea89045c4f26cc3a7c207ecea3a377db684bce",
-    sha256: "7c564a393c0d7d23016cc887382f6f40cedcdc67bf4a4ca0797f8e6b4cb5906e",
+      "ca08d59ba3706b8eb6964f67b05705965f2ce9e35f2b958fb7c22099e90e0a74",
+    sha256: "66d20e96cbf4a8420dead01fc6299ffaa794da305bc91157d1252108e91c8f92",
   },
   drink: {
     src: "food-art/drink.webp",
     source: "docs/food-art/drink.jpg",
     sourceSha256:
-      "435dd49543454b57fe4962871a1247f302fc874a57705968231a456ea5cd148e",
-    sha256: "98417fccbc5869c9899c974c1224b2a2924673990434962fa5d116256a4fa4dd",
+      "01fe35af95e787eb6ab9a953d14a6068be4ed184c1eb9f7be95532d016d113f6",
+    sha256: "f5eef88b365eed5b4d7009b39dbb1be6a8493e4589353e468f30541de9e29a3f",
   },
   sweet: {
     src: "food-art/sweet.webp",
     source: "docs/food-art/sweet.jpg",
     sourceSha256:
-      "e25e6ec48d9357637ae8490a5a42f3170416be2666eb84b1b8a4f2e0f7c7c38d",
-    sha256: "1d0a1434827820ed24e989ee000d5809dc9b2529b63240671d36b032a15e8269",
+      "c1ed47e16e0ba9508823db980830aada53ad122c63a69465907a2555b42ca536",
+    sha256: "fd81f61b2f98cd960a608b74305ffc29ff738e98b7d26e620f45bbe0c580e22b",
   },
   plate: {
     src: "food-art/plate.webp",
     source: "docs/food-art/plate.jpg",
     sourceSha256:
-      "9bb8239ba1317076a758e3155fa70846b90f3f9276bcb2a7fdd21ef8ceaeb44b",
-    sha256: "75dc0f8c6f46d06cb1b1feed11d98f80f908e5a2f671bdfc174c1752f0070aa2",
+      "55a9a72b99ec3724a0ae93e27e562ce344e67debe445e02c9dd82293e0a395d5",
+    sha256: "1ec4a6e271e63004c56ec1cdee3d0fe94dcb0caa08c0713f05f561b6d48e2acb",
   },
 };

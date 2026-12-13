@@ -324,4 +324,17 @@ describe("isCheckoutTrialEligible — one trial per account", () => {
     expect(isCheckoutTrialEligible({ trialExpiresAt: null })).toBe(true);
     expect(isCheckoutTrialEligible(null)).toBe(true);
   });
+
+  it("treats a RevenueCat trial periodType as trial already used even if hasUsedTrial is unset", () => {
+    expect(
+      isCheckoutTrialEligible({
+        hasUsedTrial: false,
+        trialExpiresAt: null,
+        revenueCat: {
+          entitlementActive: false,
+          periodType: "trial",
+        } as UserProfile["revenueCat"],
+      })
+    ).toBe(false);
+  });
 });

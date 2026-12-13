@@ -1,3 +1,4 @@
+import "@fontsource-variable/archivo/wght.css";
 import { burnBasemapCredit } from "@/lib/basemap";
 import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
 import { THEME } from "@/lib/theme";

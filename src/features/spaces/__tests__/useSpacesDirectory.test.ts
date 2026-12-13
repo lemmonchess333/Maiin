@@ -190,4 +190,42 @@ describe("copies mounted together", () => {
     feed.unmount();
     together.unmount();
   });
+
+  it("shares membership reads between skipCounts=true and full directory copies", async () => {
+    seedFirestore({ "spaces/runners/members/a": { uid: "a" } });
+    const feed = renderHook(() =>
+      useSpacesDirectory(true, undefined, { skipCounts: true })
+    );
+    const together = renderHook(() => useSpacesDirectory(true));
+    await waitFor(() => {
+      expect(feed.result.current.ready).toBe(true);
+      expect(together.result.current.ready).toBe(true);
+    });
+    expect(runners(feed.result)?.joined).toBe(true);
+    expect(runners(together.result)?.joined).toBe(true);
+    expect(runners(together.result)?.memberCount).toBe(1);
+    // Membership doc read ONCE across both copies (not twice under :m and :c).
+    expect(readsAt("spaces/runners/members/a")).toHaveLength(1);
+    // Member count read ONCE (only by the full directory copy).
+    expect(readsAt("spaces/runners/members")).toHaveLength(1);
+    feed.unmount();
+    together.unmount();
+  });
+
+  it("reads nothing while enabled is false, then loads when enabled flips true", async () => {
+    seedFirestore({ "spaces/runners/members/a": { uid: "a" } });
+    const { result, rerender, unmount } = renderHook(
+      ({ enabled }) =>
+        useSpacesDirectory(true, undefined, { skipCounts: true, enabled }),
+      { initialProps: { enabled: false } }
+    );
+    expect(result.current.ready).toBe(false);
+    expect(readLog()).toHaveLength(0);
+
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.ready).toBe(true));
+    expect(runners(result)?.joined).toBe(true);
+    expect(readsAt("spaces/runners/members/a")).toHaveLength(1);
+    unmount();
+  });
 });

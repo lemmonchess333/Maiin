@@ -253,7 +253,12 @@ function bucketDayKey(startDate: string): string {
 }
 
 /** One value a day (the day's average) for a daily reading, keyed by the
- *  LOCAL day its bucket starts on. Null on the web or when the read fails. */
+ *  LOCAL day its bucket starts on. Null on the web or when the read fails.
+ *
+ *  `@capgo/capacitor-health` rejects `queryAggregated` for
+ *  `heartRateVariability` ("Use readSamples instead"), so HRV reads raw
+ *  samples and averages per local day here; `restingHeartRate` uses
+ *  HealthKit's own daily statistics query. */
 export async function readDailyAverages(
   dataType: "restingHeartRate" | "heartRateVariability",
   start: Date,
@@ -261,9 +266,30 @@ export async function readDailyAverages(
 ): Promise<DailyValue[] | null> {
   if (!isNativePlatform()) return null;
   try {
-    const { samples } = await (
-      await getPlugin()
-    ).plugin.queryAggregated({
+    const { plugin } = await getPlugin();
+    if (dataType === "heartRateVariability") {
+      const { samples } = await plugin.readSamples({
+        dataType: "heartRateVariability",
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
+        limit: 5000,
+        ascending: true,
+      });
+      const totals = new Map<string, { sum: number; count: number }>();
+      for (const s of samples ?? []) {
+        if (!Number.isFinite(s.value) || s.value <= 0) continue;
+        const key = bucketDayKey(s.startDate);
+        const cur = totals.get(key) ?? { sum: 0, count: 0 };
+        cur.sum += s.value;
+        cur.count += 1;
+        totals.set(key, cur);
+      }
+      return Array.from(totals.entries(), ([dateKey, { sum, count }]) => ({
+        dateKey,
+        value: sum / count,
+      }));
+    }
+    const { samples } = await plugin.queryAggregated({
       dataType,
       startDate: start.toISOString(),
       endDate: end.toISOString(),

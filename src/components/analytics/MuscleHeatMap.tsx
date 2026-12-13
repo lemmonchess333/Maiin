@@ -122,7 +122,9 @@ export default function MuscleHeatMap({
 
   // Clear selection automatically when switching TimeRange drops that group.
   const activeGroup =
-    variant === "full" && selectedGroup && (normalizedData[selectedGroup] ?? 0) > 0
+    variant === "full" &&
+    selectedGroup &&
+    (normalizedData[selectedGroup] ?? 0) > 0
       ? selectedGroup
       : null;
 
@@ -197,43 +199,51 @@ export default function MuscleHeatMap({
     }
   };
 
-  const renderView = (type: "anterior" | "posterior", width = 140) => (
-    <div className="relative">
-      <BodyMapGlow
-        data={glowHigh}
-        type={type}
-        color={MID_COLOR}
-        opacity={0.55}
-        delay={0.1}
-        width={width}
-      />
-      <BodyMapGlow
-        data={glowMid}
-        type={type}
-        color={LOW_COLOR}
-        opacity={0.28}
-        delay={0.4}
-        width={width}
-      />
-      <BodyMapGlow
-        data={glowTop}
-        type={type}
-        color={THEME.liftingLight}
-        opacity={0.45}
-        pulse
-        width={width}
-      />
-      <Model
-        data={visibleExerciseData}
-        style={{ width }}
-        svgStyle={variant === "full" ? { cursor: "pointer" } : undefined}
-        highlightedColors={[...tiers]}
-        bodyColor={bodyColor}
-        type={type}
-        onClick={variant === "full" ? handleModelClick : undefined}
-      />
-    </div>
-  );
+  const renderView = (type: "anterior" | "posterior", width?: number) => {
+    const responsive = width === undefined;
+    const modelWidth = responsive ? "100%" : width;
+    return (
+      <div
+        className={
+          responsive ? "relative min-w-0 flex-1 max-w-[140px]" : "relative"
+        }
+      >
+        <BodyMapGlow
+          data={glowHigh}
+          type={type}
+          color={MID_COLOR}
+          opacity={0.55}
+          delay={0.1}
+          width={modelWidth}
+        />
+        <BodyMapGlow
+          data={glowMid}
+          type={type}
+          color={LOW_COLOR}
+          opacity={0.28}
+          delay={0.4}
+          width={modelWidth}
+        />
+        <BodyMapGlow
+          data={glowTop}
+          type={type}
+          color={THEME.liftingLight}
+          opacity={0.45}
+          pulse
+          width={modelWidth}
+        />
+        <Model
+          data={visibleExerciseData}
+          style={{ width: modelWidth }}
+          svgStyle={variant === "full" ? { cursor: "pointer" } : undefined}
+          highlightedColors={[...tiers]}
+          bodyColor={bodyColor}
+          type={type}
+          onClick={variant === "full" ? handleModelClick : undefined}
+        />
+      </div>
+    );
+  };
 
   if (variant === "compact") {
     return (
@@ -269,7 +279,9 @@ export default function MuscleHeatMap({
 
   const activeSets = activeGroup ? normalizedData[activeGroup] : 0;
   const activeSharePct =
-    activeGroup && totalSets > 0 ? Math.round((activeSets / totalSets) * 100) : 0;
+    activeGroup && totalSets > 0
+      ? Math.round((activeSets / totalSets) * 100)
+      : 0;
   const activeRecovery = activeGroup ? recovery?.[activeGroup] : undefined;
 
   return (
@@ -281,14 +293,7 @@ export default function MuscleHeatMap({
         <ChartReading line={reading} className="mt-1" />
       </div>
       <div className="flex flex-col items-center">
-        <div
-          style={{
-            display: "flex",
-            gap: 8,
-            justifyContent: "center",
-            padding: "16px 0",
-          }}
-        >
+        <div className="flex w-full justify-center gap-2 py-4">
           {renderView("anterior")}
           {renderView("posterior")}
         </div>

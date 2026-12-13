@@ -49,8 +49,8 @@ import { useWeeklyDayMap } from "@/hooks/useFirestore";
 import { useStreaks } from "@/features/streaks/useStreaks";
 import { Link, useNavigate } from "react-router-dom";
 import { m, AnimatePresence } from "framer-motion";
-import { EASE_OUT } from "@/lib/motion";
 import PageShell from "@/components/ui/PageShell";
+import { pageItemVariant } from "@/components/ui/pageMotion";
 import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import BrandMark from "@/components/ui/BrandMark";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
@@ -66,17 +66,13 @@ import { layOutWeek, manageLiftOn } from "@/lib/layOutWeek";
 import { todaySession } from "@/lib/todaySession";
 import { weekStripDays } from "@/lib/weekStripDays";
 import { useHomeWidgetSnapshot } from "@/hooks/useHomeWidgetSnapshot";
-import {
-  rollingGoalOf,
-  runModeWithPlan,
-} from "@/features/program/programMaintenance";
-import { resolveLiftCoverPhoto, resolveRunCoverPhoto } from "@/lib/planPhotos";
-import { spaceEditorialImage } from "@/lib/editorialImages";
+import { runModeWithPlan } from "@/features/program/programMaintenance";
 import { setupSport, trainingKind } from "@/lib/trainingKind";
 import {
   freeRunHeroLine,
   heroIsFreeRun,
   heroKicker,
+  heroLead,
   heroWeek,
   nextSessionLine,
   planPosition,
@@ -218,6 +214,7 @@ export default function Home() {
   const {
     programState,
     loading: programLoading,
+    needsMaintenance: programNeedsMaintenance,
     maintenanceFailed: programMaintenanceFailed,
     overrideRunDay,
     markManualComplete,
@@ -282,10 +279,21 @@ export default function Home() {
     [todayKey]
   );
   const currentWeekKey = localWeekKey(today);
+  const activeTrialStartKey = useMemo(() => {
+    const started = profile?.subscriptionTrial?.startedAt;
+    if (!started) return null;
+    const ms = Date.parse(started);
+    return Number.isFinite(ms) ? localDateString(new Date(ms)) : null;
+  }, [profile?.subscriptionTrial?.startedAt]);
   const mealsWindow = useMemo(
     () =>
-      homeMealsWindow(currentWeekKey, startDayKey(profile?.createdAt), today),
-    [currentWeekKey, today, profile?.createdAt]
+      homeMealsWindow(
+        currentWeekKey,
+        startDayKey(profile?.createdAt),
+        today,
+        activeTrialStartKey
+      ),
+    [currentWeekKey, today, profile?.createdAt, activeTrialStartKey]
   );
   const {
     meals,
@@ -648,7 +656,10 @@ export default function Home() {
       return null;
     }
     return {
-      today: todayReadiness,
+      today: {
+        ...todayReadiness,
+        readiness: todayReadiness.lift ?? todayReadiness.readiness,
+      },
       connectBody: bodySignals.canConnect ? bodySignals.connect : null,
       easierTarget: `${heroLift.startTarget}&easier=1`,
       easierSummary: summarizeEasier(
@@ -676,10 +687,16 @@ export default function Home() {
     ) {
       return null;
     }
+    const easierTarget = heroRun.startTarget.includes("?")
+      ? `${heroRun.startTarget}&easier=1`
+      : `${heroRun.startTarget}?easier=1`;
     return {
-      today: todayReadiness,
+      today: {
+        ...todayReadiness,
+        readiness: todayReadiness.run ?? todayReadiness.readiness,
+      },
       connectBody: bodySignals.canConnect ? bodySignals.connect : null,
-      easierTarget: "/run?easier=1",
+      easierTarget,
       easierSummary: "swap to an easy run",
     };
   }, [
@@ -820,12 +837,21 @@ export default function Home() {
   // it replaces the old set-state-in-effect one-time check. It compares
   // instants, so it reads the mount time rather than `today`, which is
   // the day's midnight.
+  const rcTrialLapsed = !!(
+    !isPro &&
+    profile?.revenueCat?.periodType === "trial" &&
+    profile.revenueCat.entitlementActive === false &&
+    profile.revenueCat.expiresAt &&
+    new Date(profile.revenueCat.expiresAt).getTime() < nowMs
+  );
   const trialExpiredEligible = !!(
     profile &&
+    !isPro &&
     !isInTrial &&
-    profile.trialExpiresAt &&
     !profile.trialExpiryPromptShown &&
-    new Date(profile.trialExpiresAt).getTime() < nowMs
+    ((profile.trialExpiresAt &&
+      new Date(profile.trialExpiresAt).getTime() < nowMs) ||
+      rcTrialLapsed)
   );
   const trialSurface = useSurface({
     id: "trial-expired",
@@ -1056,19 +1082,30 @@ export default function Home() {
   }, [welcomeCard.visible, firstWeekState, user?.uid, profile]);
 
   const homeVisitSettled = firstWeekCountsLoaded;
-  // A race plan's week being built is loading, not an error: the engine
-  // builds it as Home opens. Only a build that failed says so.
+  // A race plan's week being built or a stored week rolling over / reconciling
+  // is loading, not an error: holding the hero placeholder prevents an outdated
+  // lift animation (e.g. yesterday's row) from flashing before today's lands.
+  // It is held only so long: upkeep that has not finished in a few seconds,
+  // or at all offline, reads as failed (`HOME_MAINTENANCE_PATIENCE_MS`), and
+  // the stored plan is drawn rather than a grey card for as long as there
+  // is no signal.
   const raceWeekBuilding = racePlanNeedsBuild && !programMaintenanceFailed;
+  const maintenanceReconciling =
+    Boolean(programNeedsMaintenance) && !programMaintenanceFailed;
   const trainingUnavailable =
     !programLoading &&
     (!programState ||
       (firstWeekLifts && !workoutsLoading && workoutsFailed) ||
       (racePlanNeedsBuild && programMaintenanceFailed));
-  /* The hero waits for what decides it: the programme, a race plan's
-     week being built, and the workouts (a new account's first-workout
-     offer must not flash before the real count). */
+  /* The hero waits for what decides it: the programme, pending programme
+     maintenance/rollover, a race plan's week being built, and the workouts
+     (a new account's first-workout offer must not flash before the real
+     count). */
   const heroPlaceholder =
-    programLoading || raceWeekBuilding || (firstWeekLifts && workoutsLoading);
+    programLoading ||
+    maintenanceReconciling ||
+    raceWeekBuilding ||
+    (firstWeekLifts && workoutsLoading);
   const showWeekStrip =
     !programLoading &&
     (!firstWeekLifts || (!workoutsLoading && !workoutsFailed)) &&
@@ -1310,9 +1347,18 @@ export default function Home() {
 
   if (!profile) return <HomeSkeleton />;
 
+  const lead = heroLead(session);
+  const homeBleed =
+    !heroPlaceholder &&
+    !trainingUnavailable &&
+    (lead === "lift" || lead === "run")
+      ? lead
+      : null;
+
   return (
     <PageShell
       {...pullBindProps}
+      bleed={homeBleed}
       /* The launch animation waits for this before it sets its mark down
          on the header's, so it reveals today's session and food and not
          their loading placeholders (LaunchSplash, bounded by its
@@ -1401,10 +1447,7 @@ export default function Home() {
           nothing, so it is not the page's Pro offer (`HomeProOffer`, at
           the foot): it stays here, seen before the charge. */}
       {(() => {
-        const trialStart = profile.subscriptionTrial?.startedAt;
-        const trialStartKey = trialStart
-          ? localDateString(new Date(trialStart))
-          : null;
+        const trialStartKey = activeTrialStartKey;
         let activityNote: string | null = null;
         if (trialStartKey) {
           const trialLifts = workouts.filter(
@@ -1451,14 +1494,7 @@ export default function Home() {
       <m.div
         role="group"
         aria-label="Today’s training"
-        variants={{
-          hidden: { opacity: 0, y: 12 },
-          visible: {
-            opacity: 1,
-            y: 0,
-            transition: { duration: 0.3, ease: EASE_OUT },
-          },
-        }}
+        variants={pageItemVariant}
       >
         {heroPlaceholder ? (
           // The height the hero last had today, so what is under it does
@@ -1466,7 +1502,7 @@ export default function Home() {
           // that is not known: a session day's is the guess, and a rest
           // day's hero, which is shorter, still moves the page once.
           <div
-            className="h-[420px] rounded-2xl bg-muted motion-safe:animate-pulse"
+            className="h-[310px] rounded-2xl bg-muted motion-safe:animate-pulse"
             style={heroHeight ? { height: heroHeight } : undefined}
           />
         ) : trainingUnavailable ? (
@@ -1493,24 +1529,7 @@ export default function Home() {
                   freeRunLine={freeRunLine}
                   lastSetsOf={lastSetsOf}
                   week={weekInHero}
-                  liftCoverPhoto={resolveLiftCoverPhoto(
-                    programState?.trainingBlock?.focus ??
-                      programState?.primaryGoal ??
-                      profile?.primaryGoal
-                  )}
-                  runCoverPhoto={resolveRunCoverPhoto({
-                    raceSpacePhoto: profile?.raceGoal?.eventSpaceId
-                      ? spaceEditorialImage(profile.raceGoal.eventSpaceId)
-                      : null,
-                    runMode: runModeWithPlan(profile, programState),
-                    raceDistance:
-                      profile?.raceGoal?.distance ??
-                      programState?.runPlan?.raceGoal?.distance,
-                    rollingGoal: rollingGoalOf(programState, profile),
-                    starterActive: Boolean(
-                      profile?.starterGoal && !starterDone
-                    ),
-                  })}
+                  isPro={isPro}
                   navigate={function (p: string) {
                     closePeek();
                     navigate(p);
@@ -1537,17 +1556,7 @@ export default function Home() {
           from it, the week's sessions done and the next one over seven
           segments, each a day that opens its peek. */}
       {showWeekStrip && (
-        <m.div
-          variants={{
-            hidden: { opacity: 0, y: 12 },
-            visible: {
-              opacity: 1,
-              y: 0,
-              transition: { duration: 0.3, ease: EASE_OUT },
-            },
-          }}
-          className="space-y-3"
-        >
+        <m.div variants={pageItemVariant} className="space-y-3">
           {/* WeekStrip + DayPeekCard render raw program/profile/claim data.
             Isolated in a SectionErrorBoundary so a data-shape bug here
             degrades to a single "couldn't load" card (and still logs via
@@ -1567,6 +1576,7 @@ export default function Home() {
                 <WeekSessions
                   done={weekSessionCount.done}
                   of={weekSessionCount.of}
+                  extra={weekSessionCount.extra}
                   next={nextSession}
                 />
               )}
@@ -1581,7 +1591,7 @@ export default function Home() {
                   Weekly Review while one waits (Trim1 call 1). Both were
                   a "This week" card at the foot of Home, which read the
                   same counts as the line above the segments. */}
-              <div className="flex flex-wrap items-center justify-between gap-x-3 border-t border-border pt-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-2.5">
                 <SectionErrorBoundary sectionName="week-summary">
                   <WeekSummary
                     counts={weekCounts}
@@ -1635,16 +1645,7 @@ export default function Home() {
           Routed through the education lane so it doesn't stack with the
           explainer banners (#995). */}
       {welcomeCard.visible && firstWeekState && (
-        <m.div
-          variants={{
-            hidden: { opacity: 0, y: 8 },
-            visible: {
-              opacity: 1,
-              y: 0,
-              transition: { duration: 0.3, ease: EASE_OUT },
-            },
-          }}
-        >
+        <m.div variants={pageItemVariant}>
           <FirstWeekCard
             week={firstWeekState}
             onDismiss={dismissCoachMarks}
@@ -1669,16 +1670,7 @@ export default function Home() {
         <VerifyEmailBanner />
       </SectionErrorBoundary>
 
-      <m.div
-        variants={{
-          hidden: { opacity: 0, y: 12 },
-          visible: {
-            opacity: 1,
-            y: 0,
-            transition: { duration: 0.3, ease: EASE_OUT },
-          },
-        }}
-      >
+      <m.div variants={pageItemVariant}>
         <TrackSectionView section="today_energy">
           <SectionErrorBoundary sectionName="today-intake">
             <TodayEnergy
@@ -1700,52 +1692,44 @@ export default function Home() {
 
       {/* Water and weight share a row; items-stretch keeps the pair
           equal-height. */}
-      <m.div
-        variants={{
-          hidden: { opacity: 0, y: 12 },
-          visible: {
-            opacity: 1,
-            y: 0,
-            transition: { duration: 0.3, ease: EASE_OUT },
-          },
-        }}
-        className="grid grid-cols-2 gap-2 items-stretch"
-      >
-        <SectionErrorBoundary sectionName="water">
-          <WaterCard
-            compact
-            ml={waterMl}
-            targetMl={waterTargetMl}
-            servingMl={servingMl}
-            syncStatus={waterSyncStatus}
-            onRetry={retryWater}
-            drinks={waterDrinks}
-            onRemoveDrink={removeWaterDrink}
-            onLog={function (deltaMl) {
-              closePeek();
-              return logWater(deltaMl);
-            }}
-          />
-        </SectionErrorBoundary>
-        <SectionErrorBoundary sectionName="weight">
-          <WeightTile
-            lastWeight={lastWeightInfo?.weight || null}
-            weightUnit={weightUnit}
-            onLogWeight={function () {
-              closePeek();
-              setShowWeightSheet(true);
-            }}
-            lastWeightDate={weightRelativeTime}
-            syncStatus={weightSyncStatus}
-            saveAnnouncement={weightAnnouncement}
-            loading={homeDataLoading}
-            hideNumber={profile?.hideWeightNumber}
-            weightTrend={weightTrend}
-            sparklinePoints={weightSparkline}
-            deltaKg={weightDeltaKg}
-            deltaPeriod={weightDeltaPeriod}
-          />
-        </SectionErrorBoundary>
+      <m.div variants={pageItemVariant} className="@container">
+        <div className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-2 items-stretch">
+          <SectionErrorBoundary sectionName="water">
+            <WaterCard
+              compact
+              ml={waterMl}
+              targetMl={waterTargetMl}
+              servingMl={servingMl}
+              syncStatus={waterSyncStatus}
+              onRetry={retryWater}
+              drinks={waterDrinks}
+              onRemoveDrink={removeWaterDrink}
+              onLog={function (deltaMl) {
+                closePeek();
+                return logWater(deltaMl);
+              }}
+            />
+          </SectionErrorBoundary>
+          <SectionErrorBoundary sectionName="weight">
+            <WeightTile
+              lastWeight={lastWeightInfo?.weight || null}
+              weightUnit={weightUnit}
+              onLogWeight={function () {
+                closePeek();
+                setShowWeightSheet(true);
+              }}
+              lastWeightDate={weightRelativeTime}
+              syncStatus={weightSyncStatus}
+              saveAnnouncement={weightAnnouncement}
+              loading={homeDataLoading}
+              hideNumber={profile?.hideWeightNumber}
+              weightTrend={weightTrend}
+              sparklinePoints={weightSparkline}
+              deltaKg={weightDeltaKg}
+              deltaPeriod={weightDeltaPeriod}
+            />
+          </SectionErrorBoundary>
+        </div>
       </m.div>
 
       {/* The page's one Pro offer, after everything the person came to

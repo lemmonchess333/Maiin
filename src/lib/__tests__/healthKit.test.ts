@@ -232,12 +232,35 @@ describe("readiness's sleep and heart, in the iOS app", () => {
         aggregation: "average",
       })
     );
-    // A bucket given as a bare day is that day, in every timezone.
+    // A bare-day bucket from queryAggregated is that day in every timezone.
     plugin.queryAggregated.mockResolvedValueOnce({
-      samples: [{ startDate: "2026-11-12", value: 41, values: {}, unit: "ms" }],
+      samples: [{ startDate: "2026-11-12", value: 52, values: {}, unit: "bpm" }],
+    });
+    expect(
+      await readDailyAverages("restingHeartRate", day, new Date())
+    ).toEqual([{ dateKey: "2026-11-12", value: 52 }]);
+
+    // HRV is not aggregatable by @capgo/capacitor-health; readDailyAverages
+    // reads raw samples and averages them by local day, dropping zeros.
+    plugin.readSamples.mockResolvedValueOnce({
+      samples: [
+        { startDate: new Date(2026, 10, 12, 6, 0, 0).toISOString(), value: 38, unit: "ms" },
+        { startDate: new Date(2026, 10, 12, 8, 0, 0).toISOString(), value: 44, unit: "ms" },
+        { startDate: new Date(2026, 10, 12, 9, 0, 0).toISOString(), value: 0, unit: "ms" },
+        { startDate: "2026-11-13", value: 51, unit: "ms" },
+      ],
     });
     expect(
       await readDailyAverages("heartRateVariability", day, new Date())
-    ).toEqual([{ dateKey: "2026-11-12", value: 41 }]);
+    ).toEqual([
+      { dateKey: "2026-11-12", value: 41 },
+      { dateKey: "2026-11-13", value: 51 },
+    ]);
+    expect(plugin.readSamples).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        dataType: "heartRateVariability",
+        ascending: true,
+      })
+    );
   });
 });

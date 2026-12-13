@@ -8,8 +8,11 @@ import {
 } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { trainingHistoryReturnTo } from "@/lib/trainingHistory";
+import { goBackOr } from "@/lib/backNavigation";
+import { haptic } from "@/lib/haptic";
 import { lazyRetry } from "@/lib/lazyRetry";
 import {
+  ArrowLeft,
   Info,
   AlertTriangle,
   Navigation,
@@ -102,9 +105,7 @@ import { isVolumeEligible } from "@/lib/runStatsEligibility";
 const RenameRunSheet = lazyRetry(
   () => import("@/components/run/RenameRunSheet")
 );
-const RunNotesSheet = lazyRetry(
-  () => import("@/components/run/RunNotesSheet")
-);
+const RunNotesSheet = lazyRetry(() => import("@/components/run/RunNotesSheet"));
 const RunCropSheet = lazyRetry(() => import("@/components/run/RunCropSheet"));
 /* Loaded only when the runner opens the interactive 3D Flyover stage. */
 const RunFlyoverModal = lazyRetry(
@@ -527,29 +528,16 @@ function RunDetailContent() {
             }
           />
           {/* Back button over map */}
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            aria-label="Back"
-            className="absolute top-4 left-4 size-11 rounded-full flex items-center justify-center backdrop-blur-md z-10 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-            style={{
-              background: "rgba(0,0,0,0.45)",
-              border: "1px solid rgba(255,255,255,0.15)",
+          <IconButton
+            variant="ghost"
+            onClick={() => {
+              haptic("light");
+              goBackOr(navigate, historyReturnTo ?? "/history");
             }}
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="white"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 12H5M12 5l-7 7 7 7" />
-            </svg>
-          </button>
+            aria-label="Back"
+            icon={<ArrowLeft className="size-[18px]" strokeWidth={2.5} />}
+            className="absolute top-4 left-4 rounded-full bg-black/45 border border-white/15 text-white hover:bg-black/60 backdrop-blur-md z-10 focus-visible:ring-white focus-visible:ring-offset-black transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
+          />
           <RunRouteMapOverlays
             selectedSplit={splitHighlight ? selectedSplit : null}
             lapUnit={lapUnit}
@@ -562,47 +550,35 @@ function RunDetailContent() {
               setFlyoverOpen(true);
             }}
             extraRightActions={
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={() => {
+                  haptic("light");
                   setSelectedSplitKm(null);
                   startReplay();
                 }}
                 disabled={replaying}
-                className="inline-flex items-center px-3 min-h-[44px] rounded-lg text-xs font-medium backdrop-blur-md disabled:opacity-50 transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
-                style={{
-                  background: "rgba(0,0,0,0.55)",
-                  color: "white",
-                  border: "1px solid rgba(255,255,255,0.15)",
-                }}
+                className="min-h-[44px] rounded-lg bg-black/55 border border-white/15 text-white font-medium hover:bg-black/70 backdrop-blur-md focus-visible:ring-white focus-visible:ring-offset-black transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
               >
                 {replaying ? "▶ Replaying…" : "▶ Replay"}
-              </button>
+              </Button>
             }
           />
         </div>
       ) : (
         /* No map — show back button inline */
-        <div className="flex items-center gap-3 px-4 pt-12 pb-2">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
+        <div className="flex items-center gap-3 pt-2 pb-2">
+          <IconButton
+            variant="secondary"
+            onClick={() => {
+              haptic("light");
+              goBackOr(navigate, historyReturnTo ?? "/history");
+            }}
             aria-label="Back"
-            className="size-11 rounded-full flex items-center justify-center bg-muted"
-          >
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M19 12H5M12 5l-7 7 7 7" />
-            </svg>
-          </button>
+            icon={<ArrowLeft className="size-[18px]" strokeWidth={2.5} />}
+            className="rounded-full"
+          />
         </div>
       )}
 
@@ -612,11 +588,9 @@ function RunDetailContent() {
           "FREE RUN" label + Share pill at 393px (audit #3a/#3b). Only shown
           with a pace-coloured map: a trace, and an average pace to colour
           it against (without one the map draws a plain line). */}
-      {run.points?.length > 1 && avgPace > 0 && (
-        <PaceLegend className="px-[16px]" />
-      )}
+      {run.points?.length > 1 && avgPace > 0 && <PaceLegend />}
 
-      <div className="px-[16px] pt-4 space-y-4">
+      <div className="pt-4 space-y-4">
         {/* Making a segment: under the map it draws on, before the rest. */}
         {segmentRange && user && runId && (
           <Suspense fallback={null}>
@@ -728,7 +702,7 @@ function RunDetailContent() {
               </div>
               <h1 className="mt-1 text-display font-extrabold font-figure tabular-nums leading-none text-foreground">
                 {distanceValue(run.distance, unit, 2)}{" "}
-                <span className="font-sans text-h3 font-bold text-muted-foreground">
+                <span className="font-sans text-h3 font-semibold text-muted-foreground">
                   {distanceUnitLabel(unit)}
                 </span>
               </h1>
@@ -761,11 +735,17 @@ function RunDetailContent() {
               value: paceMinSec(avgPace, unit),
               unit: paceUnitLabel(unit),
             },
-            {
-              label: "Elevation gain",
-              value: elevationLabel(run.elevationGain ?? 0, unit, false),
-              unit: elevationUnitLabel(unit),
-            },
+            // Climb is read from the trace: a treadmill or typed-in run
+            // has none to show, and "0 m" would say it was flat.
+            ...(hasGpsTrace
+              ? [
+                  {
+                    label: "Elevation gain",
+                    value: elevationLabel(run.elevationGain ?? 0, unit, false),
+                    unit: elevationUnitLabel(unit),
+                  },
+                ]
+              : []),
             {
               label: "Calories",
               value: formatCalories(run.calories ?? 0),

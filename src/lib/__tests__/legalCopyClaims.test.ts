@@ -1048,7 +1048,6 @@ describe("transfers, legal bases and complaints (UK GDPR Art. 13)", () => {
       /"Your consent, asked in setup and in Settings > Notifications, off until you turn it on\. We keep when you said yes or no and to which words\./,
       /"Contract: it is part of the service you asked for when you shared the card\."/,
       /"Legitimate interests: knowing how many people start Tropos and where they stop, without telling anyone apart\."/,
-      /"Legitimate interests: not sending you reminders you do not want\."/,
     ]) {
       expect(PRIVACY_PROSE).toMatch(basis);
     }
@@ -1308,19 +1307,14 @@ describe("what shipped after the draft, as the code on main does it", () => {
     );
   });
 
-  it("the push budget and a reminder going quiet, at the server's numbers", () => {
+  it("the push budget, at the server's numbers", () => {
     expect(FUNCTIONS("pushBudget.js")).toMatch(
       /const DAILY_PUSH_LIMIT = 1; const WEEKLY_PUSH_LIMIT = 5;/
-    );
-    expect(FUNCTIONS("reminderAttention.js")).toMatch(
-      /const IGNORED_LIMIT = 3;/
     );
     expect(PRIVACY_PROSE).toMatch(
       /Our server sends at most one notification a day, and 5 in any 7 days, that is not about something a person did/
     );
-    expect(PRIVACY_PROSE).toMatch(
-      /A reminder you leave unanswered 3 times running/
-    );
+    expect(PRIVACY_PROSE).not.toMatch(/leave unanswered 3 times running/);
   });
 
   it("the web checkout: RevenueCat Billing gets the account ID and the email, Stripe the card", () => {
