@@ -210,9 +210,9 @@ describe("a set far past today's plan", () => {
 describe("a lifter who lifts in lb (Lift18)", () => {
   it("reads, types and is asked in lb, and the session keeps kg", async () => {
     const complete = openSession("lbs");
-    // 12.5 kg planned, read in lb.
-    expect(screen.getByText(/@ 27\.6 lb/)).toBeInTheDocument();
-    expect(setField("Set 1", "weight")).toHaveValue(27.6);
+    // 12.5 kg (27.6 lb) dumbbell snaps to the loadable 30 lb rack step on screen.
+    expect(screen.getByText(/@ 30 lb/)).toBeInTheDocument();
+    expect(setField("Set 1", "weight")).toHaveValue(30);
     tick("Warm-up 1");
     tick("Warm-up 2");
     typeWeight("Set 1", 135);
@@ -221,7 +221,7 @@ describe("a lifter who lifts in lb (Lift18)", () => {
     const question = await screen.findByRole("alertdialog", {
       name: "135 lb?",
     });
-    expect(question).toHaveTextContent("Today’s plan is 27.6 lb.");
+    expect(question).toHaveTextContent("Today’s plan is 30 lb.");
     fireEvent.click(screen.getByRole("button", { name: "Log 135 lb" }));
     await vi.waitFor(() => expect(done("Set 1")).toBe(true));
     tick("Set 2");
@@ -243,12 +243,12 @@ describe("a lifter who lifts in lb (Lift18)", () => {
       screen.getByRole("button", { name: "Edit completed set 1" })
     );
     const weight = await screen.findByLabelText("Weight (lb)");
-    expect(weight).toHaveValue("27.6");
-    fireEvent.change(weight, { target: { value: "30" } });
+    expect(weight).toHaveValue("30");
+    fireEvent.change(weight, { target: { value: "35" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await vi.waitFor(() =>
       expect(screen.queryByLabelText("Weight (lb)")).toBeNull()
     );
-    expect(doneChip("Set 1")).toHaveTextContent("30×");
+    expect(doneChip("Set 1")).toHaveTextContent("35×");
   });
 });

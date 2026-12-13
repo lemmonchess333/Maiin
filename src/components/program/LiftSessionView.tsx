@@ -902,6 +902,9 @@ export default function LiftSessionView({
                                 exercise={ex}
                                 lastSets={lastSetsOf(ex)}
                                 thumbSize="sm"
+                                smallPlates={
+                                  programState.settings?.smallPlates === true
+                                }
                               />
                             </div>
                           </SortableExerciseRow>
@@ -995,6 +998,9 @@ export default function LiftSessionView({
                                   lastSets={lastSetsOf(ex)}
                                   showNotes
                                   showThumb={false}
+                                  smallPlates={
+                                    programState.settings?.smallPlates === true
+                                  }
                                 />
                               </button>
                               {!isViewingHistory && (

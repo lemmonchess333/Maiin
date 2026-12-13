@@ -231,9 +231,11 @@ import { liftUnitLabel, loadIn, loadToKg, type LiftUnit } from "@/lib/liftLoad";
 import { sessionWork, workFigure } from "@/lib/liftFigures";
 import {
   formatKitLoad,
+  formatTargetLoad,
   kitLoadIn,
   kitLoadToKg,
   loadGridFor,
+  targetLoadKg,
 } from "@/features/program/loadSteps";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useLiftLiveActivity } from "@/hooks/useLiftLiveActivity";
@@ -324,12 +326,13 @@ function previousLabel(
  *  " @ Bodyweight + 10 kg" (Pgm8 L6). */
 function targetLoad(
   exercise: Pick<ProgramExercise, "exerciseId" | "weight">,
-  unit: LiftUnit
+  unit: LiftUnit,
+  smallPlates = false
 ): string {
   const bodyweight =
     getExerciseById(exercise.exerciseId)?.equipment === "Bodyweight";
   if (exercise.weight > 0)
-    return ` @ ${bodyweight ? "Bodyweight + " : ""}${formatKitLoad(exercise.weight, unit, exercise.exerciseId)}`;
+    return ` @ ${bodyweight ? "Bodyweight + " : ""}${formatTargetLoad(exercise.weight, unit, exercise.exerciseId, smallPlates)}`;
   return bodyweight ? " @ Bodyweight" : "";
 }
 
@@ -378,11 +381,13 @@ const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
  *  plan, or a heavier weight already said yes to for this lift today, so
  *  the second set at a confirmed weight doesn't ask again. */
 function weightToCheckAgainst(
-  exercise: { weight: number },
-  sets: readonly { completed: boolean; confirmedWeight?: number }[]
+  exercise: { exerciseId?: string; weight: number },
+  sets: readonly { completed: boolean; confirmedWeight?: number }[],
+  unit: LiftUnit = "kg",
+  smallPlates = false
 ): number {
   return Math.max(
-    exercise.weight,
+    targetLoadKg(exercise.weight, unit, exercise.exerciseId, smallPlates),
     ...sets.map((set) => (set.completed ? (set.confirmedWeight ?? 0) : 0))
   );
 }
@@ -658,7 +663,7 @@ export default function WorkoutSession({
     // body part (N7's scoping rule). They're ordinary rows carrying the
     // existing `warmup` type (N11), so every volume/PR/calorie path that
     // already filters on that type excludes them for free.
-    return buildInitialSetLogs(day.exercises, liftUnit);
+    return buildInitialSetLogs(day.exercises, liftUnit, smallPlates);
   });
   /* The rows a skipped exercise set aside (Lift4 (11)), by its place in the
      session: out of the counts and the cursor's way until "Don't skip"
@@ -946,7 +951,7 @@ export default function WorkoutSession({
       );
       return weight !== null ? { ...ex, weight } : ex;
     });
-    const rebuilt = buildInitialSetLogs(followed, liftUnit);
+    const rebuilt = buildInitialSetLogs(followed, liftUnit, smallPlates);
     const byKey = new Map(followed.map((ex, i) => [rowKey(ex, i), ex]));
     if (followed.some((ex, i) => ex !== exercises[i]))
       setPrescription((current) => ({
@@ -1783,7 +1788,12 @@ export default function WorkoutSession({
       equipment: getExerciseById(targetExercise.exerciseId)?.equipment,
       timed: targetExercise.repUnit === "seconds",
       currentBestForBucket: currentBucketPR?.weight,
-      plannedWeight: weightToCheckAgainst(targetExercise, targetSets),
+      plannedWeight: weightToCheckAgainst(
+        targetExercise,
+        targetSets,
+        liftUnit,
+        smallPlates
+      ),
       unit: liftUnit,
     });
 
@@ -2117,7 +2127,12 @@ export default function WorkoutSession({
       equipment: getExerciseById(exercise.exerciseId)?.equipment,
       timed: exercise.repUnit === "seconds",
       currentBestForBucket: best?.weight,
-      plannedWeight: weightToCheckAgainst(exercise, setLogs[exIdx] ?? []),
+      plannedWeight: weightToCheckAgainst(
+        exercise,
+        setLogs[exIdx] ?? [],
+        liftUnit,
+        smallPlates
+      ),
       unit: liftUnit,
     });
     if (!validation.ok) throw new Error(validation.message);
@@ -2220,7 +2235,8 @@ export default function WorkoutSession({
     // (engine audit, 30 November 2026, S13).
     const rows = buildInitialSetLogs(
       day.exercises.map((ex, i) => (i === index ? exercise : ex)),
-      liftUnit
+      liftUnit,
+      smallPlates
     )[index];
     setSetLogs((logs) =>
       logs.map((current, i) =>
@@ -2263,7 +2279,11 @@ export default function WorkoutSession({
     );
     // The warm-up ramp goes to the first loaded lift for each body part,
     // so the rows are built as part of the whole session.
-    const rows = buildInitialSetLogs([...day.exercises, ...added], liftUnit)
+    const rows = buildInitialSetLogs(
+      [...day.exercises, ...added],
+      liftUnit,
+      smallPlates
+    )
       .slice(start)
       .map((built, k) =>
         known
@@ -2597,7 +2617,7 @@ export default function WorkoutSession({
     );
     setPrescription(fresh);
     setSkippedRows({});
-    setSetLogs(buildInitialSetLogs(fresh.exercises, liftUnit));
+    setSetLogs(buildInitialSetLogs(fresh.exercises, liftUnit, smallPlates));
     // Its rows start from last time, as a new session's do.
     weightsToFollow.current.clear();
     rowsToStart.current = new Set(
@@ -3631,7 +3651,7 @@ export default function WorkoutSession({
                   <p>
                     Target: {currentExercise.sets}&times;
                     {formatRepTarget(currentExercise)}
-                    {targetLoad(currentExercise, liftUnit)}
+                    {targetLoad(currentExercise, liftUnit, smallPlates)}
                   </p>
                   <LoweredLine exercise={currentExercise} />
                   <StretchedLine exercise={currentExercise} />

@@ -1576,6 +1576,7 @@ export default function Home() {
                 <WeekSessions
                   done={weekSessionCount.done}
                   of={weekSessionCount.of}
+                  extra={weekSessionCount.extra}
                   next={nextSession}
                 />
               )}

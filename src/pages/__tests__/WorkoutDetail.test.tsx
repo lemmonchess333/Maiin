@@ -159,7 +159,7 @@ describe("WorkoutDetail", () => {
     seedFirestore({ "users/u1/workouts/w1": SAVED });
     renderAt("w1");
 
-    expect(await screen.findByText("Push")).toBeTruthy();
+    expect(await screen.findByText("Push A")).toBeTruthy();
     expect(screen.getByText("Barbell Bench Press")).toBeTruthy();
     // Two working sets at 60kg. The 40kg warm-up is NOT work and must not
     // appear — counting it inflates every set total on the page, the same
@@ -288,7 +288,7 @@ describe("WorkoutDetail", () => {
       await screen.findByRole("button", { name: "Save as routine" })
     );
     // Named after the session, as the post's save names it.
-    expect(await screen.findByLabelText("Name")).toHaveValue("Push");
+    expect(await screen.findByLabelText("Name")).toHaveValue("Push A");
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(
@@ -300,7 +300,7 @@ describe("WorkoutDetail", () => {
     );
     const routine = readDoc(path);
     expect(routine).toMatchObject({
-      name: "Push",
+      name: "Push A",
       sourceAuthorId: "u1",
       sourceAuthorName: "Alex",
     });
