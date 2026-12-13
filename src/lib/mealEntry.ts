@@ -9,6 +9,7 @@ import {
   queueDurableWrite,
 } from "@/lib/offlineQueue";
 import { toast } from "@/lib/toast";
+import { haptic } from "@/lib/haptic";
 import { track as trackFoodEvent, type FoodLogPath } from "@/lib/foodAnalytics";
 
 /**
@@ -138,6 +139,7 @@ export function notifyMealsLogged(
   message: string,
   telemetry?: MealLogTelemetry
 ) {
+  haptic("success");
   // Emitted here rather than at each caller: this function already runs on
   // every successful log, so the event cannot drift out of step with the
   // toast the user actually sees, and a new logging route gets measured by
@@ -163,12 +165,14 @@ export function notifyMealsLogged(
         onClick: async () => {
           if (undone) return;
           undone = true;
+          haptic("soft");
           if (telemetry)
             trackFoodEvent("food_log_undo", { path: telemetry.path });
           try {
             await undoMealEntries(uid, ids);
           } catch (error) {
             undone = false;
+            haptic("error");
             toast.error(
               error instanceof Error
                 ? error.message

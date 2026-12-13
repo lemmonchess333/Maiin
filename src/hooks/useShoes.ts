@@ -33,6 +33,7 @@ export function useShoes() {
     shoes: Shoe[];
     error: Error | null;
   } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const currentUid = useRef<string | null>(null);
   const ownsSnapshot = !!uid && snapshot?.uid === uid;
   const shoes = ownsSnapshot ? snapshot.shoes : [];
@@ -88,7 +89,12 @@ export function useShoes() {
       currentUid.current = null;
       unsub();
     };
-  }, [uid]);
+  }, [uid, attempt]);
+
+  const retry = useCallback(() => {
+    setSnapshot(null);
+    setAttempt((n) => n + 1);
+  }, []);
 
   const addShoe = async (name: string, brand: string, maxKm: number = 600) => {
     if (!uid || currentUid.current !== uid) return;
@@ -225,6 +231,7 @@ export function useShoes() {
     defaultShoe,
     loading,
     error,
+    retry,
     addShoe,
     retireShoe,
     setDefault,

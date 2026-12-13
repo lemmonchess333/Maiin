@@ -7,7 +7,6 @@ import CirclesSection, {
 } from "@/components/social/CirclesSection";
 import SpacesDirectory from "@/features/spaces/SpacesDirectory";
 import RaceHero from "@/features/spaces/RaceHero";
-import LeagueCardSkeleton from "@/features/league/LeagueCardSkeleton";
 import WeeklyChallengeCardSkeleton from "@/features/challenges/WeeklyChallengeCardSkeleton";
 import WeekTop from "@/features/challenges/WeekTop";
 import {
@@ -16,7 +15,6 @@ import {
 } from "@/features/challenges/challengeBoxes";
 import CirclesCardHeld from "@/components/social/CirclesCardHeld";
 import SectionHeading from "@/components/ui/SectionHeading";
-import { useAuth } from "@/lib/auth";
 /* ChallengeList is lazy-loaded so the Social entry chunk stays lean: it
    only loads when the user opens the Together tab. lazyRetry gives the
    same stale-chunk recovery the page-level lazy loads use. */
@@ -26,34 +24,22 @@ const ChallengeList = lazyRetry(() =>
     default: m.ChallengeList,
   }))
 );
-/* The weekly league's card (Soc15 call 3), its own chunk for the same
-   reason: it loads with Together, not with Social. */
-const LeagueCard = lazyRetry(() => import("@/features/league/LeagueCard"));
 
 /**
- * Together tab (Soc16):
+ * Together tab:
  *
  *   hero       the person's race while they train for one (`RaceHero`):
  *              its photo, name, weeks to go and, from three, the people on
- *              Tropos training for it. Without one, the weekly challenge's
- *              photo card leads
+ *              Tropos training for it.
+ *   Circles    the person's Circles first (works at N=2, privacy-fenced,
+ *              real training coordination), each with its next step, a live
+ *              Circle first and ended ones folded away; with none, the
+ *              start-or-join card.
  *   This week  the weekly challenge, whose action is the page's one
  *              filled button (or, with no Circle yet, Start a circle is),
- *              the challenges the person joined with their medals and
- *              progress, then the weekly league
- *   Circles    the person's Circles as compact rows, each with its next
- *              step, a live Circle first and ended ones folded away; with
- *              none, the start-or-join card
- *   Discover   races and Spaces, then the community goal and the other
- *              challenges with their medals
- *
- * ChallengeList reads the challenges once and lays the sections out
- * around the parts that read their own data: the Circles section and the
- * races and Spaces directory. The race hero stands above it, drawn here.
- *
- * All of it from the person's first day, however few people are on Tropos
- * (App1 Q6): a challenge, a Space or the league that is still small says
- * it is filling up (`src/lib/fillingUp.ts`), and Join stays.
+ *              and the challenges the person joined with their medals and
+ *              progress.
+ *   Discover   races and Spaces, then the other challenges with their medals.
  */
 export interface CommunityViewProps {
   /** True when the Together tab is the active top-level tab. The view
@@ -78,11 +64,6 @@ export default function CommunityView({
   refreshRef,
 }: CommunityViewProps) {
   const preferredDistanceUnit = useDistanceUnit();
-  /* Whether the person is in the league is on their profile, so the
-     league card's placeholder can be the size of the card they will get
-     before its code or its data has arrived. */
-  const { profile } = useAuth();
-  const inLeague = profile?.leagueOptIn === true;
   const resolvedDistanceUnit = distanceUnit ?? preferredDistanceUnit;
   /* Pull-to-refresh awaits the sections' real handles (circles reload
      with its generation guard; challenge progress refetch, which cascades
@@ -124,26 +105,18 @@ export default function CommunityView({
     />
   ) : null;
 
-  const leagueHeld = uid ? (
-    <LeagueCardSkeleton optedIn={inLeague} uid={uid} />
-  ) : null;
-
-  /* The race hero is drawn from the profile and needs none of the lazy
-     code, so it stands above the Suspense: it is on screen from the first
-     frame and is the same card before and after the code arrives.
-
-     Suspense wraps the lazy chunk. Its fallback is the page ChallengeList
-     opens on, in the same boxes (`challengeBoxes`): This week and
-     Circles, each with its heading and the placeholders its cards show
-     while they read, at the heights those cards last had for this
-     account. So the code arriving changes nothing's place. Discover is
-     below the first screen and comes with the code. */
   return (
     <section aria-label="Community" className={TOGETHER_STACK}>
       {uid ? <RaceHero /> : null}
       <Suspense
         fallback={
           <div className={TOGETHER_STACK} aria-hidden="true">
+            {uid && (
+              <div className={TOGETHER_SECTION}>
+                <SectionHeading>Circles</SectionHeading>
+                <CirclesCardHeld uid={uid} />
+              </div>
+            )}
             <div className={TOGETHER_SECTION}>
               <SectionHeading>This week</SectionHeading>
               <WeekTop
@@ -151,14 +124,7 @@ export default function CommunityView({
                 loading
                 weekly={<WeeklyChallengeCardSkeleton uid={uid} />}
               />
-              {leagueHeld}
             </div>
-            {uid && (
-              <div className={TOGETHER_SECTION}>
-                <SectionHeading>Circles</SectionHeading>
-                <CirclesCardHeld uid={uid} />
-              </div>
-            )}
           </div>
         }
       >
@@ -166,15 +132,6 @@ export default function CommunityView({
           refreshRef={challengesRefreshRef}
           circles={circles}
           spaces={<SpacesDirectory />}
-          league={
-            uid ? (
-              /* The same placeholder the card shows while it reads, so the
-                 card's code arriving changes nothing's size. */
-              <Suspense fallback={leagueHeld}>
-                <LeagueCard uid={uid} />
-              </Suspense>
-            ) : null
-          }
           weeklyLeads={circlesState !== "none"}
         />
       </Suspense>

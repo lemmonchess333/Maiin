@@ -283,9 +283,9 @@ def source_targets():
         "claimPushDeviceToken": token_paths,
         "releasePushDeviceToken": token_paths,
         "sendTestPush": push_paths,
-        # App1 Q60's one push a day and Q62's quiet rule run in both sweeps.
+        # App1 Q60's one push a day runs in both sweeps.
         "hourlyStreakNudge": push_paths + ["lib/streakNudge.js", "lib/activeDates.js", "lib/badgeNudge.js",
-                                           "lib/pushBudget.js", "lib/reminderAttention.js"],
+                                           "lib/pushBudget.js"],
         # App1 Q18: pushes from people, and the props bundle.
         "onNotificationItemWritten": push_paths + ["lib/socialPush.js", "lib/notificationPreferences.js",
                                                    "lib/blockGuard.js", "lib/restriction.js",

@@ -176,8 +176,8 @@ describe("where it is drawn", () => {
   const names = (path: string) =>
     /PulseLine|usePulse/.test(readFileSync(path, "utf8"));
 
-  it("is on Social's Feed and nowhere on Home: calm stops at Social's door", () => {
-    expect(names(join(src, "components/social/views/FeedView.tsx"))).toBe(true);
+  it("stays off both Social's Feed and Home so neither shows a global ticker", () => {
+    expect(names(join(src, "components/social/views/FeedView.tsx"))).toBe(false);
     const home = [
       join(src, "pages/Home.tsx"),
       ...sources(join(src, "components/home")),

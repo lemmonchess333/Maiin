@@ -12,6 +12,7 @@ import {
   type ManualDistanceDraft,
 } from "@/lib/manualDistanceDraft";
 import { THEME } from "@/lib/theme";
+import { haptic } from "@/lib/haptic";
 
 interface TreadmillModeProps {
   elapsed: number;
@@ -89,8 +90,13 @@ export default function TreadmillMode({
   // back to the translucent puck so two filled actions never compete.
   const resumeLeads = isPaused && !distanceValid;
   const handleDiscardClick = () => {
-    if (hasDataAtStake) setShowDiscardConfirm(true);
-    else onDiscard();
+    if (hasDataAtStake) {
+      haptic("warning");
+      setShowDiscardConfirm(true);
+    } else {
+      haptic("medium");
+      onDiscard();
+    }
   };
 
   return (
@@ -190,7 +196,10 @@ export default function TreadmillMode({
             size="lg"
             fullWidth
             onClick={() => {
-              if (distanceMetres !== null) onSave(distanceMetres);
+              if (distanceMetres !== null) {
+                haptic("finish");
+                onSave(distanceMetres);
+              }
             }}
             disabled={saveDisabled}
             className="disabled:opacity-100 disabled:bg-white/12 disabled:text-white/45"
@@ -221,6 +230,7 @@ export default function TreadmillMode({
         confirmLabel="Discard"
         destructive
         onConfirm={() => {
+          haptic("heavy");
           setShowDiscardConfirm(false);
           onDiscard();
         }}

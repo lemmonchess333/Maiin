@@ -46,6 +46,7 @@ const h = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   return {
     profile: null as unknown,
+    viewingHistoryIndex: null as number | null,
     refreshProfile: vi.fn(async () => undefined),
     refreshPerformance: vi.fn(),
     refreshRunSchedule: vi.fn(async () => true),
@@ -81,8 +82,16 @@ vi.mock("@/features/program/useProgram", async () => {
     useProgram: () => {
       const programState = useSyncExternalStore(h.subscribe, h.get) as {
         weekNumber: number;
+        weekHistory?: Array<{
+          weekNumber: number;
+          workouts: ProgramState["workouts"];
+        }>;
       } | null;
       const action = vi.fn(async () => true);
+      const historyEntry =
+        h.viewingHistoryIndex !== null
+          ? programState?.weekHistory?.[h.viewingHistoryIndex]
+          : undefined;
       return {
         programState,
         prescription: programState
@@ -92,9 +101,9 @@ vi.mock("@/features/program/useProgram", async () => {
         readiness: "ready",
         recentLayoff: "none",
         recentRuns: null,
-        viewingHistoryIndex: null,
-        viewedWorkouts: undefined,
-        viewedWeekNumber: null,
+        viewingHistoryIndex: h.viewingHistoryIndex,
+        viewedWorkouts: historyEntry?.workouts,
+        viewedWeekNumber: historyEntry?.weekNumber ?? null,
         viewWeek: vi.fn(),
         completeWorkoutDay: action,
         skipWorkoutDay: action,
@@ -259,6 +268,7 @@ beforeEach(() => {
   resetFirestore();
   sessionStorage.clear();
   localStorage.clear();
+  h.viewingHistoryIndex = null;
   h.refreshProfile.mockClear();
   h.refreshPerformance.mockClear();
   h.refreshRunSchedule.mockClear();
@@ -585,11 +595,48 @@ describe("Train — pull to refresh", () => {
     );
     await screen.findByRole("button", { name: "Done", hidden: true });
 
-    const shell = container.querySelector("[data-pull-indicator]")!
-      .parentElement!;
+    const shell = container.querySelector(
+      "[data-pull-indicator]"
+    )!.parentElement!;
     pullDown(shell);
 
     expect(h.refreshPerformance).not.toHaveBeenCalled();
     expect(h.refreshProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe("Train — historical week read-only guard", () => {
+  it("hides Reorder exercises and per-exercise edit menus when viewing a past week", async () => {
+    const { profile, plan } = runnerWithLifting();
+    h.profile = profile;
+    h.viewingHistoryIndex = 0;
+    h.set({
+      ...plan,
+      weekNumber: 2,
+      weekHistory: [
+        {
+          weekNumber: 1,
+          workouts: plan.workouts,
+        },
+      ],
+    });
+    renderTrain();
+
+    const firstExName = plan.workouts[0].exercises[0].name;
+    await screen.findByText(firstExName);
+
+    // Individual exercise edit menus must not be rendered on past weeks
+    expect(
+      screen.queryByRole("button", {
+        name: new RegExp(`options for ${firstExName}`, "i"),
+      })
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /Add exercise/i })).toBeNull();
+
+    // Header overflow menu must not offer Reorder exercises on past weeks
+    fireEvent.click(screen.getByRole("button", { name: "More options" }));
+    expect(
+      screen.queryByRole("button", { name: /Reorder exercises/i })
+    ).toBeNull();
   });
 });

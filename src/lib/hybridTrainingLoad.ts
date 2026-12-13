@@ -15,6 +15,10 @@
 import { addLocalDays, localDateString, parseLocalDate } from "./dateHelpers";
 import { runLoadAU, workoutLoadAU } from "./trainingMonotony";
 import { TRAINING_LOAD_DAYS } from "./trainingLoadWindow";
+import {
+  crossTrainingLoadAU,
+  type CrossTrainingSession,
+} from "./crossTraining";
 import type { Workout } from "./savedWorkouts";
 import type { SavedRun } from "./savedRuns";
 import type { ProgramState } from "@/features/program/programTypes";
@@ -75,6 +79,11 @@ export interface ComputeHybridTrainingLoadInput {
     | "isInvalid"
     | "savedAnyway"
     | "heartRate"
+  >[];
+  /** Optional non-impact cross-training cardio sessions (bike/swim/row/etc.) contributing aerobic AU. */
+  crossTraining?: readonly Pick<
+    CrossTrainingSession,
+    "date" | "sport" | "durationMin" | "effort"
   >[];
   /** Local "YYYY-MM-DD" anchor for the final day of the EWMA series. */
   todayKey: string;
@@ -262,6 +271,7 @@ function buildUpcomingPlanLoads(
 export function computeHybridTrainingLoad({
   workouts,
   runs,
+  crossTraining = [],
   todayKey,
   programState,
 }: ComputeHybridTrainingLoadInput): HybridTrainingLoadResult {
@@ -297,6 +307,15 @@ export function computeHybridTrainingLoad({
     if (load > 0) {
       hasRun = true;
       runLoads.set(key, (runLoads.get(key) ?? 0) + load);
+    }
+  }
+
+  for (const session of crossTraining) {
+    if (!runLoads.has(session.date)) continue;
+    const load = crossTrainingLoadAU(session);
+    if (load > 0) {
+      hasRun = true;
+      runLoads.set(session.date, (runLoads.get(session.date) ?? 0) + load);
     }
   }
 

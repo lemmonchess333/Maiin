@@ -175,7 +175,8 @@ export default function IntervalStepShell({
           {flash ? (
             <p className="inline-flex items-center gap-1 text-micro font-bold text-white min-w-0 truncate">
               <Check
-                className="size-3.5 shrink-0 text-success-strong"
+                className="size-3.5 shrink-0"
+                style={{ color: THEME.success }}
                 aria-hidden="true"
               />
               {flash} done
@@ -238,6 +239,34 @@ export default function IntervalStepShell({
           {headlineFor(current, unit, band)}
         </p>
 
+        {manualDistance &&
+          (() => {
+            const toBelt = (secPerKm: number) => {
+              const kmh = 3600 / secPerKm;
+              return unit === "mi" ? kmh / 1.609344 : kmh;
+            };
+            const beltUnit = unit === "mi" ? "mph" : "km/h";
+            if (band && band[0] > 0 && band[1] > 0) {
+              const slow = toBelt(band[1]).toFixed(1);
+              const fast = toBelt(band[0]).toFixed(1);
+              return (
+                <p className="text-xs font-mono tabular-nums text-white/75">
+                  Treadmill belt · {slow === fast ? fast : `${slow}–${fast}`}{" "}
+                  {beltUnit}
+                </p>
+              );
+            }
+            if (current.paceTarget && current.paceTarget > 0) {
+              return (
+                <p className="text-xs font-mono tabular-nums text-white/75">
+                  Treadmill belt · {toBelt(current.paceTarget).toFixed(1)}{" "}
+                  {beltUnit}
+                </p>
+              );
+            }
+            return null;
+          })()}
+
         {manualDistance && isDistanceBased && (
           <div className="space-y-3 pt-2">
             <p className="text-xs text-white/70">
@@ -246,11 +275,12 @@ export default function IntervalStepShell({
               finished.
             </p>
             <Button
-              variant="sport"
+              variant="secondary"
               fullWidth
               onClick={onSkip}
               disabled={paused}
               aria-label="Mark distance step complete"
+              className="border border-white/20 bg-white/10 text-white hover:bg-white/15"
             >
               Complete step
             </Button>

@@ -52,8 +52,12 @@ export interface ReadinessInput {
   feel: Feel | null;
   /** A hard run (intervals, tempo, a race or a long run) yesterday. */
   hardRunYesterday: boolean;
+  /** A hard run completed earlier today (hybrid two-a-day). */
+  hardRunToday?: boolean;
   /** A lift that loaded the legs yesterday. */
   legDayYesterday: boolean;
+  /** A leg-loading lift completed earlier today (hybrid two-a-day). */
+  legDayToday?: boolean;
   /** Today's lift loads the legs. */
   todayLoadsLegs: boolean;
   /** Today's run is a hard one (intervals, tempo or a long run). */
@@ -177,14 +181,26 @@ export function readinessFor(input: ReadinessInput): Readiness {
     reasons.push({ kind: "feel", weight: "mild", text: "You said you’re tired" });
   }
   if (input.body) reasons.push(...bodyReasons(input.body));
-  if (input.hardRunYesterday && input.todayLoadsLegs) {
+  if (input.hardRunToday && input.todayLoadsLegs) {
+    reasons.push({
+      kind: "hard_run_yesterday",
+      weight: "mild",
+      text: "Hard run earlier today, and today loads the same legs",
+    });
+  } else if (input.hardRunYesterday && input.todayLoadsLegs) {
     reasons.push({
       kind: "hard_run_yesterday",
       weight: "mild",
       text: "Hard run yesterday, and today loads the same legs",
     });
   }
-  if (input.legDayYesterday && input.todayHardRun) {
+  if (input.legDayToday && input.todayHardRun) {
+    reasons.push({
+      kind: "leg_day_yesterday",
+      weight: "mild",
+      text: "Leg day earlier today, before today’s hard run",
+    });
+  } else if (input.legDayYesterday && input.todayHardRun) {
     reasons.push({
       kind: "leg_day_yesterday",
       weight: "mild",

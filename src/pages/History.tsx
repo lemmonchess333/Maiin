@@ -7,6 +7,7 @@ import {
   Suspense,
 } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
+import { haptic } from "@/lib/haptic";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { m } from "framer-motion";
 import PageShell from "@/components/ui/PageShell";
@@ -62,20 +63,34 @@ import PeriodSummaryCard, {
 import PerformanceSection from "@/components/analytics/PerformanceSection";
 import AnalyticsTrends from "@/components/analytics/AnalyticsTrends";
 import AnalyticsMuscles from "@/components/analytics/AnalyticsMuscles";
-import TrainingWeeksCard from "@/components/analytics/TrainingWeeksCard";
+const TrainingWeeksCard = lazyRetry(
+  () => import("@/components/analytics/TrainingWeeksCard")
+);
 import {
   liftingBins,
   liftingFigures,
   runningBins,
   runningFigures,
 } from "@/lib/trainingWeeks";
-import LiftProgressCard from "@/components/analytics/LiftProgressCard";
-import MuscleVolumeCard from "@/components/analytics/MuscleVolumeCard";
+const LiftProgressCard = lazyRetry(
+  () => import("@/components/analytics/LiftProgressCard")
+);
+const MuscleVolumeCard = lazyRetry(
+  () => import("@/components/analytics/MuscleVolumeCard")
+);
 import { volumeTargetsFor } from "@/features/program/volumeTargets";
-import RunPaceCard from "@/components/analytics/RunPaceCard";
-import FastestKilometresCard from "@/components/analytics/FastestKilometresCard";
-import WeightRateCard from "@/components/analytics/WeightRateCard";
-import FoodDaysCard from "@/components/analytics/FoodDaysCard";
+const RunPaceCard = lazyRetry(
+  () => import("@/components/analytics/RunPaceCard")
+);
+const FastestKilometresCard = lazyRetry(
+  () => import("@/components/analytics/FastestKilometresCard")
+);
+const WeightRateCard = lazyRetry(
+  () => import("@/components/analytics/WeightRateCard")
+);
+const FoodDaysCard = lazyRetry(
+  () => import("@/components/analytics/FoodDaysCard")
+);
 import { foodDaysReading } from "@/lib/foodDays";
 import { useDailyTargetsInRange } from "@/hooks/useDailyTargetsInRange";
 import {
@@ -107,16 +122,24 @@ import {
   paceTableFromFitness,
   predictedRaceTimesFromFitness,
 } from "@/lib/runPaces";
-import FoodAverages from "@/components/analytics/FoodAverages";
-import WorkoutHistoryList from "@/components/workout/WorkoutHistoryList";
+const FoodAverages = lazyRetry(
+  () => import("@/components/analytics/FoodAverages")
+);
+const WorkoutHistoryList = lazyRetry(
+  () => import("@/components/workout/WorkoutHistoryList")
+);
 import SectionEmptyCTA from "@/components/analytics/SectionEmptyCTA";
 import ProgressDayOne from "@/components/analytics/ProgressDayOne";
 import AnalyticsGoDeeper, {
   AnalyticsBackRow,
   type AnalyticsPage,
 } from "@/components/analytics/AnalyticsGoDeeper";
-import RacePredictionsCard from "@/components/analytics/RacePredictionsCard";
-import RunIntensitySplitCard from "@/components/analytics/RunIntensitySplitCard";
+const RacePredictionsCard = lazyRetry(
+  () => import("@/components/analytics/RacePredictionsCard")
+);
+const RunIntensitySplitCard = lazyRetry(
+  () => import("@/components/analytics/RunIntensitySplitCard")
+);
 import { distanceLabel } from "@/lib/runLabels";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -176,15 +199,11 @@ import {
   RECOVERY_LOOKBACK_DAYS,
 } from "@/lib/muscleRecovery";
 
-import { Card } from "@/components/ui/Card";
 import { runIntensitySplit } from "@/lib/runIntensitySplit";
-import { computeTrainingMonotony } from "@/lib/trainingMonotony";
+import WeeklyReviewRow from "@/components/analytics/WeeklyReviewRow";
 
 const MuscleHeatMap = lazyRetry(
   () => import("@/components/analytics/MuscleHeatMap")
-);
-const MacroDistribution = lazyRetry(
-  () => import("@/components/analytics/MacroDistribution")
 );
 const HybridLoadCard = lazyRetry(
   () => import("@/components/analytics/HybridLoadCard")
@@ -194,6 +213,9 @@ const ConsistencyCalendarCard = lazyRetry(
 );
 const ShoeMileageSection = lazyRetry(
   () => import("@/components/run/ShoeMileageSection")
+);
+const WeightLogSheet = lazyRetry(
+  () => import("@/components/home/WeightLogSheet")
 );
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 
@@ -733,15 +755,6 @@ export default function History() {
     () => historyRange(rangeDays, { createdAt: profile?.createdAt, now }),
     [rangeDays, profile?.createdAt, now]
   );
-  const trainingMonotony = useMemo(
-    () =>
-      computeTrainingMonotony({
-        workouts,
-        runs: trainingRuns,
-        todayKey: range.todayKey,
-      }),
-    [workouts, trainingRuns, range.todayKey]
-  );
   /* Kilometres a week over the last four weeks, for the marathon range:
      the runner's own weeks, never the chart's bars, which are days on 1W
      and months on 6M and 1Y. */
@@ -980,9 +993,10 @@ export default function History() {
   // What Train's volume card judges each muscle against, so the two never
   // disagree: the band at the person's level, its floor lowered to what
   // their days and time fit.
+  const activePlan = trainingFuel.program;
   const muscleTargets = useMemo(
-    () => (profile ? volumeTargetsFor(profile) : undefined),
-    [profile]
+    () => (profile ? volumeTargetsFor(profile, activePlan) : undefined),
+    [profile, activePlan]
   );
   const liftingInsight = useMemo(
     () =>
@@ -1165,6 +1179,7 @@ export default function History() {
      that charts it. Weight comes from the same trend read as the Body
      page's chart, so the row quotes the figure the chart draws. */
   const bodyweight = useBodyweightTrend();
+  const [weightSheetOpen, setWeightSheetOpen] = useState(false);
 
   /* The Food page's day-by-day reading (`foodDays`): each finished day
      against the target it had that day, and protein over the trend
@@ -1440,6 +1455,21 @@ export default function History() {
               recentLiftPRs={liftingData.recentLiftPRs}
               hasAnyLifetimeRun={lifetimeTotals.runCount > 0}
               hasAnyLifetimeWorkout={lifetimeTotals.liftCount > 0}
+              loading={runsLoading || workoutsLoading || lifetimeRuns.loading}
+              sportMode={(() => {
+                const schedule = profile?.weekSchedule;
+                if (!schedule || schedule.length === 0) return "both";
+                const hasLift = schedule.some(
+                  (d) => d.type === "lift" || d.type === "both"
+                );
+                const hasRun =
+                  schedule.some((d) => d.type === "run" || d.type === "both") ||
+                  (profile?.runFrequency != null &&
+                    profile.runFrequency !== "none");
+                if (!hasLift && hasRun) return "run";
+                if (hasLift && !hasRun) return "lift";
+                return "both";
+              })()}
             />
           </SectionErrorBoundary>
         ) : (
@@ -1696,35 +1726,6 @@ export default function History() {
                           programState={trainingFuel.program}
                         />
                       </Suspense>
-                      {trainingMonotony.status !== "insufficient" && (
-                        <Card size="compact" tone="flat" className="space-y-2">
-                          <div className="flex items-baseline justify-between gap-2 text-sm">
-                            <span className="font-medium text-foreground">
-                              Training load pattern
-                            </span>
-                            <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                              Monotony {trainingMonotony.monotony.toFixed(2)}
-                            </span>
-                          </div>
-                          <p className="text-xs leading-relaxed text-muted-foreground">
-                            {trainingMonotony.status === "high"
-                              ? "Daily load has been very similar over the last 7 days. Mixing in lighter or rest days helps recovery."
-                              : trainingMonotony.status === "moderate"
-                                ? "Steady day-to-day load over the last 7 days. Keep easy sessions genuinely easy."
-                                : "Good mix of harder and lighter days across the last 7 days."}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {trainingMonotony.hasLift && trainingMonotony.hasRun
-                              ? "Combined lifting and running"
-                              : "Last 7 days"}{" "}
-                            ·{" "}
-                            <span className="font-mono tabular-nums">
-                              {trainingMonotony.activeDays}
-                            </span>{" "}
-                            active days
-                          </p>
-                        </Card>
-                      )}
                     </div>
                   </section>
                 </ArrivalFade>
@@ -1733,8 +1734,9 @@ export default function History() {
             {/* The way into the four pages. Shown in cold start too: the
                 Body page holds a weight chart that needs no session. */}
             {filter === "analytics" && view === "overview" && !dataLoading && (
-              <ArrivalFade {...overviewArrival} className="pt-4">
+              <ArrivalFade {...overviewArrival} className="pt-4 space-y-3">
                 <AnalyticsGoDeeper onOpen={setView} lines={goDeeper} />
+                <WeeklyReviewRow />
               </ArrivalFade>
             )}
 
@@ -1990,7 +1992,22 @@ export default function History() {
                 aria-label="Body analytics"
                 className="space-y-2"
               >
-                <SectionHeading>Body</SectionHeading>
+                <div className="flex items-center justify-between gap-2">
+                  <SectionHeading>Body</SectionHeading>
+                  {uid && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        haptic("light");
+                        setWeightSheetOpen(true);
+                      }}
+                      className="min-h-[44px]"
+                    >
+                      Log weight
+                    </Button>
+                  )}
+                </div>
                 <SectionErrorBoundary sectionName="trend-weight">
                   <TrendWeight timeRange={timeRange} />
                 </SectionErrorBoundary>
@@ -2000,7 +2017,7 @@ export default function History() {
                     unit={resolveBodyWeightUnit(profile?.preferredWeightUnit)}
                     targetKgPerWeek={attestedWeeklyRateKg(profile)}
                     hideNumber={!!profile?.hideWeightNumber}
-                    today={new Date()}
+                    today={range.now}
                   />
                 </SectionErrorBoundary>
               </section>
@@ -2043,7 +2060,9 @@ export default function History() {
                 ) : renderNutritionEmptyNote ? (
                   <>
                     <p className="text-xs text-muted-foreground italic px-1">
-                      No meals logged in this period
+                      {rangeMeals.some((m) => m.date >= range.sinceKey)
+                        ? "Only partial logs in this period"
+                        : "No meals logged in this period"}
                     </p>
                   </>
                 ) : nutrition.avgCalories === 0 ? (
@@ -2107,83 +2126,104 @@ export default function History() {
                     {/* Calories lead, the macros follow as rows. The
                         line and the change are left out when the range
                         is too thin for them (`nutritionFigures`). */}
-                    <FoodAverages
-                      lead={{
-                        key: "calories",
-                        label: "Avg calories",
-                        value: nutrition.avgCalories.toLocaleString(),
-                        unit: "kcal/day",
-                        delta: nutrition.showDelta
-                          ? buildDelta(
-                              nutrition.avgCalories,
-                              nutrition.prevAvgCalories
-                            )
-                          : null,
-                        target: macroTargets?.calories
-                          ? `target ${macroTargets.calories.toLocaleString()} ${CALORIE_UNIT}`
-                          : undefined,
-                        sparkline: nutrition.showSparklines
-                          ? nutrition.caloriesSparkline
-                          : undefined,
-                        lineColor: THEME.semantic.nutrition,
-                      }}
-                      rows={[
-                        {
-                          key: "protein",
-                          label: "Protein",
-                          value: nutrition.avgProtein.toString(),
-                          unit: "g/day",
-                          delta: nutrition.showDelta
-                            ? buildDelta(
-                                nutrition.avgProtein,
-                                nutrition.prevAvgProtein
-                              )
-                            : null,
-                          target: macroTargets?.protein
-                            ? `target ${macroTargets.protein}g`
-                            : undefined,
-                          sparkline: nutrition.showSparklines
-                            ? nutrition.proteinSparkline
-                            : undefined,
-                          lineColor: macroAccent.protein,
-                        },
-                        {
-                          key: "carbs",
-                          label: "Carbs",
-                          value: nutrition.avgCarbs.toString(),
-                          unit: "g/day",
-                          delta: nutrition.showDelta
-                            ? buildDelta(
-                                nutrition.avgCarbs,
-                                nutrition.prevAvgCarbs
-                              )
-                            : null,
-                          target: macroTargets?.carbs
-                            ? `target ${macroTargets.carbs}g`
-                            : undefined,
-                          sparkline: nutrition.showSparklines
-                            ? nutrition.carbsSparkline
-                            : undefined,
-                          lineColor: macroAccent.carbs,
-                        },
-                        {
-                          key: "fat",
-                          label: "Fat",
-                          value: nutrition.avgFat.toString(),
-                          unit: "g/day",
-                          delta: nutrition.showDelta
-                            ? buildDelta(nutrition.avgFat, nutrition.prevAvgFat)
-                            : null,
-                          target: macroTargets?.fat
-                            ? `target ${macroTargets.fat}g`
-                            : undefined,
-                          sparkline: nutrition.showSparklines
-                            ? nutrition.fatSparkline
-                            : undefined,
-                          lineColor: macroAccent.fat,
-                        },
-                      ]}
-                    />
+                    {(() => {
+                      const macroKcal =
+                        nutrition.avgProtein * 4 +
+                        nutrition.avgCarbs * 4 +
+                        nutrition.avgFat * 9;
+                      const share = (kcal: number) =>
+                        macroKcal > 0
+                          ? `${Math.round((kcal / macroKcal) * 100)}% of kcal`
+                          : undefined;
+                      return (
+                        <FoodAverages
+                          lead={{
+                            key: "calories",
+                            label: "Avg calories",
+                            value: nutrition.avgCalories.toLocaleString(),
+                            unit: "kcal/day",
+                            delta: nutrition.showDelta
+                              ? buildDelta(
+                                  nutrition.avgCalories,
+                                  nutrition.prevAvgCalories
+                                )
+                              : null,
+                            target: macroTargets?.calories
+                              ? `target ${macroTargets.calories.toLocaleString()} ${CALORIE_UNIT}`
+                              : undefined,
+                            note: effectiveTargets.learnedMaintenance
+                              ? `est. burn ${Math.round(effectiveTargets.learnedMaintenance).toLocaleString()} ${CALORIE_UNIT}/day`
+                              : undefined,
+                            sparkline: nutrition.showSparklines
+                              ? nutrition.caloriesSparkline
+                              : undefined,
+                            lineColor: THEME.semantic.nutrition,
+                          }}
+                          rows={[
+                            {
+                              key: "protein",
+                              label: "Protein",
+                              value: nutrition.avgProtein.toString(),
+                              unit: "g/day",
+                              delta: nutrition.showDelta
+                                ? buildDelta(
+                                    nutrition.avgProtein,
+                                    nutrition.prevAvgProtein
+                                  )
+                                : null,
+                              target: macroTargets?.protein
+                                ? `target ${macroTargets.protein}g`
+                                : undefined,
+                              note: share(nutrition.avgProtein * 4),
+                              sparkline: nutrition.showSparklines
+                                ? nutrition.proteinSparkline
+                                : undefined,
+                              lineColor: macroAccent.protein,
+                            },
+                            {
+                              key: "carbs",
+                              label: "Carbs",
+                              value: nutrition.avgCarbs.toString(),
+                              unit: "g/day",
+                              delta: nutrition.showDelta
+                                ? buildDelta(
+                                    nutrition.avgCarbs,
+                                    nutrition.prevAvgCarbs
+                                  )
+                                : null,
+                              target: macroTargets?.carbs
+                                ? `target ${macroTargets.carbs}g`
+                                : undefined,
+                              note: share(nutrition.avgCarbs * 4),
+                              sparkline: nutrition.showSparklines
+                                ? nutrition.carbsSparkline
+                                : undefined,
+                              lineColor: macroAccent.carbs,
+                            },
+                            {
+                              key: "fat",
+                              label: "Fat",
+                              value: nutrition.avgFat.toString(),
+                              unit: "g/day",
+                              delta: nutrition.showDelta
+                                ? buildDelta(
+                                    nutrition.avgFat,
+                                    nutrition.prevAvgFat
+                                  )
+                                : null,
+                              target: macroTargets?.fat
+                                ? `target ${macroTargets.fat}g`
+                                : undefined,
+                              note: share(nutrition.avgFat * 9),
+                              sparkline: nutrition.showSparklines
+                                ? nutrition.fatSparkline
+                                : undefined,
+                              lineColor: macroAccent.fat,
+                            },
+                          ]}
+                        />
+                      );
+                    })()}
                     {/* Drawn with the meals, which are in by here. The
                         rows the days' targets fill hold their places
                         until those land (`FoodDaysCard`): waiting for
@@ -2196,13 +2236,6 @@ export default function History() {
                         targetsPending={dayTargetsLoading && targetRowsExpected}
                       />
                     </SectionErrorBoundary>
-
-                    <MacroDistribution
-                      protein={nutrition.avgProtein}
-                      carbs={nutrition.avgCarbs}
-                      fat={nutrition.avgFat}
-                      avgCalories={nutrition.avgCalories}
-                    />
 
                     <SectionErrorBoundary sectionName="calorie-balance">
                       <CalorieBalanceChart
@@ -2289,6 +2322,27 @@ export default function History() {
           </>
         )}
       </Suspense>
+      {weightSheetOpen && uid && (
+        <Suspense fallback={null}>
+          {(() => {
+            const latest = bodyweight.points.at(-1);
+            const prev = bodyweight.points
+              .filter((p) => p.date < range.todayKey)
+              .at(-1);
+            return (
+              <WeightLogSheet
+                uid={uid}
+                unit={resolveBodyWeightUnit(profile?.preferredWeightUnit)}
+                initialKg={latest?.actual}
+                lastLoggedDate={latest?.date}
+                previousKg={prev?.actual}
+                previousLoggedDate={prev?.date}
+                onClose={() => setWeightSheetOpen(false)}
+              />
+            );
+          })()}
+        </Suspense>
+      )}
     </PageShell>
   );
   return <ChartEntranceScope>{page}</ChartEntranceScope>;

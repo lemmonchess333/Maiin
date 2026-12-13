@@ -10,6 +10,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { routePaceColor, routePaceRatios } from "./routePace";
 import { lapMetresFor, type DistanceUnit } from "@/lib/distanceUnits";
 import { addBasemapCredit, basemapStyle } from "@/lib/basemap";
+import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import {
   lapShares,
@@ -884,8 +885,7 @@ export default function RunMap({
     const apply = () => {
       if (wanted) finishDrawRef.current(true);
       const src = map.getSource("segment-pick") as
-        | maplibregl.GeoJSONSource
-        | undefined;
+        maplibregl.GeoJSONSource | undefined;
       const stretch = wanted
         ? points.slice(highlightFrom, highlightTo + 1)
         : [];
@@ -1019,6 +1019,7 @@ export default function RunMap({
   }, [focusPoint, interactive, paceColored, darkMode, liveControls]);
 
   const recenter = () => {
+    haptic("light");
     followingRef.current = true;
     setShowRecenter(false);
     const map = mapRef.current;
@@ -1032,6 +1033,7 @@ export default function RunMap({
   };
 
   const toggleHeadingUp = () => {
+    haptic("select");
     const next = !headingUpRef.current;
     headingUpRef.current = next;
     setHeadingUp(next);
@@ -1135,13 +1137,19 @@ export default function RunMap({
           <IconButton
             aria-label="Zoom in"
             icon={<Plus />}
-            onClick={() => mapRef.current?.zoomIn()}
+            onClick={() => {
+              haptic("light");
+              mapRef.current?.zoomIn();
+            }}
             className="border border-border bg-card/85 text-foreground shadow-sm backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
           />
           <IconButton
             aria-label="Zoom out"
             icon={<Minus />}
-            onClick={() => mapRef.current?.zoomOut()}
+            onClick={() => {
+              haptic("light");
+              mapRef.current?.zoomOut();
+            }}
             className="border border-border bg-card/85 text-foreground shadow-sm backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
           />
           <IconButton

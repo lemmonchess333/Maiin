@@ -129,8 +129,10 @@ export default function CircleMeetupSheet({
       onOpenChange={onOpenChange}
       title="Plan a meet-up"
       description="Only this circle sees it. Each member sees the time in their own time zone."
+      overlayClassName="z-[60]"
+      className="z-[70]"
     >
-      <div className="overflow-y-auto min-h-0 px-4 space-y-3 pb-2">
+      <div className="overflow-y-auto min-h-0 flex-1 px-4 space-y-3 pb-4">
         <SegmentedControl
           ariaLabel="Run or lift"
           options={MEETUP_SPORTS.map((s) => ({

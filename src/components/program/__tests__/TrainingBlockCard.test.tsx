@@ -378,4 +378,38 @@ describe("TrainingBlockCard — when the offer is worth making", () => {
     renderCard({ block: undefined });
     expect(screen.getByText("Start a training block")).toBeVisible();
   });
+
+  it("hides the inline offer when hideCreateRow is set while still opening the controlled create sheet", () => {
+    const onCreateOpenChange = vi.fn();
+    const { rerender } = renderCard({
+      block: undefined,
+      hasTrained: true,
+      hideCreateRow: true,
+      createOpen: false,
+      onCreateOpenChange,
+    });
+    expect(screen.queryByText("Start a training block")).toBeNull();
+
+    rerender(
+      <MemoryRouter>
+        <TrainingBlockCard
+          uid="u1"
+          block={undefined}
+          currentFocus="hypertrophy"
+          liftDaysPerWeek={4}
+          mainCompoundIds={["bench-press"]}
+          trainingWhy=""
+          hasTrained
+          hideCreateRow
+          createOpen
+          onCreateOpenChange={onCreateOpenChange}
+          onStart={vi.fn(async () => true)}
+          onAdoptLegacy={vi.fn(async () => true)}
+          onRelease={vi.fn(async () => true)}
+          onKeepFocus={vi.fn(async () => true)}
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole("button", { name: "Start block" })).toBeVisible();
+  });
 });

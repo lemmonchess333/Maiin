@@ -1,10 +1,11 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_FAST, DURATION_INSTANT, EASE_OUT } from "@/lib/motion";
 import { menuAtPoint } from "@/lib/menuPlacement";
 import { buildTimeBudgetSession } from "@/features/program/liftTimeBudget";
 import { liftInProgress } from "@/lib/sessionsInFlight";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import {
+  Suspense,
   useState,
   useMemo,
   useRef,
@@ -12,6 +13,8 @@ import {
   type ComponentPropsWithoutRef,
   type ReactNode,
 } from "react";
+import { lazyRetry } from "@/lib/lazyRetry";
+import { useCustomExercises } from "@/lib/customExercises";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useLongPress } from "@/hooks/useLongPress";
 import { useBackDismiss } from "@/lib/backDismiss";
@@ -22,6 +25,10 @@ import {
 } from "@/features/program/liftDayStatus";
 import { changeStands } from "@/features/program/programOutcome";
 import { nextUpIndex } from "@/features/program/nextUpCursor";
+
+const GymProfileSheet = lazyRetry(
+  () => import("@/components/program/GymProfileSheet")
+);
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
 import {
@@ -31,7 +38,6 @@ import {
   liftWeekDayNames,
 } from "@/lib/liftDayLabel";
 import SessionCommandCard from "@/components/program/SessionCommandCard";
-import { resolveLiftCoverPhoto } from "@/lib/planPhotos";
 import LiftPurpose from "@/components/program/LiftPurpose";
 import OutgrownDayNotice from "@/components/program/OutgrownDayNotice";
 import {
@@ -198,6 +204,7 @@ export default function LiftSessionView({
     restoreRemovedExercise,
   } = program;
   const { user, profile, refreshProfile } = useAuth();
+  useCustomExercises(user?.uid);
   // Today, from the shared day key: it moves at midnight and when the app
   // comes back, so a screen left open overnight names the new day.
   const todayKey = useLocalDateKey();
@@ -226,6 +233,9 @@ export default function LiftSessionView({
   // Skip confirmation
   const [showSkipConfirm, setShowSkipConfirm] = useState(false);
   const [skipTargetDay, setSkipTargetDay] = useState<number | null>(null);
+
+  // Switchable gym & travel equipment profile sheet
+  const [showGymProfileSheet, setShowGymProfileSheet] = useState(false);
 
   const [showAddPicker, setShowAddPicker] = useState(false);
   const [addPickerDayIndex, setAddPickerDayIndex] = useState<number | null>(
@@ -273,6 +283,7 @@ export default function LiftSessionView({
 
   // Exercise management helpers — accept dayIdx to work on any day (auto-save to Firestore)
   const removeExFromDay = async (dayIdx: number, exIndex: number) => {
+    if (isViewingHistory) return;
     const removed = programState.workouts[dayIdx]?.exercises[exIndex];
     if (!removed?.instanceId) return;
     if (!(await removeExerciseFromDay(dayIdx, removed.instanceId))) return;
@@ -300,6 +311,7 @@ export default function LiftSessionView({
   };
 
   const removeExFromDayById = async (dayIdx: number, exerciseId: string) => {
+    if (isViewingHistory) return;
     const exercises = programState.workouts[dayIdx]?.exercises;
     if (!exercises) return;
     const lastIdx = exercises
@@ -319,6 +331,7 @@ export default function LiftSessionView({
     exIndex: number,
     direction: -1 | 1
   ) => {
+    if (isViewingHistory) return;
     const exercises = [...programState.workouts[dayIdx].exercises];
     const newIdx = exIndex + direction;
     if (newIdx < 0 || newIdx >= exercises.length) return;
@@ -339,6 +352,7 @@ export default function LiftSessionView({
     exIndex: number,
     newEx: Exercise
   ) => {
+    if (isViewingHistory) return false;
     const old = programState.workouts[dayIdx].exercises[exIndex];
     if (!old?.instanceId) return false;
     // P6: through the boundary. The identity work — carry the role-level
@@ -353,6 +367,7 @@ export default function LiftSessionView({
   };
 
   const addExercisesToDay = async (dayIdx: number, exercises: Exercise[]) => {
+    if (isViewingHistory) return false;
     // Don't hardcode movementCategory — normalizeExercise infers from
     // the exercise name via inferMovementCategory. Forcing
     // "horizontal_push" was tagging every added exercise (including
@@ -377,6 +392,7 @@ export default function LiftSessionView({
      also open the exercise's history under the menu. */
   const exercisePress = useLongPress<{ dayIndex: number; exIndex: number }>(
     (row, at) => {
+      if (isViewingHistory) return;
       haptic("medium");
       setContextMenu({ ...row, ...at });
     }
@@ -413,6 +429,7 @@ export default function LiftSessionView({
     ex.instanceId ?? `ex-${dayIdx}-${i}`;
 
   const handleDragEnd = async (dayIndex: number, event: DragEndEvent) => {
+    if (isViewingHistory) return;
     const { active, over } = event;
     if (!over || active.id === over.id) return;
 
@@ -617,7 +634,7 @@ export default function LiftSessionView({
     initial:
       direction === 0 ? false : motionSafe({ opacity: 0, x: direction * 16 }),
     animate: { opacity: 1, x: 0 },
-    transition: { duration: 0.18, ease: EASE_OUT },
+    transition: { duration: DURATION_FAST, ease: EASE_OUT },
   };
 
   return (
@@ -640,11 +657,6 @@ export default function LiftSessionView({
                     editable exercise list stays its own body below. */}
               <SessionCommandCard
                 sport="lift"
-                coverPhoto={resolveLiftCoverPhoto(
-                  programState?.trainingBlock?.focus ??
-                    programState?.primaryGoal ??
-                    profile?.primaryGoal
-                )}
                 eyebrow={[sessionTitle.category, sessionStatusLabel]
                   .filter(Boolean)
                   .join(" · ")}
@@ -657,7 +669,7 @@ export default function LiftSessionView({
                       draggable={false}
                       decoding="async"
                       data-session-art={sessionArt.exerciseName}
-                      className="h-24 w-28 object-contain object-right @max-[19em]:h-20 @max-[19em]:w-20"
+                      className="h-28 w-28 object-contain object-right @max-[19em]:h-20 @max-[19em]:w-20"
                     />
                   ) : hasMuscleFigure(sessionMuscleCategories) ? (
                     <MiniMuscleFigure
@@ -861,7 +873,7 @@ export default function LiftSessionView({
                   needs rows on screen the moment it is tapped. */}
               <div className="space-y-2">
                 {/* ── Exercise Cards ── */}
-                {reorderMode ? (
+                {reorderMode && !isViewingHistory ? (
                   <DndContext
                     sensors={sensors}
                     collisionDetection={closestCenter}
@@ -890,6 +902,9 @@ export default function LiftSessionView({
                                 exercise={ex}
                                 lastSets={lastSetsOf(ex)}
                                 thumbSize="sm"
+                                smallPlates={
+                                  programState.settings?.smallPlates === true
+                                }
                               />
                             </div>
                           </SortableExerciseRow>
@@ -913,7 +928,11 @@ export default function LiftSessionView({
                             id={rowId(ex, idx, i)}
                             label={ex.name}
                             showHandle={false}
-                            onDelete={() => removeExFromDay(idx, i)}
+                            onDelete={
+                              isViewingHistory
+                                ? undefined
+                                : () => removeExFromDay(idx, i)
+                            }
                           >
                             {/* Removing an exercise was reachable only by
                               swipe or long-press (owner request). The "…"
@@ -943,13 +962,14 @@ export default function LiftSessionView({
                                 type="button"
                                 onClick={() => {
                                   if (exercisePress.swallowClick()) return;
+                                  haptic("light");
                                   navigate(trainExercisePath(ex.name), {
                                     state: { initialTab: "form" },
                                   });
                                 }}
                                 className="flex-1 min-w-0 flex items-center p-3 text-left transition-colors hover:bg-muted/40 active:bg-muted"
                                 onTouchStart={(e) => {
-                                  if (reorderMode) return;
+                                  if (reorderMode || isViewingHistory) return;
                                   exercisePress.start(e, {
                                     dayIndex: idx,
                                     exIndex: i,
@@ -959,10 +979,12 @@ export default function LiftSessionView({
                                 onTouchEnd={exercisePress.end}
                                 onTouchCancel={exercisePress.end}
                                 onContextMenu={(e) => {
+                                  if (isViewingHistory) return;
                                   // D-LIFT-17: long-press is touch-only —
                                   // right-click is its pointer/desktop
                                   // equivalent for the same manage menu.
                                   e.preventDefault();
+                                  haptic("light");
                                   setContextMenu({
                                     dayIndex: idx,
                                     exIndex: i,
@@ -976,32 +998,38 @@ export default function LiftSessionView({
                                   lastSets={lastSetsOf(ex)}
                                   showNotes
                                   showThumb={false}
+                                  smallPlates={
+                                    programState.settings?.smallPlates === true
+                                  }
                                 />
                               </button>
-                              <IconButton
-                                aria-label={`More options for ${ex.name}`}
-                                aria-haspopup="menu"
-                                aria-expanded={
-                                  contextMenu?.dayIndex === idx &&
-                                  contextMenu?.exIndex === i
-                                }
-                                icon={<MoreHorizontal className="size-5" />}
-                                variant="ghost"
-                                size="md"
-                                className="mr-1 text-muted-foreground"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  const r = (
-                                    e.currentTarget as HTMLElement
-                                  ).getBoundingClientRect();
-                                  setContextMenu({
-                                    dayIndex: idx,
-                                    exIndex: i,
-                                    x: r.left + r.width / 2,
-                                    y: r.bottom + 4,
-                                  });
-                                }}
-                              />
+                              {!isViewingHistory && (
+                                <IconButton
+                                  aria-label={`More options for ${ex.name}`}
+                                  aria-haspopup="menu"
+                                  aria-expanded={
+                                    contextMenu?.dayIndex === idx &&
+                                    contextMenu?.exIndex === i
+                                  }
+                                  icon={<MoreHorizontal className="size-5" />}
+                                  variant="ghost"
+                                  size="md"
+                                  className="mr-1 text-muted-foreground"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    haptic("light");
+                                    const r = (
+                                      e.currentTarget as HTMLElement
+                                    ).getBoundingClientRect();
+                                    setContextMenu({
+                                      dayIndex: idx,
+                                      exIndex: i,
+                                      x: r.left + r.width / 2,
+                                      y: r.bottom + 4,
+                                    });
+                                  }}
+                                />
+                              )}
                             </div>
                           </SortableExerciseRow>
                         </div>
@@ -1021,16 +1049,18 @@ export default function LiftSessionView({
 
                 {/* ── + Add exercise (only on a day still to do) ── */}
                 {(status === "today" || status === "upcoming") && (
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    leftIcon={<Plus className="size-4" />}
                     onClick={() => {
                       setAddPickerDayIndex(idx);
                       setShowAddPicker(true);
                     }}
-                    className="w-full py-3 text-center active:scale-[0.97] transition flex items-center justify-center gap-2 bg-card rounded-xl text-foreground font-semibold text-sm surface-flat"
+                    className="min-h-12 bg-card hover:bg-card/80 surface-flat"
                   >
-                    <Plus className="size-4" /> Add exercise
-                  </button>
+                    Add exercise
+                  </Button>
                 )}
               </div>
 
@@ -1050,7 +1080,7 @@ export default function LiftSessionView({
                   History weeks are records, not prescriptions. */}
               {(status === "today" || status === "upcoming") &&
                 !isViewingHistory && (
-                  <div className="flex items-center justify-center">
+                  <div className="flex flex-wrap items-center justify-center gap-x-1">
                     {/* The chooser is a menu you ASK for, not an
                         interception. Only on the startable day — express
                         variants execute today's session. */}
@@ -1070,6 +1100,19 @@ export default function LiftSessionView({
                         Short on time?
                       </Button>
                     )}
+                    {status === "today" &&
+                      !selectedWorkout.completed &&
+                      session.startWithGymProfile && (
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            haptic("light");
+                            setShowGymProfileSheet(true);
+                          }}
+                        >
+                          Switch gym
+                        </Button>
+                      )}
                     {/* Ghost, like its neighbour, and a Button rather than
                         a hand-rolled one: a muted-foreground span reads as
                         disabled and gives a keyboard user no focus ring.
@@ -1103,10 +1146,11 @@ export default function LiftSessionView({
               {/* ── Completed Session Summary ── */}
               {status === "completed" && (
                 <div className="rounded-2xl border border-border bg-card p-4 space-y-2 surface-flat dark:border-transparent">
+                  {/* Said as a person would: it is done and kept. */}
                   <p className="text-sm text-muted-foreground">
                     {completedWorkoutId
-                      ? "Your recorded sets and actual totals are ready to view."
-                      : "This programme day is complete. Find your recorded session in History."}
+                      ? "Done. Your sets are saved."
+                      : "Done. Your session is in History."}
                   </p>
                   <Button
                     variant="secondary"
@@ -1158,9 +1202,9 @@ export default function LiftSessionView({
               exit={motionSafe({
                 opacity: 0,
                 scale: 0.95,
-                transition: { duration: 0.1, ease: EASE_OUT },
+                transition: { duration: DURATION_INSTANT, ease: EASE_OUT },
               })}
-              transition={{ duration: 0.15, ease: EASE_OUT }}
+              transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
               className="fixed z-[201] bg-card rounded-xl shadow-lg border border-border/50 overflow-hidden"
               style={menuAtPoint(contextMenu, {
                 width: window.innerWidth,
@@ -1177,7 +1221,7 @@ export default function LiftSessionView({
                   });
                   setContextMenu(null);
                 }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted transition-colors border-b border-border/30"
+                className="w-full min-h-11 flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors border-b border-border/30"
               >
                 <Repeat
                   className="size-4 text-muted-foreground"
@@ -1192,7 +1236,7 @@ export default function LiftSessionView({
                   removeExFromDay(contextMenu.dayIndex, contextMenu.exIndex);
                   setContextMenu(null);
                 }}
-                className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm text-destructive-strong hover:bg-muted transition-colors border-b border-border/30"
+                className="w-full min-h-11 flex items-center gap-3 px-4 py-3 text-left text-sm text-destructive-strong hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors border-b border-border/30"
               >
                 <Trash2 className="size-4" aria-hidden="true" /> Remove exercise
               </button>
@@ -1203,7 +1247,7 @@ export default function LiftSessionView({
                   moveExercise(contextMenu.dayIndex, contextMenu.exIndex, -1);
                 }}
                 disabled={contextMenu.exIndex === 0}
-                className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted transition-colors border-b border-border/30 disabled:opacity-30"
+                className="w-full min-h-11 flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors border-b border-border/30 disabled:opacity-30"
               >
                 <ArrowUp
                   className="size-4 text-muted-foreground"
@@ -1223,7 +1267,7 @@ export default function LiftSessionView({
                     1) -
                     1
                 }
-                className="w-full flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted transition-colors disabled:opacity-30"
+                className="w-full min-h-11 flex items-center gap-3 px-4 py-3 text-left text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors disabled:opacity-30"
               >
                 <ArrowDown
                   className="size-4 text-muted-foreground"
@@ -1284,6 +1328,7 @@ export default function LiftSessionView({
       {/* Exercise Picker — Add mode (scoped to addPickerDayIndex) */}
       <ExercisePicker
         open={showAddPicker}
+        allowCustom={false}
         headerTitle="Add exercise"
         existingExerciseIds={
           programState.workouts[addPickerDayIndex ?? idx]?.exercises.map(
@@ -1307,6 +1352,7 @@ export default function LiftSessionView({
       {replaceTarget !== null && (
         <ExercisePicker
           open={true}
+          allowCustom={false}
           headerTitle={`Replace ${programState.workouts[replaceTarget.dayIndex]?.exercises[replaceTarget.exIndex]?.name || "Exercise"}`}
           pickAction="Replace"
           currentExerciseId={
@@ -1319,6 +1365,32 @@ export default function LiftSessionView({
           }
           onClose={() => setReplaceTarget(null)}
         />
+      )}
+
+      {/* Switchable Gym & Travel Profile Sheet (non-destructive today override) */}
+      {showGymProfileSheet && selectedWorkout && (
+        <Suspense fallback={null}>
+          <GymProfileSheet
+            open
+            onClose={() => setShowGymProfileSheet(false)}
+            uid={user?.uid}
+            day={selectedWorkout}
+            defaultEquipment={profile?.equipment}
+            defaultBarbellAtHome={profile?.barbellAtHome}
+            defaultPullUpBar={profile?.pullUpBar}
+            injuries={profile?.injuries}
+            experience={profile?.experience}
+            onStartWithProfile={(adaptedDay, gymProfile) =>
+              session.startWithGymProfile?.(
+                idx,
+                adaptedDay,
+                gymProfile.id,
+                gymProfile.equipment
+              )
+            }
+            onOpenSettings={() => navigate("/settings/lift-plan")}
+          />
+        </Suspense>
       )}
     </>
   );

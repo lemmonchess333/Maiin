@@ -193,4 +193,77 @@ describe("useTodayReadiness — bidirectional leg interference and feel sync", (
     expect(result.current.readiness.word).toBeNull();
     expect(result.current.readiness.offerEasier).toBe(false);
   });
+
+  it("keeps leg-day-yesterday on run readiness without bleeding onto an upper-body lift on hybrid days", () => {
+    const upperDay = {
+      exercises: [
+        {
+          exerciseId: "bench-press",
+          name: "Bench Press",
+          movementCategory: "horizontal_push" as const,
+          sets: 3,
+          reps: 8,
+          weight: 80,
+          restSeconds: 120,
+        },
+      ],
+    } as Parameters<typeof useTodayReadiness>[0];
+    const { result } = renderHook(() =>
+      useTodayReadiness(upperDay, null, {
+        todayHardRun: true,
+        recentWorkouts: [
+          {
+            date: YESTERDAY,
+            exercises: [
+              {
+                exerciseId: "barbell-squat",
+                exerciseName: "Barbell Back Squat",
+                category: "Legs",
+                caloriesBurned: 120,
+                sets: [
+                  { setNumber: 1, reps: 6, weightKg: 100, type: "working" },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+    );
+
+    expect(result.current.run?.word).toBe("Steady");
+    expect(result.current.run?.line).toBe(
+      "Leg day yesterday, before today’s hard run"
+    );
+    expect(result.current.lift?.word).toBeNull();
+    expect(result.current.lift?.offerEasier).toBe(false);
+  });
+
+  it("detects a leg-loading lift completed earlier today before an afternoon hard run", () => {
+    const { result } = renderHook(() =>
+      useTodayReadiness(undefined, null, {
+        todayHardRun: true,
+        recentWorkouts: [
+          {
+            date: "2026-09-13",
+            exercises: [
+              {
+                exerciseId: "barbell-squat",
+                exerciseName: "Barbell Back Squat",
+                category: "Legs",
+                caloriesBurned: 120,
+                sets: [
+                  { setNumber: 1, reps: 5, weightKg: 100, type: "working" },
+                ],
+              },
+            ],
+          },
+        ],
+      })
+    );
+
+    expect(result.current.run?.word).toBe("Steady");
+    expect(result.current.run?.line).toBe(
+      "Leg day earlier today, before today’s hard run"
+    );
+  });
 });

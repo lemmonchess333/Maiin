@@ -47,7 +47,7 @@ struct HomeWidgetProvider: TimelineProvider {
         for staleAt in [snapshot?.staleAt, snapshot?.foodStaleAt].compactMap({ $0 }) where staleAt > now {
             moments.append(staleAt)
         }
-        let entries = moments.sorted().map {
+        let entries = Array(Set(moments)).sorted().map {
             HomeWidgetEntry(date: $0, snapshot: snapshot, drinks: drinks)
         }
         completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(60 * 60))))

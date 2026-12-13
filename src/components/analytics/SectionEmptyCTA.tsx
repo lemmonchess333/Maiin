@@ -32,9 +32,9 @@ export default function SectionEmptyCTA({
   variant,
 }: Props) {
   return (
-    <div className="p-4 rounded-2xl bg-card flex items-center gap-3 surface-flat">
+    <div className="p-4 rounded-2xl bg-card flex flex-wrap items-center gap-3 surface-flat">
       {icon}
-      <div className="flex-1">
+      <div className="flex-1 min-w-0 basis-[10em]">
         <p className="text-sm font-medium text-foreground">{text}</p>
       </div>
       <Link

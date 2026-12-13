@@ -3,6 +3,7 @@ import { Compass, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { Split } from "@/lib/gps";
+import { haptic } from "@/lib/haptic";
 import { paceMinSec } from "@/lib/runLabels";
 import { cn } from "@/lib/utils";
 
@@ -33,18 +34,28 @@ export default function RunRouteMapOverlays({
   inset = "edge",
   extraRightActions,
 }: RunRouteMapOverlaysProps) {
-  const leftEdge = inset === "band" ? "left-6" : "left-3";
-  const rightEdge = inset === "band" ? "right-6" : "right-3";
+  const hasRight = Boolean(showFlyover || extraRightActions);
+  if (!selectedSplit && !hasRight) return null;
+
+  const horizontalInset = inset === "band" ? "inset-x-6" : "inset-x-3";
 
   return (
-    <>
-      {selectedSplit && (
-        <div className={cn("absolute bottom-3 z-10", leftEdge)}>
+    <div
+      className={cn(
+        "pointer-events-none absolute bottom-3 z-10 flex flex-wrap-reverse items-end justify-between gap-2",
+        horizontalInset
+      )}
+    >
+      {selectedSplit ? (
+        <div className="pointer-events-auto">
           <Button
             variant="ghost"
             size="md"
             rightIcon={<X className="size-3.5" aria-hidden="true" />}
-            onClick={onClearSplit}
+            onClick={() => {
+              haptic("light");
+              onClearSplit();
+            }}
             aria-label={`Clear ${lapUnit === "mi" ? "mile" : "km"} ${selectedSplit.km} highlight and show full route`}
             data-testid={splitPillTestId}
             className="rounded-full border border-white/15 bg-black/65 px-3 text-xs font-medium text-white hover:bg-black/80 backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-black"
@@ -63,20 +74,20 @@ export default function RunRouteMapOverlays({
               )}
           </Button>
         </div>
+      ) : (
+        <span aria-hidden="true" />
       )}
-      {(showFlyover || extraRightActions) && (
-        <div
-          className={cn(
-            "absolute bottom-3 z-10 flex items-center gap-2",
-            rightEdge
-          )}
-        >
+      {hasRight && (
+        <div className="pointer-events-auto ml-auto flex items-center gap-2">
           {showFlyover && (
             <Button
               variant="sport"
               size="md"
               leftIcon={<Compass className="size-4" aria-hidden="true" />}
-              onClick={onOpenFlyover}
+              onClick={() => {
+                haptic("light");
+                onOpenFlyover();
+              }}
               className="px-3 text-xs shadow-md"
             >
               3D Flyover
@@ -85,6 +96,6 @@ export default function RunRouteMapOverlays({
           {extraRightActions}
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -63,7 +63,7 @@ function getStripePriceAllowlist() {
   const monthly = process.env.STRIPE_PRICE_ID_MONTHLY;
   const yearly = process.env.STRIPE_PRICE_ID_YEARLY;
   const lifetime = process.env.STRIPE_PRICE_ID_LIFETIME;
-  const allowlist = {};
+  const allowlist = Object.create(null);
   if (monthly) allowlist[monthly] = { kind: "monthly", mode: "subscription" };
   if (yearly) allowlist[yearly] = { kind: "yearly", mode: "subscription" };
   if (lifetime) allowlist[lifetime] = { kind: "lifetime", mode: "payment" };

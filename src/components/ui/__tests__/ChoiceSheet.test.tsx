@@ -6,8 +6,14 @@
  * chooser and the goal-reached ask, which read as a sheet nested in a
  * sheet. With `hideHeader` the body's pill is the only one.
  */
-import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import {
+  render,
+  screen,
+  cleanup,
+  fireEvent,
+  waitFor,
+} from "@testing-library/react";
 import { ChoiceSheet } from "../ChoiceSheet";
 import { buttonClasses } from "../buttonClasses";
 
@@ -111,5 +117,74 @@ describe("ChoiceSheet — rows are inset like the size they borrow", () => {
     expect(
       screen.getByText(/hard run yesterday, and this session loads/)
     ).toBeInTheDocument();
+  });
+});
+
+describe("ChoiceSheet — async pending state & reopen recovery", () => {
+  it("clears pending state when closed and reopened so choices stay interactive", async () => {
+    const onSelect = vi.fn().mockResolvedValue(undefined);
+    const onClose = vi.fn();
+    const list = [
+      {
+        id: "shift",
+        label: "Shift week",
+        pendingLabel: "Shifting…",
+        variant: "primary" as const,
+        onSelect,
+      },
+    ];
+    const { rerender } = render(
+      <ChoiceSheet open onClose={onClose} title="Plan" choices={list} />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Shift week" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+
+    // Close and reopen: button must NOT remain stuck on "Shifting…" or disabled
+    rerender(
+      <ChoiceSheet open={false} onClose={onClose} title="Plan" choices={list} />
+    );
+    rerender(
+      <ChoiceSheet open onClose={onClose} title="Plan" choices={list} />
+    );
+    const btn = screen.getByRole("button", { name: "Shift week" });
+    expect(btn).not.toBeDisabled();
+    fireEvent.click(btn);
+    await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(2));
+  });
+
+  it("clears pending state on failure without closing so the user can retry", async () => {
+    const onSelect = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("network"))
+      .mockResolvedValueOnce(undefined);
+    const onClose = vi.fn();
+    render(
+      <ChoiceSheet
+        open
+        onClose={onClose}
+        title="Plan"
+        choices={[
+          {
+            id: "retry",
+            label: "Save change",
+            pendingLabel: "Saving…",
+            variant: "primary",
+            onSelect,
+          },
+        ]}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Save change" })
+      ).not.toBeDisabled()
+    );
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save change" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 });

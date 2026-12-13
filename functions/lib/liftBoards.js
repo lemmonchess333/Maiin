@@ -379,7 +379,12 @@ async function shownPostOf(tx, db, uid, workoutId, cache) {
   if (data && isDocumentId(activityId)) {
     const activity = await tx.get(db.collection("activities").doc(activityId));
     const a = activity.exists ? activity.data() : null;
-    if (a && a.authorId === uid && SHOWN_VISIBILITIES.includes(a.visibility))
+    if (
+      a &&
+      a.authorId === uid &&
+      a.flagged !== true &&
+      SHOWN_VISIBILITIES.includes(a.visibility)
+    )
       post = activityId;
   }
   cache.set(workoutId, post);
@@ -560,6 +565,7 @@ async function readLiftBoard(db, { viewerUid, exerciseId }) {
     if (
       !post ||
       post.authorId !== row.uid ||
+      post.flagged === true ||
       !SHOWN_VISIBILITIES.includes(post.visibility)
     )
       return;

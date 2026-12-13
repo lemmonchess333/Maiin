@@ -305,7 +305,8 @@ describe("AccountSection — P0b Apple subscription warning", () => {
     // Apple's canonical universal deep-link (works iOS + web).
     expect(openSpy).toHaveBeenCalledWith(
       "https://apps.apple.com/account/subscriptions",
-      "_blank"
+      "_blank",
+      "noopener,noreferrer"
     );
 
     openSpy.mockRestore();

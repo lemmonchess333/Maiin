@@ -21,7 +21,7 @@ import {
 
 export interface WorkoutEdits {
   durationMinutes: number;
-  exercises: { sets: { weightKg: number; reps: number }[] }[];
+  exercises: { sets: { weightKg: number; reps: number }[]; notes?: string }[];
 }
 
 /** What a correction asks before it saves (Lift16). */
@@ -81,8 +81,13 @@ export function correctedWorkout(
       const incoming = edits.exercises[index].sets;
       if (incoming.length !== exercise.sets.length)
         throw new Error("Reload this workout before editing it.");
+      const nextNotes =
+        edits.exercises[index].notes !== undefined
+          ? edits.exercises[index].notes.trim().slice(0, 300) || undefined
+          : exercise.notes;
       return {
         ...exercise,
+        notes: nextNotes,
         sets: exercise.sets.map((set, j) => {
           const edit = incoming[j];
           const result = validateSet({
@@ -174,8 +179,12 @@ export async function correctSavedWorkout(
     const program = saved ? await transaction.get(programRef) : null;
     assertOwner();
     const state = program?.exists() ? (program.data() as ProgramState) : null;
+    const setsChanged = !sameStoredValue(
+      stored.exercises.map((ex) => ex.sets),
+      next.exercises.map((ex) => ex.sets)
+    );
     const current =
-      saved && state && !sameStoredValue(stored.exercises, next.exercises)
+      saved && state && setsChanged
         ? sessionStillInPlan(state, saved, id)
         : null;
     if (saved && state && current) {

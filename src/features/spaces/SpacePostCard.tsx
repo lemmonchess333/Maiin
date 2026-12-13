@@ -38,8 +38,6 @@ import ReportModal from "@/components/social/ReportModal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { IconButton } from "@/components/ui/IconButton";
 import RollingNumber from "@/components/ui/RollingNumber";
-import PropsBurstOverlay from "@/components/social/PropsBurstOverlay";
-import { useDoubleTapProps } from "@/hooks/useDoubleTapProps";
 import SectionLabel from "@/components/ui/SectionLabel";
 import type { SpacePostDoc } from "./spaceTypes";
 import { distanceValue, paceMinSec } from "@/lib/runLabels";
@@ -86,21 +84,13 @@ export default function SpacePostCard({
   const [showBlockConfirm, setShowBlockConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [propsCelebrating, setPropsCelebrating] = useState(false);
-  const [doubleTapBurst, setDoubleTapBurst] = useState(false);
   const propsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const burstTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
       if (propsTimer.current) clearTimeout(propsTimer.current);
-      if (burstTimer.current) clearTimeout(burstTimer.current);
     },
     []
   );
-  const triggerDoubleTapBurst = () => {
-    setDoubleTapBurst(true);
-    if (burstTimer.current) clearTimeout(burstTimer.current);
-    burstTimer.current = setTimeout(() => setDoubleTapBurst(false), 620);
-  };
   const handlePropsToggle = () => {
     if (!liked) {
       setPropsCelebrating(true);
@@ -109,15 +99,6 @@ export default function SpacePostCard({
     }
     onToggleLike?.();
   };
-  const doubleTapHandlers = useDoubleTapProps(() => {
-    if (!onToggleLike) return;
-    if (!liked) {
-      handlePropsToggle();
-    } else {
-      haptic("light");
-    }
-    triggerDoubleTapBurst();
-  });
 
   const isAuthor = uid === post.authorId;
   const activity = post.activity;
@@ -156,11 +137,7 @@ export default function SpacePostCard({
   };
 
   return (
-    <article
-      className="relative rounded-2xl bg-card surface-flat overflow-hidden touch-manipulation"
-      {...doubleTapHandlers}
-    >
-      <PropsBurstOverlay visible={doubleTapBurst} />
+    <article className="relative rounded-2xl bg-card surface-flat overflow-hidden touch-manipulation">
       {/* Attached-session art: a full-bleed top panel on the card's own
           flat surface, ActivityCard's hero grammar. */}
       {isRunAttach &&
@@ -281,7 +258,7 @@ export default function SpacePostCard({
                   decoding="async"
                   loading="lazy"
                   data-lead-drawing=""
-                  className="pointer-events-none absolute inset-y-1.5 left-1/2 h-[calc(100%-0.75rem)] w-1/3 -translate-x-1/2 object-contain object-bottom"
+                  className="exercise-drawing pointer-events-none absolute inset-y-1.5 left-1/2 h-[calc(100%-0.75rem)] w-1/3 -translate-x-1/2 object-contain object-bottom"
                 />
               ) : hasMuscleArt ? (
                 <div className="absolute inset-0 flex items-center justify-center py-1.5">

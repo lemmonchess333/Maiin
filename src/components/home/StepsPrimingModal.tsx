@@ -31,7 +31,9 @@ export default function StepsPrimingModal({
   return (
     <Dialog
       open={open}
-      onClose={onDismiss}
+      onClose={() => {
+        if (!connecting) onDismiss();
+      }}
       title="Check your activity level"
       description="Tropos compares a week of your steps in Apple Health with your activity level. If they differ, Food offers a new calorie target."
       size="sm"

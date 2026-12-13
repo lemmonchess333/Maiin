@@ -411,7 +411,10 @@ function createWeatherService({
     const url = `${MET_ENDPOINT}?lat=${lat.toFixed(2)}&lon=${lon.toFixed(2)}`;
     let response;
     try {
-      response = await fetchImpl(url, { headers });
+      response = await fetchImpl(url, {
+        headers,
+        signal: AbortSignal.timeout(8_000),
+      });
     } catch (_) {
       throw new WeatherError("provider-unavailable", "Weather request failed.");
     }

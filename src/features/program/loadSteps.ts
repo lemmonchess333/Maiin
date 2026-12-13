@@ -195,6 +195,57 @@ export function formatKitLoad(
 }
 
 /**
+ * A prescribed target weight snapped to a loadable step on the lifter's kit.
+ * Switching a saved kg plan to lb mid-block would otherwise ask a lifter to
+ * load "176.4 lb" (80 kg). In kg mode (and for kettlebells, which keep their
+ * kg bell sizes and already print in whole lb via `kitLoadIn`), the stored
+ * weight is returned unchanged; in lb mode, the nearest step on the
+ * equipment's lb grid is returned (stored as exact kg so `loadIn` renders a
+ * clean loadable number like 175 lb or 177.5 lb).
+ *
+ * Historical logged sets continue to use `kitLoadIn` so previously recorded
+ * weights remain exact.
+ */
+export function targetLoadKg(
+  kg: number,
+  unit: LiftUnit,
+  exerciseId: string | undefined,
+  smallPlates = false
+): number {
+  if (unit !== "lbs" || !(kg > 0) || isKettlebell(exerciseId)) return kg;
+  const grid = loadGridFor(exerciseId, smallPlates, "lbs");
+  const snapped = grid.nearest(kg);
+  if (snapped <= EPSILON && !isBodyweightExerciseId(exerciseId)) {
+    return grid.above(0);
+  }
+  return snapped;
+}
+
+/** A prescribed target weight as the lifter reads it on their kit ("175", "35", "80"). */
+export function targetLoadIn(
+  kg: number,
+  unit: LiftUnit,
+  exerciseId: string | undefined,
+  smallPlates = false
+): number {
+  return kitLoadIn(
+    targetLoadKg(kg, unit, exerciseId, smallPlates),
+    unit,
+    exerciseId
+  );
+}
+
+/** `targetLoadIn` with its unit: "175 lb", "35 lb", "80 kg". */
+export function formatTargetLoad(
+  kg: number,
+  unit: LiftUnit,
+  exerciseId: string | undefined,
+  smallPlates = false
+): string {
+  return `${targetLoadIn(kg, unit, exerciseId, smallPlates)} ${liftUnitLabel(unit)}`;
+}
+
+/**
  * A load typed in the lifter's unit, as the kg it is stored as. On a
  * kettlebell in lb, a whole number that names a bell is that bell: 35 is
  * the 16 kg bell, so a bell typed as it reads stays the bell, and the plan

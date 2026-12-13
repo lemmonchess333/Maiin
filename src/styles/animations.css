@@ -188,23 +188,9 @@
 }
 
 /* ─── SKELETON (LoadingSkeleton's `Skeleton`) ─────────────────
-   A breathing opacity and a sweep of the theme-flipped
-   `--skeleton-shimmer` across the block. Only when motion is welcome:
-   under Reduce Motion a skeleton is a still block at full opacity.
-
-   The sweep is a band twice the block's width slid across it by a
-   transform, which the compositor moves on its own. It was the block's
-   background-position, which repaints every block on every frame, and
-   skeletons show while the page is loading, when the main thread has
-   the least to spare. Constant motion, so it runs linear. */
-@keyframes ds-skeleton-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(100%);
-  }
-}
+   A calm breathing opacity pulse only — no glossy sweeping sheen band.
+   Only when motion is welcome: under Reduce Motion a skeleton is a still
+   block at full opacity. */
 @keyframes ds-skeleton-pulse {
   50% {
     opacity: 0.5;
@@ -213,19 +199,6 @@
 @media (prefers-reduced-motion: no-preference) {
   .ds-skeleton {
     animation: ds-skeleton-pulse 2s ease-in-out infinite;
-  }
-  .ds-skeleton::after {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 200%;
-    background-image: linear-gradient(
-      90deg,
-      transparent 0%,
-      var(--skeleton-shimmer) 50%,
-      transparent 100%
-    );
-    animation: ds-skeleton-sweep 1.5s linear infinite;
   }
 }
 

@@ -1603,6 +1603,8 @@ export default function CirclesSection({
               Runs until {formatTargetDate(pendingTargetDate)}
             </p>
           )}
+        </div>
+        <div className="shrink-0 border-t border-border/40 bg-background px-4 py-3">
           <Button
             className="w-full"
             loading={busy}
@@ -1668,7 +1670,7 @@ export default function CirclesSection({
         title="Join a circle"
         description="Paste the invite code a friend shared with you."
       >
-        <div className="overflow-y-auto min-h-0 px-4 space-y-3 pb-2">
+        <div className="overflow-y-auto min-h-0 px-4 space-y-3 pb-3">
           <input
             type="text"
             value={joinInput}
@@ -1677,6 +1679,8 @@ export default function CirclesSection({
             aria-label="Invite code"
             className="ds-input text-sm font-mono"
           />
+        </div>
+        <div className="shrink-0 border-t border-border/40 bg-background px-4 py-3">
           <Button
             variant="neutral"
             className="w-full"
@@ -1718,7 +1722,7 @@ export default function CirclesSection({
                       key={m.uid}
                       uid={m.uid}
                       onClick={() => setDetailOf(null)}
-                      className="inline-flex items-center min-h-[36px] px-3 py-2 rounded-xl bg-muted text-xs font-semibold text-foreground chip-edge hover:bg-muted/80 transition-colors"
+                      className="inline-flex items-center min-h-11 px-3 py-2 rounded-xl bg-muted text-xs font-semibold text-foreground chip-edge hover:bg-muted/80 transition-colors"
                     >
                       {m.displayName}
                       {m.role === "owner" && (
@@ -1760,7 +1764,7 @@ export default function CirclesSection({
                         </p>
                         <Button
                           variant="secondary"
-                          size="sm"
+                          size="md"
                           className="w-full"
                           loading={renewing}
                           onClick={() => void renewCode(detailOf.space.id)}
@@ -1779,7 +1783,7 @@ export default function CirclesSection({
                     ) : (
                       <Button
                         variant="secondary"
-                        size="sm"
+                        size="md"
                         className="w-full"
                         onClick={() => {
                           void navigator.clipboard
@@ -1817,6 +1821,7 @@ export default function CirclesSection({
                         <Button
                           variant="ghost"
                           size="sm"
+                          className="min-h-11"
                           loading={renewing}
                           onClick={() => void renewCode(detailOf.space.id)}
                         >
@@ -1837,7 +1842,7 @@ export default function CirclesSection({
                 {!leadsWithInvite(detailOf) && (
                   <div className="flex flex-wrap gap-2">
                     <Button
-                      size="sm"
+                      size="md"
                       className="min-w-fit flex-1"
                       onClick={() => {
                         haptic("light");
@@ -1853,7 +1858,7 @@ export default function CirclesSection({
                     </Button>
                     <Button
                       variant="secondary"
-                      size="sm"
+                      size="md"
                       className="min-w-fit flex-1"
                       onClick={() => void publish("milestone")}
                     >
@@ -1861,7 +1866,7 @@ export default function CirclesSection({
                     </Button>
                     <Button
                       variant="secondary"
-                      size="sm"
+                      size="md"
                       className="min-w-fit flex-1"
                       onClick={() => void publish("needs_support")}
                     >
@@ -1969,7 +1974,7 @@ export default function CirclesSection({
                   (renameDraft === null ? (
                     <Button
                       variant="ghost"
-                      size="sm"
+                      size="md"
                       className="w-full"
                       onClick={() => {
                         if (refused()) return;
@@ -1999,14 +2004,14 @@ export default function CirclesSection({
                       <div className="flex flex-wrap justify-end gap-2">
                         <Button
                           variant="ghost"
-                          size="sm"
+                          size="md"
                           onClick={() => setRenameDraft(null)}
                         >
                           Cancel
                         </Button>
                         <Button
                           variant="neutral"
-                          size="sm"
+                          size="md"
                           loading={renaming}
                           disabled={renameDraft.trim().length === 0}
                           onClick={() => void saveRename()}
@@ -2036,16 +2041,19 @@ export default function CirclesSection({
                     <div className="flex flex-wrap justify-end gap-2">
                       <Button
                         variant="ghost"
-                        size="sm"
+                        size="md"
                         onClick={() => setConfirmingLeave(false)}
                       >
                         Cancel
                       </Button>
                       <Button
                         variant="secondary"
-                        size="sm"
+                        size="md"
                         loading={leaving}
-                        onClick={() => void leave(detailOf.space.id)}
+                        onClick={() => {
+                          haptic("warning");
+                          void leave(detailOf.space.id);
+                        }}
                       >
                         Leave circle
                       </Button>
@@ -2054,7 +2062,7 @@ export default function CirclesSection({
                 ) : (
                   <Button
                     variant="ghost"
-                    size="sm"
+                    size="md"
                     className="w-full"
                     onClick={() => {
                       if (
@@ -2065,6 +2073,7 @@ export default function CirclesSection({
                         setConfirmingLeave(true);
                         return;
                       }
+                      haptic("warning");
                       void leave(detailOf.space.id);
                     }}
                   >

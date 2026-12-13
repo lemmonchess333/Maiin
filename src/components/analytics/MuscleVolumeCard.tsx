@@ -66,8 +66,9 @@ export default function MuscleVolumeCard({
     Math.max(...rows.map((r) => Math.max(r.landmark.high, r.setsPerWeek))) *
     1.08;
   const pct = (n: number) => `${Math.min(100, (n / axisMax) * 100)}%`;
-  const below = rows.filter((r) => r.status === "low");
-  const balanceNotes = antagonistBalanceReadings(rows);
+  const settling = weeks < 2;
+  const below = settling ? [] : rows.filter((r) => r.status === "low");
+  const balanceNotes = settling ? [] : antagonistBalanceReadings(rows);
 
   return (
     <Card
@@ -94,12 +95,16 @@ export default function MuscleVolumeCard({
       >
         {/* With the count out of all of them: "Every muscle is in its
             range" and "Below range: abs" carried no number, and the
-            words rules ask a verdict for one and what it is out of. */}
-        {muscleRangeReading({
-          total: rows.length,
-          below: below.map((r) => JUDGEMENT_MUSCLE_LABEL[r.muscle]),
-          namedMax: NAMED_BELOW,
-        })}
+            words rules ask a verdict for one and what it is out of. On
+            the very first full week we hold off on Below alarms until a
+            2-week baseline forms. */}
+        {settling
+          ? "First full week. Volume ranges settle after 2 weeks."
+          : muscleRangeReading({
+              total: rows.length,
+              below: below.map((r) => JUDGEMENT_MUSCLE_LABEL[r.muscle]),
+              namedMax: NAMED_BELOW,
+            })}
       </p>
 
       {/* Under 15em of card (larger text) a row's fixed widths alone were
@@ -122,7 +127,9 @@ export default function MuscleVolumeCard({
               className="flex items-center gap-3 @max-[15em]:grid @max-[15em]:grid-cols-[minmax(0,1fr)_auto_auto] @max-[15em]:gap-y-1"
             >
               <span className="sr-only">
-                {`${label}: ${setsText(row.setsPerWeek)} sets a week, ${verdict} of ${row.landmark.low} to ${row.landmark.high}`}
+                {settling
+                  ? `${label}: ${setsText(row.setsPerWeek)} sets last week, target range ${row.landmark.low} to ${row.landmark.high}`
+                  : `${label}: ${setsText(row.setsPerWeek)} sets a week, ${verdict} of ${row.landmark.low} to ${row.landmark.high}`}
               </span>
               <span
                 className="w-24 shrink-0 truncate text-sm text-foreground @max-[15em]:col-span-3 @max-[15em]:row-start-1 @max-[15em]:w-auto @max-[15em]:whitespace-normal @max-[15em]:break-words @max-[15em]:hyphens-auto"
@@ -144,10 +151,10 @@ export default function MuscleVolumeCard({
                 <div
                   className={cn(
                     "absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-card",
-                    DOT[row.status]
+                    settling ? "bg-lifting" : DOT[row.status]
                   )}
                   style={{ left: pct(row.setsPerWeek) }}
-                  data-status={row.status}
+                  data-status={settling ? "settling" : row.status}
                 />
               </div>
               <span
@@ -159,17 +166,19 @@ export default function MuscleVolumeCard({
               <span
                 className={cn(
                   "w-12 shrink-0 text-right text-xs font-semibold @max-[15em]:col-start-3 @max-[15em]:row-start-2 @max-[15em]:w-auto",
-                  row.status === "low"
+                  !settling && row.status === "low"
                     ? "text-warning-strong"
                     : "text-lifting-strong"
                 )}
                 aria-hidden="true"
               >
-                {row.status === "low"
-                  ? "Below"
-                  : row.status === "high"
-                    ? "Above"
-                    : ""}
+                {settling
+                  ? ""
+                  : row.status === "low"
+                    ? "Below"
+                    : row.status === "high"
+                      ? "Above"
+                      : ""}
               </span>
             </li>
           );

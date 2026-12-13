@@ -55,6 +55,7 @@ describe("each moment's shape", () => {
 
   it("tells signatures from presses", () => {
     expect(isSignature("finish")).toBe(true);
+    expect(isSignature("split")).toBe(true);
     expect(isSignature("light")).toBe(false);
     expect(isSignature("constructor")).toBe(false);
   });
@@ -71,6 +72,7 @@ describe("which wins", () => {
     expect(PRIORITY.finish).toBe(top);
     expect(PRIORITY.newBest).toBeGreaterThan(PRIORITY.setLogged);
     expect(PRIORITY.setLogged).toBeGreaterThan(PRIORITY.heavy);
+    expect(PRIORITY.split).toBeGreaterThan(PRIORITY.error);
     expect(PRIORITY.select).toBeGreaterThan(PRIORITY.light);
     expect(LIST_PRIORITY).toBeGreaterThan(PRIORITY.heavy);
     expect(LIST_PRIORITY).toBeLessThan(PRIORITY.success);
@@ -117,6 +119,7 @@ describe("the old forms", () => {
 describe("on the web", () => {
   it("turns a shape into the nearest on/off list", () => {
     expect(vibrateForShape(SIGNATURES.setLogged)).toEqual([12, 63, 12]);
+    expect(vibrateForShape(SIGNATURES.split)).toEqual([12, 98, 12]);
     expect(vibrateForShape(SIGNATURES.restOver)).toEqual([130, 110, 130]);
   });
 });

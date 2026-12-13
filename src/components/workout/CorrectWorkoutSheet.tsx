@@ -47,6 +47,9 @@ export default function CorrectWorkoutSheet({
       }))
     )
   );
+  const [notes, setNotes] = useState(() =>
+    workout.exercises.map((ex) => ex.notes ?? "")
+  );
   const [saving, setSaving] = useState(false);
   const pending = useRef(false);
   const [error, setError] = useState("");
@@ -54,6 +57,7 @@ export default function CorrectWorkoutSheet({
   const number = (value: string) => (value.trim() ? Number(value) : NaN);
   const changed =
     minutes !== shownMinutes ||
+    notes.some((text, i) => text.trim() !== (workout.exercises[i].notes ?? "").trim()) ||
     sets.some((row, i) =>
       row.some(
         (set, j) =>
@@ -67,6 +71,7 @@ export default function CorrectWorkoutSheet({
       durationMinutes:
         minutes === shownMinutes ? savedMinutes : number(minutes),
       exercises: sets.map((row, i) => ({
+        notes: notes[i],
         sets: row.map((set, j) => ({
           // Untouched, a weight keeps the kg it was logged at, so reading
           // it in lb and back can't move it.
@@ -219,6 +224,27 @@ export default function CorrectWorkoutSheet({
                 </label>
               </div>
             ))}
+            <label
+              className="block text-xs text-muted-foreground"
+              htmlFor={`correction-${i}-notes`}
+            >
+              Notes
+              <input
+                id={`correction-${i}-notes`}
+                type="text"
+                maxLength={300}
+                placeholder="Add a note (optional)"
+                value={notes[i] ?? ""}
+                onChange={(event) =>
+                  setNotes((before) =>
+                    before.map((text, idx) =>
+                      idx === i ? event.target.value : text
+                    )
+                  )
+                }
+                className="ds-input min-h-11 mt-1 w-full text-sm"
+              />
+            </label>
           </fieldset>
         ))}
         {error && (

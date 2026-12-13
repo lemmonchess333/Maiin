@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Upload } from "lucide-react";
-import { parseGpx, parseGpxName } from "@/lib/gpx";
+import { MAX_GPX_ROUTE_BYTES, parseGpxRoute } from "@/lib/gpx";
 import type { GPSPoint } from "@/lib/gps";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/Button";
@@ -27,14 +27,18 @@ export default function GpxImportButton({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    if (file.size > MAX_GPX_ROUTE_BYTES) {
+      toast.error("That GPX file is too large (max 15 MB)");
+      return;
+    }
     try {
       const text = await file.text();
-      const points = parseGpx(text);
+      const { points, name } = parseGpxRoute(text);
       if (points.length < 2) {
         toast.error("Couldn’t read a route from that file");
         return;
       }
-      onRoute(points, parseGpxName(text));
+      onRoute(points, name);
     } catch {
       toast.error("Couldn’t read that file");
     }

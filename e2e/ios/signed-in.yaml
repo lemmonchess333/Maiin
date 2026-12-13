@@ -1,0 +1,128 @@
+# The signed-in screens on the iPhone Simulator, for
+# .github/workflows/ios-screens.yml: signed in as the capture rig's seeded
+# account (scripts/seed-e2e-user.ts, enriched by the rest of the rig's
+# seed chain) against the Firebase emulators on the runner. Home, Train's
+# Lift and Run, Food, Social's Together, Progress, then a saved workout
+# from All sessions. The tab bar's taps must work; a screen reached
+# inside a tab is taken only when its way in is on screen, so one missing
+# control costs one frame, and the run's summary names the frames missed.
+# A first-use guide hint is closed before each frame
+# (subflows/close-hint.yaml).
+# The words matched here are pinned to the app's source by
+# scripts/ios/iosScreens.test.ts.
+appId: com.tropos.app
+name: Signed in
+env:
+  EMAIL: e2e-test@tropos.test
+  PASSWORD: test-password-123
+---
+- launchApp:
+    clearState: true
+    stopApp: true
+- extendedWaitUntil:
+    visible: "Get started"
+    timeout: 120000
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 30000
+- tapOn: "Email( address)?"
+- inputText: ${EMAIL}
+- tapOn: "Password"
+- inputText: ${PASSWORD}
+- pressKey: Enter
+# The tab bar is drawn only signed in. The account's first read can miss
+# on a cold Simulator, which draws without a GPU on a runner ("Couldn't
+# load your account", runs 46295437450 and 46300013985); its Try again
+# reads it again, as a person would.
+- repeat:
+    while:
+      notVisible: "Progress"
+    times: 4
+    commands:
+      - extendedWaitUntil:
+          visible: "Progress|Try again"
+          timeout: 45000
+          optional: true
+      - runFlow:
+          when:
+            visible: "Try again"
+          commands:
+            - tapOn:
+                text: "Try again"
+                optional: true
+- extendedWaitUntil:
+    visible: "Progress"
+    timeout: 30000
+- runFlow: subflows/close-hint.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 11-home
+
+- tapOn: "Train"
+- extendedWaitUntil:
+    visible: "Lift"
+    timeout: 30000
+    optional: true
+- runFlow: subflows/close-hint.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 12-train-lift
+- runFlow:
+    when:
+      visible: "Run"
+    commands:
+      - tapOn: "Run"
+      - runFlow: subflows/close-hint.yaml
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - takeScreenshot: 13-train-run
+
+- tapOn: "Food"
+- runFlow: subflows/close-hint.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 14-food
+
+# Social's page loads behind the tab: wait for its own switch, or the frame
+# is still Food (run 46302372113).
+- tapOn: "Social(, new activity)?"
+- extendedWaitUntil:
+    visible: "Together"
+    timeout: 30000
+    optional: true
+- runFlow: subflows/close-hint.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 15-social-together
+
+- tapOn: "Progress"
+- extendedWaitUntil:
+    visible: "All sessions"
+    timeout: 30000
+    optional: true
+- runFlow: subflows/close-hint.yaml
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 16-progress
+
+# A saved lift's row: its icon is named "Lift", and the row's name starts
+# with it ("Lifts" is the filter above, which this leaves alone).
+- runFlow:
+    when:
+      visible: "All sessions"
+    commands:
+      - tapOn: "All sessions"
+      - extendedWaitUntil:
+          visible: "Lift(,? .*)?"
+          timeout: 30000
+          optional: true
+- runFlow:
+    when:
+      visible: "Lift(,? .*)?"
+    commands:
+      - tapOn: "Lift(,? .*)?"
+      - runFlow: subflows/close-hint.yaml
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - takeScreenshot: 17-workout-detail

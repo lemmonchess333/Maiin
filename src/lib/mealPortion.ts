@@ -12,8 +12,27 @@
  * sheet uses, so a corrected portion is stored the way a logged one is.
  */
 import type { Meal, MealItem } from "@/hooks/useMeals";
+import type { AthleteMicroKey } from "@/lib/microTargets";
 import { round1 } from "@/lib/foodParseHelpers";
 import { buildFoodNameFromItems } from "@/lib/foodNameBuilder";
+
+type AthleteMicroValues = Partial<Record<AthleteMicroKey, number>>;
+
+function scaleAthleteMicros(
+  micros: AthleteMicroValues | undefined,
+  ratio: number
+): AthleteMicroValues | undefined {
+  if (!micros || !Number.isFinite(ratio) || ratio <= 0) return undefined;
+  const out: AthleteMicroValues = {};
+  let any = false;
+  for (const [k, v] of Object.entries(micros)) {
+    if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+      out[k as AthleteMicroKey] = round1(v * ratio);
+      any = true;
+    }
+  }
+  return any ? out : undefined;
+}
 
 /** A multiplier written at the front of a portion: "1.5x ", "2 × ". */
 const MULTIPLIER_PREFIX = /^(\d+(?:[.,]\d+)?|[.,]\d+)\s*[x×]\s+(.+)$/i;
@@ -239,6 +258,7 @@ export function rescaleItem(item: MealItem, nextMultiplier: number): MealItem {
   if (nextMultiplier === multiplier) return item;
   const ratio = nextMultiplier / multiplier;
   const scale = (n: unknown) => round1(finite(n) * ratio);
+  const scaledMicros = scaleAthleteMicros(item.micros, ratio);
   return {
     ...item,
     portionSize: writePortion(nextMultiplier, base),
@@ -249,6 +269,7 @@ export function rescaleItem(item: MealItem, nextMultiplier: number): MealItem {
     ...(item.fiber !== undefined ? { fiber: scale(item.fiber) } : {}),
     ...(item.sugar !== undefined ? { sugar: scale(item.sugar) } : {}),
     ...(item.sodium !== undefined ? { sodium: scale(item.sodium) } : {}),
+    ...(scaledMicros ? { micros: scaledMicros } : {}),
     userEditedFields: Array.from(
       new Set([...(item.userEditedFields ?? []), ...ITEM_AMOUNT_FIELDS])
     ),
@@ -265,7 +286,12 @@ export function rescaleItem(item: MealItem, nextMultiplier: number): MealItem {
 export function mealFromItems(
   meal: Pick<
     Meal,
-    "items" | "totalCalories" | "totalFiber" | "totalSugar" | "totalSodium"
+    | "items"
+    | "totalCalories"
+    | "totalFiber"
+    | "totalSugar"
+    | "totalSodium"
+    | "totalMicros"
   >,
   items: MealItem[]
 ): RescaledPortion {
@@ -291,6 +317,24 @@ export function mealFromItems(
   const totalFiber = micro("fiber", meal.totalFiber);
   const totalSugar = micro("sugar", meal.totalSugar);
   const totalSodium = micro("sodium", meal.totalSodium);
+  const totalMicros = (() => {
+    if (items.every((item) => item.micros !== undefined)) {
+      const summed: AthleteMicroValues = {};
+      let any = false;
+      for (const item of items) {
+        if (!item.micros) continue;
+        for (const [k, v] of Object.entries(item.micros)) {
+          if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+            const key = k as keyof AthleteMicroValues;
+            summed[key] = round1((summed[key] ?? 0) + v);
+            any = true;
+          }
+        }
+      }
+      return any ? summed : undefined;
+    }
+    return scaleAthleteMicros(meal.totalMicros, calorieShare);
+  })();
   return {
     items,
     totalCalories,
@@ -300,6 +344,7 @@ export function mealFromItems(
     ...(totalFiber !== undefined ? { totalFiber } : {}),
     ...(totalSugar !== undefined ? { totalSugar } : {}),
     ...(totalSodium !== undefined ? { totalSodium } : {}),
+    ...(totalMicros ? { totalMicros } : {}),
   };
 }
 
@@ -333,6 +378,7 @@ export interface RescaledPortion {
   totalFiber?: number;
   totalSugar?: number;
   totalSodium?: number;
+  totalMicros?: AthleteMicroValues;
 }
 
 const finite = (n: unknown) =>
@@ -356,6 +402,7 @@ export function rescaleMealPortion(
   const scale = (n: unknown) => round1(finite(n) * ratio);
   const items = (meal.items ?? []).map((item) => {
     const { multiplier, base } = readPortion(item.portionSize);
+    const scaledMicros = scaleAthleteMicros(item.micros, ratio);
     return {
       ...item,
       portionSize: writePortion(multiplier * ratio, base),
@@ -366,8 +413,10 @@ export function rescaleMealPortion(
       ...(item.fiber !== undefined ? { fiber: scale(item.fiber) } : {}),
       ...(item.sugar !== undefined ? { sugar: scale(item.sugar) } : {}),
       ...(item.sodium !== undefined ? { sodium: scale(item.sodium) } : {}),
+      ...(scaledMicros ? { micros: scaledMicros } : {}),
     };
   });
+  const totalMicros = scaleAthleteMicros(meal.totalMicros, ratio);
   return {
     items,
     totalCalories: scale(meal.totalCalories),
@@ -383,5 +432,6 @@ export function rescaleMealPortion(
     ...(meal.totalSodium !== undefined
       ? { totalSodium: scale(meal.totalSodium) }
       : {}),
+    ...(totalMicros ? { totalMicros } : {}),
   };
 }

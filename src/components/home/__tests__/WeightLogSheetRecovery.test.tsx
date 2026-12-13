@@ -111,7 +111,8 @@ describe("weight editor recovery", () => {
     expect(screen.getByLabelText("Weight (kg)")).toHaveValue(
       enteredKg.toFixed(1)
     );
-    expect(pendingReads()).toHaveLength(3);
+    // Switching units converts locally without re-fetching the same date doc.
+    expect(pendingReads()).toHaveLength(1);
     await act(async () => {
       resumeReads();
       releaseAllReads();

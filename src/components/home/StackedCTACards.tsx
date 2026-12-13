@@ -1,4 +1,4 @@
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { m } from "framer-motion";
 import type { TodaySession } from "@/lib/todaySession";
 import LiftCTACard from "@/components/home/LiftCTACard";
@@ -30,7 +30,7 @@ const fadeUp = {
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.25, ease: EASE_OUT },
+    transition: { duration: DURATION_BASE, ease: EASE_OUT },
   },
 };
 
@@ -58,6 +58,7 @@ export default function StackedCTACards({
   week = null,
   liftCoverPhoto = null,
   runCoverPhoto = null,
+  isPro = false,
 }: {
   /** Today's session, as `todaySession` decided it. */
   session: TodaySession;
@@ -85,6 +86,8 @@ export default function StackedCTACards({
   liftCoverPhoto?: CoverPhoto | null;
   /** Editorial session cover photo for a primary run hero. */
   runCoverPhoto?: CoverPhoto | null;
+  /** Whether the user has Pro photo meal logging (FirstMealCard copy). */
+  isPro?: boolean;
 }) {
   const { lift, run, rest } = session;
   // On a day with both, the run leads when running is the person's aim,
@@ -224,7 +227,7 @@ export default function StackedCTACards({
               week={week}
             />
           ) : rest.kind === "first-meal" ? (
-            <FirstMealCard navigate={navigate} />
+            <FirstMealCard navigate={navigate} isPro={isPro} />
           ) : (
             <RestDayCard
               tomorrow={rest.tomorrow}

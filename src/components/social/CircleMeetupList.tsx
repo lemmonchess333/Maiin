@@ -148,6 +148,7 @@ export default function CircleMeetupList({
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="min-h-11"
                         onClick={() => setConfirmingId(null)}
                       >
                         Keep it
@@ -155,6 +156,7 @@ export default function CircleMeetupList({
                       <Button
                         variant="destructive"
                         size="sm"
+                        className="min-h-11"
                         loading={busy}
                         onClick={() => {
                           setConfirmingId(null);
@@ -171,6 +173,7 @@ export default function CircleMeetupList({
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="min-h-11"
                         disabled={busy}
                         leftIcon={<Calendar className="size-3.5" aria-hidden />}
                         onClick={() => {
@@ -187,6 +190,7 @@ export default function CircleMeetupList({
                         <Button
                           variant="ghost"
                           size="sm"
+                          className="min-h-11"
                           loading={busy}
                           onClick={() => onAnswer(m, false)}
                         >
@@ -196,6 +200,7 @@ export default function CircleMeetupList({
                         <Button
                           variant="secondary"
                           size="sm"
+                          className="min-h-11"
                           loading={busy}
                           onClick={() => onAnswer(m, true)}
                         >
@@ -206,6 +211,7 @@ export default function CircleMeetupList({
                       <Button
                         variant="ghost"
                         size="sm"
+                        className="min-h-11"
                         disabled={busy}
                         onClick={() => setConfirmingId(m.id)}
                       >
@@ -222,7 +228,7 @@ export default function CircleMeetupList({
       {canPlan && (
         <Button
           variant="secondary"
-          size="sm"
+          size="md"
           className="w-full"
           leftIcon={<CalendarPlus className="size-4" aria-hidden />}
           onClick={onPlan}

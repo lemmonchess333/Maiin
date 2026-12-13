@@ -10,7 +10,6 @@ import {
   render,
   screen,
   fireEvent,
-  act,
   waitFor,
 } from "@testing-library/react";
 
@@ -80,7 +79,6 @@ vi.mock("@/lib/toast", () => ({
 }));
 
 import NotificationsSection from "../NotificationsSection";
-import { notifyNotificationScheduleChanged } from "@/lib/notificationScheduleEvents";
 
 function renderSection(
   overrides: Partial<ComponentProps<typeof NotificationsSection>> = {}
@@ -116,48 +114,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("NotificationsSection — the workout reminder's next time", () => {
-  it("is found by its id whatever its title says", async () => {
+describe("NotificationsSection — calm reminders without developer diagnostics", () => {
+  it("omits inline Next-time and Send test diagnostics strips", () => {
     renderSection();
-    expect(await screen.findByText("in 2 hrs")).toBeInTheDocument();
-    // Only the workout row has one; the others explain the tab caveat.
-    expect(screen.getAllByText("in 2 hrs")).toHaveLength(1);
+    expect(screen.queryByText("in 2 hrs")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send test" })).toBeNull();
   });
 });
 
-it("refreshes Next after the OS schedule finishes changing", async () => {
+it("refreshes permission when returning from device settings", async () => {
   renderSection();
-  expect(await screen.findByText("in 2 hrs")).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Workout reminder time"), {
-    target: { value: "20:00" },
-  });
-  // The native pass completes after the preference save, not at input time.
-  state.hours = 5;
-  act(() => notifyNotificationScheduleChanged());
-  expect(await screen.findByText("in 5 hrs")).toBeInTheDocument();
-  expect(screen.queryByText("in 2 hrs")).not.toBeInTheDocument();
-});
-
-it("refreshes permission and Next when returning from device settings", async () => {
-  renderSection();
-  expect(await screen.findByText("in 2 hrs")).toBeInTheDocument();
   state.permission = "denied";
-  state.hours = 5;
   fireEvent.focus(window);
   expect(
     await screen.findByText("Notifications are blocked")
   ).toBeInTheDocument();
-  expect(await screen.findByText("in 5 hrs")).toBeInTheDocument();
-});
-
-it("stops listening after leaving Settings", async () => {
-  renderSection();
-  await screen.findByText("in 2 hrs");
-  cleanup();
-  const before = state.pendingReads.mock.calls.length;
-  act(() => notifyNotificationScheduleChanged());
-  await new Promise((resolve) => setTimeout(resolve, 10));
-  expect(state.pendingReads).toHaveBeenCalledTimes(before);
 });
 
 it.each(["meal", "workout"] as const)(

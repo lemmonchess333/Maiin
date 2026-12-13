@@ -1,6 +1,7 @@
 import { BLOCK_DIALOG_DESCRIPTION } from "@/lib/blockCopy";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
+  useLocation,
   useParams,
   useNavigate,
   useSearchParams,
@@ -25,9 +26,7 @@ import { ErrorState } from "../components/ui/ErrorState";
 import { EmptyState } from "../components/ui/EmptyState";
 import BadgeShelf from "../features/streaks/BadgeShelf";
 import { BADGES_ALL, BADGES_PARAM } from "@/lib/badgeShelfLink";
-import TrophyCase from "@/features/challenges/TrophyCase";
 import {
-  Flame,
   MoreHorizontal,
   Ban,
   Flag,
@@ -38,6 +37,8 @@ import {
   WifiOff,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { haptic } from "@/lib/haptic";
+import { goBackOr } from "@/lib/backNavigation";
 import { cn } from "@/lib/utils";
 import { THEME } from "@/lib/theme";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -178,7 +179,10 @@ function ProfileUnavailable({ back }: { back: ReactNode }) {
         sub="The account may have been deleted, or the link is out of date."
         action={{
           label: "Go back",
-          onClick: () => navigate(-1),
+          onClick: () => {
+            haptic("light");
+            goBackOr(navigate, "/social");
+          },
           variant: "secondary",
         }}
       />
@@ -190,11 +194,14 @@ function BackButton() {
   const navigate = useNavigate();
   return (
     <Button
-      onClick={() => navigate(-1)}
+      onClick={() => {
+        haptic("light");
+        goBackOr(navigate, "/social");
+      }}
       variant="ghost"
-      size="sm"
+      size="md"
       leftIcon={<ChevronLeft className="size-4" />}
-      className="-ml-2 text-muted-foreground hover:text-foreground"
+      className="-ml-2 min-h-11 text-muted-foreground hover:text-foreground"
     >
       Back
     </Button>
@@ -237,6 +244,7 @@ function ProfileContent({
   uid: string;
   viewerUid: string | null;
 }) {
+  const location = useLocation();
   const unit = useDistanceUnit();
   // Lift18: their week's volume, stored in kg, in the reader's unit.
   const liftUnit = useLiftUnit();
@@ -245,7 +253,6 @@ function ProfileContent({
   const {
     status,
     identity,
-    streak,
     trainingForSpaceId,
     followers,
     followingCount,
@@ -253,7 +260,6 @@ function ProfileContent({
     badges,
     badgesFailed,
     badgesReady,
-    medals,
     posts,
     postsLoading,
     postsFailed,
@@ -348,9 +354,11 @@ function ProfileContent({
     try {
       await blockUser(viewerUid, uid);
       addBlocked(uid);
+      haptic("heavy");
       toast.success(`Blocked ${name}`);
-      navigate(-1);
+      goBackOr(navigate, "/social");
     } catch {
+      haptic("error");
       toast.error("Couldn’t block user. Try again.");
     }
   };
@@ -362,8 +370,10 @@ function ProfileContent({
     try {
       await unblockUser(viewerUid, uid);
       removeBlocked(uid);
+      haptic("success");
       toast.success(`Unblocked ${name}`);
     } catch {
+      haptic("error");
       toast.error("Couldn’t unblock. Try again.");
     }
   };
@@ -536,7 +546,7 @@ function ProfileContent({
                         type="button"
                         {...menuItemProps}
                         onClick={chooseFromMenu(() => setShowReport(true))}
-                        className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
+                        className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
                       >
                         <Flag className="size-4" />
                         Report user
@@ -548,7 +558,7 @@ function ProfileContent({
                           onClick={chooseFromMenu(() =>
                             setShowBlockConfirm(true)
                           )}
-                          className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none transition-colors"
+                          className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-destructive-strong hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
                         >
                           <Ban className="size-4" />
                           Block user
@@ -579,15 +589,6 @@ function ProfileContent({
           <Card tone="flat" className="@container">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <SectionLabel>Shared this week</SectionLabel>
-              {streak > 0 && (
-                <p className="flex items-center gap-1 text-xs font-semibold text-foreground">
-                  <Flame size={14} className="text-streak" aria-hidden="true" />
-                  <span>
-                    <span className="font-mono tabular-nums">{streak}</span>-day
-                    streak
-                  </span>
-                </p>
-              )}
             </div>
             {postsLoading ? (
               /* The placeholder's tiles over the figures' own box, so it
@@ -713,8 +714,11 @@ function ProfileContent({
                           key={cell.dateKey}
                           className={cn(
                             "block h-2 rounded-[2.5px]",
-                            cell.inFuture && "opacity-25 bg-muted",
-                            !cell.inFuture && cell.kind === "none" && "bg-muted",
+                            cell.inFuture &&
+                              "opacity-25 bg-muted-foreground/15 dark:bg-muted",
+                            !cell.inFuture &&
+                              cell.kind === "none" &&
+                              "bg-muted-foreground/15 dark:bg-muted",
                             cell.kind === "lift" && "bg-lifting",
                             cell.kind === "run" && "bg-running"
                           )}
@@ -734,9 +738,8 @@ function ProfileContent({
             )}
           </Card>
 
-          {/* The shelf (Trim1 call 3(c)): badges, then medals. On your
-              own profile "See all" opens the whole badge collection in
-              place; it was a tab under Analytics. */}
+          {/* One calm milestone shelf: recent badges (and on your own profile,
+              "See all" opens the full collection in place). */}
           <BadgeShelf
             badges={badges}
             failed={badgesFailed}
@@ -748,11 +751,6 @@ function ProfileContent({
             settled={!postsLoading}
           />
 
-          {/* The trophy case (Soc15): a medal for every challenge
-              edition they reached a tier in. Drawn once the public
-              profile has been read; a read that failed draws nothing. */}
-          {medals && <TrophyCase medals={medals} isOwn={isOwnProfile} />}
-
           {/* Standout shared highlights (2-up sport cards). */}
           {!postsLoading &&
             !postsFailed &&
@@ -760,7 +758,7 @@ function ProfileContent({
               <section
                 aria-labelledby="profile-highlights"
                 data-testid="profile-highlights"
-                className="space-y-2"
+                className="@container space-y-2"
               >
                 <SectionHeading id="profile-highlights">
                   Shared highlights
@@ -775,7 +773,8 @@ function ProfileContent({
                 >
                   {highlights.run && (
                     <Link
-                      to={`/post/${highlights.run.postId}`}
+                      to={`/activity/${encodeURIComponent(highlights.run.postId)}`}
+                      state={{ from: location.pathname }}
                       className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -809,7 +808,8 @@ function ProfileContent({
                   )}
                   {highlights.lift && (
                     <Link
-                      to={`/post/${highlights.lift.postId}`}
+                      to={`/activity/${encodeURIComponent(highlights.lift.postId)}`}
+                      state={{ from: location.pathname }}
                       className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -838,8 +838,14 @@ function ProfileContent({
                               ? [`${(vol / 1000).toFixed(1)}k`, "lb"]
                               : [String(Math.round(vol)), "lb"]
                             : highlights.lift.volumeKg >= 1000
-                              ? [(highlights.lift.volumeKg / 1000).toFixed(1), "t"]
-                              : [String(Math.round(highlights.lift.volumeKg)), "kg"];
+                              ? [
+                                  (highlights.lift.volumeKg / 1000).toFixed(1),
+                                  "t",
+                                ]
+                              : [
+                                  String(Math.round(highlights.lift.volumeKg)),
+                                  "kg",
+                                ];
                         return (
                           <p className="text-h2 font-extrabold font-figure tabular-nums leading-none text-foreground">
                             {val}{" "}
@@ -865,23 +871,21 @@ function ProfileContent({
               <SectionHeading id="profile-sessions">
                 Recent sessions
               </SectionHeading>
-              {!postsLoading &&
-                !postsFailed &&
-                sportIdentity === "hybrid" && (
-                  <SegmentedControl
-                    ariaLabel="Filter recent sessions"
-                    size="sm"
-                    value={sessionFilter}
-                    onChange={(v) =>
-                      setSessionFilter(v as "all" | "lifts" | "runs")
-                    }
-                    options={[
-                      { value: "all", label: "All" },
-                      { value: "lifts", label: "Lifts" },
-                      { value: "runs", label: "Runs" },
-                    ]}
-                  />
-                )}
+              {!postsLoading && !postsFailed && sportIdentity === "hybrid" && (
+                <SegmentedControl
+                  ariaLabel="Filter recent sessions"
+                  size="sm"
+                  value={sessionFilter}
+                  onChange={(v) =>
+                    setSessionFilter(v as "all" | "lifts" | "runs")
+                  }
+                  options={[
+                    { value: "all", label: "All" },
+                    { value: "lifts", label: "Lifts" },
+                    { value: "runs", label: "Runs" },
+                  ]}
+                />
+              )}
             </div>
             {postsLoading ? (
               <>

@@ -363,7 +363,7 @@ export async function rcPurchase(
 
 /** Restore prior purchases via RC (replaces the hand-rolled
  *  original-transaction-id flow on the RC path). */
-export async function rcRestore(): Promise<RcRestoreOutcome> {
+export async function rcRestore(appUserID?: string): Promise<RcRestoreOutcome> {
   if (!isRevenueCatEnabled()) {
     return {
       success: false,
@@ -372,6 +372,17 @@ export async function rcRestore(): Promise<RcRestoreOutcome> {
     };
   }
   try {
+    const ready = appUserID ? await boundTo(appUserID) : await whenConfigured();
+    if (!ready) {
+      return {
+        success: false,
+        isProActive: false,
+        error: "Couldn’t restore your purchases.",
+        detail: appUserID
+          ? "RevenueCat is not signed in as this account"
+          : "RevenueCat is not configured",
+      };
+    }
     const { Purchases } = await loadPurchases();
     const { customerInfo } = await Purchases.restorePurchases();
     const isProActive = hasProEntitlement(customerInfo);

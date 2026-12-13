@@ -1509,6 +1509,16 @@ describe("the lock screen", () => {
     expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
   });
 
+  it("unlocks on two rapid touch clicks without needing a dblclick event (iOS WKWebView)", async () => {
+    await resumeFromSnapshot("active");
+    fireEvent.click(screen.getByRole("button", { name: "Lock" }));
+    const hint = screen.getByText("Double-tap to unlock");
+    fireEvent.click(hint, { detail: 1 });
+    expect(screen.getByText("Double-tap to unlock")).toBeInTheDocument();
+    fireEvent.click(hint, { detail: 1 });
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
+  });
+
   it("shows the distance in the runner's unit", async () => {
     // It said "km" over a kilometre figure to a runner who reads miles.
     h.gps.distance = 1609.344 * 2.5;

@@ -156,6 +156,41 @@ export default function RecipeBuilderSheet({
     [previewRecipe]
   );
 
+  const estimatedRawGrams = useMemo(() => {
+    let total = 0;
+    for (const ing of resolvedIngredients) {
+      const s = ing.servingSize?.trim();
+      if (!s) continue;
+      const mult = s.match(/^(\d+(?:\.\d+)?)\s*(?:×|x)\s*(\d+(?:\.\d+)?)\s*(kg|g|oz|lbs?)\b/i);
+      if (mult) {
+        const m = Number(mult[1]);
+        const v = Number(mult[2]);
+        const u = mult[3].toLowerCase();
+        const factor = u === "kg" ? 1000 : u === "oz" ? 28.3495 : u.startsWith("lb") ? 453.592 : 1;
+        if (Number.isFinite(m * v) && m * v > 0) total += m * v * factor;
+        continue;
+      }
+      const direct = s.match(/^(\d+(?:\.\d+)?)\s*(kg|g|oz|lbs?)\b/i);
+      if (direct) {
+        const v = Number(direct[1]);
+        const u = direct[2].toLowerCase();
+        const factor = u === "kg" ? 1000 : u === "oz" ? 28.3495 : u.startsWith("lb") ? 453.592 : 1;
+        if (Number.isFinite(v) && v > 0) total += v * factor;
+        continue;
+      }
+      const paren = s.match(/\((\d+(?:\.\d+)?)\s*(kg|g)\)/i);
+      if (paren) {
+        const leadingMult = s.match(/^(\d+(?:\.\d+)?)\s*(?:×|x)\s*/i);
+        const m = leadingMult ? Number(leadingMult[1]) : 1;
+        const v = Number(paren[1]);
+        const factor = paren[2].toLowerCase() === "kg" ? 1000 : 1;
+        if (Number.isFinite(m * v) && m * v > 0) total += m * v * factor;
+      }
+    }
+    const rounded = Math.round(total);
+    return rounded >= 10 && rounded <= 50_000 ? rounded : null;
+  }, [resolvedIngredients]);
+
   const searchResults = useMemo(() => {
     const q = searchQuery.trim();
     if (q.length < 2) return [];
@@ -432,12 +467,29 @@ export default function RecipeBuilderSheet({
           )}
           {!cookedValid && (
             <p role="alert" className="text-sm text-destructive-strong">
-              Enter a cooked weight greater than 0 g.
+              Enter a cooked weight between 1 and 50,000 g.
             </p>
           )}
-          <p className="text-xs text-muted-foreground">
-            Weigh the finished pot to log bowls by the gram later.
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              Weigh the finished pot to log bowls by the gram later.
+            </p>
+            {cookedTrim === "" && estimatedRawGrams !== null && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="md"
+                disabled={saving}
+                onClick={() => {
+                  haptic("light");
+                  setCookedWeightRaw(String(estimatedRawGrams));
+                }}
+                className="min-h-11 px-2 text-xs text-muted-foreground"
+              >
+                Use raw weight (~{estimatedRawGrams} g)
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Live nutrition breakdown */}

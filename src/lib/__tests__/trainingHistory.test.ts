@@ -146,6 +146,33 @@ describe("a saved-session chronology", () => {
     expect(rows[1].summary).toEqual(["5.0 km", "30:00", "6:00 /km"]);
   });
 
+  it("distinguishes generated programme sessions in history by their pinned day letter", () => {
+    const rows = trainingHistorySessions(
+      [
+        {
+          ...workout("fb-a", "2026-10-24"),
+          notes: "Full Body — Squat Focus — Programme Week 1",
+        },
+        {
+          ...workout("fb-b", "2026-10-26"),
+          notes: "Full Body — Deadlift Focus — Programme Week 1",
+        },
+        {
+          ...workout("fb-c", "2026-10-28"),
+          notes: "Full Body — Posterior Focus — Programme Week 1",
+        },
+      ],
+      [],
+      filters(),
+      "km"
+    );
+    expect(rows.map((row) => row.title)).toEqual([
+      "Full Body C",
+      "Full Body B",
+      "Full Body A",
+    ]);
+  });
+
   it("orders a day's sessions by when each was saved, newest first", () => {
     const at = (time: string) => new Date(`2026-10-28T${time}:00`);
     const lift = (id: string, time: string): Workout => ({

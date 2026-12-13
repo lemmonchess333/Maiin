@@ -143,6 +143,38 @@ describe("HeroMotion", () => {
     expect(flipbook.style.backgroundSize).toBe("300% 200%");
     expect(flipbook.getAttribute("aria-hidden")).toBe("true");
   });
+
+  it("restarts playback from frame 0 when the sheet switches to another lift", async () => {
+    const rowSheet: HeroMotionSheet = {
+      ...SHEET,
+      src: "form-art/motion/barbell-row.webp",
+      still: "form-art/barbell-row.webp",
+    };
+    const benchSheet: HeroMotionSheet = {
+      ...SHEET,
+      src: "form-art/motion/bench-press.webp",
+      still: "form-art/bench-press.webp",
+    };
+    const { container, rerender } = render(
+      <HeroMotion sheet={rowSheet} cycles={1} />
+    );
+    const flipbook = container.firstElementChild as HTMLElement;
+    await act(async () => {});
+    // Exhaust all frames of the initial sheet so it comes to rest.
+    await advance(600);
+    expect(position(flipbook)).toBe("0% 0%");
+
+    // Switching to bench press resets the frame counter and plays every frame.
+    rerender(<HeroMotion sheet={benchSheet} cycles={1} />);
+    await act(async () => {});
+    const seen = new Set<string>();
+    for (let t = 0; t < 600; t += 50) {
+      await advance(50);
+      seen.add(position(flipbook));
+    }
+    expect(seen.size).toBe(benchSheet.frames);
+    expect(flipbook.style.backgroundImage).toContain("bench-press.webp");
+  });
 });
 
 describe("the hero's picture", () => {
@@ -168,6 +200,34 @@ describe("the hero's picture", () => {
     expect(container.querySelector("img")?.getAttribute("src")).toBe(
       "/form-art/run-easy.webp"
     );
+  });
+
+  it("remounts the flipbook cleanly when the lead lift changes", async () => {
+    const rowSheet = heroMotionFor("form-art/barbell-row.webp")!;
+    const benchSheet = heroMotionFor("form-art/bench-press.webp")!;
+    const { container, rerender } = render(
+      <SessionHero
+        sport="lift"
+        title="Pull A"
+        picture={{ src: "/form-art/barbell-row.webp", motion: rowSheet }}
+      />
+    );
+    const firstNode = container.querySelector("[data-hero-motion]");
+    expect(firstNode).not.toBeNull();
+
+    rerender(
+      <SessionHero
+        sport="lift"
+        title="Push A"
+        picture={{ src: "/form-art/bench-press.webp", motion: benchSheet }}
+      />
+    );
+    const secondNode = container.querySelector(
+      "[data-hero-motion]"
+    ) as HTMLElement;
+    expect(secondNode).not.toBeNull();
+    expect(secondNode).not.toBe(firstNode);
+    expect(secondNode.style.backgroundImage).toContain("bench-press.webp");
   });
 
   it("moves for about five seconds, in whole loops", () => {

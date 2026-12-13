@@ -23,7 +23,7 @@
  * pinned here again: three exports, once each, on the composed page.
  */
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { User } from "firebase/auth";
 
@@ -84,6 +84,12 @@ function renderPage(duringSetup = false) {
   );
 }
 
+function openDataTools() {
+  fireEvent.click(
+    screen.getByRole("button", { name: /import & export data/i })
+  );
+}
+
 const EXPORTS = [
   /^export workouts/i,
   /^export runs/i,
@@ -95,20 +101,18 @@ const EXPORTS = [
 ];
 
 describe("SettingsAccount composition", () => {
-  it("renders each export exactly ONCE", () => {
-    // The regression. Six rows shipped; three was correct, and the email
-    // choices (App1 Q55) make four.
+  it("keeps Import & export data collapsed by default and renders each export ONCE when opened", () => {
     renderPage();
+    expect(screen.queryAllByRole("button", { name: /^export /i })).toEqual([]);
+    openDataTools();
     for (const label of EXPORTS) {
       expect(screen.getAllByRole("button", { name: label })).toHaveLength(1);
     }
   });
 
   it("still offers export at all, and the way into deleted meals", () => {
-    // The control. Without it, "exactly once" is satisfied by a page that
-    // dropped export entirely — which is the other way to get this wrong,
-    // and the one that silently removes a user right.
     renderPage();
+    openDataTools();
     expect(screen.getAllByRole("button", { name: /^export /i })).toHaveLength(
       6
     );
@@ -126,7 +130,6 @@ describe("SettingsAccount composition", () => {
   });
 
   it("carries the plan, opening the Pro page, above the sign-in", () => {
-    // Subscription's page was this one button (Trim1 call 7).
     renderPage();
     const plan = screen.getByRole("button", { name: /upgrade to pro/i });
     const signOut = screen.getByRole("button", { name: "Sign out" });
@@ -136,9 +139,10 @@ describe("SettingsAccount composition", () => {
   });
 
   it("is the sign-in and the way out alone during setup", () => {
-    // Setup has no plan to show and nothing logged to export.
     renderPage(true);
-    expect(screen.queryAllByRole("button", { name: /^export /i })).toEqual([]);
+    expect(
+      screen.queryByRole("button", { name: /import & export data/i })
+    ).toBeNull();
     expect(
       screen.queryByRole("button", { name: /upgrade to pro/i })
     ).toBeNull();
@@ -146,10 +150,6 @@ describe("SettingsAccount composition", () => {
   });
 });
 
-/* Priv1 call 1: the health-details agreement's Delete my account, and
-   Social & privacy's line about it, open this page at Delete account; an
-   account at the agreement gets the whole page (its exports and its plan,
-   before it goes) with a way back to the agreement. */
 describe("SettingsAccount from the health-details agreement", () => {
   it("lands on Delete account when linked to it", () => {
     const scrolled = vi.fn();
@@ -178,7 +178,6 @@ describe("SettingsAccount from the health-details agreement", () => {
     Element.prototype.scrollIntoView = scrolled;
     try {
       renderPage();
-      // Anchor: the row it would move to is on the page.
       expect(
         screen.getByRole("button", { name: "Delete account" })
       ).toBeInTheDocument();
@@ -197,8 +196,7 @@ describe("SettingsAccount from the health-details agreement", () => {
     expect(
       screen.getByRole("button", { name: "Back to health details" })
     ).toBeInTheDocument();
-    // The whole page: its first export and its last row, not a count of
-    // exports that grows with each new one.
+    openDataTools();
     expect(
       screen.getByRole("button", { name: "Export workouts" })
     ).toBeInTheDocument();

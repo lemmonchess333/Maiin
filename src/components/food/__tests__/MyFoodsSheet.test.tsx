@@ -139,4 +139,27 @@ describe("MyFoodsSheet", () => {
       screen.getByText("No saved foods or recipes yet")
     ).toBeInTheDocument();
   });
+
+  it("shows the Grocery list trigger with unchecked item count when wired", () => {
+    const onOpenGroceryList = vi.fn();
+    render(
+      <MyFoodsSheet
+        open
+        favourites={[savedRecipe]}
+        onClose={vi.fn()}
+        onLog={vi.fn()}
+        onChoosePortion={vi.fn()}
+        onCreateCustomFood={vi.fn()}
+        onCreateRecipe={vi.fn()}
+        onEdit={vi.fn()}
+        onOpenGroceryList={onOpenGroceryList}
+        groceryCount={4}
+      />
+    );
+
+    const groceryBtn = screen.getByRole("button", { name: /Grocery list/i });
+    expect(groceryBtn).toHaveTextContent("4 to buy");
+    fireEvent.click(groceryBtn);
+    expect(onOpenGroceryList).toHaveBeenCalledOnce();
+  });
 });

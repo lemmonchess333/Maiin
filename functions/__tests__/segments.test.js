@@ -493,6 +493,25 @@ describe("who sees a board", () => {
     expect((await board()).entries.map((e) => e.uid)).toEqual([MAKER]);
   });
 
+  it("hides an entry whose post is flagged for moderation", async () => {
+    seed("activities/post-r1", {
+      authorId: RUNNER,
+      visibility: "public",
+      flagged: true,
+    });
+    expect((await board()).entries.map((e) => e.uid)).toEqual([MAKER]);
+  });
+
+  it("hides an entry from an account that is deleting or tombstoned", async () => {
+    seed(`accountDeletionRequests/${RUNNER}`, { status: "running" });
+    expect((await board()).entries.map((e) => e.uid)).toEqual([MAKER]);
+    db.data.delete(`accountDeletionRequests/${RUNNER}`);
+    seed(`deletedAccounts/${RUNNER}`, {
+      expiresAt: Date.now() + 60_000,
+    });
+    expect((await board()).entries.map((e) => e.uid)).toEqual([MAKER]);
+  });
+
   it("hides an entry as soon as a zone is drawn over its start, before any recompute", async () => {
     seed("users/runner/privacyZones/new", { ...at(0, 10), radiusMeters: 50 });
     expect((await board()).entries.map((e) => e.uid)).toEqual([MAKER]);

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { THEME } from "@/lib/theme";
 import { Button } from "@/components/ui/Button";
 import {
   distanceIn,
@@ -75,7 +74,7 @@ export default function EditDistance({
         className="ds-input text-sm text-center font-mono tabular-nums"
       />
       {!editValid && editValue !== "" && (
-        <p className="text-xs" style={{ color: THEME.running }}>
+        <p className="text-xs text-running-strong" role="alert">
           Distance must be between {minimum} {unit} and {maximum} {unit}.
         </p>
       )}

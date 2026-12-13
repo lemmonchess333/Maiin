@@ -127,8 +127,13 @@ export async function finishLiftViaUi(
   const save = page.getByRole("button", { name: WORKOUT.save, exact: true });
   // The screen's one button, whatever it offers: Log set, Next exercise,
   // then Finish workout. Each press changes what it says, or moves to the
-  // next exercise, or opens the review.
-  const bar = page.locator("[data-workout-bar]").getByRole("button");
+  // next exercise, or opens the review. Undo sits beside it in the same
+  // bar for a few seconds after each set (#3833), so it is left out: two
+  // buttons made every press here a strict-mode error.
+  const bar = page
+    .locator("[data-workout-bar]")
+    .getByRole("button")
+    .and(page.locator(`:not([aria-label="${WORKOUT.undoSet}"])`));
   const exercise = page.getByRole("heading", { level: 2 }).first();
   // Read without waiting: the last set opens the review, which takes the
   // bar and the heading away, and a read that waited for them would

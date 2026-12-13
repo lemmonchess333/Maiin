@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import "@fontsource-variable/archivo/wght.css";
 import { TIER_PALETTES, type Palette } from "@/features/streaks/tierPalettes";
 import { SPORT_ACCENT, SPORT_TAG, type ChallengeSport } from "./challengeSport";
 import type { MedalTier } from "./medals";

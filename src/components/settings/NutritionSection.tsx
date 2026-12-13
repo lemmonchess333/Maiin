@@ -14,7 +14,7 @@ import {
 import { AGE_YEARS, parseAgeYears } from "@/lib/bodyMetrics";
 import { profileAge } from "@/lib/age";
 import { haptic } from "@/lib/haptic";
-import { Calculator, Flame, Minus, Plus, Target } from "lucide-react";
+import { Calculator, Minus, Plus, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ACTIVITY_LABELS } from "@/lib/tdee";
 import type { ActivityLevel, TDEEResult } from "@/lib/tdee";
@@ -24,6 +24,7 @@ import {
 } from "@/lib/goalWeightPlan";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import { resolveTargetDrift, shouldShowTargetDrift } from "@/lib/targetDrift";
 import AccordionSection from "@/components/AccordionSection";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
@@ -281,12 +282,23 @@ export default function NutritionSection({
         )}
 
         <div>
-          <span className="text-sm text-muted-foreground">Activity level</span>
-          <div className="mt-1 space-y-1">
+          <span
+            id="activity-level-label"
+            className="text-sm text-muted-foreground"
+          >
+            Activity level
+          </span>
+          <div
+            role="radiogroup"
+            aria-labelledby="activity-level-label"
+            className="mt-1 space-y-2"
+          >
             {(Object.entries(ACTIVITY_LABELS) as [ActivityLevel, string][]).map(
               ([key, label]) => (
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={activityLevel === key}
                   key={key}
                   onClick={async () => {
                     const prev = activityLevel;
@@ -297,7 +309,7 @@ export default function NutritionSection({
                     if (!result.ok) setActivityLevel(prev);
                   }}
                   className={cn(
-                    "w-full text-left px-3 py-2 rounded-lg text-xs transition-colors",
+                    "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                     activityLevel === key
                       ? "bg-primary/10 text-foreground font-medium"
                       : "bg-muted chip-edge text-muted-foreground hover:text-foreground"
@@ -353,17 +365,16 @@ export default function NutritionSection({
 
         {/* Target weight stepper: 0.5 kg or 1 lb per tap. */}
         <div className="flex items-center justify-between rounded-xl bg-muted/30 p-2">
-          <button
-            type="button"
+          <IconButton
+            variant="outline"
             aria-label="Lower goal weight"
+            icon={<Minus className="size-4" />}
             onClick={() => {
               haptic("light");
               adjustGoalWeight(-1);
             }}
-            className="size-11 rounded-lg bg-card border border-border/50 flex items-center justify-center text-foreground active:scale-95 transition-transform chip-edge dark:border-transparent"
-          >
-            <Minus className="size-4" />
-          </button>
+            className="rounded-lg bg-card border-border/50 chip-edge dark:border-transparent"
+          />
           <div className="text-center">
             <p className="text-2xl font-figure tabular-nums font-bold text-foreground">
               {weightUnit === "st"
@@ -374,17 +385,16 @@ export default function NutritionSection({
               {weightUnit === "st" ? "target" : `${rateUnit} target`}
             </p>
           </div>
-          <button
-            type="button"
+          <IconButton
+            variant="outline"
             aria-label="Raise goal weight"
+            icon={<Plus className="size-4" />}
             onClick={() => {
               haptic("light");
               adjustGoalWeight(1);
             }}
-            className="size-11 rounded-lg bg-card border border-border/50 flex items-center justify-center text-foreground active:scale-95 transition-transform chip-edge dark:border-transparent"
-          >
-            <Plus className="size-4" />
-          </button>
+            className="rounded-lg bg-card border-border/50 chip-edge dark:border-transparent"
+          />
         </div>
 
         {/* Weekly pace — only meaningful when not maintaining */}
@@ -397,7 +407,6 @@ export default function NutritionSection({
               ariaLabel="Weekly pace"
               value={weeklyRateKg}
               onChange={(value) => {
-                haptic("medium");
                 setWeeklyRateKg(value);
               }}
               options={[
@@ -687,22 +696,6 @@ export default function NutritionSection({
               });
             }}
           />
-        </div>
-      </div>
-
-      {/* Nutr1 (expenditure-inclusive): the "Adjust calories for training"
-          toggle was retired. Your target already accounts for activity, so
-          completed workouts are never added back (no eat-back) — there's
-          nothing to toggle. This read-only note explains the model in place
-          of the old switch. */}
-      <div className="bg-card rounded-2xl p-4 dark:card-shadow">
-        <div className="flex items-center gap-3 min-w-0">
-          <Flame className="size-5 text-primary shrink-0" />
-          <div className="text-left min-w-0">
-            <p className="text-sm font-medium text-foreground">
-              Activity is already in your target
-            </p>
-          </div>
         </div>
       </div>
     </AccordionSection>

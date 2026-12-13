@@ -1,13 +1,12 @@
 import { useAccountDeletionStatus } from "@/hooks/useAccountDeletionStatus";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { haptic } from "@/lib/haptic";
-import { writeString } from "@/lib/localStore";
+import { removeKeysForUid, writeString } from "@/lib/localStore";
 import { LogOut } from "lucide-react";
 import { SettingsGroup, SettingsRow } from "./SettingsList";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import { deleteAccount } from "@/lib/accountDeletionClient";
-import { discardDeletedAccountPushState } from "@/lib/pushNotifications";
 import { purgeFoodPhotos } from "@/lib/foodPhotoStore";
 import {
   reauthWithPassword,
@@ -203,8 +202,13 @@ function AccountSectionContent({
     setPending(false);
     setFinishing(true);
     const cleanup = await Promise.allSettled([
-      discardDeletedAccountPushState(user.uid),
+      import("@/lib/pushNotifications").then((m) =>
+        m.discardDeletedAccountPushState(user.uid)
+      ),
       purgeFoodPhotos(user.uid),
+      Promise.resolve().then(() => {
+        removeKeysForUid(user.uid);
+      }),
     ]);
     cleanup.forEach((result) => {
       if (result.status === "rejected") {
@@ -354,6 +358,7 @@ function AccountSectionContent({
 
   const handleSubmitDelete = async () => {
     if (!user || inFlight.current || accountDeleted) return;
+    haptic("heavy");
     inFlight.current = true;
     setDeleteError(null);
     if (usesApple) {
@@ -380,7 +385,9 @@ function AccountSectionContent({
     // The request is durably accepted and cannot be undone. Clear this
     // phone's private photos even if it closes before cloud cleanup finishes.
     void Promise.allSettled([
-      discardDeletedAccountPushState(user.uid),
+      import("@/lib/pushNotifications").then((m) =>
+        m.discardDeletedAccountPushState(user.uid)
+      ),
       purgeFoodPhotos(user.uid),
     ]).then((results) => {
       if (
@@ -432,7 +439,7 @@ function AccountSectionContent({
               label="Delete account"
               disabled={busy || accountDeleted}
               onClick={() => {
-                haptic("error");
+                haptic("warning");
                 // P0b: route through the Apple-cancel warning when the
                 // user has an IAP-originated subscription. Apple's API
                 // doesn't expose admin cancellation; we must hand them
@@ -474,7 +481,11 @@ function AccountSectionContent({
             variant="primary"
             fullWidth
             onClick={() => {
-              window.open(APPLE_MANAGE_SUBSCRIPTIONS_URL, "_blank");
+              window.open(
+                APPLE_MANAGE_SUBSCRIPTIONS_URL,
+                "_blank",
+                "noopener,noreferrer"
+              );
             }}
           >
             Open subscription settings

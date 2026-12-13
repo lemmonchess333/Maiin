@@ -130,7 +130,10 @@ export default function ExerciseProgressChart({
 
   const canScrub = data.length >= 2;
   const active =
-    canScrub && scrubIndex != null && scrubIndex >= 0 && scrubIndex < data.length
+    canScrub &&
+    scrubIndex != null &&
+    scrubIndex >= 0 &&
+    scrubIndex < data.length
       ? data[scrubIndex]
       : null;
   const activeDelta =
@@ -157,7 +160,7 @@ export default function ExerciseProgressChart({
     const now = Date.now();
     if (now - lastHapticAtRef.current >= HAPTIC_COOLDOWN_MS) {
       lastHapticAtRef.current = now;
-      haptic("tick");
+      haptic("select");
     }
     setScrubIndex(nextIdx);
   };
@@ -173,9 +176,10 @@ export default function ExerciseProgressChart({
     <div
       ref={entrance}
       data-testid="exercise-progress-scrub-surface"
+      data-no-page-swipe=""
       className={
         canScrub
-          ? "relative h-44 touch-none select-none cursor-ew-resize"
+          ? "relative h-44 touch-pan-y select-none cursor-ew-resize"
           : "relative h-44"
       }
       role="img"

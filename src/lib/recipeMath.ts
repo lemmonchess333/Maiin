@@ -177,8 +177,9 @@ export function isKeptFood(f: {
 /** Concise one-line summary for a recipe: servings plus cooked pot weight
  *  when weighed, otherwise ingredient count. */
 export function formatRecipeSummary(recipe: RecipeData): string {
-  const count = formatCount(Math.max(1, safeNum(recipe.servings) || 1));
-  const servingsLabel = `${count} ${recipe.servings === 1 ? "serving" : "servings"}`;
+  const servings = Math.max(1, safeNum(recipe.servings) || 1);
+  const count = formatCount(servings);
+  const servingsLabel = `${count} ${servings === 1 ? "serving" : "servings"}`;
   const cooked = safeNum(recipe.cookedWeightGrams);
   if (cooked > 0) {
     return `${servingsLabel} · ${Math.round(cooked)} g pot`;
@@ -205,9 +206,23 @@ export function scaleRecipeIngredient(
     fiber: safeNum(ing.fiber) * multiplier,
   });
   const baseServing = ing.servingSize?.trim();
-  const servingSize = baseServing
-    ? `${formatCount(multiplier)} × ${baseServing}`
-    : `${formatCount(multiplier)} servings`;
+  let servingSize: string;
+  if (baseServing) {
+    const existingPrefix = baseServing.match(/^(\d+(?:\.\d+)?)\s*(?:×|x)\s*(.+)$/);
+    if (existingPrefix) {
+      const prior = Number(existingPrefix[1]);
+      const combined =
+        Number.isFinite(prior) && prior > 0 ? prior * multiplier : multiplier;
+      servingSize =
+        combined === 1
+          ? existingPrefix[2].trim()
+          : `${formatCount(combined)} × ${existingPrefix[2].trim()}`;
+    } else {
+      servingSize = `${formatCount(multiplier)} × ${baseServing}`;
+    }
+  } else {
+    servingSize = `${formatCount(multiplier)} ${multiplier === 1 ? "serving" : "servings"}`;
+  }
   return {
     name: ing.name,
     calories: scaled.calories,

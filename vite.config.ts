@@ -239,6 +239,8 @@ function chunkFor(id: string) {
     return "firebase-messaging";
   if (/node_modules\/(@firebase\/|firebase\/)analytics\//.test(id))
     return "firebase-analytics";
+  if (/node_modules\/(@firebase\/|firebase\/)functions\//.test(id))
+    return "firebase-functions";
   if (/node_modules\/(@firebase\/|firebase\/|idb\/)/.test(id))
     return "firebase-auth";
   if (

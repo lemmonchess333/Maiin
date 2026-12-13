@@ -198,7 +198,8 @@ describe("someone else's profile", () => {
     expect(screen.getByText("km run")).toBeInTheDocument();
     expect(screen.getByText(groupText(6420))).toBeInTheDocument();
     expect(screen.getByText("kg lifted")).toBeInTheDocument();
-    expect(screen.getByText(/-day streak/)).toHaveTextContent("4-day streak");
+    // Streaks stay private on Home, never shown as public pressure on profiles.
+    expect(screen.queryByText(/-day streak/)).toBeNull();
     // Last week's run is listed but not counted.
     expect(screen.getAllByRole("article")).toHaveLength(3);
   });
@@ -802,7 +803,7 @@ describe("your own profile", () => {
     );
   });
 
-  it("opens and closes it from See all, above your medals", async () => {
+  it("opens and closes it from See all on a single calm Badges shelf", async () => {
     H.viewer = "alice";
     seedFirestore({
       "users/alice": { displayName: "Alice" },
@@ -817,20 +818,14 @@ describe("your own profile", () => {
     });
     renderAt("/user/alice");
     const list = await screen.findByRole("list", { name: "Recent badges" });
-    /* Your own badges are read from your record, which holds a LIST. The
-       reader took it for the public summary's map and matched nothing, so
-       your own profile showed none of your badges. */
     expect(
       within(list)
         .getAllByRole("listitem")
         .map((li) => li.textContent)
     ).toEqual(["First log"]);
-    // One shelf: badges, then medals.
-    const badges = screen.getByRole("heading", { name: "Badges" });
-    const medals = await screen.findByRole("heading", { name: "Medals" });
-    expect(
-      badges.compareDocumentPosition(medals) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
+    // Consolidated onto one milestone shelf — no duplicate Medals cabinet.
+    expect(screen.getByRole("heading", { name: "Badges" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Medals" })).toBeNull();
     expect(screen.queryByTestId("badge-collection")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "See all" }));

@@ -233,15 +233,15 @@ describe("D15 · DS invariant — numbers take one of the two number tiers", () 
     return m?.[1] ?? "";
   }
 
-  it("an inline number is the text face; a figure is Archivo", () => {
+  it("everyday UI and figures share Barlow; Arena display register is Archivo", () => {
     expect(firstFamily("display")).toBe("Barlow");
-    // `font-mono` means "a number", not a monospace face: inside a line
-    // of text it is the words' own face.
+    // `font-mono` means "an inline number", not a monospace face.
     expect(firstFamily("mono")).toBe(firstFamily("display"));
-    expect(firstFamily("figure")).toBe("Archivo Variable");
-    // A unit or word inside a figure steps back to the text face with
-    // `font-sans`; Tailwind's default there is the system font, a third
-    // face.
+    // Everyday standalone KPI figures share Barlow for zero grotesque drift.
+    expect(firstFamily("figure")).toBe(firstFamily("display"));
+    // Arena/finish/live display figures reserve Archivo Variable.
+    expect(firstFamily("arena")).toBe("Archivo Variable");
+    // A unit or word inside a figure stays in Barlow via `font-sans`.
     expect(firstFamily("sans")).toBe(firstFamily("display"));
   });
 
@@ -420,7 +420,19 @@ describe("DS ratchets — surface-level drift", () => {
   // were framer buttons that staggered in each time the editor opened; the
   // stagger went (7 December 2026) and they are the bare pressable cards
   // they were drawn as, counted here now instead of as motion buttons.
-  const RAW_BUTTON_BASELINE = 285;
+  // 285 → 281: locked in after PR #3833 migrated four remaining hand-rolled
+  // controls onto primitives / cleaned up workout dock markup.
+  // 281 → 273: migrated ExercisePicker close, Program header Done/overflow,
+  // ProgrammeRunSection dismiss X (×3) and Edit run plan onto Button/IconButton.
+  // 273 → 271: migrated PerformanceSection info trigger and remaining controls.
+  // 271 → 254: migrated RunBottomSheet stop dialog (×6), FoodCameraModal
+  // camera/blocked/failure controls (×8), RunSetupModal Back, LiftSessionView
+  // Add exercise, and DayPeekCard Manage day onto Button/IconButton primitives.
+  // 254 → 243: migrated RunDetail Back/Replay (×3), WorkoutSession plate
+  // calculator and Remove set (×2), FoodDateBar prev/next (×2),
+  // NutritionSection goal weight stepper (×2), and ShoesManager default/retire
+  // actions (×2) onto Button/IconButton primitives.
+  const RAW_BUTTON_BASELINE = 241;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length
@@ -832,6 +844,25 @@ describe("DS ratchets — surface-level drift", () => {
     expectRatchet("shadow-card trap", total, SHADOW_TRAP_BASELINE, byFile);
   });
 
+  // `ring-ring` is undefined in Tropos's theme tokens — paired with
+  // `focus-visible:outline-none`, it silently removes keyboard focus
+  // indicators. Use `ring-primary` instead.
+  const UNDEFINED_RING_BASELINE = 0;
+  it("the undefined ring-ring class does not appear (use ring-primary)", () => {
+    const { total, byFile } = scan((src) => {
+      let n = 0;
+      for (const chunk of classNameChunks(src))
+        n += (chunk.match(/\bring-ring\b/g) ?? []).length;
+      return n;
+    });
+    expectRatchet(
+      "undefined ring-ring",
+      total,
+      UNDEFINED_RING_BASELINE,
+      byFile
+    );
+  });
+
   /* Capitals with letter-spacing have no place in the app (DESIGN_GUIDE
      §4): the one they had, the workout's set table's column headers,
      went with the table (owner, 5 December 2026). The brand name is not
@@ -879,10 +910,8 @@ describe("DS ratchets — surface-level drift", () => {
     // use it), sentence case since the Food pass; both stay on the 12px
     // micro step.
     const src = readFileSync(resolve(repoRoot, LABEL_PRIMITIVE), "utf8");
-    expect(src).toMatch(
-      /caption: "text-xs font-semibold text-muted-foreground"/
-    );
-    expect(src).toMatch(/section: "text-xs font-bold text-foreground"/);
+    expect(src).toMatch(/caption: "text-xs font-medium text-muted-foreground"/);
+    expect(src).toMatch(/section: "text-xs font-semibold text-foreground"/);
     expect(src).not.toMatch(/text-caption/);
   });
 
@@ -1018,6 +1047,109 @@ describe("DS ratchets — surface-level drift", () => {
       (src) => (src.match(/\btext-\[\d+(?:\.\d+)?px\]/g) ?? []).length
     );
     expectRatchet("text-[Npx]", total, OFF_SCALE_TEXT_BASELINE, byFile);
+  });
+
+  // Elevation shadows come from tokens (`card-shadow`, `surface-flat`,
+  // `chip-edge`, `track-cut`, or `shadow-[var(--ds-shadow-*)]`). Arbitrary
+  // shadow-[...] is reserved strictly for non-elevation geometry (camera
+  // viewfinder cutout masks, map/pace dot halos, and tab underline indicators).
+  const ARB_SHADOW_EXEMPT_FILES = new Set([
+    "components/FoodCameraModal.tsx", // viewfinder cutout mask (0_0_0_9999px)
+    "components/paywall/ScanDemo.tsx", // demo viewfinder cutout mask
+    "components/run/PaceZoneBar.tsx", // pace marker dot ring halo
+    "components/ui/SegmentedControl.tsx", // inset tab underline indicator
+  ]);
+  it("arbitrary shadow-[...] values stay on --ds-shadow-* tokens", () => {
+    const offenders: string[] = [];
+    for (const file of FILES) {
+      const rel = relative(srcRoot, file);
+      if (ARB_SHADOW_EXEMPT_FILES.has(rel)) continue;
+      const src = readFileSync(file, "utf8");
+      for (const m of src.matchAll(/\bshadow-\[([^\]]+)\]/g)) {
+        if (/^var\(--ds-shadow-/.test(m[1])) continue;
+        const line = src.slice(0, m.index).split("\n").length;
+        offenders.push(`${rel}:${line} (${m[0]})`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  // Corner radii stay on the Tailwind scale (rounded-2xl cards/sheets,
+  // rounded-xl controls/tiles, rounded-lg dense insets, rounded-full pills).
+  // Arbitrary rounded-[...] is limited to documented geometric exceptions.
+  const ARB_ROUNDED_EXEMPT_FILES = new Set([
+    "components/paywall/ScanDemo.tsx", // iPhone hardware bezel mockup (60–72px)
+    "components/ui/SegmentedControl.tsx", // concentric outer 12px / inner 10px pill
+    "components/analytics/ProgressDayOne.tsx", // concentric mini-card tile (10px)
+  ]);
+  it("arbitrary rounded-[...] values stay on the Tailwind radius scale", () => {
+    const offenders: string[] = [];
+    for (const file of FILES) {
+      const rel = relative(srcRoot, file);
+      if (rel.startsWith("website/") || ARB_ROUNDED_EXEMPT_FILES.has(rel))
+        continue;
+      const src = readFileSync(file, "utf8");
+      for (const m of src.matchAll(/\brounded-\[([^\]]+)\]/g)) {
+        const val = m[1];
+        // Tiny chart/calendar bar tips (2–3px) and inherit.
+        if (/^(?:2|2\.5|3)px$|^inherit$/.test(val)) continue;
+        const line = src.slice(0, m.index).split("\n").length;
+        offenders.push(`${rel}:${line} (${m[0]})`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  // Inline `style={{ borderRadius / boxShadow }}` must not become a backdoor
+  // around the Tailwind radius and shadow scale guards above. Token values
+  // (`var(--ds-shadow-*)`), `"none"`, Framer Motion transforms, and the
+  // documented non-elevation geometry sites below are permitted; any new
+  // off-scale inline radius or shadow fails here.
+  const INLINE_RADIUS_SHADOW_EXEMPT_FILES = new Set([
+    "components/Avatar.tsx", // ring border halo around circular avatar
+    "components/FoodCameraModal.tsx", // live scan laser glow
+    "components/SortableExerciseRow.tsx", // drag-ghost elevation & grip dots
+    "components/food/FoodComposerCard.tsx", // focus ring halo on multi-control box
+    "components/food/MacroColumn.tsx", // inset bar shadow
+    "components/food/ScanGrow.tsx", // animated Framer Motion borderRadius transform
+    "components/paywall/ScanDemo.tsx", // demo scan laser glow
+    "components/program/ProgrammeWeekSelector.tsx", // sport glow transition
+    "components/run/PlaceDisc.tsx", // podium rank inset ring
+    "components/run/RunBottomSheet.tsx", // dark map stage sheet elevation & bar tips
+    "components/share/ShareCardRenderer.tsx", // rasterised share-card canvas layout
+    "components/social/LeaderboardRow.tsx", // podium rank inset ring
+    "components/ui/RunControlButton.tsx", // dark map stage floating control shadow
+    "components/workout/AnniversaryReveal.tsx", // medal aura glow
+    "features/challenges/ChallengeCard.tsx", // challenge tier inset ring
+    "features/challenges/ChallengeFinaleCard.tsx", // challenge tier inset ring
+    "pages/Run.tsx", // pace zone micro bar tip (3px)
+  ]);
+  it("inline style borderRadius and boxShadow values stay on tokens or documented geometry exceptions", () => {
+    const offenders: string[] = [];
+    for (const file of FILES) {
+      const rel = relative(srcRoot, file);
+      if (
+        rel.startsWith("website/") ||
+        INLINE_RADIUS_SHADOW_EXEMPT_FILES.has(rel)
+      )
+        continue;
+      const raw = readFileSync(file, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
+        .replace(
+          /(^|[^:\\])\/\/[^\n]*/g,
+          (m, lead: string) => lead + " ".repeat(m.length - lead.length)
+        );
+      for (const m of raw.matchAll(
+        /\b(borderRadius|boxShadow)\s*:\s*([^,}\n]+)/g
+      )) {
+        const val = m[2].trim();
+        if (/^["']none["']$/.test(val) || /var\(--ds-shadow-/.test(val))
+          continue;
+        const line = raw.slice(0, m.index).split("\n").length;
+        offenders.push(`${rel}:${line} (${m[1]}: ${val})`);
+      }
+    }
+    expect(offenders).toEqual([]);
   });
 });
 
@@ -1282,10 +1414,6 @@ describe("form controls share the field primitive", () => {
       why: "the portion amount's readout between its minus and plus",
     },
     "src/components/program/ExercisePicker.tsx": {
-      count: 1,
-      why: "a search bar: filled, borderless, with its magnifier",
-    },
-    "src/components/social/views/PeopleView.tsx": {
       count: 1,
       why: "a search bar: filled, borderless, with its magnifier",
     },

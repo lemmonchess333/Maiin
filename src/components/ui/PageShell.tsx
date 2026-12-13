@@ -41,7 +41,7 @@ import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
-import { EASE_OUT } from "@/lib/motion";
+import { DURATION_FAST, EASE_OUT } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { pageItemVariant, pageStaggerContainer } from "./pageMotion";
 
@@ -97,6 +97,9 @@ export interface PageShellProps extends RootProps {
   /** Rendered above the header, inside the rhythm — the offline notices
    *  Food and Train show before their title. */
   banner?: ReactNode;
+  /** Subtle single-hue top-right atmospheric bleed behind the status bar,
+   *  header and hero ("lift" purple or "run" coral). Null omits it. */
+  bleed?: "lift" | "run" | null;
   /** Page sections. */
   children: ReactNode;
   className?: string;
@@ -115,6 +118,7 @@ export default function PageShell({
   controls,
   controlsAbove = false,
   banner,
+  bleed = null,
   children,
   className,
   ...rest
@@ -186,9 +190,7 @@ export default function PageShell({
               <m.div
                 key="compact-page-header"
                 data-testid="compact-page-header"
-                initial={
-                  prefersReducedMotion ? false : { opacity: 0, y: -6 }
-                }
+                initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={
                   prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }
@@ -196,7 +198,7 @@ export default function PageShell({
                 transition={
                   prefersReducedMotion
                     ? { duration: 0 }
-                    : { duration: 0.16, ease: EASE_OUT }
+                    : { duration: DURATION_FAST, ease: EASE_OUT }
                 }
                 className="fixed top-0 left-0 right-0 z-40 lg:left-56 border-b border-border/60 bg-background/85 backdrop-blur-xl transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
                 style={{ paddingTop: "var(--safe-top)" }}
@@ -266,6 +268,16 @@ export default function PageShell({
         {controls && !controlsAbove && <div className="pt-2">{controls}</div>}
       </m.header>
       {children}
+      {bleed && (
+        <div
+          aria-hidden="true"
+          data-page-bleed={bleed}
+          className={cn(
+            "page-bleed !mt-0",
+            bleed === "run" ? "page-bleed--run" : "page-bleed--lift"
+          )}
+        />
+      )}
     </m.div>
   );
 }

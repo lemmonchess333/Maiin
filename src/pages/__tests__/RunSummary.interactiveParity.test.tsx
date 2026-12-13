@@ -194,7 +194,9 @@ describe("RunSummary finish-line interactive parity", () => {
 
     expect(await screen.findByTestId("mock-flyover-modal")).toBeInTheDocument();
     expect(Array.isArray(h.flyoverProps?.points)).toBe(true);
-    expect((h.flyoverProps?.points as GPSPoint[]).length).toBe(60);
+    const pts = h.flyoverProps?.points as GPSPoint[];
+    expect(pts.length).toBeGreaterThan(2);
+    expect(pts.length).toBeLessThan(60);
 
     fireEvent.click(screen.getByRole("button", { name: "Close flyover" }));
     await waitFor(() => {

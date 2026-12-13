@@ -92,6 +92,20 @@ afterEach(() => {
 });
 
 describe("Training history", () => {
+  it("sends a new account, with nothing saved yet, to Train", async () => {
+    resetFirestore();
+    open();
+    // Another date range would find nothing either.
+    expect(await screen.findByText("No sessions yet")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your lifts and runs show here once you finish one.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Change dates" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Go to Train" })
+    ).toBeInTheDocument();
+  });
+
   it("takes a returning account to its last session", async () => {
     resetFirestore();
     seedFirestore({
@@ -414,6 +428,15 @@ describe("Training history", () => {
     );
   });
 
+  it("offers Search all time when a narrowed search has no matches and widens the date range", async () => {
+    const router = open("?from=2026-10-20&to=2026-10-29&sport=lifts&q=missing");
+    await screen.findByText("No matching sessions");
+    fireEvent.click(screen.getByRole("button", { name: "Search all time" }));
+    expect(router.state.location.search).toContain("from=2021-10-30");
+    expect(router.state.location.search).toContain("to=2026-10-29");
+    expect(router.state.location.search).toContain("q=missing");
+  });
+
   it("cancels date changes and prevents a reversed range from being applied", async () => {
     const router = open("?from=2026-10-20&to=2026-10-29");
     await screen.findByText("2 sessions");
@@ -634,7 +657,8 @@ describe("Training history while its reads are out", () => {
     // The lifts have answered alone: drawn now, the run would push them apart.
     expect(sessionLinks()).toHaveLength(0);
     expect(screen.getByText("Loading sessions…")).toBeInTheDocument();
-    expect(readingLine()).toHaveTextContent("Loading saved lifts and runs…");
+    // Said once, in the count: the line under it stays empty.
+    expect(readingLine()).toBeEmptyDOMElement();
     reads.answer({ runs: read(run("run", "2026-10-29"), true) });
     expect(sessionLinks().map((row) => row.getAttribute("href"))).toEqual([
       "/run/run",
