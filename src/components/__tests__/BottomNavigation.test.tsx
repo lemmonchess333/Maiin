@@ -10,7 +10,11 @@ import { preloadTab } from "@/lib/preloadTab";
 
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/preloadTab", () => ({ preloadTab: vi.fn() }));
-vi.mock("@/hooks/useReducedMotion", () => ({ useReducedMotion: () => false }));
+
+const reducedMotionState = vi.hoisted(() => ({ value: false }));
+vi.mock("@/hooks/useReducedMotion", () => ({
+  useReducedMotion: () => reducedMotionState.value,
+}));
 
 const StubIcon: TabIcon = ({ active, className }) => (
   <svg data-active={active ? "true" : "false"} className={className} />
@@ -66,10 +70,39 @@ function mockTrackWidth(width = 350, left = 20) {
   return track as HTMLElement;
 }
 
-describe("BottomNavigation — Apple Liquid Glass gliding lens & drag-to-scrub", () => {
+describe("BottomNavigation — Apple Liquid Glass spring physics & drag-to-scrub", () => {
   const originalInnerWidth = window.innerWidth;
+  let now = 0;
+  let rafQueue: Array<{ id: number; cb: FrameRequestCallback }> = [];
+  let nextRafId = 1;
+
+  function stepFrames(count: number, dtMs = 16) {
+    for (let i = 0; i < count; i++) {
+      now += dtMs;
+      const pending = rafQueue;
+      rafQueue = [];
+      for (const item of pending) {
+        item.cb(now);
+      }
+    }
+  }
 
   beforeEach(() => {
+    reducedMotionState.value = false;
+    now = 1000;
+    rafQueue = [];
+    nextRafId = 1;
+
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      const id = nextRafId++;
+      rafQueue.push({ id, cb });
+      return id;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
+      rafQueue = rafQueue.filter((item) => item.id !== id);
+    });
+
     Object.defineProperty(window, "innerWidth", {
       configurable: true,
       writable: true,
@@ -84,28 +117,59 @@ describe("BottomNavigation — Apple Liquid Glass gliding lens & drag-to-scrub",
       writable: true,
       value: originalInnerWidth,
     });
+    vi.restoreAllMocks();
     vi.clearAllMocks();
   });
 
-  it("positions the GPU gliding lens on the active tab and glides on click", () => {
+  it("glides the droplet with velocity-driven liquid squash-stretch, edge caustics, and proximity lensing", () => {
     renderNav("/");
+    const capsule = document.querySelector(".bottom-nav-frost") as HTMLElement;
     const lens = document.querySelector("[data-nav-lens]") as HTMLElement;
+    const glyphs = Array.from(
+      document.querySelectorAll(".bottom-nav-glyph-wrap")
+    ) as HTMLElement[];
+
     expect(lens).not.toBeNull();
     expect(lens.style.width).toBe("20%");
     expect(lens.style.transform).toBe("translate3d(0%, 0, 0)");
-    expect(lens).not.toHaveAttribute("data-scrubbing");
+    expect(capsule.style.getPropertyValue("--lens-x-pct")).toBe("10.00%");
+    expect(glyphs[0].style.getPropertyValue("--lens-prox")).toBe("1.000");
+    expect(glyphs[2].style.getPropertyValue("--lens-prox")).toBe("0");
 
+    // Click Food (index 2): spring launches with liquid velocity stretch
     fireEvent.click(screen.getByRole("link", { name: "Food" }));
     expect(screen.getByTestId("route")).toHaveTextContent("/food");
     expect(haptic).toHaveBeenCalledWith("select");
-    expect(lens.style.transform).toBe("translate3d(200%, 0, 0)");
 
-    fireEvent.click(screen.getByRole("link", { name: "Progress" }));
-    expect(screen.getByTestId("route")).toHaveTextContent("/history");
-    expect(lens.style.transform).toBe("translate3d(400%, 0, 0)");
+    stepFrames(4);
+    expect(lens.style.transform).toContain("scale(");
+    expect(Number(lens.style.getPropertyValue("--lens-vx"))).toBeGreaterThan(0);
+
+    // Let spring settle cleanly on Food (index 2 -> 200%, capsule caustic -> 50%)
+    stepFrames(80);
+    expect(lens.style.transform).toBe("translate3d(200%, 0, 0)");
+    expect(capsule.style.getPropertyValue("--lens-x-pct")).toBe("50.00%");
+    expect(glyphs[2].style.getPropertyValue("--lens-prox")).toBe("1.000");
+    expect(glyphs[0].style.getPropertyValue("--lens-prox")).toBe("0");
+    // Auto-sleeps with zero idle frames queued
+    expect(rafQueue).toHaveLength(0);
   });
 
-  it("hides the lens on routes without an active tab until scrubbing", () => {
+  it("snaps instantly without stretch or proximity lensing when prefers-reduced-motion is on", () => {
+    reducedMotionState.value = true;
+    renderNav("/");
+    const lens = document.querySelector("[data-nav-lens]") as HTMLElement;
+    const glyphs = Array.from(
+      document.querySelectorAll(".bottom-nav-glyph-wrap")
+    ) as HTMLElement[];
+
+    expect(glyphs[0].style.getPropertyValue("--lens-prox")).toBe("0");
+    fireEvent.click(screen.getByRole("link", { name: "Progress" }));
+    expect(lens.style.transform).toBe("translate3d(400%, 0, 0)");
+    expect(rafQueue).toHaveLength(0);
+  });
+
+  it("blooms immediately on press and materializes the lens when scrubbing from /settings", () => {
     renderNav("/settings");
     expect(document.querySelector("[data-nav-lens]")).toBeNull();
 
@@ -121,11 +185,13 @@ describe("BottomNavigation — Apple Liquid Glass gliding lens & drag-to-scrub",
       clientX: 175, // center of Food (index 2)
       clientY: 785,
     });
+    stepFrames(10);
 
     const lens = document.querySelector("[data-nav-lens]") as HTMLElement;
     expect(lens).not.toBeNull();
+    expect(lens).toHaveAttribute("data-pressed", "true");
     expect(lens).toHaveAttribute("data-scrubbing", "true");
-    expect(lens.style.transform).toContain("scale(1.05, 1.07)");
+    expect(lens.style.transform).toContain("scale(");
 
     fireEvent.pointerUp(track, {
       pointerId: 1,
@@ -137,7 +203,7 @@ describe("BottomNavigation — Apple Liquid Glass gliding lens & drag-to-scrub",
 
   it("supports horizontal thumb drag-to-scrub with haptics, preload, and trailing click suppression", () => {
     renderNav("/");
-    const track = mockTrackWidth(350, 0); // 70px per cell: 0=35, 1=105, 2=175, 3=245, 4=315
+    const track = mockTrackWidth(350, 0); // 70px per cell
 
     fireEvent.pointerDown(track, {
       pointerId: 7,
@@ -145,34 +211,31 @@ describe("BottomNavigation — Apple Liquid Glass gliding lens & drag-to-scrub",
       clientX: 35,
       clientY: 785,
     });
+    const lens = document.querySelector("[data-nav-lens]") as HTMLElement;
+    expect(lens).toHaveAttribute("data-pressed", "true");
 
     // Small jitter under 8px stays out of scrub mode
     fireEvent.pointerMove(track, { pointerId: 7, clientX: 40, clientY: 785 });
-    expect(document.querySelector("[data-nav-lens]")).not.toHaveAttribute(
-      "data-scrubbing"
-    );
+    expect(lens).not.toHaveAttribute("data-scrubbing");
 
     // Slide to Train (index 1)
     fireEvent.pointerMove(track, { pointerId: 7, clientX: 105, clientY: 785 });
-    const lens = document.querySelector("[data-nav-lens]") as HTMLElement;
+    stepFrames(6);
     expect(lens).toHaveAttribute("data-scrubbing", "true");
-    expect(lens.style.transform).toBe(
-      "translate3d(100%, 0, 0) scale(1.05, 1.07)"
-    );
+    expect(lens.style.transform).toContain("scale(");
     expect(haptic).toHaveBeenCalledWith("select");
     expect(preloadTab).toHaveBeenCalledWith("/program");
 
     // Continue sliding to Social (index 3)
     fireEvent.pointerMove(track, { pointerId: 7, clientX: 245, clientY: 785 });
-    expect(lens.style.transform).toBe(
-      "translate3d(300%, 0, 0) scale(1.05, 1.07)"
-    );
+    stepFrames(40);
     expect(preloadTab).toHaveBeenLastCalledWith("/social");
 
-    // Release commits navigation to Social
+    // Release commits navigation to Social and settles on 300%
     fireEvent.pointerUp(track, { pointerId: 7, clientX: 245, clientY: 785 });
     expect(screen.getByTestId("route")).toHaveTextContent("/social");
     expect(lens).not.toHaveAttribute("data-scrubbing");
+    stepFrames(80);
     expect(lens.style.transform).toBe("translate3d(300%, 0, 0)");
 
     // Trailing browser synthetic click on the starting Home link must be suppressed
@@ -184,7 +247,6 @@ describe("BottomNavigation — Apple Liquid Glass gliding lens & drag-to-scrub",
     renderNav("/");
     const track = mockTrackWidth(350, 0);
 
-    // Vertical gesture yields
     fireEvent.pointerDown(track, {
       pointerId: 2,
       button: 0,
@@ -197,7 +259,7 @@ describe("BottomNavigation — Apple Liquid Glass gliding lens & drag-to-scrub",
       "data-scrubbing"
     );
 
-    // Horizontal scrub cancelled mid-way does not navigate
+    // Horizontal scrub cancelled mid-way does not navigate and returns to tab 0
     fireEvent.pointerDown(track, {
       pointerId: 3,
       button: 0,
@@ -218,9 +280,13 @@ describe("BottomNavigation — Apple Liquid Glass gliding lens & drag-to-scrub",
     expect(document.querySelector("[data-nav-lens]")).not.toHaveAttribute(
       "data-scrubbing"
     );
+    stepFrames(80);
+    expect(
+      (document.querySelector("[data-nav-lens]") as HTMLElement).style.transform
+    ).toBe("translate3d(0%, 0, 0)");
   });
 
-  it("softly rubber-bands the lens past the left and right capsule edges", () => {
+  it("softly rubber-bands the lens past the right capsule edge", () => {
     renderNav("/");
     const track = mockTrackWidth(350, 0); // 70px per cell
     fireEvent.pointerDown(track, {
@@ -229,10 +295,15 @@ describe("BottomNavigation — Apple Liquid Glass gliding lens & drag-to-scrub",
       clientX: 35,
       clientY: 785,
     });
-    // Drag 70px past right edge (rawPos = 5.0 -> clamped = 4 + 0.22 = 4.22)
+    // Drag 70px past right edge (rawPos = 5.0 -> clamped target = 4.22)
     fireEvent.pointerMove(track, { pointerId: 9, clientX: 385, clientY: 785 });
+    stepFrames(60);
     const lens = document.querySelector("[data-nav-lens]") as HTMLElement;
-    expect(lens.style.transform).toContain("translate3d(422%, 0, 0)");
+    const match = lens.style.transform.match(/translate3d\(([\d.]+)%/);
+    expect(match).not.toBeNull();
+    expect(Number(match![1])).toBeGreaterThan(415);
+    expect(Number(match![1])).toBeLessThan(430);
+
     fireEvent.pointerUp(track, { pointerId: 9, clientX: 385, clientY: 785 });
     expect(screen.getByTestId("route")).toHaveTextContent("/history");
   });
@@ -261,26 +332,32 @@ describe("BottomNavigation — Apple Liquid Glass gliding lens & drag-to-scrub",
     expect(screen.getByTestId("route")).toHaveTextContent("/");
   });
 
-  it("pins Apple Liquid Glass optics, fallbacks, and reduced-motion rules in CSS", () => {
+  it("pins Fresnel rims, dynamic edge caustics, Chromium SVG refraction, proximity lensing, and fallbacks in CSS", () => {
     const css = readFileSync(
       resolve(process.cwd(), "src/styles/components.css"),
       "utf8"
     );
+    expect(css).toMatch(/\.bottom-nav-frost::before[\s\S]*var\(--lens-x-pct/);
     expect(css).toMatch(
-      /\.bottom-nav-frost[\s\S]*backdrop-filter:\s*blur\(32px\)\s*saturate\(1\.9\)/
+      /\.bottom-nav-frost\[data-refract="true"\][\s\S]*url\(#tropos-glass-capsule\)/
+    );
+    expect(css).toMatch(/\.bottom-nav-lens::before[\s\S]*var\(--lens-vx/);
+    expect(css).toMatch(
+      /\.bottom-nav-lens::after[\s\S]*mask-composite:\s*exclude/
     );
     expect(css).toMatch(
-      /\.bottom-nav-lens[\s\S]*transform var\(--ds-transition-spring\)/
+      /\.bottom-nav-lens\[data-refract="true"\][\s\S]*url\(#tropos-glass-lens\)/
     );
+    expect(css).toMatch(/\.bottom-nav-glyph-wrap[\s\S]*var\(--lens-prox/);
     expect(css).toMatch(
-      /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.bottom-nav-lens[\s\S]*transition:\s*none/
+      /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.bottom-nav-glyph-wrap[\s\S]*transform:\s*none/
     );
     expect(css).toMatch(
       /@media \(prefers-reduced-transparency: reduce\)[\s\S]*\.bottom-nav-pill/
     );
     expect(css).toMatch(/:root\[data-reduced-transparency\] \.bottom-nav-pill/);
     expect(css).toMatch(
-      /@media \(min-width: 1024px\)[\s\S]*\.bottom-nav-frame \.bottom-nav-frost/
+      /@media \(min-width: 1024px\)[\s\S]*\.bottom-nav-frame \.bottom-nav-frost::before/
     );
   });
 });
