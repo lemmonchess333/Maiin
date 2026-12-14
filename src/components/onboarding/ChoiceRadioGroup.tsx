@@ -20,11 +20,11 @@ export interface ChoiceRadioOption<T extends string> {
 const TONE: Record<ChoiceRadioTone, { selected: string; accent: string }> = {
   lifting: {
     selected: "bg-card border-primary ring-1 ring-primary",
-    accent: "text-lifting-strong",
+    accent: "text-lifting",
   },
   running: {
     selected: "bg-card border-running ring-1 ring-running",
-    accent: "text-running-strong",
+    accent: "text-running",
   },
   neutral: {
     selected: "bg-card border-foreground ring-1 ring-foreground",

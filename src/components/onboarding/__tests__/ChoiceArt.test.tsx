@@ -69,8 +69,8 @@ describe("ChoiceArt", () => {
     expect(tile).toHaveAttribute("data-choice-art", "hybrid");
     const icons = [...tile.querySelectorAll("svg")];
     expect(icons).toHaveLength(2);
-    expect(icons[0].getAttribute("class")).toMatch(/text-lifting-strong/);
-    expect(icons[1].getAttribute("class")).toMatch(/text-running-strong/);
+    expect(icons[0].getAttribute("class")).toMatch(/\btext-lifting\b/);
+    expect(icons[1].getAttribute("class")).toMatch(/\btext-running\b/);
   });
 
   it("draws a level as that many solid chevrons out of three", () => {

@@ -131,11 +131,11 @@ export default function ChoiceArt({ art }: { art: ChoiceArtSpec }) {
         className={`${TILE} relative`}
       >
         <Dumbbell
-          className="absolute left-2 top-2 size-4 text-lifting-strong"
+          className="absolute left-2 top-2 size-4 text-lifting"
           strokeWidth={2.2}
         />
         <Footprints
-          className="absolute bottom-2 right-2 size-4 text-running-strong"
+          className="absolute bottom-2 right-2 size-4 text-running"
           strokeWidth={2.2}
         />
       </div>
