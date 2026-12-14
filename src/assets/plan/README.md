@@ -116,3 +116,13 @@ at 3x brightness, every shoe, shirt, bottle, machine and wall. Nothing
 carries a brand's logo. Faster 5K's trainers have a recognisable sports
 shoe's shape but no logo on either side, and the track wall behind her
 carries a painted distance marker, "210". Each finding is in its entry.
+
+## Retired onboarding & lifting-choice stock photos (2026-12-14)
+
+Onboarding's sport, goal, equipment, and running-experience choice cards
+and Settings → Lift plan's Training focus moved back to Tropos's drawn
+`ChoiceArt` tiles (`ChoiceRadioGroup` / `OptionCard`), and lifting Plan
+Reveal uses the single dark-lit barbell cover (`lift-get-stronger-cover.webp`).
+The retired choice-card and mismatched lifting-cover `.webp` files were
+removed; their historical entries remain in `sources-2026-11-30.json` and
+`sources-2026-12-03.json`.

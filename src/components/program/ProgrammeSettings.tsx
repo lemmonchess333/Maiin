@@ -100,8 +100,9 @@ import {
 import SessionLengthLabel from "./SessionLengthLabel";
 import { SESSION_MINUTES_OPTIONS } from "@/features/program/sessionFit";
 import ProgrammeSettingsGroup from "./ProgrammeSettingsGroup";
-import PhotoChoiceCards, { type PhotoChoice } from "./PhotoChoiceCards";
-import { GOAL_PHOTO_FOCUS, GOAL_PHOTOS } from "@/lib/planPhotos";
+import ChoiceRadioGroup, {
+  type ChoiceRadioOption,
+} from "@/components/onboarding/ChoiceRadioGroup";
 import ExerciseWarning from "@/components/legal/ExerciseWarning";
 import PendingChangesSummary from "./PendingChangesSummary";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
@@ -248,22 +249,21 @@ function SettingsOptionCard({
   );
 }
 
-// Each focus is a photograph, as setup's goal and Run plan's running goal
-// are (owner, 30 November 2026), where a glyph stood. The selection is the
-// chrome's colour (DS10 call 1): a selected card is neutral on every
-// screen, and the page is the lift plan already.
-const FOCUS_OPTIONS: PhotoChoice<PrimaryGoal>[] = [
+// Each focus uses Tropos's drawn exercise / runner art, matching setup's
+// goal cards without stock photography. Selection stays neutral (DS10
+// call 1) because the page is already the lift plan.
+const FOCUS_OPTIONS: ChoiceRadioOption<PrimaryGoal>[] = [
   {
     value: "hypertrophy",
     label: "Build muscle",
-    fact: "Higher reps, more volume",
-    photo: GOAL_PHOTOS.hypertrophy,
+    desc: "Higher reps, more volume",
+    art: { kind: "exercise", id: "db-curl" },
   },
   {
     value: "strength",
     label: "Get stronger",
-    fact: "Lower reps, heavier compounds",
-    photo: GOAL_PHOTOS.strength,
+    desc: "Lower reps, heavier compounds",
+    art: { kind: "exercise", id: "squat" },
   },
   {
     value: "fat_loss",
@@ -271,21 +271,20 @@ const FOCUS_OPTIONS: PhotoChoice<PrimaryGoal>[] = [
     // The engine builds this focus as Build muscle (`roleTable.ts`), not
     // high-rep "conditioning" work: the lifting keeps strength and muscle
     // while the calorie deficit does the fat loss (Lift4 (4)).
-    fact: "Keeps your strength and muscle as you lose fat",
-    photo: GOAL_PHOTOS.fat_loss,
+    desc: "Keeps your strength and muscle as you lose fat",
+    art: { kind: "exercise", id: "kettlebell-swing" },
   },
   {
     value: "general",
     label: "General fitness",
-    fact: "Balanced general training",
-    photo: GOAL_PHOTOS.general,
+    desc: "Balanced general training",
+    art: { kind: "exercise", id: "push-ups" },
   },
   {
     value: "running",
     label: "Support my running",
-    fact: "Lifting that complements your runs",
-    photo: GOAL_PHOTOS.running,
-    focus: GOAL_PHOTO_FOCUS.running,
+    desc: "Lifting that complements your runs",
+    art: { kind: "run", pose: "run-easy" },
   },
 ];
 
@@ -977,7 +976,7 @@ export default function ProgrammeSettings({
               </span>
             </div>
           ) : (
-            <PhotoChoiceCards<PrimaryGoal>
+            <ChoiceRadioGroup<PrimaryGoal>
               ariaLabel="Training focus"
               tone="neutral"
               options={FOCUS_OPTIONS}
