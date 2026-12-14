@@ -159,9 +159,10 @@ for (const budget of [null, 30] as const) {
     await page
       .getByRole("button", { name: "Start workout", exact: true })
       .click();
-    // The first working set, chosen by its chip past the warm-ups, then
-    // logged.
-    await page.getByRole("button", { name: /^Set 1, / }).click();
+    // Focus the first working set row past any warm-ups, then log it.
+    await page
+      .getByRole("spinbutton", { name: "Set 1 reps", exact: true })
+      .focus();
     await page.getByRole("button", { name: /^Log set 1\b/ }).click();
     const endRest = page.getByRole("button", { name: "End rest", exact: true });
     if (!capturePrefix) {
@@ -186,8 +187,8 @@ for (const budget of [null, 30] as const) {
     }
     if (await endRest.isVisible()) await endRest.click();
     if (!capturePrefix) {
-      // The workout screen itself, one working set in: its done chip, the
-      // set in hand and the sets still to come.
+      // The workout screen itself, one working set in: its done row, the
+      // active row and the sets still to come.
       await expect(
         page.getByRole("button", {
           name: "Edit completed set 1",
@@ -235,7 +236,10 @@ for (const budget of [null, 30] as const) {
       .getByRole("button", { name: "Save changes", exact: true })
       .click();
     await expect(correction).toHaveCount(0);
-    await expect(doneChip(page, "Set 1")).toContainText("×6");
+    await expect(doneChip(page, "Set 1")).toBeVisible();
+    await expect(
+      page.getByRole("spinbutton", { name: "Set 1 reps", exact: true })
+    ).toHaveValue("6");
     await page
       .getByRole("button", { name: "Finish workout", exact: true })
       .click();

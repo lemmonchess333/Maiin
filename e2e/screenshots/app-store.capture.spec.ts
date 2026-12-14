@@ -831,23 +831,25 @@ for (const frameClass of FRAME_CLASSES) {
       });
       const done = page.getByRole("button", { name: /^Edit completed / });
       const warmups = await page
-        .getByRole("button", { name: /^Warm-up \d+, / })
+        .getByRole("button", { name: /^Warm-up \d+\. Change set type$/ })
         .count();
       for (let set = 1; set <= warmups + 2; set++) {
         await log.click();
-        // Two or more warm-ups fold into one chip once all are done and the
-        // first working set is in hand.
+        // Two or more warm-ups fold into a collapsed summary row once all are
+        // done and the first working set is active.
         const expectedVisibleDone =
           warmups >= 2 && set >= warmups ? set - warmups : set;
         await expect(done).toHaveCount(expectedVisibleDone);
         if (await endRest.isVisible()) await endRest.click();
       }
-      // The third working set in hand.
+      // The third working set active in the table.
       await expect(
-        page.getByRole("button", { name: /^Set 3\. Change set type$/ })
+        page
+          .locator('[data-set-active="true"]')
+          .getByRole("button", { name: /^Set 3\. Change set type$/ })
       ).toBeVisible();
       // A set that beats last time's best is announced on the spot for a few
-      // seconds, and Undo floats over the screen for a few more; the frame is
+      // seconds, and Undo sits beside Log set for a few more; the frame is
       // the screen once both have gone.
       await expect(page.getByTestId("new-best-moment")).toHaveCount(0, {
         timeout: 15_000,

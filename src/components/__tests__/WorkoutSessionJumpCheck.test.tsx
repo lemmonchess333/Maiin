@@ -203,7 +203,8 @@ describe("a set far past today's plan", () => {
     await vi.waitFor(() =>
       expect(screen.queryByLabelText("Weight (kg)")).toBeNull()
     );
-    expect(doneChip("Set 1")).toHaveTextContent("125×");
+    expect(doneChip("Set 1")).toBeInTheDocument();
+    expect(setField("Set 1", "weight")).toHaveValue(125);
   });
 });
 
@@ -249,6 +250,7 @@ describe("a lifter who lifts in lb (Lift18)", () => {
     await vi.waitFor(() =>
       expect(screen.queryByLabelText("Weight (lb)")).toBeNull()
     );
-    expect(doneChip("Set 1")).toHaveTextContent("35×");
+    expect(doneChip("Set 1")).toBeInTheDocument();
+    expect(setField("Set 1", "weight")).toHaveValue(35);
   });
 });

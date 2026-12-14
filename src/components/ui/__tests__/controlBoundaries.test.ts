@@ -119,16 +119,19 @@ describe("controls draw that boundary", () => {
     );
   });
 
-  it("the workout's pills on a card take the shared edge", () => {
-    // Finish by Close, and the set in hand's steps either way, which sit
-    // on the stepper's white card.
-    const session = read("src/components/WorkoutSession.tsx");
-    expect(session.match(/className=\{SECONDARY_ON_CARD_EDGE\}/g)?.length).toBe(
-      1
-    );
-    const stepper = read("src/components/workout/LoadStepper.tsx");
-    expect(stepper.match(/className=\{SECONDARY_ON_CARD_EDGE\}/g)?.length).toBe(
-      2
+  it("the empty set check's box is the boundary in light, a filled square in dark", () => {
+    const src = read("src/components/workout/SetCheck.tsx");
+    expect(src).toContain("rounded-lg border-2 border-muted-foreground/80");
+    expect(src).toContain("dark:border dark:border-border dark:bg-muted");
+    expect(src).not.toContain("border-2 border-border");
+  });
+
+  it("the set row's fields and pills take the shared edges", () => {
+    const src = read("src/components/WorkoutSession.tsx");
+    expect(src.match(/cn\(\s*FIELD_EDGE,/g)?.length).toBe(2);
+    expect(src.match(/SECONDARY_ON_CARD_EDGE/g)?.length).toBe(3);
+    expect(read("src/components/workout/CompactRestTimer.tsx")).toContain(
+      "SECONDARY_ON_CARD_EDGE"
     );
   });
 

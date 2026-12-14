@@ -140,6 +140,16 @@ test("training advice, saved correction and the next session agree", async ({
     });
     await current.set(state);
     await page.emulateMedia({ reducedMotion: "reduce" });
+    // Firebase adds this local-emulator-only fixed strip over the real
+    // bottom CTA. Match the existing browser fixtures without forced clicks.
+    await page.addInitScript(() =>
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent =
+          ".firebase-emulator-warning{display:none!important}";
+        document.head.append(style);
+      })
+    );
     await signInAsTestUser(page, {
       email: user.email!,
       password: "test-password-123",
