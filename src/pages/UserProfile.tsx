@@ -396,7 +396,7 @@ function ProfileContent({
 
       {/* Editorial Athlete Hero Card */}
       <Card tone="flat" className="space-y-3" data-testid="profile-hero-card">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           {/* No photo or sport ring for someone you blocked. */}
           <div
             data-testid="profile-avatar-ring"
@@ -416,7 +416,7 @@ function ProfileContent({
               />
             </div>
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[min(100%,10rem)] flex-1">
             {/* Two lines, then an ellipsis: the name is how a reader knows
                 whose profile this is, and one line cut a long one to
                 "Christopher Ale…" at 320px. */}

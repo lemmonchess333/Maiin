@@ -867,4 +867,21 @@ describe("your own profile", () => {
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "See all" })).toBeInTheDocument();
   });
+
+  it("wraps the hero name column below the avatar at narrow large-text widths", async () => {
+    H.viewer = "alice";
+    seedFirestore({
+      "users/alice": { displayName: "E2E Tester" },
+      "users/alice/public/profile": { displayName: "E2E Tester" },
+    });
+    renderAt("/user/alice");
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: "E2E Tester",
+    });
+    const textCol = heading.parentElement!;
+    const heroRow = textCol.parentElement!;
+    expect(heroRow.className).toContain("flex-wrap");
+    expect(textCol.className).toContain("min-w-[min(100%,10rem)]");
+  });
 });
