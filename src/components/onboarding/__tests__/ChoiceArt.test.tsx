@@ -62,6 +62,17 @@ describe("ChoiceArt", () => {
     expect(points[1]).toBeLessThan(points[2]);
   });
 
+  it("draws a hybrid tile with purple lifting and coral running glyphs", () => {
+    const { container } = render(<ChoiceArt art={{ kind: "hybrid" }} />);
+    const tile = container.firstElementChild!;
+    expect(tile).toHaveAttribute("aria-hidden", "true");
+    expect(tile).toHaveAttribute("data-choice-art", "hybrid");
+    const icons = [...tile.querySelectorAll("svg")];
+    expect(icons).toHaveLength(2);
+    expect(icons[0].getAttribute("class")).toMatch(/text-lifting-strong/);
+    expect(icons[1].getAttribute("class")).toMatch(/text-running-strong/);
+  });
+
   it("draws a level as that many solid chevrons out of three", () => {
     for (const level of [1, 2, 3] as const) {
       const { container } = render(

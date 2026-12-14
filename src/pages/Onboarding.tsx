@@ -31,16 +31,10 @@ import SegmentedControl from "@/components/ui/SegmentedControl";
 import RacePlanProNote from "@/components/program/RacePlanProNote";
 import { IconButton } from "@/components/ui/IconButton";
 import RangeInput from "@/components/ui/RangeInput";
-import PhotoChoiceCards, {
-  type PhotoChoice,
-} from "@/components/program/PhotoChoiceCards";
-import {
-  ACTIVITY_PHOTO_FOCUS,
-  ACTIVITY_PHOTOS,
-  GOAL_PHOTO_FOCUS,
-  GOAL_PHOTOS,
-  resolvePlanRevealCover,
-} from "@/lib/planPhotos";
+import ChoiceRadioGroup, {
+  type ChoiceRadioOption,
+} from "@/components/onboarding/ChoiceRadioGroup";
+import { resolvePlanRevealCover } from "@/lib/planPhotos";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
@@ -292,71 +286,66 @@ const STEP_META = [
     "Start with one or both. You can add the other any time.",
   ],
 ];
-/* Each goal is a photograph (owner, 30 November 2026), as Run plan's goal
-   and distance are, where DS3 drew the training it leads to. The fact is
-   the one line under its name; Support my running is a running card. */
-const GOALS: PhotoChoice<PrimaryGoal>[] = [
+/* Each goal uses Tropos's drawn exercise / runner art beside its words,
+   keeping onboarding visually unified with Train without mismatched
+   stock photos. Support my running takes the running tone. */
+const GOALS: ChoiceRadioOption<PrimaryGoal>[] = [
   {
     value: "hypertrophy",
     label: goalLabel("hypertrophy"),
-    fact: "Higher reps, more volume",
-    photo: GOAL_PHOTOS.hypertrophy,
+    desc: "Higher reps, more volume",
+    art: { kind: "exercise", id: "db-curl" },
   },
   {
     value: "strength",
     label: goalLabel("strength"),
-    fact: "Heavier lifts, lower reps",
-    photo: GOAL_PHOTOS.strength,
+    desc: "Heavier lifts, lower reps",
+    art: { kind: "exercise", id: "squat" },
   },
   {
     value: "fat_loss",
     label: goalLabel("fat_loss"),
-    fact: "Keeps your muscle as you lose fat",
-    photo: GOAL_PHOTOS.fat_loss,
+    desc: "Keeps your muscle as you lose fat",
+    art: { kind: "exercise", id: "kettlebell-swing" },
   },
   {
     value: "general",
     label: goalLabel("general"),
-    fact: "Balanced training",
-    photo: GOAL_PHOTOS.general,
+    desc: "Balanced training",
+    art: { kind: "exercise", id: "push-ups" },
   },
   {
     value: "running",
     label: goalLabel("running"),
-    fact: "Lifting that complements your runs",
-    photo: GOAL_PHOTOS.running,
-    focus: GOAL_PHOTO_FOCUS.running,
+    desc: "Lifting that complements your runs",
+    art: { kind: "run", pose: "run-easy" },
     tone: "running",
   },
 ];
 
-/* Setup's first question, each a photograph one to a row (DS12), both
-   sports first as the report's flow leads with it. "First" means the other
-   can be added any time, which each fact says, so Strength first promises
-   no runs it does not plan. */
-const ACTIVITIES: PhotoChoice<OnboardingActivity>[] = [
+/* Setup's first question, both sports first as the flow leads with hybrid.
+   "First" means the other can be added any time, which each line says, so
+   Strength first promises no runs it does not plan. */
+const ACTIVITIES: ChoiceRadioOption<OnboardingActivity>[] = [
   {
     value: "both",
     label: "Run + strength",
-    fact: "Lifts and runs in one week",
-    photo: ACTIVITY_PHOTOS.both,
-    focus: ACTIVITY_PHOTO_FOCUS.both,
+    desc: "Lifts and runs in one week",
+    art: { kind: "hybrid" },
     tone: "neutral",
   },
   {
     value: "running",
     label: "Running first",
-    fact: "Runs only. Add lifting any time",
-    photo: ACTIVITY_PHOTOS.running,
-    focus: ACTIVITY_PHOTO_FOCUS.running,
+    desc: "Runs only. Add lifting any time",
+    art: { kind: "run", pose: "run-easy" },
     tone: "running",
   },
   {
     value: "lifting",
     label: "Strength first",
-    fact: "Lifts only. Add runs any time",
-    photo: ACTIVITY_PHOTOS.lifting,
-    focus: ACTIVITY_PHOTO_FOCUS.lifting,
+    desc: "Lifts only. Add runs any time",
+    art: { kind: "exercise", id: "bench-press" },
     tone: "lifting",
   },
 ];
@@ -2083,9 +2072,8 @@ export default function Onboarding() {
           <legend className="sr-only">{chapters[chapter]}</legend>
           {step === SPORT_STEP && (
             <div className="space-y-3">
-              <PhotoChoiceCards<OnboardingActivity>
+              <ChoiceRadioGroup<OnboardingActivity>
                 ariaLabel="Training activities"
-                large
                 options={ACTIVITIES}
                 value={activityConfirmed ? trainingActivity : null}
                 onChange={(activity) => {
@@ -2126,7 +2114,7 @@ export default function Onboarding() {
           )}
           {step === 0 && (
             <div className="space-y-3">
-              <PhotoChoiceCards<PrimaryGoal>
+              <ChoiceRadioGroup<PrimaryGoal>
                 ariaLabel="Training goal"
                 tone="lifting"
                 options={GOALS}

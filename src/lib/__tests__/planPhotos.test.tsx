@@ -4,16 +4,13 @@ import { basename, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
-  EQUIPMENT_PHOTOS,
-  GOAL_COVERS,
-  GOAL_PHOTOS,
+  LIFT_COVER,
   PLAN_DISTANCE_COVERS,
   PLAN_DISTANCE_PHOTOS,
   PLAN_GOAL_COVERS,
   PLAN_GOAL_PHOTOS,
   ROLLING_GOAL_COVERS,
   ROLLING_GOAL_PHOTOS,
-  RUN_LEVEL_PHOTOS,
   resolveLiftCoverPhoto,
   resolvePlanRevealCover,
   resolveRaceDistancePhoto,
@@ -26,12 +23,10 @@ import SessionCommandCard from "@/components/program/SessionCommandCard";
 afterEach(cleanup);
 
 describe("planPhotos centralized cover resolvers", () => {
-  it("resolves lift covers from the primary goal and defaults cleanly to general", () => {
-    expect(resolveLiftCoverPhoto("strength").src).toBe(GOAL_COVERS.strength);
-    expect(resolveLiftCoverPhoto("hypertrophy").src).toBe(
-      GOAL_COVERS.hypertrophy
-    );
-    expect(resolveLiftCoverPhoto(undefined).src).toBe(GOAL_COVERS.general);
+  it("resolves lifting covers to the single dark-lit barbell editorial cover", () => {
+    expect(resolveLiftCoverPhoto("strength").src).toBe(LIFT_COVER);
+    expect(resolveLiftCoverPhoto("hypertrophy").src).toBe(LIFT_COVER);
+    expect(resolveLiftCoverPhoto(undefined).src).toBe(LIFT_COVER);
   });
 
   it("prefers a bound race Space editorial photo over distance fallbacks", () => {
@@ -88,7 +83,7 @@ describe("planPhotos centralized cover resolvers", () => {
         runMode: "freeform",
         rollingGoal: null,
       }).src
-    ).toBe(GOAL_COVERS.strength);
+    ).toBe(LIFT_COVER);
 
     expect(
       resolvePlanRevealCover({
@@ -125,15 +120,12 @@ describe("the photographs' two cuts", () => {
     ...Object.values(PLAN_GOAL_PHOTOS),
     ...Object.values(PLAN_DISTANCE_PHOTOS),
     ...Object.values(ROLLING_GOAL_PHOTOS),
-    ...Object.values(GOAL_PHOTOS),
-    ...Object.values(EQUIPMENT_PHOTOS),
-    ...Object.values(RUN_LEVEL_PHOTOS),
   ];
   const covers = [
     ...Object.values(PLAN_GOAL_COVERS),
     ...Object.values(PLAN_DISTANCE_COVERS),
     ...Object.values(ROLLING_GOAL_COVERS),
-    ...Object.values(GOAL_COVERS),
+    LIFT_COVER,
   ];
 
   it("cuts a card's photograph small and a cover's at the screen's full width", () => {
@@ -165,20 +157,6 @@ describe("the photographs' two cuts", () => {
     }
   });
 
-  it("gives each kit and each running level a photograph of its own", () => {
-    const setupCards = [
-      ...Object.values(EQUIPMENT_PHOTOS),
-      ...Object.values(RUN_LEVEL_PHOTOS),
-    ];
-    expect(new Set(setupCards).size).toBe(setupCards.length);
-    const elsewhere = new Set([
-      ...Object.values(PLAN_GOAL_PHOTOS),
-      ...Object.values(PLAN_DISTANCE_PHOTOS),
-      ...Object.values(GOAL_PHOTOS),
-    ]);
-    for (const src of setupCards) expect(elsewhere.has(src)).toBe(false);
-  });
-
   it("gives Keep fit and Get faster at 5K photographs of their own", () => {
     expect(new Set(Object.values(ROLLING_GOAL_PHOTOS)).size).toBe(4);
     expect(ROLLING_GOAL_PHOTOS.keep_fit).not.toBe(PLAN_GOAL_PHOTOS.freeform);
@@ -190,34 +168,34 @@ describe("PhotoChoiceCards button-group mode", () => {
     const onChange = vi.fn();
     render(
       <PhotoChoiceCards
-        ariaLabel="Equipment access"
+        ariaLabel="Run plan type"
         selectionRole="button"
-        tone="lifting"
+        tone="running"
         value={null}
         onChange={onChange}
         options={[
           {
-            value: "full_gym",
-            label: "Full gym",
-            fact: "Barbells and machines",
-            photo: GOAL_PHOTOS.strength,
+            value: "race_prep",
+            label: "Race prep",
+            fact: "Structured build to race day",
+            photo: PLAN_GOAL_PHOTOS.race_prep,
           },
           {
-            value: "home_gym",
-            label: "Home gym",
-            fact: "Dumbbells and a bench",
-            photo: GOAL_PHOTOS.hypertrophy,
+            value: "freeform",
+            label: "No race",
+            fact: "Keep running on your own schedule",
+            photo: PLAN_GOAL_PHOTOS.freeform,
           },
         ]}
       />
     );
     expect(
-      screen.getByRole("group", { name: "Equipment access" })
+      screen.getByRole("group", { name: "Run plan type" })
     ).toBeInTheDocument();
-    const fullGym = screen.getByRole("button", { name: "Full gym" });
-    expect(fullGym).toHaveAttribute("aria-pressed", "false");
-    fireEvent.click(fullGym);
-    expect(onChange).toHaveBeenCalledWith("full_gym");
+    const racePrep = screen.getByRole("button", { name: "Race prep" });
+    expect(racePrep).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(racePrep);
+    expect(onChange).toHaveBeenCalledWith("race_prep");
   });
 });
 
@@ -247,10 +225,7 @@ describe("Photo-forward session heroes (Two-Layer Rule)", () => {
     const images = [...container.querySelectorAll("img")].map((img) =>
       img.getAttribute("src")
     );
-    expect(images).toEqual([
-      GOAL_COVERS.strength,
-      "/form-art/bench-press.webp",
-    ]);
+    expect(images).toEqual([LIFT_COVER, "/form-art/bench-press.webp"]);
   });
 
   it("renders SessionCommandCard with an editorial cover photo and clickable anatomical guide button", () => {

@@ -2,38 +2,38 @@
  * Setup's running question: how much the person runs now, which a plan's
  * running is built from (`runFrequency`). Nothing is chosen until they
  * choose. Setup's running step and Run plan's Add running both draw it
- * (TrainWk1 step 6), using `PhotoChoiceCards` so photography carries
- * seamlessly from Welcome through every setup choice.
+ * (TrainWk1 step 6), using `OptionCard` + drawn route tiles (`ChoiceArt`)
+ * in coral so running setup matches lifting setup without stock photos.
  */
-import PhotoChoiceCards, {
-  type PhotoChoice,
-} from "@/components/program/PhotoChoiceCards";
-import { RUN_LEVEL_PHOTO_FOCUS, RUN_LEVEL_PHOTOS } from "@/lib/planPhotos";
+import OptionCard from "@/components/onboarding/OptionCard";
+import ChoiceArt from "@/components/onboarding/ChoiceArt";
 import type { RunLevel } from "@/lib/sportChange";
 
-const LEVELS: PhotoChoice<RunLevel>[] = [
+const LEVELS = [
   {
-    value: "new",
+    id: "new",
     label: "New to running",
-    fact: "Starting out, or coming back after a long gap.",
-    photo: RUN_LEVEL_PHOTOS.new,
-    focus: RUN_LEVEL_PHOTO_FOCUS.new,
+    desc: "Starting out, or coming back after a long gap.",
+    distance: 1,
   },
   {
-    value: "occasional",
+    id: "occasional",
     label: "Occasional runner",
-    fact: "Usually one or two runs a week.",
-    photo: RUN_LEVEL_PHOTOS.occasional,
-    focus: RUN_LEVEL_PHOTO_FOCUS.occasional,
+    desc: "Usually one or two runs a week.",
+    distance: 2,
   },
   {
-    value: "regular",
+    id: "regular",
     label: "Regular runner",
-    fact: "Usually three or more runs a week.",
-    photo: RUN_LEVEL_PHOTOS.regular,
-    focus: RUN_LEVEL_PHOTO_FOCUS.regular,
+    desc: "Usually three or more runs a week.",
+    distance: 3,
   },
-];
+] as const satisfies readonly {
+  id: RunLevel;
+  label: string;
+  desc: string;
+  distance: 1 | 2 | 3;
+}[];
 
 export default function RunLevelQuestion({
   value,
@@ -44,13 +44,18 @@ export default function RunLevelQuestion({
   onChange: (level: RunLevel) => void;
 }) {
   return (
-    <PhotoChoiceCards<RunLevel>
-      ariaLabel="Running experience"
-      selectionRole="button"
-      tone="running"
-      options={LEVELS}
-      value={value}
-      onChange={onChange}
-    />
+    <div role="group" aria-label="Running experience" className="space-y-3">
+      {LEVELS.map((level) => (
+        <OptionCard
+          key={level.id}
+          tone="running"
+          selected={value === level.id}
+          onSelect={() => onChange(level.id)}
+          icon={<ChoiceArt art={{ kind: "route", distance: level.distance }} />}
+          label={level.label}
+          desc={level.desc}
+        />
+      ))}
+    </div>
   );
 }
