@@ -3,8 +3,13 @@
    place (`foodFlight.ts`). */
 /** The side of the wheel's box. */
 export const WHEEL_SIZE = 160;
-/** The width of its arc. */
-export const WHEEL_STROKE = 12;
+/** The width of its arc — trim 10px precision stroke inside the 160px box. */
+export const WHEEL_STROKE = 10;
+/** SVG start angle in degrees (0 = 3 o'clock, clockwise): 135° places the
+ *  open 270° horseshoe's origin at bottom-left (7:30). */
+export const WHEEL_START_DEG = 135;
+/** Fraction of a full circle covered by the 270° horseshoe gauge (7:30 → 4:30). */
+export const WHEEL_SWEEP_FRACTION = 0.75;
 
 /** Food's view: what is left ("left") or what is logged ("eaten"; the
  *  stored key, shown as "logged"). One switch for the wheel, the macros

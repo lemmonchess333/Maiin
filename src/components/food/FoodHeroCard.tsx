@@ -346,15 +346,15 @@ export default function FoodHeroCard({
             under it says why the grams move. Home's food card says the
             same line (`TodayEnergy`). */}
         {isToday && !beforeJoined && dailyTargets.fuelLabel && (
-          <p className="relative mt-1 px-2 text-center text-xs font-medium text-nutrition-strong">
+          <p className="relative z-10 -mt-5 px-2 text-center text-xs font-medium text-nutrition-strong">
             {dailyTargets.fuelLabel}
           </p>
         )}
 
-        {/* Food6 a2: the drill-down, under the wheel. "Details" and a
-            chevron open the breakdown sheet. Its own 44px target, clear
-            of the wheel's mode toggle. It sat in the card's bottom right
-            corner at 12px. */}
+        {/* Food6 a2: the drill-down, nestled cleanly into the 270° gauge's
+            open bottom doorway (reclaiming ~36px so the composer and diary
+            sit higher above the fold) while staying in normal DOM flow with
+            its own 44px touch target, clear of the ring toggle. */}
         {onTapDrillDown && !beforeJoined && (
           <button
             type="button"
@@ -362,7 +362,9 @@ export default function FoodHeroCard({
               haptic("light");
               onTapDrillDown();
             }}
-            className="relative flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-foreground hover:bg-muted/60 active:scale-95 transition"
+            className={`relative z-10 flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-foreground hover:bg-muted/60 active:scale-95 transition ${
+              isToday && dailyTargets.fuelLabel ? "mt-0" : "-mt-9"
+            }`}
           >
             {/* Named "Details", the word on it, then what it opens, unseen
                 (WCAG 2.5.3, Label in Name). */}

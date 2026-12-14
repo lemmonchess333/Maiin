@@ -387,6 +387,28 @@
     transform: rotate(0deg) scale(1);
   }
 }
+@keyframes ds-dial-kick-up {
+  0% {
+    transform: rotate(0deg);
+  }
+  42% {
+    transform: rotate(3.2deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+@keyframes ds-dial-kick-down {
+  0% {
+    transform: rotate(0deg);
+  }
+  42% {
+    transform: rotate(-3.2deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
 
 @media (prefers-reduced-motion: no-preference) {
   .ds-digit-up {
@@ -429,6 +451,14 @@
   }
   .ds-chevron-flip-down {
     animation: ds-chevron-flip-down 240ms var(--ease-out) both;
+  }
+  .ds-dial-kick-up {
+    animation: ds-dial-kick-up 260ms var(--ease-out) both;
+    transform-origin: 80px 80px;
+  }
+  .ds-dial-kick-down {
+    animation: ds-dial-kick-down 260ms var(--ease-out) both;
+    transform-origin: 80px 80px;
   }
 }
 

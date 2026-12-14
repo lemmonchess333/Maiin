@@ -129,68 +129,72 @@ describe("nextFlight", () => {
 });
 
 describe("arcEndPoint", () => {
-  // A 264px wheel at the top left of the screen: its centre is 132,132
-  // and the arc's line runs 122.1px from it (74 of the box's 80).
+  // A 264px 270° Precision Chrono gauge at the top left of the screen:
+  // centre is 132,132, radius is 132 * (75/80) = 123.75 (stroke 10 in 160 box),
+  // sweeping clockwise from 7:30 (135° SVG) through 12:00 (270°) to 4:30 (405°).
   const wheel = { left: 0, top: 0, width: 264, height: 264 };
-  const r = 132 * (74 / 80);
+  const r = 132 * (75 / 80);
+  const diag = r * Math.SQRT1_2;
   const at = (x: number, y: number) => ({
     x: expect.closeTo(x, 5),
     y: expect.closeTo(y, 5),
   });
-  const twelve = at(132, 132 - r);
-  const three = at(132 + r, 132);
-  const six = at(132, 132 + r);
-  const nine = at(132 - r, 132);
+  const startCap = at(132 - diag, 132 + diag); // 7:30 (0%)
+  const nine = at(132 - r, 132); // 9:00 (1/6 = 16.67%)
+  const twelve = at(132, 132 - r); // 12:00 (50%)
+  const three = at(132 + r, 132); // 3:00 (5/6 = 83.33%)
+  const targetCap = at(132 + diag, 132 + diag); // 4:30 (100%)
 
-  describe("the logged view: the arc grows from twelve o'clock", () => {
-    it("is twelve o'clock with nothing logged", () => {
-      expect(arcEndPoint(wheel, 0, 2200, "eaten")).toEqual(twelve);
+  describe("the logged view: the 270° arc grows from 7:30 clockwise to 4:30", () => {
+    it("starts at 7:30 with nothing logged", () => {
+      expect(arcEndPoint(wheel, 0, 2400, "eaten")).toEqual(startCap);
     });
 
-    it("is three o'clock a quarter of the way round", () => {
-      expect(arcEndPoint(wheel, 550, 2200, "eaten")).toEqual(three);
+    it("passes 9:00 at one sixth of the target", () => {
+      expect(arcEndPoint(wheel, 400, 2400, "eaten")).toEqual(nine);
     });
 
-    it("is six o'clock at half the target", () => {
-      expect(arcEndPoint(wheel, 1100, 2200, "eaten")).toEqual(six);
+    it("reaches 12:00 at half the target", () => {
+      expect(arcEndPoint(wheel, 1200, 2400, "eaten")).toEqual(twelve);
     });
 
-    it("is back at twelve at the target and past it", () => {
-      for (const calories of [2200, 3000]) {
-        expect(arcEndPoint(wheel, calories, 2200, "eaten")).toEqual(twelve);
+    it("passes 3:00 at five sixths of the target", () => {
+      expect(arcEndPoint(wheel, 2000, 2400, "eaten")).toEqual(three);
+    });
+
+    it("stops at 4:30 at the target and past it", () => {
+      for (const calories of [2400, 3200]) {
+        expect(arcEndPoint(wheel, calories, 2400, "eaten")).toEqual(targetCap);
       }
     });
   });
 
-  describe("the left view: the arc also grows clockwise with what is logged", () => {
-    it("is twelve o'clock with nothing logged", () => {
-      expect(arcEndPoint(wheel, 0, 2200, "left")).toEqual(twelve);
+  describe("the left view: the 270° arc also grows clockwise with what is logged", () => {
+    it("starts at 7:30 with nothing logged", () => {
+      expect(arcEndPoint(wheel, 0, 2400, "left")).toEqual(startCap);
     });
 
-    it("is three o'clock with a quarter logged", () => {
-      expect(arcEndPoint(wheel, 550, 2200, "left")).toEqual(three);
+    it("reaches 12:00 with half logged", () => {
+      expect(arcEndPoint(wheel, 1200, 2400, "left")).toEqual(twelve);
     });
 
-    it("is nine o'clock with three quarters logged", () => {
-      expect(arcEndPoint(wheel, 1650, 2200, "left")).toEqual(nine);
-    });
-
-    it("is back at twelve at the target and past it", () => {
-      for (const calories of [2200, 3000]) {
-        expect(arcEndPoint(wheel, calories, 2200, "left")).toEqual(twelve);
+    it("stops at 4:30 at the target and past it", () => {
+      for (const calories of [2400, 3200]) {
+        expect(arcEndPoint(wheel, calories, 2400, "left")).toEqual(targetCap);
       }
     });
   });
 
   it("follows the wheel wherever it is on screen, at any size", () => {
+    // Halfway along the 270° sweep lands at 12:00 top dead center.
     const p = arcEndPoint(
       { left: 28, top: 92, width: 104, height: 104 },
-      550,
+      1100,
       2200,
       "eaten"
     );
-    expect(p.x).toBeCloseTo(28 + 52 + 52 * (74 / 80), 5);
-    expect(p.y).toBeCloseTo(92 + 52, 5);
+    expect(p.x).toBeCloseTo(28 + 52, 5);
+    expect(p.y).toBeCloseTo(92 + 52 - 52 * (75 / 80), 5);
   });
 });
 

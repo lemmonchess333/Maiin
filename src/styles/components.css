@@ -1009,16 +1009,16 @@ html.launching [data-brand-mark] {
 .food-hero-glow {
   background: radial-gradient(
     closest-side,
-    hsl(var(--nutrition) / 0.14),
-    hsl(var(--nutrition) / 0.05) 58%,
+    hsl(var(--nutrition) / 0.1),
+    hsl(var(--nutrition) / 0.03) 58%,
     transparent
   );
 }
 .dark .food-hero-glow {
   background: radial-gradient(
     closest-side,
-    hsl(var(--nutrition) / 0.2),
-    hsl(var(--nutrition) / 0.08) 58%,
+    hsl(var(--nutrition) / 0.13),
+    hsl(var(--nutrition) / 0.04) 58%,
     transparent
   );
 }
