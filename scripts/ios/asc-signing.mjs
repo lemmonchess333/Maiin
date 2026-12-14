@@ -36,18 +36,39 @@ export const PROFILE_PREFIX = "Tropos CI ";
 
 const base64url = (data) => Buffer.from(data).toString("base64url");
 
-/** A team API key's token (ES256), good for 15 minutes; Apple allows 20. */
+/** How long one token is good for: 15 minutes; Apple allows 20. */
+export const TOKEN_LIFETIME_S = 15 * 60;
+
+/** A team API key's token (ES256), good for TOKEN_LIFETIME_S. */
 export function makeToken({ keyId, issuerId, privateKey, now = Date.now() }) {
   const iat = Math.floor(now / 1000);
   const header = base64url(JSON.stringify({ alg: "ES256", kid: keyId, typ: "JWT" }));
   const payload = base64url(
-    JSON.stringify({ iss: issuerId, iat, exp: iat + 15 * 60, aud: "appstoreconnect-v1" })
+    JSON.stringify({ iss: issuerId, iat, exp: iat + TOKEN_LIFETIME_S, aud: "appstoreconnect-v1" })
   );
   const signature = sign("sha256", Buffer.from(`${header}.${payload}`), {
     key: privateKey,
     dsaEncoding: "ieee-p1363",
   });
   return `${header}.${payload}.${base64url(signature)}`;
+}
+
+/** The key's token for as long as a run lasts: the same one until a
+ *  minute before it runs out, then a new one. One token would not do: the
+ *  TestFlight step waits up to 40 minutes for Apple to take a build, and
+ *  on 14 December 2026 its 15-minute token ran out 17 minutes into the
+ *  wait (build 29). */
+export function tokenSource({ keyId, issuerId, privateKey, now = Date.now }) {
+  let token = null;
+  let renewAt = 0;
+  return () => {
+    const at = now();
+    if (!token || at >= renewAt) {
+      token = makeToken({ keyId, issuerId, privateKey, now: at });
+      renewAt = at + (TOKEN_LIFETIME_S - 60) * 1000;
+    }
+    return token;
+  };
 }
 
 export class AppStoreConnectError extends Error {
@@ -59,13 +80,15 @@ export class AppStoreConnectError extends Error {
   }
 }
 
-/** request(method, path, body?) against the API, JSON in and out. */
+/** request(method, path, body?) against the API, JSON in and out. `token`
+ *  is the token, or a function that gives one for each call. */
 export function connect({ token, fetch: send = globalThis.fetch }) {
   return async function request(method, path, body) {
+    const bearer = typeof token === "function" ? token() : token;
     const response = await send(`${API}${path}`, {
       method,
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${bearer}`,
         ...(body ? { "Content-Type": "application/json" } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -235,7 +258,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const [csrPath, outDir] = process.argv.slice(2);
   const env = process.env;
   try {
-    const token = makeToken({
+    const token = tokenSource({
       keyId: env.ASC_API_KEY_ID.trim(),
       issuerId: env.ASC_API_ISSUER_ID.trim(),
       privateKey: readFileSync(env.ASC_API_KEY_PATH, "utf8"),
