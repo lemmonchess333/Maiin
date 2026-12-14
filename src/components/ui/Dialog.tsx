@@ -45,7 +45,7 @@ import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
-import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
+import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type DialogSize = "sm" | "md" | "lg";
@@ -176,7 +176,7 @@ export function Dialog({
         <>
           <m.div
             className={cn(
-              "fixed inset-0 bg-black/50 z-50 pointer-events-auto",
+              "fixed inset-0 z-50 pointer-events-auto bg-black/45 backdrop-blur-[6px] transparency-reduce:backdrop-blur-none transparency-reduce:bg-black/60",
               overlayClassName
             )}
             role="presentation"
@@ -199,18 +199,21 @@ export function Dialog({
             className={cn(
               "fixed z-50 pointer-events-auto",
               POSITION_CLASSES[position],
-              "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 shadow-[var(--ds-shadow-elevated)]",
+              "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl p-5 dialog-surface",
               TONE_PANEL[tone],
               SIZE_CLASSES[size],
               className
             )}
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96 }}
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : { duration: DURATION_BASE, ease: EASE_OUT }
+                : {
+                    ...SPRING_SNAP,
+                    opacity: { duration: DURATION_FAST, ease: EASE_OUT },
+                  }
             }
           >
             {closeButton ? (

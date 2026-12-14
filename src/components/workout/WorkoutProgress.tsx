@@ -2,13 +2,15 @@ import type { ReactNode } from "react";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import type { LiftFigure } from "@/lib/liftFigures";
 import { formatClock } from "@/utils/formatters";
+import RollingNumber from "@/components/ui/RollingNumber";
 
 /**
  * The session as three figures under its name (DS4): the time, the sets
  * that count done of planned, and the work, kg/lb lifted (or reps for a
  * bodyweight session), as Hevy puts Duration, Volume and Sets under its
  * bar. Only this component updates each second, leaving the set editor
- * untouched.
+ * untouched. Completed sets and volume roll through `RollingNumber` so
+ * ticking a set feels like a mechanical chronograph.
  */
 export default function WorkoutProgress({
   startedAt,
@@ -32,13 +34,15 @@ export default function WorkoutProgress({
         <Figure label="time">{formatClock(elapsed)}</Figure>
         <Figure label="sets">
           <span aria-hidden="true">
-            {completed}/{total}
+            <RollingNumber value={completed} />/{total}
           </span>
           <span className="sr-only">
             {completed} of {total}
           </span>
         </Figure>
-        <Figure label={work.unit}>{work.format(work.to)}</Figure>
+        <Figure label={work.unit}>
+          <RollingNumber value={work.to} formatted={work.format(work.to)} />
+        </Figure>
       </dl>
     </div>
   );

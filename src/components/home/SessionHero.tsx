@@ -242,7 +242,8 @@ export default function SessionHero({
           size: "compact",
           tone: "flat",
           padded: false,
-          className: "relative",
+          className:
+            "relative motion-safe:transition-transform has-[>button:active]:scale-[0.988]",
         })}
       >
         {previewButton}
@@ -381,7 +382,7 @@ export default function SessionHero({
   return (
     <div
       className={cn(
-        "@container relative overflow-hidden rounded-2xl p-4 has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-primary",
+        "@container relative overflow-hidden rounded-2xl p-4 motion-safe:transition-transform has-[>button:active]:scale-[0.988] has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-primary",
         heroSurfaceClass
       )}
       data-hero=""

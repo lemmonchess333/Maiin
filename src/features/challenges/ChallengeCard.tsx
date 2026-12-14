@@ -453,7 +453,7 @@ export function ChallengeCard({
                       transition={{ duration: 0.6, ease: EASE_OUT }}
                       /* The sport's colour, reached or not: a full bar says
                          it, and gold is kept for a new best. */
-                      className={`h-full w-full rounded-full ${barFill}`}
+                      className={`h-full w-full rounded-full progress-fill-sheen ${barFill}`}
                     />
                   </div>
                 </div>
@@ -546,7 +546,7 @@ export function ChallengeCard({
                   /* The sport's colour at every tier. The tier shows on its
                      marker below and on the badge, never as the fill: a
                      bronze bar beside purple and coral read as food. */
-                  className={`h-full w-full rounded-full ${barFill}`}
+                  className={`h-full w-full rounded-full progress-fill-sheen ${barFill}`}
                 />
               </div>
               {/* Tier markers — `isTierAchieved` encapsulates the

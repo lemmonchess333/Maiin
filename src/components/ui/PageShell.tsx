@@ -41,7 +41,7 @@ import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
-import { DURATION_FAST, EASE_OUT } from "@/lib/motion";
+import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { pageItemVariant, pageStaggerContainer } from "./pageMotion";
 
@@ -190,26 +190,35 @@ export default function PageShell({
               <m.div
                 key="compact-page-header"
                 data-testid="compact-page-header"
-                initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
+                initial={
+                  prefersReducedMotion
+                    ? false
+                    : { opacity: 0, y: -10, scale: 0.94 }
+                }
+                animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={
-                  prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }
+                  prefersReducedMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: -8, scale: 0.96 }
                 }
                 transition={
                   prefersReducedMotion
                     ? { duration: 0 }
-                    : { duration: DURATION_FAST, ease: EASE_OUT }
+                    : {
+                        ...SPRING_SNAP,
+                        opacity: { duration: DURATION_FAST, ease: EASE_OUT },
+                      }
                 }
-                className="fixed top-0 left-0 right-0 z-40 lg:left-56 border-b border-border/60 bg-background/85 backdrop-blur-xl transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
-                style={{ paddingTop: "var(--safe-top)" }}
+                className="pointer-events-none fixed top-0 left-0 right-0 z-40 lg:left-56 compact-header-veil pb-2.5"
+                style={{ paddingTop: "calc(var(--safe-top) + 6px)" }}
               >
-                <div className="mx-auto flex h-11 max-w-md items-center justify-center px-[16px] md:max-w-lg lg:max-w-2xl">
+                <div className="mx-auto flex max-w-md items-center justify-center px-[16px] md:max-w-lg lg:max-w-2xl">
                   <Button
                     variant="ghost"
                     size="md"
                     onClick={scrollToTop}
                     aria-label="Scroll to top"
-                    className="max-w-full truncate px-3 text-base font-bold text-foreground"
+                    className="liquid-glass-pill pointer-events-auto max-w-[75%] truncate rounded-full px-5 text-sm font-bold text-foreground hover:bg-transparent"
                   >
                     {title}
                   </Button>

@@ -965,9 +965,210 @@ select.ds-input:focus {
    takes what does show: the card's lit edge, a hairline of light along
    its rounded top. No sheet draws a top border of its own, so the edge is
    never doubled (`sheetToastGlass.test.ts`). */
-.dark .sheet-surface {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+.sheet-surface {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 -14px 38px -8px rgba(16, 16, 24, 0.16);
 }
+.dark .sheet-surface {
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.08),
+    0 -18px 44px -8px rgba(0, 0, 0, 0.62);
+}
+
+/* Dialog panel specular rim — mirrors the sheet and floating glass ladder. */
+.dialog-surface {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 20px 50px -12px rgba(16, 16, 24, 0.22),
+    0 0 0 0.5px rgba(0, 0, 0, 0.06);
+}
+.dark .dialog-surface {
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.22),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.1),
+    0 24px 60px -12px rgba(0, 0, 0, 0.72);
+}
+
+/* Shared Apple Liquid Glass floating pill/droplet surface for scrolled
+   headers (`PageShell`) and pull-to-refresh (`PullToRefreshIndicator`).
+   Shares the exact optical DNA of `.bottom-nav-frost` without bleeding
+   glass onto content cards. */
+.liquid-glass-pill {
+  position: relative;
+  isolation: isolate;
+  background: var(--surface-solid);
+  background-color: color-mix(
+    in srgb,
+    var(--surface-solid) var(--nav-surface-opacity),
+    transparent
+  );
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.52) 0%,
+    rgba(255, 255, 255, 0.1) 52%,
+    rgba(0, 0, 0, 0.03) 100%
+  );
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    var(--ds-shadow-nav),
+    inset 0 1.5px 0.5px var(--nav-frost-highlight),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.05);
+  -webkit-backdrop-filter: blur(28px) saturate(1.9) brightness(1.03);
+  backdrop-filter: blur(28px) saturate(1.9) brightness(1.03);
+}
+.liquid-glass-pill::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(255, 255, 255, 0.2) 38%,
+    rgba(0, 0, 0, 0.05) 66%,
+    rgba(255, 255, 255, 0.65) 100%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+.dark .liquid-glass-pill {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.15) 0%,
+    rgba(255, 255, 255, 0.03) 50%,
+    rgba(255, 255, 255, 0.07) 100%
+  );
+  box-shadow:
+    var(--ds-shadow-nav),
+    inset 0 1px 0.5px var(--nav-frost-highlight),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(28px) saturate(1.85) brightness(1.1);
+  backdrop-filter: blur(28px) saturate(1.85) brightness(1.1);
+}
+.dark .liquid-glass-pill::before {
+  background: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.52) 0%,
+    rgba(255, 255, 255, 0.1) 36%,
+    rgba(255, 255, 255, 0.03) 64%,
+    rgba(255, 255, 255, 0.28) 100%
+  );
+}
+
+/* Soft top-edge veil behind `PageShell`'s floating Liquid Glass title pill,
+   replacing the rigid full-width divider strip. */
+.compact-header-veil {
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--background) / 0.84) 0%,
+    hsl(var(--background) / 0.42) 62%,
+    hsl(var(--background) / 0) 100%
+  );
+}
+
+/* Selected pill specular depth inside `SegmentedControl` tracks (neutral
+   chrome per DS10 — preserves `bg-segment-selected` fill verbatim). */
+.segment-pill-surface {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 2px 6px -1px rgba(0, 0, 0, 0.18),
+    0 1px 2px rgba(0, 0, 0, 0.1);
+}
+.dark .segment-pill-surface {
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.34),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 2px 8px rgba(0, 0, 0, 0.36);
+}
+
+/* iOS 26 Liquid-stretch switch knob: subtle specular dome + horizontal
+   capsule elongation while pressed (`data-pressed="true"`). */
+.toggle-knob-glass {
+  box-shadow:
+    0 1.5px 4px rgba(0, 0, 0, 0.24),
+    0 0 0 0.5px rgba(0, 0, 0, 0.06),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.9);
+  transition:
+    transform var(--ds-transition-fast),
+    box-shadow var(--ds-transition-fast);
+}
+.toggle-knob-glass[data-pressed="true"] {
+  transform: scale(1.26, 0.94);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.28),
+    0 0 0 0.5px rgba(255, 255, 255, 0.45),
+    inset 0 1px 1px rgba(255, 255, 255, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .toggle-knob-glass,
+  .toggle-knob-glass[data-pressed="true"] {
+    transition: none;
+    transform: none;
+  }
+}
+
+/* Subtle 1px illuminated glass-tube sheen along progress bar fills. */
+.progress-fill-sheen {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+}
+.dark .progress-fill-sheen {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+/* Reduced transparency & no-backdrop fallbacks for `.liquid-glass-pill`. */
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .liquid-glass-pill,
+  .dark .liquid-glass-pill {
+    background: var(--surface-solid);
+  }
+  .liquid-glass-pill::before {
+    display: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass-pill,
+  .dark .liquid-glass-pill {
+    background: var(--surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .liquid-glass-pill::before {
+    display: none;
+  }
+}
+:root[data-reduced-transparency] .liquid-glass-pill {
+  background: var(--surface-solid);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-reduced-transparency] .liquid-glass-pill::before {
+  display: none;
+}
+@media (forced-colors: active) {
+  .liquid-glass-pill,
+  .dark .liquid-glass-pill {
+    background: Canvas;
+    background-image: none;
+    border-color: CanvasText;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .liquid-glass-pill::before {
+    display: none;
+  }
+}
+
 /* The grab handle. The border grey it was drawn in measured 1.33:1 on
    the dark sheet and 1.13:1 on the light one, so the sign that the sheet
    can be pulled down all but went. The secondary grey at 45% is 2.4:1 on

@@ -121,7 +121,10 @@ export function BottomSheet({
     >
       <Drawer.Portal>
         <Drawer.Overlay
-          className={cn("fixed inset-0 bg-black/50 z-40", overlayClassName)}
+          className={cn(
+            "fixed inset-0 z-40 bg-black/45 backdrop-blur-[6px] transparency-reduce:backdrop-blur-none transparency-reduce:bg-black/60",
+            overlayClassName
+          )}
         />
         <Drawer.Content
           /* No description supplied -> explicitly declare there is no
@@ -132,7 +135,7 @@ export function BottomSheet({
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
             "fixed bottom-0 left-0 right-0 z-50 sm:max-w-lg sm:mx-auto",
-            "rounded-t-2xl flex flex-col bg-background sheet-surface safe-area-pb",
+            "rounded-t-3xl flex flex-col bg-background sheet-surface safe-area-pb",
             maxHeight,
             className
           )}
@@ -168,7 +171,7 @@ export function BottomSheet({
               {/* Drag handle — vaul styles this as the drag affordance
                   out of the box; this is the visual one Tropos uses. */}
               <div className="flex justify-center pt-3 pb-2">
-                <div className="w-10 h-1 rounded-full sheet-handle" />
+                <div className="w-10 h-[4.5px] rounded-full sheet-handle" />
               </div>
               {title ? (
                 <div className="flex items-start justify-between gap-2 px-4 pb-3 border-b border-border/30">

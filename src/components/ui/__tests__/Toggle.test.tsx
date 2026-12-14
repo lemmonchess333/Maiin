@@ -59,26 +59,55 @@ afterEach(() => {
 });
 
 describe("Toggle's knob", () => {
-  it("slides from where it was to its new place when tapped", () => {
+  it("slides from where it was to its new place with mid-travel liquid stretch when tapped", () => {
     render(<Switch />);
     fireEvent.click(screen.getByRole("switch", { name: "Reminders" }));
 
     expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
     expect(animate).toHaveBeenCalledTimes(1);
     expect(animate).toHaveBeenCalledWith(
-      [{ transform: "translateX(-15px)" }, { transform: "none" }],
+      [
+        { transform: "translateX(-15px) scale(1, 1)" },
+        { transform: "translateX(-6.3px) scale(1.32, 0.9)", offset: 0.45 },
+        { transform: "none" },
+      ],
       { duration: 200, easing: "cubic-bezier(0.77, 0, 0.175, 1)" }
     );
   });
 
-  it("slides back the other way when tapped off", () => {
+  it("slides back the other way with liquid stretch when tapped off", () => {
     render(<Switch initial />);
     fireEvent.click(screen.getByRole("switch", { name: "Reminders" }));
 
     expect(animate).toHaveBeenCalledWith(
-      [{ transform: "translateX(15px)" }, { transform: "none" }],
+      [
+        { transform: "translateX(15px) scale(1, 1)" },
+        { transform: "translateX(6.3px) scale(1.32, 0.9)", offset: 0.45 },
+        { transform: "none" },
+      ],
       expect.anything()
     );
+  });
+
+  it("elongates the glass knob on press and supports horizontal swipe-to-flip", () => {
+    render(<Switch />);
+    const sw = screen.getByRole("switch", { name: "Reminders" });
+    const knob = sw.querySelector(".toggle-knob-glass") as HTMLElement;
+    expect(knob).not.toBeNull();
+
+    fireEvent.pointerDown(sw, { pointerId: 1, button: 0, clientX: 100 });
+    expect(knob).toHaveAttribute("data-pressed", "true");
+
+    // Swipe right flips switch ON without waiting for click
+    fireEvent.pointerMove(sw, { pointerId: 1, clientX: 114 });
+    expect(sw).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.pointerUp(sw, { pointerId: 1, clientX: 114 });
+    expect(knob).not.toHaveAttribute("data-pressed");
+
+    // Trailing browser click after a swipe must not immediately undo it
+    fireEvent.click(sw);
+    expect(sw).toHaveAttribute("aria-checked", "true");
   });
 
   it("just shows a state that arrives without a tap", () => {
