@@ -84,10 +84,10 @@ submitting".
 - [ ] **8. The demo account.** Set up the account App Review signs in
       with: setup finished, email verified, a few weeks of workouts, runs,
       meals and weigh-ins, following someone and in one Space. Passing:
-      its uid is the second uid on `REVENUECAT_SANDBOX_UIDS` and the one on
-      `DISCOVERY_HIDDEN_UIDS` (both are deployed, agent check 2); signed in
-      as it on TestFlight, buying Monthly opens the photo scan with no Pro
-      offer, and Together, the league and Spaces are not empty.
+      its uid is on `DISCOVERY_HIDDEN_UIDS` (deployed, agent check 2; App Store
+      sandbox purchases now unlock Pro for any account, including fresh review
+      sign-ups); signed in as it on TestFlight, buying Monthly opens the photo
+      scan with no Pro offer, and Together, the league and Spaces are not empty.
       From: "App Review submission checks"; "Leagues, challenges and Spaces
       from the first day, filling up".
 - [ ] **9. The build Apple holds.** App Store Connect, the newest
@@ -261,8 +261,9 @@ submitting".
       lapse (a few minutes). Passing: Apple's sheet opens and Pro is on at
       once (a photo scan works), the Pro card shows "Free trial until …"
       with the last day to cancel, Restore turns Pro on, and after the
-      lapse the account reads Free. A purchase on an account not on the
-      sandbox list leaves it Free.
+      lapse the account reads Free. A purchase on a fresh account not on
+      `REVENUECAT_SANDBOX_UIDS` also unlocks Pro (only web/Play sandbox
+      links require the allow-list).
       From: "Sign-up at the end of setup, then a trial offer (A6)";
       "RevenueCat server side"; "The trial reminder"; "Finishing a lift and
       checkout as one state each".

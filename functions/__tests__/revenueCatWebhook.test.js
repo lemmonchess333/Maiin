@@ -44,6 +44,7 @@ function subscriber({
   requestMs = NOW,
   entitlement = true,
   sandbox = false,
+  store = "app_store",
   periodType,
   purchaseAtMs,
 } = {}) {
@@ -62,7 +63,7 @@ function subscriber({
       subscriptions: {
         [MONTHLY]: {
           expires_date: iso(expires),
-          store: "app_store",
+          store,
           is_sandbox: sandbox,
           ...(periodType && { period_type: periodType }),
           ...(purchaseAtMs && { purchase_date: iso(purchaseAtMs) }),
@@ -261,8 +262,9 @@ describe("revenueCatWebhook — syncing", () => {
       trial: { atMs: trialStart, source: "ios_iap" },
       paid: { atMs: NOW + 6 * DAY, source: "ios_iap" },
     });
-    expect(JSON.stringify(db.data.get("users/uid-1").activationBillingFirsts))
-      .not.toContain("200000");
+    expect(
+      JSON.stringify(db.data.get("users/uid-1").activationBillingFirsts)
+    ).not.toContain("200000");
   });
 
   it("does not count a sandbox RevenueCat purchase as a billing start", async () => {
@@ -603,15 +605,51 @@ describe("syncRevenueCatEntitlement", () => {
 });
 
 describe("sandbox purchases, through the webhook and the sync", () => {
-  it("grant Pro to a listed uid", async () => {
+  it("grant Pro for App Store sandbox purchases even with no allow-list", async () => {
+    const db = memoryFirestore({
+      "users/uid-reviewer": { subscriptionTier: "free" },
+      "users/uid-tester": { subscriptionTier: "free" },
+    });
+    const rc = fakeRevenueCat({
+      "uid-reviewer": subscriber({ sandbox: true, store: "app_store" }),
+      "uid-tester": subscriber({ sandbox: true, store: "app_store" }),
+    });
+
+    const res = await deliver(
+      db,
+      rc,
+      purchase({ app_user_id: "uid-reviewer", id: "evt-ios-s1" })
+    );
+    expect(res.statusCode).toBe(200);
+    expect(db.data.get("users/uid-reviewer")).toMatchObject({
+      subscriptionTier: "pro",
+      subscriptionSource: "ios_iap",
+      revenueCat: {
+        entitlementActive: true,
+        sandbox: true,
+        store: "app_store",
+      },
+    });
+
+    expect(
+      await handleSync({ auth: { uid: "uid-tester" } }, deps(db, rc.fetchImpl))
+    ).toEqual({
+      result: "granted",
+      tier: "pro",
+      expiresAt: iso(NOW + 30 * DAY),
+    });
+    expect(refusals()).toEqual([]);
+  });
+
+  it("grant Pro for web sandbox purchases to a listed uid", async () => {
     process.env.REVENUECAT_SANDBOX_UIDS = " uid-owner , ,uid-review ,";
     const db = memoryFirestore({
       "users/uid-owner": { subscriptionTier: "free" },
       "users/uid-review": { subscriptionTier: "free" },
     });
     const rc = fakeRevenueCat({
-      "uid-owner": subscriber({ sandbox: true }),
-      "uid-review": subscriber({ sandbox: true }),
+      "uid-owner": subscriber({ sandbox: true, store: "rc_billing" }),
+      "uid-review": subscriber({ sandbox: true, store: "rc_billing" }),
     });
 
     const res = await deliver(
@@ -622,8 +660,12 @@ describe("sandbox purchases, through the webhook and the sync", () => {
     expect(res.statusCode).toBe(200);
     expect(db.data.get("users/uid-owner")).toMatchObject({
       subscriptionTier: "pro",
-      subscriptionSource: "ios_iap",
-      revenueCat: { entitlementActive: true, sandbox: true },
+      subscriptionSource: "stripe",
+      revenueCat: {
+        entitlementActive: true,
+        sandbox: true,
+        store: "rc_billing",
+      },
     });
 
     expect(
@@ -636,10 +678,12 @@ describe("sandbox purchases, through the webhook and the sync", () => {
     expect(refusals()).toEqual([]);
   });
 
-  it("grant nothing to anyone else, and log the refusal without a transaction id", async () => {
+  it("refuse web sandbox purchases for unlisted uids, and log the refusal without a transaction id", async () => {
     process.env.REVENUECAT_SANDBOX_UIDS = "uid-owner";
     const db = memoryFirestore({ "users/uid-1": { subscriptionTier: "free" } });
-    const rc = fakeRevenueCat({ "uid-1": subscriber({ sandbox: true }) });
+    const rc = fakeRevenueCat({
+      "uid-1": subscriber({ sandbox: true, store: "rc_billing" }),
+    });
 
     const res = await deliver(db, rc, purchase({ id: "evt-s2" }));
     expect(res.statusCode).toBe(200);
@@ -653,14 +697,18 @@ describe("sandbox purchases, through the webhook and the sync", () => {
     const user = db.data.get("users/uid-1");
     expect(user).toMatchObject({
       subscriptionTier: "free",
-      revenueCat: { entitlementActive: false, sandbox: true },
+      revenueCat: {
+        entitlementActive: false,
+        sandbox: true,
+        store: "rc_billing",
+      },
     });
     expect(user).not.toHaveProperty("subscriptionSource");
     expect(user).not.toHaveProperty("subscriptionExpiresAt");
 
     const refused = {
       uid: "uid-1",
-      store: "app_store",
+      store: "rc_billing",
       productId: MONTHLY,
       result: "not-ours",
     };
@@ -673,18 +721,20 @@ describe("sandbox purchases, through the webhook and the sync", () => {
     expect(printed).not.toContain(purchase().original_transaction_id);
   });
 
-  it("leave Pro from another source alone", async () => {
+  it("leave Pro from another source alone when a non-App-Store sandbox purchase is refused", async () => {
     process.env.REVENUECAT_SANDBOX_UIDS = "uid-owner";
     const stripePro = { subscriptionTier: "pro", subscriptionSource: "stripe" };
     const db = memoryFirestore({ "users/uid-1": structuredClone(stripePro) });
-    const rc = fakeRevenueCat({ "uid-1": subscriber({ sandbox: true }) });
+    const rc = fakeRevenueCat({
+      "uid-1": subscriber({ sandbox: true, store: "rc_billing" }),
+    });
     await deliver(db, rc, purchase({ id: "evt-s3" }));
     await handleSync({ auth: { uid: "uid-1" } }, deps(db, rc.fetchImpl));
     expect(db.data.get("users/uid-1")).toMatchObject(stripePro);
     expect(refusals()).toHaveLength(2);
   });
 
-  it("grant nothing to anybody while the list is unset or empty", async () => {
+  it("grant nothing for web or Play sandbox purchases while the list is unset or empty", async () => {
     for (const [i, value] of [undefined, "", "   ", " , ,"].entries()) {
       if (value === undefined) delete process.env.REVENUECAT_SANDBOX_UIDS;
       else process.env.REVENUECAT_SANDBOX_UIDS = value;
@@ -692,7 +742,9 @@ describe("sandbox purchases, through the webhook and the sync", () => {
       const db = memoryFirestore({
         "users/uid-1": { subscriptionTier: "free" },
       });
-      const rc = fakeRevenueCat({ "uid-1": subscriber({ sandbox: true }) });
+      const rc = fakeRevenueCat({
+        "uid-1": subscriber({ sandbox: true, store: "rc_billing" }),
+      });
       await deliver(db, rc, purchase({ id: `evt-empty-${i}` }));
       const synced = await handleSync(
         { auth: { uid: "uid-1" } },

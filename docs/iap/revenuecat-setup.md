@@ -148,21 +148,24 @@ on the webhook secret's page.
 The public key just goes in the Vite prod env (and the GitHub Actions build
 env). **Never** put the webhook/REST secrets in Vite — they're server-only.
 
-### Sandbox purchases grant Pro only to listed uids
+### Sandbox purchases: App Store open, web/Play held to listed uids
 
-A sandbox purchase (TestFlight, StoreKit testing) costs nothing, and anyone
-with a test build can attach one to any App User ID through the public SDK
-key. So `revenueCatWebhook` and `syncRevenueCatEntitlement` grant Pro for a
-sandbox purchase only when the buyer's Firebase uid is in
-`REVENUECAT_SANDBOX_UIDS`: your own account and App Review's demo login. For
-anyone else the purchase goes through in the store, the user stays free, and
-the function logs `revenueCat.sandbox_refused` with the uid. Unset or empty
-means no sandbox purchase grants Pro to anyone. Production purchases are
+> **Updated 2026-12-14 (owner call):** App Store (`app_store`, `mac_app_store`)
+> sandbox purchases now grant Pro for any account (`OPEN_SANDBOX_STORES` in
+> `functions/lib/revenueCatEntitlement.js`), because only Apple-signed
+> TestFlight, Xcode, and App Review binaries can produce Apple-verified sandbox
+> receipts (production App Store builds cannot) and Apple auto-expires sandbox
+> subscriptions after a few accelerated cycles. This prevents Guideline 2.1(b)
+> rejections when App Review creates a fresh account and buys from setup's trial
+> offer.
+
+Web sandbox links (`rc_billing`, `stripe`, `paddle`, where anyone with the link
+can use a test card) and Play (`play_store`) sandbox purchases still grant Pro
+only when the buyer's Firebase uid is in `REVENUECAT_SANDBOX_UIDS`. For anyone
+else on those stores the user stays free and the function logs
+`revenueCat.sandbox_refused` with the uid. Unset or empty means no
+non-App-Store sandbox purchase grants Pro to anyone. Production purchases are
 unaffected.
-
-**Put App Review's demo account uid on the list before you submit.** The
-reviewer buys in the sandbox. Without their uid on the list the purchase
-succeeds and Pro never unlocks, which reads to them as a broken purchase.
 
 It is a plain setting, not a secret, set the way `ADMIN_UIDS` is
 (`functions/adminAuth.js`): as a repository variable that the functions
