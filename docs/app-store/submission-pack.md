@@ -277,12 +277,10 @@ password and doesn't expire. Before submitting, the account should:
   scripts only work against the emulator);
 - follow someone, and be a member of one Space with a post;
 - be free, not Pro, so the reviewer can buy;
-- have its uid in `REVENUECAT_SANDBOX_UIDS`, or its sandbox purchase won't
-  turn Pro on (`docs/iap/revenuecat-setup.md`, Part C), and in
-  `DISCOVERY_HIDDEN_UIDS`, so its posts stay out of everyone's Explore.
-
-If you decide instead to let App Store sandbox purchases through for every
-account (the audit, 2.1), drop the sentence about it from the notes.
+- have its uid in `DISCOVERY_HIDDEN_UIDS`, so its posts stay out of everyone's
+  Explore. (App Store sandbox purchases now grant Pro for any account, so
+  reviewers can also buy on a fresh account they create during review; web and
+  Play sandbox links remain behind `REVENUECAT_SANDBOX_UIDS`.)
 
 **Attachment.** If App Review asks about the background modes, the video
 in the backlog row (a strap paired, then a run with the screen locked).
@@ -295,7 +293,7 @@ submit; the 24-hour promise is yours to keep.
 ```text
 Tropos is a training and food app. Setup asks about goals, training days, equipment and experience, builds a weekly lifting and running plan and a daily calorie target, then opens Home.
 
-The demo account has finished setup, several weeks of logs and a verified email. Please make test purchases on this account: a sandbox purchase turns Pro on only for the accounts we list for testing.
+The demo account has finished setup, several weeks of logs and a verified email. You can also create a new account and test in-app purchases on it.
 
 Where to find things
 - Today's session: the card at the top of Home. Start opens the workout.

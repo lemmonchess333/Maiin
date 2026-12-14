@@ -8,7 +8,7 @@
 // it says (decided in lib/revenueCatEntitlement.js). Neither trusts the
 // event body for an entitlement, so a replayed or reordered delivery cannot
 // grant or remove Pro on its own say-so. Both go through syncUser, which is
-// where a sandbox purchase is held to REVENUECAT_SANDBOX_UIDS.
+// where non-App-Store sandbox purchases are held to REVENUECAT_SANDBOX_UIDS.
 //
 // 1st-gen triggers, like every export here: firebase-functions/v1.
 const functions = require("firebase-functions/v1");
@@ -83,9 +83,10 @@ async function fetchSubscriber(uid, { apiKey, fetchImpl = fetch }) {
  * reported as `no-user` before RevenueCat is called. The write runs in a
  * transaction so the staleness check and the write see the same document.
  *
- * A sandbox purchase counts only when the uid is on REVENUECAT_SANDBOX_UIDS.
- * The webhook and the callable both reach the plan through here, so the
- * list is checked in one place for both.
+ * App Store sandbox purchases count for any account; web and Play sandbox
+ * purchases count only when the uid is on REVENUECAT_SANDBOX_UIDS. The
+ * webhook and the callable both reach the plan through here, so the rule is
+ * checked in one place for both.
  *
  * `reportedPrice` is the price the app sold the plan at, from the callable
  * only (readReportedPrice has checked it). RevenueCat does not hold a
