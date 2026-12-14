@@ -15,6 +15,9 @@ reason; a custom intercept isn't even possible on iOS.
 web/Stripe storefront (the Stripe backend stays dormant — Sub4). So there is one
 save-offer to configure today (Apple), and a second to add when Android ships
 (Google Play). Both are store config, not code.
+STATUS (2026-12-14, legal audit §5.3): future web sales moved to RevenueCat
+Billing on Stripe (`docs/iap/revenuecat-setup.md`, Part W), kept off at launch
+until `REVENUECAT_WEB_PURCHASE_TOKEN` is configured.
 
 ---
 

@@ -849,13 +849,13 @@ export const SPACE_DEFS: SpaceDef[] = [
     accent: "running",
     icon: "flag",
     event: {
-      dateKey: "2026-10-18",
+      dateKey: "2027-10-31",
       distance: "marathon",
       city: "Amsterdam",
       countryCode: "NL",
       countryFlag: "🇳🇱",
-      websiteUrl: "https://www.tcsamsterdammarathon.eu/",
-      entryUrl: "https://www.tcsamsterdammarathon.eu/registration",
+      websiteUrl: "https://www.tcsamsterdammarathon.nl/en/",
+      entryUrl: "https://www.tcsamsterdammarathon.nl/en/register",
     },
   },
   {

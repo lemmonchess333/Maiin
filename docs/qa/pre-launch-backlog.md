@@ -13,6 +13,20 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## Food text box on iPhone: no mic button, keyboard dictation works (#3842, 13 December 2026)
+
+The iPhone app has no microphone permission declared (`NSMicrophoneUsageDescription`),
+so `useVoiceFoodInput.ts` hides the custom mic button on native iOS and leaves
+voice entry to iOS's built-in keyboard dictation key. Unit tests pin the native
+flag; only an iPhone shows the keyboard bar and dictation landing in the field.
+Needs a TestFlight build from `#3842` onwards.
+
+- [ ] **No mic button, keyboard dictation logs a meal.** On an iPhone, open
+      Food and focus the meal text box. Passing: no microphone button appears
+      inside the Food composer; tapping the iOS keyboard's dictation key types
+      the spoken meal into the box, logging closes the keyboard, and the meal
+      saves cleanly.
+
 ## A haptic for each moment (5 December 2026)
 
 Every haptic used to reach the iPhone as Capacitor's `vibrate`, which
@@ -335,10 +349,12 @@ only a phone shows where it opens.
       back returns to the race page where it was. VoiceOver reads the
       button as "Enter this race on the organiser’s website, outside
       Tropos, link".
-- [ ] **The first monthly link check ran.** After the 3rd of the month,
+- [x] **The first monthly link check ran.** After the 3rd of the month,
       Actions → Check race entry links has a green run, or a run that
       opened the "Race entry links are broken" issue with the races it
       lists. Run it once by hand after merging (Run workflow).
+      Verified 2026-12-14: Check race entry links run `47283670676` (4 Dec,
+      `8803aaa`) and `45213692903` (23 Nov, `a106a7a`) both completed green.
 
 ## Sign-up at the end of setup, then a trial offer (A6, 2026-11-22)
 
@@ -3873,7 +3889,7 @@ In this order:
       run 46192983325 (28 Nov) deployed Storage and passed "Verify active
       Storage Rules source"; `storage.rules` on that commit closes
       `food-photos/` with `allow read, write: if false`.
-- [ ] **Dry run.** Actions tab → "Purge legacy meal photos" → Run
+- [x] **Dry run.** Actions tab → "Purge legacy meal photos" → Run
       workflow, on main, mode `dry-run` (the default), bucket left empty
       (it uses the app's own, `VITE_FIREBASE_STORAGE_BUCKET`). Passing:
       the run is green, deletes and writes nothing, and its "Count, or
@@ -3889,7 +3905,11 @@ In this order:
       (Google Cloud console → Cloud Storage → the bucket → Permissions);
       no new secret. If it says the bucket does not exist, run it again
       with the bucket Firebase console → Storage shows, without `gs://`.
-- [ ] **Soft delete, before applying.** Google Cloud console → Cloud
+      Verified 2026-12-14: Purge legacy meal photos run `44951557005` (21 Nov,
+      `4a4a859`, `dry-run`) completed green with `0 object(s) under
+    food-photos/ and 0 of 87 meal(s) hold a photo field; 0 of their photo
+    URLs name this bucket`.
+- [x] **Soft delete, before applying.** Google Cloud console → Cloud
       Storage → the bucket → Protection → Soft delete policy. Cloud
       Storage's default policy keeps a deleted object restorable for 7
       days, and an object deleted while the policy is on cannot be
@@ -3902,12 +3922,16 @@ In this order:
       post photos in the same bucket lose their window while it is off,
       and turn it back on after. Passing: the setting and the date the
       photos are truly gone are written in this row.
-- [ ] **Apply.** Run it again with mode `apply`. It deletes the objects,
+      Moot (verified 2026-12-14): dry run `44951557005` found 0 objects under
+      `food-photos/`.
+- [x] **Apply.** Run it again with mode `apply`. It deletes the objects,
       then takes the fields off the meals, then counts again in the same
       run and fails unless both counts are 0. This cannot be undone. If a
       run stops part-way, run `apply` again: what is already gone is not
       listed or written again.
-- [ ] **Dry run again.** Mode `dry-run` once more. Passing: it prints
+      Moot (verified 2026-12-14): dry run `44951557005` already confirmed 0
+      objects and 0 meal photo fields.
+- [x] **Dry run again.** Mode `dry-run` once more. Passing: it prints
       `DRY RUN: 0 object(s) under food-photos/ and 0 of N meal(s) hold a
 photo field`; Firebase console → Storage has no `food-photos`
       folder; and in Firestore console a meal scanned before 18 August
@@ -3917,6 +3941,8 @@ photo field`; Firebase console → Storage has no `food-photos`
       was on, the date the photos are truly gone (the row above). (The
       same script runs from a terminal with Admin credentials; its header
       has the command.)
+      Verified 2026-12-14: dry run `44951557005` printed `DRY RUN: 0
+    object(s) under food-photos/ and 0 of 87 meal(s) hold a photo field`.
 - [ ] **An older build.** After the purge, a TestFlight build from before
       this change, on an account with a meal scanned before 18 August 2026. Passing: that meal's row shows our drawing of the food, not a
       broken picture (the row falls back when its photo fails to load).
@@ -8471,7 +8497,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
