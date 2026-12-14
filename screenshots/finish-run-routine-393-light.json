@@ -1,0 +1,38 @@
+{
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "object": {
+    "widthShare": 1,
+    "top": 0,
+    "heightShare": 0.608
+  },
+  "textSizes": [
+    {
+      "size": 64,
+      "sample": "3.00"
+    },
+    {
+      "size": 20,
+      "sample": "Run done"
+    },
+    {
+      "size": 16,
+      "sample": "km in"
+    },
+    {
+      "size": 14,
+      "sample": "Mon"
+    },
+    {
+      "size": 12,
+      "sample": "3D Flyover"
+    },
+    {
+      "size": 10,
+      "sample": "1"
+    }
+  ],
+  "largestToNext": 3.2
+}
