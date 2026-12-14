@@ -74,6 +74,7 @@ export default function FoodMacroRow({
         <MacroColumn
           {...shared}
           macroKey="protein"
+          swapIndex={0}
           Icon={Beef}
           consumed={dailyTotals.protein}
           target={noGoal ? 0 : dailyTargets.protein}
@@ -84,6 +85,7 @@ export default function FoodMacroRow({
         <MacroColumn
           {...shared}
           macroKey="carbs"
+          swapIndex={1}
           Icon={Wheat}
           consumed={dailyTotals.carbs}
           target={noGoal ? 0 : dailyTargets.carbs}
@@ -94,6 +96,7 @@ export default function FoodMacroRow({
         <MacroColumn
           {...shared}
           macroKey="fat"
+          swapIndex={2}
           Icon={Avocado}
           consumed={dailyTotals.fat}
           target={dailyTargets.fat}

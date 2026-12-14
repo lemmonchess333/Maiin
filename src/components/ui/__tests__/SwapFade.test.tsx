@@ -19,9 +19,9 @@ beforeEach(() => {
   motion.reduce = false;
 });
 
-function Words({ mode }: { mode: string }) {
+function Words({ mode, direction }: { mode: string; direction?: 1 | -1 }) {
   return (
-    <SwapFade swapKey={mode}>
+    <SwapFade swapKey={mode} direction={direction}>
       {(swapped) => (
         <p data-testid="words" data-swapped={String(swapped)}>
           {mode}
@@ -73,10 +73,15 @@ describe("SwapFade", () => {
     );
   });
 
-  it("stays swapped after switching back", async () => {
-    const { rerender } = render(<Words mode="left" />);
-    rerender(<Words mode="logged" />);
-    rerender(<Words mode="left" />);
+  it("stays swapped after switching back and reverses direction", async () => {
+    const { rerender } = render(<Words mode="left" direction={-1} />);
+    rerender(<Words mode="logged" direction={1} />);
+    expect(copies()[1]).toHaveAttribute("data-swap-dir", "up");
+    await waitFor(() =>
+      expect(copies().map((c) => c.textContent)).toEqual(["logged"])
+    );
+    rerender(<Words mode="left" direction={-1} />);
+    expect(copies()[1]).toHaveAttribute("data-swap-dir", "down");
     await waitFor(() =>
       expect(copies().map((c) => c.textContent)).toEqual(["left"])
     );
