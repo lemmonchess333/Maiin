@@ -338,6 +338,56 @@
     opacity: 0;
   }
 }
+
+/* ─── CALORIE WHEEL DETENT & CHEVRON FLIP (CalorieRing) ───────
+   Crisp mechanical detent when toggling Left ↔ Logged: alternating a/b
+   names retrigger cleanly on rapid taps without remounting the SVG ring
+   (keeping arc progress untouched). Transform-only, gated on motion. */
+@keyframes ds-wheel-snap-a {
+  0% {
+    transform: scale(1);
+  }
+  26% {
+    transform: scale(0.95);
+  }
+  66% {
+    transform: scale(1.022);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes ds-wheel-snap-b {
+  0% {
+    transform: scale(1);
+  }
+  26% {
+    transform: scale(0.95);
+  }
+  66% {
+    transform: scale(1.022);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes ds-chevron-flip-up {
+  from {
+    transform: rotate(-180deg) scale(0.85);
+  }
+  to {
+    transform: rotate(0deg) scale(1);
+  }
+}
+@keyframes ds-chevron-flip-down {
+  from {
+    transform: rotate(180deg) scale(0.85);
+  }
+  to {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .ds-digit-up {
     animation: ds-digit-up 180ms var(--ease-out) both;
@@ -367,6 +417,18 @@
     transform-origin: left;
     animation: ds-segment-fill 340ms var(--ease-out) both;
     animation-delay: var(--bar-delay, 0ms);
+  }
+  .ds-wheel-snap-a {
+    animation: ds-wheel-snap-a 260ms var(--ease-out) both;
+  }
+  .ds-wheel-snap-b {
+    animation: ds-wheel-snap-b 260ms var(--ease-out) both;
+  }
+  .ds-chevron-flip-up {
+    animation: ds-chevron-flip-up 240ms var(--ease-out) both;
+  }
+  .ds-chevron-flip-down {
+    animation: ds-chevron-flip-down 240ms var(--ease-out) both;
   }
 }
 

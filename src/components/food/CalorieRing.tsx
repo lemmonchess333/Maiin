@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { m } from "framer-motion";
@@ -106,6 +107,21 @@ export default function CalorieRing({
   const reduce = useReducedMotion();
   const settled = reduce || !drawIn;
 
+  /* Count user mode flips after mount so each toggle triggers a crisp
+     one-shot wheel detent (`ds-wheel-snap-a/b`) without remounting the SVG. */
+  const [seenMode, setSeenMode] = useState(mode);
+  const [flipCount, setFlipCount] = useState(0);
+  if (mode !== seenMode) {
+    setSeenMode(mode);
+    setFlipCount((n) => n + 1);
+  }
+  const wheelSnapClass =
+    flipCount > 0 && !reduce
+      ? flipCount % 2 === 1
+        ? "ds-wheel-snap-a"
+        : "ds-wheel-snap-b"
+      : "";
+
   const hasTarget = target > 0;
   const remaining = hasTarget ? target - consumed : 0;
 
@@ -196,7 +212,7 @@ export default function CalorieRing({
         ariaLabel + ". Tap to toggle between calories left and calories logged."
       }
       className={cn(
-        "relative aspect-square block rounded-full active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        "relative aspect-square block rounded-full active:scale-[0.96] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         // Never wider than what holds it: at larger text on the phone
         // the ring's rem size outgrew its card.
         /* Food's wheel is 264px (Food11 call 2; 176 before), a drawing
@@ -209,7 +225,10 @@ export default function CalorieRing({
           : "@container w-[104px] max-w-full shrink-0"
       )}
     >
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="relative size-full">
+      <svg
+        viewBox={`0 0 ${SIZE} ${SIZE}`}
+        className={cn("relative size-full", wheelSnapClass)}
+      >
         <g transform={`rotate(-90 ${CENTER} ${CENTER})`}>
           <circle
             cx={CENTER}
@@ -283,7 +302,7 @@ export default function CalorieRing({
         </g>
       </svg>
 
-      {/* Centre text — cross-fades on mode toggle. aria-hidden because
+      {/* Centre text — snaps directionally on mode toggle. aria-hidden because
           the outer button's aria-label already announces the same value
           (and the mode toggle hint), so without this VoiceOver reads
           the calorie number twice on focus. */}
@@ -294,14 +313,19 @@ export default function CalorieRing({
         {hasTarget ? (
           <div className="flex flex-col items-center">
             {/* A tap on the wheel changes what the figure means, not the
-                food: the figure and its words swap with a short
-                crossfade, in step with the macros (`SwapFade`), and are
+                food: the figure and its words snap directionally in a
+                dial slot, in step with the macros (`SwapFade`), and are
                 never counted from one to the other: a count from "0
                 logged" to "3,400 left" passed "2,954 left", a figure the
                 day never had. A real change (a log, a delete) counts from
                 the old value to the new, and the first draw counts up
                 from zero. */}
-            <SwapFade swapKey={mode} className="justify-items-center">
+            <SwapFade
+              swapKey={mode}
+              direction={mode === "eaten" ? 1 : -1}
+              distance={hero ? 12 : 8}
+              className="justify-items-center"
+            >
               {(swapped) => (
                 <div className="flex flex-col items-center">
                   {/* Zero is a real value, not a placeholder: full
@@ -359,7 +383,14 @@ export default function CalorieRing({
                             (13px at the label's 14). */}
                         <ChevronsUpDown
                           data-tap-mark=""
-                          className="ml-1 inline-block size-[0.93em] align-[-0.08em]"
+                          className={cn(
+                            "ml-1 inline-block size-[0.93em] align-[-0.08em]",
+                            swapped &&
+                              !reduce &&
+                              (mode === "eaten"
+                                ? "ds-chevron-flip-up"
+                                : "ds-chevron-flip-down")
+                          )}
                           aria-hidden="true"
                         />
                       </>

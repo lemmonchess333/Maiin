@@ -1,4 +1,4 @@
-import { EASE_DRAWER, EASE_OUT } from "@/lib/motion";
+import { DURATION_BASE, EASE_DRAWER, EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, type ComponentType, type SVGProps } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { SkeletonText } from "@/components/LoadingSkeleton";
@@ -32,6 +32,8 @@ type IconComponent = ComponentType<
 
 interface MacroColumnProps {
   macroKey: MacroColumnKey;
+  /** Optional 0-based column index for the left-to-right mode-flip ripple. */
+  swapIndex?: number;
   Icon: IconComponent;
   consumed: number;
   target: number;
@@ -40,7 +42,7 @@ interface MacroColumnProps {
   /** The macro's colour, for its bar (and icon fallback). */
   color: string;
   /** Optional AA-contrast colour override for the macro glyph icon (e.g.
-   *  `useMacroPalette().text.*` so yellow Carbs icons clear 3:1+ on light cards). */
+   *  `useMacroPalette().icon.*` so yellow Carbs icons clear 3:1+ on light cards). */
   iconColor?: string;
   /** Display mode — "left" shows remaining, "eaten" shows what's logged */
   mode: CalorieRingMode;
@@ -65,8 +67,8 @@ interface MacroColumnProps {
    * shows on the tint.
    */
   size?: "tile" | "compact" | "row";
-  /** On a card whose header switch and calorie ring already state "Logged",
-   *  show the macro's target ("of 160g") in logged mode instead of
+  /** When the calorie wheel beside/above already states "kcal logged",
+   *  show each macro's daily target ("of 160g") in logged mode instead of
    *  repeating "logged" three more times. Falls back to "logged" when
    *  there is no target (infeasible split). */
   showTargetWhenLogged?: boolean;
@@ -156,6 +158,7 @@ export function MacroColumnPlaceholder({
 
 export default function MacroColumn({
   macroKey,
+  swapIndex,
   Icon,
   consumed,
   target,
@@ -180,6 +183,8 @@ export default function MacroColumn({
   const remaining = Math.max(0, target - consumed);
   const isOver = consumed > target && hasTarget;
   const isLeftMode = mode === "left";
+  const swapDirection: 1 | -1 = mode === "eaten" ? 1 : -1;
+  const swapDelay = swapIndex !== undefined ? (swapIndex + 1) * 0.022 : 0;
 
   /* The bar follows the left and logged switch as the calorie wheel's
      arc does (`ringFill` has the reasons and the one rule the wheel,
@@ -217,10 +222,9 @@ export default function MacroColumn({
   //   under target → "left"   (e.g. "151g left")
   //   over target  → "over"   (e.g. "5g over")
   // LOGGED mode (the stored mode key is "eaten"):
-  //   showTargetWhenLogged && hasTarget → "of 160g" (Home's card already
-  //     states "Logged" in its header switch and calorie ring, so showing
-  //     the target avoids repeating "logged" five times while surfacing
-  //     the daily goal)
+  //   showTargetWhenLogged && hasTarget → "of 160g" (the calorie wheel
+  //     already states "kcal logged", so showing each macro's daily target
+  //     avoids repeating "logged" four times while surfacing the daily goal)
   //   otherwise                         → "logged" (e.g. "14g logged")
   const displayLabel =
     isLeftMode && hasTarget
@@ -264,6 +268,7 @@ export default function MacroColumn({
   // crosses the previous target threshold fires the pulse.
   const prevConsumedRef = useRef<number>(consumed);
   const prevTargetRef = useRef<number>(target);
+  const prevModeRef = useRef<CalorieRingMode>(mode);
   const firstMountRef = useRef(true);
   const pulseOpacity = useMotionValue(1);
   // Food-delight #3: the macro glyph gets its own life. A small scale-pop
@@ -272,6 +277,19 @@ export default function MacroColumn({
   // halo (goalReached, below) leaves a lasting "you hit this" mark.
   const iconScale = useMotionValue(1);
   const goalReached = hasTarget && consumed >= target;
+
+  // Crisp mechanical icon detent synced to the Left ↔ Logged cascade.
+  useEffect(() => {
+    if (prevModeRef.current === mode) return;
+    prevModeRef.current = mode;
+    if (reduce) return;
+    const ctrl = animate(iconScale, [1, 0.86, 1.08, 1], {
+      duration: DURATION_BASE,
+      ease: EASE_OUT,
+      delay: swapDelay,
+    });
+    return () => ctrl.stop();
+  }, [mode, reduce, iconScale, swapDelay]);
 
   useEffect(() => {
     if (firstMountRef.current) {
@@ -490,7 +508,7 @@ export default function MacroColumn({
         `Show ${label.toLowerCase()} ${isLeftMode ? "logged" : "remaining"}`
       }
       className={cn(
-        "min-w-0 flex-1 flex flex-col bg-transparent border-0 p-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg",
+        "min-w-0 flex-1 flex flex-col bg-transparent border-0 p-0 active:scale-[0.95] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg",
         row
           ? "w-full min-h-[44px] items-stretch justify-center text-left"
           : "items-center text-center"
@@ -519,9 +537,16 @@ export default function MacroColumn({
           {/* The figure and its word on one line ("15g left"), wrapping
               the word under the figure when the column is too narrow
               for both ("logged" at larger text). The left and logged
-              switch swaps them with the wheel's crossfade, never
+              switch snaps them directionally in step with the wheel, never
               counting from one meaning to the other (`SwapFade`). */}
-          <SwapFade as="span" swapKey={mode} className="mt-0.5">
+          <SwapFade
+            as="span"
+            swapKey={mode}
+            direction={swapDirection}
+            distance={7}
+            delay={swapDelay}
+            className="mt-0.5"
+          >
             {(swapped) => (
               <span className="flex flex-wrap items-baseline gap-x-1">
                 {figure(swapped)}{" "}
@@ -536,9 +561,15 @@ export default function MacroColumn({
       ) : (
         <>
           {icon}
-          {/* The figure and its word swap together on the left and
-              logged switch, in step with the wheel (`SwapFade`). */}
-          <SwapFade swapKey={mode} className="justify-items-center">
+          {/* The figure and its word snap together directionally on the
+              left and logged switch, in step with the wheel (`SwapFade`). */}
+          <SwapFade
+            swapKey={mode}
+            direction={swapDirection}
+            distance={7}
+            delay={swapDelay}
+            className="justify-items-center"
+          >
             {(swapped) => (
               <div className="flex flex-col items-center">
                 {figure(swapped)}

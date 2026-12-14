@@ -63,7 +63,7 @@ export default function TodayEnergy({
     proteinRemaining: number;
   } | null;
 }) {
-  const { accent: macroAccent } = useMacroPalette();
+  const { accent: macroAccent, icon: macroIcon } = useMacroPalette();
   const tCal = targets.finalTarget;
   // Nutr3: below the essential-fat floor the split funds no protein or
   // carbs, so those two carry NO goal rather than a 0 g goal every meal
@@ -88,7 +88,7 @@ export default function TodayEnergy({
 
   const mode = useCalorieRingMode();
   const toggleMode = () => {
-    haptic("light");
+    haptic("select");
     setCalorieRingMode(mode === "left" ? "eaten" : "left");
   };
 
@@ -198,7 +198,7 @@ export default function TodayEnergy({
             />
           )}
           <div className="grid min-w-0 flex-1 grid-cols-3 gap-1.5 @max-[18em]:w-full @max-[14em]:grid-cols-1">
-            {macros.map((m) => (
+            {macros.map((m, idx) => (
               <div key={m.key} className="flex min-w-0 px-0.5 py-1">
                 {caloriesPending ? (
                   <MacroColumnPlaceholder size="compact" label={m.label} />
@@ -206,11 +206,13 @@ export default function TodayEnergy({
                   <MacroColumn
                     size="compact"
                     macroKey={m.key}
+                    swapIndex={idx}
                     Icon={m.Icon}
                     consumed={m.value}
                     target={m.target}
                     label={m.label}
                     color={macroAccent[m.key]}
+                    iconColor={macroIcon[m.key]}
                     mode={mode}
                     showTargetWhenLogged
                     onTap={toggleMode}

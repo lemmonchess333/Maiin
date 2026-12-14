@@ -59,10 +59,11 @@ export default function FoodMacroRow({
      carbs with no goal to count against (Nutr3); the wheel's card says
      so in words. */
   const noGoal = dailyTargets.targetInfeasible;
-  const { accent, text } = useMacroPalette();
+  const { accent, icon } = useMacroPalette();
   const shared = {
     size: "row",
     mode,
+    showTargetWhenLogged: true,
     onTap: toggleMode,
     numberDurationSec: LOG_MOMENT_SEC,
     barDurationSec: LOG_MOMENT_SEC,
@@ -74,32 +75,35 @@ export default function FoodMacroRow({
         <MacroColumn
           {...shared}
           macroKey="protein"
+          swapIndex={0}
           Icon={Beef}
           consumed={dailyTotals.protein}
           target={noGoal ? 0 : dailyTargets.protein}
           label="Protein"
           color={accent.protein}
-          iconColor={text.protein}
+          iconColor={icon.protein}
         />
         <MacroColumn
           {...shared}
           macroKey="carbs"
+          swapIndex={1}
           Icon={Wheat}
           consumed={dailyTotals.carbs}
           target={noGoal ? 0 : dailyTargets.carbs}
           label="Carbs"
           color={accent.carbs}
-          iconColor={text.carbs}
+          iconColor={icon.carbs}
         />
         <MacroColumn
           {...shared}
           macroKey="fat"
+          swapIndex={2}
           Icon={Avocado}
           consumed={dailyTotals.fat}
           target={dailyTargets.fat}
           label="Fat"
           color={accent.fat}
-          iconColor={text.fat}
+          iconColor={icon.fat}
         />
       </div>
     </div>

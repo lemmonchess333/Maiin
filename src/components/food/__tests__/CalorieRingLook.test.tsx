@@ -373,3 +373,51 @@ describe("CalorieRing — nothing paints past the viewBox (the clipped-halo regr
     document.documentElement.classList.remove("dark");
   });
 });
+
+describe("CalorieRing — tactile wheel detent on mode toggle", () => {
+  it("alternates wheel snap and flips the tap chevron on consecutive mode switches", () => {
+    const { container, rerender } = renderRing({ mode: "left", drawIn: false });
+    const svg = () => container.querySelector("svg")!;
+    // Quiet on initial mount — no unsolicited bounce.
+    expect(svg().getAttribute("class")).not.toMatch(/ds-wheel-snap-/);
+    expect(
+      container.querySelector("[data-tap-mark]")?.getAttribute("class")
+    ).not.toMatch(/ds-chevron-flip-/);
+
+    rerender(
+      <CalorieRing
+        consumed={1000}
+        target={2000}
+        mode="eaten"
+        onToggleMode={() => {}}
+        trajectoryLabel={null}
+        drawIn={false}
+      />
+    );
+    expect(svg().getAttribute("class")).toContain("ds-wheel-snap-a");
+    expect(
+      container
+        .querySelector('[data-swap-dir="up"] [data-tap-mark]')
+        ?.getAttribute("class")
+    ).toContain("ds-chevron-flip-up");
+
+    rerender(
+      <CalorieRing
+        consumed={1000}
+        target={2000}
+        mode="left"
+        onToggleMode={() => {}}
+        trajectoryLabel={null}
+        drawIn={false}
+      />
+    );
+    expect(svg().getAttribute("class")).toContain("ds-wheel-snap-b");
+    expect(
+      Array.from(
+        container.querySelectorAll('[data-swap-dir="down"] [data-tap-mark]')
+      )
+        .at(-1)
+        ?.getAttribute("class")
+    ).toContain("ds-chevron-flip-down");
+  });
+});

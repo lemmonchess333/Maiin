@@ -74,12 +74,14 @@ function renderHero() {
 }
 
 // The three macro tiles render as <button data-macro="…">. Their label
-// (<p>left</p> / <p>logged</p>) is the per-tile framing we assert on.
-// The stored mode for the second is "eaten"; the tile says "logged".
+// ("left" / "over" / "of Xg" or "logged") is the per-tile framing we assert on.
+// The stored mode for the second is "eaten"; with a target Food shows "of Xg"
+// (matching Home) and falls back to "logged" when there is no target.
 function tileModes(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll("[data-macro]")).map((btn) => {
     const text = btn.textContent ?? "";
-    if (text.includes("logged")) return "logged";
+    if (text.includes("logged") || /\bof \d[\d,\s]*g\b/.test(text))
+      return "logged";
     if (text.includes("over")) return "over";
     if (text.includes("left")) return "left";
     return "?";
