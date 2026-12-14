@@ -29,6 +29,14 @@
  * match (support.strava.com, "Segment Matching Issues" and "Optimizing
  * Segment Creation").
  *
+ * DESIGN-AROUND INVARIANTS (legal audit 2026-11 §1.1 — keep out of this
+ * matcher and segment creation):
+ *   - no virtual start/finish line set from path orientation, and no
+ *     extrapolating a trace across one;
+ *   - no pair of loose and tight match thresholds;
+ *   - no merging or deleting an existing segment because a newer one overlaps it;
+ *   - no revising a segment's path from pooled/centroid user efforts.
+ *
  * TIMING. An effort's time is elapsed time, the clock between the moments
  * the run was nearest the start and the end, worked out along the line
  * between the two saved points either side of each, so a thinned trace

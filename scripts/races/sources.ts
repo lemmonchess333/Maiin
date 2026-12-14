@@ -103,9 +103,10 @@ const selectors: Record<string, Partial<DateSource>> = {
   },
   "chester-marathon": { render: true, selector: "main h1 + div span" },
   "amsterdam-marathon": {
-    url: "https://www.tcsamsterdammarathon.eu/frequently-asked-questions",
-    selector: ".faq-item",
-    pattern: "The next edition is on \\d{1,2} [A-Za-z]+ 20\\d{2}",
+    url: "https://www.tcsamsterdammarathon.nl/en/race-week/program",
+    selector: "p",
+    pattern: "^\\d{1,2}\\s*&\\s*\\d{1,2}\\s+[A-Za-z]+\\s+20\\d{2}$",
+    multipleRaceDays: true,
   },
   "houston-marathon": {
     url: "https://www.chevronhoustonmarathon.com/faqs/",

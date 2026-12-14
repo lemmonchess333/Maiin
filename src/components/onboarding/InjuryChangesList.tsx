@@ -53,7 +53,7 @@ export default function InjuryChangesList({
       )}
       {kept.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          {`${kept.map((lift) => lift.name).join(", ")} ${kept.length === 1 ? "stays" : "stay"} with no safe swap. Go lighter, or replace ${kept.length === 1 ? "it" : "them"} in Train.`}
+          {`${kept.map((lift) => lift.name).join(", ")} ${kept.length === 1 ? "stays" : "stay"} with no swap. Go lighter, or replace ${kept.length === 1 ? "it" : "them"} in Train.`}
         </p>
       )}
     </section>

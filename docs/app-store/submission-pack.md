@@ -399,7 +399,7 @@ here ready to upload in name order:
 
 | #   | Frame          | Shows                                                                      |
 | --- | -------------- | -------------------------------------------------------------------------- |
-| 1   | `01-home`      | Home: today's lift against last time, a check-in and the week so far       |
+| 1   | `01-home`      | Home: today's lift against last time, the week so far and today's food     |
 | 2   | `02-train`     | Train: the next lift in the rotation and its exercises                     |
 | 3   | `03-workout`   | A lift in progress, two working sets done                                  |
 | 4   | `04-food`      | Food: the calorie wheel, the week, macros and the day's diary              |

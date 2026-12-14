@@ -367,6 +367,48 @@ evidence, and the rest rerun as they were:
   pass: 243 tests.
 - **12 and 15.** Their suites pass; no file they rest on changed.
 
+**Re-proven on 14 December 2026** against `origin/main` at `439cad4f1`, after
+174 commits since `19e0a15` (security hardening, Firestore/Storage rules
+updates, UK GDPR Privacy Policy #3408, App Store submission pack #3418,
+owner-only follow list tests #3154, Watch/widget parity #3840, daily fixes
+#3842, UX decisions #3844, map-backed Run launch cockpit #3845, nightly axe
+and large-text fixes #3846). Every check still holds:
+
+- **1 and 2.** The latest backend deployment, Deploy production run
+  `48393411792` (9 Dec, `33aea6a14`), succeeded on `firestore / deploy`
+  ("Verified: all configured indexes READY and retention TTL policies
+  ACTIVE"), `storage / verify` + `storage / deploy` (`food-photos/` closed
+  with `allow read, write: if false`), and `functions / deploy`
+  (`functions/.env` written with all six settings: `ADMIN_UIDS`,
+  `MODERATION_ALERT_EMAIL`, `RESEND_FROM`, `PUBLIC_APP_BASE_URL`,
+  `REVENUECAT_SANDBOX_UIDS`, `DISCOVERY_HIDDEN_UIDS`). Only `firebase.json`
+  hosting rewrites (deployed live in run `49179265606` on `439cad4f1`) and a
+  devDep `vitest` bump in `functions/package*.json` changed since `33aea6a14`.
+- **3.** Deploy iOS to TestFlight run `48806244852` (11 Dec, `20f06b3`, build
+  1.2.0 (28)): `CONNECTED_TRAINING_PILOT: false`,
+  `WATCH_RUN_RELEASE_ENABLED=NO`, `MARKETING_VERSION = 1.2.0`,
+  `VITE_REVENUECAT_IOS_KEY` set, production APNs entitlements verified, and
+  `AnalyticsWithoutAdIdSupport` in `ios/App/CapApp-SPM/Package.swift`.
+  iOS native compile run `49168587099` (13 Dec) passed `simulator-build`.
+  Note: cut a fresh standard TestFlight build from `main` before running the
+  phone checks so the binary includes `#3838`–`#3846`, `#3154`, `#3408`, and
+  `#3418`.
+- **4.** Firebase Emulator Tests run `49179265626` on `main` (`439cad4f1`)
+  passed `emulator-tests` (Firestore + Storage rules, including
+  `firestore.followRequests.rules.test.ts` from `#3154`) and
+  `signed-out-specs`.
+- **5 to 15.** All **210 Cloud Functions unit suites (3,685 tests)** and all
+  **27 client launch-gate suites (785 tests)** — including `age`,
+  `Onboarding`, `analyticsProvider`, `Food.pantryAnalytics`,
+  `analyticsHealthFigures`, `purchaseProvider`, `gpxImport`,
+  `postPhotoUpload`, `imageEncode`, `appStoreListing`,
+  `iosPrivacyDeclarations`, `legalCopyClaims`, `publicLegalRoutes`,
+  `followListsClosed.cross`, `racePlanSafetySweep` (5,824 scenarios),
+  `layOutWeek.sim` (50 seasons), `ultraTrailPlans`, `rollingSessions`,
+  `baseStridesAndPickUps`, `overlapModel`, `raceRecovery`, `taperCap`,
+  `useProgramLayoffWiring`, `raceLongRunCheck` + `sim` — passed locally
+  (`0 failed`).
+
 - [x] **1. The server is what main says.** Passing: the last release that
       ran the backend chain is green, with both rule sets deployed and read
       back, every index READY and every TTL policy ACTIVE, and the

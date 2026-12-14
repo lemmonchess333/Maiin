@@ -107,6 +107,60 @@ describe("resolveGoalWeightPlan — target weight owns nutrition", () => {
     expect(p.fitnessGoal).toBe("cut");
     expect(p.dailyOffset).toBeLessThan(0);
   });
+
+  it("blocks a deficit when current or target BMI is below 18.5 (legal audit 6.4)", () => {
+    // Current BMI ~17.6 (54 kg at 175 cm) aiming lower → clamped to maintenance
+    const currentUnder = resolveGoalWeightPlan({
+      currentKg: 54,
+      targetKg: 50,
+      rateKgPerWeek: 0.5,
+      heightCm: 175,
+    });
+    expect(currentUnder).toEqual({
+      direction: "maintain",
+      fitnessGoal: "recomp",
+      dailyOffset: 0,
+      effectiveRateKgPerWeek: 0,
+      deficitBlockedByBmi: true,
+    });
+
+    // Current BMI ~19.6 (60 kg at 175 cm) aiming to target BMI ~17.0 (52 kg) → clamped
+    const targetUnder = resolveGoalWeightPlan({
+      currentKg: 60,
+      targetKg: 52,
+      rateKgPerWeek: 0.5,
+      heightCm: 175,
+    });
+    expect(targetUnder).toEqual({
+      direction: "maintain",
+      fitnessGoal: "recomp",
+      dailyOffset: 0,
+      effectiveRateKgPerWeek: 0,
+      deficitBlockedByBmi: true,
+    });
+
+    // Underweight user aiming to GAIN still gets their surplus
+    const underweightGain = resolveGoalWeightPlan({
+      currentKg: 52,
+      targetKg: 60,
+      rateKgPerWeek: 0.25,
+      heightCm: 175,
+    });
+    expect(underweightGain.direction).toBe("gain");
+    expect(underweightGain.dailyOffset).toBeGreaterThan(0);
+    expect(underweightGain.deficitBlockedByBmi).toBeUndefined();
+
+    // Healthy current and target BMI (>= 18.5) keeps the requested deficit
+    const healthyLose = resolveGoalWeightPlan({
+      currentKg: 70,
+      targetKg: 62,
+      rateKgPerWeek: 0.5,
+      heightCm: 175,
+    });
+    expect(healthyLose.direction).toBe("lose");
+    expect(healthyLose.dailyOffset).toBe(-550);
+    expect(healthyLose.deficitBlockedByBmi).toBeUndefined();
+  });
 });
 
 describe("buildGoalWeightPersistPayload — the ONE persist recipe", () => {

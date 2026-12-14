@@ -15,8 +15,10 @@ import { calculateTDEE, type ActivityLevel } from "@/lib/tdee";
 import { sexFromAnswer } from "@/lib/sex";
 import {
   MAINTAIN_DEADBAND_KG,
+  isBelowDeficitBmi,
   resolveGoalWeightPlan,
 } from "@/lib/goalWeightPlan";
+import DeficitBmiNotice from "@/components/nutrition/DeficitBmiNotice";
 import { HEIGHT_CM, WEIGHT_KG, formatHeight } from "@/lib/bodyMetrics";
 import { logger } from "@/lib/logger";
 import {
@@ -927,25 +929,40 @@ export default function Onboarding() {
     }
     setWeightDisplayUnit(next);
   };
+  const currentUnderDeficitBmi =
+    bodyAnswered &&
+    isBelowDeficitBmi({
+      currentKg: weightKg,
+      targetKg: weightKg,
+      heightCm,
+    });
   const goalPlan = useMemo(
     () =>
       resolveGoalWeightPlan({
         currentKg: weightKg,
         targetKg: goalWeightKgInput ?? weightKg,
         rateKgPerWeek: paceKgPerWeek,
+        heightCm: bodyAnswered ? heightCm : null,
       }),
-    [weightKg, goalWeightKgInput, paceKgPerWeek]
+    [weightKg, goalWeightKgInput, paceKgPerWeek, bodyAnswered, heightCm]
+  );
+  const deficitBlockedByBmi = Boolean(
+    goalPlan.deficitBlockedByBmi ||
+    (primaryGoal === "fat_loss" && currentUnderDeficitBmi)
   );
   /* Lose fat asks for the weight it is aiming at, below the weight now
      (A5 STATUS 2026-11-01). Left empty, the plan started at maintenance,
      the aim and the calories disagreeing; every other goal keeps the box
-     optional. The target still sets the direction (goalWeightPlan). */
-  const goalWeightRequired = primaryGoal === "fat_loss";
+     optional. The target still sets the direction (goalWeightPlan). When
+     BMI is already below 18.5, Tropos does not require or apply a deficit. */
+  const goalWeightRequired =
+    primaryGoal === "fat_loss" && !currentUnderDeficitBmi;
   const goalWeightMissing = goalWeightRequired && goalWeightText.trim() === "";
   const goalWeightNotBelow =
     goalWeightRequired &&
     goalWeightKgInput !== null &&
-    goalPlan.direction !== "lose";
+    goalPlan.direction !== "lose" &&
+    !goalPlan.deficitBlockedByBmi;
   const paceLabel = (kg: number) =>
     weightUnit === "lbs"
       ? `${Math.round(kg * 2.20462 * 2) / 2} lb`
@@ -2788,6 +2805,8 @@ export default function Onboarding() {
                       </InlineNumerals>
                     </p>
                   )
+                ) : deficitBlockedByBmi ? (
+                  <DeficitBmiNotice />
                 ) : goalPlan.direction === "maintain" ? (
                   <p className="text-sm text-muted-foreground">
                     {goalWeightRequired

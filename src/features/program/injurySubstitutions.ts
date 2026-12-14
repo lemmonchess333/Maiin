@@ -351,7 +351,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       ["lower_back"],
       "Neutral-spine core stability, zero extension load"
     ),
-    sub("plank", ["lower_back"], "Isometric anti-extension, spine-safe"),
+    sub(
+      "plank",
+      ["lower_back"],
+      "Isometric anti-extension, keeps the spine neutral"
+    ),
     sub(
       "hip-thrust",
       ["lower_back", "knee"],

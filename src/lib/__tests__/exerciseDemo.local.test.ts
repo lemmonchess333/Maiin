@@ -51,22 +51,14 @@ describe("local form guides do not depend on remote reference photos", () => {
     }
   });
 
-  it("preserves the remote reference-only fallback for an unknown local exercise", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      json: async () => [
-        {
-          name: "Remote Example",
-          images: ["remote/0.jpg", "remote/1.jpg"],
-          instructions: ["Reference instructions"],
-        },
-      ],
-    });
+  it("never falls back to remote third-party photos for an unknown local exercise", async () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     const { getExerciseDemo } = await import("../exerciseDemo");
     const result = await getExerciseDemo("Remote Example", {
       preferLocal: true,
     });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(result?.mediaKind).toBe("reference-photos");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result).toBeNull();
   });
 });

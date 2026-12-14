@@ -39,6 +39,7 @@ import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import { LOW_CARB_G, restDaySplit } from "@/lib/phaseNutrition";
 import MacroSwatch from "@/components/food/MacroSwatch";
+import DeficitBmiNotice from "@/components/nutrition/DeficitBmiNotice";
 
 interface NutritionSectionProps {
   profile: UserProfile;
@@ -465,6 +466,8 @@ export default function NutritionSection({
             </span>
           )}
         </div>
+
+        {goalPlan.deficitBlockedByBmi && <DeficitBmiNotice />}
 
         {/* Calorie calculation chain — the destination of Home's
             "How targets work" tip (see the scroll effect above). */}

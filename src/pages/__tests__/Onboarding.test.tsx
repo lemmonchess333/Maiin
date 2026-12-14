@@ -2385,6 +2385,34 @@ describe("Lose fat and the goal weight", () => {
     await waitFor(() => expect(complete).toHaveBeenCalledOnce());
     expect(complete.mock.calls[0][0].profileData.weeklyRateKg).toBe(0);
   });
+
+  it("holds maintenance and shows Beat support when BMI is below 18.5", async () => {
+    // 54 kg at 175 cm = BMI 17.6 (< 18.5)
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      primaryGoal: "fat_loss",
+      weightKg: 54,
+      heightCm: 175,
+      bodyAnswered: true,
+    });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit about you" }));
+    expect(
+      screen.getByText(/Tropos does not set a calorie deficit/i)
+    ).toHaveTextContent(/BMI of 18\.5/i);
+    expect(
+      screen.getByRole("link", { name: /Support from Beat/i })
+    ).toHaveAttribute("href", "https://www.beateatingdisorders.org.uk/");
+
+    // Entering a lower target still keeps maintenance and lets the user continue.
+    fireEvent.change(goalWeight(), { target: { value: "50" } });
+    expect(screen.queryByText(aimLower)).not.toBeInTheDocument();
+    fireEvent.click(backToReview());
+    fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
+    await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    expect(complete.mock.calls[0][0].profileData.weeklyRateKg).toBe(0);
+    expect(complete.mock.calls[0][0].profileData.program.goal).toBe("recomp");
+  });
 });
 
 describe("body answers through interruptions", () => {
