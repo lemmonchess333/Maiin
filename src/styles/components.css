@@ -57,7 +57,8 @@
   pointer-events: none;
   background: linear-gradient(
     to bottom,
-    hsl(var(--background) / 0),
+    hsl(var(--background) / 0) 0%,
+    hsl(var(--background) / 0) 38%,
     hsl(var(--background)) calc(100% - var(--safe-bottom) - var(--tab-bar-gap))
   );
 }
@@ -65,23 +66,46 @@
 .bottom-nav-frost {
   pointer-events: auto;
   background: var(--surface-solid);
-  /* Frosted glass (Opal / Cal-AI effect). Anchored, not see-through: a
-     heavy blur turns whatever scrolls behind into an indistinct frosted
-     wash (so the page doesn't visibly "move around" the bar), the surface
-     stays mostly opaque so content never reads as sharp moving content,
-     and a bright top hairline gives the glass edge its sheen. */
-  background: color-mix(
+  /* Apple Liquid Glass capsule: translucent optical body with a subtle
+     top-to-bottom dome sheen, crisp top catchlight, subtle bottom bounce
+     rim, and saturated backdrop blur so page colours softly refract through
+     while active/inactive labels stay well above WCAG AA contrast. */
+  background-color: color-mix(
     in srgb,
     var(--surface-solid) var(--nav-surface-opacity),
     transparent
   );
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.5) 0%,
+    rgba(255, 255, 255, 0.1) 52%,
+    rgba(0, 0, 0, 0.03) 100%
+  );
   border: 1px solid var(--glass-border);
   box-shadow:
     var(--ds-shadow-nav),
-    inset 0 1px 0 var(--nav-frost-highlight);
+    inset 0 1.5px 0.5px var(--nav-frost-highlight),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.06),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.55);
   /* Keep the standard declaration last so CSS optimisation retains it. */
-  -webkit-backdrop-filter: blur(24px) saturate(1.3);
-  backdrop-filter: blur(24px) saturate(1.3);
+  -webkit-backdrop-filter: blur(32px) saturate(1.9) brightness(1.03);
+  backdrop-filter: blur(32px) saturate(1.9) brightness(1.03);
+}
+
+.dark .bottom-nav-frost {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.13) 0%,
+    rgba(255, 255, 255, 0.03) 48%,
+    rgba(255, 255, 255, 0.06) 100%
+  );
+  box-shadow:
+    var(--ds-shadow-nav),
+    inset 0 1px 0.5px var(--nav-frost-highlight),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(32px) saturate(1.85) brightness(1.1);
+  backdrop-filter: blur(32px) saturate(1.85) brightness(1.1);
 }
 
 .bottom-nav-link--active {
@@ -89,15 +113,81 @@
 }
 
 .bottom-nav-pill {
-  /* An opaque bed keeps selected text legible over every page: the bar's
-     own surface lifted toward the text colour, neutral like the rest of
-     the chrome (DS10 call 1). */
+  /* Liquid Glass active lens — neutral optical crystal (DS10 call 1).
+     In light mode a subtle smoked-crystal tint keeps the open tab
+     unmistakable even when pure-white cards scroll directly beneath. */
   background: var(--surface-solid);
-  background: color-mix(
-    in srgb,
-    var(--surface-solid) 88%,
-    hsl(var(--foreground))
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.05) 0%,
+    rgba(0, 0, 0, 0.095) 100%
   );
+  box-shadow:
+    0 2px 8px -2px rgba(0, 0, 0, 0.1),
+    0 0 0 0.5px rgba(0, 0, 0, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.05);
+}
+
+.dark .bottom-nav-pill {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.2) 0%,
+    rgba(255, 255, 255, 0.09) 100%
+  );
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.34),
+    0 0 0 0.5px rgba(255, 255, 255, 0.14),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.36),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* Pure-compositor gliding lens for mobile tabs (0 main-thread DOM reads on
+   route switch). Magnifies subtly while thumb-scrubbing across tabs. */
+.bottom-nav-lens {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform;
+  transition:
+    transform var(--ds-transition-spring),
+    box-shadow var(--ds-transition-fast);
+}
+
+.bottom-nav-lens[data-scrubbing="true"] {
+  transition: box-shadow var(--ds-transition-fast);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.88) 0%,
+    rgba(255, 255, 255, 0.62) 100%
+  );
+  box-shadow:
+    0 5px 18px -2px rgba(0, 0, 0, 0.18),
+    0 0 0 0.5px rgba(0, 0, 0, 0.09),
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 -0.5px 0 rgba(0, 0, 0, 0.07);
+}
+
+.dark .bottom-nav-lens[data-scrubbing="true"] {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.26) 0%,
+    rgba(255, 255, 255, 0.12) 100%
+  );
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.44),
+    0 0 0 0.5px rgba(255, 255, 255, 0.22),
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.48),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav-lens {
+    transition: none;
+  }
 }
 
 .bottom-nav-link:focus-visible {
@@ -105,11 +195,7 @@
   outline-offset: 1px;
 }
 
-/* Tab press: the house tap feedback (DESIGN_GUIDE §8) on the icon, from
-   anywhere in the cell. It was a loose spring to 0.85 plus a grow and a
-   hop on the open tab: on the most-pressed control in the app that read
-   as a toy, and the filled icon and the pill already say which tab is
-   open. The pill (layoutId) is not scaled, so its glide measures true. */
+/* Tab press: crisp tactile compression on the icon, from anywhere in the cell. */
 .bottom-nav-icon {
   transition: transform var(--ds-transition-fast);
 }
@@ -124,7 +210,7 @@
 }
 
 .bottom-nav-link:active .bottom-nav-icon {
-  transform: scale(0.97);
+  transform: scale(0.92);
 }
 
 /* No backdrop-filter (older WebViews) → opaque bar, never an unreadable
@@ -135,6 +221,14 @@
   .bottom-nav-frost,
   .dark .bottom-nav-frost {
     background: var(--surface-solid);
+  }
+  .bottom-nav-pill,
+  .dark .bottom-nav-pill {
+    background: color-mix(
+      in srgb,
+      var(--surface-solid) 88%,
+      hsl(var(--foreground))
+    );
   }
 }
 
@@ -149,20 +243,43 @@
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+  .bottom-nav-pill,
+  .dark .bottom-nav-pill {
+    background: color-mix(
+      in srgb,
+      var(--surface-solid) 88%,
+      hsl(var(--foreground))
+    );
+  }
 }
 :root[data-reduced-transparency] .bottom-nav-frost {
   background: var(--surface-solid);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+:root[data-reduced-transparency] .bottom-nav-pill {
+  background: color-mix(
+    in srgb,
+    var(--surface-solid) 88%,
+    hsl(var(--foreground))
+  );
+}
 
 @media (forced-colors: active) {
-  .bottom-nav-frost {
+  .bottom-nav-frost,
+  .dark .bottom-nav-frost {
     background: Canvas;
+    background-image: none;
     border-color: CanvasText;
     box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+
+  .bottom-nav-pill,
+  .dark .bottom-nav-pill {
+    background: Canvas;
+    box-shadow: none;
   }
 
   .bottom-nav-link[aria-current="page"] {
@@ -1159,7 +1276,7 @@ html.launching [data-brand-mark] {
 }
 
 /* Desktop left navigation rail (>= 1024px): clears the mobile floating-pill
-   chrome without touching the mobile glass rules pinned by tabBarGlass.test.ts. */
+   chrome without affecting ActiveSessionMiniBar or the mobile glass rules. */
 @media (min-width: 1024px) {
   .bottom-nav-frame {
     padding: 0;
@@ -1168,12 +1285,23 @@ html.launching [data-brand-mark] {
   .bottom-nav-frame::before {
     display: none;
   }
-  .bottom-nav-frost {
+  .bottom-nav-frame .bottom-nav-frost,
+  .dark .bottom-nav-frame .bottom-nav-frost {
     background: transparent;
+    background-image: none;
     border: 0;
     box-shadow: none;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
+  }
+  .bottom-nav-frame .bottom-nav-pill,
+  .dark .bottom-nav-frame .bottom-nav-pill {
+    background: color-mix(
+      in srgb,
+      var(--surface-solid) 88%,
+      hsl(var(--foreground))
+    );
+    box-shadow: none;
   }
   .bottom-nav-label {
     font-size: 0.875rem;

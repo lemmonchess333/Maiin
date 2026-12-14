@@ -412,10 +412,9 @@
   --glass-bg: rgba(255, 255, 255, 0.97);
   --glass-border: rgba(0, 0, 0, 0.08);
   --surface-solid: #ffffff;
-  /* Bright specular hairline along the nav's top edge — the cue that makes
-     the frosted bar read as GLASS rather than a flat translucent strip. */
-  --nav-frost-highlight: rgba(255, 255, 255, 0.85);
-  --nav-surface-opacity: 82%;
+  /* Bright specular catchlight + translucent optical body for Apple Liquid Glass. */
+  --nav-frost-highlight: rgba(255, 255, 255, 0.96);
+  --nav-surface-opacity: 52%;
   /* The open tab's label and icon: the text colour (DS10 call 1). */
   --nav-active-foreground: hsl(var(--foreground));
   /* Semantic status colours — light mode.
@@ -532,10 +531,10 @@
      against the page in a capture (1.39:1 over the solid fill), where a
      card's lit edge is about 1.55:1; at 8% and 14% it measured 1.55:1
      (1.60:1 over the solid fill). */
-  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.14);
   --surface-solid: #151519;
-  --nav-frost-highlight: rgba(255, 255, 255, 0.14);
-  --nav-surface-opacity: 88%;
+  --nav-frost-highlight: rgba(255, 255, 255, 0.28);
+  --nav-surface-opacity: 58%;
   --nav-active-foreground: hsl(var(--foreground));
   /* Semantic status colours — dark mode.
      Destructive/success/warning are brighter than in :root because
