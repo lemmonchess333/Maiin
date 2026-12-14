@@ -21,6 +21,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from "@testing-library/react";
 import { localDateString } from "@/lib/dateHelpers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -188,24 +189,30 @@ async function addLateralRaise() {
   await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 }
 
+/** The active set row in the table. */
+const activeRow = () => {
+  const row = document.querySelector<HTMLElement>('[data-set-active="true"]');
+  if (!row) throw new Error("No active set row on screen");
+  return row;
+};
+
 /** The weight field of the set in hand. */
 const weightField = () =>
-  screen.getByRole("spinbutton", { name: /weight$/ }) as HTMLInputElement;
+  within(activeRow()).getByRole("spinbutton", {
+    name: /weight$/,
+  }) as HTMLInputElement;
 
 /** Every set the session has left, filling any blank weight first. */
 function completeAll() {
   for (let guard = 0; guard < 50; guard++) {
-    const open = screen.queryByRole("list", { name: "Sets" })
-      ? outstandingChips()
-      : [];
+    const open = outstandingChips();
     if (open.length === 0) {
       const next = screen.queryByRole("button", { name: WORKOUT.nextExercise });
       if (!next) return;
       fireEvent.click(next);
       continue;
     }
-    // The first set still to do, chosen, its weight filled, then logged.
-    fireEvent.click(open[0]);
+    // Fill the active set row's weight if blank, then log it.
     const weight = weightField();
     if (!weight.value && !weight.disabled)
       fireEvent.change(weight, { target: { value: "10" } });
@@ -636,7 +643,6 @@ describe("Remove from workout (Mob2 call 11)", () => {
     // Its warm-up, then its first working set.
     for (let guard = 0; guard < 6; guard++) {
       if (screen.queryByRole("button", { name: "Edit completed set 1" })) break;
-      fireEvent.click(outstandingChips()[0]);
       const weight = weightField();
       if (!weight.value && !weight.disabled)
         fireEvent.change(weight, { target: { value: "8" } });
@@ -702,11 +708,13 @@ describe("a removal keeps the bests of the exercises after it", () => {
     // The second raise's first working set, past its best.
     for (let guard = 0; guard < 6; guard++) {
       if (screen.queryByRole("button", { name: "Edit completed set 1" })) break;
-      fireEvent.click(outstandingChips()[0]);
       fireEvent.change(weightField(), { target: { value: "6" } });
-      fireEvent.change(screen.getByRole("spinbutton", { name: /reps$/ }), {
-        target: { value: "12" },
-      });
+      fireEvent.change(
+        within(activeRow()).getByRole("spinbutton", { name: /reps$/ }),
+        {
+          target: { value: "12" },
+        }
+      );
       fireEvent.click(logButton());
       await act(async () => {});
     }

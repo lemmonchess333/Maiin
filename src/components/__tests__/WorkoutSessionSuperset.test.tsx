@@ -217,27 +217,30 @@ const choose = async (label: string) => {
 /** Logs the set in hand with the screen's one button. */
 const tick = () => fireEvent.click(logButton());
 const resting = () => screen.queryByRole("group", { name: "Rest timer" });
-/** The set in hand, counted within its kind as the chips show it: "Set 1
- *  of 2", "Warm-up 2 of 3". Its chip is the one marked as the step, and a
- *  done set's chip is "Edit completed set 1". */
+/** The active set row, counted within its kind: "Set 1 of 2", "Warm-up 2 of 3". */
 const counter = () => {
-  const chips = within(screen.getByRole("list", { name: "Sets" })).getAllByRole(
-    "button"
+  const rows = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-set-row]")
   );
-  const name = chips
-    .find((chip) => chip.getAttribute("aria-current") === "step")
-    ?.getAttribute("aria-label")
+  const active = rows.find(
+    (row) => row.getAttribute("data-set-active") === "true"
+  );
+  if (!active) return null;
+  const label = within(active)
+    .getByRole("button", { name: /\. Change set type$/ })
+    .getAttribute("aria-label")
+    ?.split(".")[0]
     ?.split(",")[0];
-  if (!name) return null;
-  const kind = name.slice(0, name.indexOf(" "));
-  const ofKind = chips.filter((chip) => {
-    const label = chip.getAttribute("aria-label") ?? "";
-    return (
-      label.startsWith(`${kind} `) ||
-      label.startsWith(`Edit completed ${kind.toLowerCase()} `)
-    );
+  if (!label) return null;
+  const kind = label.slice(0, label.indexOf(" "));
+  const ofKind = rows.filter((row) => {
+    const rowLabel =
+      within(row)
+        .getByRole("button", { name: /\. Change set type$/ })
+        .getAttribute("aria-label") ?? "";
+    return rowLabel.startsWith(`${kind} `);
   });
-  return `${name} of ${ofKind.length}`;
+  return `${label} of ${ofKind.length}`;
 };
 
 describe("Supersets", () => {

@@ -576,7 +576,8 @@ it("control: a corrected completed set survives real remount and reaches the act
   session.unmount();
   await open();
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-  expect(doneChip("Set 1")).toHaveTextContent(/^6$/);
+  expect(doneChip("Set 1")).toBeInTheDocument();
+  expect(setField("Set 1", "reps")).toHaveValue(6);
   const saved = await finishRemaining();
   expect(
     saved.exercises[0].sets.map((set: { reps: number }) => set.reps)

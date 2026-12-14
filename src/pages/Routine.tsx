@@ -330,7 +330,6 @@ export default function Routine() {
       onLogFood={() => navigate(recoveryFoodPath("lift"), { replace: true })}
       completionExtras={templateSyncNotice}
       resumeDraft={resumeOnOpen}
-      countIn
     />
   );
 }

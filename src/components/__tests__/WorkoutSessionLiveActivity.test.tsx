@@ -156,7 +156,7 @@ function openSession() {
 /** The exercise in hand, by its heading; null once the sets are off
  *  the screen. */
 const exerciseInHand = () =>
-  screen.queryByRole("list", { name: "Sets" })
+  document.querySelector("[data-set-row]")
     ? screen.getByRole("heading", { level: 2 }).textContent
     : null;
 

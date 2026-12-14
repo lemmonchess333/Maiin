@@ -11,7 +11,7 @@ import {
 } from "@/lib/restTimerNotification";
 import { formatClock } from "@/utils/formatters";
 import { showRestOutside } from "@/lib/restOutside";
-import RestRing, { type RestNextSet } from "./RestRing";
+import CompactRestTimer, { type RestNextSet } from "./CompactRestTimer";
 
 function playChime() {
   try {
@@ -152,7 +152,7 @@ export default function WorkoutRestTimer({
     onTargetChange?.(nextTarget);
   };
   return (
-    <RestRing
+    <CompactRestTimer
       seconds={seconds}
       target={target}
       next={next}
