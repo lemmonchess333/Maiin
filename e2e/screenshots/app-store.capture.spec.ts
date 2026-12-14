@@ -153,11 +153,6 @@ const safeArea = (frame: FrameClass) => ({
   right: 0,
   rightMax: 0,
 });
-/** How far down the status bar's scrim is solid: `.ds-safe-top-occluder`
- *  (components.css) is the page colour for 58% of the inset, then fades
- *  out. Content scrolled above this line is hidden; below it, it shows
- *  through. */
-const scrimSolid = (frame: FrameClass) => Math.floor(frame.statusBar * 0.58);
 
 test.use({
   isMobile: true,
@@ -638,25 +633,6 @@ async function settled(page: Page) {
   await settleFullPageHeight(page, { timeoutMs: 10_000, stableForMs: 1_500 });
 }
 
-/** Scroll until `above` has gone under the status bar's solid scrim, so
- *  what follows it starts the frame. Instant: index.css scrolls smoothly,
- *  and a shot taken mid-glide is a different frame each run. */
-async function scrollPast(page: Page, above: Locator) {
-  const box = await above.boundingBox();
-  expect(box, "nothing to scroll past").not.toBeNull();
-  await page.evaluate(
-    (by) => window.scrollBy({ top: by, behavior: "instant" }),
-    box!.y + box!.height - scrimSolid(FRAME)
-  );
-}
-
-function pageHeader(page: Page) {
-  return page
-    .locator("header")
-    .filter({ has: page.getByRole("heading", { level: 1 }) })
-    .first();
-}
-
 async function shoot(page: Page, name: string) {
   // Nothing transient over the frame.
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, {
@@ -817,9 +793,12 @@ for (const frameClass of FRAME_CLASSES) {
       ).toBeAttached({ timeout: 15_000 });
       await settled(page);
 
-      // The week, the day and its exercises, with the title and the
-      // Lift / Run switch scrolled under the status bar.
-      await scrollPast(page, pageHeader(page));
+      // Shoot from the top of the page, matching 06-race-plan: the purple
+      // bleed, Train header, Lift / Run switch, rotation strip, hero card
+      // and exercises sit unclipped without triggering the sticky bar.
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" })
+      );
       await shoot(page, "02-train");
     });
 
@@ -916,9 +895,12 @@ for (const frameClass of FRAME_CLASSES) {
       await expect(targetOffer).toHaveCount(0);
       await settled(page);
 
-      // The week's rings, the day's ring and macros, and the diary, with
-      // the title scrolled under the status bar.
-      await scrollPast(page, pageHeader(page));
+      // Shoot from the top of the page so the date switcher and the full
+      // calorie ring sit clear of the status-bar scrim, with the week,
+      // macros, composer and both logged meals in view.
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" })
+      );
       await shoot(page, "04-food");
     });
 
