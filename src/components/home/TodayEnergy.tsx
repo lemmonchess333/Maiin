@@ -63,7 +63,7 @@ export default function TodayEnergy({
     proteinRemaining: number;
   } | null;
 }) {
-  const { accent: macroAccent } = useMacroPalette();
+  const { accent: macroAccent, icon: macroIcon } = useMacroPalette();
   const tCal = targets.finalTarget;
   // Nutr3: below the essential-fat floor the split funds no protein or
   // carbs, so those two carry NO goal rather than a 0 g goal every meal
@@ -212,6 +212,7 @@ export default function TodayEnergy({
                     target={m.target}
                     label={m.label}
                     color={macroAccent[m.key]}
+                    iconColor={macroIcon[m.key]}
                     mode={mode}
                     showTargetWhenLogged
                     onTap={toggleMode}

@@ -42,7 +42,7 @@ interface MacroColumnProps {
   /** The macro's colour, for its bar (and icon fallback). */
   color: string;
   /** Optional AA-contrast colour override for the macro glyph icon (e.g.
-   *  `useMacroPalette().text.*` so yellow Carbs icons clear 3:1+ on light cards). */
+   *  `useMacroPalette().icon.*` so yellow Carbs icons clear 3:1+ on light cards). */
   iconColor?: string;
   /** Display mode — "left" shows remaining, "eaten" shows what's logged */
   mode: CalorieRingMode;
@@ -67,8 +67,8 @@ interface MacroColumnProps {
    * shows on the tint.
    */
   size?: "tile" | "compact" | "row";
-  /** On a card whose header switch and calorie ring already state "Logged",
-   *  show the macro's target ("of 160g") in logged mode instead of
+  /** When the calorie wheel beside/above already states "kcal logged",
+   *  show each macro's daily target ("of 160g") in logged mode instead of
    *  repeating "logged" three more times. Falls back to "logged" when
    *  there is no target (infeasible split). */
   showTargetWhenLogged?: boolean;
@@ -222,10 +222,9 @@ export default function MacroColumn({
   //   under target → "left"   (e.g. "151g left")
   //   over target  → "over"   (e.g. "5g over")
   // LOGGED mode (the stored mode key is "eaten"):
-  //   showTargetWhenLogged && hasTarget → "of 160g" (Home's card already
-  //     states "Logged" in its header switch and calorie ring, so showing
-  //     the target avoids repeating "logged" five times while surfacing
-  //     the daily goal)
+  //   showTargetWhenLogged && hasTarget → "of 160g" (the calorie wheel
+  //     already states "kcal logged", so showing each macro's daily target
+  //     avoids repeating "logged" four times while surfacing the daily goal)
   //   otherwise                         → "logged" (e.g. "14g logged")
   const displayLabel =
     isLeftMode && hasTarget

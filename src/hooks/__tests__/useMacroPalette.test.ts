@@ -47,6 +47,13 @@ describe("useMacroPalette — light mode (default)", () => {
     expect(result.current.accent.fat).toBe(MACROS_LIGHT.fat);
     expect(result.current.accent.nutrition).toBe(THEME.semantic.nutrition);
   });
+  it("icon track gives contrast-safe coloured glyphs in light mode (darker ochre for carbs)", () => {
+    const { result } = renderHook(() => useMacroPalette());
+    expect(result.current.icon.protein).toBe(MACROS_LIGHT.protein);
+    expect(result.current.icon.carbs).toBe(MACROS_TEXT_LIGHT.carbs);
+    expect(result.current.icon.fat).toBe(MACROS_LIGHT.fat);
+    expect(result.current.icon.nutrition).toBe(MACROS_TEXT_LIGHT.nutrition);
+  });
 });
 
 describe("useMacroPalette — dark mode", () => {
@@ -57,6 +64,9 @@ describe("useMacroPalette — dark mode", () => {
     expect(result.current.text.nutrition).toBe(THEME.semantic.nutrition);
     expect(result.current.accent.fat).toBe(THEME.macros.fat);
     expect(result.current.accent.carbs).toBe(THEME.macros.carbs);
+    expect(result.current.icon.protein).toBe(THEME.macros.protein);
+    expect(result.current.icon.carbs).toBe(THEME.macros.carbs);
+    expect(result.current.icon.fat).toBe(THEME.macros.fat);
   });
 });
 

@@ -89,4 +89,16 @@ describe("SwapFade", () => {
       "true"
     );
   });
+
+  it("handles rapid back-and-forth toggles without colliding on an exiting key", async () => {
+    const { rerender } = render(<Words mode="left" direction={-1} />);
+    rerender(<Words mode="logged" direction={1} />);
+    // Flip back synchronously while "left" is still exiting.
+    rerender(<Words mode="left" direction={-1} />);
+    expect(copies().at(-1)).toHaveTextContent("left");
+    expect(copies().at(-1)).toHaveAttribute("data-swap-dir", "down");
+    await waitFor(() =>
+      expect(copies().map((c) => c.textContent)).toEqual(["left"])
+    );
+  });
 });

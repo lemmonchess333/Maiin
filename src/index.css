@@ -619,7 +619,9 @@
    iPhone safe-area envs are set; desktop falls back to 0. */
 :root {
   --tab-bar-gap: 8px;
-  --tab-bar-size: calc(64px + var(--tab-bar-gap)); /* capsule + floating gap */
+  --tab-bar-size: calc(
+    66px + var(--tab-bar-gap)
+  ); /* capsule (54+10+2) + floating gap */
   /* What the tab bar takes from the foot of the screen: the bar, or
      nothing while the keyboard is up and Layout hides it
      (`useOnScreenKeyboard`). A bar docked above it (a page's save bar, a

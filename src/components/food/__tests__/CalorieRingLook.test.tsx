@@ -413,8 +413,10 @@ describe("CalorieRing — tactile wheel detent on mode toggle", () => {
     );
     expect(svg().getAttribute("class")).toContain("ds-wheel-snap-b");
     expect(
-      container
-        .querySelector('[data-swap-dir="down"] [data-tap-mark]')
+      Array.from(
+        container.querySelectorAll('[data-swap-dir="down"] [data-tap-mark]')
+      )
+        .at(-1)
         ?.getAttribute("class")
     ).toContain("ds-chevron-flip-down");
   });

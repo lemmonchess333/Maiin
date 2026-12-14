@@ -62,9 +62,9 @@ describe("ActiveSessionMiniBar", () => {
     );
 
     expect(screen.getByTestId("mini-bar-detail")).toHaveTextContent("10:05");
-    expect(screen.getByTestId("mini-bar-progress").firstElementChild).toHaveStyle(
-      { width: "50%" }
-    );
+    expect(
+      screen.getByTestId("mini-bar-progress").firstElementChild
+    ).toHaveStyle({ width: "50%" });
 
     act(() => {
       vi.advanceTimersByTime(3000);
@@ -138,8 +138,27 @@ describe("ActiveSessionMiniBar", () => {
     const link = screen.getByRole("link", { name: /Upper A/i });
     expect(link).toHaveAttribute("href", "/program?day=1&resume=1");
     expect(screen.getByText("2/4 sets · 20 min")).toBeInTheDocument();
-    expect(screen.getByTestId("mini-bar-progress").firstElementChild).toHaveStyle(
-      { width: "50%" }
+    expect(
+      screen.getByTestId("mini-bar-progress").firstElementChild
+    ).toHaveStyle({ width: "50%" });
+  });
+
+  it("reserves --mini-bar-height while visible and sits 12px above the tab bar", () => {
+    mockInFlight.run = { accumulatedSeconds: 120 };
+    const { container, unmount } = render(
+      <MemoryRouter>
+        <ActiveSessionMiniBar uid="u1" pathname="/food" />
+      </MemoryRouter>
     );
+    expect(
+      document.documentElement.style.getPropertyValue("--mini-bar-height")
+    ).toBe("68px");
+    expect(container.firstElementChild).toHaveStyle({
+      bottom: "calc(var(--tab-bar-height) + var(--safe-bottom) + 12px)",
+    });
+    unmount();
+    expect(
+      document.documentElement.style.getPropertyValue("--mini-bar-height")
+    ).toBe("");
   });
 });

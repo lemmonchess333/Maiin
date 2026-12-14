@@ -38,16 +38,16 @@ const SWAP_VARIANTS = {
           opacity: { duration: SWAP_FADE_SEC, ease: EASE_OUT, delay },
         },
   }),
-  exit: ({ dir, distance }: SwapCustom) => ({
+  exit: ({ dir, distance, delay }: SwapCustom) => ({
     opacity: 0,
     y: -dir * Math.round(distance * 0.8),
     scale: 0.94,
     transition: {
-      // Clear outgoing digits in 80 ms so they never ghost over the
-      // incoming reading while gliding out of the slot.
-      opacity: { duration: DURATION_INSTANT, ease: EASE_OUT },
-      y: { duration: DURATION_FAST, ease: EASE_OUT },
-      scale: { duration: DURATION_FAST, ease: EASE_OUT },
+      // Clear outgoing digits in 80 ms right at this slot's ripple beat so
+      // they never ghost over incoming digits or leave a blank gap.
+      opacity: { duration: DURATION_INSTANT, ease: EASE_OUT, delay },
+      y: { duration: DURATION_FAST, ease: EASE_OUT, delay },
+      scale: { duration: DURATION_FAST, ease: EASE_OUT, delay },
     },
   }),
 };
@@ -88,9 +88,13 @@ export default function SwapFade({
   children: (swapped: boolean) => ReactNode;
 }) {
   const reduce = useReducedMotion();
-  const [firstKey] = useState(swapKey);
-  const [swapped, setSwapped] = useState(false);
-  if (!swapped && swapKey !== firstKey) setSwapped(true);
+  const [seenKey, setSeenKey] = useState(swapKey);
+  const [swapCount, setSwapCount] = useState(0);
+  if (swapKey !== seenKey) {
+    setSeenKey(swapKey);
+    setSwapCount((n) => n + 1);
+  }
+  const swapped = swapCount > 0;
 
   const custom: SwapCustom = { dir: direction, distance, delay, reduce };
   const Cell = as === "span" ? m.span : m.div;
@@ -99,7 +103,7 @@ export default function SwapFade({
     <Grid className={cn("grid", className)}>
       <AnimatePresence initial={false} custom={custom}>
         <Cell
-          key={swapKey}
+          key={swapCount}
           data-swap-fade=""
           data-swap-dir={direction > 0 ? "up" : "down"}
           className="[grid-area:1/1] min-w-0"
