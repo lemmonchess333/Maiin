@@ -324,6 +324,37 @@ describe("App Store Connect signing from the API key", () => {
     ]);
   });
 
+  it("keeps one token until a minute before it runs out, then makes another", () => {
+    const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const start = Date.UTC(2026, 11, 14, 14, 52);
+    let clock = start;
+    const token = asc.tokenSource({ keyId: "K", issuerId: "I", privateKey: pem, now: () => clock });
+    const iat = (t: string) => JSON.parse(Buffer.from(t.split(".")[1], "base64url").toString()).iat;
+    const first = token();
+    clock = start + (asc.TOKEN_LIFETIME_S - 61) * 1000;
+    expect(token()).toBe(first);
+    clock = start + (asc.TOKEN_LIFETIME_S - 60) * 1000;
+    const second = token();
+    expect(second).not.toBe(first);
+    expect(iat(second)).toBe(Math.floor(clock / 1000));
+  });
+
+  it("asks a token source for the token on every call", async () => {
+    let n = 0;
+    const seen: string[] = [];
+    const request = asc.connect({
+      token: () => `T${++n}`,
+      fetch: async (_url: string, init: RequestInit) => {
+        seen.push((init.headers as Record<string, string>).Authorization);
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      },
+    });
+    await request("GET", "/v1/apps");
+    await request("GET", "/v1/apps");
+    expect(seen).toEqual(["Bearer T1", "Bearer T2"]);
+  });
+
   it("sends the token and reads Apple's error out of a refusal", async () => {
     const seen: { url: string; init: RequestInit }[] = [];
     const request = asc.connect({
