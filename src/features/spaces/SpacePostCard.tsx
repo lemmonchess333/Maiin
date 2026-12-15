@@ -25,7 +25,6 @@ import { blockUser } from "@/lib/socialApi";
 import { getTimeAgo } from "@/lib/timeAgo";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
-import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
 import ProfileLink from "@/components/social/ProfileLink";
@@ -451,20 +450,24 @@ export default function SpacePostCard({
                         : "Give props"
                   }
                   aria-pressed={liked}
-                  className="flex items-center gap-1 text-xs font-medium font-mono tabular-nums p-3.5 -m-3.5 active:scale-90 transition-transform"
-                  style={liked ? { color: THEME.amberLight } : undefined}
+                  className={cn(
+                    "flex items-center gap-1 text-xs font-medium font-mono tabular-nums p-3.5 -m-3.5 active:scale-90 transition-transform",
+                    liked && "text-achievement-strong"
+                  )}
                 >
                   <span className="relative inline-flex items-center justify-center">
                     {propsCelebrating && (
                       <span
                         aria-hidden="true"
                         data-props-halo=""
-                        className="pointer-events-none absolute inset-0 rounded-full border-2 ds-props-halo"
-                        style={{ borderColor: THEME.amberLight }}
+                        className="pointer-events-none absolute inset-0 rounded-full border-2 border-achievement ds-props-halo"
                       />
                     )}
                     <Flame
-                      className={cn("size-4", propsCelebrating && "ds-props-pop")}
+                      className={cn(
+                        "size-4",
+                        propsCelebrating && "ds-props-pop"
+                      )}
                       aria-hidden
                       fill={liked ? "currentColor" : "none"}
                     />

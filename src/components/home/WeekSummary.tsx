@@ -86,6 +86,10 @@ export default function WeekSummary({
       : []),
   ];
 
+  if (parts.length === 0 && !(foodPending && counts.foodDays === null)) {
+    return null;
+  }
+
   return (
     <ul
       aria-label="This week so far"

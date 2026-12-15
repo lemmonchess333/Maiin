@@ -1,21 +1,26 @@
 /**
- * The macros' colours, chosen by measurement (DS10 call 3). On Food, Home and
- * Progress › Food each is 20 or more (CIEDE2000) from every colour it
- * meets in normal vision, and 15 or more at deuteranopia and protanopia
- * severity 100 from the colours it is told apart from by colour alone
- * (the ring, carbs and the other macro, side by side in the meal's bar
- * and Progress's donut). Each is a 3:1 fill on its theme's card.
- *
- * Calmer since the owner's call of 28 November 2026: each macro is less
- * colourful than the food ring it sits beside (OKLCH chroma), so the ring
- * leads Food and the three step down. Dark's carbs left yellow-500 for a
- * wheat and joins the measured set, which yellow-500 could not (12 from
- * the ring at deutan 100). Light keeps yellow-500, named below.
+ * Macro & nutrition palette invariants:
+ *   • Standalone labelled macro bars (`THEME.macros` / `MACROS_LIGHT`)
+ *     share one unified warm Nutrition hue (`#D9884E` dark / `#B45309` light)
+ *     so Home and Food never spawn three competing neon hues beside Lifting
+ *     purple, Running coral, and Water teal.
+ *   • Multi-part stacked/donut charts without inline segment labels
+ *     (`MACRO_SPLIT_DARK` / `MACRO_SPLIT_LIGHT`) use a 3-step monochrome
+ *     luminance ramp inside the same warm Nutrition hue family — every
+ *     adjacent pair clears >= 15 CIEDE2000 in normal, deuteranopia 100, and
+ *     protanopia 100 vision, and every step clears >= 3:1 fill contrast on
+ *     its theme's card.
  */
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { THEME, MACROS_LIGHT, MACROS_TEXT_LIGHT } from "@/lib/theme";
+import {
+  THEME,
+  MACROS_LIGHT,
+  MACROS_TEXT_LIGHT,
+  MACRO_SPLIT_DARK,
+  MACRO_SPLIT_LIGHT,
+} from "@/lib/theme";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
 
 // The palette's one input is the theme: answered here so the hook runs in
@@ -25,101 +30,29 @@ vi.mock("@/hooks/useIsDarkTheme", () => ({
   useIsDarkTheme: () => themeIs.dark,
 }));
 import { nutritionRows } from "@/components/analytics/trendRows";
-import { distance, contrast, oklchChroma } from "@/test/colourVision";
+import { distance, contrast } from "@/test/colourVision";
 
-const SCREENS = {
-  dark: {
-    card: "#17171B",
-    macros: {
-      protein: THEME.macros.protein,
-      carbs: THEME.macros.carbs,
-      fat: THEME.macros.fat,
-    },
-    meets: {
-      ring: THEME.semantic.nutrition,
-      running: THEME.running,
-      water: THEME.teal,
-      "water token": "#69A6BF",
-      lifting: THEME.lifting,
-    },
-    alone: ["ring"],
-  },
-  light: {
-    card: "#FFFFFF",
-    macros: { protein: MACROS_LIGHT.protein, fat: MACROS_LIGHT.fat },
-    meets: {
-      ring: THEME.semantic.nutrition,
-      "ring's deep step": THEME.calorieRing.deep,
-      carbs: MACROS_LIGHT.carbs,
-      "carbs text": MACROS_TEXT_LIGHT.carbs,
-      running: THEME.running,
-      water: THEME.teal,
-      "water token": "#326E85",
-      lifting: THEME.lifting,
-    },
-    alone: ["ring", "ring's deep step", "carbs", "carbs text"],
-  },
-} as const;
-
-describe.each(Object.entries(SCREENS))("the macros in %s", (_theme, s) => {
-  const macros = Object.entries(s.macros);
-
-  it.each(macros)("%s is 20 or more from every colour it meets", (_m, c) => {
-    const others = [
-      ...Object.entries(s.meets),
-      ...macros.filter(([, x]) => x !== c),
-    ];
-    for (const [name, other] of others)
-      expect(distance(c, other, "normal"), name).toBeGreaterThanOrEqual(20);
+describe("unified single-hue macro bars", () => {
+  it("dark standalone macros unify onto canonical warm nutrition terracotta (#D9884E)", () => {
+    expect(THEME.macros.protein).toBe(THEME.semantic.nutrition);
+    expect(THEME.macros.carbs).toBe(THEME.semantic.nutrition);
+    expect(THEME.macros.fat).toBe(THEME.semantic.nutrition);
+    expect(contrast(THEME.macros.protein, "#1F1F24")).toBeGreaterThanOrEqual(3);
   });
 
-  it.each(macros)(
-    "%s is 15 or more at deutan and protan 100 from what colour alone separates",
-    (_m, c) => {
-      const alone = [
-        ...s.alone.map((n) => [n, s.meets[n as keyof typeof s.meets]] as const),
-        ...macros.filter(([, x]) => x !== c),
-      ];
-      for (const [name, other] of alone) {
-        expect(distance(c, other, "deutan"), name).toBeGreaterThanOrEqual(15);
-        expect(distance(c, other, "protan"), name).toBeGreaterThanOrEqual(15);
-      }
-    }
-  );
-
-  it.each(macros)("%s is a 3:1 fill on the card", (_m, c) => {
-    expect(contrast(c, s.card)).toBeGreaterThanOrEqual(3);
-  });
-});
-
-describe("restored vibrant macro set", () => {
-  it.each(Object.entries(SCREENS.dark.macros))(
-    "dark %s carries vibrant chroma (>= 0.12) while keeping all colour-vision floors",
-    (_m, c) => {
-      expect(oklchChroma(c)).toBeGreaterThanOrEqual(0.12);
-    }
-  );
-
-  it("light protein is vibrant fuchsia-orchid (#A21CAF) and light carbs stays yellow-500 (#EAB308)", () => {
-    expect(MACROS_LIGHT.protein).toBe("#A21CAF");
-    expect(MACROS_LIGHT.carbs).toBe("#EAB308");
-  });
-});
-
-describe("one protein, one fat", () => {
-  it("leaves pink and sage", () => {
-    expect(THEME.macros.protein).not.toBe("#EC4899");
-    expect(THEME.macros.fat).not.toBe("#7CB46C");
-  });
-
-  it("the light theme's text steps are its fills, at AA on white", () => {
+  it("light standalone macros unify onto AA warm nutrition (#B45309)", () => {
+    expect(MACROS_LIGHT.protein).toBe("#B45309");
+    expect(MACROS_LIGHT.carbs).toBe("#B45309");
+    expect(MACROS_LIGHT.fat).toBe("#B45309");
     expect(MACROS_TEXT_LIGHT.protein).toBe(MACROS_LIGHT.protein);
+    expect(MACROS_TEXT_LIGHT.carbs).toBe(MACROS_LIGHT.carbs);
     expect(MACROS_TEXT_LIGHT.fat).toBe(MACROS_LIGHT.fat);
-    for (const c of [MACROS_LIGHT.protein, MACROS_LIGHT.fat])
-      expect(contrast(c, "#FFFFFF")).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(MACROS_LIGHT.protein, "#FFFFFF")).toBeGreaterThanOrEqual(
+      4.5
+    );
   });
 
-  it("Progress draws protein's trend in protein's colour, not the food orange", () => {
+  it("Progress draws protein's trend through the shared macro palette", () => {
     const rows = nutritionRows({
       daysLogged: 5,
       avgCalories: 2100,
@@ -140,6 +73,43 @@ describe("one protein, one fat", () => {
     expect(history).toContain("proteinColor: macroAccent.protein");
   });
 });
+
+const SPLIT_SCREENS = {
+  dark: { card: "#1F1F24", split: MACRO_SPLIT_DARK },
+  light: { card: "#FFFFFF", split: MACRO_SPLIT_LIGHT },
+} as const;
+
+describe.each(Object.entries(SPLIT_SCREENS))(
+  "monochrome warm macro split ramp in %s",
+  (_theme, { card, split }) => {
+    const entries = Object.entries(split);
+
+    it("every step clears 3:1 fill contrast on the theme's card", () => {
+      for (const [name, hex] of entries) {
+        expect(contrast(hex, card), name).toBeGreaterThanOrEqual(3);
+      }
+    });
+
+    it("every pair is >= 15 CIEDE2000 apart in normal, deuteranopia 100, and protanopia 100", () => {
+      for (let i = 0; i < entries.length; i++) {
+        for (let j = i + 1; j < entries.length; j++) {
+          const [nameA, hexA] = entries[i];
+          const [nameB, hexB] = entries[j];
+          const pair = `${nameA} vs ${nameB}`;
+          expect(distance(hexA, hexB, "normal"), pair).toBeGreaterThanOrEqual(
+            15
+          );
+          expect(distance(hexA, hexB, "deutan"), pair).toBeGreaterThanOrEqual(
+            15
+          );
+          expect(distance(hexA, hexB, "protan"), pair).toBeGreaterThanOrEqual(
+            15
+          );
+        }
+      }
+    });
+  }
+);
 
 /* Every surface a macro's figure or swatch can sit on, read from the
    tokens in index.css: the page, the card, the raised tile, a field, the

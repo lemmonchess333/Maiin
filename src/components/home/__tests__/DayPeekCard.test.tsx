@@ -619,6 +619,51 @@ describe("DayPeekCard — planned run rendering (spec gate #11, resolver-aware)"
     expect(screen.getByText("Easy 30")).toBeInTheDocument();
     expect(screen.getByText(/manual/i)).toBeInTheDocument();
     expect(screen.queryByText("Marked complete")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Open Easy 30 details" })
+    ).toBeNull();
+  });
+
+  it("navigates to /run/:id when tapping a completed planned run claimed by a saved run", () => {
+    const tueKey = dayOfThisWeek(2);
+    const tueWeekKey = localWeekKey(parseLocalDate(tueKey));
+    const schedule = makeSchedule([
+      "rest",
+      "lift",
+      "run",
+      "lift",
+      "run",
+      "rest",
+      "lift",
+    ]);
+    const profile = makeProfile(schedule);
+    const plannedRunDay = makeRunDay({
+      dayIndex: 2,
+      date: tueKey,
+      weekKey: tueWeekKey,
+      status: "planned",
+    });
+    const programState = makeProgramState([plannedRunDay]);
+
+    render(
+      <DayPeekCard
+        todayKey={localDateString()}
+        dateKey={tueKey}
+        profile={profile}
+        programState={programState}
+        claimMap={claimMapWith([
+          [plannedRunDay.id!, { claimedSavedRunId: "saved-run-42" }],
+        ])}
+        extras={emptyExtras}
+        workouts={[]}
+        dailyTotals={emptyTotals()}
+        onClose={vi.fn()}
+      />
+    );
+
+    const row = screen.getByRole("button", { name: "Open Easy 30 details" });
+    fireEvent.click(row);
+    expect(navigateMock).toHaveBeenCalledWith("/run/saved-run-42");
   });
 
   it("renders 'Run skipped' for a skipped runDay", () => {

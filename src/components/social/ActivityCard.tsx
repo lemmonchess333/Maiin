@@ -1270,14 +1270,14 @@ function ActivityCard({
                   <span
                     aria-hidden="true"
                     data-props-halo=""
-                    className="pointer-events-none absolute inset-0 rounded-full border-2 border-nutrition-strong ds-props-halo"
+                    className="pointer-events-none absolute inset-0 rounded-full border-2 border-achievement ds-props-halo"
                   />
                 )}
                 <Flame
                   className={cn(
                     "size-5",
                     liked
-                      ? "fill-current text-nutrition-strong"
+                      ? "fill-current text-achievement-strong"
                       : "text-muted-foreground",
                     flameAnimating && "ds-props-pop"
                   )}

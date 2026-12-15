@@ -27,11 +27,10 @@ import { SHOE_ROLES, SHOE_ROLE_SHORT, useShoeRoles } from "@/lib/shoeRotation";
 function MileageBar({ shoe }: { shoe: Shoe }) {
   const unit = useDistanceUnit();
   const pct = Math.min((shoe.totalKm / shoe.maxKm) * 100, 100);
-  // Wear sentiment: fresh → success, mid-life → warning, overdue →
-  // destructive. Tokenised so the bar tracks the theme's AA-tuned
-  // status colours instead of fixed Tailwind palette hexes.
+  // Domain-coded running wear bar: coral through normal life, escalating
+  // only once the shoe nears (85%) or passes (100%) retirement.
   const wearClass =
-    pct < 60 ? "bg-success" : pct < 85 ? "bg-warning" : "bg-destructive";
+    pct < 85 ? "bg-running" : pct < 100 ? "bg-warning" : "bg-destructive";
 
   return (
     <div className="space-y-1">

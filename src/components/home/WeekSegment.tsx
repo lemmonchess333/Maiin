@@ -99,6 +99,103 @@ export default function WeekSegment({
   const style = state === "both-done" ? BOTH_DONE : undefined;
   const ring =
     selected && "ring-2 ring-foreground ring-offset-2 ring-offset-card";
+  const lanes = day.day?.lanes;
+  const runStillPlanned = lanes?.run === "planned" || lanes?.run === "active";
+  const liftStillPlanned =
+    lanes?.lift === "planned" || lanes?.lift === "active";
+  const pendingSport: "lift" | "run" | null =
+    state === "lift-done" && runStillPlanned
+      ? "run"
+      : state === "run-done" && liftStillPlanned
+        ? "lift"
+        : null;
+
+  /* A double day where one sport is done and the other is still to do:
+     the finished half fills in its sport's colour while the remaining half
+     keeps the planned outline, so a hybrid athlete is never shown a solid
+     completed bar while their second session is still ahead today. */
+  if (pendingSport) {
+    const liftEdge = day.isToday ? PLANNED_EDGE.lift : PLANNED_EDGE_LATER.lift;
+    const runEdge = day.isToday ? PLANNED_EDGE.run : PLANNED_EDGE_LATER.run;
+    const fillInner = (cls: string) =>
+      arriving ? (
+        <div className={cn("ds-segment-fill h-full w-full", cls)} />
+      ) : (
+        <div className={cn("h-full w-full", cls)} />
+      );
+    return (
+      <div
+        data-state={state}
+        data-pending-sport={pendingSport}
+        data-today={day.isToday || undefined}
+        data-arriving={arriving ? "" : undefined}
+        className={cn(
+          "flex h-3.5 w-full overflow-hidden rounded-full",
+          GROOVE[surface],
+          ring
+        )}
+      >
+        {state === "lift-done" ? (
+          <>
+            <div className="h-full w-1/2 overflow-hidden">
+              {fillInner("bg-lifting")}
+            </div>
+            <div
+              className={cn(
+                "h-full w-1/2 rounded-r-full border-2 border-l-0",
+                runEdge
+              )}
+            />
+          </>
+        ) : (
+          <>
+            <div
+              className={cn(
+                "h-full w-1/2 rounded-l-full border-2 border-r-0",
+                liftEdge
+              )}
+            />
+            <div className="h-full w-1/2 overflow-hidden">
+              {fillInner("bg-running")}
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
+
+  /* A double day with both lift and run still planned: left half outlined
+     in lifting purple, right half in running coral, matching `both-done`. */
+  if (state === "planned" && day.sType === "both") {
+    const liftEdge = day.isToday ? PLANNED_EDGE.lift : PLANNED_EDGE_LATER.lift;
+    const runEdge = day.isToday ? PLANNED_EDGE.run : PLANNED_EDGE_LATER.run;
+    return (
+      <div
+        data-state={state}
+        data-sport="both"
+        data-today={day.isToday || undefined}
+        className={cn(
+          "flex h-3.5 w-full overflow-hidden rounded-full transition-colors",
+          GROOVE[surface],
+          ring
+        )}
+      >
+        <div
+          className={cn(
+            "h-full w-1/2 rounded-l-full border-2 border-r-0",
+            liftEdge
+          )}
+        />
+        <div
+          className={cn(
+            "h-full w-1/2 rounded-r-full border-2 border-l-0",
+            runEdge
+          )}
+        />
+      </div>
+    );
+  }
+
   if (arriving && DONE.has(state)) {
     return (
       <div

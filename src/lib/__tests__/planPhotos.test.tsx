@@ -17,7 +17,6 @@ import {
   resolveRunCoverPhoto,
 } from "@/lib/planPhotos";
 import PhotoChoiceCards from "@/components/program/PhotoChoiceCards";
-import SessionHero from "@/components/home/SessionHero";
 import SessionCommandCard from "@/components/program/SessionCommandCard";
 
 afterEach(cleanup);
@@ -200,34 +199,6 @@ describe("PhotoChoiceCards button-group mode", () => {
 });
 
 describe("Photo-forward session heroes (Two-Layer Rule)", () => {
-  it("renders SessionHero with an editorial cover photo above the anatomical figure row", () => {
-    const { container } = render(
-      <SessionHero
-        sport="lift"
-        category="Upper"
-        title="Push A"
-        meta={["Chest and shoulders", "about 45 min"]}
-        coverPhoto={resolveLiftCoverPhoto("strength")}
-        picture={{ src: "/form-art/bench-press.webp" }}
-        line={{
-          title: "Barbell Bench Press 80 kg × 5",
-          detail: "2.5 kg more than last time",
-          mark: "up",
-        }}
-        action={<button type="button">Start workout</button>}
-      />
-    );
-    expect(screen.getByRole("heading", { name: "Push A" })).toHaveClass(
-      "text-hero"
-    );
-    expect(container).toHaveTextContent("Barbell Bench Press 80 kg × 5");
-    expect(container.querySelector(".photo-hero-scrim")).not.toBeNull();
-    const images = [...container.querySelectorAll("img")].map((img) =>
-      img.getAttribute("src")
-    );
-    expect(images).toEqual([LIFT_COVER, "/form-art/bench-press.webp"]);
-  });
-
   it("renders SessionCommandCard with an editorial cover photo and clickable anatomical guide button", () => {
     const onFigurePress = vi.fn();
     const { container } = render(

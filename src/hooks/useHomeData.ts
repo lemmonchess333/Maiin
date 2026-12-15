@@ -1,9 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pendingWeights, weightSyncFailed } from "@/lib/weightQueue";
-import {
-  formatBodyWeightValue,
-  type BodyWeightUnit,
-} from "@/lib/weightUnits";
+import { formatBodyWeightValue, type BodyWeightUnit } from "@/lib/weightUnits";
 import { collection, query, getDocs, orderBy, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { formatDayMonth } from "@/utils/formatters";
@@ -12,7 +9,7 @@ import type { Workout } from "@/hooks/useWorkouts";
 import type { UserProfile } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
-import { fetchSavedRuns } from "@/lib/savedRuns";
+import { fetchSavedRuns, type RunSummaryItem } from "@/lib/savedRuns";
 import { calcWeightTrend } from "@/utils/weightTrend";
 import { collapseBodyweightLogs } from "@/lib/bodyweightLogs";
 
@@ -93,8 +90,16 @@ export function useHomeData(
    * meals, beside the ones Home already held, and it missed a meal logged
    * offline that the tiles counted.
    */
-  today: { key: string; protein: number }
+  today: { key: string; protein: number },
+  /**
+   * Saved runs Home already holds via `useClaimMapForProgram` (which covers
+   * at least Monday - 1 day through today). Passing them avoids a duplicate
+   * `fetchSavedRuns` Firestore read on Home mount, pull-refresh, and every
+   * body-weight log. Omit to fall back to the standalone runs query.
+   */
+  savedRuns?: readonly RunSummaryItem[] | null
 ) {
+  const hasExternalRuns = savedRuns !== undefined;
   const [state, setState] = useState<HomeDataState>({
     lastRunAtMs: null,
     lastWeightInfo: null,
@@ -103,6 +108,19 @@ export function useHomeData(
     loading: true,
     error: null,
   });
+
+  const externalLastRunAtMs = useMemo(() => {
+    if (!savedRuns) return null;
+    const startMs = parseLocalDate(today.key).getTime();
+    let newest: number | null = null;
+    for (const run of savedRuns) {
+      if (!isVolumeEligible(run)) continue;
+      const at = run.completedAt.getTime();
+      if (at < startMs) continue;
+      if (newest === null || at > newest) newest = at;
+    }
+    return newest;
+  }, [savedRuns, today.key]);
 
   const [weightVersion, setWeightVersion] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -158,15 +176,19 @@ export function useHomeData(
 
       const startOfToday = parseLocalDate(today.key);
 
-      // The post-workout nudge asks when a run FINISHED, so it reads the
-      // runs that belong to yesterday or today (a run begun before midnight
-      // belongs to yesterday) and keeps those that finished today. Through
-      // the saved-run reader, a run saved offline counts at once.
-      const yesterday = new Date(startOfToday);
-      yesterday.setDate(yesterday.getDate() - 1);
-      const fetchRuns = fetchSavedRuns(user.uid, {
-        since: localDateString(yesterday),
-      });
+      // The post-workout nudge asks when a run FINISHED, so when the caller
+      // does not supply savedRuns we read yesterday + today (a run begun
+      // before midnight belongs to yesterday) and keep those that finished
+      // today. Through the saved-run reader, an offline run counts at once.
+      const fetchRuns = hasExternalRuns
+        ? Promise.resolve<RunSummaryItem[]>([])
+        : (() => {
+            const yesterday = new Date(startOfToday);
+            yesterday.setDate(yesterday.getDate() - 1);
+            return fetchSavedRuns(user.uid, {
+              since: localDateString(yesterday),
+            });
+          })();
 
       const fetchWeight = getDocs(
         query(
@@ -191,16 +213,18 @@ export function useHomeData(
         // post-workout nudge's only evidence a run happened. P0.5: skip
         // non-countable runs so a saved-anyway "too-fast" 20km / 0:08
         // misclick can't trigger a refuel prompt.
-        if (results[0].status === "fulfilled") {
-          for (const run of results[0].value) {
-            if (!isVolumeEligible(run)) continue;
-            const at = run.completedAt.getTime();
-            if (at < startOfToday.getTime()) continue;
-            if (lastRunAtMs === null || at > lastRunAtMs) lastRunAtMs = at;
+        if (!hasExternalRuns) {
+          if (results[0].status === "fulfilled") {
+            for (const run of results[0].value) {
+              if (!isVolumeEligible(run)) continue;
+              const at = run.completedAt.getTime();
+              if (at < startOfToday.getTime()) continue;
+              if (lastRunAtMs === null || at > lastRunAtMs) lastRunAtMs = at;
+            }
+          } else {
+            logger.error("[useHomeData] runs fetch failed:", results[0].reason);
+            errors.push("Couldn’t load your runs");
           }
-        } else {
-          logger.error("[useHomeData] runs fetch failed:", results[0].reason);
-          errors.push("Couldn’t load your runs");
         }
 
         // Weight
@@ -315,8 +339,13 @@ export function useHomeData(
       weightVersion,
       refreshTick,
       today.key,
+      hasExternalRuns,
     ]
   );
+
+  const effectiveLastRunAtMs = hasExternalRuns
+    ? externalLastRunAtMs
+    : state.lastRunAtMs;
 
   // Post-workout nudge — uses Date.now() so must be in useEffect, not useMemo
   const [postWorkoutNudge, setPostWorkoutNudge] =
@@ -368,7 +397,7 @@ export function useHomeData(
       }
 
       const hasLift = isRecent(liftAtMs);
-      const hasRun = isRecent(state.lastRunAtMs);
+      const hasRun = isRecent(effectiveLastRunAtMs);
       if (!hasLift && !hasRun) {
         // eslint-disable-next-line react-hooks/set-state-in-effect -- clearing nudge when nothing finished recently
         setPostWorkoutNudge(null);
@@ -392,7 +421,7 @@ export function useHomeData(
     },
     [
       workouts,
-      state.lastRunAtMs,
+      effectiveLastRunAtMs,
       profile?.targetProtein,
       effectiveProtein,
       today.key,
@@ -451,7 +480,7 @@ export function useHomeData(
   })();
   const latestDate = optimisticWeight?.rawDate ?? null;
   const previousEntry = latestDate
-    ? [...sortedWeights].reverse().find(([d]) => d < latestDate) ?? null
+    ? ([...sortedWeights].reverse().find(([d]) => d < latestDate) ?? null)
     : null;
   const previousWeightInfo = previousEntry
     ? { kg: previousEntry[1], rawDate: previousEntry[0] }

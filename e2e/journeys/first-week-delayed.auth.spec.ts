@@ -38,11 +38,12 @@ test("setup days after sign-up still opens on first-week day one", async ({
 
     await setUpPlan(page, {
       aim: "Build muscle",
-      activity: "Strength first",
+      activity: "Run + strength",
       liftDays: "3",
       liftMinutes: "45 min",
       equipment: "Full gym",
       experience: "Some experience",
+      runner: "Regular runner",
       weightKg: 75,
       heightCm: 175,
       sex: "Female",
@@ -59,6 +60,7 @@ test("setup days after sign-up still opens on first-week day one", async ({
     await expect(
       firstWeek.getByText("Finish your first workout")
     ).toBeVisible();
+    await expect(firstWeek.getByText("Go for your first run")).toBeVisible();
     await expect(
       page.getByRole("button", {
         name: /Log meals from a photo|Upgrade to Pro|personal target is ready/,

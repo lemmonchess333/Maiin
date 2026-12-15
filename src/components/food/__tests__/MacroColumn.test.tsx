@@ -109,7 +109,7 @@ describe("MacroColumn — tap contract", () => {
    * that reintroduces the disc would most likely do it on one branch,
    * which is exactly how the original asymmetry arose.
    */
-  it("draws both the icon and the bar in the macro's own colour", () => {
+  it("keeps the icon neutral grey while drawing the bar in the macro's colour", () => {
     const { container } = render(
       <MacroColumn
         macroKey="protein"
@@ -117,20 +117,18 @@ describe("MacroColumn — tap contract", () => {
         consumed={80}
         target={160}
         label="Protein"
-        color="#EC8AF5"
+        color="#D9884E"
         mode="eaten"
       />
     );
     const icon = container.querySelector("svg")!;
-    expect(icon).not.toHaveClass("text-muted-foreground");
-    expect(icon.getAttribute("style") ?? "").toMatch(
-      /color:\s*(#EC8AF5|rgb\(236, 138, 245\))/i
-    );
+    expect(icon).toHaveClass("text-muted-foreground");
+    expect(icon.getAttribute("style") ?? "").not.toContain("color:");
     const fill = container.querySelector<HTMLElement>(
       "[data-macro-bar] > div"
     )!;
     expect(fill.getAttribute("style")).toMatch(
-      /background: (#EC8AF5|rgb\(236, 138, 245\))/i
+      /background: (#D9884E|rgb\(217, 136, 78\))/i
     );
   });
 
@@ -656,7 +654,11 @@ describe("MacroColumnPlaceholder", () => {
     // The attribute, not `className`: an svg's is not a string.
     (element?.getAttribute("class") ?? "")
       .split(/\s+/)
-      .filter((c) => /^(text-|leading-|mt-|h-|size-|font-)/.test(c))
+      .filter(
+        (c) =>
+          /^(text-|leading-|mt-|h-|size-|font-)/.test(c) &&
+          !/^text-(muted-foreground|foreground)$/.test(c)
+      )
       .sort()
       .join(" ");
 

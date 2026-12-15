@@ -1,4 +1,3 @@
-import { THEME } from "@/lib/theme";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import {
@@ -200,8 +199,7 @@ export default function WeightTile({
         </span>
         <div className="flex items-center gap-2 mb-1.5 pr-10 @max-[9em]:pr-0">
           <Scale
-            className="size-3.5 shrink-0 @max-[9em]:hidden"
-            style={{ color: THEME.chrome.text }}
+            className="size-3.5 shrink-0 text-muted-foreground @max-[9em]:hidden"
             aria-hidden="true"
           />
           <SectionLabel>Weight</SectionLabel>
@@ -218,8 +216,7 @@ export default function WeightTile({
           ) : hidden ? (
             <div className="flex items-center gap-1.5">
               <TrendIcon
-                className="size-4 flex-shrink-0"
-                style={{ color: THEME.chrome.text }}
+                className="size-4 flex-shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
               <p className="text-lg font-bold leading-snug text-foreground">
@@ -231,19 +228,13 @@ export default function WeightTile({
               <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums tracking-tight">
                 {stoneParts.stone}
               </span>{" "}
-              <span
-                className="text-sm font-medium"
-                style={{ color: "hsl(var(--muted-foreground))" }}
-              >
+              <span className="text-sm font-medium text-muted-foreground">
                 st
               </span>{" "}
               <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums tracking-tight">
                 {stoneParts.pounds}
               </span>{" "}
-              <span
-                className="text-sm font-medium"
-                style={{ color: "hsl(var(--muted-foreground))" }}
-              >
+              <span className="text-sm font-medium text-muted-foreground">
                 lb
               </span>
             </div>
@@ -253,10 +244,7 @@ export default function WeightTile({
                 {lastWeight ? lastWeight : "\u2014"}
               </p>{" "}
               {lastWeight && (
-                <span
-                  className="text-sm font-medium"
-                  style={{ color: "hsl(var(--muted-foreground))" }}
-                >
+                <span className="text-sm font-medium text-muted-foreground">
                   {weightUnitDisplay}
                 </span>
               )}
@@ -267,10 +255,7 @@ export default function WeightTile({
           ) : (
             /* "From profile" ran 2px out of the tile at double text on a
                320pt phone: a word wider than the tile hyphenates. */
-            <p
-              className="text-micro mt-1 break-words hyphens-auto"
-              style={{ color: "hsl(var(--muted-foreground))" }}
-            >
+            <p className="text-micro mt-1 break-words hyphens-auto text-muted-foreground">
               {lastWeightDate}
             </p>
           )}

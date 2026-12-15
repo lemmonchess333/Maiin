@@ -142,14 +142,13 @@ describe("FoodMacroRow — the wheel's mode, from the wheel's store", () => {
     );
   });
 
-  it("renders each macro icon in its own macro colour, never monochrome foreground text", () => {
+  it("keeps macro icons neutral grey so colour sits on the progress bars (DESIGN_GUIDE §2)", () => {
     const { container } = renderRow();
     const icons = Array.from(container.querySelectorAll("[data-macro] svg"));
     expect(icons).toHaveLength(3);
     for (const icon of icons) {
-      const style = icon.getAttribute("style") ?? "";
-      expect(style).toContain("color:");
-      expect(style).not.toContain("--foreground");
+      expect(icon).toHaveClass("text-muted-foreground");
+      expect(icon.getAttribute("style") ?? "").not.toContain("color:");
     }
   });
 });

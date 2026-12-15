@@ -52,13 +52,12 @@ export const THEME = {
     negative: "#EF4444", // red — errors and destructive actions (DS10 call 2)
   },
 
-  // Food-specific action colour — used by the Scan CTA on the Food page.
-  // Distinct from semantic.nutrition (which stays warm orange for macro
-  // context) because the scan CTA needs a saturated coral-red that
-  // harmonises with the calorie ring above it.
+  // Food-specific action colour — aligned to semantic.nutrition (#D9884E)
+  // so the Food camera shutter, viewfinder, and calorie ring speak one
+  // unified warm nutrition hue without a competing vermilion red-orange.
   food: {
-    scan: "#FF6B4A",
-    scanLight: "#FF7D5F", // +8% lightness in HSL for gradient top stop
+    scan: "#D9884E",
+    scanLight: "#E6A06C",
   },
 
   /* Semantic aliases. `warning` was #D9884E — byte-identical to
@@ -144,29 +143,19 @@ export const THEME = {
   // Unified icon background: the chrome's tint (DS10 call 1).
   iconBg: "hsl(var(--foreground) / 0.08)",
 
-  /* Macro colours, the dark theme's: protein orchid, carbs gold, fat
-     emerald jade (DS10 call 3's hues), restored to full vibrancy so the
-     Food hero and macro tiles read crisp rather than washed out, while
-     still clearing every CIEDE2000 colour-vision and surface contrast
-     floor (`macroPalette.test.ts` measures every pair):
-
-       protein #EC8AF5  21.9 or more from the ring, carbs, fat, coral,
-                        water and lifting purple in normal vision; 21.6+
-                        at deutan and 33.4+ at protan 100; 8.1:1 on the
-                        dark card.
-       carbs   #F5D042  26.6+ in normal vision, 15.4+ at deutan 100 and
-                        19.7+ at protan 100 from the ring and macros;
-                        11.9:1 on the dark card.
-       fat     #14B89A  22.3+ in normal vision, 21.6+ at deutan 100 and
-                        16.2+ at protan 100; 7.1:1 on the dark card.
-
-     The light theme fills and writes them in `MACROS_LIGHT`, through
-     `useMacroPalette()`: these are under 3:1 on white. */
+  /* Macro colours, the dark theme's: unified warm Nutrition terracotta
+     (#D9884E, matching semantic.nutrition) for all labelled individual
+     macro bars, sparklines, and tiles. Keeping Nutrition inside a single
+     domain hue eliminates the 7-hue collision on Home and Food while
+     clearing 5.9:1 on dark cards (#1F1F24) and 6.45:1 on #17171B.
+     Multi-part stacked/donut charts without inline segment labels use
+     `MACRO_SPLIT_DARK` / `MACRO_SPLIT_LIGHT` below (3 luminance-stepped
+     tones inside this same warm hue family). */
   macros: {
-    calories: "#EF4444", // Tailwind red-500
-    protein: "#EC8AF5", // orchid
-    carbs: "#F5D042", // gold
-    fat: "#14B89A", // emerald jade
+    calories: "#EF4444", // Tailwind red-500 (legacy key; unused on Food)
+    protein: "#D9884E", // warm nutrition terracotta
+    carbs: "#D9884E", // warm nutrition terracotta
+    fat: "#D9884E", // warm nutrition terracotta
   },
 
   // The Food calorie ring's shades around the food orange
@@ -251,44 +240,50 @@ export const RANK_COLORS = [
 ] as const;
 
 /**
- * The light theme's macros, as fills and, for protein and fat, as text
- * (DS10 call 3): the dark theme's values are under 3:1 on white. Each
- * keeps 20 or more from every colour it meets in light (the ring #D9884E
- * and its deep step #A34B08, carbs and its text step, coral, both waters,
- * purple) and 15 or more from the ring, carbs and the other macro at
- * deutan and protan 100.
- *
- *   protein  #A21CAF  6.3:1 on white; 22+ from every colour it meets
- *                     in normal vision, 15+ at deutan/protan 100
- *   carbs    #EAB308  yellow-500, vibrant on white while keeping 20+
- *                     from the ring
- *   fat      #007058  6.1:1 on white; 22 from the water token
+ * The light theme's macros, unified onto Tropos's warm Nutrition accent
+ * (`#B45309`, matching `--nutrition-fill` and `MACROS_TEXT_LIGHT.nutrition`:
+ * 5.02:1 on white, 4.50:1 on light muted). All three individual labelled
+ * macro progress bars, sparklines, and swatches speak one Nutrition hue so
+ * Home and Food never collide with Lifting purple, Running coral, or Water
+ * teal.
  */
 export const MACROS_LIGHT = {
-  protein: "#A21CAF",
-  carbs: "#EAB308",
-  fat: "#007058",
+  protein: "#B45309",
+  carbs: "#B45309",
+  fat: "#B45309",
 } as const;
 
 /**
- * Darker macro colours intended for text rendered on a light card surface.
- *
- * Paired with `THEME.macros.*` via `useMacroPalette()` — that hook returns
- * the bright palette in dark mode and these darker values in light mode so
- * macro tiles keep their semantic colour coding while clearing WCAG AA
- * contrast (4.5:1 for body text) on white. All values measured against
- * pure white are ≥ 4.85:1.
- *
- *   protein  #A21CAF  fuchsia-orchid ~6.3:1 (MACROS_LIGHT)
- *   carbs    #A16207  yellow-700     ~4.95:1
- *   fat      #007058  deep jade      ~6.1:1 (MACROS_LIGHT, DS10)
- *   nutrition #B45309 amber-700      ~4.95:1
+ * Darker macro colours intended for text rendered on a light card surface
+ * (all ≥ 4.95:1 on white).
  */
 export const MACROS_TEXT_LIGHT = {
   protein: MACROS_LIGHT.protein,
-  carbs: "#A16207",
+  carbs: MACROS_LIGHT.carbs,
   fat: MACROS_LIGHT.fat,
   nutrition: "#B45309",
+} as const;
+
+/**
+ * 3-step monochrome luminance ramp inside the single warm Nutrition hue
+ * (~25° terracotta) for multi-part stacked/donut charts without inline
+ * segment labels (`MealMacroBar`, `MacroDistribution`) — same single-hue
+ * pattern as `THEME.routePace`.
+ *
+ * Every adjacent pair clears ≥ 15.9 CIEDE2000 in normal, deuteranopia 100,
+ * and protanopia 100 vision, and every step clears ≥ 3:1 fill contrast on
+ * its theme's card (`macroPalette.test.ts` measures every pair).
+ */
+export const MACRO_SPLIT_DARK = {
+  protein: "#D9884E", // canonical nutrition terracotta (5.92:1 on #1F1F24)
+  carbs: "#F5D2B0", // warm sand/apricot (11.51:1 on #1F1F24)
+  fat: "#A85924", // deep roasted terracotta (3.22:1 on #1F1F24)
+} as const;
+
+export const MACRO_SPLIT_LIGHT = {
+  protein: "#A34B08", // deep nutrition terracotta (5.89:1 on #FFFFFF)
+  carbs: "#D47E3E", // warm terracotta (3.06:1 on #FFFFFF)
+  fat: "#5A2406", // espresso terracotta (12.43:1 on #FFFFFF)
 } as const;
 
 /** Over-target colour: amber for modest overshoot (≤15%), deep red for substantial. */

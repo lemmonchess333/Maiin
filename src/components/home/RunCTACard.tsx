@@ -22,7 +22,6 @@ import {
 import InProgressStrip from "@/components/session/InProgressStrip";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
 import SessionHero from "@/components/home/SessionHero";
-import type { CoverPhoto } from "@/lib/planPhotos";
 import type { TodayReadiness } from "@/hooks/useTodayReadiness";
 import type { SessionInProgress } from "@/lib/sessionsInFlight";
 import { useEffect } from "react";
@@ -51,6 +50,7 @@ export default function RunCTACard({
   completed,
   dose,
   unit,
+  todayKey,
   inProgress = null,
   startTarget,
   easyPaceSPerKm = null,
@@ -59,7 +59,6 @@ export default function RunCTACard({
   variant = "hero",
   readiness = null,
   week = null,
-  coverPhoto = null,
 }: {
   todayRun: ScheduledRunDay | null;
   /** A long run that finishes at race pace says so in its name
@@ -71,6 +70,9 @@ export default function RunCTACard({
   dose?: string | null;
   /** The reader's unit: a long run is named in it. */
   unit: DistanceUnit;
+  /** Local "yyyy-MM-dd" from Home's `useLocalDateKey`, so preview deep links
+   *  roll over at midnight with the rest of Home. */
+  todayKey?: string;
   /** A run is under way on this phone (`todaySession`). */
   inProgress?: SessionInProgress | null;
   /** Where Start goes, as `todaySession` decided it (`runStartTarget`). */
@@ -97,8 +99,6 @@ export default function RunCTACard({
   /** A free run's hero leads with the week (`heroWeek`, owner 28 November
    *  2026): no run is planned, so the week is what the day can say. */
   week?: HeroWeek | null;
-  /** Editorial session cover photograph for Home's primary hero. */
-  coverPhoto?: CoverPhoto | null;
 }) {
   const tmpl = todayRun
     ? RUN_TEMPLATES.find(function (t) {
@@ -123,7 +123,8 @@ export default function RunCTACard({
 
   // The hero opens today's run in Train's Run tab to look it over; Start
   // begins the run. A finished or skipped run has no Start.
-  const dayTarget = "/program?tab=run&rday=" + localDateString(new Date());
+  const dayTarget =
+    "/program?tab=run&rday=" + (todayKey ?? localDateString(new Date()));
   /* No rationale and no plan week on the hero: the plan's position is the
      kicker's beside the date, and the reasons are Train's ("Why this
      run"). */
@@ -248,7 +249,6 @@ export default function RunCTACard({
       variant={variant}
       title={runLabel}
       meta={meta}
-      coverPhoto={coverPhoto}
       picture={{
         src: runPoseUrl(pose),
         motion: heroMotionFor(RUN_POSE_CUTOUTS[pose].src),

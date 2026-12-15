@@ -147,8 +147,10 @@ test.describe("water total never travels backwards mid-tap", () => {
 
     await page.goto("/Maiin/");
     await page.waitForLoadState("domcontentloaded");
-    const plus = page.getByRole("button", { name: /add \d+ ml/i }).first();
-    await plus.waitFor({ state: "visible", timeout: 30_000 });
+    const firstGlass = page
+      .getByRole("button", { name: /^Log 250 ml$/i })
+      .first();
+    await firstGlass.waitFor({ state: "visible", timeout: 30_000 });
     await page.waitForTimeout(2000);
     for (let i = 0; i < 8; i++) {
       const open = await page
@@ -161,7 +163,13 @@ test.describe("water total never travels backwards mid-tap", () => {
     }
 
     await startSampling(page);
-    for (let i = 0; i < 4; i++) {
+    // First drink comes from the empty tile's preset pill; once >0 ml is
+    // logged, the quick-add plus disc appears for the remaining three taps.
+    await firstGlass.click();
+    await page.waitForTimeout(900);
+    const plus = page.getByRole("button", { name: /add \d+ ml/i }).first();
+    await plus.waitFor({ state: "visible", timeout: 10_000 });
+    for (let i = 0; i < 3; i++) {
       await plus.click();
       await page.waitForTimeout(900);
     }

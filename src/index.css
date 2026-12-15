@@ -548,21 +548,17 @@
   --destructive-bg: 0 45% 16%;
   --teal: 197 40% 58%; /* #69A6BF — 6.08:1 on the dark card (AA) */
   --teal-foreground: 240 4% 10%;
-  --success: 142 69% 58%;
+  --success: 142 40% 56%; /* #62BC83 — calm athletic sage-emerald */
   --success-foreground: 240 10% 3.9%;
-  --success-bg: 142 38% 14%;
-  /* The three -strong text steps below are IDENTICAL to their identities
-     here, and that is the honest answer rather than a copy-paste slip: a
-     bright accent on a near-black card already clears AA comfortably
-     (success 6.64:1, warning 5.58:1, achievement 6.23:1 at their worst
-     tint). The token still exists in both themes so call sites can name
-     the text step once instead of branching on the theme — which is
-     exactly what `useMacroPalette` does in JS (`text = accent` in dark). */
-  --success-strong: 142 69% 58%; /* #4ADE80 */
-  --warning: 38 92% 50%;
+  --success-bg: 142 22% 14%;
+  /* Stepped -strong text tokens clear 4.5:1 AA even on 25% tint washes over
+     dark muted (#28282E) while staying low-chroma (OKLCH ~0.10) instead of
+     neon Tailwind defaults. */
+  --success-strong: 142 42% 64%; /* #7DCA99 */
+  --warning: 36 65% 58%; /* #DAA24E — calm warm ochre */
   --warning-foreground: 240 10% 3.9%;
-  --warning-bg: 38 45% 15%;
-  --warning-strong: 38 92% 50%;
+  --warning-bg: 36 24% 15%;
+  --warning-strong: 36 65% 66%; /* #E1B470 */
   /* Achievement accent — dark mode. Brighter gold for luminance on dark
      cards. */
   --achievement: 45 92% 58%;

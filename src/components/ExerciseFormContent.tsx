@@ -506,22 +506,13 @@ function ExerciseFormContent({
             </button>
           )}
           {tip && (
-            <div
-              className="mt-4 flex gap-3 rounded-xl p-3"
-              style={{ backgroundColor: `${THEME.warning}14` }}
-            >
+            <div className="mt-4 flex gap-3 rounded-xl bg-muted p-3">
               <AlertTriangle
-                className="mt-0.5 size-4 shrink-0"
-                style={{ color: THEME.warning }}
+                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
               />
               <div>
-                {/* Heading on the -strong text step, not the identity —
-                    the identity is fill/icon grade (~3.1:1 on the light
-                    tint at 14px). Icon + tint above keep THEME.warning. */}
-                <p
-                  className="text-small font-semibold"
-                  style={{ color: "hsl(var(--warning-strong))" }}
-                >
+                <p className="text-small font-semibold text-foreground">
                   Watch out
                 </p>
                 <p className="mt-0.5 text-small leading-relaxed text-foreground/80">
@@ -544,8 +535,7 @@ function ExerciseFormContent({
                       className="flex gap-2 text-small leading-relaxed text-foreground/80"
                     >
                       <span
-                        className="mt-1.5 size-1 shrink-0 rounded-full"
-                        style={{ background: THEME.warning }}
+                        className="mt-1.5 size-1 shrink-0 rounded-full bg-muted-foreground"
                         aria-hidden="true"
                       />
                       <span>{m}</span>

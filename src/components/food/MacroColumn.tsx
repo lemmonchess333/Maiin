@@ -357,16 +357,20 @@ export default function MacroColumn({
 
       Keep the scale pop — that is per-log feedback, not a state.
 
-      Each glyph carries its macro's colour so the Protein, Carbs and Fat
-      row stays immediately legible and vibrant even at 0g logged. */
+      Icons beside macro labels stay calm neutral grey (DESIGN_GUIDE §2);
+      the Nutrition colour lives strictly on the progress bar below. */
   const icon = (
     <m.span
       className="relative inline-flex shrink-0 items-center justify-center"
       style={{ scale: iconScale }}
     >
       <Icon
-        className={cn("relative", iconClass(size))}
-        style={{ color: iconColor ?? color }}
+        className={cn("relative text-muted-foreground", iconClass(size))}
+        style={
+          iconColor && iconColor !== "hsl(var(--muted-foreground))"
+            ? { color: iconColor }
+            : undefined
+        }
         strokeWidth={2}
         aria-hidden="true"
       />

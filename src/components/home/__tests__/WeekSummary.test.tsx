@@ -132,6 +132,13 @@ describe("WeekSummary", () => {
     expect(container.querySelector("[style*='width']")).toBeNull();
     expect(container.querySelectorAll("div")).toHaveLength(0);
   });
+
+  it("renders nothing when a single-sport week has no food count and is not loading", () => {
+    const { container } = render(
+      <WeekSummary counts={counts([2, 3], [0, null], null)} />
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
 });
 
 describe("WeekSummary in the week the account began", () => {

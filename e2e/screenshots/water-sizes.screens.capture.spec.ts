@@ -58,7 +58,7 @@ test.describe("water size picker", () => {
     test.setTimeout(120_000);
     await page.goto("");
     await page
-      .getByRole("button", { name: /^Add \d+ ml$/i })
+      .getByRole("button", { name: /choose a container size/i })
       .first()
       .waitFor({ state: "visible", timeout: 20000 });
     await page.waitForTimeout(1000);

@@ -131,6 +131,10 @@ export function usePullToRefresh({
   const armed = useRef(false);
   /** The touch began with the page at its top. */
   const startedAtTop = useRef(true);
+  const mountedRef = useRef(true);
+  const minDisplayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const minDisplayResolveRef = useRef<(() => void) | null>(null);
+  const pullAnimRef = useRef<ReturnType<typeof animate> | null>(null);
   const reduced = useReducedMotion();
   const reducedRef = useRef(reduced);
   useEffect(() => {
@@ -138,8 +142,11 @@ export function usePullToRefresh({
   }, [reduced]);
   const settlePull = useCallback(
     (to: number) => {
+      if (!mountedRef.current) return;
+      pullAnimRef.current?.stop();
+      pullAnimRef.current = null;
       if (reducedRef.current) pull.set(to);
-      else animate(pull, to, SPRING);
+      else pullAnimRef.current = animate(pull, to, SPRING);
     },
     [pull]
   );
@@ -169,27 +176,48 @@ export function usePullToRefresh({
   }, [threshold, isRefreshing, enabled, settlePull]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       cleanupTouchMoveRef.current?.();
       cleanupTouchMoveRef.current = null;
+      if (minDisplayTimerRef.current !== null) {
+        clearTimeout(minDisplayTimerRef.current);
+        minDisplayTimerRef.current = null;
+      }
+      minDisplayResolveRef.current?.();
+      minDisplayResolveRef.current = null;
+      pullAnimRef.current?.stop();
+      pullAnimRef.current = null;
     };
   }, []);
 
   const runRefresh = useCallback(async () => {
-    if (isRefreshing) return;
+    if (isRefreshing || !mountedRef.current) return;
     setIsRefreshing(true);
     settlePull(PULL_HOLD);
     const start = Date.now();
     try {
       await onRefreshRef.current();
     } finally {
-      const elapsed = Date.now() - start;
-      const wait = Math.max(0, minDisplayMs - elapsed);
-      if (wait > 0) {
-        await new Promise((r) => setTimeout(r, wait));
+      if (mountedRef.current) {
+        const elapsed = Date.now() - start;
+        const wait = Math.max(0, minDisplayMs - elapsed);
+        if (wait > 0) {
+          await new Promise<void>((resolve) => {
+            minDisplayResolveRef.current = resolve;
+            minDisplayTimerRef.current = setTimeout(() => {
+              minDisplayTimerRef.current = null;
+              minDisplayResolveRef.current = null;
+              resolve();
+            }, wait);
+          });
+        }
+        if (mountedRef.current) {
+          setIsRefreshing(false);
+          settlePull(0);
+        }
       }
-      setIsRefreshing(false);
-      settlePull(0);
     }
   }, [isRefreshing, minDisplayMs, settlePull]);
 

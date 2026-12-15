@@ -174,6 +174,24 @@ describe("usePullToRefresh — minDisplayMs", () => {
     });
     expect(result.current.isRefreshing).toBe(false);
   });
+
+  it("clears pending minDisplayMs timer and avoids post-unmount updates on unmount", async () => {
+    const onRefresh = vi.fn(() => Promise.resolve());
+    const { result, unmount } = renderHook(() =>
+      usePullToRefresh({ onRefresh, minDisplayMs: 600 })
+    );
+
+    let pendingPromise: Promise<void> | undefined;
+    await act(async () => {
+      pendingPromise = result.current.triggerRefresh();
+      await Promise.resolve();
+    });
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    await expect(pendingPromise).resolves.toBeUndefined();
+  });
 });
 
 describe("usePullToRefresh — exclusion guard", () => {

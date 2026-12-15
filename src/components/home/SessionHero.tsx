@@ -13,7 +13,6 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import { cn } from "@/lib/utils";
 import type { HeroLine, HeroWeek } from "@/lib/homeHero";
 import { heroMotionCycles, type HeroMotionSheet } from "@/lib/heroMotion";
-import type { CoverPhoto } from "@/lib/planPhotos";
 import HeroMotion from "./HeroMotion";
 import { SkeletonText } from "@/components/LoadingSkeleton";
 
@@ -189,7 +188,6 @@ export default function SessionHero({
   meta = [],
   description,
   picture,
-  coverPhoto = null,
   line,
   action,
   preview,
@@ -207,10 +205,6 @@ export default function SessionHero({
   /** A sentence under the title, where the day has no facts to list. */
   description?: string;
   picture?: HeroPicture | null;
-  /** Editorial session/plan photograph across the hero's top cover; when
-   *  set on a session day (`!week`), `picture` steps down into the
-   *  anatomical exercise/runner thumbnail beside `HeroLineRow`. */
-  coverPhoto?: CoverPhoto | null;
   line?: HeroLine | null;
   /** The action row: Start, Resume, or the day's status. */
   action?: ReactNode;
@@ -220,7 +214,6 @@ export default function SessionHero({
    *  picture stands smaller beside it. */
   week?: HeroWeek | null;
 }) {
-  const hasPhotoCover = Boolean(coverPhoto && variant === "hero" && !week);
   const previewButton = preview && (
     <button
       type="button"
@@ -299,78 +292,6 @@ export default function SessionHero({
       />
     );
   const noun = week && (week.of ?? week.done) === 1 ? "session" : "sessions";
-
-  if (hasPhotoCover && coverPhoto) {
-    const hasLowerRow = Boolean(line || action);
-    return (
-      <div
-        className="@container relative overflow-hidden rounded-2xl bg-card surface-flat has-[>button:focus-visible]:ring-2 has-[>button:focus-visible]:ring-primary"
-        data-hero=""
-      >
-        {previewButton}
-        <div className="pointer-events-none relative z-10">
-          <div className="relative isolate flex min-h-[164px] @max-[20em]:min-h-[136px] flex-col justify-end px-4 pb-3.5 pt-8 text-stage-foreground">
-            <img
-              src={coverPhoto.src}
-              alt=""
-              aria-hidden="true"
-              decoding="async"
-              draggable={false}
-              className="absolute inset-0 -z-10 size-full object-cover"
-              style={{ objectPosition: coverPhoto.focus ?? "center" }}
-            />
-            <span aria-hidden="true" className="photo-hero-scrim -z-10" />
-            <p className="inline-flex items-center gap-1.5 text-sm font-bold text-stage-foreground/90">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "size-2 rounded-full",
-                  sport === "run" ? "bg-running" : "bg-lifting"
-                )}
-              />
-              <InlineNumerals>
-                {category || (sport === "run" ? "Run session" : "Strength")}
-              </InlineNumerals>
-            </p>
-            <h2 className="mt-1 text-hero font-extrabold leading-[1.05] tracking-tight text-stage-foreground text-balance">
-              <InlineNumerals>{title}</InlineNumerals>
-            </h2>
-            <HeroMeta
-              items={meta}
-              className="mt-1.5 text-stage-foreground/85"
-            />
-            {description && (
-              <p className="mt-1.5 text-base font-medium text-stage-foreground/85">
-                {description}
-              </p>
-            )}
-          </div>
-          {hasLowerRow && (
-            <div className="space-y-3 p-3.5">
-              {line && (
-                <div className="flex items-center gap-3">
-                  {picture && (
-                    <div
-                      className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden @max-[14em]:hidden"
-                      data-hero-figure
-                    >
-                      {moving(fitBoxMotion) || drawing("h-auto max-h-16")}
-                    </div>
-                  )}
-                  <HeroLineRow
-                    line={line}
-                    sport={sport}
-                    className="min-w-0 flex-1"
-                  />
-                </div>
-              )}
-              {action && <div>{action}</div>}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
 
   const heroSurfaceClass =
     sport === "run"

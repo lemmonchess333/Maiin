@@ -69,12 +69,14 @@ test("Get stronger: sixteen weeks of a three-day plan", async ({ page }) => {
       await emulatorAdmin().db.doc(`users/${account.uid}`).get()
     ).data();
     expect(savedProfile?.activationJourneyVersion).toBe(2);
+    // Single-sport accounts lead with Home's hero CTA directly rather than
+    // duplicating it in a 1-item "Your first week" checklist card.
+    await expect(
+      page.getByRole("button", { name: "Start workout", exact: true })
+    ).toBeVisible({ timeout: 20_000 });
     await expect(
       page.getByRole("heading", { name: "Your first week" })
-    ).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("Finish your first workout")).toBeVisible();
-    await expect(page.getByText("Go for your first run")).toHaveCount(0);
-    await expect(page.getByText("Log your first meal")).toHaveCount(0);
+    ).toHaveCount(0);
 
     /** The squat on each Monday, and whether that week was a lighter one. */
     const weeks: { load: number; sets: number; lighter: boolean }[] = [];
@@ -109,8 +111,7 @@ test("Get stronger: sixteen weeks of a three-day plan", async ({ page }) => {
         if (week === 1) {
           await openTab(page, "Home");
           await expect(
-            page.getByRole("heading", { name: "Your first week" }),
-            "a saved first workout completes the only lifter task"
+            page.getByRole("heading", { name: "Your first week" })
           ).toHaveCount(0);
         }
         const saved = await savedWorkout(account!, monday);

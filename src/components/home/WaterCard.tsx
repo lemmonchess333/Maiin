@@ -202,8 +202,7 @@ export default function WaterCard({
   const targetWords = against && (
     <span
       data-water-target=""
-      className="inline-block font-sans text-sm font-medium leading-tight"
-      style={{ color: "hsl(var(--muted-foreground))" }}
+      className="inline-block font-sans text-sm font-medium leading-tight text-muted-foreground"
     >
       {against.met && <span aria-hidden="true">· </span>}
       <InlineNumerals>{against.words}</InlineNumerals>
@@ -392,16 +391,15 @@ export default function WaterCard({
             Under 9em the disc drops to the tile's foot, where an empty
             day's size buttons sit, and would cover them. On an empty day
             it gives way there: the buttons beside it add the same water. */}
-        <IconButton
-          onClick={quickAdd}
-          aria-label={`Add ${servingMl} ml`}
-          size="sm"
-          className={cn(
-            "absolute top-3 right-3 @max-[9em]:top-auto @max-[9em]:bottom-3 z-20 size-8 rounded-full bg-teal text-teal-foreground hover:bg-teal/90 before:absolute before:-inset-1.5 before:content-['']",
-            !hasWater && "@max-[9em]:hidden"
-          )}
-          icon={<Plus className="size-4" />}
-        />
+        {hasWater && (
+          <IconButton
+            onClick={quickAdd}
+            aria-label={`Add ${servingMl} ml`}
+            size="sm"
+            className="absolute top-3 right-3 @max-[9em]:top-auto @max-[9em]:bottom-3 z-20 size-8 rounded-full bg-teal text-teal-foreground hover:bg-teal/90 before:absolute before:-inset-1.5 before:content-['']"
+            icon={<Plus className="size-4" />}
+          />
+        )}
         {/* Under 9em the plus sits at the tile's foot. With water in the
             tile the words above it (the amount, the target, the step) can
             run that far at larger text, so the foot is kept for the plus. */}
@@ -424,7 +422,12 @@ export default function WaterCard({
             aria-label={`${compactShown}. Add water, choose a container size.`}
             className="text-left rounded-lg motion-safe:active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
-            <div className="flex items-center gap-2 mb-1.5 pr-10 @max-[9em]:pr-0">
+            <div
+              className={cn(
+                "flex items-center gap-2 mb-1.5",
+                hasWater && "pr-10 @max-[9em]:pr-0"
+              )}
+            >
               {/* The drop sits bare at the label's size, and gives its
                   room to the label under 9em of tile, as the weight
                   tile's does; the plus moves to the tile's empty foot:
@@ -459,10 +462,7 @@ export default function WaterCard({
               />
               {/* A space, not a margin: the figure and its unit read as
                   two words, as the button's name has them. */}
-              <span
-                className="font-sans text-sm font-medium"
-                style={{ color: "hsl(var(--muted-foreground))" }}
-              >
+              <span className="font-sans text-sm font-medium text-muted-foreground">
                 {" "}
                 {splitWaterVolume(ml).unit}
               </span>{" "}
@@ -496,8 +496,10 @@ export default function WaterCard({
             {!showUndo && (
               <p
                 aria-hidden={hasWater ? undefined : true}
-                className={cn("text-micro mt-1", !hasWater && "invisible")}
-                style={{ color: "hsl(var(--muted-foreground))" }}
+                className={cn(
+                  "text-micro mt-1 text-muted-foreground",
+                  !hasWater && "invisible"
+                )}
               >
                 Tap + for {formatWaterVolume(servingMl)}
               </p>
@@ -603,11 +605,7 @@ export default function WaterCard({
           aria-label={`${shownReading}. Add water, choose a container size.`}
           className="flex items-center gap-4 flex-1 min-w-0 text-left rounded-xl motion-safe:active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
         >
-          <Droplets
-            className="size-5 shrink-0"
-            style={{ color: "hsl(var(--teal))" }}
-            aria-hidden="true"
-          />
+          <Droplets className="size-5 shrink-0 text-teal" aria-hidden="true" />
           <div className="flex-1 min-w-0">
             <SectionLabel>Water</SectionLabel>{" "}
             <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
@@ -617,10 +615,7 @@ export default function WaterCard({
               />
               {/* A space, not a margin: the figure and its unit read as
                   two words, as the button's name has them. */}
-              <span
-                className="font-sans text-sm font-medium"
-                style={{ color: "hsl(var(--muted-foreground))" }}
-              >
+              <span className="font-sans text-sm font-medium text-muted-foreground">
                 {" "}
                 {splitWaterVolume(ml).unit}
               </span>{" "}

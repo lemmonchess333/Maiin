@@ -18,7 +18,6 @@ import {
   type HeroWeek,
   type LastSetsOf,
 } from "@/lib/homeHero";
-import type { CoverPhoto } from "@/lib/planPhotos";
 import type { ComponentProps } from "react";
 
 const stagger = {
@@ -50,14 +49,13 @@ export default function StackedCTACards({
   session,
   navigate,
   unit,
+  todayKey,
   liftUnit = "kg",
   freeRunLine = null,
   liftReadiness = null,
   runReadiness = null,
   lastSetsOf,
   week = null,
-  liftCoverPhoto = null,
-  runCoverPhoto = null,
   isPro = false,
 }: {
   /** Today's session, as `todaySession` decided it. */
@@ -65,6 +63,8 @@ export default function StackedCTACards({
   navigate: (p: string) => void;
   /** The reader's unit: a long run is named in it. */
   unit: DistanceUnit;
+  /** Local "yyyy-MM-dd" from Home's `useLocalDateKey`. */
+  todayKey?: string;
   /** The lifter's unit, for the hero line's loads. */
   liftUnit?: LiftUnit;
   /** A free run's line, the week's distance (`freeRunHeroLine`), drawn
@@ -82,10 +82,6 @@ export default function StackedCTACards({
   /** On a day with no session, the week the hero leads with
    *  (`heroWeek`): a rest day's, or a free run's. Null on any other day. */
   week?: HeroWeek | null;
-  /** Editorial session cover photo for a primary lift hero. */
-  liftCoverPhoto?: CoverPhoto | null;
-  /** Editorial session cover photo for a primary run hero. */
-  runCoverPhoto?: CoverPhoto | null;
   /** Whether the user has Pro photo meal logging (FirstMealCard copy). */
   isPro?: boolean;
 }) {
@@ -103,6 +99,7 @@ export default function StackedCTACards({
         navigate={navigate}
         dose={run.dose}
         unit={unit}
+        todayKey={todayKey}
         inProgress={run.inProgress}
         startTarget={run.startTarget}
         easyPaceSPerKm={run.easyPaceSPerKm}
@@ -111,7 +108,6 @@ export default function StackedCTACards({
         variant={runLeads ? "hero" : "compact"}
         readiness={runLeads ? runReadiness : null}
         week={runLeads ? week : null}
-        coverPhoto={runLeads ? runCoverPhoto : null}
       />
     </m.div>
   );
@@ -132,7 +128,6 @@ export default function StackedCTACards({
         variant={runLeads ? "compact" : "hero"}
         readiness={runLeads ? null : liftReadiness}
         lastSetsOf={lastSetsOf}
-        coverPhoto={runLeads ? null : liftCoverPhoto}
       />
     </m.div>
   ) : lift ? (
@@ -214,13 +209,13 @@ export default function StackedCTACards({
               inProgress={rest.inProgress}
               unit={liftUnit}
               lastSetsOf={lastSetsOf}
-              coverPhoto={liftCoverPhoto}
             />
           ) : rest.kind === "free-run" ? (
             <RunCTACard
               todayRun={null}
               navigate={navigate}
               unit={unit}
+              todayKey={todayKey}
               inProgress={rest.inProgress}
               startTarget={rest.startTarget}
               freeLine={freeRunLine}

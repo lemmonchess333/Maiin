@@ -749,9 +749,11 @@ for (const frameClass of FRAME_CLASSES) {
       await expect(food).toContainText(/kcal (left|over)/, { timeout: 20_000 });
       await expect(food.getByText("Protein")).toBeVisible();
 
-      // The day's water, logged the way it is: the tile's plus, a glass a tap.
+      // The day's water, logged the way it is: first glass from the empty
+      // tile's preset pill, then three taps on the tile's plus disc.
+      await page.getByRole("button", { name: "Log 250 ml" }).click();
       const addGlass = page.getByRole("button", { name: /^Add \d+ ml$/ });
-      for (let glass = 0; glass < 4; glass++) await addGlass.click();
+      for (let glass = 0; glass < 3; glass++) await addGlass.click();
       await expect(page.getByText(/^Tap \+ for/)).toBeVisible({
         timeout: 15_000,
       });

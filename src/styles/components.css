@@ -672,15 +672,23 @@ select.ds-input:focus {
 }
 
 .ds-status-banner--warning {
-  background: hsl(var(--warning-bg));
-  color: hsl(var(--warning));
-  border-bottom: 1px solid hsl(var(--warning) / 0.14);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.ds-status-banner--warning > svg {
+  color: hsl(var(--warning-strong));
 }
 
 .ds-status-banner--success {
-  background: hsl(var(--success-bg));
-  color: hsl(var(--success));
-  border-bottom: 1px solid hsl(var(--success) / 0.14);
+  background: hsl(var(--card));
+  color: hsl(var(--foreground));
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.ds-status-banner--success > svg {
+  color: hsl(var(--success-strong));
 }
 
 /* The signed-out screens (DS8): the welcome, sign-in and sign-up sit on

@@ -19,7 +19,13 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useMacroPalette } from "../useMacroPalette";
-import { THEME, MACROS_LIGHT, MACROS_TEXT_LIGHT } from "@/lib/theme";
+import {
+  THEME,
+  MACROS_LIGHT,
+  MACROS_TEXT_LIGHT,
+  MACRO_SPLIT_DARK,
+  MACRO_SPLIT_LIGHT,
+} from "@/lib/theme";
 
 beforeEach(() => {
   document.documentElement.classList.remove("dark");
@@ -38,35 +44,35 @@ describe("useMacroPalette — light mode (default)", () => {
     expect(result.current.text.nutrition).toBe(MACROS_TEXT_LIGHT.nutrition);
   });
 
-  it("accent track uses the light fills for the macros (DS10 call 3)", () => {
-    // The dark theme's protein and fat are under 3:1 on white, and its
-    // calmer wheat carbs (28 November 2026) under 1.5:1.
+  it("accent track uses the unified light nutrition fill and split exposes the 3-step light ramp", () => {
     const { result } = renderHook(() => useMacroPalette());
     expect(result.current.accent.protein).toBe(MACROS_LIGHT.protein);
     expect(result.current.accent.carbs).toBe(MACROS_LIGHT.carbs);
     expect(result.current.accent.fat).toBe(MACROS_LIGHT.fat);
     expect(result.current.accent.nutrition).toBe(THEME.semantic.nutrition);
+    expect(result.current.split).toEqual(MACRO_SPLIT_LIGHT);
   });
-  it("icon track gives contrast-safe coloured glyphs in light mode (darker ochre for carbs)", () => {
+  it("icon track keeps macro glyphs neutral grey in light mode", () => {
     const { result } = renderHook(() => useMacroPalette());
-    expect(result.current.icon.protein).toBe(MACROS_LIGHT.protein);
-    expect(result.current.icon.carbs).toBe(MACROS_TEXT_LIGHT.carbs);
-    expect(result.current.icon.fat).toBe(MACROS_LIGHT.fat);
+    expect(result.current.icon.protein).toBe("hsl(var(--muted-foreground))");
+    expect(result.current.icon.carbs).toBe("hsl(var(--muted-foreground))");
+    expect(result.current.icon.fat).toBe("hsl(var(--muted-foreground))");
     expect(result.current.icon.nutrition).toBe(MACROS_TEXT_LIGHT.nutrition);
   });
 });
 
 describe("useMacroPalette — dark mode", () => {
-  it("text track: the macros' words stay the text colour when .dark is on", () => {
+  it("text track stays foreground, accent unifies onto nutrition terracotta, split uses dark ramp, and macro icons stay neutral grey", () => {
     document.documentElement.classList.add("dark");
     const { result } = renderHook(() => useMacroPalette());
     expect(result.current.text.fat).toBe("hsl(var(--foreground))");
     expect(result.current.text.nutrition).toBe(THEME.semantic.nutrition);
     expect(result.current.accent.fat).toBe(THEME.macros.fat);
     expect(result.current.accent.carbs).toBe(THEME.macros.carbs);
-    expect(result.current.icon.protein).toBe(THEME.macros.protein);
-    expect(result.current.icon.carbs).toBe(THEME.macros.carbs);
-    expect(result.current.icon.fat).toBe(THEME.macros.fat);
+    expect(result.current.split).toEqual(MACRO_SPLIT_DARK);
+    expect(result.current.icon.protein).toBe("hsl(var(--muted-foreground))");
+    expect(result.current.icon.carbs).toBe("hsl(var(--muted-foreground))");
+    expect(result.current.icon.fat).toBe("hsl(var(--muted-foreground))");
   });
 });
 

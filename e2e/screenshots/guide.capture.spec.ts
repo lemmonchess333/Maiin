@@ -151,9 +151,11 @@ test("a new account meets each hint where it is used, and no walk", async ({
   await expect(page).toHaveURL(/\/Maiin\/$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(
-    page.getByRole("heading", { name: "Your first week" })
+    page.getByRole("button", { name: "Start workout", exact: true })
   ).toBeVisible({ timeout: 20_000 });
-  await expect(page.getByText("Finish your first workout")).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Your first week" })
+  ).toHaveCount(0);
   await expect(page.getByText("Log your first meal")).toHaveCount(0);
   await expect(page.getByText("Weigh in on three mornings")).toHaveCount(0);
   expect(

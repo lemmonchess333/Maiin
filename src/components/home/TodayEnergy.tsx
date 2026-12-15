@@ -19,6 +19,7 @@ import MacroColumn, {
 import { cardClasses } from "@/components/ui/cardClasses";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
+import { recoveryFoodPath } from "@/lib/recoveryFood";
 
 type MacroIcon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -96,11 +97,18 @@ export default function TodayEnergy({
     postWorkoutNudge && postWorkoutNudge.proteinRemaining > 0
       ? postWorkoutNudge.type === "run"
         ? "Post-run: refuel with carbs and protein soon"
-        : // HOME-TARGET-01: grams left to the user's own protein target,
-          // not a claimed recovery effect. Unspaced, as the macro tiles
-          // above it write grams: this card is the food surface on Home.
-          `Post-lift: ${postWorkoutNudge.proteinRemaining}g protein to your target`
+        : postWorkoutNudge.type === "both"
+          ? `Post-lift & run: carbs and ${postWorkoutNudge.proteinRemaining}g protein to your target`
+          : // HOME-TARGET-01: grams left to the user's own protein target,
+            // not a claimed recovery effect. Unspaced, as the macro tiles
+            // above it write grams: this card is the food surface on Home.
+            `Post-lift: ${postWorkoutNudge.proteinRemaining}g protein to your target`
       : null;
+
+  const foodLogHref =
+    postWorkoutNudge && postWorkoutNudge.proteinRemaining > 0
+      ? recoveryFoodPath(postWorkoutNudge.type === "run" ? "run" : "lift")
+      : "/food";
 
   const macros: {
     key: MacroColumnKey;
@@ -134,7 +142,7 @@ export default function TodayEnergy({
             target. The orange is the -strong step, not the identity: the
             identity is a fill colour and reads 2.77:1 as text here. */}
         <Link
-          to="/food"
+          to={foodLogHref}
           onClick={() => haptic()}
           className={buttonClasses({
             variant: "nutrition-tinted",
@@ -242,7 +250,7 @@ export default function TodayEnergy({
           its wheel: race week's carb load, a taper week, or the eve of a
           long run. Then what a session just done asks for. */}
       {!mealsError && (targets.fuelLabel || nudgeText) && (
-        <div className="mt-3 space-y-1 text-xs font-medium text-nutrition-strong">
+        <div className="mt-3 space-y-1 text-xs font-medium text-muted-foreground">
           {targets.fuelLabel && (
             <p>
               <span className="inline-flex items-center rounded-full bg-nutrition/10 px-2.5 py-0.5 text-xs font-semibold text-nutrition-strong">

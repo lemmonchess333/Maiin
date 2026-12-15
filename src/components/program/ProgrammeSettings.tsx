@@ -310,7 +310,7 @@ const EXPERIENCE_OPTIONS: {
     id: "advanced",
     label: "Advanced",
     desc: "2+ years of structured training",
-    icon: <Sparkles size={20} style={{ color: "var(--ds-orange-500)" }} />,
+    icon: <Sparkles size={20} className="text-foreground" />,
   },
 ];
 
@@ -330,19 +330,19 @@ const EQUIPMENT_OPTIONS: {
     id: "home_gym",
     label: "Home gym",
     desc: "Dumbbells, bench",
-    icon: <Dumbbell size={20} style={{ color: THEME.chrome.text }} />,
+    icon: <Dumbbell size={20} className="text-foreground" />,
   },
   {
     id: "minimal",
     label: "Minimal",
     desc: "Dumbbells and bodyweight",
-    icon: <User size={20} style={{ color: THEME.chrome.text }} />,
+    icon: <User size={20} className="text-foreground" />,
   },
   {
     id: "no_equipment",
     label: "No equipment",
     desc: "Bodyweight, on the floor",
-    icon: <PersonStanding size={20} style={{ color: THEME.teal }} />,
+    icon: <PersonStanding size={20} className="text-foreground" />,
   },
 ];
 
@@ -356,37 +356,37 @@ const INJURY_OPTIONS: {
     id: "none",
     label: "No injuries",
     desc: "No limitations",
-    icon: <Check size={20} style={{ color: THEME.chrome.text }} />,
+    icon: <Check size={20} className="text-foreground" />,
   },
   {
     id: "lower_back",
     label: "Lower back",
     desc: "Avoids heavy loads on your spine",
-    icon: <AlertTriangle size={20} style={{ color: THEME.warning }} />,
+    icon: <AlertTriangle size={20} className="text-muted-foreground" />,
   },
   {
     id: "shoulder",
     label: "Shoulder",
     desc: "Adjusts pressing movements",
-    icon: <AlertTriangle size={20} style={{ color: THEME.warning }} />,
+    icon: <AlertTriangle size={20} className="text-muted-foreground" />,
   },
   {
     id: "knee",
     label: "Knee",
     desc: "Adjusts squat and lunge variations",
-    icon: <AlertTriangle size={20} style={{ color: THEME.warning }} />,
+    icon: <AlertTriangle size={20} className="text-muted-foreground" />,
   },
   {
     id: "elbow",
     label: "Elbow",
     desc: "Swaps heavy curls and dips for cable work",
-    icon: <AlertTriangle size={20} style={{ color: THEME.warning }} />,
+    icon: <AlertTriangle size={20} className="text-muted-foreground" />,
   },
   {
     id: "wrist",
     label: "Wrist",
     desc: "Picks neutral-grip and machine variants",
-    icon: <AlertTriangle size={20} style={{ color: THEME.warning }} />,
+    icon: <AlertTriangle size={20} className="text-muted-foreground" />,
   },
 ];
 
