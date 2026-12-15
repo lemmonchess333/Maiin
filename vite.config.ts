@@ -261,16 +261,16 @@ function chunkFor(id: string) {
   if (id.includes("node_modules/@zxing/")) return "barcode";
   if (id.includes("node_modules/react-body-highlighter/"))
     return "body-highlighter";
-  // firestore/storage product code + their shims → firebase-db;
-  // everything else firebase (+ idb, used by @firebase/app for
-  // IndexedDB persistence) → firebase-auth. Order matters: the
-  // db match must run before the catch-all.
+  // firestore product code + its webchannel shim → firebase-db;
+  // storage gets its own lazy chunk loaded only by photo/map upload flows.
   if (
-    /node_modules\/(@firebase\/(firestore|storage|webchannel-wrapper)|firebase\/(firestore|storage))\//.test(
+    /node_modules\/(@firebase\/(firestore|webchannel-wrapper)|firebase\/firestore)\//.test(
       id
     )
   )
     return "firebase-db";
+  if (/node_modules\/(@firebase\/|firebase\/)storage\//.test(id))
+    return "firebase-storage";
   // The web push and web analytics SDKs, and the installations SDK
   // both of them use, each get a chunk of their own: the catch-all
   // below would put them in firebase-auth, which every cold start

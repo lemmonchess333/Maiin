@@ -24,7 +24,8 @@
  */
 import { doc } from "firebase/firestore";
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { db, storage } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
+import { getFirebaseStorage } from "@/lib/firebaseStorage";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
 import { logger } from "@/lib/logger";
 import { screenUploadedPhoto } from "@/lib/photoScreen";
@@ -75,6 +76,7 @@ async function uploadRouteMap(
     const image = images[theme];
     if (image.size >= ROUTE_MAP_MAX_BYTES)
       throw new Error(`route map too large (${image.size} bytes)`);
+    const storage = getFirebaseStorage();
     // One line, so the deletion drift scan (accountDeletionDrift) sees it.
     const file = ref(storage, `route-maps/${uid}/${activityId}/${theme}.jpg`);
     await uploadBytes(file, image, {

@@ -16,7 +16,7 @@
  * pinned by `src/lib/__tests__/liftBoard.cross.test.ts`.
  */
 import { httpsCallable } from "firebase/functions";
-import { functions } from "./firebase";
+import { getFirebaseFunctions } from "./firebaseFunctions";
 
 export { LIFT_BOARD_EXERCISE_IDS, hasLiftBoard } from "./liftBoardLifts";
 
@@ -180,7 +180,7 @@ export async function fetchLiftBoard(
   exerciseId: string
 ): Promise<LiftBoardEntry[]> {
   const call = httpsCallable<{ exerciseId: string }, { entries: unknown[] }>(
-    functions,
+    getFirebaseFunctions(),
     "getLiftBoard"
   );
   const { data } = await call({ exerciseId });

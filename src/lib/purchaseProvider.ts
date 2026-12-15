@@ -11,7 +11,7 @@
 
 import { Capacitor } from "@capacitor/core";
 import { httpsCallable } from "firebase/functions";
-import { functions } from "@/lib/firebase";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { logger } from "@/lib/logger";
 import { describeRejection } from "@/lib/callableErrors";
 import type { PlanId, StorePrice } from "@/lib/proPlans";
@@ -217,7 +217,10 @@ async function syncEntitlementBestEffort(price?: ReportedPrice): Promise<void> {
   const started = Date.now();
   traceBoot("Server: syncing Pro");
   try {
-    const sync = httpsCallable(functions, "syncRevenueCatEntitlement");
+    const sync = httpsCallable(
+      getFirebaseFunctions(),
+      "syncRevenueCatEntitlement"
+    );
     await sync(price ? { price } : {});
     traceBoot(`Server: Pro synced in ${Date.now() - started} ms`);
   } catch (error) {
@@ -313,7 +316,7 @@ export async function manageSubscription(
     // portal, where they cancel or change their card. The server reads it
     // for the signed-in person (functions/revenueCat.js).
     const manageLink = httpsCallable<Record<string, never>, { url: string }>(
-      functions,
+      getFirebaseFunctions(),
       "getSubscriptionManagementUrl"
     );
     const result = await manageLink({});
@@ -355,7 +358,7 @@ export async function openWebSubscription(): Promise<
   const fallback = "Couldn’t open your subscription. Try again.";
   try {
     const manageLink = httpsCallable<Record<string, never>, { url: string }>(
-      functions,
+      getFirebaseFunctions(),
       "getSubscriptionManagementUrl"
     );
     const url = (await manageLink({})).data?.url;

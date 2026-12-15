@@ -32,7 +32,8 @@ import {
   ref,
   uploadBytes,
 } from "firebase/storage";
-import { db, storage } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
+import { getFirebaseStorage } from "@/lib/firebaseStorage";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
 import { encodeJpeg } from "@/lib/imageEncode";
 import { logger } from "@/lib/logger";
@@ -56,8 +57,10 @@ export const POST_PHOTO_CEILING_MS = 30_000;
 
 /** A photo's file. One line, so the deletion drift scan
  *  (accountDeletionDrift) sees the folder. */
-const photoRef = (uid: string, activityId: string, id: string) =>
-  ref(storage, `post-photos/${uid}/${activityId}/${id}.jpg`);
+const photoRef = (uid: string, activityId: string, id: string) => {
+  const storage = getFirebaseStorage();
+  return ref(storage, `post-photos/${uid}/${activityId}/${id}.jpg`);
+};
 
 async function uploadOne(
   uid: string,

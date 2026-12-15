@@ -120,7 +120,11 @@ describe("the web bundle pointed at the emulators", () => {
   });
 
   it("names the addresses the emulator build connects to", () => {
-    const firebase = read("src/lib/firebase.ts");
+    const firebase = [
+      read("src/lib/firebase.ts"),
+      read("src/lib/firebaseStorage.ts"),
+      read("src/lib/firebaseFunctions.ts"),
+    ].join("\n");
     const app = read("src/lib/firebaseApp.ts");
     expect(app).toContain(
       `connectAuthEmulator(auth, "${EMULATOR_ORIGINS.auth}")`

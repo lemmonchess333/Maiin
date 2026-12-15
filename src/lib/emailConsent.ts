@@ -24,7 +24,7 @@
  */
 import { httpsCallable } from "firebase/functions";
 import type { FieldValue, Timestamp } from "firebase/firestore";
-import { functions } from "@/lib/firebase";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 
 export type EmailKind = "weeklyReview" | "winBack";
 
@@ -103,7 +103,7 @@ export async function setEmailConsent(
   const call = httpsCallable<
     EmailConsentChanges & { wording: number },
     { emailConsent: Record<EmailKind, boolean> }
-  >(functions, "setEmailConsent");
+  >(getFirebaseFunctions(), "setEmailConsent");
   const result = await call({
     ...changes,
     wording: CURRENT_EMAIL_CONSENT_WORDING,

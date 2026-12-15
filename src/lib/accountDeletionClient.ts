@@ -1,4 +1,5 @@
-import { auth, db, functions } from "./firebase";
+import { auth, db } from "./firebase";
+import { getFirebaseFunctions } from "./firebaseFunctions";
 import { doc, getDocFromServer } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 
@@ -32,7 +33,7 @@ export async function deleteAccount(
   }
   assertIdentity();
   // Nine-minute backend timeout, plus time for the response to reach a phone.
-  const request = httpsCallable(functions, "deleteMyAccount", {
+  const request = httpsCallable(getFirebaseFunctions(), "deleteMyAccount", {
     timeout: 600_000,
   });
   try {

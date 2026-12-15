@@ -20,7 +20,7 @@
  */
 import { httpsCallable } from "firebase/functions";
 import { describeRejection, stripCallablePrefix } from "./callableErrors";
-import { functions } from "./firebase";
+import { getFirebaseFunctions } from "./firebaseFunctions";
 import { haversine } from "./gps";
 import { formatClock } from "@/utils/formatters";
 import { placingSentence, type RunPlacing } from "./runPlacings";
@@ -536,7 +536,7 @@ export interface MakeSegment {
  *  id. A refusal rejects with the server's sentence, for the maker to say. */
 export async function makeSegment(input: MakeSegment): Promise<string> {
   const call = httpsCallable<MakeSegment, { segmentId: string }>(
-    functions,
+    getFirebaseFunctions(),
     "createSegment"
   );
   const { data } = await call({ ...input, name: cleanSegmentName(input.name) });
@@ -546,7 +546,7 @@ export async function makeSegment(input: MakeSegment): Promise<string> {
 /** Deletes a segment its maker made, with every effort on it. */
 export async function removeSegment(segmentId: string): Promise<void> {
   const call = httpsCallable<{ segmentId: string }, { deleted: boolean }>(
-    functions,
+    getFirebaseFunctions(),
     "deleteSegment"
   );
   await call({ segmentId });
@@ -557,7 +557,7 @@ export async function fetchSegmentBoard(
   segmentId: string
 ): Promise<BoardEntry[]> {
   const call = httpsCallable<{ segmentId: string }, { entries: unknown[] }>(
-    functions,
+    getFirebaseFunctions(),
     "getSegmentBoard"
   );
   const { data } = await call({ segmentId });

@@ -1,5 +1,5 @@
 import { httpsCallable } from "firebase/functions";
-import { functions } from "./firebase";
+import { getFirebaseFunctions } from "./firebaseFunctions";
 
 /**
  * Joining or leaving the weekly leagues (Soc15 call 3), through the
@@ -13,7 +13,7 @@ export async function setLeagueSharing(
   join: boolean
 ): Promise<{ joined: number | null }> {
   const result = await httpsCallable<{ join: boolean }, { joined?: unknown }>(
-    functions,
+    getFirebaseFunctions(),
     "setLeagueSharing"
   )({ join });
   const joined = result?.data?.joined;

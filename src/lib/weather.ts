@@ -20,7 +20,8 @@
  * symbols onto (weatherSymbols.cross.test.ts holds the two together); the
  * description is MET's own wording.
  */
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { httpsCallable } from "firebase/functions";
+import { getFirebaseFunctions } from "./firebaseFunctions";
 import type { LocationWatch } from "./locationTypes";
 import { nativeLocationSource } from "./nativeLocationSource";
 import { isNativePlatform } from "./platform";
@@ -222,7 +223,7 @@ async function readCurrentWeather(): Promise<WeatherData | null> {
 
   try {
     const lookup = httpsCallable<{ lat: number; lon: number }, unknown>(
-      getFunctions(),
+      getFirebaseFunctions(),
       "getCurrentWeather"
     );
     const { data: answer } = await lookup({

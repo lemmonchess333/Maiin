@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { httpsCallable } from "firebase/functions";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { isAvailable, readString, remove, writeString } from "@/lib/localStore";
 import { doc, getDoc } from "firebase/firestore";
 import { setDocGuarded } from "@/lib/firestoreWrite";
@@ -57,7 +58,7 @@ export default function OneTimeMaintenance() {
       if (!isAvailable() || readString(FLAG_KEY)) return;
 
       try {
-        const fns = getFunctions();
+        const fns = getFirebaseFunctions();
         const fn = httpsCallable<
           unknown,
           { ok: boolean; scanned: number; updated: number; skipped: number }
@@ -111,7 +112,7 @@ export default function OneTimeMaintenance() {
     const runRecredit = async () => {
       if (!isAvailable() || readString(RECREDIT_FLAG)) return;
       try {
-        const fns = getFunctions();
+        const fns = getFirebaseFunctions();
         const fn = httpsCallable<
           { startAfter?: string },
           {

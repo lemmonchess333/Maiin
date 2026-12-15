@@ -41,6 +41,7 @@ import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
 import { useDesktopNavShortcuts } from "@/hooks/useDesktopNavShortcuts";
+import { useTabScrollRestore } from "@/hooks/useTabScrollRestore";
 import {
   Suspense,
   useEffect,
@@ -231,6 +232,7 @@ export default function Layout() {
   const { onTouchStart: onSwipeStart, onTouchEnd: onSwipeEnd } =
     useSwipeNavigation(tabRoutes, location.pathname);
   useDesktopNavShortcuts(tabRoutes, location.pathname, !hideNav);
+  useTabScrollRestore(uid, location.pathname, tabRoutes);
 
   // PWA Safeguard 2: Fix iOS 17+ position:fixed drift after backgrounding
   useEffect(() => {

@@ -16,7 +16,7 @@
  * inviter are one reason on the server, so the words cannot say which.
  */
 import { httpsCallable } from "firebase/functions";
-import { functions } from "@/lib/firebase";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { INVITE_WINDOW_DAYS, normaliseInviteCode } from "@/lib/inviteCode";
 import {
   isRestrictedRefusal,
@@ -34,7 +34,7 @@ import { toast } from "@/lib/toast";
 /** The caller's own code, made the first time they ask. */
 export async function fetchMyInviteCode(): Promise<string> {
   const res = await httpsCallable<unknown, { code?: unknown }>(
-    functions,
+    getFirebaseFunctions(),
     "getInviteCode"
   )({});
   const code = normaliseInviteCode(res.data?.code);
@@ -45,7 +45,7 @@ export async function fetchMyInviteCode(): Promise<string> {
 /** A new code for the caller: the old one stops working at once. */
 export async function renewMyInviteCode(): Promise<string> {
   const res = await httpsCallable<unknown, { code?: unknown }>(
-    functions,
+    getFirebaseFunctions(),
     "renewInviteCode"
   )({});
   const code = normaliseInviteCode(res.data?.code);
@@ -74,7 +74,7 @@ export async function redeemInviteCode(
     { code: string },
     { inviterName?: unknown; alreadyJoined?: unknown; requested?: unknown }
   >(
-    functions,
+    getFirebaseFunctions(),
     "redeemInvite"
   )({ code });
   const name = res.data?.inviterName;
@@ -93,7 +93,7 @@ export async function lookupInviterName(code: string): Promise<string | null> {
       { code: string },
       { inviter?: { firstName?: unknown } | null }
     >(
-      functions,
+      getFirebaseFunctions(),
       "lookupInvite"
     )({ code });
     const name = res.data?.inviter?.firstName;
