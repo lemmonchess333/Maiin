@@ -1,4 +1,4 @@
-import { useAuth } from "@/lib/auth";
+import { useAuthUser } from "@/lib/auth";
 import { useWaterLog } from "@/hooks/useWaterLog";
 import { useWidgetWaterSection } from "@/hooks/useHomeWidgetSections";
 
@@ -10,7 +10,7 @@ import { useWidgetWaterSection } from "@/hooks/useHomeWidgetSections";
  * one more listener on a document Home and Food listen to as well.
  */
 export default function WidgetWaterSync() {
-  const { user } = useAuth();
+  const user = useAuthUser();
   const { day, ml, target, servingMl, drinks, loading } = useWaterLog();
   useWidgetWaterSection(
     user?.uid ?? null,

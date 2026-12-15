@@ -39,6 +39,11 @@ import { MAX_EDGE_PX } from "@/lib/foodPhotoStore";
 import { blobToDataUrl, encodeJpeg } from "@/lib/imageEncode";
 import { logger } from "@/lib/logger";
 import { isNativePlatform } from "@/lib/platform";
+import {
+  detectBarcodeInImageNative,
+  isNativeBarcodeScannerSupported,
+  scanBarcodeNative,
+} from "@/lib/nativeBarcodeScanner";
 import { toast } from "@/lib/toast";
 import { THEME } from "@/lib/theme";
 
@@ -69,10 +74,15 @@ const BARCODE_RETRY_MS = 3000;
 
 /** Reads the barcode in a picked photo, on the device. A photo in Barcode
  *  mode is never an AI scan: it costs nothing and needs no Pro. Resolves
- *  null when the picture has no readable code. */
+ *  null when the picture has no readable code. On iPhone this uses Apple
+ *  Vision natively so the 425 kB JS decoder chunk never loads. */
 async function decodeBarcodeFromDataUrl(
   dataUrl: string
 ): Promise<string | null> {
+  if (isNativePlatform()) {
+    const nativeCode = await detectBarcodeInImageNative(dataUrl);
+    if (nativeCode !== undefined) return nativeCode;
+  }
   const { BrowserMultiFormatReader } =
     (await import("@zxing/browser")) as unknown as {
       BrowserMultiFormatReader: new () => {
@@ -355,15 +365,24 @@ export default function FoodCameraModal({
      Adjusted during render, keyed on the tab, rather than set from the
      reader's effect. */
   const [readerTab, setReaderTab] = useState(tab);
+  const [nativeRetryReady, setNativeRetryReady] = useState(false);
   if (readerTab !== tab) {
     setReaderTab(tab);
     setBarcodeHint(BARCODE_HINT);
     setBarcodeFound(false);
+    setNativeRetryReady(false);
   }
   /* Bumped to restart the live barcode reader after it was stopped for a
      picked photo that turned out to hold no code. */
   const [barcodeRun, setBarcodeRun] = useState(0);
   const [cameraState, setCameraState] = useState<CameraState>("idle");
+  /* Native VisionKit live barcode state. Web builds initialize synchronously
+     to "fallback" so no extra render or effect runs. Native iOS resolves
+     once per modal mount so VisionKit skips getUserMedia and @zxing/browser
+     on supported hardware (iOS 16+ Neural Engine). */
+  const [nativeLiveState, setNativeLiveState] = useState<
+    "unknown" | "supported" | "fallback"
+  >(() => (isNativePlatform() ? "unknown" : "fallback"));
 
   const toggleTorch = async () => {
     const track = streamRef.current?.getVideoTracks?.()[0];
@@ -430,9 +449,25 @@ export default function FoodCameraModal({
     setBusy(false);
     setBarcodeHint(BARCODE_HINT);
     setBarcodeFound(false);
+    setNativeRetryReady(false);
     lastFailedCodeRef.current = null;
     setCameraState("idle");
   }, [open]);
+
+  // Probe hardware VisionKit support on native iOS once on first open.
+  useEffect(() => {
+    if (!open || nativeLiveState !== "unknown" || !isNativePlatform()) return;
+    let cancelled = false;
+    void isNativeBarcodeScannerSupported().then((supported) => {
+      if (!cancelled) setNativeLiveState(supported ? "supported" : "fallback");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, nativeLiveState]);
+
+  const pauseWebCameraForNativeBarcode =
+    tab === "barcode" && nativeLiveState !== "fallback";
 
   // Single stream lifecycle — handles open, close, and camera flip.
   //
@@ -443,7 +478,7 @@ export default function FoodCameraModal({
   // change and uses a `cancelled` flag so late-resolving streams from stale
   // renders get stopped immediately instead of leaking tracks.
   useEffect(() => {
-    if (!open) return;
+    if (!open || pauseWebCameraForNativeBarcode) return;
 
     const videoEl = videoRef.current;
     if (!videoEl) return;
@@ -502,7 +537,7 @@ export default function FoodCameraModal({
       setTorchSupported(false);
       setTorchOn(false);
     };
-  }, [open, facing]);
+  }, [open, facing, pauseWebCameraForNativeBarcode]);
 
   /* The analysis overlay is visually opaque but the camera chrome under
      it stayed focusable and operable — a keyboard/screen-reader user
@@ -543,19 +578,61 @@ export default function FoodCameraModal({
       return;
     }
 
-    if (barcodeOverlayBlocked) {
+    if (barcodeOverlayBlocked || cameraState === "denied") {
       stopZXingRef.current?.();
       stopZXingRef.current = null;
       return;
     }
 
+    // Wait for native hardware support probe on iOS before launching a scanner.
+    if (nativeLiveState === "unknown") return;
+
     /* Cancellation flag mirrors the stream effect above: the async init
-       (dynamic import + decodeFromVideoElement) can resolve AFTER this
-       effect's cleanup ran — user left the Barcode tab, or the modal
-       closed — and without the flag the late-arriving decoder kept
-       scanning with nothing left to stop it until the next cleanup,
-       able to hijack a photo session with a barcode detection. */
+       (dynamic import + decodeFromVideoElement or native VisionKit scan)
+       can resolve AFTER this effect's cleanup ran — user left the Barcode
+       tab, or the modal closed — and without the flag the late-arriving
+       decoder could hijack a photo session with a barcode detection. */
     let cancelled = false;
+
+    if (nativeLiveState === "supported") {
+      if (nativeRetryReady) return;
+      const startNative = async () => {
+        setBarcodeFound(false);
+        const res = await scanBarcodeNative();
+        if (cancelled) return;
+        if (res.status === "scanned") {
+          setBarcodeFound(true);
+          setBarcodeHint("Found it");
+          const lookupFailure = await onBarcodeDetectedRef.current(res.barcode);
+          if (cancelled) return;
+          if (lookupFailure === "unreachable") {
+            haptic("error");
+            setBarcodeFound(false);
+            setBarcodeHint("Couldn’t look up that barcode");
+            setNativeRetryReady(true);
+          }
+          return;
+        }
+        if (res.status === "denied") {
+          setCameraState("denied");
+          return;
+        }
+        if (res.status === "cancelled") {
+          if (photoLockedRef.current || initialTabRef.current === "barcode") {
+            onCloseRef.current();
+          } else {
+            setTab(initialTabRef.current);
+          }
+          return;
+        }
+        // Unsupported / unavailable at runtime: drop cleanly to web ZXing.
+        setNativeLiveState("fallback");
+      };
+      void startNative();
+      return () => {
+        cancelled = true;
+      };
+    }
 
     const startZXing = async () => {
       try {
@@ -662,7 +739,15 @@ export default function FoodCameraModal({
       stopZXingRef.current?.();
       stopZXingRef.current = null;
     };
-  }, [tab, open, barcodeRun, barcodeOverlayBlocked]);
+  }, [
+    tab,
+    open,
+    barcodeRun,
+    barcodeOverlayBlocked,
+    cameraState,
+    nativeLiveState,
+    nativeRetryReady,
+  ]);
 
   const pickFromLibrary = () => {
     fileInputRef.current?.click();
@@ -1751,6 +1836,19 @@ export default function FoodCameraModal({
                   {/* eslint-disable-next-line no-restricted-syntax -- camera shutter is white in every theme (universal camera idiom on the always-black camera chrome) */}
                   <div className="size-[60px] rounded-full bg-white" />
                 </button>
+              ) : nativeLiveState === "supported" && nativeRetryReady ? (
+                <Button
+                  variant="nutrition"
+                  leftIcon={<ScanBarcode className="size-4" />}
+                  onClick={() => {
+                    haptic("light");
+                    setBarcodeHint(BARCODE_HINT);
+                    setNativeRetryReady(false);
+                    setBarcodeRun((n) => n + 1);
+                  }}
+                >
+                  Scan again
+                </Button>
               ) : (
                 <div className="size-[72px]" aria-hidden="true" />
               )}

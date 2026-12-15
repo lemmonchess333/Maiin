@@ -137,3 +137,87 @@ export async function shrinkFormFrames(
   );
   return summary;
 }
+
+/**
+ * Build-time shrink for Home & Sign-In hero flipbook sprite sheets
+ * (`public/form-art/motion/*.webp`).
+ *
+ * Each sheet packs 16–36 frames at ~480 px/frame (up to 2880 × 2880 px,
+ * ~16.4 MB total across 25 sheets), while `SessionHero` and `SignInFigure`
+ * draw the figure inside a 140–176 pt box using percentage `background-size`
+ * and `background-position` (`HeroMotion.tsx`). Scaling the sheet to 0.75×
+ * (~360 px/frame, >2.5× density in the hero box) and re-encoding at WebP
+ * quality 80 preserves exact grid alignment and shaves ~4.5 MB off every
+ * iOS app bundle without touching the reviewed sources in `public/`.
+ */
+export const HERO_MOTION_QUALITY = 80;
+export const HERO_MOTION_SCALE = 0.75;
+export const HERO_MOTION_MIN_SIDE = 1000;
+
+export async function shrunkHeroMotionSheet(
+  data: Buffer
+): Promise<Buffer | null> {
+  const { width = 0, height = 0 } = await sharp(data).metadata();
+  if (Math.max(width, height) < HERO_MOTION_MIN_SIDE) return null;
+  const targetWidth = Math.max(1, Math.round(width * HERO_MOTION_SCALE));
+  const targetHeight = Math.max(1, Math.round(height * HERO_MOTION_SCALE));
+  const smaller = await sharp(data)
+    .resize({
+      width: targetWidth,
+      height: targetHeight,
+      fit: "fill",
+    })
+    .webp({ quality: HERO_MOTION_QUALITY, effort: 4 })
+    .toBuffer();
+  return smaller.length <= data.length * 0.9 ? smaller : null;
+}
+
+/** Re-saves every sprite sheet under `dir` (typically `dist/form-art/motion`). */
+export async function shrinkHeroMotionSheets(
+  dir: string,
+  options: { cacheDir?: string } = {}
+): Promise<ShrinkSummary> {
+  const summary: ShrinkSummary = {
+    files: 0,
+    shrunk: 0,
+    bytesBefore: 0,
+    bytesAfter: 0,
+  };
+  if (!existsSync(dir)) return summary;
+  const files = readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".webp"))
+    .map((entry) => join(dir, entry.name));
+  const { cacheDir } = options;
+  if (cacheDir) mkdirSync(cacheDir, { recursive: true });
+  const queue = [...files];
+  const work = async () => {
+    for (let file = queue.shift(); file; file = queue.shift()) {
+      const data = readFileSync(file);
+      const key = createHash("sha256")
+        .update(`motion:q${HERO_MOTION_QUALITY}:s${HERO_MOTION_SCALE}:`)
+        .update(data)
+        .digest("hex");
+      const cached = cacheDir ? join(cacheDir, `${key}.webp`) : null;
+      const asIs = cached ? `${cached}.as-is` : null;
+      let shipped: Buffer | null;
+      if (cached && existsSync(cached)) shipped = readFileSync(cached);
+      else if (asIs && existsSync(asIs)) shipped = null;
+      else {
+        shipped = await shrunkHeroMotionSheet(data);
+        if (cached && asIs)
+          writeFileSync(shipped ? cached : asIs, shipped ?? "");
+      }
+      summary.files += 1;
+      summary.bytesBefore += data.length;
+      if (shipped) {
+        writeFileSync(file, shipped);
+        summary.shrunk += 1;
+        summary.bytesAfter += shipped.length;
+      } else summary.bytesAfter += data.length;
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.max(1, cpus().length) }, () => work())
+  );
+  return summary;
+}

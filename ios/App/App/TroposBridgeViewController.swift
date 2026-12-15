@@ -12,5 +12,6 @@ final class TroposBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(HomeWidgetsPlugin())
         bridge?.registerPluginInstance(AccessibilityPrefsPlugin())
         bridge?.registerPluginInstance(TroposHapticsPlugin())
+        bridge?.registerPluginInstance(TroposBarcodeScannerPlugin())
     }
 }

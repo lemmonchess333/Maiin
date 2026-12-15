@@ -2,7 +2,10 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
-import { shrinkFormFrames } from "./scripts/art/shrink-form-frames.ts";
+import {
+  shrinkFormFrames,
+  shrinkHeroMotionSheets,
+} from "./scripts/art/shrink-form-frames.ts";
 import { universalLinksPlugin } from "./scripts/ios/universal-links.ts";
 import { firstPaintFontPreloads } from "./scripts/first-paint-fonts.ts";
 import { websiteEntryPlugin } from "./scripts/website/websiteEntry.ts";
@@ -50,7 +53,8 @@ function e2eMarkerPlugin(): Plugin {
 /** Re-saves the exercise pictures in the build's output as lossy WebP
  * (`scripts/art/shrink-form-frames.ts`, Ship1): 335 MB of reviewed
  * lossless frames become about 32 MB in what ships, the iPhone app
- * included. `public/form-frames` keeps the reviewed files untouched. */
+ * included; `run-form` (same 360 pt stage) and `form-art/motion` flipbook
+ * sheets are trimmed in place too. `public/` keeps the reviewed files untouched. */
 function shrinkFormFramesPlugin(): Plugin {
   let outDir = "";
   return {
@@ -60,19 +64,31 @@ function shrinkFormFramesPlugin(): Plugin {
       outDir = path.resolve(config.root, config.build.outDir);
     },
     async closeBundle() {
-      const { files, shrunk, bytesBefore, bytesAfter } = await shrinkFormFrames(
-        path.join(outDir, "form-frames"),
-        {
-          cacheDir: path.resolve(
-            import.meta.dirname,
-            "node_modules/.cache/tropos-form-frames"
-          ),
-        }
+      const cacheDir = path.resolve(
+        import.meta.dirname,
+        "node_modules/.cache/tropos-form-frames"
       );
+      const [formFrames, runForm, heroMotion] = await Promise.all([
+        shrinkFormFrames(path.join(outDir, "form-frames"), { cacheDir }),
+        shrinkFormFrames(path.join(outDir, "run-form"), { cacheDir }),
+        shrinkHeroMotionSheets(path.join(outDir, "form-art", "motion"), {
+          cacheDir,
+        }),
+      ]);
       const mb = (bytes: number) => (bytes / 1e6).toFixed(1);
       console.log(
-        `form frames: ${shrunk} of ${files} re-saved, ${mb(bytesBefore)} MB → ${mb(bytesAfter)} MB`
+        `form frames: ${formFrames.shrunk} of ${formFrames.files} re-saved, ${mb(formFrames.bytesBefore)} MB → ${mb(formFrames.bytesAfter)} MB`
       );
+      if (runForm.files > 0) {
+        console.log(
+          `run form: ${runForm.shrunk} of ${runForm.files} re-saved, ${mb(runForm.bytesBefore)} MB → ${mb(runForm.bytesAfter)} MB`
+        );
+      }
+      if (heroMotion.files > 0) {
+        console.log(
+          `hero motion: ${heroMotion.shrunk} of ${heroMotion.files} re-saved, ${mb(heroMotion.bytesBefore)} MB → ${mb(heroMotion.bytesAfter)} MB`
+        );
+      }
     },
   };
 }

@@ -23,6 +23,7 @@ vi.mock("@/lib/auth", () => ({
     user: { uid: "history-owner" },
     profile: { preferredDistanceUnit: "km" },
   }),
+  useAuthUser: () => ({ uid: "history-owner" }),
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/hooks/useLocalDateKey", () => ({

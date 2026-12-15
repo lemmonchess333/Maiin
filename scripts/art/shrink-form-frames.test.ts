@@ -19,9 +19,12 @@ import { fileURLToPath } from "node:url";
 import {
   FORM_FRAME_BOX_POINTS,
   FORM_FRAME_MAX_SIDE,
+  HERO_MOTION_SCALE,
   isLosslessWebp,
   shrinkFormFrames,
+  shrinkHeroMotionSheets,
   shrunkFormFrame,
+  shrunkHeroMotionSheet,
 } from "./shrink-form-frames";
 import { webpSize } from "./webp-size";
 
@@ -147,5 +150,36 @@ describe("shrinkFormFrames", () => {
     const result = await shrinkFormFrames(out);
     expect(result).toMatchObject({ files: 1, shrunk: 1 });
     expect(isLosslessWebp(readFileSync(join(dated, "4.webp")))).toBe(false);
+  });
+});
+
+describe("shrinkHeroMotionSheets", () => {
+  it("scales large sprite sheets proportionally and caches the re-saved bytes", async () => {
+    const root = mkdtempSync(join(tmpdir(), "hero-motion-"));
+    const out = join(root, "motion");
+    const cacheDir = join(root, "cache");
+    mkdirSync(out, { recursive: true });
+    const big = await frame(false, 1200, 800);
+    const small = await frame(false, 480, 480);
+    writeFileSync(join(out, "bench.webp"), big);
+    writeFileSync(join(out, "tiny.webp"), small);
+
+    expect(await shrunkHeroMotionSheet(small)).toBeNull();
+
+    const first = await shrinkHeroMotionSheets(out, { cacheDir });
+    expect(first).toMatchObject({ files: 2, shrunk: 1 });
+    expect(first.bytesAfter).toBeLessThan(first.bytesBefore);
+    const shipped = readFileSync(join(out, "bench.webp"));
+    expect(webpSize(shipped)).toEqual([
+      Math.round(1200 * HERO_MOTION_SCALE),
+      Math.round(800 * HERO_MOTION_SCALE),
+    ]);
+    expect(readFileSync(join(out, "tiny.webp"))).toEqual(small);
+
+    // Re-running with the original bytes hits the cache cleanly.
+    writeFileSync(join(out, "bench.webp"), big);
+    const second = await shrinkHeroMotionSheets(out, { cacheDir });
+    expect(second).toEqual(first);
+    expect(readFileSync(join(out, "bench.webp"))).toEqual(shipped);
   });
 });

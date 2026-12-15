@@ -27,10 +27,15 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import WeekPulseView from "../WeekPulseView";
+import { DistanceUnitContext } from "@/hooks/useDistanceUnit";
 
 function renderAt(unit: "km" | "mi") {
   mockProfile = { preferredDistanceUnit: unit } as Partial<UserProfile>;
-  return render(<WeekPulseView pulse={pulse} />);
+  return render(
+    <DistanceUnitContext value={unit}>
+      <WeekPulseView pulse={pulse} />
+    </DistanceUnitContext>
+  );
 }
 
 afterEach(() => {

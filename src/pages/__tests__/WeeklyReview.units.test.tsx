@@ -72,6 +72,7 @@ vi.mock("@/hooks/useDismissOnce", () => ({
 }));
 
 import WeeklyReview from "../WeeklyReview";
+import { DistanceUnitContext } from "@/hooks/useDistanceUnit";
 
 /* 42.2 km is the marathon, chosen so the miles figure (26.2) is one a
    reader recognises on sight — a wrong conversion is obvious rather than
@@ -92,9 +93,11 @@ function renderAt(unit: "km" | "mi") {
   mockProfile = { preferredDistanceUnit: unit } as Partial<UserProfile>;
   mockReview = REVIEW;
   return render(
-    <MemoryRouter>
-      <WeeklyReview />
-    </MemoryRouter>
+    <DistanceUnitContext value={unit}>
+      <MemoryRouter>
+        <WeeklyReview />
+      </MemoryRouter>
+    </DistanceUnitContext>
   );
 }
 
