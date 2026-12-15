@@ -29,6 +29,7 @@ export * from "firebase/firestore";
 interface MaybeSnapshot {
   metadata?: { fromCache?: boolean; hasPendingWrites?: boolean };
   size?: number;
+  docs?: unknown[];
   docChanges?: () => unknown[];
 }
 
@@ -122,7 +123,8 @@ function createSnapshotMeter() {
       const s = snap as MaybeSnapshot | null | undefined;
       if (!s || typeof s !== "object") return;
       const fromCache = Boolean(s.metadata?.fromCache);
-      const isQuery = typeof s.docChanges === "function";
+      const isQuery =
+        typeof s.docChanges === "function" || Array.isArray(s.docs);
 
       if (!isQuery) {
         recordFirestoreRead({
@@ -134,7 +136,8 @@ function createSnapshotMeter() {
       }
 
       const size = typeof s.size === "number" ? s.size : 0;
-      const changes = s.docChanges!().length;
+      const changes =
+        typeof s.docChanges === "function" ? s.docChanges().length : size;
       if (fromCache) {
         const docs = seenCacheSnap ? changes : size;
         seenCacheSnap = true;
