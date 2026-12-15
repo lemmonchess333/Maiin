@@ -153,8 +153,8 @@ describe("Swap for today, on the lift's kit (Lift5, Lift18)", () => {
     const dbSwap = swappedForToday(heavyMain, "db-bench", {
       lastSets: done(30, 5),
     });
-    expect(dbSwap.reps).toBe(6);
-    expect(dbSwap.baseReps).toBe(6);
+    expect(dbSwap.reps).toBe(5);
+    expect(dbSwap.baseReps).toBe(5);
 
     const bwSwap = swappedForToday(heavyMain, "push-ups");
     expect(bwSwap.reps).toBe(8);

@@ -18,8 +18,6 @@ import { repUnitForExerciseId } from "./repUnits";
 import { scaleLoadForReps } from "./represcribe";
 import {
   MIN_BODYWEIGHT_REPS,
-  SIX_REP_FLOOR,
-  hasSixRepFloor,
   isFloorDeadlift,
   takesBodyweightFloor,
 } from "./roleTable";
@@ -39,11 +37,11 @@ export interface SessionSwap {
 /**
  * The exercise done in `planned`'s place today: the planned sets and reps
  * (a hold's 30 seconds or 10 reps where the unit changes, as Train's swap
- * gives, while honouring the lift's safety floors: 6 reps on dumbbells/KB/
- * unilateral, 8 reps on unloaded easy bodyweight, 3 sets max on floor
- * deadlifts), the weight the new movement was last lifted at, or else a start
- * for it from the planned lift's (`weightAfterExerciseSwap`), and none of
- * the planned lift's history.
+ * gives, while honouring the lift's safety floors: 8 reps on unloaded easy
+ * bodyweight and 3 sets max on floor deadlifts, matching `replaceExercise`),
+ * the weight the new movement was last lifted at, or else a start for it
+ * from the planned lift's (`weightAfterExerciseSwap`), and none of the
+ * planned lift's history.
  */
 export function swappedForToday(
   planned: ProgramExercise,
@@ -81,20 +79,16 @@ export function swappedForToday(
       : seeded.weight;
 
   let reps = unitChanged ? (repUnit === "seconds" ? 30 : 10) : planned.reps;
-  if (repUnit !== "seconds") {
-    if (hasSixRepFloor(replacementId) && reps < SIX_REP_FLOOR) {
-      reps = SIX_REP_FLOOR;
-    }
-    if (
-      takesBodyweightFloor({
-        exerciseId: replacementId,
-        weight: preliminaryWeight,
-        repUnit,
-      }) &&
-      reps < MIN_BODYWEIGHT_REPS
-    ) {
-      reps = MIN_BODYWEIGHT_REPS;
-    }
+  if (
+    repUnit !== "seconds" &&
+    takesBodyweightFloor({
+      exerciseId: replacementId,
+      weight: preliminaryWeight,
+      repUnit,
+    }) &&
+    reps < MIN_BODYWEIGHT_REPS
+  ) {
+    reps = MIN_BODYWEIGHT_REPS;
   }
   const repShift = unitChanged ? 0 : Math.max(0, reps - planned.reps);
   const baseReps = unitChanged

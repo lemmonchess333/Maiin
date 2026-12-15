@@ -289,12 +289,14 @@ describe("the order a day gives its lifts up in", () => {
   // row day keeps its seated row. Eng1 call 9: the order is chosen once
   // the days are sized, among rotations of the builder's own week, so the
   // two lengths can open on different days; each day's lifts and sets are
-  // what they were.
+  // what they were. Compound + isolation pairs now price round rest at the
+  // longer member's rest (e.g. hack-squat's rest, not calf raise's), so
+  // Legs — Squat Focus honestly fits 3 squat sets inside 45 minutes.
   it("keeps each day's first pieces at 45 minutes, its last ones paired", () => {
     expect(sixDays(45)).toEqual([
       "Push — Chest Focus: bench-press 4, overhead-press 4, rope-tricep-pushdown 3 + lateral-raise 3",
       "Pull — Lat Focus: pull-ups 4, barbell-row 4, db-curl 3 + face-pulls 3",
-      "Legs — Squat Focus: squat 4, romanian-deadlift 3, hack-squat 3 + standing-calf-raise 3",
+      "Legs — Squat Focus: squat 3, romanian-deadlift 3, hack-squat 3 + standing-calf-raise 3",
       "Push — Shoulder Focus: overhead-press 3, db-bench 3, db-shoulder-press 3, rope-tricep-pushdown 3 + lateral-raise 3",
       "Pull — Row Focus: barbell-row 3, lat-pulldown 3, seated-row 3, db-curl 3 + reverse-flyes 3",
       "Legs — Deadlift Focus: deadlift 3, squat 3, seated-leg-curl 3 + cable-crunch 3",

@@ -480,14 +480,17 @@ export function resolveAdaptiveTarget(
 
   const roundedMaintenance =
     result.learnedTDEE != null ? Math.round(result.learnedTDEE) : undefined;
-  const nextCapState = cap
-    ? {
-        ...cap.capState,
-        ...(roundedMaintenance !== undefined
-          ? { maintenance: roundedMaintenance }
-          : {}),
-      }
-    : null;
+  const nextCapState =
+    cap == null
+      ? null
+      : cap.capState === capPrev
+        ? cap.capState
+        : {
+            ...cap.capState,
+            ...(roundedMaintenance !== undefined
+              ? { maintenance: roundedMaintenance }
+              : {}),
+          };
 
   return {
     view: {
@@ -507,11 +510,7 @@ export function resolveAdaptiveTarget(
       personalTarget,
     },
     capState: nextCapState,
-    capChanged:
-      cap?.changed === true ||
-      (nextCapState !== null &&
-        roundedMaintenance !== undefined &&
-        capPrev?.maintenance !== roundedMaintenance),
+    capChanged: cap?.changed ?? false,
   };
 }
 
