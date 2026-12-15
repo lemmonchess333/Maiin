@@ -31,6 +31,7 @@ vi.mock("@/lib/logger", () => ({
 let mockUser: { uid: string } | null = { uid: "u1" };
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ user: mockUser, profile: {} }),
+  useAuthUser: () => mockUser,
   useUid: () => ({ user: mockUser, profile: {} }).user?.uid ?? null,
 }));
 
@@ -168,7 +169,9 @@ it("records identical targets for a different account without a signed-out rende
   mockUser = { uid: "u2" };
   rerender();
   await Promise.resolve();
-  expect(readDoc(`users/u2/dailyNutrition/${localDateString()}`)).toMatchObject({
-    targetCalories: 2400,
-  });
+  expect(readDoc(`users/u2/dailyNutrition/${localDateString()}`)).toMatchObject(
+    {
+      targetCalories: 2400,
+    }
+  );
 });

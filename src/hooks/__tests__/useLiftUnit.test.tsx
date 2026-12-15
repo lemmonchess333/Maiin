@@ -6,6 +6,9 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ profile: h.profile }),
+  useProfileSelector: (
+    sel: (p: { liftingWeightUnit?: unknown } | null) => unknown
+  ) => sel(h.profile),
 }));
 
 import { LiftUnitProvider, useLiftUnit } from "../useLiftUnit";

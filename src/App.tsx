@@ -17,6 +17,7 @@ import {
 import { logger } from "@/lib/logger";
 import { flushOnAppResume } from "@/lib/flushOnAppResume";
 import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
+import { DistanceUnitProvider } from "@/hooks/useDistanceUnit";
 import { LiftUnitProvider } from "@/hooks/useLiftUnit";
 import { usePushTokenRefresh } from "@/hooks/usePushTokenRefresh";
 import { useNativePushNavigation } from "@/hooks/useNativePushNavigation";
@@ -669,571 +670,577 @@ function SignedInRoutes({
        React state can cross from account A to account B on a shared browser
        (an account switch doesn't reload the WebView on native). */
     <AuthSessionBoundary uid={user.uid}>
-      <LiftUnitProvider>
-        <Suspense fallback={<PageLoader />}>
-          {/* One <StreaksProvider> per authenticated session — consumers
+      <DistanceUnitProvider>
+        <LiftUnitProvider>
+          <Suspense fallback={<PageLoader />}>
+            {/* One <StreaksProvider> per authenticated session — consumers
           (Home, BadgeGrid, useStreakReminder, priming modal) all read
           from context instead of each spawning their own 4 Firestore
           subscriptions. */}
-          <StreaksProvider>
-            {/* Single session-wide writer for the per-day macro-target snapshot
+            <StreaksProvider>
+              {/* Single session-wide writer for the per-day macro-target snapshot
             (users/{uid}/dailyNutrition/{date}) the nutrition badges read. */}
-            <Suspense fallback={null}>
-              <DailyNutritionSnapshot />
-            </Suspense>
-            {isNativePlatform() && (
               <Suspense fallback={null}>
-                <WidgetWaterSync />
+                <DailyNutritionSnapshot />
               </Suspense>
-            )}
-            {/* RemindersProvider runs the three reminder hooks once at the
+              {isNativePlatform() && (
+                <Suspense fallback={null}>
+                  <WidgetWaterSync />
+                </Suspense>
+              )}
+              {/* RemindersProvider runs the three reminder hooks once at the
             authenticated root so scheduling doesn't drift whenever the
             user skips the Settings page. Must sit inside StreaksProvider
             because useStreakReminderInternal reads useStreaks(). */}
-            <RemindersProvider>
-              {/* DailyLogsProvider owns the single `users/{uid}/logs` live
+              <RemindersProvider>
+                {/* DailyLogsProvider owns the single `users/{uid}/logs` live
             subscription — useDailyLogs and useWeeklyDayMap both read from
             it, one listener for the two. */}
-              <DailyLogsProvider>
-                {/* #995: app-global tier-4 coordinator. Wraps the routes, so at
+                <DailyLogsProvider>
+                  {/* #995: app-global tier-4 coordinator. Wraps the routes, so at
                 most one blocking surface shows per app-open. It was made
                 app-wide for a globally mounted streak-reminder prompt,
                 removed in FV2: nothing ever sent the events it opened on,
                 and the finish screen and Settings ask the same thing. */}
-                <SurfaceCoordinatorProvider>
-                  {/* #995 tier-3: ≤1 inline education card at a time. */}
-                  <EducationLaneProvider>
-                    <Routes>
-                      <Route path="/privacy" element={<PrivacyPolicy />} />
-                      <Route path="/terms" element={<TermsOfService />} />
-                      <Route path="/support" element={<Support />} />
-                      <Route path="/review" element={<WeeklyReviewPage />} />
-                      {/* Where setup ends for an account that can take a
+                  <SurfaceCoordinatorProvider>
+                    {/* #995 tier-3: ≤1 inline education card at a time. */}
+                    <EducationLaneProvider>
+                      <Routes>
+                        <Route path="/privacy" element={<PrivacyPolicy />} />
+                        <Route path="/terms" element={<TermsOfService />} />
+                        <Route path="/support" element={<Support />} />
+                        <Route path="/review" element={<WeeklyReviewPage />} />
+                        {/* Where setup ends for an account that can take a
                           trial: full screen, as setup is (A6 call 2). */}
-                      <Route
-                        path="/trial-offer"
-                        element={
-                          <RouteErrorBoundary>
-                            <TrialOffer />
-                          </RouteErrorBoundary>
-                        }
-                      />
-                      <Route element={<Layout />}>
                         <Route
-                          path="/"
+                          path="/trial-offer"
                           element={
                             <RouteErrorBoundary>
-                              <Home />
+                              <TrialOffer />
                             </RouteErrorBoundary>
                           }
                         />
-                        <Route
-                          path="/food"
-                          element={
-                            <RouteErrorBoundary>
-                              <Food />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/history"
-                          element={
-                            <RouteErrorBoundary>
-                              <History />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/history/sessions"
-                          element={
-                            <RouteErrorBoundary>
-                              <TrainingHistory />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/history/exercise/:name"
-                          element={
-                            <RouteErrorBoundary>
-                              <ExerciseHistory />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        {/* Set1.1: nested-page Settings IA. /settings is the index;
-              each section gets its own route. The old flat page and its
-              /settings/legacy redirect are gone (App1, grill Q28). */}
-                        <Route
-                          path="/settings"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsIndex />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/settings/profile"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsProfile />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        {/* Trim1 call 2: the Programme page is gone; links already saved
-                            land on the editor that took its reset. */}
-                        <Route
-                          path="/settings/training"
-                          element={
-                            <Navigate to="/settings/lift-plan" replace />
-                          }
-                        />
-                        <Route
-                          path="/settings/run-plan"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsRunPlan />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/settings/lift-plan"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsLiftPlan />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/settings/nutrition"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsNutrition />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        {/* Trim1 call 7: the rest timer is on Lift plan. */}
-                        <Route
-                          path="/settings/workout-prefs"
-                          element={
-                            <Navigate to="/settings/lift-plan" replace />
-                          }
-                        />
-                        <Route
-                          path="/settings/units-appearance"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsUnitsAppearance />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/settings/privacy"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsPrivacy />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/settings/shoes"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsShoes />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/settings/notifications"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsNotifications />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/settings/health"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsHealth />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        {/* Trim1 call 7: the plan is on Account. */}
-                        <Route
-                          path="/settings/subscription"
-                          element={<Navigate to="/settings/account" replace />}
-                        />
-                        <Route
-                          path="/settings/support-legal"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsSupportLegal />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/settings/account"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsAccount />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/settings/recently-deleted-meals"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsRecentlyDeleted />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/settings/pantry"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsPantry />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/settings/hidden-posts"
-                          element={
-                            <RouteErrorBoundary>
-                              <SettingsHiddenPosts />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        {/* Trim1 call 7: the exports and deleted meals are on Account. */}
-                        <Route
-                          path="/settings/data"
-                          element={<Navigate to="/settings/account" replace />}
-                        />
-                        <Route
-                          path="/upgrade"
-                          element={
-                            <RouteErrorBoundary>
-                              <Upgrade />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        {/* Train, a lift's page and a run's page, under the
-                            one engine they share (TrainWk1 call 2). Layout
-                            keys the three alike (`layoutKey`), so the engine
-                            stays mounted between them. */}
-                        <Route
-                          path="/program"
-                          element={
-                            <RouteErrorBoundary>
-                              <ProgramEngineRoute />
-                            </RouteErrorBoundary>
-                          }
-                        >
+                        <Route element={<Layout />}>
                           <Route
-                            index
+                            path="/"
                             element={
                               <RouteErrorBoundary>
-                                <Program />
+                                <Home />
                               </RouteErrorBoundary>
                             }
                           />
                           <Route
-                            path="/program/lift/:day"
+                            path="/food"
                             element={
                               <RouteErrorBoundary>
-                                <LiftSession />
+                                <Food />
                               </RouteErrorBoundary>
                             }
                           />
                           <Route
-                            path="/program/run/:date"
+                            path="/history"
                             element={
                               <RouteErrorBoundary>
-                                <RunSession />
+                                <History />
                               </RouteErrorBoundary>
                             }
                           />
-                          {/* An exercise opened from Train: its page, with
-                              Train's tab lit and the engine kept, so Back
-                              finds the plan on screen. */}
                           <Route
-                            path="/program/exercise/:name"
+                            path="/history/sessions"
+                            element={
+                              <RouteErrorBoundary>
+                                <TrainingHistory />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/history/exercise/:name"
                             element={
                               <RouteErrorBoundary>
                                 <ExerciseHistory />
                               </RouteErrorBoundary>
                             }
                           />
-                        </Route>
-                        <Route
-                          path="/program/plan"
-                          element={
-                            <RouteErrorBoundary>
-                              <TrainingPlan />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/social"
-                          element={
-                            <RouteErrorBoundary>
-                              <Social />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/user/:uid"
-                          element={
-                            <RouteErrorBoundary>
-                              <UserProfile />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/followers"
-                          element={
-                            <RouteErrorBoundary>
-                              <FollowList kind="followers" />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/league"
-                          element={
-                            <RouteErrorBoundary>
-                              <League />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/segment/:segmentId"
-                          element={
-                            <RouteErrorBoundary>
-                              <Segment />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/following"
-                          element={
-                            <RouteErrorBoundary>
-                              <FollowList kind="following" />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/routine/:routineId"
-                          element={
-                            <RouteErrorBoundary>
-                              <Routine />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/empty-workout"
-                          element={
-                            <RouteErrorBoundary>
-                              <EmptyWorkout />
-                            </RouteErrorBoundary>
-                          }
-                        />
+                          {/* Set1.1: nested-page Settings IA. /settings is the index;
+              each section gets its own route. The old flat page and its
+              /settings/legacy redirect are gone (App1, grill Q28). */}
+                          <Route
+                            path="/settings"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsIndex />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/profile"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsProfile />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          {/* Trim1 call 2: the Programme page is gone; links already saved
+                            land on the editor that took its reset. */}
+                          <Route
+                            path="/settings/training"
+                            element={
+                              <Navigate to="/settings/lift-plan" replace />
+                            }
+                          />
+                          <Route
+                            path="/settings/run-plan"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsRunPlan />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/lift-plan"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsLiftPlan />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/nutrition"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsNutrition />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          {/* Trim1 call 7: the rest timer is on Lift plan. */}
+                          <Route
+                            path="/settings/workout-prefs"
+                            element={
+                              <Navigate to="/settings/lift-plan" replace />
+                            }
+                          />
+                          <Route
+                            path="/settings/units-appearance"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsUnitsAppearance />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/privacy"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsPrivacy />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/shoes"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsShoes />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/notifications"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsNotifications />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/health"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsHealth />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          {/* Trim1 call 7: the plan is on Account. */}
+                          <Route
+                            path="/settings/subscription"
+                            element={
+                              <Navigate to="/settings/account" replace />
+                            }
+                          />
+                          <Route
+                            path="/settings/support-legal"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsSupportLegal />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/account"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsAccount />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/recently-deleted-meals"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsRecentlyDeleted />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/pantry"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsPantry />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/hidden-posts"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsHiddenPosts />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          {/* Trim1 call 7: the exports and deleted meals are on Account. */}
+                          <Route
+                            path="/settings/data"
+                            element={
+                              <Navigate to="/settings/account" replace />
+                            }
+                          />
+                          <Route
+                            path="/upgrade"
+                            element={
+                              <RouteErrorBoundary>
+                                <Upgrade />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          {/* Train, a lift's page and a run's page, under the
+                            one engine they share (TrainWk1 call 2). Layout
+                            keys the three alike (`layoutKey`), so the engine
+                            stays mounted between them. */}
+                          <Route
+                            path="/program"
+                            element={
+                              <RouteErrorBoundary>
+                                <ProgramEngineRoute />
+                              </RouteErrorBoundary>
+                            }
+                          >
+                            <Route
+                              index
+                              element={
+                                <RouteErrorBoundary>
+                                  <Program />
+                                </RouteErrorBoundary>
+                              }
+                            />
+                            <Route
+                              path="/program/lift/:day"
+                              element={
+                                <RouteErrorBoundary>
+                                  <LiftSession />
+                                </RouteErrorBoundary>
+                              }
+                            />
+                            <Route
+                              path="/program/run/:date"
+                              element={
+                                <RouteErrorBoundary>
+                                  <RunSession />
+                                </RouteErrorBoundary>
+                              }
+                            />
+                            {/* An exercise opened from Train: its page, with
+                              Train's tab lit and the engine kept, so Back
+                              finds the plan on screen. */}
+                            <Route
+                              path="/program/exercise/:name"
+                              element={
+                                <RouteErrorBoundary>
+                                  <ExerciseHistory />
+                                </RouteErrorBoundary>
+                              }
+                            />
+                          </Route>
+                          <Route
+                            path="/program/plan"
+                            element={
+                              <RouteErrorBoundary>
+                                <TrainingPlan />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/social"
+                            element={
+                              <RouteErrorBoundary>
+                                <Social />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/user/:uid"
+                            element={
+                              <RouteErrorBoundary>
+                                <UserProfile />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/followers"
+                            element={
+                              <RouteErrorBoundary>
+                                <FollowList kind="followers" />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/league"
+                            element={
+                              <RouteErrorBoundary>
+                                <League />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/segment/:segmentId"
+                            element={
+                              <RouteErrorBoundary>
+                                <Segment />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/following"
+                            element={
+                              <RouteErrorBoundary>
+                                <FollowList kind="following" />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/routine/:routineId"
+                            element={
+                              <RouteErrorBoundary>
+                                <Routine />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/empty-workout"
+                            element={
+                              <RouteErrorBoundary>
+                                <EmptyWorkout />
+                              </RouteErrorBoundary>
+                            }
+                          />
 
-                        <Route
-                          path="/run/:runId"
-                          element={
-                            <RouteErrorBoundary>
-                              <RunDetail />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        {/* The lift peer of /run/:runId. Lifts had no detail
+                          <Route
+                            path="/run/:runId"
+                            element={
+                              <RouteErrorBoundary>
+                                <RunDetail />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          {/* The lift peer of /run/:runId. Lifts had no detail
                           surface at all until this landed — History is
                           aggregates only and its per-entry list was removed
                           by product call (2026-07-04), which left saved
                           sessions unviewable and unshareable after the
                           completion screen unmounted. */}
+                          <Route
+                            path="/workout/:workoutId"
+                            element={
+                              <RouteErrorBoundary>
+                                <WorkoutDetail />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/space/:spaceId"
+                            element={
+                              <RouteErrorBoundary>
+                                <Space />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/space/:spaceId/post/:postId"
+                            element={
+                              <RouteErrorBoundary>
+                                <SpacePost />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/activity/:activityId"
+                            element={
+                              <RouteErrorBoundary>
+                                <ActivityPost />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                        </Route>
                         <Route
-                          path="/workout/:workoutId"
+                          path="/run"
                           element={
                             <RouteErrorBoundary>
-                              <WorkoutDetail />
+                              <Run />
+                            </RouteErrorBoundary>
+                          }
+                        />
+                        {/* Circuit mode (Circ1): full screen, as a run is. */}
+                        <Route
+                          path="/circuit"
+                          element={
+                            <RouteErrorBoundary>
+                              <Circuit />
                             </RouteErrorBoundary>
                           }
                         />
                         <Route
-                          path="/space/:spaceId"
+                          path="/run-summary"
                           element={
                             <RouteErrorBoundary>
-                              <Space />
+                              <RunSummary />
                             </RouteErrorBoundary>
                           }
                         />
-                        <Route
-                          path="/space/:spaceId/post/:postId"
-                          element={
-                            <RouteErrorBoundary>
-                              <SpacePost />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                        <Route
-                          path="/activity/:activityId"
-                          element={
-                            <RouteErrorBoundary>
-                              <ActivityPost />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                      </Route>
-                      <Route
-                        path="/run"
-                        element={
-                          <RouteErrorBoundary>
-                            <Run />
-                          </RouteErrorBoundary>
-                        }
-                      />
-                      {/* Circuit mode (Circ1): full screen, as a run is. */}
-                      <Route
-                        path="/circuit"
-                        element={
-                          <RouteErrorBoundary>
-                            <Circuit />
-                          </RouteErrorBoundary>
-                        }
-                      />
-                      <Route
-                        path="/run-summary"
-                        element={
-                          <RouteErrorBoundary>
-                            <RunSummary />
-                          </RouteErrorBoundary>
-                        }
-                      />
-                      {/* Hidden operator diagnostics — not in Layout so it doesn't
+                        {/* Hidden operator diagnostics — not in Layout so it doesn't
             render the nav, full-screen surface for screenshotting. */}
-                      <Route
-                        path="/diagnostics"
-                        element={
-                          <RouteErrorBoundary>
-                            <Diagnostics />
-                          </RouteErrorBoundary>
-                        }
-                      />
-                      {/* Admin moderation queue. Client gate via VITE_ADMIN_UIDS,
+                        <Route
+                          path="/diagnostics"
+                          element={
+                            <RouteErrorBoundary>
+                              <Diagnostics />
+                            </RouteErrorBoundary>
+                          }
+                        />
+                        {/* Admin moderation queue. Client gate via VITE_ADMIN_UIDS,
             server gate via listPendingReports callable's ADMIN_UIDS
             check — non-admin signed-in users see a 403 placeholder
             from the page itself. */}
-                      <Route
-                        path="/admin/moderation"
-                        element={
-                          <RouteErrorBoundary>
-                            <AdminModeration />
-                          </RouteErrorBoundary>
-                        }
-                      />
-                      {/* Dev/test-only brand bake-off — absent from production
+                        <Route
+                          path="/admin/moderation"
+                          element={
+                            <RouteErrorBoundary>
+                              <AdminModeration />
+                            </RouteErrorBoundary>
+                          }
+                        />
+                        {/* Dev/test-only brand bake-off — absent from production
                       builds (BrandBakeoff is null there). Standalone (no
                       Layout nav) for clean full-page captures. */}
-                      {BrandBakeoff && (
-                        <Route
-                          path="/dev/brand-bakeoff"
-                          element={
-                            <RouteErrorBoundary>
-                              <BrandBakeoff />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                      )}
-                      {/* Dev/test-only Form Motion Lab — absent from production
+                        {BrandBakeoff && (
+                          <Route
+                            path="/dev/brand-bakeoff"
+                            element={
+                              <RouteErrorBoundary>
+                                <BrandBakeoff />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                        )}
+                        {/* Dev/test-only Form Motion Lab — absent from production
                       builds (FormMotionLab is null there). */}
-                      {FormMotionLab && (
-                        <Route
-                          path="/dev/form-motion-lab"
-                          element={
-                            <RouteErrorBoundary>
-                              <FormMotionLab />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                      )}
-                      {WeightPickerLab && (
-                        <Route
-                          path="/dev/weight-picker"
-                          element={
-                            <RouteErrorBoundary>
-                              <WeightPickerLab />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                      )}
-                      {BadgeSealLab && (
-                        <Route
-                          path="/dev/badge-seal"
-                          element={
-                            <RouteErrorBoundary>
-                              <BadgeSealLab />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                      )}
-                      {BreakSocialLab && (
-                        <Route
-                          path="/dev/break-social"
-                          element={
-                            <RouteErrorBoundary>
-                              <BreakSocialLab />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                      )}
-                      {BreakFoodLab && (
-                        <Route
-                          path="/dev/break-food"
-                          element={
-                            <RouteErrorBoundary>
-                              <BreakFoodLab />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                      )}
-                      {FinishLab && (
-                        <Route
-                          path="/dev/finish"
-                          element={
-                            <RouteErrorBoundary>
-                              <FinishLab />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                      )}
-                      {LaunchDotsLab && (
-                        <Route
-                          path="/dev/launch-dots"
-                          element={
-                            <RouteErrorBoundary>
-                              <LaunchDotsLab />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                      )}
-                      {DesignSystemLab && (
-                        <Route
-                          path="/dev/ui"
-                          element={
-                            <RouteErrorBoundary>
-                              <DesignSystemLab />
-                            </RouteErrorBoundary>
-                          }
-                        />
-                      )}
-                      <Route path="*" element={<Navigate to="/" replace />} />
-                    </Routes>
-                  </EducationLaneProvider>
-                </SurfaceCoordinatorProvider>
-              </DailyLogsProvider>
-            </RemindersProvider>
-          </StreaksProvider>
-        </Suspense>
-      </LiftUnitProvider>
+                        {FormMotionLab && (
+                          <Route
+                            path="/dev/form-motion-lab"
+                            element={
+                              <RouteErrorBoundary>
+                                <FormMotionLab />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                        )}
+                        {WeightPickerLab && (
+                          <Route
+                            path="/dev/weight-picker"
+                            element={
+                              <RouteErrorBoundary>
+                                <WeightPickerLab />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                        )}
+                        {BadgeSealLab && (
+                          <Route
+                            path="/dev/badge-seal"
+                            element={
+                              <RouteErrorBoundary>
+                                <BadgeSealLab />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                        )}
+                        {BreakSocialLab && (
+                          <Route
+                            path="/dev/break-social"
+                            element={
+                              <RouteErrorBoundary>
+                                <BreakSocialLab />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                        )}
+                        {BreakFoodLab && (
+                          <Route
+                            path="/dev/break-food"
+                            element={
+                              <RouteErrorBoundary>
+                                <BreakFoodLab />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                        )}
+                        {FinishLab && (
+                          <Route
+                            path="/dev/finish"
+                            element={
+                              <RouteErrorBoundary>
+                                <FinishLab />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                        )}
+                        {LaunchDotsLab && (
+                          <Route
+                            path="/dev/launch-dots"
+                            element={
+                              <RouteErrorBoundary>
+                                <LaunchDotsLab />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                        )}
+                        {DesignSystemLab && (
+                          <Route
+                            path="/dev/ui"
+                            element={
+                              <RouteErrorBoundary>
+                                <DesignSystemLab />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                        )}
+                        <Route path="*" element={<Navigate to="/" replace />} />
+                      </Routes>
+                    </EducationLaneProvider>
+                  </SurfaceCoordinatorProvider>
+                </DailyLogsProvider>
+              </RemindersProvider>
+            </StreaksProvider>
+          </Suspense>
+        </LiftUnitProvider>
+      </DistanceUnitProvider>
     </AuthSessionBoundary>
   );
 }

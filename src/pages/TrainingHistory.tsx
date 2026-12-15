@@ -30,7 +30,7 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import MetaLine from "@/components/ui/MetaLine";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import HistoryDateSheet from "@/components/analytics/HistoryDateSheet";
-import { useAuth } from "@/lib/auth";
+import { useAuthUser } from "@/lib/auth";
 import { useSavedSessions } from "@/hooks/useSavedSessions";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useStallWatch } from "@/hooks/useStallWatch";
@@ -136,7 +136,7 @@ const newTabClick = (event: MouseEvent) =>
   event.altKey;
 
 export default function TrainingHistory() {
-  const { user } = useAuth();
+  const user = useAuthUser();
   const today = useLocalDateKey();
   const unit = useDistanceUnit();
   const liftUnit = useLiftUnit();

@@ -924,11 +924,13 @@ describe("iOS project wiring — the app's own plugins", () => {
     // HomeWidgets: the Home Screen widgets' snapshot and queued drinks (Wid1).
     // AccessibilityPrefs: Reduce Transparency, which WebKit cannot see (DS6).
     // TroposHaptics: haptic shapes on one warm Core Haptics engine.
+    // TroposBarcodeScanner: native VisionKit live barcode scanner + Vision photo decoder.
     expect(plugins.map((p) => p.jsName).sort()).toEqual([
       "AccessibilityPrefs",
       "HeartRateSensor",
       "HomeWidgets",
       "MotionActivity",
+      "TroposBarcodeScanner",
       "TroposHaptics",
       "WatchRun",
     ]);
@@ -937,15 +939,40 @@ describe("iOS project wiring — the app's own plugins", () => {
       const callers = [
         "src/lib/heartRateSensorBridge.ts",
         "src/lib/homeWidgets.ts",
+        "src/lib/nativeBarcodeScanner.ts",
         "src/lib/reducedTransparency.ts",
         "src/lib/runMotionSource.ts",
         "src/lib/troposHapticsPlugin.ts",
         "src/lib/watchRunBridge.ts",
       ].filter((file) =>
-        new RegExp(`registerPlugin<\\w+>\\("${jsName}"\\)`).test(read(file))
+        new RegExp(`registerPlugin<\\w+>\\(\\s*"${jsName}"\\s*\\)`).test(
+          read(file)
+        )
       );
       expect(callers).toHaveLength(1);
     }
+  });
+
+  it("wires every TroposBarcodeScanner TS method to a Swift CAPPluginMethod with iOS 16 availability guards", () => {
+    const plugin = read("ios/App/App/TroposBarcodeScannerPlugin.swift");
+    const bridge = read("src/lib/nativeBarcodeScanner.ts");
+    const iface = bridge.match(
+      /interface TroposBarcodeScannerPlugin \{([\s\S]*?)\n\}/
+    );
+    expect(iface).not.toBeNull();
+    const called = [...iface![1].matchAll(/^\s{2}(\w+)\(/gm)].map((m) => m[1]);
+    expect(called.sort()).toEqual(["detectInImage", "isSupported", "scan"]);
+    for (const name of called) {
+      expect(plugin).toContain(`CAPPluginMethod(name: "${name}"`);
+      expect(plugin).toMatch(
+        new RegExp(`@objc func ${name}\\(_ call: CAPPluginCall\\)`)
+      );
+    }
+    // App deployment target is iOS 15.4: DataScannerViewController must stay
+    // guarded by `#available(iOS 16.0, *)` and `@available(iOS 16.0, *)`.
+    expect(plugin).toContain("#if canImport(VisionKit)");
+    expect(plugin).toContain("@available(iOS 16.0, *)");
+    expect(plugin).toContain("if #available(iOS 16.0, *)");
   });
 });
 

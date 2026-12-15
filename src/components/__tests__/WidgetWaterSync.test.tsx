@@ -27,7 +27,10 @@ const H = vi.hoisted(() => {
     sections: [] as HomeWidgetSections[],
   };
 });
-vi.mock("@/lib/auth", () => ({ useAuth: () => ({ user: { uid: "u1" } }) }));
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({ user: { uid: "u1" } }),
+  useAuthUser: () => ({ uid: "u1" }),
+}));
 // Mounted on the phone only (App.tsx), where the widgets are.
 vi.mock("@/lib/platform", () => ({ isNativePlatform: () => true }));
 vi.mock("@/hooks/useWaterLog", () => ({ useWaterLog: () => H.water }));
