@@ -8,6 +8,7 @@ import {
   buildMaintenancePayload,
   buildActivityLevelPersistPayload,
   goalReachedOffer,
+  learnedTargetForGoal,
   MAINTAIN_DEADBAND_KG,
 } from "@/lib/goalWeightPlan";
 
@@ -433,5 +434,28 @@ describe("buildMaintenancePayload — maintain AT today's weight", () => {
 
   it("returns null with no usable current weight", () => {
     expect(buildMaintenancePayload({ weightKg: 0 })).toBeNull();
+  });
+
+  it("learnedTargetForGoal uses stored cap.maintenance instead of inverting a floored cut target", () => {
+    // True learned TDEE = 1760 kcal; aggressive -0.75 kg/wk cut (-825 kcal) was
+    // floored to 80% of maintenance = 1408 kcal. Inverting 1408 - (-825) would
+    // hallucinate 2233 kcal maintenance (+473 kcal phantom jump).
+    const shifted = learnedTargetForGoal(
+      {
+        adaptiveCapState: {
+          lastApplied: 1408,
+          lastAppliedAt: "2026-12-01T00:00:00.000Z",
+          maintenance: 1760,
+        },
+        weeklyRateKg: -0.75,
+        program: { goal: "cut" },
+      },
+      { weeklyRateKg: 0, program: { goal: "recomp" } }
+    );
+    expect(shifted).toEqual({
+      lastApplied: 1760,
+      lastAppliedAt: "2026-12-01T00:00:00.000Z",
+      maintenance: 1760,
+    });
   });
 });

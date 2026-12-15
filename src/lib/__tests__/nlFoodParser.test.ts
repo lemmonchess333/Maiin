@@ -2,7 +2,11 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseFoodText, getFoodSuggestions } from "@/lib/nlFoodParser";
+import {
+  parseFoodText,
+  getFoodSuggestions,
+  applyFoodSuggestionToInput,
+} from "@/lib/nlFoodParser";
 
 describe("parseFoodText", () => {
   it("returns [] for empty input", () => {
@@ -1193,5 +1197,59 @@ describe("a dish is the food it is named for", () => {
     // A measure of a made dish still scales the dish's own row, or asks
     // as that row always did.
     expect(one("200g chicken").calories).toBe(331);
+  });
+});
+
+describe("Wave 2 — unit aliases, spoon/cup conversions, EU decimal commas, and suggestion prefixes", () => {
+  it("parses spelled-out mass and volume unit aliases", () => {
+    expect(parseFoodText("200 grams chicken")[0].calories).toBe(
+      parseFoodText("200g chicken")[0].calories
+    );
+    expect(parseFoodText("200gr chicken")[0].calories).toBe(
+      parseFoodText("200g chicken")[0].calories
+    );
+    expect(parseFoodText("0.5 kilos chicken")[0].calories).toBe(
+      parseFoodText("500g chicken")[0].calories
+    );
+    expect(parseFoodText("250 millilitres milk")[0].calories).toBe(
+      parseFoodText("250ml milk")[0].calories
+    );
+    expect(parseFoodText("chicken 200 grams")[0].calories).toBe(
+      parseFoodText("200g chicken")[0].calories
+    );
+  });
+
+  it("converts tablespoons and teaspoons against serving units", () => {
+    expect(parseFoodText("1 tablespoon peanut butter")[0].calories).toBe(94);
+    expect(parseFoodText("2 tablespoons peanut butter")[0].calories).toBe(188);
+    // 3 tsp = 1 tbsp = half of a 2 tbsp (188 kcal) peanut butter serving
+    expect(parseFoodText("3 tsp peanut butter")[0].calories).toBe(94);
+    expect(parseFoodText("3 teaspoons peanut butter")[0].calories).toBe(94);
+  });
+
+  it("normalizes European decimal commas without splitting them into separate items", () => {
+    const eu = parseFoodText("1,5kg chicken");
+    expect(eu).toHaveLength(1);
+    expect(eu[0].calories).toBe(parseFoodText("1.5kg chicken")[0].calories);
+
+    const combo = parseFoodText("0,5 avocado, 2 eggs");
+    expect(combo).toHaveLength(2);
+    expect(combo[0].calories).toBe(120);
+    expect(combo[1].calories).toBe(156);
+  });
+
+  it("preserves quantity and unit prefixes when selecting an autocomplete suggestion", () => {
+    expect(applyFoodSuggestionToInput("200g chi", "Chicken breast")).toBe(
+      "200g chicken breast"
+    );
+    expect(applyFoodSuggestionToInput("200 grams chi", "Chicken breast")).toBe(
+      "200 grams chicken breast"
+    );
+    expect(applyFoodSuggestionToInput("1 tbsp pea", "Peanut butter")).toBe(
+      "1 tbsp peanut butter"
+    );
+    expect(
+      applyFoodSuggestionToInput("2 eggs, 1,5kg chi", "Chicken breast")
+    ).toBe("2 eggs, 1.5kg chicken breast");
   });
 });

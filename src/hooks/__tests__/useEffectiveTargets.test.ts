@@ -169,6 +169,10 @@ describe("useEffectiveTargets — race taper (the only forward calorie move)", (
     expect(carbLoad.taperActive).toBe(true);
     expect(carbLoad.finalTarget).toBeGreaterThan(2500); // +carb-load bump
     expect(carbLoad.carbs).toBeGreaterThan(taperDay.carbs); // loading
+    // Non-carb-load taper days must NOT drop fat to the 0.6 g/kg carb-load floor
+    // (PRO_TAPER weightKg = 80 → 0.8 g/kg = 64g floor vs 0.6 g/kg = 48g floor).
+    expect(taperDay.fat).toBeGreaterThanOrEqual(64);
+    expect(carbLoad.fat).toBeLessThan(taperDay.fat);
     expect(reconciles(carbLoad)).toBeLessThanOrEqual(2);
   });
 

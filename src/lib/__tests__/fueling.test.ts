@@ -84,6 +84,24 @@ describe("eveOfLongRun", () => {
       )?.templateName
     ).toBe("Long 25K");
   });
+
+  it("skips a long run marked skipped and uses pace-adjusted duration for slower runners", () => {
+    const skippedDay = {
+      ...day("2026-07-12", "long_20k"),
+      status: "skipped" as const,
+    };
+    expect(eveOfLongRun("2026-07-11", program([skippedDay]))).toBeNull();
+
+    // Long 10K is 55 min at default pace (<75 min), but 80 min at 8:00/km (480 s/km).
+    const slowProgram = {
+      runDays: [day("2026-07-12", "long_10k")],
+      runPlan: { blockInputs: { runsPaceSPerKm: 480 } },
+    } as unknown as ProgramState;
+    expect(eveOfLongRun("2026-07-11", slowProgram)).toEqual({
+      templateName: "Long 10K",
+      estimatedDuration: 80,
+    });
+  });
 });
 
 describe("applyEveFuelFloor", () => {

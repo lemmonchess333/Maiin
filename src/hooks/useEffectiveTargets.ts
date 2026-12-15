@@ -411,6 +411,11 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       : (cutRefuel?.refuelCalories ?? null);
     if (hardCalorieOverride !== null && profile && isPro && !manualOverride) {
       finalTarget = hardCalorieOverride;
+      const overrideIntensity = taper
+        ? taper.carbLoad
+          ? "HARD"
+          : macroIntensity
+        : "HARD";
       const m = getAdjustedTargets(
         {
           ...profile,
@@ -419,7 +424,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
         },
         planned.dayType,
         programForNutrition,
-        "HARD"
+        overrideIntensity
       );
       protein = m.protein;
       carbs = m.carbs;

@@ -89,13 +89,21 @@ export function eveOfLongRun(
   const tomorrowKey = localDateString(addLocalDays(today, 1));
   const runDay = program.runDays.find((rd) => rd.date === tomorrowKey);
   if (!runDay) return null;
+  const status = getScheduledRunStatus(runDay);
+  if (status === "skipped" || status === "race_no_show") return null;
   const resolvedId = runDay.userOverride ?? runDay.templateId;
   const tmpl = RUN_TEMPLATES.find((t) => t.id === resolvedId);
   if (!tmpl || tmpl.type !== "long") return null;
-  if (tmpl.estimatedDuration < FUELING_MIN_MINUTES) return null;
+  const pace = program.runPlan?.blockInputs?.runsPaceSPerKm;
+  const km = tmpl.config?.targetDistanceKm;
+  const durationMinutes =
+    km && pace && pace > 0
+      ? Math.round((km * pace) / 60)
+      : tmpl.estimatedDuration;
+  if (durationMinutes < FUELING_MIN_MINUTES) return null;
   return {
     templateName: tmpl.name,
-    estimatedDuration: tmpl.estimatedDuration,
+    estimatedDuration: durationMinutes,
   };
 }
 

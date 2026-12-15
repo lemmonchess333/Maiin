@@ -143,4 +143,23 @@ describe("computeWeeklyCalorieBank", () => {
     expect(bank?.delta).toBe(0);
     expect(bank?.status).toBe("on-track");
   });
+
+  it("caps daily rollover adjustment to +-300 kcal around baseDailyTarget", () => {
+    // 1000 kcal over across Mon-Tue with 1 remaining day: without the cap, Wed
+    // would crash from 2200 to 1200 kcal. With the cap, it clamps to 1900 kcal.
+    const overBank = computeWeeklyCalorieBank([
+      day({ key: "2026-12-07", eaten: 2700, target: 2200 }),
+      day({ key: "2026-12-08", eaten: 2700, target: 2200 }),
+      day({ key: "2026-12-09", isToday: true, eaten: 0, target: 2200 }),
+    ]);
+    expect(overBank?.suggestedRemainingDailyKcal).toBe(1900);
+
+    // 1000 kcal under across Mon-Tue with 1 remaining day: caps surplus at +300 kcal.
+    const underBank = computeWeeklyCalorieBank([
+      day({ key: "2026-12-07", eaten: 1700, target: 2200 }),
+      day({ key: "2026-12-08", eaten: 1700, target: 2200 }),
+      day({ key: "2026-12-09", isToday: true, eaten: 0, target: 2200 }),
+    ]);
+    expect(underBank?.suggestedRemainingDailyKcal).toBe(2500);
+  });
 });
