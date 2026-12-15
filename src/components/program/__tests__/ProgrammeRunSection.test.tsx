@@ -2510,7 +2510,7 @@ describe("ProgrammeRunSection — the selector is a CALENDAR week", () => {
     ).toBeInTheDocument();
     const viewBtn = screen.getByRole("button", { name: "View run" });
     expect(viewBtn).toBeInTheDocument();
-    expect(viewBtn.querySelector("svg.lucide-eye")).not.toBeNull();
+    expect(viewBtn.querySelector("svg.lucide-arrow-right")).not.toBeNull();
     expect(viewBtn.querySelector("svg.lucide-play")).toBeNull();
   });
 

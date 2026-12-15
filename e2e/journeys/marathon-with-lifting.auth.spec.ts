@@ -65,8 +65,6 @@ import {
   RUN_RECOVERY,
   TABS,
   TRAIN,
-  runWeekLabel,
-  runWeekTabName,
 } from "../../src/test/journeyScreens";
 
 /** Weeks from setup's Monday to race week's: a year. */
@@ -120,7 +118,7 @@ function planWeek(state: ProgramState, monday: string) {
   };
 }
 
-/** Train's lift half shows the week's label, and the label says `word`. */
+/** Train's header shows the week's phase word (Taper, Race week, Recovery). */
 async function expectTrainWeek(
   page: Page,
   state: ProgramState,
@@ -133,39 +131,27 @@ async function expectTrainWeek(
     new RegExp(` · ${word}$`)
   );
   await openTab(page, TABS.train);
-  await page
-    .getByRole("radiogroup", { name: TRAIN.mode })
-    .getByRole("radio", { name: TRAIN.lift, exact: true })
-    .click();
-  await expect(page.getByText(label!, { exact: true })).toBeVisible();
+  await expect(page.getByText(new RegExp(`· ${word}\\b`))).toBeVisible();
 }
 
-/** Train's run half shows every run of the week by its short name. */
+/** Train's unified week strip shows every run of the week on its calendar day. */
 async function expectRunWeek(
   page: Page,
   runs: ScheduledRunDay[],
   today: string
 ): Promise<void> {
   await openTab(page, TABS.train);
-  await page
-    .getByRole("radiogroup", { name: TRAIN.mode })
-    .getByRole("radio", { name: TRAIN.run, exact: true })
-    .click();
-  const week = page.getByRole("tablist", { name: TRAIN.runWeek });
+  const week = page.getByRole("tablist", { name: TRAIN.trainingWeek });
   for (const run of runs) {
-    // A day's tab shows its day of the month: a week's easy runs can share
-    // a name.
     const day = String(Number(run.date!.slice(8)));
-    const name = runWeekTabName(
-      day,
-      runWeekLabel(templateOf(run), "km"),
-      run.date === today ? "today" : undefined
-    );
+    const suffix = run.date === today ? ", today" : "";
     await expect(
       week
-        .getByRole("tab", { name, exact: true })
+        .getByRole("tab", {
+          name: new RegExp(`^${day}, .*${suffix}$`),
+        })
         .filter({ hasText: new RegExp(`^${day}$`) }),
-      `Train's run week shows ${run.date}'s run as "${name}"`
+      `Train's unified week shows ${run.date}'s run on day ${day}`
     ).toBeVisible();
   }
 }

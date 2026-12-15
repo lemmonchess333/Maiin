@@ -317,4 +317,27 @@ describe("RaceCockpitCard", () => {
       cleanup();
     }
   });
+
+  it("omits social rows and week count when configured for Train, and wires Race pacing & fueling", () => {
+    const onRaceStrategy = vi.fn();
+    renderCard({
+      raceSpaceId: "london-marathon",
+      hideSocialRows: true,
+      hideWeekCount: true,
+      onRaceStrategy,
+    });
+    expect(
+      screen.queryByRole("button", { name: "Train together" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Race community/i })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/week 1 of 20/)).not.toBeInTheDocument();
+
+    const pacingRow = screen.getByRole("button", {
+      name: "Race pacing & fueling",
+    });
+    fireEvent.click(pacingRow);
+    expect(onRaceStrategy).toHaveBeenCalledTimes(1);
+  });
 });

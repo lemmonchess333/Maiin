@@ -76,9 +76,15 @@ import {
   Plus,
   ArrowUp,
   ArrowDown,
+  ArrowUpDown,
+  Clock,
+  Dumbbell,
   Repeat,
+  RotateCcw,
+  SkipForward,
   Trash2,
 } from "lucide-react";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import { m, AnimatePresence } from "framer-motion";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import type { Exercise } from "@/lib/exercises";
@@ -159,6 +165,8 @@ interface LiftSessionViewProps {
   weekAdvice?: boolean;
   /** After a skip, the session up next now. */
   onSkipped?: (nextUp: number) => void;
+  /** Enter drag-to-reorder mode from the session options sheet. */
+  onStartReorder?: () => void;
   /** Train's day pager on the day's column: its swipe edges and touch
    *  handlers. */
   pagerProps?: ComponentPropsWithoutRef<"div"> & {
@@ -188,6 +196,7 @@ export default function LiftSessionView({
   after,
   weekAdvice = false,
   onSkipped,
+  onStartReorder,
   pagerProps,
 }: LiftSessionViewProps) {
   const navigate = useNavigate();
@@ -230,6 +239,9 @@ export default function LiftSessionView({
   // once; the device keeps it after (`keptLongDays`).
   const [keptDay, setKeptDay] = useState<string | null>(null);
   const [rebuildingDays, setRebuildingDays] = useState(false);
+
+  // Session options sheet (Short on time, Switch gym, Reorder, Skip)
+  const [showSessionOptions, setShowSessionOptions] = useState(false);
 
   // Skip confirmation
   const [showSkipConfirm, setShowSkipConfirm] = useState(false);
@@ -746,6 +758,15 @@ export default function LiftSessionView({
                     />
                   ) : undefined
                 }
+                onManage={
+                  (status === "today" || status === "upcoming") &&
+                  !isViewingHistory
+                    ? () => {
+                        haptic("light");
+                        setShowSessionOptions(true);
+                      }
+                    : undefined
+                }
                 onPrimaryAction={
                   status === "upcoming" && !isViewingHistory
                     ? () => {
@@ -1065,84 +1086,9 @@ export default function LiftSessionView({
                 )}
               </div>
 
-              {/* Session modifiers, BELOW the list rather than between it
-                  and the card.
-
-                  Both are judgements about work you have to have seen:
-                  "short on time?" against five exercises and an estimate,
-                  "skip session" against what skipping costs. Asking above
-                  the list asks blind, and it put two secondary links
-                  between the card that states the session and the rows
-                  that ARE it.
-
-                  Offered on the cursor day AND any upcoming day of the
-                  CURRENT week (owner request: skipping the remaining days
-                  is the deliberate, per-day path to the Advance button).
-                  History weeks are records, not prescriptions. */}
-              {(status === "today" || status === "upcoming") &&
-                !isViewingHistory && (
-                  <div className="flex flex-wrap items-center justify-center gap-x-1">
-                    {/* The chooser is a menu you ASK for, not an
-                        interception. Only on the startable day — express
-                        variants execute today's session. */}
-                    {status === "today" && !selectedWorkout.completed && (
-                      /* `ghost` is the guide's variant for a
-                         low-emphasis action: foreground contrast, a hover
-                         tint and the focus-visible ring, with a
-                         transparent background that does not compete
-                         with the filled Start workout above. */
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          haptic("light");
-                          session.openChooser(idx);
-                        }}
-                      >
-                        Short on time?
-                      </Button>
-                    )}
-                    {status === "today" &&
-                      !selectedWorkout.completed &&
-                      session.startWithGymProfile && (
-                        <Button
-                          variant="ghost"
-                          onClick={() => {
-                            haptic("light");
-                            setShowGymProfileSheet(true);
-                          }}
-                        >
-                          Switch gym
-                        </Button>
-                      )}
-                    {/* Ghost, like its neighbour, and a Button rather than
-                        a hand-rolled one: a muted-foreground span reads as
-                        disabled and gives a keyboard user no focus ring.
-                        "Make this next" is not in this row — it takes the
-                        card's own action slot. */}
-                    <Button
-                      variant="ghost"
-                      onClick={() => {
-                        setSkipTargetDay(idx);
-                        setShowSkipConfirm(true);
-                      }}
-                    >
-                      Skip session
-                    </Button>
-
-                    {status === "today" &&
-                      programState?.nextWorkoutOverride === idx && (
-                        <Button
-                          variant="secondary"
-                          onClick={() => {
-                            haptic("light");
-                            void setNextWorkout(null);
-                          }}
-                        >
-                          Follow programme order
-                        </Button>
-                      )}
-                  </div>
-                )}
+              {/* Session modifiers (Short on time?, Switch gym, Reorder, Skip)
+                  live inside the hero card's ⋯ Session options sheet for visual
+                  parity with Run and a calmer bottom of the exercise list. */}
 
               {/* ── Completed Session Summary ── */}
               {status === "completed" && (
@@ -1367,6 +1313,148 @@ export default function LiftSessionView({
           onClose={() => setReplaceTarget(null)}
         />
       )}
+
+      {/* Session options sheet — houses Short on time, Switch gym, Reorder,
+          and Skip cleanly behind the hero card's ⋯ button. */}
+      <BottomSheet
+        open={showSessionOptions}
+        onOpenChange={setShowSessionOptions}
+        title="Session options"
+        description={selectedWorkout ? sessionTitle.title : undefined}
+        maxHeight="max-h-[82dvh]"
+      >
+        <div className="overflow-y-auto px-3 pt-1 pb-4 space-y-1">
+          {status === "today" &&
+            selectedWorkout &&
+            !selectedWorkout.completed && (
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={() => {
+                  haptic("light");
+                  setShowSessionOptions(false);
+                  session.openChooser(idx);
+                }}
+                className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
+              >
+                <Clock
+                  className="size-5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-foreground">
+                    Short on time?
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Run a 30 or 45 min version, or go easier today
+                  </span>
+                </span>
+              </Button>
+            )}
+          {status === "today" &&
+            selectedWorkout &&
+            !selectedWorkout.completed &&
+            session.startWithGymProfile && (
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={() => {
+                  haptic("light");
+                  setShowSessionOptions(false);
+                  setShowGymProfileSheet(true);
+                }}
+                className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
+              >
+                <Dumbbell
+                  className="size-5 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium text-foreground">
+                    Switch gym
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Adapt exercises to different equipment today
+                  </span>
+                </span>
+              </Button>
+            )}
+          {onStartReorder && !isViewingHistory && (
+            <Button
+              variant="ghost"
+              fullWidth
+              onClick={() => {
+                haptic("light");
+                setShowSessionOptions(false);
+                onStartReorder();
+              }}
+              className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
+            >
+              <ArrowUpDown
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-foreground">
+                  Reorder exercises
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Drag to change this session’s order
+                </span>
+              </span>
+            </Button>
+          )}
+          {status === "today" && programState?.nextWorkoutOverride === idx && (
+            <Button
+              variant="ghost"
+              fullWidth
+              onClick={() => {
+                haptic("light");
+                setShowSessionOptions(false);
+                void setNextWorkout(null);
+              }}
+              className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
+            >
+              <RotateCcw
+                className="size-5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-foreground">
+                  Follow programme order
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  Return to your default split sequence
+                </span>
+              </span>
+            </Button>
+          )}
+          {(status === "today" || status === "upcoming") &&
+            !isViewingHistory && (
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={() => {
+                  haptic("light");
+                  setShowSessionOptions(false);
+                  setSkipTargetDay(idx);
+                  setShowSkipConfirm(true);
+                }}
+                className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal text-destructive hover:bg-destructive/10"
+              >
+                <SkipForward className="size-5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">
+                    Skip session
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    Move past this day for the rest of the week
+                  </span>
+                </span>
+              </Button>
+            )}
+        </div>
+      </BottomSheet>
 
       {/* Switchable Gym & Travel Profile Sheet (non-destructive today override) */}
       {showGymProfileSheet && selectedWorkout && (

@@ -47,6 +47,8 @@ export interface SessionInProgress {
   name: string;
   /** A workout's working sets ticked so far; null for a run. */
   sets: number | null;
+  /** Total working sets planned in the in-progress workout; omitted/null for a run. */
+  totalSets?: number | null;
   /** Time spent in the session, in seconds. Time away from it is not
    *  counted, as resuming does not count it. */
   elapsedSeconds: number;
@@ -64,6 +66,7 @@ export interface ResumableLift {
   /** Set when the session was started under a Switch gym kit override. */
   gymProfileId?: string;
   sets: number;
+  totalSets?: number;
   elapsedSeconds: number;
 }
 
@@ -73,6 +76,7 @@ export interface ResumableRoutine {
   /** The routine's name, as its page names the workout. */
   name: string;
   sets: number;
+  totalSets?: number;
   elapsedSeconds: number;
 }
 
@@ -82,6 +86,7 @@ export interface ResumableEmptyWorkout {
   /** The session its page names in its address. */
   sessionId: string;
   sets: number;
+  totalSets?: number;
   elapsedSeconds: number;
 }
 
@@ -112,6 +117,10 @@ function setsDone(draft: WorkoutDraft): number {
   return countedSets(draft.setLogs.flat()).filter((s) => s.completed).length;
 }
 
+function setsTotal(draft: WorkoutDraft): number {
+  return countedSets(draft.setLogs.flat()).length;
+}
+
 /** A programme day's draft as Train would resume it, or null. A day
  *  already finished or skipped is not offered: Train does not start one. */
 function programmeDraftResumable(
@@ -136,6 +145,7 @@ function programmeDraftResumable(
         variant: "full",
         gymProfileId,
         sets: setsDone(draft),
+        totalSets: setsTotal(draft),
         elapsedSeconds: draft.elapsedSeconds,
       };
     }
@@ -158,6 +168,7 @@ function programmeDraftResumable(
     dayIndex: draft.dayIndex,
     variant,
     sets: setsDone(draft),
+    totalSets: setsTotal(draft),
     elapsedSeconds: draft.elapsedSeconds,
   };
 }
@@ -176,6 +187,7 @@ function routineDraftResumable(
     routineId,
     name: routine.name,
     sets: setsDone(draft),
+    totalSets: setsTotal(draft),
     elapsedSeconds: draft.elapsedSeconds,
   };
 }
@@ -220,6 +232,7 @@ export function resumableWorkout(
         kind: "empty",
         sessionId,
         sets: setsDone(draft),
+        totalSets: setsTotal(draft),
         elapsedSeconds: draft.elapsedSeconds,
       };
   }
@@ -234,6 +247,9 @@ export function liftInProgress(
     sport: "lift",
     name,
     sets: lift.sets,
+    ...(typeof lift.totalSets === "number" && lift.totalSets > 0
+      ? { totalSets: lift.totalSets }
+      : {}),
     elapsedSeconds: lift.elapsedSeconds,
     resumeTarget: `/program?day=${lift.dayIndex}&${RESUME_PARAM}=1`,
   };
@@ -248,6 +264,9 @@ export function routineInProgress(
     sport: "lift",
     name: routine.name,
     sets: routine.sets,
+    ...(typeof routine.totalSets === "number" && routine.totalSets > 0
+      ? { totalSets: routine.totalSets }
+      : {}),
     elapsedSeconds: routine.elapsedSeconds,
     resumeTarget: `/routine/${encodeURIComponent(routine.routineId)}?${RESUME_PARAM}=1`,
   };
@@ -262,6 +281,9 @@ export function emptyWorkoutInProgress(
     sport: "lift",
     name: EMPTY_WORKOUT_NAME,
     sets: workout.sets,
+    ...(typeof workout.totalSets === "number" && workout.totalSets > 0
+      ? { totalSets: workout.totalSets }
+      : {}),
     elapsedSeconds: workout.elapsedSeconds,
     resumeTarget: emptyWorkoutResumeTarget(workout.sessionId),
   };

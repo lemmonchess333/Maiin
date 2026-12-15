@@ -186,8 +186,7 @@ const WORDS: Record<string, { file: string; drawn: string[] }> = {
       "`${tab.label}, ${SOCIAL_NEW_ACTIVITY}`",
     ],
   },
-  Lift: { file: "src/pages/Program.tsx", drawn: ["<span>Lift</span>"] },
-  Run: { file: "src/pages/Program.tsx", drawn: ["<span>Run</span>"] },
+  "Your plan": { file: "src/pages/Program.tsx", drawn: ["Your plan"] },
   Together: { file: "src/pages/Social.tsx", drawn: ['label: "Together"'] },
   "Got it": {
     file: "src/components/guide/GuideHint.tsx",

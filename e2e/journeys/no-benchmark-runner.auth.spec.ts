@@ -52,8 +52,6 @@ import {
   RUN_ABOUT,
   TABS,
   TRAIN,
-  runWeekLabel,
-  runWeekTabName,
   sessionCardName,
 } from "../../src/test/journeyScreens";
 
@@ -77,13 +75,9 @@ const PACE = /\d+:\d\d\s?\/(km|mi)/;
 const escapeRegExp = (text: string) =>
   text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** Train's run half, with `run`'s day selected: today, in this journey. */
+/** Train opened on today's unified day (which holds today's run in this journey). */
 async function openTrainRun(page: Page): Promise<void> {
   await openTab(page, TABS.train);
-  await page
-    .getByRole("radiogroup", { name: TRAIN.mode })
-    .getByRole("radio", { name: TRAIN.run, exact: true })
-    .click();
 }
 
 /** What Train says about today's run: its name on the week, its one feel
@@ -104,15 +98,16 @@ async function expectTrainExplains(
     ...(about.alsoCalled ? [RUN_ABOUT.alsoCalled] : []),
   ];
   await openTrainRun(page);
+  const day = Number(run.date!.slice(8));
+  const sessionTitle = runSessionName(template, null, "km");
   await expect(
-    page.getByRole("tablist", { name: TRAIN.runWeek }).getByRole("tab", {
-      name: runWeekTabName(
-        Number(run.date!.slice(8)),
-        runWeekLabel(template, "km"),
-        "today"
-      ),
-      exact: true,
-    })
+    page
+      .getByRole("tablist", {
+        name: new RegExp(`^(${TRAIN.trainingWeek}|${TRAIN.runWeek})$`),
+      })
+      .getByRole("tab", {
+        name: new RegExp(`^${day}, .*${escapeRegExp(sessionTitle)}.*, today$`),
+      })
   ).toBeVisible();
   const card = page.getByRole("region", {
     name: sessionCardName(runSessionName(template, null, "km")),

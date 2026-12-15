@@ -778,7 +778,7 @@ for (const frameClass of FRAME_CLASSES) {
 
       await expect(
         page
-          .getByRole("tablist", { name: "Lift sessions" })
+          .getByRole("tablist", { name: "Training week" })
           .getByRole("tab")
           .first()
       ).toBeVisible({ timeout: 20_000 });

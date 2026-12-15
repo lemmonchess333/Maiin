@@ -119,4 +119,36 @@ describe("InProgressStrip", () => {
     expect(onReview).toHaveBeenCalledOnce();
     expect(h.unlock).not.toHaveBeenCalled();
   });
+
+  it("shows X/Y sets while sets remain and keeps Resume", () => {
+    const onResume = vi.fn();
+    render(
+      <InProgressStrip
+        session={{ ...PULL, sets: 5, totalSets: 12 }}
+        onResume={onResume}
+      />
+    );
+    const strip = screen.getByRole("group", { name: "Pull B in progress" });
+    expect(strip).toHaveTextContent("In progress");
+    expect(strip).toHaveTextContent("5/12 sets");
+    fireEvent.click(screen.getByRole("button", { name: "Resume Pull B" }));
+    expect(onResume).toHaveBeenCalledOnce();
+  });
+
+  it("switches to Ready to finish and Finish when all planned sets are ticked", () => {
+    const onResume = vi.fn();
+    render(
+      <InProgressStrip
+        session={{ ...PULL, sets: 12, totalSets: 12 }}
+        onResume={onResume}
+      />
+    );
+    const strip = screen.getByRole("group", { name: "Pull B in progress" });
+    expect(strip).toHaveTextContent("Ready to finish");
+    expect(strip).toHaveTextContent("12/12 sets");
+    const finishBtn = screen.getByRole("button", { name: "Finish Pull B" });
+    expect(finishBtn).toHaveTextContent("Finish");
+    fireEvent.click(finishBtn);
+    expect(onResume).toHaveBeenCalledOnce();
+  });
 });

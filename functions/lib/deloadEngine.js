@@ -25,7 +25,28 @@ function applyDeloadToWorkouts(workouts) {
     ...day,
     exercises: day.exercises.map((ex) => {
       const base = ex.baseSets === undefined ? ex.sets : ex.baseSets;
-      return { ...ex, baseSets: base, sets: Math.max(1, Math.ceil(base / 2)) };
+      const lastWeight =
+        ex.lastPerformance &&
+        ex.lastPerformance.completed === true &&
+        typeof ex.lastPerformance.weight === "number"
+          ? ex.lastPerformance.weight
+          : undefined;
+      const holdLastWeight =
+        typeof lastWeight === "number" &&
+        lastWeight > 0 &&
+        typeof ex.weight === "number" &&
+        lastWeight < ex.weight;
+      return {
+        ...ex,
+        baseSets: base,
+        sets: Math.max(1, Math.ceil(base / 2)),
+        ...(holdLastWeight
+          ? {
+              weight: lastWeight,
+              preDeloadWeight: Math.max(ex.weight, ex.preDeloadWeight ?? 0),
+            }
+          : {}),
+      };
     }),
   }));
 }

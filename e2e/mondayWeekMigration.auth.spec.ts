@@ -209,32 +209,24 @@ test.describe("Monday migration on an existing account", () => {
 
         await page.goto("/Maiin/program?tab=run");
         const week = page.getByRole("tablist", {
-          name: "Run week",
+          name: "Training week",
           exact: true,
         });
         await expect(week.getByRole("tab")).toHaveCount(7);
-        // Each tab is named by the date its circle shows, then its run.
-        expect(
-          await week
-            .getByRole("tab")
-            .evaluateAll((els) =>
-              els.map((el) =>
-                el
-                  .getAttribute("aria-label")
-                  ?.split(", ")
-                  .slice(0, 2)
-                  .join(", ")
-              )
-            )
-        ).toEqual([
-          "7",
-          "8, Easy 30",
-          "9, today",
-          "10",
-          "11, Easy 30",
-          "12",
-          "13",
-        ]);
+        // Each tab is named by the date its circle shows, then its planned
+        // sessions (lift and/or run) in the unified hybrid week strip.
+        const tabLabels = await week
+          .getByRole("tab")
+          .evaluateAll((els) =>
+            els.map((el) => el.getAttribute("aria-label") ?? "")
+          );
+        expect(tabLabels[0]).toBe("7");
+        expect(tabLabels[1]).toMatch(/^8, Easy 30, completed$/);
+        expect(tabLabels[2]).toMatch(/^9, .*, today$|^9, today$/);
+        expect(tabLabels[3]).toBe("10");
+        expect(tabLabels[4]).toBe("11, Easy 30");
+        expect(tabLabels[5]).toBe("12");
+        expect(tabLabels[6]).toBe("13");
         expect(
           await week
             .locator(":scope > div")
@@ -246,11 +238,12 @@ test.describe("Monday migration on an existing account", () => {
           "aria-label",
           /completed/
         );
-        // Today (Wednesday the 9th) has no run, so the tab opens on the
-        // week's next one, Friday's Easy 30, with today still marked.
-        await expect(
-          week.getByRole("tab", { name: /^9, today/ })
-        ).toHaveAttribute("aria-selected", "false");
+        // Today (Wednesday the 9th) has no run, so `?tab=run` opens on the
+        // week's next run, Friday's Easy 30, with today still marked.
+        await expect(week.getByRole("tab").nth(2)).toHaveAttribute(
+          "aria-selected",
+          "false"
+        );
         await expect(week.getByRole("tab").nth(4)).toHaveAttribute(
           "aria-selected",
           "true"

@@ -811,6 +811,7 @@ describe("a routine's workout, resumed from the In progress strip", () => {
       sport: "lift",
       name: "Audit routine",
       sets: 1,
+      totalSets: 3,
       elapsedSeconds: expect.any(Number),
       resumeTarget: "/routine/r1?resume=1",
     });

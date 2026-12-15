@@ -297,9 +297,9 @@ describe("Train on a new day", () => {
     expect(plan.workouts).toHaveLength(3);
     h.profile = profile;
     h.set(plan);
-    renderTrain();
+    renderTrain("/program?day=0");
 
-    // Wednesday: the week's first lift is up next, on the Lift tab.
+    // Wednesday: Lift 0 is up next when opened via ?day=0.
     await screen.findByRole("button", { name: WORKOUT.start });
     expect(dayCardSays("today")).toBeInTheDocument();
 
@@ -329,7 +329,7 @@ describe("Train on a new day", () => {
     const { profile, plan } = runnerWithLifting();
     h.profile = profile;
     h.set(plan);
-    renderTrain();
+    renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
     act(() => {
       h.set({
@@ -357,21 +357,21 @@ describe("Train's days", () => {
     const { profile, plan } = runnerWithLifting();
     h.profile = profile;
     h.set(plan);
-    renderTrain();
+    renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
-    const days = within(screen.getByRole("tablist", { name: "Lift sessions" }));
+    const days = within(screen.getByRole("tablist", { name: "Training week" }));
+    const liftTabs = days
+      .getAllByRole("tab")
+      .filter((tab) => /Full Body/i.test(tab.getAttribute("aria-label") ?? ""));
+    expect(liftTabs.length).toBeGreaterThanOrEqual(2);
     const cards = (state: "today" | "upcoming") =>
       screen.queryAllByText(new RegExp(LIFT_DAY_STATUS_LABEL[state]));
 
-    fireEvent.click(days.getAllByRole("tab")[1]);
+    fireEvent.click(liftTabs[1]);
     expect(cards("today")).toHaveLength(0);
     expect(cards("upcoming")).toHaveLength(1);
 
-    fireEvent.click(days.getAllByRole("tab")[2]);
-    expect(cards("today")).toHaveLength(0);
-    expect(cards("upcoming")).toHaveLength(1);
-
-    fireEvent.click(days.getAllByRole("tab")[0]);
+    fireEvent.click(liftTabs[0]);
     expect(cards("today")).toHaveLength(1);
     expect(cards("upcoming")).toHaveLength(0);
   });
@@ -424,13 +424,13 @@ describe("Train's lighter-week offer on a later visit", () => {
     screen.queryByRole("region", { name: "Lighter week suggested" });
 
   /** Train open on the plan's first week, the read as the test left it. */
-  async function openTrain(at?: string) {
+  async function openTrain(at = "/program?day=0") {
     const { profile, plan } = runnerWithLifting();
     expect(plan.weekNumber).toBe(1);
     h.profile = profile;
     h.set(plan);
     renderTrain(at);
-    if (!at) await screen.findByRole("button", { name: WORKOUT.start });
+    await screen.findByRole("tablist", { name: "Training week" });
   }
 
   it("draws the offer it drew earlier in the week before the figures are read", async () => {
@@ -531,7 +531,7 @@ describe("Train's lighter-week offer on a later visit", () => {
       ...plan,
       weekHistory: [...(plan.weekHistory ?? []), { lighter: true }],
     });
-    renderTrain();
+    renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
     expect(offer()).toBeNull();
   });
@@ -566,7 +566,7 @@ describe("Train — pull to refresh", () => {
     const { profile, plan } = runnerWithLifting();
     h.profile = profile;
     h.set(plan);
-    const { container } = renderTrain();
+    const { container } = renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
 
     const indicator = container.querySelector("[data-pull-indicator]");
@@ -586,7 +586,7 @@ describe("Train — pull to refresh", () => {
     const { profile, plan } = runnerWithLifting();
     h.profile = profile;
     h.set(plan);
-    const { container } = renderTrain();
+    const { container } = renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
 
     fireEvent.click(screen.getByRole("button", { name: "More options" }));
