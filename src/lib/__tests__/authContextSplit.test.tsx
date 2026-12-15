@@ -10,25 +10,18 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, act, cleanup, waitFor } from "@testing-library/react";
 import type { User } from "firebase/auth";
+import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
 
-const {
-  authState,
-  onAuthStateChangedMock,
-  getDocMock,
-  getDocFromCacheMock,
-  onSnapshotMock,
-  setDocGuardedMock,
-} = vi.hoisted(() => ({
-  authState: {
-    currentUser: null as User | null,
-    listener: null as ((u: User | null) => void) | null,
-  },
-  onAuthStateChangedMock: vi.fn(),
-  getDocMock: vi.fn(),
-  getDocFromCacheMock: vi.fn(),
-  onSnapshotMock: vi.fn(() => () => {}),
-  setDocGuardedMock: vi.fn().mockResolvedValue(undefined),
-}));
+const { authState, onAuthStateChangedMock, setDocGuardedMock } = vi.hoisted(
+  () => ({
+    authState: {
+      currentUser: null as User | null,
+      listener: null as ((u: User | null) => void) | null,
+    },
+    onAuthStateChangedMock: vi.fn(),
+    setDocGuardedMock: vi.fn().mockResolvedValue(undefined),
+  })
+);
 
 vi.mock("firebase/auth", () => ({
   onAuthStateChanged: (_auth: unknown, cb: (u: User | null) => void) => {
@@ -51,17 +44,8 @@ vi.mock("firebase/auth", () => ({
   updateProfile: vi.fn(),
 }));
 
-vi.mock("firebase/firestore", () => ({
-  doc: (_db: unknown, ...parts: string[]) => ({ path: parts.join("/") }),
-  getDoc: getDocMock,
-  getDocFromCache: getDocFromCacheMock,
-  onSnapshot: onSnapshotMock,
-  writeBatch: vi.fn(() => ({
-    set: vi.fn(),
-    commit: vi.fn().mockResolvedValue(undefined),
-  })),
-  deleteField: vi.fn(),
-}));
+// Shared Firestore fake (ADR-0009).
+vi.mock("firebase/firestore");
 
 vi.mock("../firebaseApp", () => ({
   auth: {
@@ -104,17 +88,16 @@ import {
 
 describe("AuthProvider context split", () => {
   beforeEach(() => {
+    resetFirestore();
     authState.currentUser = null;
     authState.listener = null;
-    getDocFromCacheMock.mockRejectedValue(new Error("cache-miss"));
-    getDocMock.mockResolvedValue({
-      exists: () => true,
-      data: () => ({
+    seedFirestore({
+      "users/u-split": {
         displayName: "Alex",
         preferredWeightUnit: "kg",
         distanceUnit: "km",
         targetCalories: 2200,
-      }),
+      },
     });
     setDocGuardedMock.mockClear();
   });
