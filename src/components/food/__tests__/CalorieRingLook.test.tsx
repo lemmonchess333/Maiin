@@ -52,23 +52,27 @@ function renderRing({
  * lap stays full and the deeper second lap shows what is over in both views.
  */
 describe("CalorieRing — the arc fills with what is logged in both views", () => {
-  /** The share of the circle the orange arc covers, 0 to 1. */
+  /** The share of the 270° gauge arc covered by the orange arc, 0 to 1. */
   function arcShare(container: HTMLElement) {
     const arc = container.querySelector(
       `circle[stroke="${THEME.semantic.nutrition}"]`
     )!;
-    const around = Number(arc.getAttribute("stroke-dasharray"));
+    const arcLen = Number(
+      (arc.getAttribute("stroke-dasharray") ?? "").split(/\s+/)[0]
+    );
     const hidden = Number(arc.getAttribute("stroke-dashoffset"));
-    return 1 - hidden / around;
+    return 1 - hidden / arcLen;
   }
-  /** The share the deeper second lap covers, or 0 with none drawn. */
+  /** The share of the 270° gauge arc covered by the deeper second lap, or 0 with none drawn. */
   function lapShare(container: HTMLElement) {
     const lap = container.querySelector(
       `circle[stroke="${THEME.calorieRing.deep}"]`
     );
     if (!lap) return 0;
-    const around = Number(lap.getAttribute("stroke-dasharray"));
-    return 1 - Number(lap.getAttribute("stroke-dashoffset")) / around;
+    const arcLen = Number(
+      (lap.getAttribute("stroke-dasharray") ?? "").split(/\s+/)[0]
+    );
+    return 1 - Number(lap.getAttribute("stroke-dashoffset")) / arcLen;
   }
   const drawn = (consumed: number, mode: CalorieRingMode) => {
     const { container } = renderRing({
@@ -94,8 +98,14 @@ describe("CalorieRing — the arc fills with what is logged in both views", () =
 
   it("over the target: both views keep a full first lap and show the excess on the second lap", () => {
     // 2,750 of 2,200: 550 over, a quarter lap.
-    expect(drawn(2750, "eaten")).toEqual({ arc: 1, lap: 0.25 });
-    expect(drawn(2750, "left")).toEqual({ arc: 1, lap: 0.25 });
+    expect(drawn(2750, "eaten")).toEqual({
+      arc: 1,
+      lap: expect.closeTo(0.25, 5),
+    });
+    expect(drawn(2750, "left")).toEqual({
+      arc: 1,
+      lap: expect.closeTo(0.25, 5),
+    });
   });
 
   it("toggling mode switches the centre reading while keeping the arc fill steady", () => {
@@ -267,10 +277,12 @@ describe("CalorieRing — the second lap's head stands clear of the first lap", 
       lap.getAttribute("stroke-width")
     );
     expect(dot.getAttribute("stroke-linecap")).toBe("round");
-    // 600 over 2,000: the lap is 30% of the way round, the dot 2.5 on.
-    const around = Number(lap.getAttribute("stroke-dasharray"));
-    const lapLength = around - Number(lap.getAttribute("stroke-dashoffset"));
-    expect(lapLength / around).toBeCloseTo(0.3, 5);
+    // 600 over 2,000: the lap is 30% of the way along the 270° arc, the dot 2.5 on.
+    const arcLen = Number(
+      (lap.getAttribute("stroke-dasharray") ?? "").split(/\s+/)[0]
+    );
+    const lapLength = arcLen - Number(lap.getAttribute("stroke-dashoffset"));
+    expect(lapLength / arcLen).toBeCloseTo(0.3, 5);
     expect(-Number(dot.getAttribute("stroke-dashoffset"))).toBeCloseTo(
       lapLength + 2.5,
       5
@@ -396,6 +408,9 @@ describe("CalorieRing — tactile wheel detent on mode toggle", () => {
     );
     expect(svg().getAttribute("class")).toContain("ds-wheel-snap-a");
     expect(
+      container.querySelector("[data-dial-ticks]")?.getAttribute("class")
+    ).toContain("ds-dial-kick-up");
+    expect(
       container
         .querySelector('[data-swap-dir="up"] [data-tap-mark]')
         ?.getAttribute("class")
@@ -413,11 +428,51 @@ describe("CalorieRing — tactile wheel detent on mode toggle", () => {
     );
     expect(svg().getAttribute("class")).toContain("ds-wheel-snap-b");
     expect(
+      container.querySelector("[data-dial-ticks]")?.getAttribute("class")
+    ).toContain("ds-dial-kick-down");
+    expect(
       Array.from(
         container.querySelectorAll('[data-swap-dir="down"] [data-tap-mark]')
       )
         .at(-1)
         ?.getAttribute("class")
     ).toContain("ds-chevron-flip-down");
+  });
+});
+
+describe("CalorieRing — 270° Precision Chrono gauge", () => {
+  it("draws 25 precision ticks on Food hero and 5 quarter ticks on Home compact", () => {
+    const hero = renderRing({ consumed: 0, drawIn: false });
+    const heroTicks = hero.container.querySelectorAll("[data-dial-ticks] line");
+    expect(heroTicks).toHaveLength(25);
+    expect(heroTicks[0].getAttribute("stroke")).toBe(THEME.semantic.nutrition);
+    expect(heroTicks[24].getAttribute("stroke")).toBe(THEME.semantic.nutrition);
+    hero.unmount();
+
+    const compact = renderRing({
+      consumed: 0,
+      size: "compact",
+      drawIn: false,
+    });
+    expect(
+      compact.container.querySelectorAll("[data-dial-ticks] line")
+    ).toHaveLength(5);
+  });
+
+  it("shows the Nutrition-orange origin pip only at 0 kcal and the recessed head dot mid-fill", () => {
+    const empty = renderRing({ consumed: 0, target: 2000, drawIn: false });
+    expect(empty.container.querySelector("[data-origin-pip]")).not.toBeNull();
+    expect(empty.container.querySelector("[data-arc-head]")).toBeNull();
+    empty.unmount();
+
+    const mid = renderRing({ consumed: 1000, target: 2000, drawIn: false });
+    expect(mid.container.querySelector("[data-origin-pip]")).toBeNull();
+    expect(mid.container.querySelector("[data-arc-head]")).not.toBeNull();
+    mid.unmount();
+
+    const over = renderRing({ consumed: 2400, target: 2000, drawIn: false });
+    expect(over.container.querySelector("[data-origin-pip]")).toBeNull();
+    expect(over.container.querySelector("[data-arc-head]")).toBeNull();
+    expect(over.container.querySelector("[data-lap-gap]")).not.toBeNull();
   });
 });

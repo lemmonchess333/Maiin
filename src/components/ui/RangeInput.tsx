@@ -1,6 +1,14 @@
-import type { CSSProperties, InputHTMLAttributes, Ref } from "react";
+import {
+  useEffect,
+  useRef,
+  type ChangeEvent,
+  type CSSProperties,
+  type InputHTMLAttributes,
+  type Ref,
+} from "react";
 import { cn } from "@/lib/utils";
 import { rangeFillPct } from "@/lib/rangeFill";
+import { haptic } from "@/lib/haptic";
 
 /**
  * The app's only drag control, as a primitive.
@@ -23,8 +31,8 @@ import { rangeFillPct } from "@/lib/rangeFill";
  * Firefox needs none of that — it has a real `::-moz-range-progress` — but
  * routing every slider through here keeps one control to reason about.
  *
- * Everything else is a plain range input: all native props pass through,
- * and the caller still owns `value`/`onChange`.
+ * Fires a crisp `select` haptic detent whenever the user drags across a
+ * discrete value notch, matching native iOS hardware-dial sliders.
  */
 interface RangeInputProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -42,9 +50,24 @@ function RangeInput({
   max,
   className,
   style,
+  onChange,
   ref,
   ...rest
 }: RangeInputProps) {
+  const lastValRef = useRef(value);
+  useEffect(() => {
+    lastValRef.current = value;
+  }, [value]);
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const next = Number(e.target.value);
+    if (!Number.isNaN(next) && next !== lastValRef.current) {
+      lastValRef.current = next;
+      haptic("select");
+    }
+    onChange?.(e);
+  };
+
   return (
     <input
       ref={ref}
@@ -52,6 +75,7 @@ function RangeInput({
       value={value}
       min={min}
       max={max}
+      onChange={handleChange}
       className={cn("w-full", className)}
       style={
         {

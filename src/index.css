@@ -412,10 +412,9 @@
   --glass-bg: rgba(255, 255, 255, 0.97);
   --glass-border: rgba(0, 0, 0, 0.08);
   --surface-solid: #ffffff;
-  /* Bright specular hairline along the nav's top edge — the cue that makes
-     the frosted bar read as GLASS rather than a flat translucent strip. */
-  --nav-frost-highlight: rgba(255, 255, 255, 0.85);
-  --nav-surface-opacity: 82%;
+  /* Bright specular catchlight + translucent optical body for Apple Liquid Glass. */
+  --nav-frost-highlight: rgba(255, 255, 255, 0.96);
+  --nav-surface-opacity: 52%;
   /* The open tab's label and icon: the text colour (DS10 call 1). */
   --nav-active-foreground: hsl(var(--foreground));
   /* Semantic status colours — light mode.
@@ -532,10 +531,10 @@
      against the page in a capture (1.39:1 over the solid fill), where a
      card's lit edge is about 1.55:1; at 8% and 14% it measured 1.55:1
      (1.60:1 over the solid fill). */
-  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.14);
   --surface-solid: #151519;
-  --nav-frost-highlight: rgba(255, 255, 255, 0.14);
-  --nav-surface-opacity: 88%;
+  --nav-frost-highlight: rgba(255, 255, 255, 0.28);
+  --nav-surface-opacity: 58%;
   --nav-active-foreground: hsl(var(--foreground));
   /* Semantic status colours — dark mode.
      Destructive/success/warning are brighter than in :root because
@@ -1049,7 +1048,19 @@ input[type="range"]::-webkit-slider-thumb {
      own fill — without it the two are the same colour and the thumb
      disappears at the right-hand end of the travel. */
   border: 2px solid hsl(var(--card));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition:
+    transform var(--ds-transition-fast),
+    box-shadow var(--ds-transition-fast);
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.24, 0.92);
+  box-shadow:
+    0 4px 12px rgb(0 0 0 / 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 input[type="range"]::-moz-range-track {
@@ -1070,7 +1081,30 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 999px;
   background: hsl(var(--primary));
   border: 2px solid hsl(var(--card));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition:
+    transform var(--ds-transition-fast),
+    box-shadow var(--ds-transition-fast);
+}
+
+input[type="range"]:active::-moz-range-thumb {
+  transform: scale(1.24, 0.92);
+  box-shadow:
+    0 4px 12px rgb(0 0 0 / 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type="range"]::-webkit-slider-thumb,
+  input[type="range"]::-moz-range-thumb {
+    transition: none;
+  }
+  input[type="range"]:active::-webkit-slider-thumb,
+  input[type="range"]:active::-moz-range-thumb {
+    transform: none;
+  }
 }
 
 input[type="range"]:focus-visible {

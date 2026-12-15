@@ -121,7 +121,10 @@ export function BottomSheet({
     >
       <Drawer.Portal>
         <Drawer.Overlay
-          className={cn("fixed inset-0 bg-black/50 z-40", overlayClassName)}
+          className={cn(
+            "fixed inset-0 z-40 bg-black/45 backdrop-blur-[6px] transparency-reduce:backdrop-blur-none transparency-reduce:bg-black/60",
+            overlayClassName
+          )}
         />
         <Drawer.Content
           /* No description supplied -> explicitly declare there is no
@@ -132,7 +135,7 @@ export function BottomSheet({
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
             "fixed bottom-0 left-0 right-0 z-50 sm:max-w-lg sm:mx-auto",
-            "rounded-t-2xl flex flex-col bg-background sheet-surface safe-area-pb",
+            "rounded-t-3xl flex flex-col bg-background sheet-surface safe-area-pb",
             maxHeight,
             className
           )}
