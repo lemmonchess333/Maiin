@@ -200,6 +200,35 @@ describe("validateSet — huge-jump warn", () => {
     expect(r.ok).toBe(true);
     if (r.ok) expect(r.warn).toBeUndefined();
   });
+
+  it("does not warn on a single standard rack increment for light isolations (6 → 8 kg, 5 → 10 lb)", () => {
+    const kgStep = validateSet({
+      reps: 12,
+      weight: 8,
+      currentBestForBucket: 6,
+      unit: "kg",
+    });
+    expect(kgStep.ok).toBe(true);
+    if (kgStep.ok) expect(kgStep.warn).toBeUndefined();
+
+    const lbStep = validateSet({
+      reps: 12,
+      weight: 10 / 2.20462262185,
+      currentBestForBucket: 5 / 2.20462262185,
+      unit: "lbs",
+    });
+    expect(lbStep.ok).toBe(true);
+    if (lbStep.ok) expect(lbStep.warn).toBeUndefined();
+
+    const bigLightJump = validateSet({
+      reps: 12,
+      weight: 10,
+      currentBestForBucket: 6,
+      unit: "kg",
+    });
+    expect(bigLightJump.ok).toBe(true);
+    if (bigLightJump.ok) expect(bigLightJump.warn?.kind).toBe("huge-jump");
+  });
 });
 
 describe("validateSet — past today's plan (Lift16)", () => {

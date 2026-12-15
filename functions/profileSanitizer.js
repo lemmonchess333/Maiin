@@ -497,6 +497,7 @@ const PROFILE_FIELD_VALIDATORS = Object.freeze({
     return cleanObject(v, {
       lastApplied: (n) => cleanNumber(n, { min: 0, max: 10000 }),
       lastAppliedAt: (s) => cleanString(s, 40),
+      maintenance: (n) => cleanNumber(n, { min: 0, max: 10000 }),
     });
   },
 

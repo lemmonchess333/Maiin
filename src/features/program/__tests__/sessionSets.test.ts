@@ -706,6 +706,70 @@ describe("RPE autoregulation — final push-set exemption and re-climb gate", ()
     );
     expect(clean.weight).toBe(92.5);
   });
+
+  it("keeps the coached final planned set exempt when the lifter adds a bonus 4th pump set", () => {
+    const curl = makeEx();
+    // Planned 3×10: sets 1-2 at RPE 8/8.5, set 3 pushed to RPE 10, plus a bonus 4th pump set.
+    const sets = read(
+      [
+        done(12, 10, "working", 8),
+        done(12, 10, "working", 8.5),
+        done(12, 10, "working", 10),
+        done(12, 6, "working", 10),
+      ],
+      3
+    );
+    expect(sets.nonFinalEffort).toBe(8.5);
+    const next = applySessionSets(curl, sets, false);
+    expect(next.reps).toBe(11);
+  });
+
+  it("holds instead of climbing back when a lifter drops lighter and still falls short of the rep floor", () => {
+    const loweredBench = makeEx({
+      name: "Bench Press",
+      exerciseId: "bench-press",
+      movementCategory: "horizontal_push",
+      isAccessory: false,
+      weight: 90,
+      reps: 8,
+      baseReps: 8,
+      repRangeMax: undefined,
+      progressionType: "linear",
+      lowered: { exerciseId: "bench-press", from: 100, unit: "kg", target: 8 },
+    });
+    const failedLighter = applySessionSets(
+      loweredBench,
+      read([done(80, 5), done(80, 5), done(80, 5)]),
+      false
+    );
+    expect(failedLighter.weight).toBe(80);
+    expect(failedLighter.lowered).toMatchObject({ from: 100, shown: true });
+  });
+
+  it("does not re-add load when climbing back a lowered bodyweight lift with noLoad set", () => {
+    const pullUps = makeEx({
+      name: "Pull-Ups",
+      exerciseId: "pull-ups",
+      movementCategory: "vertical_pull",
+      isAccessory: false,
+      weight: 0,
+      reps: 8,
+      baseReps: 8,
+      repRangeMax: undefined,
+      progressionType: "linear",
+      lowered: { exerciseId: "pull-ups", from: 2.5, unit: "kg", target: 8 },
+    });
+    const next = applySessionSets(
+      pullUps,
+      read([done(0, 8), done(0, 8), done(0, 8)]),
+      false,
+      1,
+      "2026-06-01",
+      "kg",
+      true
+    );
+    expect(next.weight).toBe(0);
+  });
 });
 
 /* Engine audit, 30 November 2026, S10: an lb lifter sees a kg plan weight

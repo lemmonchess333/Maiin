@@ -32,6 +32,7 @@ import { X } from "lucide-react";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { cn } from "@/lib/utils";
+import IconButton from "./IconButton";
 
 interface BottomSheetProps {
   open: boolean;
@@ -131,7 +132,7 @@ export function BottomSheet({
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
             "fixed bottom-0 left-0 right-0 z-50 sm:max-w-lg sm:mx-auto",
-            "rounded-t-2xl flex flex-col bg-card sheet-surface safe-area-pb",
+            "rounded-t-2xl flex flex-col bg-background sheet-surface safe-area-pb",
             maxHeight,
             className
           )}
@@ -182,14 +183,13 @@ export function BottomSheet({
                     ) : null}
                   </div>
                   {dismissible && (
-                    <button
-                      type="button"
+                    <IconButton
+                      variant="ghost"
                       aria-label="Close sheet"
+                      icon={<X className="size-[18px]" />}
                       onClick={() => onOpenChange(false)}
-                      className="h-[44px] w-[44px] -mr-2 -mt-1 shrink-0 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 active:scale-95 motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    >
-                      <X className="h-[18px] w-[18px]" aria-hidden="true" />
-                    </button>
+                      className="-mr-2 -mt-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                    />
                   )}
                 </div>
               ) : null}

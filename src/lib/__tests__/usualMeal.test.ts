@@ -90,6 +90,21 @@ describe("usual meals", () => {
       usualMeal(history, "breakfast", "2026-09-06")?.bundle?.items
     ).toEqual(history[2].items);
   });
+
+  it("forwards totalFiber, totalSugar, totalSodium, and totalMicros onto the QuickAddItem", () => {
+    const history = threeMornings().map((meal) => ({
+      ...meal,
+      totalFiber: 8,
+      totalSugar: 6,
+      totalSodium: 140,
+      totalMicros: { iron: 2.6, magnesium: 85 },
+    }));
+    const usual = usualMeal(history, "breakfast", "2026-09-06");
+    expect(usual?.fiber).toBe(8);
+    expect(usual?.sugar).toBe(6);
+    expect(usual?.sodium).toBe(140);
+    expect(usual?.micros).toEqual({ iron: 2.6, magnesium: 85 });
+  });
 });
 
 /* "Your usual" sits under the composer with a one-tap Log, so a wrong guess

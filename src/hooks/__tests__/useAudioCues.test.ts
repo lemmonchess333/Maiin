@@ -480,4 +480,14 @@ describe("useAudioCues — the easy cue on heart rate", () => {
     }
     expect(spoken).toEqual([]);
   });
+
+  it("queues simultaneous milestone cues without calling cancel to truncate the first cue", () => {
+    const { result } = mountCues("every_km");
+    act(() => {
+      result.current.checkDistanceCue(1000, 300);
+      result.current.checkHalfway(1000, 2000);
+    });
+    expect(spoken).toHaveLength(2);
+    expect(window.speechSynthesis.cancel).not.toHaveBeenCalled();
+  });
 });

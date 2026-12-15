@@ -117,7 +117,9 @@ export function warmupRamp(
   if (isBarbell && workingWeight <= bar) return [];
 
   const out: WarmupSet[] = [];
-  if (isBarbell && workingWeight >= BAR_SET_MIN_WORKING_KG) {
+  const barMinWorkingKg =
+    unit === "lbs" ? lbToKg(110) - 1e-6 : BAR_SET_MIN_WORKING_KG;
+  if (isBarbell && workingWeight >= barMinWorkingKg) {
     out.push({ weight: bar, reps: 10 });
   }
   const heavy =
@@ -271,6 +273,7 @@ export function warmupTargets(
 ): boolean[] {
   const seen = new Set<string>();
   return exercises.map((ex) => {
+    if (ex.repUnit === "seconds") return false;
     const workingWeight = targetLoadKg(
       ex.weight ?? 0,
       unit,

@@ -103,7 +103,7 @@ export function Toggle({
         onChange();
       }}
       className={cn(
-        "size-[44px] -my-[10px] shrink-0 flex items-center justify-center rounded-full active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100",
+        "size-[44px] -my-[10px] shrink-0 flex items-center justify-center rounded-full active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100",
         className
       )}
     >

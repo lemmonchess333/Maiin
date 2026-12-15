@@ -75,14 +75,13 @@ export function weeklyVolumeTargets(input: {
       const band = judgementLandmark(input.goal, muscle, experience);
       const fitted = fits.get(muscle) ?? 0;
       const planVol = activePlanSets ? (activePlanSets.get(muscle) ?? 0) : null;
-      const low =
-        planVol !== null
-          ? Math.min(band.low, fitted, planVol)
-          : Math.min(band.low, fitted);
-      const high =
-        planVol !== null
-          ? Math.max(band.high, fitted, planVol)
-          : Math.max(band.high, fitted);
+      const hasPlanVol = planVol !== null && planVol > 0;
+      const low = hasPlanVol
+        ? Math.min(band.low, fitted, planVol)
+        : Math.min(band.low, fitted);
+      const high = hasPlanVol
+        ? Math.max(band.high, fitted, planVol)
+        : Math.max(band.high, fitted);
       // The minimum below the floor comes down with it: a floor lowered to
       // what fits under a higher minimum still read the fitted week as low.
       return [

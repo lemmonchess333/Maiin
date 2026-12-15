@@ -45,6 +45,8 @@ export interface MicroMealLike {
 interface FoodMicroProfile {
   /** Word-boundary patterns matched case-insensitively against the item/meal name. */
   match: readonly RegExp[];
+  /** Optional exclusion pattern (avoids regex lookbehind for iOS <16.4 WKWebView). */
+  exclude?: RegExp;
   /** Reference calories for the figures below (used to scale by logged kcal). */
   refKcal: number;
   /** True for caffeinated drinks whose caffeine comes from count, not syrup/milk calories. */
@@ -70,37 +72,133 @@ type MicroRow = readonly [
     number?,
   ],
   countScaledCaffeine?: boolean,
+  exclude?: RegExp,
 ];
 
 const MICRO_ROWS: readonly MicroRow[] = [
-  [/\b(salmon|trout|mackerel|sardines?)\b/i, 280, [560, 20, 1.1, 45, 0, 12, 3.1]],
-  [/\b(tuna|cod|haddock|sea\s+bass|white\s+fish|prawns?|shrimp)\b/i, 160, [390, 25, 1.4, 42, 0, 3, 0.4]],
+  [
+    /\b(salmon|trout|mackerel|sardines?)\b/i,
+    280,
+    [560, 20, 1.1, 45, 0, 12, 3.1],
+  ],
+  [
+    /\b(tuna|cod|haddock|sea\s+bass|white\s+fish|prawns?|shrimp)\b/i,
+    160,
+    [390, 25, 1.4, 42, 0, 3, 0.4],
+  ],
   [/\b(chicken|turkey)\b/i, 240, [380, 18, 1.5, 40, 0, 0, 1.6]],
-  [/\b(beef|steak|mince|burgers?|lamb|pork)\b/i, 300, [420, 22, 3.4, 30, 0, 0, 6.2]],
-  [/\b(eggs?|omelettes?|omelets?|frittatas?)\b/i, 155, [138, 56, 1.8, 12, 0, 2.2, 3.2]],
-  [/\b(greek\s+yogh?urt|skyr|yogh?urt|kefir)\b/i, 130, [240, 210, 0, 20, 0, 0.5, 2.2]],
-  [/\b(cottage\s+cheese|cheddar|mozzarella|feta|parmesan|cheese)\b/i, 150, [110, 230, 0.3, 14, 0, 0.3, 5.5]],
+  [
+    /\b(beef|steak|mince|burgers?|lamb|pork)\b/i,
+    300,
+    [420, 22, 3.4, 30, 0, 0, 6.2],
+  ],
+  [
+    /\b(eggs?|omelettes?|omelets?|frittatas?)\b/i,
+    155,
+    [138, 56, 1.8, 12, 0, 2.2, 3.2],
+  ],
+  [
+    /\b(greek\s+yogh?urt|skyr|yogh?urt|kefir)\b/i,
+    130,
+    [240, 210, 0, 20, 0, 0.5, 2.2],
+  ],
+  [
+    /\b(cottage\s+cheese|cheddar|mozzarella|feta|parmesan|cheese)\b/i,
+    150,
+    [110, 230, 0.3, 14, 0, 0.3, 5.5],
+  ],
   // Espresso milk drinks carry caffeine; plain/plant milks sit below with 0 caffeine.
-  [/\b(lattes?|flat\s+whites?|cappuccinos?|cortados?|mochas?|macchiatos?)\b/i, 120, [320, 280, 0, 26, 0, 2.5, 2.4, 75], true],
-  [/\b(oat\s+milk|almond\s+milk|soya?\s+milk|coconut\s+milk|whole\s+milk|semi[- ]skimmed\s+milk|skimmed?\s+milk|milk)\b/i, 120, [320, 280, 0, 26, 0, 2.5, 2.4]],
-  [/\b(whey|protein\s+shakes?|protein\s+powder|casein)\b/i, 120, [160, 140, 0.6, 22, 0, 0, 0.8]],
-  [/\b(oats?|oatmeal|porridge|granola|muesli)\b/i, 230, [220, 42, 2.6, 85, 0, 0, 0.8]],
+  [
+    /\b(lattes?|flat\s+whites?|cappuccinos?|cortados?|mochas?|macchiatos?)\b/i,
+    120,
+    [320, 280, 0, 26, 0, 2.5, 2.4, 75],
+    true,
+  ],
+  // Plant milks have much lower saturated fat than dairy milk (except coconut milk).
+  [/\bcoconut\s+milk\b/i, 150, [200, 25, 1.2, 30, 0, 0, 12]],
+  [
+    /\b(oat\s+milk|almond\s+milk|soya?\s+milk)\b/i,
+    100,
+    [160, 240, 0.4, 18, 0, 1.5, 0.3],
+  ],
+  [
+    /\b(whole\s+milk|semi[- ]skimmed\s+milk|skimmed?\s+milk|milk)\b/i,
+    120,
+    [320, 280, 0, 26, 0, 2.5, 2.4],
+  ],
+  [
+    /\b(whey|protein\s+shakes?|protein\s+powder|casein)\b/i,
+    120,
+    [160, 140, 0.6, 22, 0, 0, 0.8],
+  ],
+  [
+    /\b(oats?|oatmeal|porridge|granola|muesli)\b/i,
+    230,
+    [220, 42, 2.6, 85, 0, 0, 0.8],
+  ],
   [/\b(rice|risotto|sushi)\b/i, 240, [95, 18, 1.2, 36, 0, 0, 0.2]],
   [/\bsweet\s+potato(?:es)?\b/i, 180, [670, 60, 1.3, 50, 28, 0, 0.1]],
-  [[/\b(potatoes?|potato|fries|mash)\b/i, /(?<!\b(?:chocolate|choc|tortilla|corn|pita|banana|apple|kale)\s)\bchips\b/i], 200, [760, 26, 1.5, 48, 22, 0, 0.4]],
+  // Avoid regex lookbehind (unsupported in iOS <16.4 WKWebView): exclude non-potato
+  // "chips" explicitly while keeping potato chips / fries / mash matched.
+  [
+    [/\b(potatoes?|potato|fries|mash)\b/i, /\bchips\b/i],
+    200,
+    [760, 26, 1.5, 48, 22, 0, 0.4],
+    false,
+    /\b(?:chocolate|choc|tortilla|corn|pita|banana|apple|kale)\s+chips\b/i,
+  ],
   [/\bbananas?\b/i, 105, [422, 6, 0.3, 32, 10, 0, 0.1]],
-  [/\b(oranges?|clementines?|tangerines?|grapefruits?|kiwis?)\b/i, 65, [240, 52, 0.2, 14, 70]],
-  [/\b(strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies)|blackberr(?:y|ies)|berr(?:y|ies)|mangoe?s?|pineapples?)\b/i, 60, [170, 18, 0.5, 14, 48]],
+  [
+    /\b(oranges?|clementines?|tangerines?|grapefruits?|kiwis?)\b/i,
+    65,
+    [240, 52, 0.2, 14, 70],
+  ],
+  [
+    /\b(strawberr(?:y|ies)|blueberr(?:y|ies)|raspberr(?:y|ies)|blackberr(?:y|ies)|berr(?:y|ies)|mangoe?s?|pineapples?)\b/i,
+    60,
+    [170, 18, 0.5, 14, 48],
+  ],
   [/\b(apples?|pears?|grapes?|peach(?:es)?)\b/i, 95, [195, 11, 0.2, 9, 8]],
   [/\b(spinach|kale|chard|rocket|greens)\b/i, 30, [460, 115, 2.7, 75, 34]],
-  [/\b(broccoli|(?:bell|red|yellow|green|sweet)\s+peppers?|brussels|cauliflower)\b/i, 45, [340, 48, 0.9, 24, 82]],
+  [
+    /\b(broccoli|(?:bell|red|yellow|green|sweet)\s+peppers?|brussels|cauliflower)\b/i,
+    45,
+    [340, 48, 0.9, 24, 82],
+  ],
   [/\b(avocados?|guacamole)\b/i, 240, [725, 18, 0.8, 44, 15, 0, 3.2]],
-  [/\b(almonds?|peanuts?|walnuts?|cashews?|pecans?|pistachios?|nuts|chia|flax|pumpkin\s+seeds?)\b/i, 180, [215, 65, 1.4, 78, 0, 0, 2.1]],
-  [/\b(lentils?|chickpeas?|hummus|houmous|black\s+beans?|kidney\s+beans?|beans|edamame|tofu|tempeh)\b/i, 220, [540, 130, 4.1, 72, 4, 0, 0.7]],
-  [/\b(bread|toast|bagels?|sourdough|wraps?|tortillas?|pasta|noodles?)\b/i, 220, [115, 60, 2.1, 28, 0, 0, 0.5]],
-  [/\b(espressos?|americanos?|black\s+coffee|cold\s+brew|coffees?)\b/i, 10, [115, 0, 0, 7, 0, 0, 0, 95], true],
-  [/\b(matcha|green\s+tea|black\s+tea|chai|teas?)\b/i, 5, [60, 0, 0, 0, 0, 0, 0, 45], true],
-  [/\b(energy\s+drinks?|pre[- ]?workout|red\s+bull|monster)\b/i, 20, [0, 0, 0, 0, 0, 0, 0, 160], true],
+  [
+    /\b(almonds?|peanuts?|walnuts?|cashews?|pecans?|pistachios?|nuts|chia|flax|pumpkin\s+seeds?)\b/i,
+    180,
+    [215, 65, 1.4, 78, 0, 0, 2.1],
+  ],
+  [
+    /\b(lentils?|chickpeas?|hummus|houmous|black\s+beans?|kidney\s+beans?|beans|edamame|tofu|tempeh)\b/i,
+    220,
+    [540, 130, 4.1, 72, 4, 0, 0.7],
+  ],
+  [
+    /\b(bread|toast|bagels?|sourdough|wraps?|tortillas?|pasta|noodles?)\b/i,
+    220,
+    [115, 60, 2.1, 28, 0, 0, 0.5],
+  ],
+  [
+    /\b(espressos?|americanos?|black\s+coffee|cold\s+brew|coffees?)\b/i,
+    10,
+    [115, 0, 0, 7, 0, 0, 0, 95],
+    true,
+  ],
+  [
+    /\b(matcha|green\s+tea|black\s+tea|chai|teas?)\b/i,
+    5,
+    [60, 0, 0, 0, 0, 0, 0, 45],
+    true,
+  ],
+  [
+    /\b(energy\s+drinks?|pre[- ]?workout|red\s+bull|monster)\b/i,
+    20,
+    [0, 0, 0, 0, 0, 0, 0, 160],
+    true,
+  ],
   [/\b(dark\s+chocolate|cocoa|cacao)\b/i, 170, [200, 22, 3.3, 64, 0, 0, 7, 24]],
 ];
 
@@ -116,13 +214,14 @@ const MICRO_TUPLE_KEYS: readonly AthleteMicroKey[] = [
 ];
 
 const COMMON_FOOD_MICROS: readonly FoodMicroProfile[] = MICRO_ROWS.map(
-  ([match, refKcal, vals, countScaledCaffeine]) => {
+  ([match, refKcal, vals, countScaledCaffeine, exclude]) => {
     const micros: AthleteMicroValues = {};
     vals.forEach((v, i) => {
       if (v && v > 0) micros[MICRO_TUPLE_KEYS[i]] = v;
     });
     return {
       match: Array.isArray(match) ? match : [match],
+      ...(exclude ? { exclude } : {}),
       refKcal,
       ...(countScaledCaffeine ? { countScaledCaffeine } : {}),
       micros,
@@ -139,7 +238,9 @@ function positiveNum(v: unknown): number | undefined {
  * Normalise a raw Firestore/JSON micros bag to only valid positive athlete micro values.
  * Returns undefined when empty so sparse docs stay clean.
  */
-export function parseAthleteMicros(raw: unknown): AthleteMicroValues | undefined {
+export function parseAthleteMicros(
+  raw: unknown
+): AthleteMicroValues | undefined {
   if (!raw || typeof raw !== "object") return undefined;
   const record = raw as Record<string, unknown>;
   const out: AthleteMicroValues = {};
@@ -210,6 +311,7 @@ function estimateSingleSegmentMicros(
   const isDecaf = DECAF_OR_HERBAL_RE.test(lowered);
 
   for (const profile of COMMON_FOOD_MICROS) {
+    if (profile.exclude?.test(lowered)) continue;
     if (profile.match.some((re) => re.test(lowered))) {
       const kcal =
         typeof calories === "number" && Number.isFinite(calories)
@@ -263,7 +365,9 @@ export function estimateFoodMicros(
 
   // First see if the whole phrase matches one multi-word profile (e.g. "greek yogurt").
   const matchedSegments = segments.filter((seg) =>
-    COMMON_FOOD_MICROS.some((p) => p.match.some((re) => re.test(seg)))
+    COMMON_FOOD_MICROS.some(
+      (p) => !p.exclude?.test(seg) && p.match.some((re) => re.test(seg))
+    )
   );
   if (matchedSegments.length <= 1) {
     return estimateSingleSegmentMicros(raw, calories);
@@ -302,7 +406,10 @@ export function emptyAthleteMicroTotals(): AthleteMicroTotals {
   };
 }
 
-function addMicros(target: AthleteMicroTotals, source: AthleteMicroValues): void {
+function addMicros(
+  target: AthleteMicroTotals,
+  source: AthleteMicroValues
+): void {
   for (const key of ATHLETE_MICRO_KEYS) {
     const val = positiveNum(source[key]);
     if (val !== undefined) {
@@ -311,11 +418,36 @@ function addMicros(target: AthleteMicroTotals, source: AthleteMicroValues): void
   }
 }
 
+function isSaturatedFatOnly(micros: AthleteMicroValues): boolean {
+  const keys = Object.keys(micros);
+  return keys.length === 1 && keys[0] === "saturatedFat";
+}
+
+function addMissingMicros(
+  target: AthleteMicroTotals,
+  estimated: AthleteMicroValues,
+  explicit: AthleteMicroValues
+): boolean {
+  let added = false;
+  for (const key of ATHLETE_MICRO_KEYS) {
+    if (explicit[key] !== undefined) continue;
+    const val = positiveNum(estimated[key]);
+    if (val !== undefined) {
+      target[key] += val;
+      added = true;
+    }
+  }
+  return added;
+}
+
 /**
  * Aggregate a day's athlete micronutrients from logged meals.
  *
  * Precedence per meal:
  *   1. Explicit `meal.totalMicros` (from barcode/search/custom labels).
+ *      When a UK/EU label carries ONLY `saturatedFat` (no minerals/vitamins),
+ *      missing keys are supplemented from whole-food estimates while keeping
+ *      the labelled saturated fat value intact.
  *   2. Explicit per-item `item.micros` (summing items; items without explicit
  *      micros fall back individually to `estimateFoodMicros`).
  *   3. Meal-level fallback via `estimateFoodMicros(meal.foodName, meal.totalCalories)`.
@@ -334,6 +466,25 @@ export function summarizeDayAthleteMicros(
     if (explicitTotal) {
       addMicros(totals, explicitTotal);
       labelledCount += 1;
+      if (isSaturatedFatOnly(explicitTotal)) {
+        const items = meal.items ?? [];
+        let supplemented = false;
+        if (items.length > 0) {
+          for (const item of items) {
+            const est = estimateFoodMicros(item.name, item.calories);
+            if (est && addMissingMicros(totals, est, explicitTotal)) {
+              supplemented = true;
+            }
+          }
+        }
+        if (!supplemented) {
+          const est = estimateFoodMicros(meal.foodName, meal.totalCalories);
+          if (est && addMissingMicros(totals, est, explicitTotal)) {
+            supplemented = true;
+          }
+        }
+        if (supplemented) estimatedCount += 1;
+      }
       continue;
     }
 
@@ -345,6 +496,12 @@ export function summarizeDayAthleteMicros(
         if (explicitItem) {
           addMicros(totals, explicitItem);
           labelledCount += 1;
+          if (isSaturatedFatOnly(explicitItem)) {
+            const est = estimateFoodMicros(item.name, item.calories);
+            if (est && addMissingMicros(totals, est, explicitItem)) {
+              estimatedCount += 1;
+            }
+          }
           itemHit = true;
         } else {
           const est = estimateFoodMicros(item.name, item.calories);

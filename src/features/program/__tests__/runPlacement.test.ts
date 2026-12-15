@@ -237,4 +237,18 @@ describe("a week with no run day", () => {
     expect(longRunDaysOf(schedule([]), true)).toEqual([]);
     expect(backToBackDayOf(schedule([]))).toBeNull();
   });
+
+  it("prefers a run-only weekend day even when weekSchedule is ordered Monday-first", () => {
+    // Monday-first order: index 0 is Monday (day: 1, both), index 6 is Sunday (day: 0, run).
+    const mondayFirst: ScheduleDay[] = [
+      { day: 1, type: "both" },
+      { day: 2, type: "rest" },
+      { day: 3, type: "both" },
+      { day: 4, type: "rest" },
+      { day: 5, type: "lift" },
+      { day: 6, type: "both" },
+      { day: 0, type: "run" },
+    ];
+    expect(longRunDaysOf(mondayFirst, false)).toEqual([0]);
+  });
 });

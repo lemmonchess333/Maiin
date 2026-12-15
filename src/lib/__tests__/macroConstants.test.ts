@@ -16,6 +16,7 @@ import {
   GOAL_CALORIE_OFFSET,
   WEEKLY_WEIGHT_TARGET,
   resolveProteinMultiplier,
+  floorTargetCalories,
 } from "../macroConstants";
 
 describe("resolveProteinMultiplier — phase priority", () => {
@@ -106,5 +107,13 @@ describe("constant tables — value pins", () => {
 
   it("DEFAULT_PROTEIN_MULTIPLIER is 2.0", () => {
     expect(DEFAULT_PROTEIN_MULTIPLIER).toBe(2.0);
+  });
+
+  it("floorTargetCalories enforces absolute floor even when maintenance is 0 or non-finite", () => {
+    expect(floorTargetCalories(1000, 0)).toBe(1200);
+    expect(floorTargetCalories(1000, Number.NaN)).toBe(1200);
+    expect(floorTargetCalories(1900, 0)).toBe(1900);
+    expect(floorTargetCalories(1000, 2200)).toBe(1200);
+    expect(floorTargetCalories(900, 1100)).toBe(1100);
   });
 });

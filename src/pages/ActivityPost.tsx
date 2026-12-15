@@ -172,7 +172,6 @@ function ActivityPostPage({
         goBackOr(navigate, "/social");
       }}
       variant="ghost"
-      size="sm"
       leftIcon={<ChevronLeft className="size-4" />}
       className="-ml-2 text-muted-foreground hover:text-foreground"
     >
@@ -182,6 +181,7 @@ function ActivityPostPage({
 
   return (
     <div className="space-y-4">
+      <h1 className="sr-only text-h1">Post</h1>
       {back}
       {unavailable ? (
         <EmptyState

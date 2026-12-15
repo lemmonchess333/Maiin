@@ -90,7 +90,11 @@ export function floorTargetCalories(
   target: number,
   maintenance: number
 ): number {
-  return Math.max(Math.min(maintenance, MIN_TARGET_CALORIES), target);
+  const floor =
+    Number.isFinite(maintenance) && maintenance > 0
+      ? Math.min(maintenance, MIN_TARGET_CALORIES)
+      : MIN_TARGET_CALORIES;
+  return Math.max(floor, Number.isFinite(target) ? target : floor);
 }
 
 /**

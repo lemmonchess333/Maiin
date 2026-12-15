@@ -73,6 +73,46 @@ describe("cropRunTrace", () => {
     const tooShort = cropRunTrace(trace, 0, 1, 70); // ~33 m
     expect(tooShort.ok).toBe(false);
   });
+
+  it("caps paused-walk jumps across pausedMs holds instead of counting raw teleport distance", () => {
+    const trace = makeTrace(20);
+    // Case 1: Walk 500 m north during a 60 s pause with 0 s moving dt between fix 10 and 11
+    // (trace fixes are 10 s apart, so +50 s timestamp and +60 s pausedMs yields moving dt = 0 s).
+    const zeroMovingDt = trace.map((p, idx) =>
+      idx > 10
+        ? {
+            ...p,
+            lat: p.lat + 0.0045, // ~500 m north
+            rawLat: p.lat + 0.0045,
+            timestamp: p.timestamp + 50_000,
+            pausedMs: 60_000,
+          }
+        : p
+    );
+    // Case 2: Same 500 m paused walk with 10 s moving dt -> capped at 12 m/s * 10 s = 120 m (vs ~533 m raw).
+    const tenSecMovingDt = trace.map((p, idx) =>
+      idx > 10
+        ? {
+            ...p,
+            lat: p.lat + 0.0045, // ~500 m north
+            rawLat: p.lat + 0.0045,
+            timestamp: p.timestamp + 60_000,
+            pausedMs: 60_000,
+          }
+        : p
+    );
+    const baseline = cropRunTrace(trace, 0, 19, 70);
+    const resZero = cropRunTrace(zeroMovingDt, 0, 19, 70);
+    const resTen = cropRunTrace(tenSecMovingDt, 0, 19, 70);
+    expect(baseline.ok).toBe(true);
+    expect(resZero.ok).toBe(true);
+    expect(resTen.ok).toBe(true);
+    if (!baseline.ok || !resZero.ok || !resTen.ok) return;
+    // Zero moving dt drops the paused step completely (0 m vs baseline's 33 m step).
+    expect(resZero.data.distance).toBeLessThan(baseline.data.distance);
+    // 10 s moving dt caps the 533 m step at 120 m (+87 m over baseline, nowhere near +500 m).
+    expect(resTen.data.distance).toBeLessThan(baseline.data.distance + 100);
+  });
 });
 
 /* A crop recomputes everything the run derived from its track, the laps

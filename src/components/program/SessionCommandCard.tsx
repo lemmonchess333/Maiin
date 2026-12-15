@@ -173,10 +173,9 @@ export default function SessionCommandCard({
               <IconButton
                 aria-label="Manage session"
                 variant="ghost"
-                size="sm"
                 icon={<MoreHorizontal />}
                 onClick={onManage}
-                className="absolute right-2 top-2 text-stage-foreground hover:bg-white/15"
+                className="absolute right-2 top-2 bg-black/35 text-stage-foreground backdrop-blur-sm hover:bg-black/50 focus-visible:ring-stage-foreground focus-visible:ring-offset-stage"
               />
             )}
             <div className={cn("min-w-0", onManage && "pr-[44px]")}>
@@ -390,7 +389,6 @@ export default function SessionCommandCard({
               <IconButton
                 aria-label="Manage session"
                 variant="ghost"
-                size="sm"
                 icon={<MoreHorizontal />}
                 onClick={onManage}
                 className="-mt-1 -mr-1"

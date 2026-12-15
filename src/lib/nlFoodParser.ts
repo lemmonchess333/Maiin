@@ -1767,6 +1767,86 @@ const OZ_GRAMS = 28.3495;
 const LB_GRAMS = 453.592;
 const FL_OZ_ML = 29.5735;
 
+const MASS_UNIT_ALIASES: Record<string, "kg" | "g" | "oz" | "lb" | "lbs"> = {
+  kg: "kg",
+  kilogram: "kg",
+  kilograms: "kg",
+  kilo: "kg",
+  kilos: "kg",
+  g: "g",
+  gr: "g",
+  gram: "g",
+  grams: "g",
+  gramme: "g",
+  grammes: "g",
+  oz: "oz",
+  ounce: "oz",
+  ounces: "oz",
+  lb: "lb",
+  lbs: "lbs",
+  pound: "lb",
+  pounds: "lbs",
+};
+
+const VOL_UNIT_ALIASES: Record<string, "ml" | "l"> = {
+  ml: "ml",
+  milliliter: "ml",
+  milliliters: "ml",
+  millilitre: "ml",
+  millilitres: "ml",
+  l: "l",
+  liter: "l",
+  liters: "l",
+  litre: "l",
+  litres: "l",
+};
+
+const MASS_UNIT_RE =
+  "kg|kilograms?|kilos?|gr|grams?|grammes?|g|oz|ounces?|lbs?|pounds?";
+const VOL_UNIT_RE = "ml|millilit(?:er|re)s?|lit(?:er|re)s?|l";
+
+const LEADING_MASS_RE = new RegExp(
+  `^(\\d+(?:\\.\\d+)?)\\s*(${MASS_UNIT_RE})\\b\\s+(?:of\\s+)?(.+)`,
+  "i"
+);
+const LEADING_VOL_RE = new RegExp(
+  `^(\\d+(?:\\.\\d+)?)\\s*(${VOL_UNIT_RE})\\b\\s+(?:of\\s+)?(.+)`,
+  "i"
+);
+const WRITTEN_UNIT_RE = new RegExp(
+  `^(fl\\.?\\s*oz|fluid\\s+ounces?|${MASS_UNIT_RE}|${VOL_UNIT_RE})\\b\\s+(?:of\\s+)?(.+)`,
+  "i"
+);
+const TRAILING_UNIT_RE = new RegExp(
+  `^(.+?)\\s+(\\d+(?:\\.\\d+)?)\\s*(fl\\.?\\s*oz|fluid\\s+ounces?|${MASS_UNIT_RE}|${VOL_UNIT_RE})$`,
+  "i"
+);
+const SUGGESTION_PREFIX_RE = new RegExp(
+  `^((?:\\d+(?:[.,]\\d+)?|\\d+\\s*\\/\\s*\\d+)\\s*(?:(?:fl\\.?\\s*oz|fluid\\s+ounces?|${MASS_UNIT_RE}|${VOL_UNIT_RE}|tbsp|tablespoons?|tsp|teaspoons?|cups?|pints?|slices?|scoops?)\\b(?:\\s+of\\b)?)?)\\s*`,
+  "i"
+);
+
+/**
+ * Replace the trailing food fragment with a tapped autocomplete suggestion
+ * while preserving any typed quantity AND unit prefix (e.g. "200g chi" ->
+ * "200g chicken breast", "200 grams chi" -> "200 grams chicken breast",
+ * "1 tbsp pea" -> "1 tbsp peanut butter"). Without preserving the unit,
+ * "200g chi" became "200 chicken breast" (200 servings = ~49,600 kcal).
+ */
+export function applyFoodSuggestionToInput(
+  input: string,
+  suggestionName: string
+): string {
+  const normalized = input.replace(/(\d),(\d{1,2})(?!\d)/g, "$1.$2");
+  const parts = normalized.split(/,/);
+  const lastPart = (parts[parts.length - 1] || "").trim();
+  const qtyMatch = lastPart.match(SUGGESTION_PREFIX_RE);
+  const rawPrefix = qtyMatch ? qtyMatch[1].trim() : "";
+  const prefix = rawPrefix ? rawPrefix + " " : "";
+  parts[parts.length - 1] = " " + prefix + suggestionName.toLowerCase();
+  return parts.join(",").trim();
+}
+
 function parseUnitMeasure(
   num: number,
   rawUnit: string,
@@ -1780,9 +1860,17 @@ function parseUnitMeasure(
   rest: string;
 } | null {
   if (!Number.isFinite(num) || num < 0) return null;
-  const compact = rawUnit.toLowerCase().replace(/\./g, "").replace(/\s+/g, " ").trim();
+  const compact = rawUnit
+    .toLowerCase()
+    .replace(/\./g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   const displayNum = labelNum ?? String(Math.round(num * 100) / 100);
-  if (compact === "fl oz" || compact === "fluid ounce" || compact === "fluid ounces") {
+  if (
+    compact === "fl oz" ||
+    compact === "fluid ounce" ||
+    compact === "fluid ounces"
+  ) {
     return {
       qty: 1,
       ml: num * FL_OZ_ML,
@@ -1790,27 +1878,29 @@ function parseUnitMeasure(
       rest,
     };
   }
-  if (compact === "kg" || compact === "g" || compact === "oz" || compact === "lb" || compact === "lbs") {
+  const massUnit = MASS_UNIT_ALIASES[compact];
+  if (massUnit) {
     const grams =
-      compact === "kg"
+      massUnit === "kg"
         ? num * 1000
-        : compact === "oz"
+        : massUnit === "oz"
           ? num * OZ_GRAMS
-          : compact === "lb" || compact === "lbs"
+          : massUnit === "lb" || massUnit === "lbs"
             ? num * LB_GRAMS
             : num;
     return {
       qty: 1,
       grams,
-      portionLabel: `${displayNum}${compact}`,
+      portionLabel: `${displayNum}${massUnit}`,
       rest,
     };
   }
-  if (compact === "ml" || compact === "l") {
+  const volUnit = VOL_UNIT_ALIASES[compact];
+  if (volUnit) {
     return {
       qty: 1,
-      ml: compact === "l" ? num * 1000 : num,
-      portionLabel: `${displayNum}${compact}`,
+      ml: volUnit === "l" ? num * 1000 : num,
+      portionLabel: `${displayNum}${volUnit}`,
       rest,
     };
   }
@@ -1940,10 +2030,8 @@ function extractQty(segment: string): {
     );
     if (parsed) return parsed;
   }
-  // Mass: "200g chicken" / "1.5kg rice" / "6oz chicken" / "0.5 lb beef"
-  const massMatch = segment.match(
-    /^(\d+(?:\.\d+)?)\s*(kg|g|oz|lbs?)\b\s+(?:of\s+)?(.+)/i
-  );
+  // Mass: "200g chicken" / "200 grams chicken" / "1.5kg rice" / "6oz chicken" / "0.5 lb beef"
+  const massMatch = segment.match(LEADING_MASS_RE);
   if (massMatch) {
     const parsed = parseUnitMeasure(
       parseFloat(massMatch[1]),
@@ -1953,10 +2041,8 @@ function extractQty(segment: string): {
     );
     if (parsed) return parsed;
   }
-  // Volume: "150ml milk" / "1l water" / "150 ml milk"
-  const volMatch = segment.match(
-    /^(\d+(?:\.\d+)?)\s*(ml|l)\b\s+(?:of\s+)?(.+)/i
-  );
+  // Volume: "150ml milk" / "150 millilitres milk" / "1l water" / "1 liter milk"
+  const volMatch = segment.match(LEADING_VOL_RE);
   if (volMatch) {
     const parsed = parseUnitMeasure(
       parseFloat(volMatch[1]),
@@ -2009,9 +2095,7 @@ function extractQty(segment: string): {
         rest: pints[1].trim(),
       };
     }
-    const writtenUnit = written.rest.match(
-      /^(fl\.?\s*oz|fluid\s+ounces?|kg|g|oz|lbs?|ml|l)\b\s+(?:of\s+)?(.+)/i
-    );
+    const writtenUnit = written.rest.match(WRITTEN_UNIT_RE);
     if (writtenUnit) {
       const parsed = parseUnitMeasure(
         written.qty,
@@ -2026,9 +2110,7 @@ function extractQty(segment: string): {
   // "chicken 6oz", "milk 12 fl oz", "1 chicken 200g". Checked before bare
   // leading numbers so "1 chicken 200g" scales by 200g instead of logging
   // 1 serving with "200g" stuck in the food name.
-  const trailing = segment.match(
-    /^(.+?)\s+(\d+(?:\.\d+)?)\s*(fl\.?\s*oz|fluid\s+ounces?|kg|g|oz|lbs?|ml|l)$/i
-  );
+  const trailing = segment.match(TRAILING_UNIT_RE);
   if (trailing) {
     const num = parseFloat(trailing[2]);
     const leftRaw = trailing[1].trim();
@@ -2084,20 +2166,44 @@ function parseServingMl(serving: string): number | null {
   return m ? parseFloat(m[1]) : null;
 }
 
+const HOUSEHOLD_UNIT_ALIASES: Record<string, string> = {
+  tablespoon: "tbsp",
+  tbsp: "tbsp",
+  teaspoon: "tsp",
+  tsp: "tsp",
+  cup: "cup",
+};
+
+/** Teaspoon equivalents for exact household volume conversions (1 tbsp = 3 tsp, 1 cup = 48 tsp). */
+const SPOON_CUP_TSP: Record<string, number> = {
+  tsp: 1,
+  tbsp: 3,
+  cup: 48,
+};
+
 /**
  * How many of the typed unit a serving holds, when it counts them:
  * "2 tbsp (32g)" holds 2 tbsp, "2 slices (16g)" 2 slices, "1 omelette
  * (2 eggs)" 2 eggs. A count typed against that unit ("2 tbsp peanut
- * butter", "3 egg omelette") counts units, not servings: multiplied as
- * servings, 2 tbsp logged 4.
+ * butter", "1 tablespoon peanut butter", "3 tsp olive oil", "3 egg omelette")
+ * counts units, not servings: multiplied as servings, 2 tbsp logged 4.
  */
 function servingUnits(serving: string, rest: string): number | null {
-  const unit = depluralize(rest.toLowerCase().split(/\s+/)[0] ?? "");
-  if (unit.length < 2) return null;
+  const rawUnit = depluralize(rest.toLowerCase().split(/\s+/)[0] ?? "");
+  if (rawUnit.length < 2) return null;
+  const typedUnit = HOUSEHOLD_UNIT_ALIASES[rawUnit] ?? rawUnit;
   for (const m of serving
     .toLowerCase()
     .matchAll(/(\d+(?:\.\d+)?)\s+([a-z]+)/g)) {
-    if (depluralize(m[2]) === unit) return Number(m[1]);
+    const rawServingUnit = depluralize(m[2]);
+    const servingUnit =
+      HOUSEHOLD_UNIT_ALIASES[rawServingUnit] ?? rawServingUnit;
+    if (servingUnit === typedUnit) return Number(m[1]);
+    const servingTsp = SPOON_CUP_TSP[servingUnit];
+    const typedTsp = SPOON_CUP_TSP[typedUnit];
+    if (servingTsp && typedTsp) {
+      return Number(m[1]) * (servingTsp / typedTsp);
+    }
   }
   return null;
 }
@@ -2561,8 +2667,12 @@ function unresolvedQuantity(text: string, key: string): ParsedFood {
 export function parseFoodText(input: string): ParsedFood[] {
   if (!input.trim()) return [];
 
+  // Normalize European decimal commas ("1,5kg chicken", "0,5 avocado") before
+  // splitting on commas, while leaving thousands separators ("1,500g") intact.
+  const normalizedInput = input.replace(/(\d),(\d{1,2})(?!\d)/g, "$1.$2");
+
   // Split on commas, newlines, then on conjunctions (see above).
-  const segments = input
+  const segments = normalizedInput
     .split(/[,\n]+/)
     .map((s) => s.trim())
     .filter(Boolean)

@@ -86,4 +86,33 @@ describe("buildRunTcx", () => {
     expect(file.name).toBe("morning-run-5-0-km.tcx");
     expect(file.type).toBe("application/vnd.garmin.tcx+xml");
   });
+
+  it("splits <Track> on pause holds and avoids inflating DistanceMeters across a paused walk", () => {
+    const startMs = Date.parse("2026-10-15T07:30:00Z");
+    const base = makeTrack(10, startMs);
+    const withPause = base.map((p, idx) =>
+      idx >= 5
+        ? {
+            ...p,
+            lat: p.lat + 0.01, // ~1.1 km walk while paused
+            rawLat: p.lat + 0.01,
+            timestamp: p.timestamp + 120_000,
+            pausedMs: 120_000,
+          }
+        : p
+    );
+    const tcx = buildRunTcx({
+      name: "Paused Run",
+      startedAtMs: startMs,
+      distanceMeters: 450,
+      durationSeconds: 90,
+      points: withPause,
+    });
+    expect(tcx.match(/<Track>/g)?.length).toBe(2);
+    const distances = Array.from(
+      tcx.matchAll(/<DistanceMeters>([0-9.]+)<\/DistanceMeters>/g)
+    ).map((m) => Number(m[1]));
+    const lastTrackDist = distances[distances.length - 1];
+    expect(lastTrackDist).toBeLessThan(600);
+  });
 });

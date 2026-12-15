@@ -220,7 +220,6 @@ export default function RouteSetupSection({
                   </span>
                 </button>
                 <IconButton
-                  size="sm"
                   aria-label={`Share route ${r.name}`}
                   icon={<Share2 />}
                   className="text-muted-foreground"
@@ -232,7 +231,6 @@ export default function RouteSetupSection({
                   }
                 />
                 <IconButton
-                  size="sm"
                   aria-label={`Delete route ${r.name}`}
                   icon={<Trash2 />}
                   className="text-muted-foreground"
@@ -271,7 +269,9 @@ export default function RouteSetupSection({
               onClose={() => setPlannerOpen(false)}
               initialCenter={currentPosition}
               darkMode={darkTheme}
-              onSave={(n, points) => save({ name: n, points, source: "planned" })}
+              onSave={(n, points) =>
+                save({ name: n, points, source: "planned" })
+              }
               onFollow={(points) => onLoadRoute(points, "planned")}
             />
           </Suspense>

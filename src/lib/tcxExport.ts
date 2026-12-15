@@ -8,7 +8,7 @@
  * Strava, Garmin Connect, and Tropos import preserve distance, duration,
  * calories, and heart rate).
  */
-import { haversine, type GPSPoint } from "./gps";
+import { pausedMsOf, segmentMetres, type GPSPoint } from "./gps";
 import { splitRouteSegments } from "./routeSegments";
 import { routeSlug } from "./shareRoute";
 import { MAX_HEART_RATE_SAMPLE_AGE_MS } from "./hrZones";
@@ -92,8 +92,15 @@ function buildOutdoorTracks(
   points: readonly GPSPoint[],
   heartRateSamples?: readonly TcxHeartRateSample[]
 ): string {
-  const hrByPoint = matchHeartRateByPoint(points, heartRateSamples);
-  const segments = splitRouteSegments([...points]);
+  // Mirror toGPX: break the track on pause holds as well as explicit breaks so
+  // paused movement never draws a straight line or inflates TCX DistanceMeters.
+  const marked = points.map((p, i) =>
+    i > 0 && !p.breakBefore && pausedMsOf(p) > pausedMsOf(points[i - 1])
+      ? { ...p, breakBefore: true }
+      : p
+  );
+  const hrByPoint = matchHeartRateByPoint(marked, heartRateSamples);
+  const segments = splitRouteSegments(marked);
   let cumulativeMeters = 0;
 
   return segments
@@ -103,12 +110,7 @@ function buildOutdoorTracks(
         .map((point, index) => {
           if (index > 0) {
             const prev = segment[index - 1];
-            cumulativeMeters += haversine(
-              prev.lat,
-              prev.lon,
-              point.lat,
-              point.lon
-            );
+            cumulativeMeters += segmentMetres(prev, point);
           }
           const time = new Date(point.timestamp).toISOString();
           const lines = [

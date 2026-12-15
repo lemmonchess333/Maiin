@@ -57,7 +57,11 @@ export function computeWeeklyCalorieBank(
   for (const day of days) {
     if (day.isFuture || day.isToday) {
       remainingDaysInWeek += 1;
-      if (day.target !== null && Number.isFinite(day.target) && day.target > 0) {
+      if (
+        day.target !== null &&
+        Number.isFinite(day.target) &&
+        day.target > 0
+      ) {
         referenceDailyTarget = day.target;
       }
       continue;
@@ -89,9 +93,18 @@ export function computeWeeklyCalorieBank(
 
   const baseDailyTarget =
     referenceDailyTarget > 0 ? referenceDailyTarget : targetSum / loggedDays;
-  const rawSuggested =
+  const maxDailyRollover = 300;
+  const rawAdjustment =
     remainingDaysInWeek > 0 && status !== "on-track"
-      ? Math.round(baseDailyTarget - delta / remainingDaysInWeek)
+      ? -delta / remainingDaysInWeek
+      : null;
+  const clampedAdjustment =
+    rawAdjustment !== null
+      ? Math.max(-maxDailyRollover, Math.min(maxDailyRollover, rawAdjustment))
+      : null;
+  const rawSuggested =
+    clampedAdjustment !== null
+      ? Math.round(baseDailyTarget + clampedAdjustment)
       : null;
   const suggestedRemainingDailyKcal =
     rawSuggested !== null

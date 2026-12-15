@@ -250,16 +250,27 @@ export function learnedTargetForGoal(
 ): CapState | null {
   const capState = before.adaptiveCapState;
   if (!hasAppliedLearnedTarget(capState)) return null;
-  const { lastApplied, lastAppliedAt } = capState as CapState;
+  const cap = capState as CapState;
+  const { lastApplied, lastAppliedAt } = cap;
   const fromOffset = goalCalorieOffset(before);
   const toOffset = goalCalorieOffset(after);
   if (fromOffset === toOffset) return null;
-  const maintenance = lastApplied - fromOffset;
+  const maintenance =
+    typeof cap.maintenance === "number" &&
+    Number.isFinite(cap.maintenance) &&
+    cap.maintenance > 0
+      ? cap.maintenance
+      : lastApplied - fromOffset;
   return {
     lastApplied: Math.round(
       floorTargetCalories(maintenance + toOffset, maintenance)
     ),
     lastAppliedAt,
+    ...(typeof cap.maintenance === "number" &&
+    Number.isFinite(cap.maintenance) &&
+    cap.maintenance > 0
+      ? { maintenance: cap.maintenance }
+      : {}),
   };
 }
 

@@ -245,6 +245,25 @@ describe("offProductToPortion — missing and odd fields", () => {
       servingGrams: 40,
     });
   });
+
+  it("guards against mis-unit crowd-sourced micronutrient values stored in mcg/mg", () => {
+    const portion = offProductToPortion({
+      product_name: "Fortified yoghurt",
+      serving_size: "100 g",
+      nutriments: {
+        "energy-kcal_100g": 120,
+        proteins_100g: 10,
+        carbohydrates_100g: 12,
+        fat_100g: 3,
+        "vitamin-d_100g": 5, // stored as 5 µg rather than 0.000005 g
+        "vitamin-d_unit": "µg",
+        potassium_100g: 250, // stored as 250 mg rather than 0.25 g
+        potassium_unit: "mg",
+      },
+    });
+    expect(portion.micros?.vitaminD).toBe(5);
+    expect(portion.micros?.potassium).toBe(250);
+  });
 });
 
 describe("OFF_CREDIT", () => {
@@ -254,7 +273,9 @@ describe("OFF_CREDIT", () => {
 });
 
 it("scales every nutrient by the whole fractional count, not its last digit", () => {
-  expect(offProductToPortion(bar({ serving_size: "0.5 x 100g" }))).toMatchObject({
+  expect(
+    offProductToPortion(bar({ serving_size: "0.5 x 100g" }))
+  ).toMatchObject({
     servingSize: "0.5 x 100g",
     servingGrams: 50,
     calories: 200,

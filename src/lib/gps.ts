@@ -618,10 +618,16 @@ export function rollingPaceSeconds(
   if (startIdx === -1 || startIdx === points.length - 1) return null;
 
   let dist = 0;
+  let elapsedMs = 0;
   for (let i = startIdx + 1; i < points.length; i++) {
+    if (points[i].breakBefore) continue;
     dist += segmentMetres(points[i - 1], points[i]);
+    elapsedMs += Math.max(
+      0,
+      movingClockMs(points[i]) - movingClockMs(points[i - 1])
+    );
   }
-  const elapsedSec = (now - movingClockMs(points[startIdx])) / 1000;
+  const elapsedSec = elapsedMs / 1000;
 
   if (dist < 10 || elapsedSec < 5) return null;
 
@@ -848,6 +854,11 @@ export const CLIMB_THRESHOLD_M = 3;
  * the threshold like a hill does. This counts it; nothing short of a
  * terrain model would not.
  */
+/** Max horizontal half-window (m) for altitude smoothing so thinned traces
+ *  (e.g. 150-point stored routes at 70-280 m/fix) never blur hills over 1+ km
+ *  while dense 1 Hz tracks (3-11 m/fix) keep their full ±7 fix noise rejection. */
+const ALTITUDE_SMOOTHING_MAX_M = 80;
+
 export function climbBySegment(points: GPSPoint[]): {
   gain: number[];
   loss: number[];
@@ -855,86 +866,122 @@ export function climbBySegment(points: GPSPoint[]): {
   const n = points.length;
   const gain = new Array<number>(n).fill(0);
   const loss = new Array<number>(n).fill(0);
-  const at: number[] = []; // indices of points with a usable altitude
+  if (n < 2) return { gain, loss };
+
+  // Process each continuous sub-track separately so altitude smoothing and
+  // hysteresis never bridge across pause/privacy/outage breakBefore gaps.
+  const subtracks: number[][] = [];
+  let current: number[] = [];
   for (let i = 0; i < n; i++) {
+    if (i > 0 && points[i].breakBefore) {
+      if (current.length >= 2) subtracks.push(current);
+      current = [];
+    }
     const a = points[i].altitude;
-    if (typeof a === "number" && Number.isFinite(a)) at.push(i);
+    if (typeof a === "number" && Number.isFinite(a)) current.push(i);
   }
-  const m = at.length;
-  if (m < 2) return { gain, loss };
+  if (current.length >= 2) subtracks.push(current);
 
-  // 1. Smooth.
-  const s = new Array<number>(m);
-  for (let k = 0; k < m; k++) {
-    const lo = Math.max(0, k - ALTITUDE_SMOOTHING_RADIUS);
-    const hi = Math.min(m - 1, k + ALTITUDE_SMOOTHING_RADIUS);
-    let sum = 0;
-    for (let j = lo; j <= hi; j++) sum += points[at[j]].altitude as number;
-    s[k] = sum / (hi - lo + 1);
-  }
+  for (const at of subtracks) {
+    const m = at.length;
 
-  // 2. Hysteresis: the turning points that end each confirmed leg.
-  const turns: number[] = [];
-  let dir = 0; // +1 climbing, -1 descending, 0 not yet decided
-  let low = 0;
-  let high = 0;
-  let extreme = 0;
-  for (let k = 1; k < m; k++) {
-    if (dir === 0) {
-      if (s[k] < s[low]) low = k;
-      if (s[k] > s[high]) high = k;
-      if (s[k] - s[low] >= CLIMB_THRESHOLD_M) {
-        turns.push(low);
-        dir = 1;
-        extreme = k;
-      } else if (s[high] - s[k] >= CLIMB_THRESHOLD_M) {
-        turns.push(high);
-        dir = -1;
-        extreme = k;
+    // Precompute consecutive horizontal step lengths between usable-altitude
+    // points. Accumulating outward symmetrically from each index k ensures
+    // forward and reversed tracks smooth over the exact same neighbour set.
+    const stepDist = new Array<number>(m).fill(0);
+    for (let j = 1; j < m; j++) {
+      const prev = points[at[j - 1]];
+      const curr = points[at[j]];
+      stepDist[j] = haversine(prev.lat, prev.lon, curr.lat, curr.lon);
+    }
+
+    // 1. Smooth within ±ALTITUDE_SMOOTHING_RADIUS AND ±ALTITUDE_SMOOTHING_MAX_M.
+    const s = new Array<number>(m);
+    for (let k = 0; k < m; k++) {
+      let sum = points[at[k]].altitude as number;
+      let count = 1;
+      const minJ = Math.max(0, k - ALTITUDE_SMOOTHING_RADIUS);
+      let distLeft = 0;
+      for (let j = k - 1; j >= minJ; j--) {
+        distLeft += stepDist[j + 1];
+        if (distLeft > ALTITUDE_SMOOTHING_MAX_M) break;
+        sum += points[at[j]].altitude as number;
+        count += 1;
       }
-    } else if (dir === 1) {
-      if (s[k] >= s[extreme]) extreme = k;
-      else if (s[extreme] - s[k] >= CLIMB_THRESHOLD_M) {
-        turns.push(extreme);
-        dir = -1;
-        extreme = k;
+      const maxJ = Math.min(m - 1, k + ALTITUDE_SMOOTHING_RADIUS);
+      let distRight = 0;
+      for (let j = k + 1; j <= maxJ; j++) {
+        distRight += stepDist[j];
+        if (distRight > ALTITUDE_SMOOTHING_MAX_M) break;
+        sum += points[at[j]].altitude as number;
+        count += 1;
       }
-    } else {
-      if (s[k] <= s[extreme]) extreme = k;
-      else if (s[k] - s[extreme] >= CLIMB_THRESHOLD_M) {
-        turns.push(extreme);
-        dir = 1;
-        extreme = k;
+      s[k] = sum / count;
+    }
+
+    // 2. Hysteresis: the turning points that end each confirmed leg.
+    const turns: number[] = [];
+    let dir = 0; // +1 climbing, -1 descending, 0 not yet decided
+    let low = 0;
+    let high = 0;
+    let extreme = 0;
+    for (let k = 1; k < m; k++) {
+      if (dir === 0) {
+        if (s[k] < s[low]) low = k;
+        if (s[k] > s[high]) high = k;
+        if (s[k] - s[low] >= CLIMB_THRESHOLD_M) {
+          turns.push(low);
+          dir = 1;
+          extreme = k;
+        } else if (s[high] - s[k] >= CLIMB_THRESHOLD_M) {
+          turns.push(high);
+          dir = -1;
+          extreme = k;
+        }
+      } else if (dir === 1) {
+        if (s[k] >= s[extreme]) extreme = k;
+        else if (s[extreme] - s[k] >= CLIMB_THRESHOLD_M) {
+          turns.push(extreme);
+          dir = -1;
+          extreme = k;
+        }
+      } else {
+        if (s[k] <= s[extreme]) extreme = k;
+        else if (s[k] - s[extreme] >= CLIMB_THRESHOLD_M) {
+          turns.push(extreme);
+          dir = 1;
+          extreme = k;
+        }
       }
     }
-  }
-  if (dir === 0) return { gain, loss }; // nothing ever moved the threshold
-  turns.push(extreme);
+    if (dir === 0) continue; // nothing in this sub-track moved the threshold
+    turns.push(extreme);
 
-  /* The counted profile: flat before the first turn and after the last,
-     and between two turns the running high (on a climb) or low (on a
-     descent) — monotone, so each step is all climb or all descent, and the
-     steps of a leg add up to exactly its turn-to-turn change. Sub-threshold
-     wobbles inside a leg are flattened rather than counted twice. */
-  const y = new Array<number>(m);
-  for (let k = 0; k <= turns[0]; k++) y[k] = s[turns[0]];
-  for (let t = 0; t + 1 < turns.length; t++) {
-    const from = turns[t];
-    const to = turns[t + 1];
-    const up = s[to] > s[from];
-    let run = s[from];
-    for (let k = from + 1; k <= to; k++) {
-      run = up ? Math.max(run, s[k]) : Math.min(run, s[k]);
-      y[k] = run;
+    /* The counted profile: flat before the first turn and after the last,
+       and between two turns the running high (on a climb) or low (on a
+       descent) — monotone, so each step is all climb or all descent, and the
+       steps of a leg add up to exactly its turn-to-turn change. Sub-threshold
+       wobbles inside a leg are flattened rather than counted twice. */
+    const y = new Array<number>(m);
+    for (let k = 0; k <= turns[0]; k++) y[k] = s[turns[0]];
+    for (let t = 0; t + 1 < turns.length; t++) {
+      const from = turns[t];
+      const to = turns[t + 1];
+      const up = s[to] > s[from];
+      let run = s[from];
+      for (let k = from + 1; k <= to; k++) {
+        run = up ? Math.max(run, s[k]) : Math.min(run, s[k]);
+        y[k] = run;
+      }
     }
-  }
-  const last = turns[turns.length - 1];
-  for (let k = last + 1; k < m; k++) y[k] = s[last];
+    const last = turns[turns.length - 1];
+    for (let k = last + 1; k < m; k++) y[k] = s[last];
 
-  for (let k = 1; k < m; k++) {
-    const d = y[k] - y[k - 1];
-    if (d > 0) gain[at[k]] += d;
-    else if (d < 0) loss[at[k]] -= d;
+    for (let k = 1; k < m; k++) {
+      const d = y[k] - y[k - 1];
+      if (d > 0) gain[at[k]] += d;
+      else if (d < 0) loss[at[k]] -= d;
+    }
   }
   return { gain, loss };
 }

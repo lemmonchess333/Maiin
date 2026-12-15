@@ -116,6 +116,7 @@ export interface RunSummaryItem {
     maxBpm: number;
     coverage: number;
     zoneSeconds: [number, number, number, number, number];
+    belowZoneSeconds?: number;
     maxHr: number;
   };
 }
@@ -433,6 +434,7 @@ function heartRateSummaryOf(
     maxBpm?: unknown;
     coverage?: unknown;
     zoneSeconds?: unknown;
+    belowZoneSeconds?: unknown;
     maxHr?: unknown;
   };
   if (
@@ -448,6 +450,9 @@ function heartRateSummaryOf(
     maxBpm: finite(hr.maxBpm),
     coverage: hr.coverage,
     zoneSeconds: hr.zoneSeconds as [number, number, number, number, number],
+    ...(measured(hr.belowZoneSeconds)
+      ? { belowZoneSeconds: hr.belowZoneSeconds }
+      : {}),
     maxHr: finite(hr.maxHr),
   };
 }

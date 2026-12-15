@@ -101,14 +101,14 @@ const SIZE_CLASSES: Record<DialogSize, string> = {
 const POSITION_CLASSES: Record<"center" | "bottom", string> = {
   center: "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2",
   bottom:
-    "left-1/2 -translate-x-1/2 bottom-4 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2",
+    "left-1/2 -translate-x-1/2 bottom-[calc(1rem+var(--safe-bottom))] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2",
 };
 
 /* "dark" is a raised panel on the media stage — fixed in both themes, like
    the stage itself — for dialogs that sit over the always-dark run HUD. */
 const TONE_PANEL: Record<"light" | "dark", string> = {
-  light: "bg-card",
-  dark: "bg-stage-raised",
+  light: "bg-card dark:border dark:border-border",
+  dark: "bg-stage-raised border border-white/10",
 };
 
 export function Dialog({
@@ -199,7 +199,7 @@ export function Dialog({
             className={cn(
               "fixed z-50 pointer-events-auto",
               POSITION_CLASSES[position],
-              "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 shadow-xl",
+              "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 shadow-[var(--ds-shadow-elevated)]",
               TONE_PANEL[tone],
               SIZE_CLASSES[size],
               className
@@ -218,7 +218,12 @@ export function Dialog({
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="absolute top-3 right-3 size-11 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className={cn(
+                  "absolute top-3 right-3 size-11 rounded-full flex items-center justify-center active:scale-[0.97] transition-[color,background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+                  tone === "dark"
+                    ? "text-stage-muted hover:text-stage-foreground hover:bg-white/10 focus-visible:ring-stage-foreground focus-visible:ring-offset-stage"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-primary focus-visible:ring-offset-background"
+                )}
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
@@ -227,8 +232,9 @@ export function Dialog({
               <p
                 id={titleId}
                 className={cn(
-                  "text-base font-semibold pr-6",
-                  tone === "dark" ? "text-white" : "text-foreground"
+                  "text-base font-semibold",
+                  closeButton && "pr-11",
+                  tone === "dark" ? "text-stage-foreground" : "text-foreground"
                 )}
               >
                 {title}
@@ -239,7 +245,7 @@ export function Dialog({
                 id={descId}
                 className={cn(
                   "text-sm mt-2",
-                  tone === "dark" ? "text-white/60" : "text-muted-foreground"
+                  tone === "dark" ? "text-stage-muted" : "text-muted-foreground"
                 )}
               >
                 {description}

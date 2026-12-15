@@ -58,6 +58,7 @@ import MiniMuscleFigure, {
 } from "@/components/social/MiniMuscleFigure";
 import { aboutMinutes, liftHeroLine } from "@/lib/homeHero";
 import { resolveLiftUnit } from "@/lib/liftLoad";
+import { loadContextFrom } from "@/features/program/startingLoads";
 import SkipConfirmSheet from "@/components/program/SkipConfirmSheet";
 import { estimateSessionMinutes } from "@/features/program/expressSession";
 import type {
@@ -1380,6 +1381,10 @@ export default function LiftSessionView({
             defaultPullUpBar={profile?.pullUpBar}
             injuries={profile?.injuries}
             experience={profile?.experience}
+            primaryGoal={programState.primaryGoal}
+            loadContext={loadContextFrom(profile)}
+            loadUnit={programState.settings?.loadUnit}
+            smallPlates={programState.settings?.smallPlates === true}
             onStartWithProfile={(adaptedDay, gymProfile) =>
               session.startWithGymProfile?.(
                 idx,

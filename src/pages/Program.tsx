@@ -1145,7 +1145,9 @@ function ProgramInner() {
         displayWorkouts.length === 0 && (
           <Card tone="flat" className="space-y-3">
             <div className="space-y-1">
-              <p className="text-xs font-semibold text-lifting">Lift plan</p>
+              <p className="text-xs font-semibold text-lifting-strong">
+                Lift plan
+              </p>
               <h2 className="text-h2 font-extrabold leading-tight text-foreground">
                 Add lifting to your week
               </h2>

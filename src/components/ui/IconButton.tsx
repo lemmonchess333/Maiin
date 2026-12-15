@@ -73,17 +73,20 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     "bg-destructive/10 text-destructive-strong hover:bg-destructive/20 chip-edge",
   ghost: "bg-transparent text-foreground hover:bg-muted",
   outline: "bg-transparent text-foreground border border-border hover:bg-muted",
-  sport: "bg-running-fill text-white",
+  sport: "bg-running-fill text-white hover:bg-running-fill/90",
   // Mirrors Button.tsx — the sport variants resolve via three coral
   // tokens: --running-fill under white, --running/10 as the tint, and
   // --running-strong as the icon colour ON that tint.
-  "sport-tinted": "bg-running/10 text-running-strong chip-edge",
-  "lifting-tinted": "bg-lifting/10 text-lifting-strong chip-edge",
+  "sport-tinted":
+    "bg-running/10 text-running-strong hover:bg-running/15 chip-edge",
+  "lifting-tinted":
+    "bg-lifting/10 text-lifting-strong hover:bg-lifting/12 chip-edge",
   // Mirrors Button.tsx — nutrition variants resolve via --nutrition /
   // --nutrition-fill / --nutrition-strong. Filled uses the fill step
   // under white; the tint carries the theme-aware text step.
-  nutrition: "bg-nutrition-fill text-white",
-  "nutrition-tinted": "bg-nutrition/10 text-nutrition-strong chip-edge",
+  nutrition: "bg-nutrition-fill text-white hover:bg-nutrition-fill/90",
+  "nutrition-tinted":
+    "bg-nutrition/10 text-nutrition-strong hover:bg-nutrition/12 chip-edge",
   // Mirrors Button.tsx — the foreground fill, white on dark and ink on
   // light.
   neutral: "bg-foreground text-background hover:bg-foreground/90",

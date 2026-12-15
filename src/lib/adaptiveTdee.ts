@@ -98,6 +98,9 @@ export const ADAPTIVE_TDEE_DEFAULTS = {
   kcalPerKg: 7700,
 } as const;
 
+export const MIN_LEARNED_TDEE_KCAL = 1000;
+export const MAX_LEARNED_TDEE_KCAL = 6500;
+
 /** Parse a "YYYY-MM-DD" key to a deterministic UTC-midnight epoch (date-only, tz-neutral). */
 function dayEpoch(dateKey: string): number {
   return Date.parse(`${dateKey}T00:00:00Z`);
@@ -192,7 +195,13 @@ export function estimateAdaptiveTDEE(
 
   // Energy balance: TDEE = intake − (Δweight/day × kcal/kg).
   // Losing weight (negative slope) → TDEE > intake; returns maintenance even mid-deficit.
-  const learnedTDEE = Math.round(avgIntake - slopeKgPerDay * kcalPerKg);
+  // Bound to physiologically plausible adult expenditure (1000–6500 kcal/day) so
+  // acute water/creatine weight jumps cannot drive learnedTDEE negative or absurd.
+  const rawLearnedTDEE = Math.round(avgIntake - slopeKgPerDay * kcalPerKg);
+  const learnedTDEE = Math.max(
+    MIN_LEARNED_TDEE_KCAL,
+    Math.min(MAX_LEARNED_TDEE_KCAL, rawLearnedTDEE)
+  );
 
   return {
     ready: true,

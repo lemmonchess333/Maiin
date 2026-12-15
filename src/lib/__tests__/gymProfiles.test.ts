@@ -119,7 +119,9 @@ describe("gymProfiles", () => {
     expect(adaptation.changedCount).toBeGreaterThan(0);
     expect(adaptation.swaps.length).toBe(adaptation.changedCount);
     expect(
-      adaptation.adaptedDay.exercises.some((ex) => ex.exerciseId === "bench-press")
+      adaptation.adaptedDay.exercises.some(
+        (ex) => ex.exerciseId === "bench-press"
+      )
     ).toBe(false);
     // Slot identities preserved for downstream progression
     expect(adaptation.adaptedDay.exercises.map((e) => e.instanceId)).toEqual([
@@ -140,6 +142,59 @@ describe("gymProfiles", () => {
 
     expect(adaptation.changedCount).toBe(0);
     expect(adaptation.swaps).toEqual([]);
+  });
+
+  it("re-prescribes swapped exercises for role floors and seeds weights when goal and loadContext are provided", () => {
+    const strengthDay: typeof SAMPLE_COMMERCIAL_DAY = {
+      ...SAMPLE_COMMERCIAL_DAY,
+      exercises: SAMPLE_COMMERCIAL_DAY.exercises.map((ex, idx) =>
+        idx === 0
+          ? {
+              ...ex,
+              sets: 4,
+              reps: 5,
+              baseReps: 5,
+              progressionType: "linear" as const,
+            }
+          : ex
+      ),
+    };
+    const hotel = BUILT_IN_GYM_PROFILES.find(
+      (p) => p.id === "hotel-dumbbells"
+    )!;
+    const hotelAdapted = adaptWorkoutDayForGymProfile(
+      strengthDay,
+      hotel,
+      [],
+      "intermediate",
+      {
+        primaryGoal: "strength",
+        loadContext: {
+          bodyweightKg: 80,
+          experience: "intermediate",
+          sex: "male",
+        },
+        loadUnit: "kg",
+      }
+    );
+    const dbPress = hotelAdapted.adaptedDay.exercises[0];
+    expect(dbPress.exerciseId).not.toBe("bench-press");
+    expect(dbPress.reps).toBeGreaterThanOrEqual(6);
+    expect(dbPress.weight).toBeGreaterThan(0);
+
+    const travel = BUILT_IN_GYM_PROFILES.find(
+      (p) => p.id === "travel-bodyweight"
+    )!;
+    const travelAdapted = adaptWorkoutDayForGymProfile(
+      strengthDay,
+      travel,
+      [],
+      "intermediate",
+      { primaryGoal: "strength" }
+    );
+    expect(travelAdapted.adaptedDay.exercises[0].reps).toBeGreaterThanOrEqual(
+      8
+    );
   });
 
   it("recognizes gym-adapted workout drafts as resumable for the active week", async () => {
@@ -169,7 +224,9 @@ describe("gymProfiles", () => {
       identity,
       completionId: "c1",
       completionCommandId: "c1",
-      setLogs: [[{ type: "working" as const, weight: 0, reps: 12, completed: true }]],
+      setLogs: [
+        [{ type: "working" as const, weight: 0, reps: 12, completed: true }],
+      ],
       exerciseNotes: {},
       elapsedSeconds: 420,
       currentExIndex: 0,

@@ -96,13 +96,13 @@ export function pickLongRunSlot(
   runEligibleSlots: number[],
   weekSchedule: ReadonlyArray<{ day: number; type: string }>
 ): number {
-  // Categorise: run-only (no lift on that day) vs both (lift+run)
-  const runOnlySlots = runEligibleSlots.filter(
-    (d) => weekSchedule[d]?.type === "run"
-  );
-  const bothSlots = runEligibleSlots.filter(
-    (d) => weekSchedule[d]?.type === "both"
-  );
+  // Categorise: run-only (no lift on that day) vs both (lift+run).
+  // Look up by `.day` rather than array index so Monday-first or reordered
+  // schedules never read the wrong weekday.
+  const typeOf = (d: number) =>
+    weekSchedule.find((slot) => slot.day === d)?.type;
+  const runOnlySlots = runEligibleSlots.filter((d) => typeOf(d) === "run");
+  const bothSlots = runEligibleSlots.filter((d) => typeOf(d) === "both");
 
   // Preference: weekend run-only > any run-only > weekend both > any both
   const weekendRunOnly = runOnlySlots.find((d) => d === 0 || d === 6);
