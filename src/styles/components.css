@@ -1731,3 +1731,23 @@ html.launching [data-brand-mark] {
     line-height: 1.25rem;
   }
 }
+
+/* Off-screen list paint skipping (`content-visibility: auto`). The `auto`
+   keyword remembers each item's painted height so scrollbars stay stable on
+   return. Open overflow menus release containment so fixed backdrops and
+   dropdowns are never clipped by a short card. */
+.ds-cv-feed-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 280px;
+}
+.ds-cv-feed-item:has([role="menu"]) {
+  content-visibility: visible;
+}
+.ds-cv-history-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 100px;
+}
+.ds-cv-food-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}

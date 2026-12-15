@@ -900,7 +900,9 @@ function ProfileContent({
               />
             ) : filteredPosts.length > 0 ? (
               filteredPosts.map((item) => (
-                <ActivityCard key={item.id} feedItem={item} onDeleted={retry} />
+                <div key={item.id} className="ds-cv-feed-item">
+                  <ActivityCard feedItem={item} onDeleted={retry} />
+                </div>
               ))
             ) : isOwnProfile ? (
               <EmptyState

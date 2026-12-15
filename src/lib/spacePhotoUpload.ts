@@ -18,7 +18,7 @@
  * spacePhotosStorage).
  */
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { storage } from "./firebase";
+import { getFirebaseStorage } from "./firebaseStorage";
 import { encodeJpeg } from "./imageEncode";
 import { screenUploadedPhoto } from "./photoScreen";
 
@@ -41,7 +41,7 @@ export async function uploadSpacePostPhoto(
       quality: JPEG_QUALITY,
     });
     const photoPath = `${STORAGE_PREFIX}/${uid}/${Date.now()}.jpg`;
-    const blobRef = ref(storage, photoPath);
+    const blobRef = ref(getFirebaseStorage(), photoPath);
     await uploadBytes(blobRef, blob, {
       contentType: "image/jpeg",
       cacheControl: "public, max-age=31536000, immutable",

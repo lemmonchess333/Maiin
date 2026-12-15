@@ -36,7 +36,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useUid } from "@/lib/auth";
 import { isAdminUid } from "@/lib/adminAuth";
-import { functions } from "@/lib/firebase";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { httpsCallable } from "firebase/functions";
 import { toast } from "@/lib/toast";
 import type { ReportCategory, ReportTargetType } from "@/lib/socialApi";
@@ -148,7 +148,7 @@ interface RestrictedAccount {
 /** One read of the restricted accounts through the admin-gated callable. */
 async function readRestrictedAccounts(): Promise<RestrictedAccount[]> {
   const callable = httpsCallable<unknown, { restricted: RestrictedAccount[] }>(
-    functions,
+    getFirebaseFunctions(),
     "listRestrictedUsers"
   );
   const result = await callable({});
@@ -158,7 +158,7 @@ async function readRestrictedAccounts(): Promise<RestrictedAccount[]> {
 /** One read of the pending queue through the admin-gated callable. */
 async function readPendingReports(): Promise<Report[]> {
   const callable = httpsCallable<unknown, { reports: Report[] }>(
-    functions,
+    getFirebaseFunctions(),
     "listPendingReports"
   );
   const result = await callable({});
@@ -276,7 +276,7 @@ export default function AdminModeration() {
       const callable = httpsCallable<
         { uid: string },
         { ok: boolean; lifted: boolean }
-      >(functions, "liftRestriction");
+      >(getFirebaseFunctions(), "liftRestriction");
       await callable({ uid: account.uid });
       toast.success("Restriction lifted.");
       setRestricted((prev) =>
@@ -306,7 +306,7 @@ export default function AdminModeration() {
       const callable = httpsCallable<
         { reportId: string; hideActivity: boolean; restrictUser?: boolean },
         { ok: boolean }
-      >(functions, "resolveReport");
+      >(getFirebaseFunctions(), "resolveReport");
       await callable({ reportId, hideActivity, restrictUser });
       const msg = restrictUser
         ? hideActivity

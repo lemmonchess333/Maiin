@@ -597,7 +597,7 @@ export default function TrainingHistory() {
                   >
                     <ul className="divide-y divide-border/50">
                       {rows.map((session) => (
-                        <li key={session.key}>
+                        <li key={session.key} className="ds-cv-history-row">
                           <Link
                             to={session.href}
                             state={{

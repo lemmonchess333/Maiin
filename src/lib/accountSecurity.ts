@@ -23,7 +23,8 @@ import {
   sendEmailVerification as sendFirebaseVerification,
   type User,
 } from "firebase/auth";
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { httpsCallable } from "firebase/functions";
+import { getFirebaseFunctions } from "./firebaseFunctions";
 import { auth } from "./firebase";
 import { reauthWithPassword } from "./reauth";
 import { readString, remove, writeString } from "./localStore";
@@ -49,7 +50,7 @@ export function verificationSendFailed(uid: string): boolean {
 export async function sendVerificationEmail(): Promise<void> {
   const user = auth.currentUser;
   const fn = httpsCallable<Record<string, never>, { ok: boolean }>(
-    getFunctions(),
+    getFirebaseFunctions(),
     "sendVerificationEmailCallable"
   );
   try {

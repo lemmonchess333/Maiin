@@ -493,7 +493,7 @@ function FoodSuggestionsDropdown({
           {pantryResults.map((p) => (
             <div
               key={`pantry-${p.id}`}
-              className="flex items-center border-b border-border/30 last:border-0"
+              className="ds-cv-food-row flex items-center border-b border-border/30 last:border-0"
             >
               <button
                 type="button"
@@ -545,7 +545,7 @@ function FoodSuggestionsDropdown({
                 haptic("light");
                 onSelectSuggestion(s);
               }}
-              className="w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2 border-b border-border/30 last:border-0"
+              className="ds-cv-food-row w-full min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2 border-b border-border/30 last:border-0"
             >
               <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
                 {s.name}
@@ -576,7 +576,7 @@ function FoodSuggestionsDropdown({
                 haptic("light");
                 onSelectOff(food);
               }}
-              className="w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors border-b border-border/30 last:border-0"
+              className="ds-cv-food-row w-full text-left px-4 py-3 hover:bg-muted/50 transition-colors border-b border-border/30 last:border-0"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex-1 min-w-0">

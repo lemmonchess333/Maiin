@@ -42,7 +42,8 @@ import {
 } from "firebase/storage";
 import { doc, getDoc, writeBatch } from "firebase/firestore";
 import { updateProfile } from "firebase/auth";
-import { db, storage, auth } from "./firebase";
+import { db, auth } from "./firebase";
+import { getFirebaseStorage } from "./firebaseStorage";
 import { screenUploadedPhoto } from "./photoScreen";
 
 const STORAGE_PREFIX = "profile-photos";
@@ -79,7 +80,7 @@ export async function uploadProfilePhoto(
        independent of when Firebase Storage rotates download tokens. */
   const filename = `${Date.now()}.jpg`;
   const newPath = `${STORAGE_PREFIX}/${uid}/${filename}`;
-  const newRef = ref(storage, newPath);
+  const newRef = ref(getFirebaseStorage(), newPath);
 
   /* Look up the previous path BEFORE writing the new one. The public
      profile doc is the source of truth; the rule constrains its
@@ -155,7 +156,7 @@ export async function uploadProfilePhoto(
      so even orphans are eventually swept on offboarding. */
   if (prevPath && prevPath !== newPath) {
     try {
-      await deleteObject(ref(storage, prevPath));
+      await deleteObject(ref(getFirebaseStorage(), prevPath));
     } catch {
       /* Non-fatal: prior blob may already be gone, or rules changed,
          or network blip. Don't unwind the successful upload over it. */
@@ -209,7 +210,7 @@ export async function removeProfilePhoto(uid: string): Promise<void> {
 
   if (path) {
     try {
-      await deleteObject(ref(storage, path));
+      await deleteObject(ref(getFirebaseStorage(), path));
     } catch {
       /* Non-fatal — orphan gets cleaned at account deletion. */
     }

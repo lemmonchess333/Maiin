@@ -8,15 +8,11 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+const platformState = vi.hoisted(() => ({ native: false }));
+vi.mock("@/lib/platform", () => ({
+  isNativePlatform: () => platformState.native,
+}));
 vi.mock("firebase/firestore");
-vi.mock("firebase/storage", () => ({
-  getStorage: vi.fn(() => ({})),
-  connectStorageEmulator: vi.fn(),
-}));
-vi.mock("firebase/functions", () => ({
-  getFunctions: vi.fn(() => ({})),
-  connectFunctionsEmulator: vi.fn(),
-}));
 vi.mock("../firebaseApp", () => ({
   app: {},
   auth: {},
@@ -34,7 +30,10 @@ async function boot(): Promise<number> {
   return persistenceClears();
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  platformState.native = false;
+});
 
 describe("firebase.ts at boot", () => {
   it("clears the cache the last sign-out marked, once", async () => {
@@ -47,5 +46,29 @@ describe("firebase.ts at boot", () => {
 
   it("clears nothing without a mark", async () => {
     expect(await boot()).toBe(0);
+  });
+
+  it("uses persistentSingleTabManager on native iOS and multi-tab on web", async () => {
+    vi.resetModules();
+    const firestoreMod = await import("firebase/firestore");
+    const singleSpy = vi.spyOn(firestoreMod, "persistentSingleTabManager");
+    const multiSpy = vi.spyOn(firestoreMod, "persistentMultipleTabManager");
+
+    platformState.native = true;
+    await import("../firebase");
+    expect(singleSpy).toHaveBeenCalledOnce();
+    expect(multiSpy).not.toHaveBeenCalled();
+
+    singleSpy.mockClear();
+    multiSpy.mockClear();
+    vi.resetModules();
+    const firestoreMod2 = await import("firebase/firestore");
+    const singleSpy2 = vi.spyOn(firestoreMod2, "persistentSingleTabManager");
+    const multiSpy2 = vi.spyOn(firestoreMod2, "persistentMultipleTabManager");
+
+    platformState.native = false;
+    await import("../firebase");
+    expect(multiSpy2).toHaveBeenCalledOnce();
+    expect(singleSpy2).not.toHaveBeenCalled();
   });
 });

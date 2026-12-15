@@ -131,7 +131,7 @@ import {
 } from "@/features/program/newRunner";
 import { getNutritionPhase } from "@/lib/nutritionPhase";
 import { httpsCallable } from "firebase/functions";
-import { functions } from "@/lib/firebase";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { localDateString } from "@/lib/dateHelpers";
 import {
   loadRunPlanDraft,
@@ -1063,7 +1063,10 @@ export default function RunPlanSettings({
       // ONE atomic commit: configurePlan batches the profile merge and the
       // programState set together (functions/index.js). The old two-write
       // path could land the goal and lose the plan.
-      const configurePlanCallable = httpsCallable(functions, "configurePlan");
+      const configurePlanCallable = httpsCallable(
+        getFirebaseFunctions(),
+        "configurePlan"
+      );
       await configurePlanCallable({
         baseProgramState: programState ?? null,
         baseProfile: Object.fromEntries(

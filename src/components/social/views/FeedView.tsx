@@ -549,17 +549,21 @@ export default function FeedView({
                   const def = spaceDef(item.spaceId);
                   if (!def) return null;
                   return (
-                    <SpaceFeedPost
+                    <div
                       key={`${uid ?? "signed-out"}:${item.spaceId}/${item.postId}`}
-                      spaceId={item.spaceId}
-                      spaceName={def.name}
-                      postId={item.postId}
-                      post={item.post}
-                      uid={uid}
-                      onRemoved={() =>
-                        communitiesFeed.remove(item.spaceId, item.postId)
-                      }
-                    />
+                      className="ds-cv-feed-item"
+                    >
+                      <SpaceFeedPost
+                        spaceId={item.spaceId}
+                        spaceName={def.name}
+                        postId={item.postId}
+                        post={item.post}
+                        uid={uid}
+                        onRemoved={() =>
+                          communitiesFeed.remove(item.spaceId, item.postId)
+                        }
+                      />
+                    </div>
                   );
                 })}
               </div>
@@ -568,12 +572,15 @@ export default function FeedView({
             {showActivityList && (
               <div className="space-y-3">
                 {shownItems.map((item) => (
-                  <ActivityCard
-                    key={item.id}
-                    feedItem={item}
-                    onShare={item.authorId === uid ? openShareCard : undefined}
-                    followAuthor={shown === "explore" && !isRestricted}
-                  />
+                  <div key={item.id} className="ds-cv-feed-item">
+                    <ActivityCard
+                      feedItem={item}
+                      onShare={
+                        item.authorId === uid ? openShareCard : undefined
+                      }
+                      followAuthor={shown === "explore" && !isRestricted}
+                    />
+                  </div>
                 ))}
               </div>
             )}

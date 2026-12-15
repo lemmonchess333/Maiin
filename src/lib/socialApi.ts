@@ -23,7 +23,8 @@ import {
   addDocGuarded,
   deleteDocGuarded,
 } from "@/lib/firestoreWrite";
-import { httpsCallable, getFunctions } from "firebase/functions";
+import { httpsCallable } from "firebase/functions";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import type { ActivityPost } from "./activityPost";
 import { FEED_INDEX_VERSION } from "./feedIndex";
 
@@ -368,7 +369,7 @@ export async function toggleKudos(
   const fn = httpsCallable<
     { activityId: string; fromName?: string },
     { kudosed: boolean }
-  >(getFunctions(), "toggleKudosCallable");
+  >(getFirebaseFunctions(), "toggleKudosCallable");
   const result = await fn({
     activityId,
     ...(opts?.fromName ? { fromName: opts.fromName } : {}),
@@ -388,7 +389,7 @@ export async function toggleSpacePostLike(
   const fn = httpsCallable<
     { spaceId: string; postId: string; fromName?: string },
     { liked: boolean }
-  >(getFunctions(), "toggleSpacePostLikeCallable");
+  >(getFirebaseFunctions(), "toggleSpacePostLikeCallable");
   // fromName rides the payload for the author's notification, same as
   // toggleKudos above. Without it the server falls back to "Someone" —
   // which is what every like row shows when a wrapper forgets to send it.
@@ -444,7 +445,7 @@ export async function addSpacePostComment(
       authorPhotoURL?: string;
     },
     { commentId: string }
-  >(getFunctions(), "addSpacePostCommentCallable");
+  >(getFirebaseFunctions(), "addSpacePostCommentCallable");
   const result = await fn({
     spaceId,
     postId,
@@ -463,7 +464,7 @@ export async function deleteSpacePostComment(
   const fn = httpsCallable<
     { spaceId: string; postId: string; commentId: string },
     { ok: boolean }
-  >(getFunctions(), "deleteSpacePostCommentCallable");
+  >(getFirebaseFunctions(), "deleteSpacePostCommentCallable");
   await fn({ spaceId, postId, commentId });
 }
 
@@ -542,7 +543,7 @@ export async function addComment(
       authorPhotoURL?: string;
     },
     { commentId: string }
-  >(getFunctions(), "addCommentCallable");
+  >(getFirebaseFunctions(), "addCommentCallable");
   await fn({
     activityId,
     text,
@@ -564,7 +565,7 @@ export async function deleteComment(
   const fn = httpsCallable<
     { activityId: string; commentId: string },
     { ok: boolean }
-  >(getFunctions(), "deleteCommentCallable");
+  >(getFirebaseFunctions(), "deleteCommentCallable");
   await fn({ activityId, commentId });
 }
 
@@ -589,7 +590,7 @@ export async function toggleCommentReaction(
   const fn = httpsCallable<
     { activityId: string; commentId: string; reaction: CommentReaction },
     { reacted: boolean; count: number }
-  >(getFunctions(), "toggleCommentReactionCallable");
+  >(getFirebaseFunctions(), "toggleCommentReactionCallable");
   const res = await fn({ activityId, commentId, reaction });
   return res.data;
 }
@@ -1102,7 +1103,7 @@ export interface ReportContentInput {
 export async function reportContent(data: ReportContentInput): Promise<void> {
   getAuthUid();
   const createReport = httpsCallable<ReportContentInput, { reportId: string }>(
-    getFunctions(),
+    getFirebaseFunctions(),
     "createReport"
   );
   await createReport(data);

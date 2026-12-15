@@ -1849,9 +1849,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
        link via the Admin SDK (works for any account) and emails it via
        Resend, so a Google/Apple user can set a password. Matches Spotify /
        MyFitnessPal. Native uses the same callable. */
-    const { getFunctions, httpsCallable } = await import("firebase/functions");
+    const [{ httpsCallable }, { getFirebaseFunctions }] = await Promise.all([
+      import("firebase/functions"),
+      import("./firebaseFunctions"),
+    ]);
     const fn = httpsCallable<{ email: string }, { ok: boolean }>(
-      getFunctions(),
+      getFirebaseFunctions(),
       "sendPasswordResetLinkCallable"
     );
     await fn({ email: email.trim() });

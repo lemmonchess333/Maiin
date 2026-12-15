@@ -10,7 +10,8 @@ import { useSubscription } from "@/lib/subscription";
 import { doc, getDocFromServer, serverTimestamp } from "firebase/firestore";
 import { setDocGuarded } from "@/lib/firestoreWrite";
 import { httpsCallable } from "firebase/functions";
-import { db, functions } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { calculateTDEE, type ActivityLevel } from "@/lib/tdee";
 import { sexFromAnswer } from "@/lib/sex";
 import {
@@ -1524,7 +1525,7 @@ export default function Onboarding() {
       // client SDK's default wait window and surface as functions/internal even
       // though the warm instance will handle the second call fine.
       const completeOnboarding = httpsCallable<unknown, { success: boolean }>(
-        functions,
+        getFirebaseFunctions(),
         "completeOnboarding"
       );
       // P0-5: payload now includes weekSchedule as an explicit

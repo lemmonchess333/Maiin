@@ -69,7 +69,9 @@ describe("markerDocId", () => {
   });
 
   it("differs across sources within one membership", () => {
-    expect(markerDocId(A, "run-1", "fb")).not.toBe(markerDocId(A, "run-2", "fb"));
+    expect(markerDocId(A, "run-1", "fb")).not.toBe(
+      markerDocId(A, "run-2", "fb")
+    );
   });
 
   it("uses the fallback only when sourceId is absent, still membership-scoped", () => {
@@ -95,7 +97,7 @@ describe("markerDocId", () => {
 
 describe("reachability — index.js uses this module (ADR-0008)", () => {
   it("requires the module", () => {
-    expect(INDEX).toMatch(/require\("\.\/lib\/challengeMarkers"\)/);
+    expect(INDEX).toMatch(/(?:require|lazyMod)\("\.\/lib\/challengeMarkers"\)/);
   });
 
   it("routes BOTH applied-marker sites through markerDocId", () => {
@@ -122,6 +124,8 @@ describe("reachability — index.js uses this module (ADR-0008)", () => {
     // transaction reads must be sequential. A `Promise.all([tx.get(
     // participantRef), tx.get(markerRef)])` cannot express that — its
     // presence would mean the membership scoping had been reverted.
-    expect(INDEX).not.toMatch(/Promise\.all\(\[\s*\n?\s*tx\.get\(participantRef\)/);
+    expect(INDEX).not.toMatch(
+      /Promise\.all\(\[\s*\n?\s*tx\.get\(participantRef\)/
+    );
   });
 });

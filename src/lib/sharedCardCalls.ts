@@ -8,7 +8,7 @@
  */
 import { httpsCallable } from "firebase/functions";
 import type { ShareCardRenderData } from "@/components/share/ShareCardRenderer";
-import { functions } from "@/lib/firebase";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { logger } from "@/lib/logger";
 import { normaliseInviteCode } from "@/lib/inviteCode";
 import {
@@ -21,7 +21,7 @@ import {
 
 const sharedCard = () =>
   httpsCallable<Record<string, unknown>, Record<string, unknown>>(
-    functions,
+    getFirebaseFunctions(),
     "sharedCard"
   );
 

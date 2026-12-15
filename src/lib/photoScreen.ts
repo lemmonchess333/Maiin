@@ -9,7 +9,7 @@
  * takes it from there.
  */
 import { httpsCallable } from "firebase/functions";
-import { functions } from "./firebase";
+import { getFirebaseFunctions } from "./firebaseFunctions";
 
 export const PHOTO_REFUSED_MESSAGE =
   "This photo can’t be used. Photos with nudity aren’t allowed.";
@@ -26,7 +26,7 @@ export class PhotoRefusedError extends Error {
  *  rejects with `PhotoRefusedError` when it may not. */
 export async function screenUploadedPhoto(path: string): Promise<void> {
   const screen = httpsCallable<{ path: string }, { ok: boolean }>(
-    functions,
+    getFirebaseFunctions(),
     "screenPhoto"
   );
   const { data } = await screen({ path });

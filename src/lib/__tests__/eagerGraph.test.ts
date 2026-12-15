@@ -262,6 +262,14 @@ describe("eager import graph — packages Login pays for", () => {
       ).toBeNull();
     });
   }
+
+  it("firebase.ts keeps firebase/storage and firebase/functions out of Firestore-only screens", () => {
+    const dbPackages = eagerPackages(
+      eagerGraph(resolve(SRC, "lib/firebase.ts"))
+    );
+    expect(dbPackages.get("firebase/storage") ?? null).toBeNull();
+    expect(dbPackages.get("firebase/functions") ?? null).toBeNull();
+  });
 });
 
 describe("Home programme loading", () => {
