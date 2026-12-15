@@ -22,7 +22,6 @@ import type { LiftUnit } from "@/lib/liftLoad";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import SessionHero from "@/components/home/SessionHero";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
-import type { CoverPhoto } from "@/lib/planPhotos";
 import type { SessionInProgress } from "@/lib/sessionsInFlight";
 import type { TodayReadiness } from "@/hooks/useTodayReadiness";
 
@@ -70,7 +69,6 @@ export default function LiftCTACard({
   variant = "hero",
   readiness = null,
   lastSetsOf,
-  coverPhoto = null,
 }: {
   nextWorkout: {
     completed?: boolean;
@@ -113,8 +111,6 @@ export default function LiftCTACard({
   /** Last time's counted sets for each lift, as Train's "Last:" line
    *  reads them (`lastSetsBySlot` over the saved workouts). */
   lastSetsOf: LastSetsOf;
-  /** Editorial session cover photograph for Home's primary hero. */
-  coverPhoto?: CoverPhoto | null;
 }) {
   const state =
     status ??
@@ -257,7 +253,6 @@ export default function LiftCTACard({
       category={category}
       title={title}
       meta={meta}
-      coverPhoto={coverPhoto}
       picture={
         art
           ? {

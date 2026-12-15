@@ -296,9 +296,13 @@ describe("TodayEnergy — HOME-TARGET-01 truthful targets/copy", () => {
     });
     expect(screen.getByText(/40g protein to your target/i)).toBeInTheDocument();
     expect(screen.queryByText(/for recovery/i)).toBeNull();
+    expect(screen.getByRole("link", { name: /log food/i })).toHaveAttribute(
+      "href",
+      "/food?context=post-lift"
+    );
   });
 
-  it("post-run nudge carries no literal plus sign", () => {
+  it("post-run nudge carries no literal plus sign and links with post-run context", () => {
     renderAt({
       calories: 1200,
       postWorkoutNudge: { type: "run", proteinRemaining: 40 },
@@ -306,6 +310,24 @@ describe("TodayEnergy — HOME-TARGET-01 truthful targets/copy", () => {
     expect(
       screen.getByText("Post-run: refuel with carbs and protein soon")
     ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /log food/i })).toHaveAttribute(
+      "href",
+      "/food?context=post-run"
+    );
+  });
+
+  it("hybrid double-day nudge names both carbs and remaining protein", () => {
+    renderAt({
+      calories: 1200,
+      postWorkoutNudge: { type: "both", proteinRemaining: 40 },
+    });
+    expect(
+      screen.getByText("Post-lift & run: carbs and 40g protein to your target")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /log food/i })).toHaveAttribute(
+      "href",
+      "/food?context=post-lift"
+    );
   });
 
   it("says the day's fuel label, as Food's hero does (App1 Q29)", () => {

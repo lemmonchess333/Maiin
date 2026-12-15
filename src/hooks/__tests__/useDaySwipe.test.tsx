@@ -28,6 +28,7 @@ function Harness({
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.clearAllMocks();
 });
@@ -70,6 +71,8 @@ describe("useDaySwipe", () => {
   });
 
   it("respects canGoForward=false at Today and suppresses synthetic clicks after swipe", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-15T12:00:00Z"));
     const onStep = vi.fn();
     const onChildClick = vi.fn();
     render(
@@ -92,5 +95,10 @@ describe("useDaySwipe", () => {
     // Immediate synthetic click right after horizontal drag is swallowed.
     fireEvent.click(screen.getByRole("button", { name: "Inner tap" }));
     expect(onChildClick).not.toHaveBeenCalled();
+
+    // A deliberate tap after the 250ms suppression window passes through.
+    vi.advanceTimersByTime(300);
+    fireEvent.click(screen.getByRole("button", { name: "Inner tap" }));
+    expect(onChildClick).toHaveBeenCalledTimes(1);
   });
 });

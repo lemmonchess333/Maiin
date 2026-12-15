@@ -130,6 +130,43 @@ function LiftRowShell({
 }
 
 /**
+ * The planned-run summary row — tappable to `/run/:id` when claimed by a
+ * saved run (matching LiftRowShell and ExtraRunRow), and a plain row for
+ * planned, skipped, missed, or manually completed slots with no saved run.
+ */
+function RunRowShell({
+  runId,
+  label,
+  children,
+}: {
+  runId: string | null;
+  label: string;
+  children: React.ReactNode;
+}) {
+  const navigate = useNavigate();
+  if (!runId) {
+    return <div className="flex items-center gap-1.5">{children}</div>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        navigate(`/run/${runId}`);
+      }}
+      aria-label={`Open ${label} details`}
+      className="flex min-h-11 items-center gap-2 w-full text-sm text-left rounded-md -mx-1 px-1 py-2 active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      {children}
+      <ChevronRight
+        className="ml-auto size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
+    </button>
+  );
+}
+
+/**
  * The nutrition summary row, tappable through to that day's diary.
  *
  * `to` is null when the diary cannot show the date, and the row then
@@ -181,7 +218,7 @@ function DiaryRowShell({
         navigate(to);
       }}
       aria-label={label}
-      className="flex min-h-11 items-center gap-1.5 w-full text-left rounded-md -mx-1 px-1 py-2 active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="flex min-h-11 items-center gap-2 w-full text-sm text-left rounded-md -mx-1 px-1 py-2 active:scale-[0.98] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       {children}
       <ChevronRight
@@ -719,26 +756,31 @@ export default function DayPeekCard({
                   date (freeform user, future strip day, etc.) we
                   skip the row entirely rather than render a fake
                   "Run scheduled" line for an inherited slot. */}
-                {hasRun && (
-                  <div className="flex items-center gap-1.5">
-                    <Footprints className="size-3.5 shrink-0 text-running" />
-                    {/* Cal-A: lead with the run's actual name (e.g. "Easy
-                      30", "5×1K Intervals") — the status is an adornment,
-                      not the whole line. A scheduled future run is just
-                      its name. */}
-                    <span className="text-foreground">
-                      {runName}
-                      {resolved.run.isCompleted ? (
-                        // Q2 P24 — distinguish real vs manual ✅. Manual keeps
-                        // a "· manual" tag + dimmed check so the credit kind
-                        // is still legible now that the name leads the line.
-                        (() => {
-                          const runDayId = resolved.run.runDay?.id;
-                          const completionKind = runDayId
-                            ? getCompletionKind(runDayId, claimMap)
-                            : null;
-                          const isManual = completionKind === "manual";
-                          return (
+                {hasRun &&
+                  (() => {
+                    const runDayId = resolved.run.runDay?.id;
+                    const claimedRunId =
+                      resolved.run.isCompleted && runDayId
+                        ? (claimMap.get(runDayId)?.claimedSavedRunId ?? null)
+                        : null;
+                    const completionKind =
+                      resolved.run.isCompleted && runDayId
+                        ? getCompletionKind(runDayId, claimMap)
+                        : null;
+                    const isManual = completionKind === "manual";
+                    return (
+                      <RunRowShell runId={claimedRunId} label={runName}>
+                        <Footprints className="size-3.5 shrink-0 text-running" />
+                        {/* Cal-A: lead with the run's actual name (e.g. "Easy
+                          30", "5×1K Intervals") — the status is an adornment,
+                          not the whole line. A scheduled future run is just
+                          its name. */}
+                        <span className="text-foreground">
+                          {runName}
+                          {resolved.run.isCompleted ? (
+                            // Q2 P24 — distinguish real vs manual ✅. Manual keeps
+                            // a "· manual" tag + dimmed check so the credit kind
+                            // is still legible now that the name leads the line.
                             <>
                               {isManual && (
                                 <span className="text-muted-foreground">
@@ -754,27 +796,26 @@ export default function DayPeekCard({
                                 style={{ color: THEME.success }}
                               />
                             </>
-                          );
-                        })()
-                      ) : resolved.run.status === "skipped" ? (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · skipped
+                          ) : resolved.run.status === "skipped" ? (
+                            <span className="text-muted-foreground">
+                              {" "}
+                              · skipped
+                            </span>
+                          ) : resolved.run.status === "race_no_show" ? (
+                            <span className="text-muted-foreground">
+                              {" "}
+                              · race day passed
+                            </span>
+                          ) : pastDay ? (
+                            <span className="text-muted-foreground">
+                              {" "}
+                              · Not done
+                            </span>
+                          ) : null}
                         </span>
-                      ) : resolved.run.status === "race_no_show" ? (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · race day passed
-                        </span>
-                      ) : pastDay ? (
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · Not done
-                        </span>
-                      ) : null}
-                    </span>
-                  </div>
-                )}
+                      </RunRowShell>
+                    );
+                  })()}
                 {runTemplate && !pastDay && (
                   <div className="pl-5 space-y-1">
                     <p className="text-xs text-muted-foreground leading-relaxed">

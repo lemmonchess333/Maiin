@@ -83,11 +83,11 @@ test("a planned run, done on a treadmill, is the planned run", async ({
     ).data();
     expect(savedProfile?.activationJourneyVersion).toBe(2);
     await expect(
-      page.getByRole("heading", { name: "Your first week" })
+      page.getByRole("heading", { name: "Today", level: 1 })
     ).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByText("Go for your first run")).toBeVisible();
-    await expect(page.getByText("Finish your first workout")).toHaveCount(0);
-    await expect(page.getByText("Log your first meal")).toHaveCount(0);
+    await expect(
+      page.getByRole("heading", { name: "Your first week" })
+    ).toHaveCount(0);
     // The plan's first run. Setup's default week (Run20 (2)) need not hold
     // one on the day the plan is made, so the journey moves to its day.
     const planned = (await programme(account.uid)).runDays
