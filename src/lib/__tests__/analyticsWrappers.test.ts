@@ -23,6 +23,7 @@ import { track as trackProgramme } from "../programmeAnalytics";
 import { track as trackSettings } from "../settingsAnalytics";
 import { track as trackSocial } from "../socialAnalytics";
 import { track as trackLifecycle } from "../lifecycleAnalytics";
+import { track as trackPerf } from "../perfAnalytics";
 import * as analyticsClient from "../analyticsClient";
 
 const emitSpy = vi.spyOn(analyticsClient, "emit").mockImplementation(() => {});
@@ -81,6 +82,21 @@ describe("analytics wrappers — surface keys", () => {
     trackLifecycle("account_created", { method: "email" });
     expect(emitSpy).toHaveBeenCalledWith("lifecycle", "account_created", {
       method: "email",
+    });
+  });
+
+  it("perfAnalytics uses surface='perf'", () => {
+    trackPerf("perf_tab_switch", {
+      fromTab: "home",
+      toTab: "food",
+      switchMs: 42,
+      platform: "ios",
+    });
+    expect(emitSpy).toHaveBeenCalledWith("perf", "perf_tab_switch", {
+      fromTab: "home",
+      toTab: "food",
+      switchMs: 42,
+      platform: "ios",
     });
   });
 });

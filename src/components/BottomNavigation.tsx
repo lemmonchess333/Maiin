@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { preloadTab } from "@/lib/preloadTab";
+import { markTabSwitchStart } from "@/lib/perfTelemetry";
 
 interface BottomNavigationProps {
   tabs: readonly { to: string; icon: TabIcon; label: string }[];
@@ -77,6 +78,9 @@ export default function BottomNavigation({
                 }
                 onClick={() => {
                   haptic("light");
+                  if (!isActive) {
+                    markTabSwitchStart(activeTab, tab.to);
+                  }
                   /* Tap on an already-active tab → scroll to top. The
                  standard iOS tab-bar convention applies to ALL tabs
                  (matches Twitter/X / Apple's first-party apps), so the

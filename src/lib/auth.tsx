@@ -69,6 +69,7 @@ import type { EmailConsentRecord } from "@/lib/emailConsent";
 import { auth } from "./firebaseApp";
 import { logger } from "./logger";
 import { traceBoot } from "@/lib/bootTrace";
+import { recordAuthResolved, recordProfileReady } from "@/lib/perfTelemetry";
 import { rememberSignInMethod, signInMethodOf } from "./signInMethod";
 import type { Goal } from "./types";
 import type {
@@ -1298,6 +1299,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         traceBoot("Sign-in answer was out of date");
         return;
       }
+      recordAuthResolved(Boolean(uid));
 
       stopSubscriptionUpdates();
       stopSubscriptionUpdates = () => {};
@@ -1444,6 +1446,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setProfile(cachedProfile);
             syncDarkMode(cachedProfile.darkMode);
             setLoading(false);
+            recordProfileReady("cache");
           }
         } catch {
           // Cache miss / persistence unavailable — fall through to the server
@@ -1462,6 +1465,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const safeProfile = hydrateProfile(firebaseUser.uid, data);
             setProfile(safeProfile);
             syncDarkMode(safeProfile.darkMode);
+            recordProfileReady("server");
             // Boot reconciliation writes — run at most once per uid per session
             // (onAuthStateChanged fires several times per sign-in; without the
             // guard each emission re-issued these).

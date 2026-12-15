@@ -18,6 +18,7 @@ import { startSystemTextSizeSync } from "./lib/systemTextSize";
 import { startReducedTransparencySync } from "./lib/reducedTransparency";
 import { captureInviteFromUrl } from "./lib/pendingInvite";
 import { traceBoot, watchBootErrors } from "./lib/bootTrace";
+import { startPerfMonitors } from "./lib/perfTelemetry";
 
 // Name each step of starting up, and keep any error beside them, for the
 // notice under a startup spinner that never clears (bootTrace.ts).
@@ -52,6 +53,10 @@ startReducedTransparencySync();
 // the long tail of uncaught errors that would otherwise never reach
 // errorReporting's Firestore sink.
 initErrorMonitoring();
+
+// Real-phone speed telemetry: interaction-gated long-frame monitor and
+// visibility/pagehide flush for frame + Firestore read deltas.
+startPerfMonitors();
 
 // Dev/test-only brand font bake-off override. The dynamic import inside this
 // MODE guard (and the candidate font it pulls in) is dead-code-eliminated
