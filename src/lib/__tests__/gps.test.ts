@@ -1624,6 +1624,45 @@ describe("rollingPaceSeconds — moving time", () => {
     const pts = trace(67, 10 / 3, 1, { 61: 20 });
     expect(rollingPaceSeconds(pts, 30)).toBeCloseTo(300, 0);
   });
+
+  it("ignores breakBefore discontinuity jumps so GPS gaps never fabricate sub-1:00/km pace", () => {
+    // 10 s at 5:00/km (3.33 m/s), then a breakBefore jump 200 m north, then 10 s at 5:00/km.
+    const pts: GPSPoint[] = [];
+    for (let i = 0; i <= 10; i++) {
+      pts.push(
+        makePoint({
+          lat: (i * (10 / 3)) / M_PER_DEG,
+          lon: 0,
+          timestamp: i * 1000,
+        })
+      );
+    }
+    for (let i = 0; i <= 10; i++) {
+      pts.push(
+        makePoint({
+          lat: (250 + i * (10 / 3)) / M_PER_DEG,
+          lon: 0,
+          timestamp: (11 + i) * 1000,
+          ...(i === 0 ? { breakBefore: true } : {}),
+        })
+      );
+    }
+    expect(rollingPaceSeconds(pts, 30)).toBeCloseTo(300, 0);
+  });
+
+  it("preserves elevation gain on thinned 120 m/fix stored routes instead of blurring hills flat", () => {
+    // 10 thinned fixes spaced 120 m apart climbing a 30 m hill and descending back down.
+    const alts = [100, 100, 110, 120, 130, 120, 110, 100, 100];
+    const thinned = alts.map((altitude, i) =>
+      makePoint({
+        lat: (i * 120) / M_PER_DEG,
+        lon: 0,
+        altitude,
+        timestamp: i * 36_000,
+      })
+    );
+    expect(totalElevationGain(thinned)).toBeGreaterThanOrEqual(28);
+  });
 });
 
 describe("routeTimeAtDistance — moving time", () => {

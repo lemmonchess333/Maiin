@@ -1724,6 +1724,7 @@ export default function History() {
                           runs={trainingRuns}
                           todayKey={range.todayKey}
                           programState={trainingFuel.program}
+                          weekSchedule={profile?.weekSchedule}
                         />
                       </Suspense>
                     </div>

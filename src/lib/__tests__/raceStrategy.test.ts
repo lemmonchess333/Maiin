@@ -54,6 +54,12 @@ describe("raceStrategy", () => {
     expect(conservative.firstHalfS - conservative.secondHalfS).toBeGreaterThan(
       negative.firstHalfS - negative.secondHalfS
     );
+    // Distance-midpoint weighting keeps the short final 1.1 km segment (20 -> 21.1 km)
+    // smoothly close to the 15 -> 20 km segment rather than jumping by a full 25% index step.
+    const lastTwo = negative.splits.slice(-2);
+    expect(
+      lastTwo[0].segmentPaceS - lastTwo[1].segmentPaceS
+    ).toBeLessThanOrEqual(3);
   });
 
   it("generates gel and hydration schedule only for efforts clearing 75 min", () => {

@@ -105,9 +105,14 @@ export function useAudioCues(
   }, []);
 
   const speak = useCallback(
-    (text: string) => {
+    (text: string, options?: { interrupt?: boolean }) => {
       if (!enabled || !("speechSynthesis" in window)) return;
-      speechSynthesis.cancel();
+      // Only cancel an in-flight utterance when explicitly interrupting (e.g.,
+      // urgent override). Letting SpeechSynthesis queue simultaneous split +
+      // halfway + interval cues prevents cutting announcements off mid-sentence.
+      if (options?.interrupt) {
+        speechSynthesis.cancel();
+      }
       const u = new SpeechSynthesisUtterance(text);
       u.rate = cueConfig.voiceRate;
       u.pitch = 1;

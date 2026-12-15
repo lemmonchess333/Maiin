@@ -426,6 +426,11 @@ export function marathonDurabilityRange(
 ): { fastS: number; slowS: number } | null {
   const resolved = resolveFitnessVdot(fitness);
   if (!resolved) return null;
+  // A runner with a confirmed marathon benchmark has already demonstrated
+  // marathon durability directly; do not penalize their own marathon time.
+  if (resolved.benchmark && resolved.benchmark.distanceM >= 40_000) {
+    return null;
+  }
   const times = predictedRaceTimesFromFitness(fitness);
   if (!times) return null;
 
@@ -442,7 +447,18 @@ export function marathonDurabilityRange(
       0.83076202 * riegelSpeed +
       0.06423826 * (recentWeeklyKm / 1.609 / 10);
     if (!(speed > 0)) return null;
-    const slowS = Math.min(Math.round(42195 / speed), Math.round(fastS * 1.12));
+    const vickersSlowS = Math.round(42195 / speed);
+    // Vickers & Vertosick's linear intercept (+0.1602 m/s) can predict faster
+    // than Riegel for slower runners (<2.0 m/s) even at very low weekly volume;
+    // fall back to a bounded mileage-gap penalty in that low-mileage regime.
+    const rawSlowS =
+      vickersSlowS <= fastS && recentWeeklyKm < 50
+        ? Math.round(
+            fastS *
+              (1 + Math.min(0.12, Math.max(0, (50 - recentWeeklyKm) / 400)))
+          )
+        : vickersSlowS;
+    const slowS = Math.min(rawSlowS, Math.round(fastS * 1.12));
     return slowS - fastS >= 120 ? { fastS, slowS } : null;
   }
 
@@ -456,7 +472,7 @@ export function marathonDurabilityRange(
 function vdotEquivalent5kTimeS(vdot: number): number {
   // Find t where vo2(5000/(t/60)) / pctMax(t/60) == vdot, by bisection on t.
   let lo = 600; // 10:00 (very fast)
-  let hi = 3600; // 60:00 (very slow)
+  let hi = 4500; // 75:00 (matches SLOWEST_PLAUSIBLE_S_PER_KM = 900 s/km)
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
     const v = vdotFromRace(5000, mid);

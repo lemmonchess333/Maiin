@@ -84,6 +84,20 @@ describe("zoneForHr — bucket a single reading", () => {
     expect(zoneForHr(150, 0)).toBe(0);
     expect(zoneForHr(NaN, 200)).toBe(0);
   });
+
+  it("supports optional Karvonen HRR when restingHr is provided without changing %HRmax defaults", () => {
+    // maxHr = 190, restingHr = 50 -> HRR = 140
+    // Z2 = 50 + [0.6, 0.7] * 140 = [134, 148] bpm (vs %HRmax [114, 133])
+    const zones = hrZones(190, 50);
+    expect(zones[1]).toMatchObject({ zone: 2, minBpm: 134, maxBpm: 148 });
+    expect(zoneForHr(140, 190, 50)).toBe(2);
+    expect(zoneForHr(140, 190)).toBe(3);
+    expect(targetZoneForRun("easy", 190, undefined, 50)).toMatchObject({
+      zone: 2,
+      minBpm: 134,
+      maxBpm: 148,
+    });
+  });
 });
 
 describe("zone names — Run21's effort words (E1)", () => {

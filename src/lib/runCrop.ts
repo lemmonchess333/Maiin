@@ -16,9 +16,9 @@ import {
   calculateSplits,
   detectBestEfforts,
   estimateRunCalories,
-  haversine,
   isImpossibleStep,
   movingClockMs,
+  segmentMetres,
   totalElevationGain,
   type GPSPoint,
   type Split,
@@ -102,10 +102,14 @@ export function cropRunTrace(
     const prev = sliced[i - 1];
     const curr = sliced[i];
     if (curr.breakBefore) continue;
-    const stepM = haversine(prev.lat, prev.lon, curr.lat, curr.lon);
+    const stepM = segmentMetres(prev, curr);
     const dtMs = Math.max(0, movingClockMs(curr) - movingClockMs(prev));
     const dtSec = dtMs / 1000;
-    if (dtSec > 0 && isImpossibleStep(stepM, dtSec)) continue;
+    if (dtSec === 0) {
+      if (stepM > 20) continue;
+    } else if (isImpossibleStep(stepM, dtSec)) {
+      continue;
+    }
     distance += stepM;
     movingMs += dtMs;
   }
@@ -184,10 +188,11 @@ function keptSteps(sliced: readonly GPSPoint[]): {
     const curr = sliced[i];
     let stepM = 0;
     if (!curr.breakBefore) {
-      const m = haversine(prev.lat, prev.lon, curr.lat, curr.lon);
+      const m = segmentMetres(prev, curr);
       const dtSec =
         Math.max(0, movingClockMs(curr) - movingClockMs(prev)) / 1000;
-      if (!(dtSec > 0 && isImpossibleStep(m, dtSec))) stepM = m;
+      const impossible = dtSec === 0 ? m > 20 : isImpossibleStep(m, dtSec);
+      if (!impossible) stepM = m;
     }
     clock.push(Math.max(clock[i - 1], movingClockMs(curr)));
     metres.push(metres[i - 1] + stepM);

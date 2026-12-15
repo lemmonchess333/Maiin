@@ -144,9 +144,11 @@ export default function HybridLoadCard({
   crossTraining,
   todayKey,
   programState,
+  weekSchedule,
 }: ComputeHybridTrainingLoadInput) {
   const storageUid = useUidForStorageKey();
-  const { sessions: storedCrossTraining } = useCrossTrainingSessions(storageUid);
+  const { sessions: storedCrossTraining } =
+    useCrossTrainingSessions(storageUid);
   const activeCrossTraining = crossTraining ?? storedCrossTraining;
   const [showProjection, setShowProjection] = useState(true);
   const load = useMemo(
@@ -157,8 +159,9 @@ export default function HybridLoadCard({
         crossTraining: activeCrossTraining,
         todayKey,
         programState,
+        weekSchedule,
       }),
-    [workouts, runs, activeCrossTraining, todayKey, programState]
+    [workouts, runs, activeCrossTraining, todayKey, programState, weekSchedule]
   );
   /* The days' loads rise, then fitness and fatigue draw across them; the
      forecast's dashed lines fade in as they draw. Recharts' own entrance

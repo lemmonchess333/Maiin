@@ -136,13 +136,9 @@ function checkpointStepInUnit(
   return 5;
 }
 
-function biasFor(
-  strategy: PacingStrategy,
-  index: number,
-  total: number
-): number {
-  if (total <= 1 || strategy === "even") return 1;
-  const t = index / (total - 1);
+function biasFor(strategy: PacingStrategy, midpointFraction: number): number {
+  if (strategy === "even") return 1;
+  const t = Math.max(0, Math.min(1, midpointFraction));
   if (strategy === "negative") {
     return 1.02 - 0.04 * t;
   }
@@ -180,9 +176,15 @@ export function buildRaceStrategy(input: {
 
   const n = endsKm.length;
   const avgPaceSPerKm = targetTimeS / totalKm;
+  const midpointFrac = (i: number): number => {
+    const start = i === 0 ? 0 : endsKm[i - 1];
+    return totalKm > 0 ? (start + endsKm[i]) / (2 * totalKm) : 0.5;
+  };
   const rawTotal = endsKm.reduce((acc, end, i) => {
     const segKm = end - (i === 0 ? 0 : endsKm[i - 1]);
-    return acc + segKm * avgPaceSPerKm * biasFor(input.strategy, i, n);
+    return (
+      acc + segKm * avgPaceSPerKm * biasFor(input.strategy, midpointFrac(i))
+    );
   }, 0);
   const norm = targetTimeS / rawTotal;
 
@@ -193,7 +195,8 @@ export function buildRaceStrategy(input: {
   const splits: RaceStrategySplit[] = endsKm.map((end, i) => {
     const start = i === 0 ? 0 : endsKm[i - 1];
     const segKm = end - start;
-    const segPace = avgPaceSPerKm * biasFor(input.strategy, i, n) * norm;
+    const segPace =
+      avgPaceSPerKm * biasFor(input.strategy, midpointFrac(i)) * norm;
     const segTime = segKm * segPace;
 
     // Accumulate exact halfway split across the crossing segment
@@ -246,7 +249,8 @@ function kmAtElapsedOnCurve(
   for (const s of splits) {
     if (elapsedS <= s.cumulativeS) {
       const spanS = s.cumulativeS - prevS;
-      const frac = spanS > 0 ? Math.max(0, Math.min(1, (elapsedS - prevS) / spanS)) : 0;
+      const frac =
+        spanS > 0 ? Math.max(0, Math.min(1, (elapsedS - prevS) / spanS)) : 0;
       return prevKm + (s.distanceKm - prevKm) * frac;
     }
     prevKm = s.distanceKm;
