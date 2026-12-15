@@ -25,6 +25,7 @@ import {
   useEasierTodayRecommendation,
   useHardRunBefore,
 } from "./useEasierTodayRecommendation";
+import { loadContextFrom } from "./startingLoads";
 
 export interface SessionGymOverride {
   dayIndex: number;
@@ -245,7 +246,13 @@ export function useLiftSession({
                   storedDay,
                   gymProfile,
                   profile?.injuries ?? [],
-                  profile?.experience
+                  profile?.experience,
+                  {
+                    primaryGoal: programState.primaryGoal,
+                    loadContext: loadContextFrom(profile),
+                    loadUnit: programState.settings?.loadUnit,
+                    smallPlates: programState.settings?.smallPlates === true,
+                  }
                 );
                 setSessionGymOverride({
                   dayIndex: lift.dayIndex,
@@ -273,7 +280,7 @@ export function useLiftSession({
       setResumeOnOpen(true);
       setSessionDayIndex(lift.dayIndex);
     },
-    [programState, liftBudget, profile?.uid, profile?.injuries, profile?.experience]
+    [programState, liftBudget, profile]
   );
 
   const startChosen = useCallback(

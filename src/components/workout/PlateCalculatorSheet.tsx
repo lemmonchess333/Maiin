@@ -14,6 +14,7 @@ import {
   LIGHT_BAR_LB,
   addPlatePerSide,
   barbellTotalFromPlates,
+  nearestPlatesInKit,
   plateKitDenominations,
   platesInKit,
   removePlatePerSide,
@@ -227,7 +228,7 @@ export default function PlateCalculatorSheet({
   const lightBar = unit === "lbs" ? LIGHT_BAR_LB : LIGHT_BAR_KG;
   const bar = useLightBar ? lightBar : standardBar;
   const kitOptions = { smallPlates, barWeight: bar };
-  const baseBreakdown = platesInKit(weightKg, unit, kitOptions);
+  const baseBreakdown = nearestPlatesInKit(weightKg, unit, kitOptions);
   const denominations = plateKitDenominations(unit, smallPlates);
 
   const activeDraft =
@@ -403,7 +404,10 @@ export default function PlateCalculatorSheet({
 
         {!isCustom && baseBreakdown && baseBreakdown.remainder > 0 && (
           <p className="text-xs text-muted-foreground leading-relaxed">
-            {baseBreakdown.remainder} {label} can’t be loaded with{" "}
+            <span className="font-mono tabular-nums">
+              {formatLoad(weightKg, unit)}
+            </span>{" "}
+            can’t be loaded with{" "}
             {smallPlates ? "this plate set" : "standard plates"}. Nearest:{" "}
             <span className="font-mono tabular-nums text-foreground">
               {baseBreakdown.loadable} {label}

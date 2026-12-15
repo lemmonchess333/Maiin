@@ -198,4 +198,25 @@ describe("weeklyVolumeTargets — the person's own week", () => {
     );
     expect(low).toEqual([]);
   });
+
+  it("does not drop a muscle's minimum floor to 0 when the user removes every exercise for it", () => {
+    const { state, profile } = firstPlan({
+      daysPerWeek: 4,
+      sessionMinutes: 60,
+      experience: "intermediate",
+    });
+    const withoutCalves = {
+      ...state,
+      workouts: state.workouts.map((d) => ({
+        ...d,
+        exercises: d.exercises.filter(
+          (ex) =>
+            !ex.exerciseId.includes("calf") &&
+            ex.exerciseId !== "seated-leg-curl"
+        ),
+      })),
+    };
+    const targets = volumeTargetsFor(profile, withoutCalves);
+    expect(targets.get("Calves")!.low).toBeGreaterThan(0);
+  });
 });

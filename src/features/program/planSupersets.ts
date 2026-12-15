@@ -23,7 +23,10 @@ import { toExperience } from "./experienceModel";
 import type { Experience, ProgramExercise } from "./programTypes";
 import { pairedWithNext } from "./pairSlot";
 import type { SessionSuperset } from "./superset";
-import { primaryJudgementForExercise } from "./volumeModel";
+import {
+  judgementCreditsFor,
+  primaryJudgementForExercise,
+} from "./volumeModel";
 
 /** The longest session a plan pairs lifts in (Lift22 call 1): from 60
  *  minutes a day holds five lifts and keeps straight sets. */
@@ -68,13 +71,24 @@ function mayPair(ex: Pairable): boolean {
   );
 }
 
-/** Whether two neighbouring lifts may be done as a pair. */
+/** Whether two neighbouring lifts may be done as a pair. Never pairs two
+ *  lifts targeting the same primary muscle or where one lift's primary
+ *  muscle is a taxed secondary synergist of its partner (e.g. chest press
+ *  + triceps pushdown, or row + biceps curl). */
 export function canPair(a: Pairable, b: Pairable): boolean {
   if (!mayPair(a) || !mayPair(b)) return false;
   if (!isIsolation(a) && !isIsolation(b)) return false;
   const muscleA = primaryJudgementForExercise(a);
   const muscleB = primaryJudgementForExercise(b);
-  return muscleA !== null && muscleB !== null && muscleA !== muscleB;
+  if (muscleA === null || muscleB === null || muscleA === muscleB) {
+    return false;
+  }
+  const creditsA = judgementCreditsFor(a);
+  const creditsB = judgementCreditsFor(b);
+  if (creditsA?.has(muscleB) || creditsB?.has(muscleA)) {
+    return false;
+  }
+  return true;
 }
 
 /** The day's lifts with no pairs. */

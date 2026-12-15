@@ -1,5 +1,12 @@
 import { useMemo, useState } from "react";
-import { ArrowRight, Check, Dumbbell, Plus, Settings, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Dumbbell,
+  Plus,
+  Settings,
+  Trash2,
+} from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
@@ -10,8 +17,11 @@ import { cn } from "@/lib/utils";
 import type {
   Equipment,
   Experience,
+  PrimaryGoal,
   WorkoutDay,
 } from "@/features/program/programTypes";
+import type { StartingLoadContext } from "@/features/program/startingLoads";
+import type { LiftUnit } from "@/lib/liftLoad";
 import {
   adaptWorkoutDayForGymProfile,
   addCustomGymProfile,
@@ -31,6 +41,10 @@ export interface GymProfileSheetProps {
   defaultPullUpBar?: boolean;
   injuries?: readonly string[];
   experience?: Experience;
+  primaryGoal?: PrimaryGoal;
+  loadContext?: StartingLoadContext;
+  loadUnit?: LiftUnit;
+  smallPlates?: boolean;
   /** Starts today's workout with the adapted clone without modifying the main plan. */
   onStartWithProfile: (adaptedDay: WorkoutDay, profile: GymProfile) => void;
   /** Navigates to Settings → Lift plan to update the permanent default gym. */
@@ -54,6 +68,10 @@ export default function GymProfileSheet({
   defaultPullUpBar = true,
   injuries = [],
   experience,
+  primaryGoal,
+  loadContext,
+  loadUnit,
+  smallPlates = false,
   onStartWithProfile,
   onOpenSettings,
 }: GymProfileSheetProps) {
@@ -95,9 +113,24 @@ export default function GymProfileSheet({
       day,
       selectedProfile,
       injuries,
-      experience
+      experience,
+      {
+        primaryGoal,
+        loadContext,
+        loadUnit,
+        smallPlates,
+      }
     );
-  }, [day, selectedProfile, injuries, experience]);
+  }, [
+    day,
+    selectedProfile,
+    injuries,
+    experience,
+    primaryGoal,
+    loadContext,
+    loadUnit,
+    smallPlates,
+  ]);
 
   const handleSaveCustom = () => {
     const clean = newName.trim();
@@ -221,7 +254,8 @@ export default function GymProfileSheet({
                       onClick={() => setNewBarbell((v) => !v)}
                       className={cn(
                         "min-h-11 rounded-full px-3 text-xs",
-                        newBarbell && "border-primary bg-primary/10 text-foreground"
+                        newBarbell &&
+                          "border-primary bg-primary/10 text-foreground"
                       )}
                     >
                       {newBarbell ? "Barbell & rack ✓" : "+ Barbell & rack"}
@@ -353,7 +387,9 @@ export default function GymProfileSheet({
                       aria-hidden="true"
                       className="size-3 shrink-0 text-muted-foreground"
                     />
-                    <span className="truncate font-semibold">{swap.toName}</span>
+                    <span className="truncate font-semibold">
+                      {swap.toName}
+                    </span>
                   </li>
                 ))}
               </ul>

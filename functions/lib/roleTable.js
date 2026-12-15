@@ -354,6 +354,7 @@ module.exports = {
   SIX_REP_FLOOR_IDS,
   exerciseRole,
   hasSixRepFloor,
+  isFloorDeadlift,
   isUnloadedBodyweight,
   takesBodyweightFloor,
   roleReps,

@@ -230,6 +230,7 @@ import {
   formatTargetLoad,
   kitLoadIn,
   kitLoadToKg,
+  loadGridFor,
   targetLoadKg,
 } from "@/features/program/loadSteps";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
@@ -1999,9 +2000,30 @@ export default function WorkoutSession({
     const takeTurn = (to: NonNullable<typeof turn>) => {
       setCurrentExIndex(to.exerciseIndex);
       setCurrentSetIndex(to.setIndex);
-      if (!to.rest) stopRest();
-      else if (autoRest)
-        startRest(day.exercises[targetExIdx], set.type === "warmup");
+      if (!to.rest) {
+        stopRest();
+      } else if (autoRest) {
+        const afterWarmup = set.type === "warmup";
+        let restExercise = day.exercises[targetExIdx];
+        let longestSec = -1;
+        for (const memberIdx of members ?? [targetExIdx]) {
+          const candidate = day.exercises[memberIdx];
+          if (!candidate) continue;
+          const custom = restOverrides[candidate.exerciseId];
+          const sec = afterWarmup
+            ? custom && custom > 0
+              ? Math.min(WARMUP_REST_SECONDS, custom)
+              : warmupRestSecondsFor(candidate, { fixedRest, sessionMinutes })
+            : custom && custom > 0
+              ? custom
+              : restSecondsFor(candidate, { fixedRest, sessionMinutes });
+          if (sec > longestSec) {
+            longestSec = sec;
+            restExercise = candidate;
+          }
+        }
+        startRest(restExercise, afterWarmup);
+      }
     };
 
     if (isLastSet) {
@@ -2076,6 +2098,24 @@ export default function WorkoutSession({
   /* Apple Watch lifting companion (pure WatchConnectivity, zero HealthKit):
      mirrors the live cursor set and rest countdown to the Watch and accepts
      validated log_set / skip_rest / extend_rest wrist commands. */
+  const defaultWatchStep =
+    liftUnit === "lbs" ? (smallPlates ? 2.5 : 5) : smallPlates ? 1.25 : 2.5;
+  const watchWeightStep = (() => {
+    if (!cursorSet) return defaultWatchStep;
+    const grid = loadGridFor(
+      cursorSet.exercise.exerciseId,
+      smallPlates,
+      liftUnit
+    );
+    const currentKg = Math.max(0, cursorSet.set.weight);
+    const nextKg = grid.above(currentKg);
+    const stepDisplay = loadIn(nextKg - currentKg, liftUnit);
+    const maxStep = liftUnit === "lbs" ? 10 : 5;
+    return stepDisplay > 0 && stepDisplay <= maxStep
+      ? stepDisplay
+      : defaultWatchStep;
+  })();
+
   const { connected: watchConnected } = useWatchLiftCompanion({
     uid: user?.uid ?? null,
     state:
@@ -2092,14 +2132,7 @@ export default function WorkoutSession({
               ? loadIn(cursorSet.set.weight, liftUnit)
               : 0,
             weightUnit: liftUnitLabel(liftUnit),
-            weightStep:
-              liftUnit === "lbs"
-                ? smallPlates
-                  ? 2.5
-                  : 5
-                : smallPlates
-                  ? 1.25
-                  : 2.5,
+            weightStep: watchWeightStep,
             reps: cursorSet?.set.reps ?? 0,
             isBodyweight: cursorSet
               ? isBodyweightExerciseId(cursorSet.exercise.exerciseId)
@@ -3613,7 +3646,12 @@ export default function WorkoutSession({
                                       }
                                       if (
                                         !isTimedExercise &&
-                                        prior.weight > 0
+                                        (prior.weight > 0 ||
+                                          (prior.weight === 0 &&
+                                            currentExercise &&
+                                            isBodyweightExerciseId(
+                                              currentExercise.exerciseId
+                                            )))
                                       ) {
                                         updateSetLog(
                                           currentExIndex,

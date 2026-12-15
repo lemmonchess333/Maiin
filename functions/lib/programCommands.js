@@ -79,7 +79,12 @@ const {
 // The role an exercise takes in the plan (pinned to the client's by
 // roleTable.cross.test.ts): Lift5's Replace keeps the slot's numbers within
 // a role and takes the role table's across one.
-const { exerciseRole } = require("./roleTable");
+const {
+  MIN_BODYWEIGHT_REPS,
+  exerciseRole,
+  isFloorDeadlift,
+  takesBodyweightFloor,
+} = require("./roleTable");
 // The lifter's kit (pinned by loadKit.cross.test.ts): small plates put away
 // move the plan's weights onto the plates left (setProgramSettings).
 const { smallPlatesPutAway } = require("./loadKit");
@@ -2257,9 +2262,53 @@ function replaceExercise(state, command, profile) {
     exercises: d.exercises.map((ex, i) => (i === idx ? replacement : ex)),
   }));
   // Lift5: within a role the slot's numbers stay, the person's own among
-  // them; across one the replacement takes its role's, no more sets than
-  // the slot had.
-  if (exerciseRole(old) === exerciseRole(replacement)) return replaced;
+  // them (still enforcing the floor-deadlift 3-set cap and easy-bodyweight
+  // 8-rep floor); across one the replacement takes its role's, no more sets
+  // than the slot had.
+  if (exerciseRole(old) === exerciseRole(replacement)) {
+    const sets = isFloorDeadlift(replacement.exerciseId)
+      ? Math.min(replacement.sets, 3)
+      : replacement.sets;
+    const baseSets =
+      replacement.baseSets !== undefined &&
+      isFloorDeadlift(replacement.exerciseId)
+        ? Math.min(replacement.baseSets, 3)
+        : replacement.baseSets;
+    const liftToFloor =
+      takesBodyweightFloor(replacement) &&
+      replacement.reps < MIN_BODYWEIGHT_REPS;
+    const repShift = liftToFloor ? MIN_BODYWEIGHT_REPS - replacement.reps : 0;
+    const reps = liftToFloor ? MIN_BODYWEIGHT_REPS : replacement.reps;
+    const baseReps = liftToFloor
+      ? Math.max(
+          replacement.baseReps !== undefined ? replacement.baseReps : reps,
+          MIN_BODYWEIGHT_REPS
+        )
+      : replacement.baseReps;
+    const repRangeMax =
+      liftToFloor && replacement.repRangeMax !== undefined
+        ? replacement.repRangeMax + repShift
+        : replacement.repRangeMax;
+    if (
+      sets === replacement.sets &&
+      baseSets === replacement.baseSets &&
+      !liftToFloor
+    ) {
+      return replaced;
+    }
+    const floored = {
+      ...replacement,
+      sets,
+      reps,
+      ...(baseReps !== undefined ? { baseReps } : {}),
+      ...(repRangeMax !== undefined ? { repRangeMax } : {}),
+      ...(baseSets !== undefined ? { baseSets } : {}),
+    };
+    return mapWorkoutDay(replaced, command.dayIndex, (d) => ({
+      ...d,
+      exercises: d.exercises.map((ex, i) => (i === idx ? floored : ex)),
+    }));
+  }
   return {
     ...replaced,
     workouts: withRoleNumbers(

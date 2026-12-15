@@ -185,3 +185,51 @@ export function platesInKit(
   const target = Math.round(kgToLb(targetKg) * 100) / 100;
   return platesPerSide(target, bar, smallPlates ? MICRO_PLATES_LB : LB_PLATES);
 }
+
+export interface NearestPlateBreakdown extends PlateBreakdown {
+  /** Signed distance from target to `loadable` in the bar's unit (0 when exact). */
+  delta: number;
+  /** True when rounding up to the next plate step is strictly closer than flooring. */
+  roundedUp: boolean;
+}
+
+/**
+ * Like `platesInKit`, but when a target falls between two loadable plate
+ * steps, chooses whichever loadable weight (floor or ceiling) is strictly
+ * closer — breaking ties toward the lighter weight so `61 kg → 60 kg` stays
+ * conservative while `62 kg → 62.5 kg` and `139 lb → 140 lb` avoid dropping
+ * nearly a full plate step.
+ */
+export function nearestPlatesInKit(
+  targetKg: number,
+  unit: LiftUnit,
+  options?: PlatesInKitOptions
+): NearestPlateBreakdown | null {
+  const floor = platesInKit(targetKg, unit, options);
+  if (!floor) return null;
+  if (floor.remainder === 0) {
+    return { ...floor, delta: 0, roundedUp: false };
+  }
+  const smallPlates = options?.smallPlates === true;
+  const plates = plateKitDenominations(unit, smallPlates);
+  const smallestPlate = plates[plates.length - 1];
+  const step = smallestPlate * 2;
+  const targetInUnit =
+    unit === "lbs" ? Math.round(kgToLb(targetKg) * 100) / 100 : targetKg;
+  const floorDelta = Math.round((targetInUnit - floor.loadable) * 100) / 100;
+  const ceilTarget = Math.round((floor.loadable + step) * 100) / 100;
+  const ceilDelta = Math.round((ceilTarget - targetInUnit) * 100) / 100;
+
+  if (ceilDelta + 1e-6 < floorDelta) {
+    const ceil = platesPerSide(ceilTarget, floor.bar, [...plates]);
+    if (ceil) {
+      return {
+        ...ceil,
+        remainder: ceilDelta,
+        delta: ceilDelta,
+        roundedUp: true,
+      };
+    }
+  }
+  return { ...floor, delta: floorDelta, roundedUp: false };
+}
