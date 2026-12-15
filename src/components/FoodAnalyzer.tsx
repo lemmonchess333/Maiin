@@ -36,6 +36,11 @@ import { modelNumber } from "@/lib/foodParseHelpers";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import { appErrorMessage } from "@/lib/callableErrors";
+import {
+  classifyCallableError,
+  classifyHttpStatus,
+  recordCallableLatency,
+} from "@/lib/perfTelemetry";
 import { haptic } from "@/lib/haptic";
 import { isPhotoShareSupported, sharePhotoToLibrary } from "@/lib/sharePhoto";
 import FoodCameraModal, {
@@ -163,7 +168,30 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
     `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json` +
     `?fields=product_name,brands,nutriments,serving_size,image_url`;
 
-  const res = await fetch(url);
+  const startedAt =
+    typeof performance !== "undefined" ? performance.now() : Date.now();
+  let res: Response;
+  try {
+    res = await fetch(url);
+  } catch (err) {
+    recordCallableLatency({
+      endpoint: "barcodeLookup",
+      callMs:
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+        startedAt,
+      ok: false,
+      status: classifyCallableError(err),
+    });
+    throw err;
+  }
+  recordCallableLatency({
+    endpoint: "barcodeLookup",
+    callMs:
+      (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+      startedAt,
+    ok: res.ok || res.status === 404,
+    status: res.status === 404 ? "ok" : classifyHttpStatus(res.status),
+  });
   /* An unknown code can come back as a 404 as well as with `status: 0`.
      Either way the database has no such product, which is not a failure
      to reach it. */

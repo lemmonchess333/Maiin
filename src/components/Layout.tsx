@@ -49,6 +49,14 @@ import {
   useState,
 } from "react";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
+import { completeTabSwitch } from "@/lib/perfTelemetry";
+
+/** Mounted inside `<Suspense>` beside `<Outlet />`, so its effect runs only
+ *  after any lazy tab chunk resolves and the destination page commits. */
+function TabPaintBeacon({ pathname }: { pathname: string }) {
+  useEffect(() => completeTabSwitch(pathname), [pathname]);
+  return null;
+}
 
 /** Queue state describes local persistence, not network connectivity. */
 function useQueuedChanges(uid: string | null) {
@@ -402,6 +410,7 @@ export default function Layout() {
             fallback={<RoutePlaceholder pathname={location.pathname} />}
           >
             <Outlet />
+            <TabPaintBeacon pathname={location.pathname} />
           </Suspense>
         </div>
       </main>

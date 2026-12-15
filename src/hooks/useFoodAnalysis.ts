@@ -6,6 +6,11 @@ import { functionEndpoint } from "@/lib/functionEndpoint";
 import type { User } from "firebase/auth";
 import { describeReason, traceBoot } from "@/lib/bootTrace";
 import {
+  classifyCallableError,
+  classifyHttpStatus,
+  recordCallableLatency,
+} from "@/lib/perfTelemetry";
+import {
   AI_ANALYSIS_OFF_MESSAGE,
   AI_ANALYSIS_OFF_REASON,
 } from "@/lib/aiConsent";
@@ -30,6 +35,7 @@ const ANALYZE_TIMEOUT_MS = 45_000;
  */
 async function tracedPost(
   label: string,
+  endpoint: "analyzeFood" | "analyzeFoodText",
   user: User,
   url: string,
   body: unknown,
@@ -37,6 +43,8 @@ async function tracedPost(
   started: number
 ): Promise<Response> {
   const since = () => `${Date.now() - started} ms`;
+  const perfStart =
+    typeof performance !== "undefined" ? performance.now() : started;
   try {
     const token = await user.getIdToken();
     traceBoot(`${label}: signed the request in ${since()}`);
@@ -50,9 +58,25 @@ async function tracedPost(
       signal,
     });
     traceBoot(`${label}: server answered ${response.status} in ${since()}`);
+    recordCallableLatency({
+      endpoint,
+      callMs:
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+        perfStart,
+      ok: response.ok,
+      status: classifyHttpStatus(response.status),
+    });
     return response;
   } catch (err) {
     traceBoot(`${label}: failed after ${since()} (${describeReason(err)})`);
+    recordCallableLatency({
+      endpoint,
+      callMs:
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+        perfStart,
+      ok: false,
+      status: classifyCallableError(err),
+    });
     throw err;
   }
 }
@@ -166,6 +190,7 @@ export function useFoodAnalysis() {
 
       const response = await tracedPost(
         "Scan",
+        "analyzeFood",
         user,
         FUNCTION_URL,
         detail ? { imageBase64, detail } : { imageBase64 },
@@ -233,6 +258,7 @@ export function useFoodAnalysis() {
 
       const response = await tracedPost(
         "Typed meal",
+        "analyzeFoodText",
         user,
         TEXT_FUNCTION_URL,
         { text },

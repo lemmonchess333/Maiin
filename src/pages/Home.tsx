@@ -37,6 +37,7 @@ import FirstWeekCard from "@/components/home/FirstWeekCard";
 import StarterDoneCard from "@/components/run/StarterDoneCard";
 import { starterGoalReached } from "@/features/program/starterProgress";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
+import { recordHomeReady } from "@/lib/perfTelemetry";
 import NewBadgeRow from "@/components/home/NewBadgeRow";
 import YearRecapRow from "@/components/home/YearRecapRow";
 
@@ -322,6 +323,7 @@ export default function Home() {
       if (homeRenderStartRef.current === 0) return;
       const ms = performance.now() - homeRenderStartRef.current;
       trackHomeEvent("home_initial_render_ms", { durationMs: Math.round(ms) });
+      recordHomeReady();
       homeRenderReportedRef.current = true;
     },
     [mealsLoading, programLoading]

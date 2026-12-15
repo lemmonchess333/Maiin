@@ -115,6 +115,49 @@ function releaseDebugTokenGuard(): Plugin {
 }
 
 /**
+ * Transparently routes app imports of `firebase/firestore` and
+ * `firebase/functions` through `firestoreMeter.ts` and `functionsMeter.ts`
+ * in browser/iOS builds so every read, listener, and callable is measured
+ * from one chokepoint with zero per-file churn. Vitest uses its own
+ * `vitest.config.ts`, so existing module mocks are untouched.
+ */
+function telemetryMeterPlugin(): Plugin {
+  const firestoreMeterPath = path.resolve(
+    import.meta.dirname,
+    "src/lib/firestoreMeter.ts"
+  );
+  const functionsMeterPath = path.resolve(
+    import.meta.dirname,
+    "src/lib/functionsMeter.ts"
+  );
+  const srcRoot = path.resolve(import.meta.dirname, "src") + path.sep;
+  const testRoot = path.resolve(import.meta.dirname, "src/test") + path.sep;
+  return {
+    name: "tropos-telemetry-meter",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (!importer) return null;
+      const cleanImporter = path.resolve(importer.split("?")[0]);
+      if (!cleanImporter.startsWith(srcRoot)) return null;
+      if (cleanImporter.startsWith(testRoot)) return null;
+      if (
+        source === "firebase/firestore" &&
+        cleanImporter !== firestoreMeterPath
+      ) {
+        return firestoreMeterPath;
+      }
+      if (
+        source === "firebase/functions" &&
+        cleanImporter !== functionsMeterPath
+      ) {
+        return functionsMeterPath;
+      }
+      return null;
+    },
+  };
+}
+
+/**
  * Function form so we can read the resolved Vite mode. `--mode=test`
  * builds (driven by `npm run build:e2e` and the emulator-tests
  * workflow) install the e2eMarkerPlugin. The marker is the second
@@ -139,6 +182,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     releaseDebugTokenGuard(),
+    telemetryMeterPlugin(),
     universalLinksPlugin(
       process.env.IOS_APP_ID_PREFIX,
       isFirebaseHosting && !isCapacitor
