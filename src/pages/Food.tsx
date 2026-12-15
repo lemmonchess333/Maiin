@@ -2377,9 +2377,10 @@ export default function Food() {
     />
   );
   const readError = mealsError ? (
-    <div
+    <Card
+      tone="flat"
       role="alert"
-      className="ds-card flex items-center justify-between gap-3 p-4"
+      className="flex items-center justify-between gap-3"
     >
       <p className="text-sm">Couldn’t load your food diary.</p>
       <Button
@@ -2392,7 +2393,7 @@ export default function Food() {
       >
         {mealsLoading ? "Retrying…" : "Retry"}
       </Button>
-    </div>
+    </Card>
   ) : null;
   // Keep date navigation available during a cold read or failure. A failed
   // read is never painted as a successful day with zero calories.

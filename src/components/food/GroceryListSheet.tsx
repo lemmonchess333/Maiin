@@ -73,10 +73,7 @@ export default function GroceryListSheet({
     () => items.filter((item) => !item.checked),
     [items]
   );
-  const checked = useMemo(
-    () => items.filter((item) => item.checked),
-    [items]
-  );
+  const checked = useMemo(() => items.filter((item) => item.checked), [items]);
 
   const handleAddManual = () => {
     const clean = newItemName.trim();
@@ -142,7 +139,7 @@ export default function GroceryListSheet({
             "flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors",
             item.checked
               ? "border-foreground bg-foreground text-background"
-              : "border-border bg-transparent"
+              : "border-2 border-muted-foreground/80 bg-transparent dark:border dark:border-border dark:bg-muted"
           )}
         >
           {item.checked && <Check className="size-3.5" />}

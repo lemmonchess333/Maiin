@@ -36,11 +36,13 @@ describe("Banner — variants", () => {
     expect(banner.style.background).toBe("");
   });
 
-  it("warning variant tints surface with amber at 8% (hex 14)", () => {
+  it("warning variant tints surface with the semantic warning token", () => {
     render(<Banner variant="warning" title="Schedule compressed" />);
     const banner = screen.getByRole("alert") as HTMLElement;
-    // #D97706 with hex 14 alpha ≈ rgba(217, 119, 6, 0.08).
-    expect(banner.style.background).toContain("rgba(217, 119, 6, 0.08)");
+    expect(banner.className).toContain("bg-warning-bg");
+    expect(banner.className).toContain("border-warning/20");
+    // No inline surface colour on the token path.
+    expect(banner.style.background).toBe("");
   });
 });
 

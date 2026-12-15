@@ -87,11 +87,9 @@ describe("NonRaceGoalProgress", () => {
     // The goal is known, so it is said; the count is not, so it is held.
     expect(container.textContent).toContain("/ 2");
     expect(container.querySelectorAll(".ds-skeleton")).toHaveLength(2);
-    expect(container.querySelector("progress")).toHaveAttribute("value", "0");
-    expect(container.querySelector("progress")).toHaveAttribute(
-      "aria-hidden",
-      "true"
-    );
+    const bar = container.querySelector("[role='progressbar']");
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+    expect(bar).toHaveAttribute("aria-hidden", "true");
     // Still said to a screen reader, which the held words are kept from.
     expect(screen.getByText("Loading your runs…")).toHaveClass("sr-only");
   });

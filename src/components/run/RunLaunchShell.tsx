@@ -207,7 +207,6 @@ export default function RunLaunchShell({
               {onPlaceChange && (
                 <Button
                   variant="neutral"
-                  size="sm"
                   fullWidth
                   onClick={() => onPlaceChange("treadmill")}
                 >
@@ -223,7 +222,7 @@ export default function RunLaunchShell({
       <div className="relative z-20 shrink-0 max-h-[74%] overflow-y-auto rounded-t-3xl border-t border-border/50 bg-background px-4 pt-2.5 pb-[calc(1rem+var(--safe-bottom))] shadow-[var(--ds-shadow-nav)] dark:border-white/[0.08]">
         <div
           aria-hidden="true"
-          className="mx-auto mb-3 h-1 w-9 rounded-full bg-border"
+          className="mx-auto mb-3 h-1 w-10 rounded-full bg-border"
         />
         {children}
       </div>

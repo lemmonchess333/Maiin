@@ -17,8 +17,11 @@
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Spinner";
+import { goBackOr } from "@/lib/backNavigation";
+import { haptic } from "@/lib/haptic";
 import type { SessionDocStatus } from "@/hooks/useSessionDoc";
 
 export default function SessionLoadState({
@@ -50,7 +53,7 @@ export default function SessionLoadState({
 
   if (status === "loading") {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
+      <div className="min-h-[60vh] flex items-center justify-center">
         <Spinner size="lg" variant="primary" label={loadingLabel} />
       </div>
     );
@@ -58,24 +61,32 @@ export default function SessionLoadState({
 
   const failed = status === "failed";
   return (
-    <div className="min-h-screen bg-background px-4 pt-6">
+    <div className="space-y-4">
       <IconButton
         icon={<ChevronLeft className="size-5" />}
         aria-label="Back"
         variant="ghost"
-        onClick={() => navigate(-1)}
+        className="-ml-2"
+        onClick={() => {
+          haptic("light");
+          goBackOr(navigate, backHref);
+        }}
       />
-      <EmptyState
-        icon={icon}
-        accent={accent}
-        headline={failed ? failedHeadline : missingHeadline}
-        sub={failed ? failedSub : missingSub}
-        action={
-          failed
-            ? { label: "Try again", onClick: onRetry }
-            : { label: backLabel, href: backHref }
-        }
-      />
+      {failed ? (
+        <ErrorState
+          title={failedHeadline}
+          description={failedSub}
+          retry={{ label: "Try again", onClick: onRetry }}
+        />
+      ) : (
+        <EmptyState
+          icon={icon}
+          accent={accent}
+          headline={missingHeadline}
+          sub={missingSub}
+          action={{ label: backLabel, href: backHref }}
+        />
+      )}
     </div>
   );
 }

@@ -148,7 +148,6 @@ export default function FollowList({ kind }: { kind: FollowListKind }) {
           goBackOr(navigate, "/social");
         }}
         variant="ghost"
-        size="sm"
         leftIcon={<ChevronLeft className="size-4" />}
         className="-ml-2 text-muted-foreground hover:text-foreground"
       >

@@ -1,4 +1,5 @@
 import { Button } from "./Button";
+import { SECONDARY_ON_CARD_EDGE } from "./buttonClasses";
 import { Dialog } from "./Dialog";
 import { haptic } from "@/lib/haptic";
 import type { Ref } from "react";
@@ -89,7 +90,7 @@ export function ConfirmDialogActions({
           onCancel();
         }}
         variant="secondary"
-        className="min-w-fit flex-1"
+        className={`min-w-fit flex-1 ${SECONDARY_ON_CARD_EDGE}`}
       >
         {cancelLabel}
       </Button>

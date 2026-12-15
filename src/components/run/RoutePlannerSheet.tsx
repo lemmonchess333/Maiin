@@ -296,11 +296,7 @@ export default function RoutePlannerSheet({
               </>
             )}
             {waypoints.length >= 3 && !isLoopClosed(waypoints) && (
-              <Button
-                variant="sport-tinted"
-                size="sm"
-                onClick={handleCloseLoop}
-              >
+              <Button variant="sport-tinted" onClick={handleCloseLoop}>
                 Close the loop
               </Button>
             )}

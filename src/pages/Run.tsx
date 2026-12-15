@@ -3174,10 +3174,7 @@ export default function Run() {
                         }}
                       />
                     ))}
-                    <p
-                      className="text-micro ml-2 font-mono"
-                      style={{ color: "rgba(255,255,255,0.5)" }}
-                    >
+                    <p className="text-micro ml-2 font-mono text-stage-muted">
                       {acc ? `\u00B1${Math.round(acc)} m` : "---"}
                     </p>
                   </div>
@@ -3191,10 +3188,7 @@ export default function Run() {
                       ? "Location is off for Tropos"
                       : "Finding GPS"}
                   </p>
-                  <p
-                    className="text-sm text-center max-w-[260px]"
-                    style={{ color: "rgba(255,255,255,0.6)" }}
-                  >
+                  <p className="text-sm text-center max-w-[260px] text-stage-muted">
                     {locationDenied
                       ? isNativePlatform()
                         ? "Turn it on in Settings to track this run with GPS, or track it without GPS."
@@ -3247,10 +3241,7 @@ export default function Run() {
                         >
                           Start anyway
                         </Button>
-                        <p
-                          className="text-xs text-center mt-2"
-                          style={{ color: "rgba(255,255,255,0.5)" }}
-                        >
+                        <p className="text-xs text-center mt-2 text-stage-muted">
                           Your run starts by itself when GPS finds you.
                         </p>
                       </div>
@@ -3264,17 +3255,15 @@ export default function Run() {
                      Start anyway it is the quieter choice. */
                       <div className="w-full">
                         {locationDenied ? (
-                          <button
-                            type="button"
+                          <Button
+                            variant="sport"
+                            size="lg"
+                            fullWidth
                             onClick={handleSwitchToManual}
-                            className="w-full py-3.5 rounded-2xl font-semibold text-sm transition-transform active:scale-95"
-                            style={{
-                              background: THEME.running,
-                              color: "hsl(var(--stage))",
-                            }}
+                            className="rounded-2xl"
                           >
                             Track without GPS
-                          </button>
+                          </Button>
                         ) : (
                           <Button
                             variant="ghost"
@@ -3285,10 +3274,7 @@ export default function Run() {
                             Track without GPS
                           </Button>
                         )}
-                        <p
-                          className="text-xs text-center mt-2"
-                          style={{ color: "rgba(255,255,255,0.5)" }}
-                        >
+                        <p className="text-xs text-center mt-2 text-stage-muted">
                           Record time now and enter distance after.
                         </p>
                       </div>

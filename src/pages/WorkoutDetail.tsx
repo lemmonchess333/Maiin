@@ -705,7 +705,6 @@ function WorkoutDetailContent() {
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
                     onClick={() => setSelectedMuscleGroup(null)}
                     className="-mr-2 text-xs font-semibold text-foreground"
                   >

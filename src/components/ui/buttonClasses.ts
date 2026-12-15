@@ -103,25 +103,28 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   // Filled coral CTA. The fill is --running-fill, NOT the bare identity:
   // white on #D4637A is 3.58:1. The identity itself still drives every
   // tint.
-  sport: "bg-running-fill text-white",
+  sport: "bg-running-fill text-white hover:bg-running-fill/90",
   // 10% coral tint surface + the AA coral TEXT step — pairs with the
   // standard destructive variant for sport-discipline actions that aren't
   // genuinely destructive. The tint is the identity coral; the label is
   // `--running-strong`, because the identity itself only reaches 2.74:1
   // on that tint over the page background (RunDetail / RunSummary render
   // these buttons directly on the canvas, not inside a card).
-  "sport-tinted": "bg-running/10 text-running-strong chip-edge",
+  "sport-tinted":
+    "bg-running/10 text-running-strong hover:bg-running/20 chip-edge",
   // Nutrition domain CTA. Filled uses `--nutrition-fill` (#B45309) under
   // white text, as `sport` uses `--running-fill`; the identity orange
   // (#D9884E) is too light for white text. The tinted
   // surface is the identity orange at 10%, with the theme-aware
   // `--nutrition-strong` text step on top.
-  nutrition: "bg-nutrition-fill text-white",
-  "nutrition-tinted": "bg-nutrition/10 text-nutrition-strong chip-edge",
+  nutrition: "bg-nutrition-fill text-white hover:bg-nutrition-fill/90",
+  "nutrition-tinted":
+    "bg-nutrition/10 text-nutrition-strong hover:bg-nutrition/20 chip-edge",
   // The lifting analogue: a lift's quieter Start (the compact card under
   // Home's hero), so a screen keeps one filled button and the lift keeps
   // its colour. `--lifting-strong` is the AA text step for a 12% tint.
-  "lifting-tinted": "bg-lifting/10 text-lifting-strong chip-edge",
+  "lifting-tinted":
+    "bg-lifting/10 text-lifting-strong hover:bg-lifting/20 chip-edge",
   neutral: NEUTRAL,
 };
 

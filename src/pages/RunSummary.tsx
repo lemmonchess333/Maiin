@@ -75,6 +75,7 @@ import { holdPlacedRun } from "@/lib/runPlacingHistory";
 import ElevationProfile from "../components/analytics/ElevationProfile";
 import ShareCardSheet from "@/components/share/ShareCardSheet";
 import CircleShareSheet from "@/components/social/CircleShareSheet";
+import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { THEME } from "../lib/theme";
@@ -217,9 +218,9 @@ const PRIVACY_ZONES_UNCHECKED =
   "Privacy zones are cut from the route before it’s saved, and they couldn’t be checked. Try again when you’re online.";
 
 /* Reusable retry banner. Shown above the action row on a save
- * failure. Coral-tinted to read as in-flow rather than modal-alert.
- * Used by both the valid-summary action stack and the InvalidRunReview
- * card when its "Save anyway" attempt fails. */
+ * failure. Uses the semantic warning Banner primitive rather than
+ * running coral so error states don't cross sport-coding or drop
+ * secondary text contrast on a tinted wash. */
 function RetryBanner({
   error,
   onRetry,
@@ -228,27 +229,17 @@ function RetryBanner({
   onRetry: () => void;
 }) {
   return (
-    <div
-      className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl bg-running/10 border border-running/25"
-      role="alert"
-    >
-      <AlertCircle
-        size={18}
-        className="mt-0.5 shrink-0 text-running"
-        aria-hidden="true"
-      />
-      <div className="flex-1 text-xs text-foreground/80">
-        <p className="font-medium text-running-strong">
-          Couldn’t save your run
-        </p>
-        <p className="mt-0.5 text-muted-foreground">
-          {error || "Couldn’t save this run."}
-        </p>
-      </div>
-      <Button variant="sport" className="shrink-0" onClick={onRetry}>
-        Retry
-      </Button>
-    </div>
+    <Banner
+      variant="warning"
+      icon={<AlertCircle className="size-[18px]" aria-hidden="true" />}
+      title="Couldn’t save your run"
+      description={error || "Couldn’t save this run."}
+      action={
+        <Button variant="primary" className="shrink-0" onClick={onRetry}>
+          Retry
+        </Button>
+      }
+    />
   );
 }
 

@@ -24,20 +24,14 @@ import { useMenuButton } from "@/hooks/useMenuButton";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
-import {
-  finishTimeLabel,
-  nearDistanceLabel,
-  paceLabel,
-} from "@/lib/runLabels";
+import { finishTimeLabel, nearDistanceLabel, paceLabel } from "@/lib/runLabels";
 import { parseLocalDate } from "@/lib/dateHelpers";
-import {
-  formatClock,
-  formatDayMonthYear,
-  withSign,
-} from "@/utils/formatters";
+import { formatClock, formatDayMonthYear, withSign } from "@/utils/formatters";
 import { boardRows, removeSegment, segmentRejection } from "@/lib/segments";
 import type { GPSPoint } from "@/lib/gps";
 import { toast } from "@/lib/toast";
+import { goBackOr } from "@/lib/backNavigation";
+import { haptic } from "@/lib/haptic";
 
 /** "12 Nov 2026", or nothing for an effort whose day can't be read. */
 function dayLabel(day: string | null): string {
@@ -114,7 +108,7 @@ export default function Segment() {
     try {
       await removeSegment(segment.id);
       toast.success("Segment deleted");
-      navigate(-1);
+      goBackOr(navigate, "/history");
     } catch (err) {
       setDeleting(false);
       toast.error(
@@ -126,9 +120,11 @@ export default function Segment() {
   return (
     <div className="space-y-4">
       <Button
-        onClick={() => navigate(-1)}
+        onClick={() => {
+          haptic("light");
+          goBackOr(navigate, "/history");
+        }}
         variant="ghost"
-        size="sm"
         leftIcon={<ChevronLeft className="size-4" />}
         className="-ml-2 text-muted-foreground hover:text-foreground"
       >
@@ -169,13 +165,13 @@ export default function Segment() {
                 />
                 <div
                   {...menu.menuProps}
-                  className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-border/50 bg-card shadow-xl transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
+                  className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-border/50 bg-card shadow-[var(--ds-shadow-elevated)] transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                 >
                   <button
                     type="button"
                     {...menu.itemProps}
                     onClick={menu.choose(() => setShowReport(true))}
-                    className="w-full flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
+                    className="w-full min-h-11 flex items-center gap-2 px-3 py-2.5 text-sm text-foreground hover:bg-muted focus-visible:bg-muted focus-visible:outline-none transition-colors"
                   >
                     <Flag className="size-4" aria-hidden="true" />
                     Report segment

@@ -122,7 +122,9 @@ export default function RecipeBuilderSheet({
     cookedTrim === "" ? undefined : parsePositive(cookedTrim);
   const cookedValid =
     cookedTrim === "" ||
-    (parsedCooked !== null && parsedCooked !== undefined && parsedCooked <= 50_000);
+    (parsedCooked !== null &&
+      parsedCooked !== undefined &&
+      parsedCooked <= 50_000);
 
   const resolvedIngredients = useMemo(
     () => rows.map((row) => scaleRecipeIngredient(row.base, row.qty)),
@@ -137,7 +139,13 @@ export default function RecipeBuilderSheet({
         : {}),
       ingredients: resolvedIngredients,
     }),
-    [servingsValid, parsedServings, parsedCooked, cookedValid, resolvedIngredients]
+    [
+      servingsValid,
+      parsedServings,
+      parsedCooked,
+      cookedValid,
+      resolvedIngredients,
+    ]
   );
 
   const wholePot = useMemo(
@@ -161,12 +169,21 @@ export default function RecipeBuilderSheet({
     for (const ing of resolvedIngredients) {
       const s = ing.servingSize?.trim();
       if (!s) continue;
-      const mult = s.match(/^(\d+(?:\.\d+)?)\s*(?:×|x)\s*(\d+(?:\.\d+)?)\s*(kg|g|oz|lbs?)\b/i);
+      const mult = s.match(
+        /^(\d+(?:\.\d+)?)\s*(?:×|x)\s*(\d+(?:\.\d+)?)\s*(kg|g|oz|lbs?)\b/i
+      );
       if (mult) {
         const m = Number(mult[1]);
         const v = Number(mult[2]);
         const u = mult[3].toLowerCase();
-        const factor = u === "kg" ? 1000 : u === "oz" ? 28.3495 : u.startsWith("lb") ? 453.592 : 1;
+        const factor =
+          u === "kg"
+            ? 1000
+            : u === "oz"
+              ? 28.3495
+              : u.startsWith("lb")
+                ? 453.592
+                : 1;
         if (Number.isFinite(m * v) && m * v > 0) total += m * v * factor;
         continue;
       }
@@ -174,7 +191,14 @@ export default function RecipeBuilderSheet({
       if (direct) {
         const v = Number(direct[1]);
         const u = direct[2].toLowerCase();
-        const factor = u === "kg" ? 1000 : u === "oz" ? 28.3495 : u.startsWith("lb") ? 453.592 : 1;
+        const factor =
+          u === "kg"
+            ? 1000
+            : u === "oz"
+              ? 28.3495
+              : u.startsWith("lb")
+                ? 453.592
+                : 1;
         if (Number.isFinite(v) && v > 0) total += v * factor;
         continue;
       }
@@ -319,11 +343,7 @@ export default function RecipeBuilderSheet({
   };
 
   const canSave =
-    !!name.trim() &&
-    servingsValid &&
-    cookedValid &&
-    rows.length > 0 &&
-    !saving;
+    !!name.trim() && servingsValid && cookedValid && rows.length > 0 && !saving;
 
   const submit = async (andLog: boolean) => {
     if (!canSave || pending.current || !parsedServings) return;
@@ -501,8 +521,13 @@ export default function RecipeBuilderSheet({
             </span>
           </div>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="font-figure tabular-nums text-lg font-bold text-foreground">
-              {formatCalories(perServing.calories)} {CALORIE_UNIT}
+            <span className="inline-flex items-baseline gap-1">
+              <span className="font-figure tabular-nums text-lg font-bold text-foreground">
+                {formatCalories(perServing.calories)}
+              </span>{" "}
+              <span className="text-sm font-medium text-muted-foreground">
+                {CALORIE_UNIT}
+              </span>
             </span>
             <span className="text-xs text-muted-foreground font-mono tabular-nums">
               P {formatMacro(perServing.protein)}g · C{" "}

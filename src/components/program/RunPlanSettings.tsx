@@ -1687,7 +1687,7 @@ export default function RunPlanSettings({
       {/* ── Sticky save bar (only when there's a run-plan change) ─────── */}
       {(dirty || saving) && (
         <div
-          className="sticky z-20 -mx-[16px] px-[16px] pt-3 pb-3 bg-background/92 backdrop-blur border-t border-border transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
+          className="sticky z-20 -mx-[16px] px-[16px] pt-3 pb-3 bg-background/92 backdrop-blur border-t border-border shadow-[var(--ds-shadow-nav)] transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
           style={{
             bottom:
               "calc(var(--tab-bar-height) + var(--safe-bottom) + var(--mini-bar-height, 0px))",

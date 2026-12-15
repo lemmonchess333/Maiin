@@ -323,7 +323,7 @@ function PageLoader() {
   // first paint of an un-cached chunk. Padding matches Layout's <main>.
   const { pathname } = useLocation();
   return (
-    <div className="max-w-md mx-auto px-4 py-6 sm:py-7">
+    <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] py-6 sm:py-7">
       <RoutePlaceholder pathname={pathname} />
     </div>
   );
