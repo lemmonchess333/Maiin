@@ -1012,13 +1012,19 @@ function ProgramInner() {
   );
 
   // Whether ProgrammeRunSection should mount: on any day with a scheduled run,
-  // on any day for a run-only user, or on a Rest day when a structured run plan
-  // (Race / Rolling / Starter) provides useful context below the rest card.
+  // when opened via an explicit `?tab=run` deep link (even for a freeform
+  // lifter), on any day for a run-only user, or on a Rest day when a structured
+  // run plan (Race / Rolling / Starter) provides context below the rest card.
   // Pure Lift-only days stay focused on the lift without stacking run cards below.
+  const explicitRunDeepLink =
+    urlTab === "run" && chosenDate === null && chosenOverflowLift === null;
   const shouldMountRunSection =
     !isViewingHistory &&
     Boolean(profile) &&
-    (hasRunOnView || liftDayCount === 0 || (isRestDay && hasStructuredRuns));
+    (hasRunOnView ||
+      explicitRunDeepLink ||
+      liftDayCount === 0 ||
+      (isRestDay && hasStructuredRuns));
 
   return (
     <PageShell
@@ -1362,7 +1368,9 @@ function ProgramInner() {
           refreshRef={runSectionRefreshRef}
           controlledDateKey={selectedDate}
           unifiedMode
-          hideNonRunDayCard={hasLiftOnView || isRestDay}
+          hideNonRunDayCard={
+            (hasLiftOnView || isRestDay) && !explicitRunDeepLink
+          }
           lighterWeekNotice={!hasLiftOnView ? deloadBannerNode : null}
         />
       )}
