@@ -1,5 +1,4 @@
 import {
-  lazy,
   Suspense,
   useCallback,
   useEffect,
@@ -15,10 +14,11 @@ import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { preloadTab } from "@/lib/preloadTab";
 import { markTabSwitchStart } from "@/lib/perfTelemetry";
+import { lazyRetry } from "@/lib/lazyRetry";
 
 /** Lazy-loaded ONLY on Chromium (where `backdrop-filter: url(#svg)` works);
  *  keeps iOS WKWebView / Safari / Layout cold-start bundle completely untouched. */
-const LiquidGlassDefs = lazy(() => import("@/components/LiquidGlassDefs"));
+const LiquidGlassDefs = lazyRetry(() => import("@/components/LiquidGlassDefs"));
 
 function detectChromiumBackdropSvg(): boolean {
   if (typeof window === "undefined" || typeof navigator === "undefined") {

@@ -171,7 +171,7 @@ export function BottomSheet({
               {/* Drag handle — vaul styles this as the drag affordance
                   out of the box; this is the visual one Tropos uses. */}
               <div className="flex justify-center pt-3 pb-2">
-                <div className="w-10 h-[4.5px] rounded-full sheet-handle" />
+                <div className="w-10 h-1 rounded-full sheet-handle" />
               </div>
               {title ? (
                 <div className="flex items-start justify-between gap-2 px-4 pb-3 border-b border-border/30">

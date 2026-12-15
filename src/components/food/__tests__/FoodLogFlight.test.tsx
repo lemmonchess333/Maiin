@@ -98,16 +98,20 @@ describe("FoodLogFlight", () => {
     );
     const picture =
       document.querySelector<HTMLImageElement>("[data-food-flight]")!;
-    // A quarter of the target logged: the arc ends at three o'clock,
-    // 122.1px right of the wheel's centre at 197,224. The 44px picture
-    // is centred on it.
-    expect(parseFloat(picture.style.left)).toBeCloseTo(197 + 122.1 - 22, 1);
-    expect(parseFloat(picture.style.top)).toBeCloseTo(224 - 22, 1);
+    // A quarter of the target logged on the 270° Chrono arc (135° start,
+    // 270° sweep): the arc ends at 202.5° SVG (around 9:45), at radius
+    // 123.75px from the wheel's centre at 197,224. The 44px picture is
+    // centred on it.
+    const angleRad = (202.5 * Math.PI) / 180;
+    const endX = 197 + 123.75 * Math.cos(angleRad);
+    const endY = 224 + 123.75 * Math.sin(angleRad);
+    expect(parseFloat(picture.style.left)).toBeCloseTo(endX - 22, 1);
+    expect(parseFloat(picture.style.top)).toBeCloseTo(endY - 22, 1);
     expect(animations).toHaveLength(1);
     const [from, , , to] = animations[0].keyframes;
     // From a third of the way along the field's row, at its middle.
-    const dx = 16 + 361 / 3 - (197 + 122.1);
-    const dy = 536 + 24 - 224;
+    const dx = 16 + 361 / 3 - endX;
+    const dy = 536 + 24 - endY;
     const [, x, y] = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(
       String(from.transform)
     )!;
@@ -119,8 +123,8 @@ describe("FoodLogFlight", () => {
   });
 
   it("in the left view lands where the filled arc ends", () => {
-    // Both views fill clockwise with what is logged: a quarter logged
-    // ends at three o'clock, 122.1px right of the wheel's centre at 197,224.
+    // Both views fill clockwise with what is logged: a quarter logged on
+    // the 270° Chrono arc ends at 202.5° SVG from the wheel's centre.
     setCalorieRingMode("left");
     stubAnimate();
     page();
@@ -129,8 +133,11 @@ describe("FoodLogFlight", () => {
     );
     const picture =
       document.querySelector<HTMLImageElement>("[data-food-flight]")!;
-    expect(parseFloat(picture.style.left)).toBeCloseTo(197 + 122.1 - 22, 1);
-    expect(parseFloat(picture.style.top)).toBeCloseTo(224 - 22, 1);
+    const angleRad = (202.5 * Math.PI) / 180;
+    const endX = 197 + 123.75 * Math.cos(angleRad);
+    const endY = 224 + 123.75 * Math.sin(angleRad);
+    expect(parseFloat(picture.style.left)).toBeCloseTo(endX - 22, 1);
+    expect(parseFloat(picture.style.top)).toBeCloseTo(endY - 22, 1);
   });
 
   it("is 400 ms of transform and opacity, and nothing else", () => {

@@ -25,11 +25,14 @@ export default function PullToRefreshIndicator({
   label?: string;
 }) {
   const opacity = useTransform(pull, (p) => Math.min(1, p / readyAt));
-  const scale = useTransform(
-    pull,
-    [0, readyAt * 0.85, readyAt],
-    [0.84, 0.96, 1.08]
-  );
+  const scale = useTransform(pull, (p) => {
+    const t = Math.max(0, p);
+    const mid = readyAt * 0.85;
+    if (t <= mid) return 0.84 + (0.12 * t) / Math.max(1, mid);
+    if (t <= readyAt)
+      return 0.96 + (0.12 * (t - mid)) / Math.max(1, readyAt - mid);
+    return 1.08;
+  });
   const rotate = useTransform(pull, (p) => p * 3);
   const ready = useTransform(pull, (p) => (p >= readyAt ? 1 : 0));
   const notReady = useTransform(ready, (r) => 1 - r);
