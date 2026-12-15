@@ -68,10 +68,14 @@ or coloured `rgba()` into components.
   `text-white` (dark-mode primary is near-white). Small domain text (< 24 px)
   uses `-strong` tokens (`text-lifting-strong`, `text-running-strong`,
   `text-nutrition-strong`) to clear 4.5:1 AA.
-- **Macros swap per theme via `useMacroPalette()`** (`accent` for fills,
-  `text` for labels): Protein `#D1A1D5` / `#825686`, Carbs `#F0D496` /
-  `#EAB308`, Fat `#348F7C` / `#007058`. Macro icons beside labels stay neutral
-  grey; colour sits on the bar/donut/swatch.
+- **Macros use one unified warm Nutrition hue via `useMacroPalette()`**
+  (`accent`: `#D9884E` dark / `#B45309` light for all labelled individual
+  protein, carbs, and fat progress bars, sparklines, and swatches; `text`:
+  neutral foreground; `icon`: neutral `muted-foreground` grey). Multi-part
+  stacked/donut charts without inline segment labels (`MealMacroBar`,
+  `MacroDistribution`) take `split` — a 3-step monochrome luminance ramp
+  inside the same warm Nutrition hue (`#D9884E` / `#F5D2B0` / `#A85924` dark;
+  `#A34B08` / `#D47E3E` / `#5A2406` light).
 - **Data scales:** Live run pace uses `THEME.pace` (fast `#F9D86A`, target
   `#D97706`, slow `#2975E0`). Finished run route/splits use `THEME.routePace`
   within coral (`#A8344F`, `#D4637A`, `#EDA8B7`). HR Zone 5 uses

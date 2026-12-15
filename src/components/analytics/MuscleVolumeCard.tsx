@@ -19,7 +19,7 @@ const setsText = (n: number) =>
 const NAMED_BELOW = 3;
 
 const DOT: Record<VolumeStatus, string> = {
-  low: "bg-warning",
+  low: "bg-muted-foreground",
   optimal: "bg-lifting",
   high: "bg-lifting",
 };
@@ -34,9 +34,8 @@ const DOT: Record<VolumeStatus, string> = {
  * These are the same groups and ranges the lift plan is built to (the
  * volume model's own), so what this flags is what the plan would.
  *
- * Below the range is the finding and takes the warning colour; above it
- * is information, not alarm, as on the plan's own volume card, so it
- * keeps the lifting colour and says "Above".
+ * Below the range stays calm neutral chrome so everyday volume feedback
+ * never reads as an alarm; in-range and above keep the lifting purple.
  */
 export default function MuscleVolumeCard({
   rows,
@@ -87,12 +86,7 @@ export default function MuscleVolumeCard({
         </p>
       </div>
 
-      <p
-        className={cn(
-          "text-sm font-semibold",
-          below.length > 0 ? "text-warning-strong" : "text-foreground"
-        )}
-      >
+      <p className="text-sm font-semibold text-foreground">
         {/* With the count out of all of them: "Every muscle is in its
             range" and "Below range: abs" carried no number, and the
             words rules ask a verdict for one and what it is out of. On
@@ -167,7 +161,7 @@ export default function MuscleVolumeCard({
                 className={cn(
                   "w-12 shrink-0 text-right text-xs font-semibold @max-[15em]:col-start-3 @max-[15em]:row-start-2 @max-[15em]:w-auto",
                   !settling && row.status === "low"
-                    ? "text-warning-strong"
+                    ? "text-muted-foreground"
                     : "text-lifting-strong"
                 )}
                 aria-hidden="true"

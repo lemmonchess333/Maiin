@@ -112,7 +112,7 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     expect(btn.querySelector(".ds-props-pop")).not.toBeNull();
   });
 
-  it("shows the stored count plus the optimistic delta in unified amber props tint", () => {
+  it("shows the stored count plus the optimistic delta in unified gold props tint", () => {
     render(
       <SpacePostCard
         spaceId="runners"
@@ -127,8 +127,8 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     const btn = screen.getByRole("button", { name: "3 props, remove yours" });
     expect(btn).toHaveAttribute("aria-pressed", "true");
     expect(btn.textContent).toContain("3");
-    // Unified with ActivityCard's THEME.amberLight (#F59E0B), not running coral.
-    expect(btn.style.color).toBe("rgb(245, 158, 11)");
+    // Unified with ActivityCard and PropsBurstOverlay on Achievement gold.
+    expect(btn).toHaveClass("text-achievement-strong");
   });
 
   it("stays read-only without onToggleLike (no button, count still shows)", () => {

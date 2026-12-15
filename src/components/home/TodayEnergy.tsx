@@ -250,7 +250,7 @@ export default function TodayEnergy({
           its wheel: race week's carb load, a taper week, or the eve of a
           long run. Then what a session just done asks for. */}
       {!mealsError && (targets.fuelLabel || nudgeText) && (
-        <div className="mt-3 space-y-1 text-xs font-medium text-nutrition-strong">
+        <div className="mt-3 space-y-1 text-xs font-medium text-muted-foreground">
           {targets.fuelLabel && (
             <p>
               <span className="inline-flex items-center rounded-full bg-nutrition/10 px-2.5 py-0.5 text-xs font-semibold text-nutrition-strong">

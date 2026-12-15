@@ -245,18 +245,16 @@ export default function WeeklyChallengeCard({
         <div className={WEEKLY_WORDS_ROW}>
           {!medal && (
             <div
-              className="size-[36px] rounded-xl flex items-center justify-center shrink-0"
-              style={{
-                background: goalMet
-                  ? `${THEME.semantic.positive}14`
-                  : THEME.chrome.tint,
-              }}
+              className={cn(
+                "size-[36px] rounded-xl flex items-center justify-center shrink-0",
+                goalMet ? "bg-achievement-bg" : "bg-muted"
+              )}
             >
               <Trophy
                 size={18}
-                style={{
-                  color: goalMet ? THEME.semantic.positive : THEME.chrome.text,
-                }}
+                className={
+                  goalMet ? "text-achievement-strong" : "text-foreground"
+                }
               />
             </div>
           )}

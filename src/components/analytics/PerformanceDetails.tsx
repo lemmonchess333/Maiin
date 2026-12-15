@@ -342,14 +342,14 @@ export default function PerformanceDetails({
         <ScoreBar
           label="Recovery"
           value={b.recoveryScore}
-          color={THEME.success}
-          textColor="hsl(var(--success-strong))"
+          color={THEME.chrome.text}
+          textColor="hsl(var(--foreground))"
         />
         <ScoreBar
           label="Adherence"
           value={b.adherenceScore}
-          color={THEME.teal}
-          textColor="hsl(var(--teal))"
+          color={THEME.chrome.text}
+          textColor="hsl(var(--foreground))"
         />
         {food && <FoodLogged food={food} />}
       </div>

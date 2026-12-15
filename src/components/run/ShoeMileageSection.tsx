@@ -8,10 +8,10 @@ import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 function MileagePill({ shoe }: { shoe: Shoe }) {
   const unit = useDistanceUnit();
   const pct = Math.min((shoe.totalKm / shoe.maxKm) * 100, 100);
-  // Wear sentiment → AA-tuned status tokens (see MileageBar in ShoesManager):
-  // fresh → success, mid-life → warning, overdue → destructive.
+  // Domain-coded running wear bar: coral through normal life, escalating
+  // only once the shoe nears (85%) or passes (100%) retirement.
   const wearClass =
-    pct < 60 ? "bg-success" : pct < 85 ? "bg-warning" : "bg-destructive";
+    pct < 85 ? "bg-running" : pct < 100 ? "bg-warning" : "bg-destructive";
   const remainingKm = Math.max(0, shoe.maxKm - shoe.totalKm);
 
   return (

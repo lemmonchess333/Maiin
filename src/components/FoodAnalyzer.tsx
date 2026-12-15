@@ -1382,18 +1382,18 @@ export default function FoodAnalyzer({
                   informs, it doesn't block. */}
               {activeResult.confidence === "low" && (
                 <div
-                  className="sticky top-0 z-10 px-3 py-2.5 rounded-xl border border-warning/30 bg-warning-bg text-warning-strong flex items-start gap-2"
+                  className="sticky top-0 z-10 px-3 py-2.5 rounded-xl border border-border bg-muted text-foreground flex items-start gap-2"
                   role="status"
                 >
                   <AlertTriangle
-                    className="size-4 shrink-0 mt-0.5"
+                    className="size-4 shrink-0 mt-0.5 text-warning-strong"
                     aria-hidden="true"
                   />
                   <div className="text-xs leading-relaxed">
                     <span className="font-semibold">
                       AI estimate. Review carefully.
                     </span>
-                    <span className="ml-1 opacity-80">
+                    <span className="ml-1 text-muted-foreground">
                       Some items may need correcting before you save.
                     </span>
                   </div>

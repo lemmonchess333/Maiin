@@ -28,7 +28,7 @@ export default function MealMacroBar({
   totalFat,
 }: MealMacroBarProps) {
   const reduce = useReducedMotion() === true;
-  const { accent } = useMacroPalette();
+  const { split } = useMacroPalette();
 
   const pKcal = totalProtein * 4;
   const cKcal = totalCarbs * 4;
@@ -56,8 +56,8 @@ export default function MealMacroBar({
           className="h-full"
           style={{
             width: `${pPct}%`,
-            background: accent.protein,
-            opacity: 0.85,
+            background: split.protein,
+            opacity: 0.9,
             borderTopLeftRadius: "2px",
             borderBottomLeftRadius: "2px",
           }}
@@ -68,8 +68,8 @@ export default function MealMacroBar({
           className="h-full"
           style={{
             width: `${cPct}%`,
-            background: accent.carbs,
-            opacity: 0.85,
+            background: split.carbs,
+            opacity: 0.9,
           }}
         />
         <m.div
@@ -78,8 +78,8 @@ export default function MealMacroBar({
           className="h-full"
           style={{
             width: `${fPct}%`,
-            background: accent.fat,
-            opacity: 0.85,
+            background: split.fat,
+            opacity: 0.9,
             borderTopRightRadius: "2px",
             borderBottomRightRadius: "2px",
           }}

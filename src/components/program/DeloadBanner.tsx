@@ -2,7 +2,6 @@ import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { Feather, X } from "lucide-react";
-import { THEME } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
@@ -69,6 +68,9 @@ interface DeloadBannerProps {
    *  draw is then drawn open, in the place it held last visit, and does
    *  not open again. The week's first one still opens. */
   drawnBefore?: boolean;
+  /** Sport-coded accent for the banner: lifting purple by default (lift &
+   *  hybrid weeks), running coral for run-only athletes in taper/recovery. */
+  sport?: "lift" | "run";
 }
 
 /**
@@ -110,6 +112,7 @@ export default function DeloadBanner({
   dismissed: dismissedProp,
   onDismiss,
   drawnBefore = false,
+  sport = "lift",
 }: DeloadBannerProps) {
   const own = useDismissOnce(deloadDismissKey(weekKey));
   const dismissed = dismissedProp ?? own.dismissed;
@@ -209,6 +212,10 @@ export default function DeloadBanner({
     dismiss();
   };
 
+  const accentBg = sport === "run" ? "bg-running/10" : "bg-lifting/10";
+  const accentText =
+    sport === "run" ? "text-running-strong" : "text-lifting-strong";
+
   return (
     <AnimatePresence onExitComplete={() => setDrawnOpen(false)}>
       {shouldRender && (
@@ -232,41 +239,20 @@ export default function DeloadBanner({
           className="overflow-hidden"
         >
           <div
-            className="@container p-4 rounded-xl relative"
-            style={{
-              background: deloadActive
-                ? THEME.chrome.tint
-                : THEME.warning + "14",
-            }}
+            className={`@container p-4 rounded-xl relative ${accentBg}`}
             role="region"
             aria-label={deloadActive ? active.title : "Lighter week suggested"}
           >
-            {/* The flame gives its room to the words under 14em of banner
+            {/* The feather gives its room to the words under 14em of banner
                 (larger text on the phone), where "Consider" no longer
                 fitted beside it. */}
             <div className="flex items-start gap-3">
               <Feather
-                className="size-5 shrink-0 mt-0.5 @max-[14em]:hidden"
-                style={{
-                  color: deloadActive
-                    ? "hsl(var(--success-strong))"
-                    : "hsl(var(--warning-strong))",
-                }}
+                className={`size-5 shrink-0 mt-0.5 @max-[14em]:hidden ${accentText}`}
                 aria-hidden="true"
               />
               <div className="flex-1 min-w-0">
-                <p
-                  className="text-sm font-semibold"
-                  /* The -strong text steps, not the fixed identities — this
-                     heading measured 2.20:1 in light on the tinted banner,
-                     the worst text reading in the whole audit. The AA warning
-                     step exists for exactly this line (DS2, 2026-08-22). */
-                  style={{
-                    color: deloadActive
-                      ? "hsl(var(--success-strong))"
-                      : "hsl(var(--warning-strong))",
-                  }}
-                >
+                <p className={`text-sm font-semibold ${accentText}`}>
                   {deloadActive ? active.title : "Consider a lighter week"}
                 </p>
                 {/* Foreground on the tinted banner, where the grey misses

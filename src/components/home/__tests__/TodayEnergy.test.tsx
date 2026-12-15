@@ -361,20 +361,20 @@ describe("TodayEnergy — HOME-TARGET-01 truthful targets/copy", () => {
   });
 });
 
-describe("TodayEnergy — the tiles take the Food page's colours", function () {
-  it("draws each icon and bar in the macro's own colour, as Food does", function () {
+describe("TodayEnergy — the tiles take the Food page's unified nutrition colour", function () {
+  it("keeps macro icons neutral grey and fills all three bars in the unified nutrition colour", function () {
     renderAt(A_DAY);
-    const icon = tile("protein").querySelector("svg")!;
-    expect(icon).not.toHaveClass("text-muted-foreground");
-    expect(icon.getAttribute("style") ?? "").toMatch(
-      /color:\s*(#A21CAF|rgb\(162, 28, 175\))/i
-    );
-    const fill = tile("protein").querySelector(
-      "[data-macro-bar] > div"
-    ) as HTMLElement;
-    expect(fill.getAttribute("style")).toMatch(
-      /background: (#A21CAF|rgb\(162, 28, 175\))/i
-    );
+    for (const key of ["protein", "carbs", "fat"] as const) {
+      const icon = tile(key).querySelector("svg")!;
+      expect(icon).toHaveClass("text-muted-foreground");
+      expect(icon.getAttribute("style") ?? "").not.toContain("color:");
+      const fill = tile(key).querySelector(
+        "[data-macro-bar] > div"
+      ) as HTMLElement;
+      expect(fill.getAttribute("style")).toMatch(
+        /background: (#B45309|rgb\(180, 83, 9\))/i
+      );
+    }
   });
 });
 

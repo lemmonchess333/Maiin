@@ -50,14 +50,12 @@ interface DailyTotals {
   sodium: number;
 }
 
-// Micro reference colours (tokens only): fiber = positive green (a goal to
-// reach), sugar = the carbs colour (sugar is a carbohydrate), sodium =
-// hydration teal (a distinct calm mineral tone). Over-limit switches to
-// the amber warning register in MicroRow. Sugar takes the palette's
-// carbs, which follows the theme, so it is given where the sheet reads
-// the palette.
+// Micro reference colours (tokens only): fiber uses warm nutrition orange
+// so Food's drill-down stays inside Nutrition + Hydration (electrolytes/sodium),
+// avoiding a multi-hue rainbow inside one sheet. Over-limit switches to the
+// amber warning register in MicroRow.
 const MICRO_COLORS: Record<"fiber" | "sodium", string> = {
-  fiber: THEME.semantic.positive,
+  fiber: THEME.semantic.nutrition,
   sodium: THEME.semantic.hydration,
 };
 
@@ -371,7 +369,7 @@ export default function HeroDrillDownSheet({
                     className={cn(
                       "font-mono tabular-nums text-xs font-semibold",
                       weeklyBank.status === "over"
-                        ? "text-warning-strong"
+                        ? "text-foreground"
                         : "text-nutrition-strong"
                     )}
                   >
@@ -618,9 +616,7 @@ export default function HeroDrillDownSheet({
                         ? THEME.semantic.hydration
                         : targetItem.key === "saturatedFat"
                           ? macroAccent.fat
-                          : targetItem.key === "caffeine"
-                            ? THEME.semantic.nutrition
-                            : THEME.semantic.positive;
+                          : THEME.semantic.nutrition;
                     return (
                       <MicroRow
                         key={targetItem.key}

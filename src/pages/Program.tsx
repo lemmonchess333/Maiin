@@ -1006,6 +1006,7 @@ function ProgramInner() {
         runsEased={deloadRunSwapCount(programState)}
         raceWeek={programState.raceWeek}
         raceRest={isRaceRestDay(programState.runPlan, todayKey)}
+        sport={liftDayCount === 0 ? "run" : "lift"}
         onApply={handleApplyDeload}
       />
     </TrackProgrammeSectionView>
@@ -1174,7 +1175,7 @@ function ProgramInner() {
 
       {/* ── Hybrid clash note on double days with heavy legs + hard run ── */}
       {isDoubleDay && selectedLayoutDay?.clash && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-warning/20 bg-warning-bg px-3.5 py-2.5 text-xs text-foreground">
+        <div className="flex items-start gap-2.5 rounded-xl border border-border bg-muted px-3.5 py-2.5 text-xs text-foreground">
           <AlertTriangle
             className="mt-0.5 size-4 shrink-0 text-warning-strong"
             aria-hidden="true"

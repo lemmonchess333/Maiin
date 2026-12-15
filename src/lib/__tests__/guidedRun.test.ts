@@ -2,17 +2,18 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { getSegmentColor, type SegmentType } from "@/lib/guidedRun";
+import { THEME } from "@/lib/theme";
 import { ACTIVITY_TYPES } from "@/components/run/runConfigDefaults";
 
 describe("getSegmentColor", () => {
-  it("returns correct color for each segment type", () => {
+  it("returns monochromatic running coral steps and neutral chrome for each segment type", () => {
     const expected: Record<SegmentType, string> = {
-      warmup: "#e09510",
-      easy: "#22b558",
-      moderate: "#3b7ee6",
-      hard: "#e04040",
-      recovery: "#A1A1AA",
-      cooldown: "#06a8c8",
+      warmup: THEME.chrome.grey,
+      easy: THEME.routePace.slow,
+      moderate: THEME.routePace.average,
+      hard: THEME.routePace.fast,
+      recovery: THEME.chrome.grey,
+      cooldown: THEME.chrome.grey,
     };
 
     for (const [type, color] of Object.entries(expected)) {

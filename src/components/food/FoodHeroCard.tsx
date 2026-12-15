@@ -278,13 +278,13 @@ export default function FoodHeroCard({
                 animate={{ opacity: 1, y: 0 }}
                 exit={motionSafe({ opacity: 0, y: -4 })}
                 transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
-                className="inline-flex items-center gap-1 text-micro font-semibold"
-                style={{
-                  color: "hsl(var(--success-strong))",
-                }}
+                className="inline-flex items-center gap-1 text-micro font-semibold text-foreground"
               >
                 <span>{celebrationCaptionText}</span>
-                <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                <Check
+                  className="size-3.5 shrink-0 text-success-strong"
+                  aria-hidden="true"
+                />
               </m.p>
             ) : null}
           </AnimatePresence>

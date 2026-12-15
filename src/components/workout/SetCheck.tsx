@@ -77,7 +77,7 @@ export default function SetCheck({
         initial={fresh ? { scale: 0.72 } : false}
         animate={{ scale: 1 }}
         transition={{ duration: DURATION_BASE, ease: EASE_OVERSHOOT }}
-        className="flex size-[32px] items-center justify-center rounded-lg bg-success text-success-foreground"
+        className="flex size-[32px] items-center justify-center rounded-lg bg-lifting-fill text-white"
       >
         {/* Lucide's Check, drawn from its short stroke: the same two
             lines a hand writes, in the order it writes them. */}

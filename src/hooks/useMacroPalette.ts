@@ -1,23 +1,30 @@
-import { THEME, MACROS_LIGHT, MACROS_TEXT_LIGHT } from "@/lib/theme";
+import {
+  THEME,
+  MACROS_LIGHT,
+  MACROS_TEXT_LIGHT,
+  MACRO_SPLIT_DARK,
+  MACRO_SPLIT_LIGHT,
+} from "@/lib/theme";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 
 /**
- * Returns a macro colour palette split into three tracks:
- *   • `accent` — the fills: tile backgrounds (at 10% alpha), dots, bars,
- *     chart fills and lines. The macros follow the theme (DS10 call 3:
- *     the dark theme's are under 3:1 on white, so light takes
- *     `MACROS_LIGHT`; carbs' calmer wheat is dark's alone, 28 November
- *     2026); the food orange is the same in both.
- *   • `icon`   — the colour a macro's bare glyph takes (Food & Home macro
- *     rows): vibrant in dark mode, and in light mode uses the darker ochre
- *     for carbs (`MACROS_TEXT_LIGHT.carbs`, 4.95:1 on white) so every glyph
- *     clears WCAG AA 3:1+ graphical contrast on light cards.
- *   • `text`   — the colour a macro's words take: the text colour for the
- *     three macros, with the macro's swatch (`MacroSwatch`) beside them,
- *     and the food orange's AA step for calories.
- *
- * Use `accent` for `backgroundColor: ${accent.carbs}1A` and a swatch,
- * `icon` for bare macro glyphs, and `text` for `color: text.carbs`.
+ * Returns the nutrition/macro palette across four tracks:
+ *   • `accent` — individual labelled macro progress bars, sparklines, and
+ *     swatches. All three macros share one unified warm Nutrition hue
+ *     (`#D9884E` dark / `#B45309` light, >= 4.5:1 on white) so Home and
+ *     Food stay cohesive inside a single Nutrition domain colour instead
+ *     of spawning three competing neon hues beside Lifting/Running/Water.
+ *   • `split`  — 3-step monochrome luminance ramp inside the same warm
+ *     Nutrition hue family for multi-part charts without inline segment
+ *     labels (`MealMacroBar`, `MacroDistribution`). Every adjacent step
+ *     clears >= 15 CIEDE2000 in normal, deuteranopia, and protanopia
+ *     vision and >= 3:1 fill contrast on its theme's card.
+ *   • `icon`   — neutral muted grey (`hsl(var(--muted-foreground))`) for
+ *     macro glyphs beside labelled columns/rows (DESIGN_GUIDE §2: colour
+ *     lives on the bar/donut, never rainbow icons); calories keep the
+ *     nutrition AA accent.
+ *   • `text`   — neutral foreground for macro words and numbers; calories
+ *     keep the nutrition AA text step.
  */
 export function useMacroPalette() {
   // Recolours when the theme flips at runtime (Settings writes .dark on
@@ -31,18 +38,15 @@ export function useMacroPalette() {
     nutrition: THEME.semantic.nutrition,
   } as const;
 
+  const split = isDark ? MACRO_SPLIT_DARK : MACRO_SPLIT_LIGHT;
+
   const icon = {
-    protein: accent.protein,
-    carbs: isDark ? THEME.macros.carbs : MACROS_TEXT_LIGHT.carbs,
-    fat: accent.fat,
+    protein: "hsl(var(--muted-foreground))",
+    carbs: "hsl(var(--muted-foreground))",
+    fat: "hsl(var(--muted-foreground))",
     nutrition: isDark ? accent.nutrition : MACROS_TEXT_LIGHT.nutrition,
   } as const;
 
-  // A macro's words are the text colour, its colour the swatch, icon or
-  // bar beside them: the jade fat is under 4.5:1 as small text on the
-  // lighter dark surfaces, and no fat colour that keeps the colour-blind
-  // floors clears it there (DS10 call 3). The food orange keeps its text
-  // step.
   const text = {
     protein: "hsl(var(--foreground))",
     carbs: "hsl(var(--foreground))",
@@ -50,5 +54,5 @@ export function useMacroPalette() {
     nutrition: isDark ? accent.nutrition : MACROS_TEXT_LIGHT.nutrition,
   } as const;
 
-  return { accent, icon, text };
+  return { accent, split, icon, text };
 }

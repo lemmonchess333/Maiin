@@ -2189,20 +2189,10 @@ export default function RunSummary() {
 
           {/* Offline notice */}
           {!isOnline && !saved && (
-            <div
-              className="mx-4 mb-4 px-4 py-3 rounded-xl flex items-center gap-2.5 text-sm"
-              /* The label below is text-warning-strong, which flips
-                 with the theme; this tint was frozen amber-500 (the
-                 DARK --warning value), so in light mode a theme-aware
-                 label sat on a dark-mode ground. Same token now. */
-              style={{
-                background: "hsl(var(--warning) / 0.12)",
-                border: "1px solid hsl(var(--warning) / 0.25)",
-              }}
-            >
-              <WifiOff size={20} className="text-warning-strong" />
+            <div className="mx-4 mb-4 px-4 py-3 rounded-xl border border-border bg-muted flex items-center gap-2.5 text-sm">
+              <WifiOff size={20} className="shrink-0 text-warning-strong" />
               <div>
-                <p className="font-medium text-warning-strong text-xs">
+                <p className="font-medium text-foreground text-xs">
                   You’re offline
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -2270,17 +2260,7 @@ export default function RunSummary() {
               const plannedTypeLabel = m.plannedTemplateType ?? "planned run";
 
               return (
-                <div
-                  className="mx-4 mb-4 p-4 rounded-2xl space-y-3"
-                  /* The orange here is D19's collision in the other
-                     direction: #D9884E is semantic.nutrition, the FOOD
-                     identity, on a run-reconciliation prompt. The
-                     meaning is "this needs your attention" — warning. */
-                  style={{
-                    background: "hsl(var(--warning) / 0.10)",
-                    border: "1px solid hsl(var(--warning) / 0.30)",
-                  }}
-                >
+                <div className="mx-4 mb-4 p-4 rounded-2xl border border-border bg-muted space-y-3">
                   <div>
                     <p className="text-sm font-semibold text-foreground">
                       Off-plan save

@@ -21,10 +21,9 @@ enum Palette {
     static let foodDeep = Color(rgb: 0xA34B08)
     /// `--teal` in index.css: 5.68:1 on white by day, 6.08:1 on dark card by night.
     static let water = Color(light: 0x326E85, dark: 0x69A6BF)
-    /// Protein's colour as Food draws it: MACROS_LIGHT's fuchsia-orchid by
-    /// day, THEME.macros.protein's orchid by night. The night value is under
-    /// 3:1 on white.
-    static let protein = Color(light: 0xA21CAF, dark: 0xEC8AF5)
+    /// Protein's colour as Food draws it: unified warm Nutrition orange
+    /// (`MACROS_LIGHT.protein` #B45309 by day, `THEME.macros.protein` #D9884E by night).
+    static let protein = Color(light: 0xB45309, dark: 0xD9884E)
     /// THEME.purpleRamp 400/500/600/700 + tier.platinum: the streak flame's
     /// four tiers (`flameTiers.ts`), deepening with streak length.
     static let flameTip = Color(rgb: 0x9590E0)
@@ -38,7 +37,7 @@ enum Palette {
     /// card by day and by night.
     static let liftingText = Color(light: 0x5548E2, dark: 0x9B93EE)
     static let runningText = Color(light: 0xAC2F48, dark: 0xDF8B9C)
-    static let doneText = Color(light: 0x127035, dark: 0x4ADE80)
+    static let doneText = Color(light: 0x127035, dark: 0x7DCA99)
 }
 
 extension Color {

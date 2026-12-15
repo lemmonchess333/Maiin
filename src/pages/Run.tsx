@@ -3447,11 +3447,11 @@ export default function Run() {
 
                 {autoPaused && (
                   <div
-                    className="max-w-full rounded-2xl bg-warning-bg px-3 py-2 text-center"
+                    className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-3 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
                     role="status"
                     aria-live="polite"
                   >
-                    <p className="text-xs text-balance text-warning-strong">
+                    <p className="text-xs font-medium text-balance text-stage-foreground">
                       Auto-paused · start moving to resume
                     </p>
                   </div>
@@ -3459,11 +3459,11 @@ export default function Run() {
 
                 {bgGapBanner && (
                   <div
-                    className="max-w-full rounded-2xl bg-warning-bg px-4 py-2 text-center motion-safe:animate-pulse"
+                    className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-4 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
                     role="status"
                     aria-live="polite"
                   >
-                    <p className="text-xs text-balance text-warning-strong">
+                    <p className="text-xs font-medium text-balance text-stage-foreground">
                       {bgGapBanner}
                     </p>
                   </div>
@@ -3509,11 +3509,11 @@ export default function Run() {
                   if (gapSeconds < 8) return null;
                   return (
                     <div
-                      className="max-w-full rounded-2xl bg-destructive-bg px-4 py-2 text-center motion-safe:animate-pulse"
+                      className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-4 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
                       role="status"
                       aria-live="polite"
                     >
-                      <p className="text-xs text-balance text-destructive-strong">
+                      <p className="text-xs font-medium text-balance text-stage-foreground">
                         GPS recovering · last fix {Math.round(gapSeconds)}s ago
                       </p>
                     </div>

@@ -360,7 +360,7 @@ export default function HealthSection({
         {!pending && status === "ambiguous" && (
           <div
             role="alert"
-            className="flex items-start gap-3 p-3 rounded-lg border border-warning/15 bg-warning-bg"
+            className="flex items-start gap-3 p-3 rounded-lg border border-border bg-muted"
           >
             <AlertTriangle className="size-4 mt-[2px] shrink-0 text-warning-strong" />
             <div className="space-y-1">

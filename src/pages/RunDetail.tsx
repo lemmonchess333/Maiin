@@ -631,7 +631,7 @@ function RunDetailContent() {
             actually run. */}
         {run.routeQuality &&
           (run.routeQuality as RouteQuality).confidence !== "good" && (
-            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-warning-bg border border-warning/15">
+            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-muted border border-border">
               <AlertTriangle
                 size={16}
                 className="mt-0.5 shrink-0 text-warning-strong"

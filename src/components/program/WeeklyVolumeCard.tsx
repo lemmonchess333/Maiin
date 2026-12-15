@@ -33,23 +33,22 @@ import { Collapse } from "@/components/ui/Collapse";
  * judgement layer exists to end; see volumeModel's taxonomy-split notes.)
  * Hides when there's no attributable resistance volume.
  */
-/* "high" is information, not alarm — above-band volume in a hard week is a
-   normal state, and orange (the warning register) stacked across five rows
-   read as five warnings. Orange stays reserved for `low` (the actionable
-   gap); above-band gets the lifting purple: domain-consistent "plenty of
-   volume", zero alarm. */
+/* Cohesive Lifting-domain register (matching MuscleVolumeCard on Progress):
+   on-target and high volume render in lifting purple; below-target stays
+   calm neutral chrome instead of stacking a 3-colour amber/green/purple
+   traffic light across 14 rows on a lifting screen. */
 const STATUS_COLOR: Record<VolumeStatus, string> = {
-  low: THEME.warning,
-  optimal: THEME.success,
+  low: "hsl(var(--muted-foreground))",
+  optimal: THEME.lifting,
   high: THEME.lifting,
 };
 /* The same statuses as TEXT — the row's status label is text-caption
-   (11px), where every identity above misses AA on the light card
-   (warning 3.10, success 2.36, lifting 3.87). Bar fills keep the
-   identities; the label takes the theme-aware -strong step (DS2). */
+   (11px), where every identity above misses AA on the light card. Bar
+   fills keep the identities; the label takes the theme-aware -strong or
+   muted-foreground step (DS2). */
 const STATUS_TEXT: Record<VolumeStatus, string> = {
-  low: "hsl(var(--warning-strong))",
-  optimal: "hsl(var(--success-strong))",
+  low: "hsl(var(--muted-foreground))",
+  optimal: "hsl(var(--lifting-strong))",
   high: "hsl(var(--lifting-strong))",
 };
 const STATUS_LABEL: Record<VolumeStatus, string> = {
