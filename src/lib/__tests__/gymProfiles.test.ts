@@ -243,6 +243,7 @@ describe("gymProfiles", () => {
       variant: "full",
       gymProfileId: "travel-bodyweight",
       sets: 1,
+      totalSets: 1,
       elapsedSeconds: 420,
     });
 

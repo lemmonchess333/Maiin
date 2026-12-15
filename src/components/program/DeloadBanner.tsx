@@ -1,7 +1,7 @@
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
-import { Flame, X } from "lucide-react";
+import { Feather, X } from "lucide-react";
 import { THEME } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -245,7 +245,7 @@ export default function DeloadBanner({
                 (larger text on the phone), where "Consider" no longer
                 fitted beside it. */}
             <div className="flex items-start gap-3">
-              <Flame
+              <Feather
                 className="size-5 shrink-0 mt-0.5 @max-[14em]:hidden"
                 style={{
                   color: deloadActive

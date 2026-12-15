@@ -97,6 +97,62 @@ describe("lighter-week recipe parity (client engine ↔ CF mirror)", () => {
     expect(a).toEqual(fixtureWeek());
     expect(b).toEqual(fixtureWeek());
   });
+
+  it("holds lastPerformance.weight on a freshly progressed lift and stashes preDeloadWeight in lockstep", () => {
+    const stepped = fixtureWeek();
+    stepped[0].exercises[0] = {
+      ...stepped[0].exercises[0],
+      weight: 102.5,
+      lastPerformance: {
+        sets: 3,
+        reps: 8,
+        weight: 100,
+        completed: true,
+      },
+    };
+    const clientOut = applyDeload(stepped);
+    const cfOut = cf.applyDeloadToWorkouts(stepped);
+    expect(cfOut).toEqual(clientOut);
+    const bench = clientOut[0].exercises[0];
+    expect(bench.sets).toBe(2);
+    expect(bench.weight).toBe(100);
+    expect(bench.preDeloadWeight).toBe(102.5);
+
+    // Next week's rollover restores the stashed progressed weight automatically.
+    const rolled = advanceWeek(
+      {
+        goal: "recomp",
+        currentPhase: "deload",
+        weekNumber: 2,
+        splitType: "upper_lower",
+        updatedAt: 0,
+        workouts: clientOut,
+      },
+      "intermediate"
+    );
+    expect(rolled.workouts[0].exercises[0].weight).toBe(102.5);
+    expect(rolled.workouts[0].exercises[0].preDeloadWeight).toBeUndefined();
+    expect(rolled.workouts[0].exercises[0].sets).toBe(3);
+  });
+
+  it("keeps ex.weight unchanged when a lower lastPerformance was an incomplete/backed-off session", () => {
+    const missed = fixtureWeek();
+    missed[0].exercises[0] = {
+      ...missed[0].exercises[0],
+      weight: 100,
+      lastPerformance: {
+        sets: 3,
+        reps: 5,
+        weight: 85,
+        completed: false,
+      },
+    };
+    const clientOut = applyDeload(missed);
+    const cfOut = cf.applyDeloadToWorkouts(missed);
+    expect(cfOut).toEqual(clientOut);
+    expect(clientOut[0].exercises[0].weight).toBe(100);
+    expect(clientOut[0].exercises[0].preDeloadWeight).toBeUndefined();
+  });
 });
 
 /* The first week back after a break has its own set fewer, so neither the

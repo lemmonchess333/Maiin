@@ -27,6 +27,7 @@ import {
   ChevronRight,
   Flag,
   SlidersHorizontal,
+  Timer,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -75,6 +76,12 @@ interface RaceCockpitCardProps {
   /** Opens the Adjust this week sheet. Omitted while the week cannot be
    *  adjusted (recovery, just after the race), and the row goes with it. */
   onAdjustWeek?: () => void;
+  /** Opens the Race pacing & fueling sheet cleanly inside the race card. */
+  onRaceStrategy?: () => void;
+  /** Omit Social rows (Train together / Race community) on Train so social stays on Social. */
+  hideSocialRows?: boolean;
+  /** Omit "week X of Y" when the parent header already displays it. */
+  hideWeekCount?: boolean;
   onEdit: () => void;
 }
 
@@ -93,6 +100,9 @@ export default function RaceCockpitCard({
   raceSpaceId,
   weeksAhead,
   onAdjustWeek,
+  onRaceStrategy,
+  hideSocialRows = false,
+  hideWeekCount = false,
   onEdit,
 }: RaceCockpitCardProps) {
   const navigate = useNavigate();
@@ -126,12 +136,15 @@ export default function RaceCockpitCard({
     <span key="out" className="font-medium text-foreground">
       {daysToRace} {daysToRace === 1 ? "day" : "days"} out
     </span>,
-    ...(hasProgress
+    ...(hasProgress && !hideWeekCount
       ? [
           <InlineNumerals key="week">{`week ${currentWeek! + 1} of ${totalWeeks!}`}</InlineNumerals>,
         ]
       : []),
   ];
+
+  const hasRows =
+    Boolean(onAdjustWeek) || Boolean(onRaceStrategy) || !hideSocialRows;
 
   return (
     <section
@@ -233,35 +246,48 @@ export default function RaceCockpitCard({
           off to a Circle. Privacy fence: ONLY the space type, a readable
           title and the race date travel, never routes, GPS, paces or plan
           internals. */}
-      <div className="space-y-2">
-        {onAdjustWeek && (
-          <CardRow
-            icon={SlidersHorizontal}
-            label="Adjust this week"
-            onClick={onAdjustWeek}
-          />
-        )}
-        <CardRow
-          icon={UserPlus}
-          label="Train together"
-          onClick={() =>
-            navigate(
-              `/social?circleCreate=race&circleTitle=${encodeURIComponent(
-                `${distanceLabel} training`
-              )}&circleDate=${targetDate}`
-            )
-          }
-        />
-        {raceSpaceLinked && (
-          /* Races plan PR4: cockpit → race space cross-link. The community
-             is a place to visit, not an action to take. */
-          <CardRow
-            icon={Users}
-            label="Race community"
-            onClick={() => navigate(`/space/${raceSpace!.id}`)}
-          />
-        )}
-      </div>
+      {hasRows && (
+        <div className="space-y-2">
+          {onAdjustWeek && (
+            <CardRow
+              icon={SlidersHorizontal}
+              label="Adjust this week"
+              onClick={onAdjustWeek}
+            />
+          )}
+          {onRaceStrategy && (
+            <CardRow
+              icon={Timer}
+              label="Race pacing & fueling"
+              onClick={onRaceStrategy}
+            />
+          )}
+          {!hideSocialRows && (
+            <>
+              <CardRow
+                icon={UserPlus}
+                label="Train together"
+                onClick={() =>
+                  navigate(
+                    `/social?circleCreate=race&circleTitle=${encodeURIComponent(
+                      `${distanceLabel} training`
+                    )}&circleDate=${targetDate}`
+                  )
+                }
+              />
+              {raceSpaceLinked && (
+                /* Races plan PR4: cockpit → race space cross-link. The community
+                   is a place to visit, not an action to take. */
+                <CardRow
+                  icon={Users}
+                  label="Race community"
+                  onClick={() => navigate(`/space/${raceSpace!.id}`)}
+                />
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {inTaper && (
         <SectionLabel className="text-running-strong">

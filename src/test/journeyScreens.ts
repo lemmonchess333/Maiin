@@ -212,18 +212,19 @@ export const HOME = {
   heading: "Today",
 } as const;
 
-/** Train's two halves (`Program`'s switch) and the run half's week
- *  (`ProgrammeWeekSelector`). */
+/** Train's unified week strip (`UnifiedTrainWeekStrip`) and run-only week
+ *  label (`ProgrammeWeekSelector` / `UnifiedTrainWeekStrip`). */
 export const TRAIN = {
   mode: "Train mode",
   lift: "Lift",
   run: "Run",
+  trainingWeek: "Training week",
   runWeek: "Run week",
   /** A planned day's card opens the run's own card (`ProgrammeRunSection`). */
   viewRun: "View run",
   /** Today's planned run starts from its card, straight into the run. */
   startRun: "Start run",
-  /** The Lift tab's way into a workout with no plan day: its name starts
+  /** Quick start's way into a workout with no plan day: its name starts
    *  with these words, the line under them follows
    *  (`EmptyWorkoutEntry.test.tsx`). */
   emptyWorkout: "Empty workout",

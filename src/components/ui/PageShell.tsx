@@ -100,6 +100,9 @@ export interface PageShellProps extends RootProps {
   /** Subtle single-hue top-right atmospheric bleed behind the status bar,
    *  header and hero ("lift" purple or "run" coral). Null omits it. */
   bleed?: "lift" | "run" | null;
+  /** Optional compact pill rendered beside the title in the scrolled sticky
+   *  header bar (e.g. Train's Resume / Start CTA while scrolling exercises). */
+  compactAction?: ReactNode;
   /** Page sections. */
   children: ReactNode;
   className?: string;
@@ -119,6 +122,7 @@ export default function PageShell({
   controlsAbove = false,
   banner,
   bleed = null,
+  compactAction,
   children,
   className,
   ...rest
@@ -212,16 +216,21 @@ export default function PageShell({
                 className="pointer-events-none fixed top-0 left-0 right-0 z-40 lg:left-56 compact-header-veil pb-2.5"
                 style={{ paddingTop: "calc(var(--safe-top) + 6px)" }}
               >
-                <div className="mx-auto flex max-w-md items-center justify-center px-[16px] md:max-w-lg lg:max-w-2xl">
+                <div className="mx-auto flex max-w-md items-center justify-center gap-2 px-[16px] md:max-w-lg lg:max-w-2xl">
                   <Button
                     variant="ghost"
                     size="md"
                     onClick={scrollToTop}
                     aria-label="Scroll to top"
-                    className="liquid-glass-pill pointer-events-auto max-w-[75%] truncate rounded-full px-5 text-sm font-bold text-foreground hover:bg-transparent"
+                    className="liquid-glass-pill pointer-events-auto max-w-[60%] truncate rounded-full px-5 text-sm font-bold text-foreground hover:bg-transparent"
                   >
                     {title}
                   </Button>
+                  {compactAction && (
+                    <div className="pointer-events-auto shrink-0">
+                      {compactAction}
+                    </div>
+                  )}
                 </div>
               </m.div>
             )}

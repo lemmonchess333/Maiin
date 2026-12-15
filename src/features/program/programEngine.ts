@@ -3196,7 +3196,24 @@ export function applyDeload(workouts: WorkoutDay[]): WorkoutDay[] {
     ...day,
     exercises: day.exercises.map((ex) => {
       const base = ex.baseSets ?? ex.sets;
-      return { ...ex, baseSets: base, sets: Math.max(1, Math.ceil(base / 2)) };
+      const lastWeight = ex.lastPerformance?.weight;
+      const holdLastWeight =
+        ex.lastPerformance?.completed === true &&
+        typeof lastWeight === "number" &&
+        lastWeight > 0 &&
+        typeof ex.weight === "number" &&
+        lastWeight < ex.weight;
+      return {
+        ...ex,
+        baseSets: base,
+        sets: Math.max(1, Math.ceil(base / 2)),
+        ...(holdLastWeight
+          ? {
+              weight: lastWeight,
+              preDeloadWeight: Math.max(ex.weight, ex.preDeloadWeight ?? 0),
+            }
+          : {}),
+      };
     }),
   }));
 }

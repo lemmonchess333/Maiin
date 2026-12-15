@@ -1249,6 +1249,7 @@ describe("todaySession — a session under way", () => {
       sport: "lift",
       name: "Push",
       sets: 2,
+      totalSets: 3,
       elapsedSeconds: 1120,
       resumeTarget: "/program?day=0&resume=1",
     });
@@ -1526,6 +1527,7 @@ describe("todaySession — a routine's workout under way", () => {
         sport: "lift",
         name: "Arms",
         sets: 1,
+        totalSets: 3,
         elapsedSeconds: 640,
         resumeTarget: "/routine/r1?resume=1",
       },
@@ -1644,6 +1646,7 @@ describe("todaySession — an empty workout under way", () => {
         sport: "lift",
         name: "Workout",
         sets: 1,
+        totalSets: 2,
         elapsedSeconds: 300,
         resumeTarget: "/empty-workout?session=s1&resume=1",
       },
