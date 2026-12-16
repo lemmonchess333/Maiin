@@ -478,6 +478,9 @@ export interface UserProfileSocial {
    *  user's home/start isn't broadcast to followers. Explicit `false` opts
    *  out (shares the full route, subject to any explicit privacy zones). */
   hideSharedRouteEnds?: boolean;
+  /** Lock S5: opt-in switch to mirror active streak onto users/{uid}/public/profile.
+   *  Default off (false / absent) so streaks stay private unless enabled. */
+  showStreakOnProfile?: boolean;
 }
 
 /** Run and schedule configuration */

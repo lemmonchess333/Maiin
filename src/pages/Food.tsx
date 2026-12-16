@@ -2434,7 +2434,6 @@ export default function Food() {
         lead={dateBar}
         actions={<FoodTargetsLink />}
         banner={<FoodOfflineBanner />}
-        style={{ paddingBottom: "var(--page-bottom-pad)" }}
       >
         {mealsError ? readError : <FoodSkeleton />}
       </PageShell>
@@ -2453,11 +2452,6 @@ export default function Food() {
       lead={dateBar}
       actions={<FoodTargetsLink />}
       banner={<FoodOfflineBanner />}
-      /* Bottom padding hooks into the canonical --page-bottom-pad token
-         (tab-bar height + env(safe-area-inset-bottom) + 1rem) so the last
-         meal section clears the home indicator on
-         notched iPhones. A hardcoded pb ignores the inset. */
-      style={{ paddingBottom: "var(--page-bottom-pad)" }}
     >
       <PullToRefreshIndicator
         pull={pull}

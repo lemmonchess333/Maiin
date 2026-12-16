@@ -5,6 +5,7 @@ import {
   CATEGORY_LABELS,
   initBadges,
   badgeDescription,
+  badgeName,
   type BadgeTier,
 } from "../badges";
 
@@ -109,5 +110,26 @@ describe("badgeDescription", () => {
     );
     const other = BADGE_DEFINITIONS.find((b) => b.id === "first_pr")!;
     expect(badgeDescription(other, "lbs")).toBe(other.description);
+  });
+
+  it("shows mile distance and pace copy for mile runners without asking for less", () => {
+    expect(badgeDescription(byId("half_marathon"), "kg", "mi")).toBe(
+      "Complete 13.1 mi"
+    );
+    expect(badgeDescription(byId("marathon"), "kg", "mi")).toBe(
+      "Complete 26.2 mi"
+    );
+    expect(badgeDescription(byId("speed_demon"), "kg", "mi")).toBe(
+      "Run a sub-8:00 /mi pace"
+    );
+    expect(badgeDescription(byId("century_km"), "kg", "mi")).toBe(
+      "Run 62.2 mi lifetime"
+    );
+    expect(badgeName(byId("speed_demon"), "mi")).toBe("Under 8:00 /mi");
+    expect(badgeName(byId("century_km"), "mi")).toBe("62.2 mi run");
+    expect(badgeName(byId("century_km"), "km")).toBe("100 km run");
+    // 62.2 mi clears the 100 km server milestone; 8:00/mi clears sub-5:00/km.
+    expect(62.2 * 1609.344).toBeGreaterThanOrEqual(100_000);
+    expect(480 / 1.609344).toBeLessThan(300);
   });
 });

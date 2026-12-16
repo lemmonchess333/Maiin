@@ -46,7 +46,8 @@ export function summariseWeek({
   let foodDays = 0;
   let foodDayTotal = 0;
   for (const day of weekDays(training.weekKey)) {
-    if (!beforeStart(day, startKey)) foodDayTotal++;
+    if (beforeStart(day, startKey)) continue;
+    foodDayTotal++;
     if (hasFoodLogged(caloriesByDate?.get(day))) foodDays++;
   }
   return {

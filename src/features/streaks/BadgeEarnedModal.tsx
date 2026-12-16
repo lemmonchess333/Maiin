@@ -7,7 +7,9 @@ import {
   BADGE_ICONS,
   TIER_COLORS,
   badgeDescription,
+  badgeName,
 } from "./badges";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { BadgeHex } from "./BadgeHex";
@@ -47,6 +49,9 @@ export function BadgeEarnedContent({
 }) {
   const focusTrapRef = useFocusTrap<HTMLDivElement>(!inline);
   const liftUnit = useLiftUnit();
+  const distanceUnit = useDistanceUnit();
+  const displayName = badgeName(badge, distanceUnit);
+  const displayDescription = badgeDescription(badge, liftUnit, distanceUnit);
   const seal = useSealBreak({
     tier: badge.tier,
     opening: !inline,
@@ -90,7 +95,7 @@ export function BadgeEarnedContent({
         aria-modal={inline ? undefined : true}
         aria-label={
           revealed
-            ? `Badge earned: ${badge.name}`
+            ? `Badge earned: ${displayName}`
             : `New ${badge.tier} badge. Tap the seal to open it`
         }
         initial={{ scale: 0.4, opacity: 0 }}
@@ -142,8 +147,8 @@ export function BadgeEarnedContent({
             spec={{
               shape: "hex",
               tier: badge.tier,
-              title: badge.name,
-              subtitle: badgeDescription(badge, liftUnit),
+              title: displayName,
+              subtitle: displayDescription,
               earnedLabel: formatEarnedDate(badge.earnedAt) ?? undefined,
               imageSrc: BADGE_ART[badge.id],
             }}
@@ -181,9 +186,9 @@ export function BadgeEarnedContent({
             <p className="text-xs font-semibold" style={{ color: tier }}>
               {badge.tier.charAt(0).toUpperCase() + badge.tier.slice(1)} badge
             </p>
-            <p className="text-xl font-bold text-foreground">{badge.name}</p>
+            <p className="text-xl font-bold text-foreground">{displayName}</p>
             <p className="text-sm text-muted-foreground">
-              {badgeDescription(badge, liftUnit)}
+              {displayDescription}
             </p>
             {badge.id === "first_step" && (
               <p className="text-sm font-semibold pt-2" style={{ color: tier }}>

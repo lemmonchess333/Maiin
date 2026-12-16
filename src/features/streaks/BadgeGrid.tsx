@@ -12,9 +12,11 @@ import {
   CATEGORY_LABELS,
   TIER_COLORS,
   badgeDescription,
+  badgeName,
   type BadgeDef,
   type EarnedBadge,
 } from "./badges";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { BadgeHex } from "./BadgeHex";
@@ -97,6 +99,7 @@ export function BadgeGrid() {
     retryLoad,
   } = useStreaks();
   const liftUnit = useLiftUnit();
+  const distanceUnit = useDistanceUnit();
   const [inspecting, setInspecting] = useState<EarnedBadge | null>(null);
 
   // A failed read leaves streak 0 and every badge locked, which is not
@@ -148,10 +151,10 @@ export function BadgeGrid() {
                 white); the hex tile beside carries the tier. */}
             <SectionLabel>Next badge</SectionLabel>
             <p className="text-base font-bold text-foreground leading-tight">
-              {next.def.name}
+              {badgeName(next.def, distanceUnit)}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {badgeDescription(next.def, liftUnit)}
+              {badgeDescription(next.def, liftUnit, distanceUnit)}
             </p>
             <ProgressBar
               pct={next.progress.pct}
@@ -230,7 +233,7 @@ export function BadgeGrid() {
                         earned ? "text-foreground" : "text-muted-foreground"
                       )}
                     >
-                      {badge.name}
+                      {badgeName(badge, distanceUnit)}
                     </p>
                     {earned ? (
                       // Muted, not the tier metal — bronze was 3.14:1 as
@@ -259,7 +262,7 @@ export function BadgeGrid() {
                       </p>
                     ) : (
                       <p className="text-micro text-muted-foreground mt-1 leading-snug line-clamp-3">
-                        {badgeDescription(badge, liftUnit)}
+                        {badgeDescription(badge, liftUnit, distanceUnit)}
                       </p>
                     )}
                   </>

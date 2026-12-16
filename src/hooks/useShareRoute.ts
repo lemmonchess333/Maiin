@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { useProfileSelector } from "@/lib/auth";
 import { usePrivacyZones } from "./usePrivacyZones";
 import {
   announceRouteShare,
@@ -9,13 +10,16 @@ import type { GPSPoint } from "@/lib/gps";
 import { toast } from "@/lib/toast";
 
 /**
- * Share a route as a .gpx with privacy zones applied — the single entry point
- * for "Share route" actions. Removes every home/work crossing via the user's privacy
- * zones (resolveShareRoute), refuses to share a route that's entirely inside a
- * zone, and toasts the outcome (silent on user-cancel).
+ * Share a route as a .gpx with privacy zones and start/end clipping applied —
+ * the single entry point for "Share route" actions. Removes every home/work
+ * crossing via the user's privacy zones and trims route ends when
+ * `hideSharedRouteEnds` is enabled (default on), refuses to share a route
+ * that's entirely inside a zone, and toasts the outcome (silent on cancel).
  */
 export function useShareRoute() {
   const { zones, loading, error } = usePrivacyZones();
+  const hideSharedRouteEnds = useProfileSelector((p) => p?.hideSharedRouteEnds);
+  const hideEnds = hideSharedRouteEnds !== false;
 
   return useCallback(
     async (name: string, points: GPSPoint[]) => {
@@ -27,7 +31,7 @@ export function useShareRoute() {
         );
         return;
       }
-      const safe = resolveShareRoute(points, zones);
+      const safe = resolveShareRoute(points, zones, { hideEnds });
       if (!safe) {
         toast.error(
           "That route is inside a privacy zone, so there’s nothing to share"
@@ -36,6 +40,6 @@ export function useShareRoute() {
       }
       announceRouteShare(await shareRoute(name, safe));
     },
-    [zones, loading, error]
+    [zones, loading, error, hideEnds]
   );
 }

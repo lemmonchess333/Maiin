@@ -7,8 +7,16 @@ import {
 
 const TABS = ["/", "/program", "/food", "/history", "/social"] as const;
 
-function Harness({ uid, pathname }: { uid: string; pathname: string }) {
-  useTabScrollRestore(uid, pathname, TABS);
+function Harness({
+  uid,
+  pathname,
+  nav = "PUSH",
+}: {
+  uid: string;
+  pathname: string;
+  nav?: "POP" | "PUSH" | "REPLACE";
+}) {
+  useTabScrollRestore(uid, pathname, TABS, nav);
   return null;
 }
 
@@ -72,6 +80,43 @@ describe("useTabScrollRestore", () => {
     act(() => flushRaf());
     expect(scrollSpy).toHaveBeenCalledWith({ top: 740, behavior: "instant" });
     expect(scrollY).toBe(740);
+  });
+
+  it("restores a primary tab's scroll offset after a full-screen route remounts Layout", () => {
+    const { unmount } = render(<Harness uid="u1" pathname="/program" />);
+    scrollY = 420;
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+    unmount();
+
+    // Simulate returning from /run (full-screen route outside Layout) at y=0.
+    scrollY = 0;
+    scrollSpy.mockClear();
+    render(<Harness uid="u1" pathname="/program" nav="PUSH" />);
+    act(() => flushRaf());
+    expect(scrollSpy).toHaveBeenCalledWith({ top: 420, behavior: "instant" });
+    expect(scrollY).toBe(420);
+  });
+
+  it("restores pushed sub-page scroll on POP but scrolls to top on fresh PUSH", () => {
+    const { rerender } = render(
+      <Harness uid="u1" pathname="/settings" nav="PUSH" />
+    );
+    scrollY = 510;
+    act(() => {
+      window.dispatchEvent(new Event("scroll"));
+    });
+
+    rerender(<Harness uid="u1" pathname="/settings/privacy" nav="PUSH" />);
+    expect(scrollY).toBe(0);
+
+    // Going Back (POP) restores Settings scroll position.
+    scrollSpy.mockClear();
+    rerender(<Harness uid="u1" pathname="/settings" nav="POP" />);
+    act(() => flushRaf());
+    expect(scrollSpy).toHaveBeenCalledWith({ top: 510, behavior: "instant" });
+    expect(scrollY).toBe(510);
   });
 
   it("isolates saved scroll positions per account uid", () => {

@@ -32,6 +32,7 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import { validateFoodEntry } from "@/lib/foodValidation";
 import { FOOD_NAME_MAX } from "@/lib/mealEntry";
@@ -47,6 +48,9 @@ const CustomFoodSheet = lazyRetry(
 const RecipeBuilderSheet = lazyRetry(
   () => import("@/components/food/RecipeBuilderSheet")
 );
+
+const SERVING_SIZE_MAX = 60;
+const formatMacroInput = (n: number) => String(Math.round(n * 10) / 10);
 
 /** One line for a saved food: its serving (or recipe summary) and figures.
  *  Grams unspaced, the food surface's house style. */
@@ -65,6 +69,11 @@ const MACRO_FIELDS = [
 ] as const;
 type MacroKey = (typeof MACRO_FIELDS)[number]["key"];
 
+type PantryChanges = Pick<
+  FoodFavourite,
+  "name" | "servingSize" | "calories" | "protein" | "carbs" | "fat"
+>;
+
 function PantryFoodSheet({
   food,
   onClose,
@@ -73,23 +82,23 @@ function PantryFoodSheet({
 }: {
   food: FoodFavourite;
   onClose: () => void;
-  onSave: (
-    changes: Pick<
-      FoodFavourite,
-      "name" | "servingSize" | "calories" | "protein" | "carbs" | "fat"
-    >
-  ) => Promise<boolean>;
+  onSave: (changes: PantryChanges) => Promise<boolean>;
   onDelete: () => void;
 }) {
   const [name, setName] = useState(food.name);
   const [serving, setServing] = useState(food.servingSize);
   const [figures, setFigures] = useState<Record<MacroKey, string>>({
     calories: String(Math.round(food.calories)),
-    protein: String(Math.round(food.protein)),
-    carbs: String(Math.round(food.carbs)),
-    fat: String(Math.round(food.fat)),
+    protein: formatMacroInput(food.protein),
+    carbs: formatMacroInput(food.carbs),
+    fat: formatMacroInput(food.fat),
   });
   const [saving, setSaving] = useState(false);
+  const [warnPending, setWarnPending] = useState<{
+    title: string;
+    description: string;
+    changes: PantryChanges;
+  } | null>(null);
   /* Blank is zero, as in the manual logger (water and black coffee are
      real foods); anything else must be a number of 0 or more. */
   const parsed = Object.fromEntries(
@@ -102,9 +111,18 @@ function PantryFoodSheet({
   const invalid = MACRO_FIELDS.some(({ key }) => parsed[key] === null);
   const canSave = !!name.trim() && !invalid && !saving;
 
+  const commitSave = async (changes: PantryChanges) => {
+    setSaving(true);
+    try {
+      if (await onSave(changes)) onClose();
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const save = async () => {
     if (!canSave) return;
-    const changes = {
+    const changes: PantryChanges = {
       name: name.trim(),
       servingSize: serving.trim(),
       calories: parsed.calories ?? 0,
@@ -117,126 +135,146 @@ function PantryFoodSheet({
       toast.error(verdict.reason, { id: "pantry-validation-error" });
       return;
     }
-    setSaving(true);
-    try {
-      if (await onSave(changes)) onClose();
-    } finally {
-      setSaving(false);
+    if (verdict.kind === "warn") {
+      setWarnPending({
+        title: verdict.title,
+        description: verdict.description,
+        changes,
+      });
+      return;
     }
+    await commitSave(changes);
   };
 
   return (
-    <BottomSheet
-      open
-      onOpenChange={(open) => {
-        if (!open && !saving) onClose();
-      }}
-      title="Edit food"
-      description={food.name}
-      dismissible={!saving}
-      maxHeight="max-h-[85dvh]"
-    >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        <div className="space-y-2">
-          <label
-            htmlFor="pantry-name"
-            className="text-sm font-medium text-muted-foreground"
-          >
-            Name
-          </label>
-          <input
-            id="pantry-name"
-            type="text"
-            value={name}
-            maxLength={FOOD_NAME_MAX}
-            disabled={saving}
-            onChange={(e) => setName(e.target.value)}
-            className="ds-input px-3 py-3 text-base"
-          />
-        </div>
-        <div className="space-y-2">
-          <label
-            htmlFor="pantry-serving"
-            className="text-sm font-medium text-muted-foreground"
-          >
-            Serving
-          </label>
-          <input
-            id="pantry-serving"
-            type="text"
-            value={serving}
-            placeholder="1 serving"
-            disabled={saving}
-            onChange={(e) => setServing(e.target.value)}
-            className="ds-input px-3 py-3 text-base"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          {MACRO_FIELDS.map(({ key, label, unit }) => (
-            <div key={key} className="min-w-0 space-y-2">
-              <label
-                htmlFor={`pantry-${key}`}
-                className="text-sm font-medium text-muted-foreground"
-              >
-                {label}
-              </label>
-              <div className="relative">
-                <input
-                  id={`pantry-${key}`}
-                  type="text"
-                  inputMode="decimal"
-                  aria-label={`${label} (${unit})`}
-                  aria-invalid={parsed[key] === null || undefined}
-                  value={figures[key]}
-                  disabled={saving}
-                  onChange={(e) =>
-                    setFigures((f) => ({ ...f, [key]: e.target.value }))
-                  }
-                  className="ds-input py-3 pl-3 pr-12 text-base font-mono tabular-nums"
-                />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+    <>
+      <BottomSheet
+        open
+        onOpenChange={(open) => {
+          if (!open && !saving) onClose();
+        }}
+        title="Edit food"
+        description={food.name}
+        dismissible={!saving}
+        maxHeight="max-h-[85dvh]"
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          <div className="space-y-2">
+            <label
+              htmlFor="pantry-name"
+              className="text-sm font-medium text-muted-foreground"
+            >
+              Name
+            </label>
+            <input
+              id="pantry-name"
+              type="text"
+              value={name}
+              maxLength={FOOD_NAME_MAX}
+              disabled={saving}
+              onChange={(e) => setName(e.target.value)}
+              className="ds-input px-3 py-3 text-base"
+            />
+          </div>
+          <div className="space-y-2">
+            <label
+              htmlFor="pantry-serving"
+              className="text-sm font-medium text-muted-foreground"
+            >
+              Serving
+            </label>
+            <input
+              id="pantry-serving"
+              type="text"
+              value={serving}
+              placeholder="1 serving"
+              maxLength={SERVING_SIZE_MAX}
+              disabled={saving}
+              onChange={(e) => setServing(e.target.value)}
+              className="ds-input px-3 py-3 text-base"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {MACRO_FIELDS.map(({ key, label, unit }) => (
+              <div key={key} className="min-w-0 space-y-2">
+                <label
+                  htmlFor={`pantry-${key}`}
+                  className="text-sm font-medium text-muted-foreground"
                 >
-                  {unit}
-                </span>
+                  {label}
+                </label>
+                <div className="relative">
+                  <input
+                    id={`pantry-${key}`}
+                    type="text"
+                    inputMode="decimal"
+                    aria-label={`${label} (${unit})`}
+                    aria-invalid={parsed[key] === null || undefined}
+                    value={figures[key]}
+                    disabled={saving}
+                    onChange={(e) =>
+                      setFigures((f) => ({ ...f, [key]: e.target.value }))
+                    }
+                    className="ds-input py-3 pl-3 pr-12 text-base font-mono tabular-nums"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+                  >
+                    {unit}
+                  </span>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-        {invalid && (
-          <p role="alert" className="text-sm text-destructive-strong">
-            Enter 0 or more.
+            ))}
+          </div>
+          {invalid && (
+            <p role="alert" className="text-sm text-destructive-strong">
+              Enter 0 or more.
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            The figures are for one serving, which is what a tap logs.
           </p>
-        )}
-        <p className="text-xs text-muted-foreground">
-          The figures are for one serving, which is what a tap logs.
-        </p>
-        <Button
-          variant="destructive"
-          fullWidth
-          disabled={saving}
-          onClick={() => {
-            haptic("light");
-            onDelete();
-          }}
-        >
-          Remove from pantry
-        </Button>
-      </div>
-      <div className="shrink-0 border-t border-border/40 px-4 pt-3 pb-4">
-        <Button
-          variant="neutral"
-          size="lg"
-          fullWidth
-          loading={saving}
-          disabled={!canSave}
-          onClick={() => void save()}
-        >
-          {saving ? "Saving…" : "Save"}
-        </Button>
-      </div>
-    </BottomSheet>
+          <Button
+            variant="destructive"
+            fullWidth
+            disabled={saving}
+            onClick={() => {
+              haptic("light");
+              onDelete();
+            }}
+          >
+            Remove from pantry
+          </Button>
+        </div>
+        <div className="shrink-0 border-t border-border/40 px-4 pt-3 pb-4">
+          <Button
+            variant="neutral"
+            size="lg"
+            fullWidth
+            loading={saving}
+            disabled={!canSave}
+            onClick={() => void save()}
+          >
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      </BottomSheet>
+      <ConfirmDialog
+        open={warnPending !== null}
+        title={warnPending?.title ?? ""}
+        description={warnPending?.description ?? ""}
+        confirmLabel="Save anyway"
+        cancelLabel="Edit"
+        overSheet
+        onConfirm={() => {
+          const next = warnPending;
+          setWarnPending(null);
+          if (next) void commitSave(next.changes);
+        }}
+        onCancel={() => setWarnPending(null)}
+      />
+    </>
   );
 }
 
