@@ -68,7 +68,7 @@ describe("public legal routes — App Store submission gate", () => {
   it("the ONBOARDING-INCOMPLETE route set declares all three", () => {
     // A reviewer who creates an account to test the app lands here, and
     // the footer links have to keep working mid-onboarding.
-    const onboarding = routeSetAfter("if (!profile?.onboardingComplete) {");
+    const onboarding = routeSetAfter("if (!onboardingComplete) {");
     for (const path of PUBLIC_LEGAL_PATHS) {
       expect(onboarding).toContain(`path="${path}"`);
     }

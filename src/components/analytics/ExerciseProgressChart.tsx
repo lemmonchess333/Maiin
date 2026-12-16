@@ -216,7 +216,7 @@ export default function ExerciseProgressChart({
             {formatDayMonthYear(new Date(active.date + "T12:00:00"))}
           </span>
           <span className="flex items-center gap-1.5 shrink-0">
-            <span className="font-mono tabular-nums font-semibold text-lifting-strong">
+            <span className="font-mono tabular-nums font-semibold text-foreground">
               {formatValue(active.value, unit)}
             </span>
             {activeDelta !== null && activeDelta !== 0 && (
@@ -288,16 +288,10 @@ export default function ExerciseProgressChart({
                   <div style={{ fontWeight: 600, marginBottom: 4 }}>
                     {label}
                   </div>
-                  <div className="font-mono tabular-nums text-lifting-strong">
+                  <div className="font-mono tabular-nums font-semibold text-foreground">
                     {formatValue(point.value, unit)}
                     {point.isPR && (
-                      <span
-                        style={{
-                          marginLeft: 6,
-                          fontSize: "0.75rem",
-                          fontWeight: 700,
-                        }}
-                      >
+                      <span className="ml-1.5 text-xs font-bold text-achievement-strong">
                         Best
                       </span>
                     )}
