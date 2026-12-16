@@ -1,8 +1,9 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Card } from "@/components/ui/Card";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { RangeInput } from "@/components/ui/RangeInput";
+import { haptic } from "@/lib/haptic";
 import { nearDistanceLabel } from "@/lib/runLabels";
 import {
   SEGMENT_NAME_MAX,
@@ -74,6 +75,7 @@ export default function SegmentMaker({
   const endId = useId();
   const [name, setName] = useState("");
   const [state, setState] = useState<MakerState>({ step: "picking" });
+  const savingRef = useRef(false);
   const along = useMemo(() => metresAlong(points), [points]);
   const last = Math.max(1, points.length - 1);
   const stretch = stretchOf(points, range.from, range.to);
@@ -87,6 +89,7 @@ export default function SegmentMaker({
   const at = (index: number) => nearDistanceLabel(along[index] ?? 0, unit);
 
   const save = async () => {
+    if (savingRef.current) return;
     if (!stretch.ok) {
       setState({ step: "refused", message: stretch.refusal });
       return;
@@ -95,6 +98,8 @@ export default function SegmentMaker({
       setState({ step: "refused", message: nameRefusal });
       return;
     }
+    savingRef.current = true;
+    haptic("light");
     setState({ step: "saving" });
     try {
       const segmentId = await makeSegment({
@@ -111,6 +116,8 @@ export default function SegmentMaker({
         message:
           segmentRejection(err) ?? "Couldn’t save the segment. Try again.",
       });
+    } finally {
+      savingRef.current = false;
     }
   };
 

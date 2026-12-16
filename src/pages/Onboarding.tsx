@@ -2110,7 +2110,12 @@ export default function Onboarding() {
               <NewAccountMethodNote
                 method={signInMethodOf(user?.providerData?.[0]?.providerId)}
                 email={user?.email ?? null}
-                onSignInAnotherWay={() => void signOut()}
+                onSignInAnotherWay={() =>
+                  void signOut().catch((err: unknown) => {
+                    logger.warn("Onboarding: sign-out failed", err);
+                    toast.error(SIGN_OUT_FAILED);
+                  })
+                }
               />
             </div>
           )}

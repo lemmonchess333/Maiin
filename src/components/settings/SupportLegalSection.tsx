@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Scale, Mail, Shield, ChevronRight, Flag } from "lucide-react";
 import AccordionSection from "@/components/AccordionSection";
+import { haptic } from "@/lib/haptic";
 
 declare const __APP_VERSION__: string;
 
@@ -61,7 +62,7 @@ function buildModerationMailto(): string {
    room to the words, as SettingsRow's does: beside it "objectionable"
    no longer fit. At 1.35x a row is 12.8em or more and keeps it. */
 const ROW =
-  "@container flex items-center justify-between gap-3 px-[16px] py-4 rounded-lg bg-muted chip-edge hover:bg-muted/80 transition-colors";
+  "@container flex items-center justify-between gap-3 px-[16px] py-4 rounded-lg bg-muted chip-edge hover:bg-muted/80 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const ICON = "size-5 shrink-0 @max-[11em]:hidden";
 
 interface SupportLegalSectionProps {
@@ -78,7 +79,7 @@ export default function SupportLegalSection({
       title="Support & legal"
       subtitle="Help, privacy policy, terms"
     >
-      <a href={buildSupportMailto()} className={ROW}>
+      <a href={buildSupportMailto()} onClick={() => haptic()} className={ROW}>
         <div className="flex min-w-0 items-center gap-3">
           <Mail className={ICON} />
           <div className="min-w-0">
@@ -93,7 +94,11 @@ export default function SupportLegalSection({
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
       </a>
 
-      <a href={buildModerationMailto()} className={ROW}>
+      <a
+        href={buildModerationMailto()}
+        onClick={() => haptic()}
+        className={ROW}
+      >
         <div className="flex min-w-0 items-center gap-3">
           <Flag className={ICON} />
           <div className="min-w-0">
@@ -108,7 +113,7 @@ export default function SupportLegalSection({
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
       </a>
 
-      <Link to="/privacy" className={ROW}>
+      <Link to="/privacy" onClick={() => haptic()} className={ROW}>
         <div className="flex min-w-0 items-center gap-3">
           <Shield className={ICON} />
           <span className="text-sm text-foreground">Privacy Policy</span>
@@ -116,7 +121,7 @@ export default function SupportLegalSection({
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
       </Link>
 
-      <Link to="/terms" className={ROW}>
+      <Link to="/terms" onClick={() => haptic()} className={ROW}>
         <div className="flex min-w-0 items-center gap-3">
           <Shield className={ICON} />
           <span className="text-sm text-foreground">Terms of Service</span>

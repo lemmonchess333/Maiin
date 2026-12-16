@@ -254,6 +254,13 @@
   @apply shadow-[var(--ds-shadow-flat)];
 }
 
+/* Floating surface elevation (dropdowns, popovers, floating map controls).
+   Backed by --ds-shadow-elevated through Tailwind's shadow variable so focus
+   rings compose alongside it. */
+@utility elevated-shadow {
+  @apply shadow-[var(--ds-shadow-elevated)];
+}
+
 /* A chip's or a pill button's lit edge, and a progress track cut into its
    card (DESIGN_GUIDE §14o). Both go through Tailwind's shadow variable
    rather than writing `box-shadow` themselves, so a focus ring or a

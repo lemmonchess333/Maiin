@@ -44,7 +44,7 @@ export default function RestrictionExplainer({
       action={
         <a
           href={restrictedSupportHref()}
-          className={buttonClasses({ variant: "outline", size: "sm" })}
+          className={buttonClasses({ variant: "outline" })}
         >
           Contact support
         </a>

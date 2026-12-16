@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Toggle } from "@/components/ui/Toggle";
 import { haptic } from "@/lib/haptic";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
@@ -18,6 +18,7 @@ export default function VoiceCuesPref({
   updateProfile: (data: Partial<UserProfile>) => Promise<UpdateProfileResult>;
 }) {
   const [audioCues, setAudioCues] = useState(profile.audioCues ?? true);
+  const latestRef = useRef(0);
 
   /* The control drops under its label once the label would be narrower
      than 8em, as the rest timer's rows do. */
@@ -35,11 +36,12 @@ export default function VoiceCuesPref({
         label="Toggle audio cues"
         onChange={async () => {
           haptic("light");
+          const mine = ++latestRef.current;
           const prev = audioCues;
           const next = !audioCues;
           setAudioCues(next);
           const result = await updateProfile({ audioCues: next });
-          if (!result.ok) setAudioCues(prev);
+          if (!result.ok && latestRef.current === mine) setAudioCues(prev);
         }}
       />
     </div>

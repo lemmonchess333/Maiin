@@ -12,6 +12,7 @@ import IconButton from "@/components/ui/IconButton";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import RunMapLazy from "./RunMapLazy";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import type { GPSPoint } from "@/lib/gps";
 
@@ -83,7 +84,10 @@ export default function RunLaunchShell({
               aria-label="Back"
               variant="ghost"
               icon={<ArrowLeft className="size-5" />}
-              onClick={onBack}
+              onClick={() => {
+                haptic("light");
+                onBack();
+              }}
               className={floatingIconClass}
             />
 
@@ -99,7 +103,10 @@ export default function RunLaunchShell({
                   ariaLabel="Run location"
                   size="sm"
                   value={place}
-                  onChange={onPlaceChange}
+                  onChange={(next) => {
+                    haptic("light");
+                    onPlaceChange(next);
+                  }}
                   options={[
                     { value: "outdoor", label: "Outdoor" },
                     { value: "treadmill", label: "Treadmill" },
@@ -113,7 +120,10 @@ export default function RunLaunchShell({
                 aria-label="How runs work"
                 variant="ghost"
                 icon={<HelpCircle className="size-5" />}
-                onClick={onHelp}
+                onClick={() => {
+                  haptic("light");
+                  onHelp();
+                }}
                 className={floatingIconClass}
               />
             ) : (
@@ -208,7 +218,10 @@ export default function RunLaunchShell({
                 <Button
                   variant="neutral"
                   fullWidth
-                  onClick={() => onPlaceChange("treadmill")}
+                  onClick={() => {
+                    haptic("light");
+                    onPlaceChange("treadmill");
+                  }}
                 >
                   Use treadmill
                 </Button>

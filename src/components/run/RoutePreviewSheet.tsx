@@ -1,5 +1,5 @@
 import SectionLabel from "@/components/ui/SectionLabel";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { MapPin, Mountain, Clock } from "lucide-react";
 import {
   movingSecondsBetween,
@@ -10,6 +10,7 @@ import {
 import type { SavedRouteSource } from "../../lib/savedRoutes";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
+import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import RunMap from "./RunMapLazy";
 import { distanceLabel } from "@/lib/runLabels";
@@ -91,6 +92,7 @@ export default function RoutePreviewSheet({
   const unit = useDistanceUnit();
   const [name, setName] = useState(defaultName);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const titleId = useId();
 
   const dist = routeTotalDistance(points);
@@ -98,15 +100,35 @@ export default function RoutePreviewSheet({
   const { sec, estimated } = estDuration(points);
 
   const handleSave = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
-    const ok = await onSave(name.trim() || defaultName, points, source);
-    setSaving(false);
-    toast[ok ? "success" : "error"](ok ? "Route saved" : "Couldn’t save route");
-    if (ok) onClose();
+    haptic("light");
+    try {
+      const ok = await onSave(name.trim() || defaultName, points, source);
+      toast[ok ? "success" : "error"](
+        ok ? "Route saved" : "Couldn’t save route"
+      );
+      if (ok) onClose();
+    } catch {
+      toast.error("Couldn’t save route");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   return (
-    <Dialog open={open} onClose={onClose} labelledBy={titleId} size="sm">
+    <Dialog
+      open={open}
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+      closeOnBackdrop={!saving}
+      closeOnEscape={!saving}
+      labelledBy={titleId}
+      size="sm"
+    >
       <div className="p-5">
         <h3 id={titleId} className="mb-3 text-base font-bold text-foreground">
           Route preview
@@ -148,6 +170,7 @@ export default function RoutePreviewSheet({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Route name"
+            aria-label="Route name"
             className="ds-input mb-4 text-sm"
           />
         )}
@@ -166,7 +189,9 @@ export default function RoutePreviewSheet({
           <Button
             variant="sport"
             className="flex-1"
+            disabled={saving}
             onClick={() => {
+              haptic("light");
               onFollow(points, source);
               onClose();
             }}

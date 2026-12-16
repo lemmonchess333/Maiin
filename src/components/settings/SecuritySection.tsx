@@ -248,12 +248,21 @@ export default function SecuritySection({
         title="Change password"
         description="Enter your current password, then choose a new one."
       >
-        <div className="space-y-3">
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy && currentPassword && newPassword && confirmPassword) {
+              void handleChangePassword();
+            }
+          }}
+        >
           <input
             type="password"
             autoComplete="current-password"
             placeholder="Current password"
             aria-label="Current password"
+            disabled={busy}
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             className={INPUT_CLASS}
@@ -263,6 +272,7 @@ export default function SecuritySection({
             autoComplete="new-password"
             placeholder="New password (min 6 characters)"
             aria-label="New password"
+            disabled={busy}
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             className={INPUT_CLASS}
@@ -272,6 +282,7 @@ export default function SecuritySection({
             autoComplete="new-password"
             placeholder="Confirm new password"
             aria-label="Confirm new password"
+            disabled={busy}
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             className={INPUT_CLASS}
@@ -283,6 +294,7 @@ export default function SecuritySection({
           )}
           <div className="flex gap-2">
             <Button
+              type="button"
               variant="outline"
               className="flex-1"
               disabled={busy}
@@ -291,15 +303,15 @@ export default function SecuritySection({
               Cancel
             </Button>
             <Button
+              type="submit"
               className="flex-1"
               loading={busy}
               disabled={!currentPassword || !newPassword || !confirmPassword}
-              onClick={handleChangePassword}
             >
               Update
             </Button>
           </div>
-        </div>
+        </form>
       </Dialog>
 
       {/* Change email */}
@@ -309,12 +321,21 @@ export default function SecuritySection({
         title="Change email"
         description="We’ll send a link to the new address. Your sign-in email changes once you tap it."
       >
-        <div className="space-y-3">
+        <form
+          className="space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy && newEmail && currentPassword) {
+              void handleChangeEmail();
+            }
+          }}
+        >
           <input
             type="email"
             autoComplete="email"
             placeholder="New email address"
             aria-label="New email address"
+            disabled={busy}
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}
             className={INPUT_CLASS}
@@ -324,6 +345,7 @@ export default function SecuritySection({
             autoComplete="current-password"
             placeholder="Current password"
             aria-label="Current password"
+            disabled={busy}
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
             className={INPUT_CLASS}
@@ -335,6 +357,7 @@ export default function SecuritySection({
           )}
           <div className="flex gap-2">
             <Button
+              type="button"
               variant="outline"
               className="flex-1"
               disabled={busy}
@@ -343,15 +366,15 @@ export default function SecuritySection({
               Cancel
             </Button>
             <Button
+              type="submit"
               className="flex-1"
               loading={busy}
               disabled={!newEmail || !currentPassword}
-              onClick={handleChangeEmail}
             >
               Send confirmation
             </Button>
           </div>
-        </div>
+        </form>
       </Dialog>
     </>
   );

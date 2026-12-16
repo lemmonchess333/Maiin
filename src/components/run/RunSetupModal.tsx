@@ -73,13 +73,14 @@ import { isTreadmillRun, requiresManualDistance } from "@/lib/runGuards";
 import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { getTargetValidationError } from "@/lib/runTargetValidation";
 import { formatDayMonthYear, formatClock } from "@/utils/formatters";
+import { haptic } from "@/lib/haptic";
 
 /* Preset chip (duration / pace / distance quick-pick groups). Unified on
    `bg-segment-selected` (DESIGN_GUIDE §14w: one selected state everywhere)
    with 44px minimum touch height and dark-mode chip-edge. */
 function presetChipClass(selected: boolean): string {
   return cn(
-    "min-h-11 px-2.5 rounded-xl text-xs border text-center transition active:scale-[0.97] chip-edge focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+    "min-h-11 px-2.5 rounded-xl text-xs border text-center transition-[transform,background-color,color,border-color] active:scale-[0.97] chip-edge focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
     selected
       ? "bg-segment-selected font-semibold text-foreground border-transparent"
       : "bg-muted font-medium text-muted-foreground border-border/50 dark:border-transparent"
@@ -1430,6 +1431,7 @@ export default function RunSetupModal({
                       key={at.type}
                       aria-pressed={isActive}
                       onClick={() => {
+                        haptic("light");
                         // H12: another type leaves the plan's steps behind.
                         setConfig((prev) =>
                           configForChosenType(
@@ -1444,7 +1446,7 @@ export default function RunSetupModal({
                         setShowChooser(false);
                       }}
                       className={cn(
-                        "w-full flex items-center gap-3 rounded-xl border bg-card p-3 text-left surface-flat motion-safe:transition motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        "w-full flex items-center gap-3 rounded-xl border bg-card p-3 text-left surface-flat motion-safe:transition-[transform,border-color] motion-safe:active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
                         isActive
                           ? "border-primary ring-1 ring-primary"
                           : "border-border/50 dark:border-transparent"

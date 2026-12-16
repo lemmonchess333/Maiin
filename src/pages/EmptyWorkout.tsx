@@ -4,7 +4,7 @@ import type { CompletedSessionData } from "@/features/program/useProgram";
 import { completeLift } from "@/lib/liftCompletion";
 import { resolveLiftUnit } from "@/lib/liftLoad";
 import { auth } from "@/lib/firebase";
-import { useAuth } from "@/lib/auth";
+import { useProfileSelector, useUid } from "@/lib/auth";
 import type { SavedRoutineExercise } from "@/lib/savedRoutines";
 import { exerciseFromRoutine } from "@/features/program/routineExercise";
 import {
@@ -43,7 +43,11 @@ export interface RepeatWorkoutState {
 export default function EmptyWorkout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, profile } = useAuth();
+  const uid = useUid();
+  const displayName = useProfileSelector((p) => p?.displayName);
+  const photoURL = useProfileSelector((p) => p?.photoURL);
+  const liftingWeightUnit = useProfileSelector((p) => p?.liftingWeightUnit);
+  const weightKg = useProfileSelector((p) => p?.weightKg ?? 0);
   /* Resume on Home's or Train's In progress strip (`?resume=1`) carries on
      without asking "Resume workout?" again. Read as the page opens; the
      flag then comes off the address, so a reload or a Back here asks. */
@@ -78,8 +82,7 @@ export default function EmptyWorkout() {
       : undefined;
   }, [repeatSeed]);
   const initialDayName = useMemo(
-    () =>
-      repeatSeed?.name ? emptyWorkoutName(repeatSeed.name) : undefined,
+    () => (repeatSeed?.name ? emptyWorkoutName(repeatSeed.name) : undefined),
     [repeatSeed]
   );
 
@@ -89,17 +92,17 @@ export default function EmptyWorkout() {
     async (_dayIndex: number, sessionData: CompletedSessionData) => {
       // Fail closed: returning quietly would let the session clear its
       // draft as if the workout were saved.
-      if (!user || auth.currentUser?.uid !== user.uid)
+      if (!uid || auth.currentUser?.uid !== uid)
         throw new Error("Sign in again to save your workout.");
       // The name it was given on the finish screen, or "Workout".
       const name = emptyWorkoutName(sessionData.prescription?.dayName);
       const { committed: _noPlan, ...receipt } = await completeLift({
-        uid: user.uid,
+        uid,
         author: {
-          displayName: profile?.displayName,
-          photoURL: profile?.photoURL,
+          displayName,
+          photoURL,
         },
-        liftUnit: resolveLiftUnit(profile?.liftingWeightUnit),
+        liftUnit: resolveLiftUnit(liftingWeightUnit),
         source: "free",
         completionId: sessionData.completionId,
         startedAt: sessionData.startedAt,
@@ -108,14 +111,14 @@ export default function EmptyWorkout() {
         exerciseNotes: sessionData.exerciseNotes,
         supersets: sessionData.prescription?.supersets,
         durationMinutes: sessionData.durationMinutes,
-        bodyweightKg: profile?.weightKg ?? 0,
+        bodyweightKg: weightKg,
         title: name,
         notes: name,
         moments: sessionData.moments,
       });
       return receipt;
     },
-    [user, profile]
+    [uid, displayName, photoURL, liftingWeightUnit, weightKg]
   );
 
   return (

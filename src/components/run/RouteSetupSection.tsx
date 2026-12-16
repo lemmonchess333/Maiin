@@ -1,5 +1,5 @@
 import SectionHeading from "@/components/ui/SectionHeading";
-import { Suspense, useId, useState } from "react";
+import { Suspense, useId, useRef, useState } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Trash2, Share2, Route } from "lucide-react";
 import type { GPSPoint } from "@/lib/gps";
@@ -10,6 +10,7 @@ import { distanceLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useShareRoute } from "@/hooks/useShareRoute";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
+import { haptic } from "@/lib/haptic";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Dialog } from "@/components/ui/Dialog";
@@ -65,25 +66,37 @@ export default function RouteSetupSection({
   const [saveOpen, setSaveOpen] = useState(false);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const titleId = useId();
 
   const openSave = () => {
     if (!targetRoute) return;
+    haptic("light");
     setName(`Route · ${distanceLabel(routeTotalDistance(targetRoute), unit)}`);
     setSaveOpen(true);
   };
 
   const confirmSave = async () => {
-    if (!targetRoute) return;
+    if (!targetRoute || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
-    const ok = await save({
-      name: name.trim() || "Saved route",
-      points: targetRoute,
-      source: routeSource ?? "gpx",
-    });
-    setSaving(false);
-    setSaveOpen(false);
-    toast[ok ? "success" : "error"](ok ? "Route saved" : "Couldn’t save route");
+    haptic("light");
+    try {
+      const ok = await save({
+        name: name.trim() || "Saved route",
+        points: targetRoute,
+        source: routeSource ?? "gpx",
+      });
+      setSaveOpen(false);
+      toast[ok ? "success" : "error"](
+        ok ? "Route saved" : "Couldn’t save route"
+      );
+    } catch {
+      toast.error("Couldn’t save route");
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
   };
 
   if (targetRoute) {
@@ -106,7 +119,10 @@ export default function RouteSetupSection({
             </button>
             <button
               type="button"
-              onClick={onClearRoute}
+              onClick={() => {
+                haptic("light");
+                onClearRoute();
+              }}
               className="min-h-[44px] px-2 text-xs text-muted-foreground underline"
             >
               Clear
@@ -116,7 +132,11 @@ export default function RouteSetupSection({
 
         <Dialog
           open={saveOpen}
-          onClose={() => setSaveOpen(false)}
+          onClose={() => {
+            if (!saving) setSaveOpen(false);
+          }}
+          closeOnBackdrop={!saving}
+          closeOnEscape={!saving}
           labelledBy={titleId}
           size="sm"
         >
@@ -132,12 +152,14 @@ export default function RouteSetupSection({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Route name"
+              aria-label="Route name"
               className="ds-input mb-4 text-sm"
             />
             <div className="flex gap-2">
               <Button
                 variant="outline"
                 className="flex-1"
+                disabled={saving}
                 onClick={() => setSaveOpen(false)}
               >
                 Cancel
@@ -168,7 +190,10 @@ export default function RouteSetupSection({
             variant="sport-tinted"
             fullWidth
             leftIcon={<Route className="size-4" />}
-            onClick={() => setPlannerOpen(true)}
+            onClick={() => {
+              haptic("light");
+              setPlannerOpen(true);
+            }}
           >
             Plan a route
           </Button>
@@ -202,14 +227,15 @@ export default function RouteSetupSection({
               >
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    haptic("light");
                     setPreview({
                       points: coordsToPoints(r.coords, r.segmentStarts),
                       name: r.name,
                       source: r.source,
                       showSave: false,
-                    })
-                  }
+                    });
+                  }}
                   className="flex min-h-[48px] flex-1 items-center justify-between gap-2 px-1 text-left"
                 >
                   <span className="truncate text-sm font-medium text-foreground">
@@ -223,18 +249,22 @@ export default function RouteSetupSection({
                   aria-label={`Share route ${r.name}`}
                   icon={<Share2 />}
                   className="text-muted-foreground"
-                  onClick={() =>
+                  onClick={() => {
+                    haptic("light");
                     shareRouteWithPrivacy(
                       r.name,
                       coordsToPoints(r.coords, r.segmentStarts)
-                    )
-                  }
+                    );
+                  }}
                 />
                 <IconButton
                   aria-label={`Delete route ${r.name}`}
                   icon={<Trash2 />}
                   className="text-muted-foreground"
-                  onClick={() => remove(r.id)}
+                  onClick={() => {
+                    haptic("medium");
+                    remove(r.id);
+                  }}
                 />
               </li>
             ))}

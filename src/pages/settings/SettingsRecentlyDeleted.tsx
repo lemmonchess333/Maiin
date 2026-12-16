@@ -142,7 +142,9 @@ export default function SettingsRecentlyDeleted() {
       backLabel="Account"
     >
       {loading && sorted.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <p role="status" className="text-sm text-muted-foreground">
+          Loading…
+        </p>
       ) : error && sorted.length === 0 ? (
         <ErrorState
           title="Couldn’t load deleted meals"

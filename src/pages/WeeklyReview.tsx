@@ -21,10 +21,10 @@ import { getExerciseById } from "@/lib/exercises";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-import ShareCardSheet from "@/components/share/ShareCardSheet";
 import { Spinner } from "@/components/ui/Spinner";
 import WeekAheadEnding from "@/components/review/WeekAheadEnding";
 import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
 import StatRow from "@/components/review/StatRow";
 import RecapWeek from "@/components/review/RecapWeek";
 import ProMonthCard from "@/components/review/ProMonthCard";
@@ -641,7 +641,7 @@ export default function WeeklyReview() {
         onClose={close}
         onSlideChange={setActiveSlide}
       />
-      {review && training && (
+      {review && training && shareOpen && (
         <ShareCardSheet
           open={shareOpen}
           onOpenChange={setShareOpen}

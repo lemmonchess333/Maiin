@@ -95,7 +95,6 @@ export default function RunFlyoverModal({
 }: RunFlyoverModalProps) {
   const reducedMotion = useReducedMotion();
   const dialogRef = useFocusTrap<HTMLDivElement>(true);
-  useBackDismiss(true, onClose);
 
   const track = useMemo(
     () => buildFlyoverTrack(points, durationSec, avgPaceSecPerKm),
@@ -133,6 +132,7 @@ export default function RunFlyoverModal({
   const exportRafRef = useRef<number>(0);
   const activeSplitRef = useRef<number | null>(null);
   const exportCancelledRef = useRef(false);
+  const exportingRef = useRef(false);
 
   useEffect(() => {
     playingRef.current = playing;
@@ -152,6 +152,7 @@ export default function RunFlyoverModal({
 
   const cancelExport = useCallback(() => {
     exportCancelledRef.current = true;
+    exportingRef.current = false;
     if (exportRafRef.current) {
       cancelAnimationFrame(exportRafRef.current);
       exportRafRef.current = 0;
@@ -167,6 +168,8 @@ export default function RunFlyoverModal({
     onClose();
   }, [cancelExport, onClose]);
 
+  useBackDismiss(true, handleClose);
+
   // Escape key closes cleanly (cancelling any in-flight video export).
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -181,6 +184,8 @@ export default function RunFlyoverModal({
 
   useEffect(
     () => () => {
+      exportCancelledRef.current = true;
+      exportingRef.current = false;
       if (splitTimerRef.current) clearTimeout(splitTimerRef.current);
       if (exportRafRef.current) cancelAnimationFrame(exportRafRef.current);
       recorderRef.current?.cancel();
@@ -210,8 +215,7 @@ export default function RunFlyoverModal({
       const sample = sampleFlyover(track, p);
 
       const trailSrc = map.getSource("flyover-trail") as
-        | maplibregl.GeoJSONSource
-        | undefined;
+        maplibregl.GeoJSONSource | undefined;
       trailSrc?.setData({
         type: "Feature",
         geometry: {
@@ -222,8 +226,7 @@ export default function RunFlyoverModal({
       });
 
       const runnerSrc = map.getSource("flyover-runner") as
-        | maplibregl.GeoJSONSource
-        | undefined;
+        maplibregl.GeoJSONSource | undefined;
       runnerSrc?.setData({
         type: "Feature",
         geometry: {
@@ -262,7 +265,10 @@ export default function RunFlyoverModal({
       style: basemapStyle(darkMode),
       center: [initialSample.lon, initialSample.lat],
       zoom: track.chaseZoom,
-      pitch: cameraModeRef.current === "follow" ? CHASE_PITCH_DEG : OVERVIEW_PITCH_DEG,
+      pitch:
+        cameraModeRef.current === "follow"
+          ? CHASE_PITCH_DEG
+          : OVERVIEW_PITCH_DEG,
       bearing: cameraModeRef.current === "follow" ? initialSample.bearing : 0,
       maxPitch: 68,
       attributionControl: false,
@@ -456,7 +462,15 @@ export default function RunFlyoverModal({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [playing, recording, track, unit, reducedMotion, renderFrameToMap, fitOverview]);
+  }, [
+    playing,
+    recording,
+    track,
+    unit,
+    reducedMotion,
+    renderFrameToMap,
+    fitOverview,
+  ]);
 
   const shareRecordedFile = useCallback(async (file: File) => {
     const outcome = await shareFile(file);
@@ -481,7 +495,9 @@ export default function RunFlyoverModal({
 
   const startExport = async () => {
     const map = mapRef.current;
-    if (!map || recording || recorderRef.current) return;
+    if (!map || recording || recorderRef.current || exportingRef.current)
+      return;
+    exportingRef.current = true;
     haptic("select");
     exportCancelledRef.current = false;
     setRecordedFile(null);
@@ -491,9 +507,8 @@ export default function RunFlyoverModal({
 
     let recorder: FlyoverVideoRecorder | null = null;
     try {
-      const { createFlyoverVideoRecorder } = await import(
-        "@/lib/flyoverVideoExport"
-      );
+      const { createFlyoverVideoRecorder } =
+        await import("@/lib/flyoverVideoExport");
       if (!exportCancelledRef.current) {
         recorder = createFlyoverVideoRecorder(title);
       }
@@ -502,6 +517,7 @@ export default function RunFlyoverModal({
     }
 
     if (exportCancelledRef.current || !recorder || mapRef.current !== map) {
+      exportingRef.current = false;
       recorder?.cancel();
       setRecording(false);
       if (!exportCancelledRef.current && mapRef.current === map) {
@@ -526,7 +542,10 @@ export default function RunFlyoverModal({
     setProgress(0);
     renderFrameToMap(0, 0, !reducedMotion);
 
-    const runMs = Math.min(9_500, Math.max(6_500, track.defaultDurationMs * 0.65));
+    const runMs = Math.min(
+      9_500,
+      Math.max(6_500, track.defaultDurationMs * 0.65)
+    );
     const finaleMs = reducedMotion ? 800 : 1_400;
     const totalMs = runMs + finaleMs;
     const creditText = basemapCreditText(map);
@@ -541,8 +560,13 @@ export default function RunFlyoverModal({
       exportRafRef.current = 0;
       const active = recorderRef.current;
       recorderRef.current = null;
-      if (!active) return;
+      if (!active) {
+        exportingRef.current = false;
+        return;
+      }
       const file = await active.stop();
+      exportingRef.current = false;
+      if (exportCancelledRef.current) return;
       setRecording(false);
       setExportPercent(0);
       if (!file) {
@@ -910,7 +934,9 @@ export default function RunFlyoverModal({
               <IconButton
                 variant="ghost"
                 disabled={recording}
-                aria-label={terrainEnabled ? "Disable 3D hills" : "Enable 3D hills"}
+                aria-label={
+                  terrainEnabled ? "Disable 3D hills" : "Enable 3D hills"
+                }
                 aria-pressed={terrainEnabled}
                 icon={<Mountain className="size-4" />}
                 onClick={() => {

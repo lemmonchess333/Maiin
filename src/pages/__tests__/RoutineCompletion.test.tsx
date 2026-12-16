@@ -33,9 +33,16 @@ vi.mock("@/lib/firebase", () => ({
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ user: h.user, profile: { weightKg: 80 } }),
+  useUid: () => h.user?.uid,
+  useProfileSelector: <T,>(sel: (p: { weightKg: number } | null) => T) =>
+    sel({ weightKg: 80 }),
 }));
 vi.mock("@/lib/savedRoutines", () => ({
-  diffCompletedRoutine: vi.fn(() => ({ changed: false, updatedExercises: [], summary: "" })),
+  diffCompletedRoutine: vi.fn(() => ({
+    changed: false,
+    updatedExercises: [],
+    summary: "",
+  })),
   getSavedRoutine: async () => ({
     id: "r1",
     name: h.routineName,

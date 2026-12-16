@@ -75,12 +75,13 @@ export default function BoardRowItem({
   );
   const classes = cn(
     "flex min-h-[44px] flex-wrap items-center gap-x-[10px] gap-y-1 rounded-xl p-2.5",
-    row.self
-      ? "border border-primary/25 bg-primary/10"
-      : "bg-card surface-flat"
+    row.self ? "border border-primary/25 bg-primary/10" : "bg-card surface-flat"
   );
   return (
-    <li aria-current={row.self ? "true" : undefined}>
+    <li
+      className="ds-cv-history-row"
+      aria-current={row.self ? "true" : undefined}
+    >
       {row.href ? (
         <Link
           to={row.href}

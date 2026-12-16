@@ -22,11 +22,15 @@ vi.mock("@/components/WorkoutSession", () => ({
   },
 }));
 vi.mock("@/lib/liftCompletion", () => ({ completeLift: h.completeLift }));
+const MOCK_PROFILE = { displayName: "Alex", weightKg: 80 };
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     user: { uid: "u1" },
-    profile: { displayName: "Alex", weightKg: 80 },
+    profile: MOCK_PROFILE,
   }),
+  useUid: () => "u1",
+  useProfileSelector: <T,>(sel: (p: typeof MOCK_PROFILE | null) => T) =>
+    sel(MOCK_PROFILE),
 }));
 vi.mock("@/lib/firebase", () => ({
   db: {},

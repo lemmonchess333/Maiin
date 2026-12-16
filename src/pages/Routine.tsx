@@ -2,10 +2,10 @@ import type { SessionPrescription } from "@/features/program/sessionCompletion";
 import { completeLift } from "@/lib/liftCompletion";
 import type { LiftMomentFacts } from "@/lib/postMoments";
 import { resolveLiftUnit } from "@/lib/liftLoad";
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { auth } from "../lib/firebase";
-import { useAuth } from "../lib/auth";
+import { useProfileSelector, useUid } from "../lib/auth";
 import {
   diffCompletedRoutine,
   getSavedRoutine,
@@ -48,8 +48,18 @@ import { logger } from "@/lib/logger";
  */
 export default function Routine() {
   const { routineId } = useParams<{ routineId: string }>();
+  const uid = useUid();
+  return <RoutineContent key={`${uid ?? ""}:${routineId ?? "missing"}`} />;
+}
+
+function RoutineContent() {
+  const { routineId } = useParams<{ routineId: string }>();
   const navigate = useNavigate();
-  const { user, profile } = useAuth();
+  const uid = useUid();
+  const displayName = useProfileSelector((p) => p?.displayName);
+  const photoURL = useProfileSelector((p) => p?.photoURL);
+  const liftingWeightUnit = useProfileSelector((p) => p?.liftingWeightUnit);
+  const weightKg = useProfileSelector((p) => p?.weightKg);
   /* Resume on Home's or Train's In progress strip (`?resume=1`) carries on
      with the routine's draft without asking "Resume workout?" again. Read
      as the page opens; the flag then comes off the address, so a reload
@@ -69,7 +79,7 @@ export default function Routine() {
     );
   }, [resumeInAddress, setSearchParams]);
   const [routine, setRoutine] = useState<SavedRoutine | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(routineId));
   // A read that failed is not a routine that doesn't exist.
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -78,10 +88,7 @@ export default function Routine() {
     summary: string;
     status: "pending" | "saving" | "updated";
   } | null>(null);
-
-  // The uid, not the user object: a new object for the same account is not
-  // a reason to read again, and each read re-renders.
-  const uid = user?.uid;
+  const syncingRef = useRef(false);
 
   useEffect(() => {
     if (!uid || !routineId) return;
@@ -141,12 +148,7 @@ export default function Routine() {
     ) => {
       // Fail CLOSED — returning silently would let WorkoutSession clear the
       // draft + navigate as if the save succeeded.
-      if (
-        !user ||
-        !routine ||
-        !synthDay ||
-        auth.currentUser?.uid !== user.uid
-      ) {
+      if (!uid || !routine || !synthDay || auth.currentUser?.uid !== uid) {
         throw new Error(
           "Cannot save a routine without an active user + routine."
         );
@@ -159,12 +161,12 @@ export default function Routine() {
       // session and says so.
       const ran = sessionData.prescription?.exercises ?? synthDay.exercises;
       const { committed: _noPlan, ...receipt } = await completeLift({
-        uid: user.uid,
+        uid,
         author: {
-          displayName: profile?.displayName,
-          photoURL: profile?.photoURL,
+          displayName,
+          photoURL,
         },
-        liftUnit: resolveLiftUnit(profile?.liftingWeightUnit),
+        liftUnit: resolveLiftUnit(liftingWeightUnit),
         source: "routine",
         completionId: sessionData.completionId,
         startedAt: sessionData.startedAt,
@@ -173,7 +175,7 @@ export default function Routine() {
         exerciseNotes: sessionData.exerciseNotes,
         supersets: sessionData.prescription?.supersets,
         durationMinutes: sessionData.durationMinutes,
-        bodyweightKg: profile?.weightKg ?? 0,
+        bodyweightKg: weightKg ?? 0,
         // The post names the workout the way the user thinks of it.
         title: routine.name,
         // Kept whole: the title is read up to the first " — " (`workoutTitle`),
@@ -200,12 +202,13 @@ export default function Routine() {
 
       return receipt;
     },
-    [user, routine, synthDay, profile]
+    [uid, routine, synthDay, displayName, photoURL, liftingWeightUnit, weightKg]
   );
 
   const applyTemplateSync = useCallback(async () => {
-    if (!uid || !routine || !pendingTemplateSync) return;
+    if (!uid || !routine || !pendingTemplateSync || syncingRef.current) return;
     if (pendingTemplateSync.status !== "pending") return;
+    syncingRef.current = true;
     setPendingTemplateSync((prev) =>
       prev ? { ...prev, status: "saving" } : prev
     );
@@ -234,6 +237,8 @@ export default function Routine() {
         prev ? { ...prev, status: "pending" } : prev
       );
       toast.error("Couldn’t update routine. Try again.");
+    } finally {
+      syncingRef.current = false;
     }
   }, [uid, routine, pendingTemplateSync]);
 
@@ -261,13 +266,15 @@ export default function Routine() {
             },
           }}
         />
-        <button
-          type="button"
-          onClick={() => navigate("/program")}
-          className="text-xs font-medium text-foreground"
+        <Button
+          variant="ghost"
+          onClick={() => {
+            haptic("light");
+            navigate("/program");
+          }}
         >
           Back to programme
-        </button>
+        </Button>
       </div>
     );
   }
@@ -278,13 +285,15 @@ export default function Routine() {
         <p className="text-sm font-semibold text-foreground">
           Routine not found
         </p>
-        <button
-          type="button"
-          onClick={() => navigate("/program")}
-          className="text-xs font-medium text-foreground"
+        <Button
+          variant="ghost"
+          onClick={() => {
+            haptic("light");
+            navigate("/program");
+          }}
         >
           Back to programme
-        </button>
+        </Button>
       </div>
     );
   }

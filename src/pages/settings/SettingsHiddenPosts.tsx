@@ -18,9 +18,10 @@
  * is "Post not available", with Remove. Its record is never dropped by
  * itself: a refused read is not proof the post is gone.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { EyeOff } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { haptic } from "@/lib/haptic";
 import { useHiddenActivities } from "@/hooks/useHiddenActivities";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -100,24 +101,40 @@ export default function SettingsHiddenPosts() {
     !blocksReady ||
     (rows.length === 0 && toRead.length > 0 && !failed);
 
+  const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
+  const pendingIdsRef = useRef<Set<string>>(new Set());
+
   const showAgain = (row: Row) => {
     const id = row.hidden.activityId;
-    void unhide(id).then((ok) => {
-      if (!ok) {
-        toast.error("Couldn’t unhide it. Try again.", {
-          id: `hidden-post-error-${id}`,
+    if (pendingIdsRef.current.has(id)) return;
+    pendingIdsRef.current.add(id);
+    haptic("light");
+    setPendingIds((prev) => new Set(prev).add(id));
+    void unhide(id)
+      .then((ok) => {
+        if (!ok) {
+          toast.error("Couldn’t unhide it. Try again.", {
+            id: `hidden-post-error-${id}`,
+          });
+          return;
+        }
+        toast(row.post ? "Back in your feed" : "Removed from the list", {
+          id: `hidden-post-${id}`,
+          duration: 5000,
+          action: {
+            label: "Undo",
+            onClick: () => hide(id, row.hidden.authorId ?? authorOf(row.post)),
+          },
         });
-        return;
-      }
-      toast(row.post ? "Back in your feed" : "Removed from the list", {
-        id: `hidden-post-${id}`,
-        duration: 5000,
-        action: {
-          label: "Undo",
-          onClick: () => hide(id, row.hidden.authorId ?? authorOf(row.post)),
-        },
+      })
+      .finally(() => {
+        pendingIdsRef.current.delete(id);
+        setPendingIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
       });
-    });
   };
 
   return (
@@ -165,6 +182,7 @@ export default function SettingsHiddenPosts() {
               row.post.authorName.trim()
                 ? row.post.authorName.trim()
                 : null;
+            const isPending = pendingIds.has(row.hidden.activityId);
             return (
               <SettingsRow
                 key={row.hidden.activityId}
@@ -183,6 +201,8 @@ export default function SettingsHiddenPosts() {
                 trailing={
                   <Button
                     variant="outline"
+                    loading={isPending}
+                    disabled={isPending}
                     aria-label={
                       row.post
                         ? `Unhide ${name ? `${name}’s post` : "this post"}`

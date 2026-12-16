@@ -1,5 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
-import { lazyRetry } from "@/lib/lazyRetry";
+import { useEffect, useRef, useState } from "react";
 import { readString, writeString } from "@/lib/localStore";
 import {
   useCalorieRingMode,
@@ -17,9 +16,7 @@ import {
   didJustCompleteAll,
   todayIsoDate,
 } from "@/lib/foodCelebration";
-const ShareCardSheet = lazyRetry(
-  () => import("@/components/share/ShareCardSheet")
-);
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
 import { buildGlanceLine } from "@/lib/foodDailySummary";
 import CalorieRing from "./CalorieRing";
 import { LOG_MOMENT_MS, WHEEL_GROW_MS } from "./logMoment";
@@ -418,26 +415,24 @@ export default function FoodHeroCard({
 
       {/* S2: goal-hit macro-day share card (nutrition template) */}
       {shareOpen && (
-        <Suspense fallback={null}>
-          <ShareCardSheet
-            open={shareOpen}
-            onOpenChange={setShareOpen}
-            data={{
-              template: "nutrition",
-              handle: profile?.displayName || "Athlete",
-              date: new Date().toLocaleDateString("en-GB", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              }),
-              calories: dailyTotals.calories,
-              calorieTarget: dailyTargets.finalTarget,
-              protein: dailyTotals.protein,
-              carbs: dailyTotals.carbs,
-              fat: dailyTotals.fat,
-            }}
-          />
-        </Suspense>
+        <ShareCardSheet
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          data={{
+            template: "nutrition",
+            handle: profile?.displayName || "Athlete",
+            date: new Date().toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            }),
+            calories: dailyTotals.calories,
+            calorieTarget: dailyTargets.finalTarget,
+            protein: dailyTotals.protein,
+            carbs: dailyTotals.carbs,
+            fat: dailyTotals.fat,
+          }}
+        />
       )}
     </>
   );

@@ -566,6 +566,7 @@ describe("RunSummary — the week's runs are counted once", () => {
       month: "short",
       year: "numeric",
     });
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
     await waitFor(() => expect(h.shareSheet?.data.date).toBe(runDay));
     // The sheet's Export GPX names the track by the same day.
     cleanup();

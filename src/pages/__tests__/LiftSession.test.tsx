@@ -43,6 +43,7 @@ vi.mock("@/lib/auth", () => ({
     profile: { uid: "u1", experience: "intermediate" },
     refreshProfile: vi.fn(),
   }),
+  useUid: () => "u1",
 }));
 vi.mock("@/lib/firebase", () => ({
   db: {},

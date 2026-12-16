@@ -698,7 +698,7 @@ export default function RunBottomSheet({
                   ? { duration: 0 }
                   : { duration: DURATION_BASE, ease: EASE_OUT }
               }
-              className="pointer-events-auto flex min-h-[44px] max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-2xl border border-white/15 bg-stage-raised/95 px-4 py-2 text-center text-white shadow-xl backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
+              className="pointer-events-auto flex min-h-[44px] max-w-[calc(100vw-2rem)] flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-2xl border border-white/15 bg-stage-raised/95 px-4 py-2 text-center text-white elevated-shadow backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
             >
               <span className="text-xs font-semibold text-white/70">
                 {distanceUnitLabel(unit)} {splitBanner.split.km}

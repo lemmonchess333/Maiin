@@ -97,12 +97,8 @@ import {
 const CorrectWorkoutSheet = lazyRetry(
   () => import("@/components/workout/CorrectWorkoutSheet")
 );
-const ShareCardSheet = lazyRetry(
-  () => import("@/components/share/ShareCardSheet")
-);
-const CircleShareSheet = lazyRetry(
-  () => import("@/components/social/CircleShareSheet")
-);
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
+import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
 const WorkoutFeedShareSheet = lazyRetry(
   () => import("@/components/workout/WorkoutFeedShareSheet")
 );
@@ -765,7 +761,8 @@ function WorkoutDetailContent() {
               size="lg"
               variant="neutral"
               leftIcon={<RotateCcw className="size-4 shrink-0" />}
-              onClick={() =>
+              onClick={() => {
+                haptic("light");
                 navigate(EMPTY_WORKOUT_PATH, {
                   state: {
                     repeatWorkout: {
@@ -773,8 +770,8 @@ function WorkoutDetailContent() {
                       exercises: routineExercises,
                     },
                   },
-                })
-              }
+                });
+              }}
             >
               Repeat workout
             </Button>
@@ -785,7 +782,10 @@ function WorkoutDetailContent() {
                 <Button
                   variant="secondary"
                   className="flex-1 min-w-[9rem]"
-                  onClick={() => setEditOpen(true)}
+                  onClick={() => {
+                    haptic("light");
+                    setEditOpen(true);
+                  }}
                 >
                   Correct workout
                 </Button>
@@ -794,7 +794,10 @@ function WorkoutDetailContent() {
                 <Button
                   variant="secondary"
                   className="flex-1 min-w-[9rem]"
-                  onClick={() => setRoutineOpen(true)}
+                  onClick={() => {
+                    haptic("light");
+                    setRoutineOpen(true);
+                  }}
                   leftIcon={<Bookmark className="size-4 shrink-0" />}
                 >
                   Save as routine
@@ -818,7 +821,10 @@ function WorkoutDetailContent() {
               <Button
                 variant="secondary"
                 className="flex-1 min-w-[9rem]"
-                onClick={() => setFeedOpen(true)}
+                onClick={() => {
+                  haptic("light");
+                  setFeedOpen(true);
+                }}
                 leftIcon={<Share2 className="size-4 shrink-0" />}
               >
                 Share to feed
@@ -828,7 +834,10 @@ function WorkoutDetailContent() {
               <Button
                 variant="secondary"
                 className="flex-1 min-w-[9rem]"
-                onClick={() => setCircleOpen(true)}
+                onClick={() => {
+                  haptic("light");
+                  setCircleOpen(true);
+                }}
                 leftIcon={<Users className="size-4 shrink-0" />}
               >
                 Share to circle
@@ -880,31 +889,27 @@ function WorkoutDetailContent() {
         </Suspense>
       )}
       {cardOpen && (
-        <Suspense fallback={null}>
-          <ShareCardSheet
-            open={cardOpen}
-            onOpenChange={setCardOpen}
-            data={{
-              template: "lift",
-              handle: profile?.displayName || "Athlete",
-              date: shortDate,
-              // Shared to the feed: the card links to the post while public.
-              postId: sharedActivityId ?? undefined,
-              // Any other card's page goes with the workout (Soc17).
-              workoutId,
-              totalVolumeKg: tonnage,
-              totalReps,
-              exerciseCount: exercises.length,
-              durationSec: (workout.durationMinutes ?? 0) * 60,
-            }}
-          />
-        </Suspense>
+        <ShareCardSheet
+          open={cardOpen}
+          onOpenChange={setCardOpen}
+          data={{
+            template: "lift",
+            handle: profile?.displayName || "Athlete",
+            date: shortDate,
+            // Shared to the feed: the card links to the post while public.
+            postId: sharedActivityId ?? undefined,
+            // Any other card's page goes with the workout (Soc17).
+            workoutId,
+            totalVolumeKg: tonnage,
+            totalReps,
+            exerciseCount: exercises.length,
+            durationSec: (workout.durationMinutes ?? 0) * 60,
+          }}
+        />
       )}
 
       {user && circleOpen && (
-        <Suspense fallback={null}>
-          <CircleShareSheet open onOpenChange={setCircleOpen} uid={user.uid} />
-        </Suspense>
+        <CircleShareSheet open onOpenChange={setCircleOpen} uid={user.uid} />
       )}
 
       {user && feedOpen && (

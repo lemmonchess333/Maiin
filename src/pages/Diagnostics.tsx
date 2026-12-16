@@ -170,19 +170,51 @@ export default function Diagnostics() {
   );
 
   useEffect(() => {
-    readSwState().then(setSwState);
-    getNotificationPermissionState().then(setPermission);
-    getPendingNotifications().then(setPending);
-    if (uid) readRecentCrashes(uid).then(setCrashes);
-    if (isAppCheckActive()) {
-      getAppCheckToken().then((result) => {
-        if (!result) {
-          setAppCheckToken(null);
-          return;
-        }
-        setAppCheckToken(result.token);
-      });
+    let cancelled = false;
+    void readSwState()
+      .then((state) => {
+        if (!cancelled) setSwState(state);
+      })
+      .catch(() => {});
+    void getNotificationPermissionState()
+      .then((perm) => {
+        if (!cancelled) setPermission(perm);
+      })
+      .catch(() => {});
+    void getPendingNotifications()
+      .then((list) => {
+        if (!cancelled) setPending(list);
+      })
+      .catch(() => {});
+    if (uid) {
+      void readRecentCrashes(uid)
+        .then((rows) => {
+          if (!cancelled) setCrashes(rows);
+        })
+        .catch(() => {
+          if (!cancelled) setCrashes([]);
+        });
+    } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear prior account's crash list on sign-out
+      setCrashes(null);
     }
+    if (isAppCheckActive()) {
+      void getAppCheckToken()
+        .then((result) => {
+          if (cancelled) return;
+          if (!result) {
+            setAppCheckToken(null);
+            return;
+          }
+          setAppCheckToken(result.token);
+        })
+        .catch(() => {
+          if (!cancelled) setAppCheckToken(null);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
   }, [uid]);
 
   // Analytics init resolves asynchronously (dynamic import + isSupported());
@@ -280,7 +312,7 @@ export default function Diagnostics() {
           </h1>
           <Link
             to="/"
-            className="text-xs text-muted-foreground hover:text-foreground"
+            className="inline-flex min-h-[44px] items-center px-2 text-xs text-muted-foreground hover:text-foreground rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             ← Home
           </Link>

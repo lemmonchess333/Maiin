@@ -11,7 +11,7 @@
  * enforced) and are never copied to any social surface.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { doc, getDoc } from "firebase/firestore";
 import { X, CheckCircle2, CalendarCheck } from "lucide-react";
@@ -49,7 +49,7 @@ function checkinRef(uid: string, weekKey: string) {
 
 function pillClass(selected: boolean): string {
   return cn(
-    "min-h-[44px] px-3 rounded-xl text-xs font-semibold transition active:scale-[0.97]",
+    "min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-[transform,background-color,color] active:scale-[0.97]",
     selected
       ? "bg-primary-strong text-primary-foreground"
       : "bg-muted chip-edge text-foreground"
@@ -65,6 +65,7 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
   const [feel, setFeel] = useState<PlanFeel | null>(null);
   const [focus, setFocus] = useState<MomentumFocus | null>(null);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -83,6 +84,8 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
   }, [uid, weekKey]);
 
   const save = async (record: MomentumCheckin) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       await settleWrite(setDocGuarded(checkinRef(uid, weekKey), record), {
@@ -99,12 +102,13 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
           : "Couldn’t save your check-in. Try again."
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const submit = () => {
-    if (!feel) return;
+    if (!feel || savingRef.current) return;
     haptic("light");
     void save({
       weekKey,
@@ -115,6 +119,7 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
   };
 
   const dismiss = () => {
+    if (savingRef.current) return;
     haptic("light");
     void save({
       weekKey,
@@ -159,13 +164,14 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
         <Button
           variant="secondary"
           size="md"
-          onClick={() =>
+          onClick={() => {
+            haptic("light");
             navigate(action.to, {
               state: action.to.startsWith("/program/plan")
                 ? { returnTo: "/review", resetFeel: existing.feel }
                 : undefined,
-            })
-          }
+            });
+          }}
         >
           {action.label}
         </Button>
@@ -192,6 +198,7 @@ export default function MomentumCheckinCard({ uid, weekKey }: Props) {
         <IconButton
           aria-label="Dismiss check-in"
           icon={<X className="size-4" aria-hidden="true" />}
+          disabled={saving}
           onClick={dismiss}
         />
       </div>

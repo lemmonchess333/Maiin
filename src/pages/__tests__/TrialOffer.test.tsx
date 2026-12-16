@@ -182,9 +182,7 @@ describe("the trial offer at the end of setup", () => {
       expect(
         screen.getByRole("button", { name: TRIAL_OFFER.notNow })
       ).toBeEnabled();
-      fireEvent.click(
-        screen.getByRole("button", { name: TRIAL_OFFER.notNow })
-      );
+      fireEvent.click(screen.getByRole("button", { name: TRIAL_OFFER.notNow }));
       await atHome();
     }
   );
@@ -303,5 +301,31 @@ describe("the trial offer at the end of setup", () => {
     expect(
       vi.mocked(track).mock.calls.filter(([e]) => e === "trial_offer_viewed")
     ).toHaveLength(1);
+  });
+
+  it("disables and deduplicates Restore while in flight and shows an error toast on rejection", async () => {
+    phone();
+    let rejectRestore!: (err: Error) => void;
+    h.restore.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectRestore = reject;
+        })
+    );
+    show();
+    const restoreBtn = screen.getByRole("button", { name: "Restore" });
+    fireEvent.click(restoreBtn);
+    fireEvent.click(restoreBtn);
+
+    expect(screen.getByRole("button", { name: "Restoring…" })).toBeDisabled();
+    await waitFor(() => expect(h.restore).toHaveBeenCalledTimes(1));
+
+    rejectRestore(new Error("store unavailable"));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn’t restore purchases. Try again."
+      )
+    );
+    expect(screen.getByRole("button", { name: "Restore" })).toBeEnabled();
   });
 });

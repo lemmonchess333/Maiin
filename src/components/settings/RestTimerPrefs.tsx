@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Toggle } from "@/components/ui/Toggle";
 import Select from "@/components/ui/Select";
 import { haptic } from "@/lib/haptic";
@@ -37,6 +37,8 @@ export default function RestTimerPrefs({
   const [defaultRestSeconds, setDefaultRestSeconds] = useState(
     profile.defaultRestSeconds ?? 0
   );
+  const latestAutoRef = useRef(0);
+  const latestSecondsRef = useRef(0);
 
   return (
     <ProgrammeSettingsGroup
@@ -57,6 +59,7 @@ export default function RestTimerPrefs({
             label="Toggle auto-start rest timer"
             onChange={async () => {
               haptic("light");
+              const mine = ++latestAutoRef.current;
               const prev = autoRestTimer;
               const next = !autoRestTimer;
               setAutoRestTimer(next);
@@ -65,7 +68,9 @@ export default function RestTimerPrefs({
                 value: next,
               });
               const result = await updateProfile({ autoRestTimer: next });
-              if (!result.ok) setAutoRestTimer(prev);
+              if (!result.ok && latestAutoRef.current === mine) {
+                setAutoRestTimer(prev);
+              }
             }}
           />
         </div>
@@ -81,11 +86,15 @@ export default function RestTimerPrefs({
             id="rest-between-sets"
             value={defaultRestSeconds}
             onChange={async (e) => {
+              haptic("light");
+              const mine = ++latestSecondsRef.current;
               const prev = defaultRestSeconds;
               const val = Number(e.target.value);
               setDefaultRestSeconds(val);
               const result = await updateProfile({ defaultRestSeconds: val });
-              if (!result.ok) setDefaultRestSeconds(prev);
+              if (!result.ok && latestSecondsRef.current === mine) {
+                setDefaultRestSeconds(prev);
+              }
             }}
             className="ml-auto w-auto min-w-0 max-w-full"
           >

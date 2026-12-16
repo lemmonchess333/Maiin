@@ -81,7 +81,7 @@ export default function CompactRestTimer({
             }}
             aria-expanded={presetsOpen}
             aria-label={`Rest time remaining ${clock(remaining)}. Tap to pick a quick duration`}
-            className="min-h-[44px] shrink-0 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition"
+            className="min-h-[44px] shrink-0 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition-transform"
           >
             <span className="ds-display-figure ds-display-rest whitespace-nowrap text-foreground">
               {clock(remaining)}
@@ -160,7 +160,6 @@ export default function CompactRestTimer({
             <Button
               key={preset.seconds}
               variant="secondary"
-              size="sm"
               className={cn(
                 "font-mono tabular-nums px-3",
                 SECONDARY_ON_CARD_EDGE

@@ -23,7 +23,7 @@
  * linked. The trial itself is the store's introductory offer; the launch
  * event `trial_started` is sent once the server has it (`launchEvents.ts`).
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -74,6 +74,8 @@ export default function TrialOffer() {
   const { plans, failed, retry } = useProPlanPrices(user?.uid);
   const storeTrialEligibility = useStoreTrialEligibility();
   const [selectedPlan, setSelectedPlan] = useState<PlanId>(DEFAULT_PLAN);
+  const [restoring, setRestoring] = useState(false);
+  const restoringRef = useRef(false);
   const selected = plans ? findPlan(plans, selectedPlan) : null;
   const withTrial = offersTrial(
     isCheckoutTrialEligible(profile),
@@ -136,14 +138,24 @@ export default function TrialOffer() {
   };
 
   const restore = async () => {
-    track("restore_purchases_clicked", { source: SOURCE, platform });
-    const { restorePurchases } = await import("@/lib/purchaseProvider");
-    const result = await restorePurchases(user?.uid);
-    if (result.success) {
-      toast.success("Purchases restored");
-      goHome();
-    } else if (result.error) {
-      toast.error(result.error);
+    if (restoringRef.current) return;
+    restoringRef.current = true;
+    setRestoring(true);
+    try {
+      track("restore_purchases_clicked", { source: SOURCE, platform });
+      const { restorePurchases } = await import("@/lib/purchaseProvider");
+      const result = await restorePurchases(user?.uid);
+      if (result.success) {
+        toast.success("Purchases restored");
+        goHome();
+      } else if (result.error) {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error("Couldn’t restore purchases. Try again.");
+    } finally {
+      restoringRef.current = false;
+      setRestoring(false);
     }
   };
 
@@ -226,7 +238,7 @@ export default function TrialOffer() {
                   platform,
                 });
               }}
-              disabled={loading}
+              disabled={loading || restoring}
             />
             {withTrial && <TrialTimeline plan={selected} />}
           </div>
@@ -248,10 +260,10 @@ export default function TrialOffer() {
               <button
                 type="button"
                 onClick={() => void restore()}
-                disabled={loading}
+                disabled={loading || restoring}
                 className="inline-flex items-center min-h-11 px-1 underline underline-offset-2 disabled:opacity-50"
               >
-                Restore
+                {restoring ? "Restoring…" : "Restore"}
               </button>
             </p>
           )}

@@ -25,6 +25,7 @@ import { haptic } from "@/lib/haptic";
 import { distanceLabel2 } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { toast } from "@/lib/toast";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -60,6 +61,7 @@ export default function RoutePlannerSheet({
   onFollow,
 }: RoutePlannerSheetProps) {
   const unit = useDistanceUnit();
+  const reducedMotion = useReducedMotion();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [mapUnavailable, setMapUnavailable] = useState(false);
@@ -67,6 +69,7 @@ export default function RoutePlannerSheet({
   const [saveOpen, setSaveOpen] = useState(false);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const titleId = useId();
   const nameId = useId();
 
@@ -147,7 +150,7 @@ export default function RoutePlannerSheet({
           mapRef.current?.flyTo({
             center: [pos.coords.longitude, pos.coords.latitude],
             zoom: 15,
-            duration: 800,
+            duration: reducedMotion ? 0 : 800,
           });
         },
         () => {
@@ -195,38 +198,58 @@ export default function RoutePlannerSheet({
         mapRef.current?.flyTo({
           center: [pos.coords.longitude, pos.coords.latitude],
           zoom: 15,
-          duration: 600,
+          duration: reducedMotion ? 0 : 600,
         }),
       () => toast.error("Couldn’t get your location")
     );
   };
 
   const openSave = () => {
+    haptic("light");
     setName(`Planned route · ${distanceLabel2(distanceM, unit)}`);
     setSaveOpen(true);
   };
   const confirmSave = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     const points = waypointsToRoute(waypoints);
     setSaving(true);
-    const ok = await onSave(name.trim() || "Planned route", points);
-    setSaving(false);
-    if (!ok) {
+    haptic("light");
+    try {
+      const ok = await onSave(name.trim() || "Planned route", points);
+      if (!ok) {
+        toast.error("Couldn’t save route");
+        return;
+      }
+      setSaveOpen(false);
+      toast.success("Route saved");
+      onFollow(points);
+      onClose();
+    } catch {
       toast.error("Couldn’t save route");
-      return;
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
-    setSaveOpen(false);
-    toast.success("Route saved");
-    onFollow(points);
-    onClose();
   };
 
   return (
-    <Dialog open={open} onClose={onClose} labelledBy={titleId} size="lg">
+    <Dialog
+      open={open}
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+      closeOnBackdrop={!saving}
+      closeOnEscape={!saving}
+      labelledBy={titleId}
+      size="lg"
+    >
       <div className="flex flex-col">
         <div className="flex items-center gap-2 px-4 pt-4 pb-2">
           <IconButton
             aria-label="Close route planner"
             icon={<X />}
+            disabled={saving}
             onClick={onClose}
             className="-ml-1.5 shrink-0 text-foreground"
           />
@@ -265,7 +288,7 @@ export default function RoutePlannerSheet({
               disabled={mapUnavailable}
               icon={<LocateFixed />}
               onClick={recenter}
-              className="bg-card/90 text-foreground shadow-md"
+              className="bg-card/90 text-foreground elevated-shadow"
             />
           </div>
         </div>
@@ -314,7 +337,11 @@ export default function RoutePlannerSheet({
 
       <Dialog
         open={saveOpen}
-        onClose={() => setSaveOpen(false)}
+        onClose={() => {
+          if (!saving) setSaveOpen(false);
+        }}
+        closeOnBackdrop={!saving}
+        closeOnEscape={!saving}
         labelledBy={nameId}
         size="sm"
       >
@@ -334,6 +361,7 @@ export default function RoutePlannerSheet({
             <Button
               variant="outline"
               className="flex-1"
+              disabled={saving}
               onClick={() => setSaveOpen(false)}
             >
               Cancel

@@ -57,7 +57,11 @@ vi.mock("@/lib/subscription", async () => {
 vi.mock("firebase/firestore");
 
 import { useScanUsage } from "../useScanUsage";
-import { seedFirestore, resetFirestore } from "@/test/firestoreHarness";
+import {
+  seedFirestore,
+  resetFirestore,
+  readLog,
+} from "@/test/firestoreHarness";
 import { restoreRealTimers } from "@/test/fakeTimers";
 
 /** The hook reads `scanUsage/{uid}` — seeding by path pins that. */
@@ -95,18 +99,26 @@ describe("useScanUsage", () => {
     expect(result.current.remaining).toBe(0);
     expect(result.current.isUnlimited).toBe(false);
     expect(result.current.action).toBe("image_ai");
+    expect(
+      readLog().filter(
+        (r) => r.op === "onSnapshot" && r.path === "scanUsage/uid_test"
+      )
+    ).toHaveLength(0);
   });
 
-  it("Cycle 2: free user + text_ai reports limit=0 — no AI on the free plan", async () => {
+  it("Cycle 2: free user + text_ai reports limit=0 without attaching a Firestore listener", async () => {
     seedUsage({ text_ai: { day: todayKey(), count: 4 } });
     const { result } = renderHook(() => useScanUsage("text_ai"));
-    await waitFor(() => {
-      expect(result.current.loading).toBe(false);
-    });
+    expect(result.current.loading).toBe(false);
     expect(result.current.limit).toBe(0);
-    expect(result.current.used).toBe(4);
+    expect(result.current.used).toBe(0);
     expect(result.current.remaining).toBe(0);
     expect(result.current.action).toBe("text_ai");
+    expect(
+      readLog().filter(
+        (r) => r.op === "onSnapshot" && r.path === "scanUsage/uid_test"
+      )
+    ).toHaveLength(0);
   });
 
   it("Cycle 3: pro user + image_ai reports limit=15; remaining decrements from used", async () => {
@@ -173,5 +185,28 @@ describe("useScanUsage", () => {
     expect(result.current.resetDate.toISOString()).toBe(
       "2026-05-26T00:00:00.000Z"
     );
+  });
+
+  it("Cycle 9: shares a single onSnapshot listener across concurrent text_ai and image_ai hooks", async () => {
+    subscriptionMock.mockReturnValue({ isPro: true, isInTrial: false });
+    seedUsage({
+      text_ai: { day: todayKey(), count: 3 },
+      image_ai: { day: todayKey(), count: 6 },
+    });
+    const text = renderHook(() => useScanUsage("text_ai"));
+    const image = renderHook(() => useScanUsage("image_ai"));
+    await waitFor(() => {
+      expect(text.result.current.loading).toBe(false);
+      expect(image.result.current.loading).toBe(false);
+    });
+    expect(text.result.current.used).toBe(3);
+    expect(image.result.current.used).toBe(6);
+    expect(
+      readLog().filter(
+        (r) => r.op === "onSnapshot" && r.path === "scanUsage/uid_test"
+      )
+    ).toHaveLength(1);
+    text.unmount();
+    image.unmount();
   });
 });

@@ -91,10 +91,7 @@ export default function CalorieTargetOverride({
       {typeof value === "number" &&
         value > 0 &&
         value < MIN_TARGET_CALORIES && (
-          <p
-            className="text-micro leading-snug mt-2"
-            style={{ color: "hsl(var(--warning-strong))" }}
-          >
+          <p className="text-micro leading-snug mt-2 text-warning-strong">
             Below the{" "}
             <span className="font-mono tabular-nums">
               {formatCalories(MIN_TARGET_CALORIES)}
