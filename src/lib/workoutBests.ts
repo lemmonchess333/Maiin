@@ -83,6 +83,115 @@ export function workoutBests(
   return bests;
 }
 
+/** Pure single-pass computation of which target workouts set a new best
+ *  given the full history up to their newest date. Chronological buckets
+ *  grouped by (date, savedAt) preserve exact `before(other, workout)`
+ *  semantics while avoiding O(V × H × E) repeated PR-map rebuilds. */
+export function computeWorkoutsWithBests(
+  workouts: readonly Workout[],
+  history: readonly Workout[]
+): Set<string> {
+  if (workouts.length === 0) return new Set();
+  const targetById = new Map<string, Workout>();
+  for (const w of workouts) targetById.set(w.id, w);
+
+  const byId = new Map<string, Workout>();
+  for (const h of history) byId.set(h.id, h);
+  for (const w of workouts) {
+    if (!byId.has(w.id)) byId.set(w.id, w);
+  }
+
+  const chronological = [...byId.values()].sort((a, b) => {
+    if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+    return savedAt(a) - savedAt(b);
+  });
+
+  let map = buildPRMap([]);
+  const counts: Record<string, number> = {};
+  const winners = new Set<string>();
+
+  let i = 0;
+  while (i < chronological.length) {
+    const bucketDate = chronological[i].date;
+    const bucketSavedAt = savedAt(chronological[i]);
+    let end = i + 1;
+    while (
+      end < chronological.length &&
+      chronological[end].date === bucketDate &&
+      savedAt(chronological[end]) === bucketSavedAt
+    ) {
+      end += 1;
+    }
+
+    // Evaluate any target workouts in this timestamp bucket against the
+    // PR map & session counts strictly BEFORE this bucket.
+    for (let j = i; j < end; j += 1) {
+      const target = targetById.get(chronological[j].id);
+      if (!target) continue;
+      let localMap = map;
+      let foundBest = false;
+      for (const exercise of target.exercises) {
+        const name = exercise.exerciseName;
+        for (const set of listedSets(exercise)) {
+          const type = set.type ?? "working";
+          if (!isSetEligibleForStrengthPr(type, exercise.repUnit)) continue;
+          const weight = set.weightKg;
+          const reps = set.reps;
+          if (!(weight > 0) || !(reps > 0)) continue;
+          if (
+            checkSetPR(name, weight, reps, localMap, counts, 3)?.kind === "best"
+          ) {
+            foundBest = true;
+            break;
+          }
+          localMap = recordSetBest(localMap, name, {
+            weight,
+            reps,
+            date: target.date,
+          });
+        }
+        if (foundBest) break;
+      }
+      if (foundBest) winners.add(target.id);
+    }
+
+    // Fold every workout in this bucket into the running history for later buckets.
+    for (let j = i; j < end; j += 1) {
+      const other = chronological[j];
+      if (!byId.has(other.id)) continue;
+      const seenNames = new Set<string>();
+      for (const exercise of other.exercises) {
+        const sets = exercise.sets ?? [];
+        if (sets.length > 0) seenNames.add(exercise.exerciseName);
+        if (exercise.repUnit === "seconds") continue;
+        for (const set of sets) {
+          const type = set.type ?? "working";
+          if (!isSetEligibleForStrengthPr(type, exercise.repUnit)) continue;
+          if (
+            Number.isFinite(set.weightKg) &&
+            set.weightKg > 0 &&
+            Number.isFinite(set.reps) &&
+            set.reps > 0
+          ) {
+            map = recordSetBest(map, exercise.exerciseName, {
+              weight: set.weightKg,
+              reps: set.reps,
+              date: other.date,
+            });
+          }
+        }
+      }
+      for (const name of seenNames) {
+        counts[name] = (counts[name] ?? 0) + 1;
+      }
+    }
+
+    i = end;
+  }
+
+  return winners;
+}
+
 /** Which of these saved workouts set a new best, from one read of the
  *  history up to the newest of them (All sessions' PR marks). */
 export async function workoutsWithBests(
@@ -92,9 +201,7 @@ export async function workoutsWithBests(
   const newest = workouts.reduce((day, w) => (w.date > day ? w.date : day), "");
   if (!newest) return new Set();
   const history = await historyTo(uid, newest);
-  return new Set(
-    workouts.filter((w) => workoutBests(w, history).size > 0).map((w) => w.id)
-  );
+  return computeWorkoutsWithBests(workouts, history);
 }
 
 export interface WorkoutExerciseComparison {
@@ -180,7 +287,8 @@ export function workoutExerciseComparisons(
         ? prevByKey.get(
             normalizeExerciseKey(exercise.exerciseName, exercise.exerciseId)
           )
-        : undefined) ?? prevByKey.get(normalizeExerciseKey(exercise.exerciseName));
+        : undefined) ??
+      prevByKey.get(normalizeExerciseKey(exercise.exerciseName));
     if (!prev || prev.score <= 0) return;
 
     const maxScore = Math.max(current.score, prev.score, 1);

@@ -168,7 +168,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
           <div
             aria-hidden="true"
             data-testid="pi-scrub-breakdown"
-            className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-center gap-3 rounded-lg bg-card/95 px-2.5 py-1 text-xs ring-1 ring-border shadow-sm"
+            className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-center gap-3 rounded-lg bg-card/95 px-2.5 py-1 text-xs ring-1 ring-border elevated-shadow"
           >
             <span className="text-muted-foreground">
               Lift{" "}

@@ -40,9 +40,10 @@ export function calcDayBalance(
  */
 export function getBalanceColor(
   balance: number,
-  goal: string | undefined
+  goal: string | undefined,
+  nutritionColor: string = THEME.semantic.nutrition
 ): string {
   const isDeficit = balance >= 0;
   const towardGoal = goal === "lean bulk" ? !isDeficit : isDeficit;
-  return towardGoal ? THEME.semantic.nutrition : THEME.chrome.grey;
+  return towardGoal ? nutritionColor : THEME.chrome.grey;
 }

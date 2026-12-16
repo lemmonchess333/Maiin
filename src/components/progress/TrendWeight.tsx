@@ -4,7 +4,11 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import EmptyState from "@/components/ui/EmptyState";
 import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptic";
-import { useBodyweightTrend } from "@/hooks/useBodyweightTrend";
+import {
+  useBodyweightTrend,
+  type WeightTrendPoint,
+} from "@/hooks/useBodyweightTrend";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
 import { userGoalWeightKg, projectGoalDate } from "@/utils/weightTrend";
 import {
@@ -48,18 +52,31 @@ const WEIGHT_RANGE_DAYS: Record<string, number> = {
   "1Y": 365,
 };
 
-export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
+export function TrendWeight({
+  timeRange,
+  points: externalPoints,
+}: {
+  timeRange?: string;
+  /** Pre-loaded trend points from History so Body avoids a duplicate fetch. */
+  points?: WeightTrendPoint[];
+} = {}) {
   const { profile } = useAuth();
+  const todayKey = useLocalDateKey();
   /* One reading per day, invalid weights dropped, then the EMA — shared
      with the Analytics overview's Body weight row, so the row quotes the
      figure this chart draws. */
-  const { entries, points: data } = useBodyweightTrend();
+  const { points: fetchedPoints } = useBodyweightTrend(
+    externalPoints === undefined
+  );
+  const data = externalPoints ?? fetchedPoints;
   const { chartData, fellBackToAll } = (() => {
     const days = timeRange ? WEIGHT_RANGE_DAYS[timeRange] : undefined;
     if (!days || data.length < 3) {
       return { chartData: data, fellBackToAll: false };
     }
-    const cutoff = localDateString(rollingWindowStart(days));
+    const cutoff = localDateString(
+      rollingWindowStart(days, parseLocalDate(todayKey))
+    );
     const windowed = data.filter((p) => p.date >= cutoff);
     if (windowed.length >= 3) {
       return { chartData: windowed, fellBackToAll: false };
@@ -93,7 +110,7 @@ export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
 
   // Single or two entries: show calm factual summary instead of blank empty state
   if (data.length === 1 || data.length === 2) {
-    const latest = entries[entries.length - 1];
+    const latest = data[data.length - 1];
     const d = parseLocalDate(latest.date);
     const delta = data.length === 2 ? data[1].actual - data[0].actual : null;
     return (
@@ -105,11 +122,11 @@ export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
           </p>
         ) : unit === "st" ? (
           <p className="text-lg font-bold text-foreground font-figure tabular-nums">
-            {formatBodyWeight(latest.weight, "st")}
+            {formatBodyWeight(latest.actual, "st")}
           </p>
         ) : (
           <p className="text-lg font-bold text-foreground font-figure tabular-nums">
-            {convertAxis(latest.weight)}{" "}
+            {convertAxis(latest.actual)}{" "}
             <span className="font-sans text-sm font-medium text-muted-foreground">
               {axisUnitLabel}
             </span>
@@ -303,6 +320,7 @@ export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
         className="h-48 touch-pan-y select-none"
         onPointerDown={(e) => {
           draggingRef.current = true;
+          e.currentTarget.setPointerCapture?.(e.pointerId);
           updateScrub(e.clientX, e.currentTarget.getBoundingClientRect());
         }}
         onPointerMove={(e) => {
@@ -376,7 +394,12 @@ export function TrendWeight({ timeRange }: { timeRange?: string } = {}) {
               allowEscapeViewBox={{ x: false, y: false }}
               wrapperStyle={{ outline: "none", zIndex: 10 }}
               content={(props) => {
-                if (!props.active || !props.payload?.length) return null;
+                if (
+                  scrubIndex !== null ||
+                  !props.active ||
+                  !props.payload?.length
+                )
+                  return null;
 
                 const relevant = props.payload.filter(
                   (entry) =>

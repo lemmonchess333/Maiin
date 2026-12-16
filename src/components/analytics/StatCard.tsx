@@ -143,7 +143,7 @@ export default function StatCard({
       )}
 
       {delta && (
-        <p className="text-xs mt-1.5 font-medium flex items-center gap-0.5 text-muted-foreground">
+        <p className="text-xs mt-1.5 font-medium font-mono tabular-nums flex items-center gap-0.5 text-muted-foreground">
           <span>{delta.positive ? "↑" : "↓"}</span>
           <span>{delta.value} vs last</span>
         </p>

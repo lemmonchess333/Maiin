@@ -8,6 +8,7 @@ import { finishTimeLabel, paceMinSec } from "@/lib/runLabels";
 import { paceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonth } from "@/utils/formatters";
+import { haptic } from "@/lib/haptic";
 
 const day = (key: string) => formatDayMonth(parseLocalDate(key));
 
@@ -84,7 +85,8 @@ export default function FastestKilometresCard({
             <li key={km}>
               <Link
                 to={`/run/${shown.runId}`}
-                className="flex min-h-[56px] items-center gap-3 rounded-xl px-2 py-2 active:bg-muted/40 motion-safe:transition-colors"
+                onClick={() => haptic("light")}
+                className="flex min-h-[56px] items-center gap-3 rounded-xl px-2 py-2 active:bg-muted/40 motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {/* The figures wrap inside this group, and the chevron
                     stays outside it, at the row's end: as the group's last

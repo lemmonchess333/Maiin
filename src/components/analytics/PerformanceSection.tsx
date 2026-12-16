@@ -13,6 +13,8 @@ import { useArrivedAfterLoading } from "@/hooks/useArrivedAfterLoading";
 import LoadAgainstUsual from "@/components/analytics/LoadAgainstUsual";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { usePerformanceWeeks } from "@/hooks/usePerformance";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
+import { parseLocalDate } from "@/lib/dateHelpers";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import {
@@ -125,8 +127,10 @@ export default function PerformanceSection({
   detailsLocked = false,
   plan = null,
 }: PerformanceSectionProps = {}) {
-  const { currentWeek, docsAvailable, loading, failed, refresh } =
-    usePerformanceWeeks();
+  const perf = usePerformanceWeeks();
+  const { currentWeek, docsAvailable, loading, failed, refresh } = perf;
+  const todayKey = useLocalDateKey();
+  const todayDate = parseLocalDate(todayKey);
   const liftUnit = useLiftUnit();
   /* The week is being read, or it has no score and the page cannot yet
      say what is logged (`sessionsKnown`). A read that failed says so at
@@ -211,7 +215,7 @@ export default function PerformanceSection({
     : getLine(
         verb.state,
         currentWeek.signals,
-        leadEvidence(currentWeek, plan, new Date())
+        leadEvidence(currentWeek, plan, todayDate)
       );
   const takeMore = takeMoreLine(
     establishing ? null : verb.state,
@@ -233,7 +237,7 @@ export default function PerformanceSection({
                 free (owner, 18 November), never a second hero. */}
             <div className="flex flex-wrap items-baseline justify-between gap-x-3">
               <p className="text-xs font-medium text-muted-foreground">
-                {scoreWindowLabel(currentWeek.weekKey, new Date())}
+                {scoreWindowLabel(currentWeek.weekKey, todayDate)}
               </p>
               <p
                 className="text-xs font-medium text-muted-foreground"
@@ -319,7 +323,7 @@ export default function PerformanceSection({
                 <div className="p-4 rounded-2xl bg-card motion-safe:animate-pulse h-48 surface-flat" />
               }
             >
-              <PerformanceDetails distanceUnit={distanceUnit} />
+              <PerformanceDetails distanceUnit={distanceUnit} data={perf} />
             </Suspense>
           </SectionErrorBoundary>
         </div>

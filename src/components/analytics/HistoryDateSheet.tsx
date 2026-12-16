@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import { haptic } from "@/lib/haptic";
 import {
   historyDatePresets,
   previousHistoryWindow,
@@ -46,7 +47,10 @@ export default function HistoryDateSheet({
                 fullWidth
                 className="min-h-[52px] h-auto justify-between py-3 text-left"
                 aria-pressed={selected}
-                onClick={() => setDraft(preset.dates)}
+                onClick={() => {
+                  haptic("select");
+                  setDraft(preset.dates);
+                }}
                 rightIcon={
                   selected ? <Check className="size-5 shrink-0" /> : undefined
                 }
@@ -62,7 +66,10 @@ export default function HistoryDateSheet({
           className="min-h-[48px]"
           leftIcon={<ArrowLeft className="size-4" aria-hidden="true" />}
           disabled={invalid}
-          onClick={() => setDraft(previousHistoryWindow(draft))}
+          onClick={() => {
+            haptic("select");
+            setDraft(previousHistoryWindow(draft));
+          }}
         >
           Previous 30 days
         </Button>
@@ -105,13 +112,22 @@ export default function HistoryDateSheet({
           )}
         </fieldset>
         <div className="flex flex-wrap gap-3 [&>button]:flex-1 [&>button]:min-w-[min(100%,8rem)] [&>button]:h-auto [&>button]:py-3 [&>button]:whitespace-normal">
-          <Button variant="ghost" onClick={onClose}>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              haptic("light");
+              onClose();
+            }}
+          >
             Cancel
           </Button>
           <Button
             variant="neutral"
             disabled={invalid}
-            onClick={() => onApply(draft)}
+            onClick={() => {
+              haptic("light");
+              onApply(draft);
+            }}
           >
             Apply dates
           </Button>

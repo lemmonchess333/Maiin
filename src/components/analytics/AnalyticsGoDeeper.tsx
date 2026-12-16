@@ -78,7 +78,7 @@ export function AnalyticsBackRow({ onBack }: { onBack: () => void }) {
         haptic();
         onBack();
       }}
-      className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+      className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <ChevronLeft className="size-4" aria-hidden="true" />
       Overview

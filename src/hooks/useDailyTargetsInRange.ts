@@ -8,7 +8,12 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { logger } from "@/lib/logger";
-import { localDateString } from "@/lib/dateHelpers";
+import {
+  localDateString,
+  parseLocalDate,
+  rollingWindowStart,
+} from "@/lib/dateHelpers";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import type { DayTarget } from "@/lib/foodDays";
 
 const EMPTY: ReadonlyMap<string, DayTarget> = new Map();
@@ -37,23 +42,25 @@ export function useDailyTargetsInRange(
     key: string;
     targets: ReadonlyMap<string, DayTarget>;
   } | null>(null);
-  const [nowMs] = useState(() => Date.now());
+  const todayKey = useLocalDateKey();
   const sinceKey = useMemo(
-    () => localDateString(new Date(nowMs - days * 24 * 60 * 60 * 1000)),
-    [nowMs, days]
+    () => localDateString(rollingWindowStart(days, parseLocalDate(todayKey))),
+    [todayKey, days]
   );
   const key = `${uid ?? ""}:${sinceKey}`;
 
   useEffect(() => {
     if (!uid) return;
+    let active = true;
     const q = query(
       collection(db, "users", uid, "dailyNutrition"),
       where("date", ">=", sinceKey),
       orderBy("date", "desc")
     );
-    return onSnapshot(
+    const unsub = onSnapshot(
       q,
       (snapshot) => {
+        if (!active) return;
         const targets = new Map<string, DayTarget>();
         for (const d of snapshot.docs) {
           const raw = d.data() as {
@@ -72,12 +79,17 @@ export function useDailyTargetsInRange(
         setSettled({ key: `${uid}:${sinceKey}`, targets });
       },
       (err) => {
+        if (!active) return;
         // Settle empty: a card that never resolves reads as a hang, and a
         // day without a target is judged against nothing, not guessed.
         logger.error("[useDailyTargetsInRange] subscription failed", err);
         setSettled({ key: `${uid}:${sinceKey}`, targets: new Map() });
       }
     );
+    return () => {
+      active = false;
+      unsub();
+    };
   }, [uid, sinceKey]);
 
   if (!uid) return { targets: EMPTY, loading: false };

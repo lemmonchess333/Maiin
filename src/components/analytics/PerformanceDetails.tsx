@@ -1,9 +1,12 @@
 import PerformanceReadError from "./PerformanceReadError";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
+import { parseLocalDate } from "@/lib/dateHelpers";
 import WeeklyReviewRow from "@/components/analytics/WeeklyReviewRow";
 import PerformanceIndexChart from "@/components/analytics/PerformanceIndexChart";
 import StatCard from "@/components/analytics/StatCard";
 import Card from "@/components/ui/Card";
+import IconButton from "@/components/ui/IconButton";
 import ProgressRing from "@/components/ui/ProgressRing";
 import UITooltip from "@/components/ui/Tooltip";
 import { usePerformanceWeeks } from "@/hooks/usePerformance";
@@ -61,10 +64,12 @@ function ScoreCard({
   week,
   previous,
   establishing,
+  todayDate,
 }: {
   week: PerformanceWeekDoc;
   previous: PerformanceWeekDoc | null;
   establishing: boolean;
+  todayDate: Date;
 }) {
   const pi = Math.round(week.performanceIndex ?? 0);
   // Until the baseline forms the colour is the brand's, as the lead's is.
@@ -104,17 +109,16 @@ function ScoreCard({
           <div className="flex items-center gap-1">
             <h3 className="text-base font-bold text-foreground">Your score</h3>
             <UITooltip content={PI_EXPLAINER}>
-              <button
-                type="button"
+              <IconButton
+                variant="ghost"
                 aria-label="About your score"
-                className="p-4 -m-4 text-muted-foreground hover:text-foreground transition-colors"
-              >
-                <Info className="size-3" aria-hidden="true" />
-              </button>
+                className="-my-2 size-[44px] text-muted-foreground hover:text-foreground"
+                icon={<Info className="size-3.5" />}
+              />
             </UITooltip>
           </div>
           <p className="text-xs text-muted-foreground">
-            {scoreWindowLabel(week.weekKey, new Date())} · out of 100
+            {scoreWindowLabel(week.weekKey, todayDate)} · out of 100
           </p>
           {showDelta && (
             <span
@@ -255,12 +259,15 @@ function loadBandLabel(band: string): string {
  * average sat behind a second "Score details" fold inside the page, which
  * is the double fold Hist6 removed once already.
  */
-export default function PerformanceDetails({
+type PerformanceWeeksResult = ReturnType<typeof usePerformanceWeeks>;
+
+function PerformanceDetailsBody({
   distanceUnit = "km",
+  perf,
 }: {
-  /** The reader's unit, for the running figures in the breakdown. */
   distanceUnit?: DistanceUnit;
-} = {}) {
+  perf: PerformanceWeeksResult;
+}) {
   const {
     weeks,
     currentWeek,
@@ -269,8 +276,10 @@ export default function PerformanceDetails({
     loading,
     failed,
     refresh,
-  } = usePerformanceWeeks(12);
+  } = perf;
   const liftUnit = useLiftUnit();
+  const todayKey = useLocalDateKey();
+  const todayDate = parseLocalDate(todayKey);
 
   if (loading) {
     return (
@@ -318,6 +327,7 @@ export default function PerformanceDetails({
         week={currentWeek}
         previous={previousWeek}
         establishing={establishing}
+        todayDate={todayDate}
       />
 
       {/* The canonical PI area chart (zone reference lines, band-coloured
@@ -421,4 +431,29 @@ export default function PerformanceDetails({
       <WeeklyReviewRow />
     </div>
   );
+}
+
+function PerformanceDetailsStandalone({
+  distanceUnit = "km",
+}: {
+  distanceUnit?: DistanceUnit;
+}) {
+  const perf = usePerformanceWeeks(12);
+  return <PerformanceDetailsBody distanceUnit={distanceUnit} perf={perf} />;
+}
+
+export default function PerformanceDetails({
+  distanceUnit = "km",
+  data,
+}: {
+  /** The reader's unit, for the running figures in the breakdown. */
+  distanceUnit?: DistanceUnit;
+  /** Pre-loaded performance weeks from PerformanceSection so expanding Score
+   *  details does not open a second identical 12-week Firestore listener. */
+  data?: PerformanceWeeksResult;
+} = {}) {
+  if (data) {
+    return <PerformanceDetailsBody distanceUnit={distanceUnit} perf={data} />;
+  }
+  return <PerformanceDetailsStandalone distanceUnit={distanceUnit} />;
 }

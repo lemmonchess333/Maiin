@@ -53,9 +53,9 @@ export const CHART_GRID_PROPS = {
  */
 export const CHART_BAR_MAX_WIDTH = 32;
 
-/** The one axis tick treatment (10px, muted token — theme-aware in both
- *  light and dark, unlike the old `currentColor + opacity` dialect). */
+/** The one axis tick treatment (11px DS floor, muted token — theme-aware in
+ *  both light and dark, unlike the old `currentColor + opacity` dialect). */
 export const CHART_AXIS_TICK = {
-  fontSize: 10,
+  fontSize: 11,
   fill: "hsl(var(--muted-foreground))",
 } as const;

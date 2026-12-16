@@ -113,6 +113,7 @@ export function nutritionRows({
   targetCalories,
   targetProtein,
   proteinColor = THEME.macros.protein,
+  caloriesColor = THEME.semantic.nutrition,
 }: {
   daysLogged: number;
   avgCalories: number;
@@ -126,6 +127,8 @@ export function nutritionRows({
   /** Protein's colour in the theme on screen (`useMacroPalette`): the
    *  same colour Progress › Food draws it in (DS10 call 3). */
   proteinColor?: string;
+  /** Calories' sparkline colour in the theme on screen (`useMacroPalette`). */
+  caloriesColor?: string;
 }): TrendRow[] {
   if (daysLogged === 0) return [];
   const rows: TrendRow[] = [
@@ -141,7 +144,7 @@ export function nutritionRows({
       value: formatCalories(avgCalories),
       unit: CALORIE_UNIT,
       series: showSeries ? caloriesSeries : undefined,
-      color: THEME.semantic.nutrition,
+      color: caloriesColor,
       page: "food",
     },
   ];
