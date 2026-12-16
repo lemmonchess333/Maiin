@@ -1130,7 +1130,7 @@ export default function RunSummary() {
     relativeEffort,
   });
 
-  const handleUpdateFields = async () => {
+  const handleUpdateFields = async (opts?: { leaving?: boolean }) => {
     if (
       !savedRunId ||
       !user?.uid ||
@@ -1138,7 +1138,7 @@ export default function RunSummary() {
       updating ||
       updatingRef.current
     ) {
-      return;
+      return true;
     }
     updatingRef.current = true;
     setUpdating(true);
@@ -1160,22 +1160,26 @@ export default function RunSummary() {
         );
       }
       setSavedFields(next);
-      navigate(".", {
-        replace: true,
-        state: {
-          ...state,
-          savedRun: {
-            ...state?.savedRun,
-            uid: user.uid,
-            id: savedRunId,
-            ...next,
+      if (!opts?.leaving) {
+        navigate(".", {
+          replace: true,
+          state: {
+            ...state,
+            savedRun: {
+              ...state?.savedRun,
+              uid: user.uid,
+              id: savedRunId,
+              ...next,
+            },
           },
-        },
-      });
-      toast.success("Changes saved");
+        });
+        toast.success("Changes saved");
+      }
+      return true;
     } catch (err) {
       logger.error("[RunSummary] field update failed", err);
       toast.error("Couldn’t save your changes. Try again.");
+      return false;
     } finally {
       updatingRef.current = false;
       setUpdating(false);
@@ -1745,8 +1749,9 @@ export default function RunSummary() {
       setShareAction(completion.share);
 
       // Update shoe mileage against whichever shoe was resolved above —
-      // once per run (see mileageAppliedRef).
-      if (effectiveShoeId && !mileageAppliedRef.current) {
+      // once per valid run (see mileageAppliedRef). A run saved anyway
+      // (e.g. a car ride or GPS glitch) never inflates shoe wear.
+      if (!isInvalid && effectiveShoeId && !mileageAppliedRef.current) {
         mileageAppliedRef.current = true;
         // Shoe bookkeeping must not hold an accepted run's confirmation open.
         void updateMileage(effectiveShoeId, distance / 1000)
@@ -1879,7 +1884,9 @@ export default function RunSummary() {
       return;
     }
     const rawPoints = state?.points ?? [];
-    const exportedPoints = exportTrace(rawPoints, privacyZones);
+    const exportedPoints = exportTrace(rawPoints, privacyZones, {
+      hideEnds: profile?.hideSharedRouteEnds !== false,
+    });
     if (rawPoints.length >= 2 && exportedPoints.length < 2) {
       toast.error(
         "That route is inside a privacy zone, so there’s nothing to export"
@@ -2793,7 +2800,7 @@ export default function RunSummary() {
               <Button
                 variant="secondary"
                 fullWidth
-                onClick={handleUpdateFields}
+                onClick={() => void handleUpdateFields()}
                 loading={updating}
               >
                 Save changes
@@ -2805,8 +2812,12 @@ export default function RunSummary() {
                  finish has (App1 Q30). Only rendered in the valid-run path
                  (this whole stack is), post-save. */
               <RecoveryFoodButton
-                onClick={() => {
+                onClick={async () => {
                   haptic("light");
+                  if (notesDirty) {
+                    const ok = await handleUpdateFields({ leaving: true });
+                    if (!ok) return;
+                  }
                   navigate(recoveryFoodPath("run"));
                 }}
               />
@@ -2862,8 +2873,15 @@ export default function RunSummary() {
                       ref={doneRef}
                       variant="neutral"
                       className="flex-[1.4]"
-                      onClick={() => {
+                      loading={updating}
+                      onClick={async () => {
                         haptic("light");
+                        if (notesDirty) {
+                          const ok = await handleUpdateFields({
+                            leaving: true,
+                          });
+                          if (!ok) return;
+                        }
                         navigate("/program?tab=run");
                       }}
                     >

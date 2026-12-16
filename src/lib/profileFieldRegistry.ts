@@ -314,6 +314,8 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // value-gated in firestore.rules (`shareDefaultsValid`) and validated by
   // the sanitiser on the same vocabulary.
   { field: "shareDefaults", sanitized: true },
+  // Lock S5: opt-in toggle to mirror active streak on users/{uid}/public/profile.
+  { field: "showStreakOnProfile", sanitized: true },
   // Run9's starter goal (30 minutes without stopping). Value-gated in
   // firestore.rules (`starterGoalValid`); the programme's transaction writes
   // it when the goal is finished.

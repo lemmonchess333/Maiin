@@ -435,7 +435,7 @@ export default function ExercisePicker({
             className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-background"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-4 pt-3 pb-2 safe-area-pt">
+            <div className="flex items-center justify-between px-4 pt-[calc(0.75rem+var(--safe-top))] pb-2">
               <IconButton
                 variant="secondary"
                 aria-label="Close exercise picker"
@@ -692,7 +692,7 @@ export default function ExercisePicker({
                   animate={{ y: 0 }}
                   exit={{ y: "100%" }}
                   transition={SPRING_SNAP}
-                  className="p-4 safe-area-pb border-t border-border"
+                  className="px-4 pt-4 pb-[calc(1rem+var(--safe-bottom))] border-t border-border"
                 >
                   <Button
                     variant="primary"

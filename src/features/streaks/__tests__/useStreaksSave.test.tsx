@@ -114,9 +114,11 @@ describe("useStreaks — the save keeps the certificate", () => {
       lastActiveDate: day(2),
       longestStreak: 100,
     });
-    // The public copy carries the streak as shown; the profile document
-    // keeps none (App1 Q21).
-    expect(readDoc("users/runner/public/profile")?.currentStreak).toBe(0);
+    // Lock S5: streaks stay off the public profile unless the user opts in;
+    // the private profile document keeps none either (App1 Q21).
+    expect(
+      readDoc("users/runner/public/profile")?.currentStreak
+    ).toBeUndefined();
     expect(readDoc("users/runner")?.currentStreak).toBeUndefined();
     // A write that is not a log leaves this evening's reminder armed.
     expect(h.cancelNotification).not.toHaveBeenCalled();

@@ -48,6 +48,13 @@ export interface CircuitSessionState {
 
 export type CircuitSessionEvent =
   | { type: "choose"; circuit: Circuit }
+  | {
+      type: "restore";
+      circuit: Circuit;
+      phase: "paused" | "finish";
+      finished: boolean;
+      effort?: CircuitEffort;
+    }
   | { type: "pause" }
   | { type: "resume" }
   | { type: "askEnd" }
@@ -80,6 +87,15 @@ export function stepCircuitSession(
             phase: "running",
             circuit: event.circuit,
             finished: false,
+          }
+        : state;
+    case "restore":
+      return state.phase === "picking"
+        ? {
+            phase: event.phase,
+            circuit: event.circuit,
+            finished: event.finished,
+            ...(event.effort ? { effort: event.effort } : {}),
           }
         : state;
     case "pause":

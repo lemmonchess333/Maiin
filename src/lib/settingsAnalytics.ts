@@ -71,6 +71,7 @@ export type SettingsToggle =
   | "review_reminder"
   | "ai_analysis_enabled"
   | "hide_shared_route_ends"
+  | "show_streak_on_profile"
   | "approve_followers"
   | "push_notifications"
   | "push_streak"

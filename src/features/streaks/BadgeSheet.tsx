@@ -1,11 +1,13 @@
 import { Trophy } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import {
   BADGE_ART,
   BADGE_ICONS,
   badgeDescription,
+  badgeName,
   type EarnedBadge,
 } from "./badges";
 import { BadgeHex } from "./BadgeHex";
@@ -27,7 +29,9 @@ export default function BadgeSheet({
   onClose: () => void;
 }) {
   const liftUnit = useLiftUnit();
+  const distanceUnit = useDistanceUnit();
   const reduce = useReducedMotion();
+  const title = badge ? badgeName(badge, distanceUnit) : "Badge";
 
   return (
     <BottomSheet
@@ -35,7 +39,7 @@ export default function BadgeSheet({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={badge ? badge.name : "Badge"}
+      title={title}
     >
       {badge && (
         <div className="px-4 pt-4 pb-6 space-y-4 overflow-y-auto">
@@ -49,8 +53,8 @@ export default function BadgeSheet({
               spec={{
                 shape: "hex",
                 tier: badge.tier,
-                title: badge.name,
-                subtitle: badgeDescription(badge, liftUnit),
+                title,
+                subtitle: badgeDescription(badge, liftUnit, distanceUnit),
                 earnedLabel: formatEarnedDate(badge.earnedAt) ?? undefined,
                 imageSrc: BADGE_ART[badge.id],
               }}
@@ -69,7 +73,7 @@ export default function BadgeSheet({
               {badge.tier.charAt(0).toUpperCase() + badge.tier.slice(1)} badge
             </p>
             <p className="text-small text-muted-foreground text-pretty">
-              {badgeDescription(badge, liftUnit)}
+              {badgeDescription(badge, liftUnit, distanceUnit)}
             </p>
             {/* formatEarnedDate says "Earned 7 Dec 2026" itself: written
                 after "Earned " here it read "Earned Earned 7 Dec 2026". */}

@@ -1,4 +1,4 @@
-import { Outlet, useLocation } from "react-router-dom";
+import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 import BottomNavigation from "@/components/BottomNavigation";
 import ActiveSessionMiniBar from "@/components/ActiveSessionMiniBar";
 import { cn } from "@/lib/utils";
@@ -256,7 +256,8 @@ export default function Layout() {
   const { onTouchStart: onEdgeBackStart, onTouchEnd: onEdgeBackEnd } =
     useEdgeSwipeBack({ pathname: location.pathname, rootRoutes: tabRoutes });
   useDesktopNavShortcuts(tabRoutes, location.pathname, !hideNav);
-  useTabScrollRestore(uid, location.pathname, tabRoutes);
+  const navigationType = useNavigationType();
+  useTabScrollRestore(uid, location.pathname, tabRoutes, navigationType);
 
   // PWA Safeguard 2: Fix iOS 17+ position:fixed drift after backgrounding
   useEffect(() => {
