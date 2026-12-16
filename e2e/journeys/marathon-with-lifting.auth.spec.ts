@@ -254,7 +254,13 @@ test("a marathon a year out, with lifting", async ({ page }) => {
         await expect(
           page.getByRole("region", { name: LIFT_WEEK_BANNER.lighter })
         ).toBeVisible();
-        await expectTrainShowsSession(page, state.workouts[nextUpIndex(state)]);
+        const nextLiftIdx = nextUpIndex(state);
+        await expectTrainShowsSession(
+          page,
+          state.workouts[nextLiftIdx],
+          state,
+          nextLiftIdx
+        );
         await expectRunWeek(page, week.runs, monday);
       } else if (week.phase === "taper" && !seen.taper) {
         seen.taper = true;

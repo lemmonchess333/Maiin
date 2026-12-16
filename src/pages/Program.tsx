@@ -860,21 +860,38 @@ function ProgramInner() {
       programState.runPlan?.currentWeek != null &&
       programState.runPlan?.totalWeeks != null
     ) {
-      parts.push(
-        `Week ${programState.runPlan.currentWeek + 1} of ${programState.runPlan.totalWeeks}`
-      );
-      const racePhaseWord =
-        programState.raceWeek === "taper"
-          ? "Taper"
-          : programState.raceWeek === "race"
-            ? "Race week"
-            : programState.raceWeek === "after"
-              ? "Recovery"
-              : programState.currentPhase === "deload"
-                ? "Lighter week"
-                : null;
-      if (racePhaseWord) {
-        parts.push(racePhaseWord);
+      // Prefer liftWeekLabel's canonical phase naming (Base, Build, Lighter
+      // week, Taper, Race, Recovery) so Train's header stays in step with the
+      // race block and lift week banners instead of dropping Base/Build.
+      const liftParts = liftWeekText.split(" · ");
+      const liftPhase =
+        liftParts.length >= 2 ? liftParts[liftParts.length - 1] : null;
+      const isCanonicalRacePhase =
+        liftPhase === "Base" ||
+        liftPhase === "Build" ||
+        liftPhase === "Taper" ||
+        liftPhase === "Race" ||
+        liftPhase === "Recovery" ||
+        liftPhase === "Lighter week";
+      if (isCanonicalRacePhase) {
+        parts.push(liftWeekText);
+      } else {
+        parts.push(
+          `Week ${programState.runPlan.currentWeek + 1} of ${programState.runPlan.totalWeeks}`
+        );
+        const racePhaseWord =
+          programState.raceWeek === "taper"
+            ? "Taper"
+            : programState.raceWeek === "race"
+              ? "Race"
+              : programState.raceWeek === "after"
+                ? "Recovery"
+                : programState.currentPhase === "deload"
+                  ? "Lighter week"
+                  : null;
+        if (racePhaseWord) {
+          parts.push(racePhaseWord);
+        }
       }
       parts.push(
         resolvedRunPlan.raceGoal.eventName ||
@@ -1014,9 +1031,10 @@ function ProgramInner() {
 
   // Whether ProgrammeRunSection should mount: on any day with a scheduled run,
   // when opened via an explicit `?tab=run` deep link (even for a freeform
-  // lifter), on any day for a run-only user, or on a Rest day when a structured
-  // run plan (Race / Rolling / Starter) provides context below the rest card.
-  // Pure Lift-only days stay focused on the lift without stacking run cards below.
+  // lifter), on any day for a run-only user, on a Rest day when a structured
+  // run plan (Race / Rolling / Starter) provides context below the rest card,
+  // or while in post-race recovery so the recovery banner stays visible on
+  // lift days during a run-free recovery week.
   const explicitRunDeepLink =
     urlTab === "run" && chosenDate === null && chosenOverflowLift === null;
   const shouldMountRunSection =
@@ -1025,7 +1043,8 @@ function ProgramInner() {
     (hasRunOnView ||
       explicitRunDeepLink ||
       liftDayCount === 0 ||
-      (isRestDay && hasStructuredRuns));
+      (isRestDay && hasStructuredRuns) ||
+      resolvedRunPlan.inRecovery);
 
   return (
     <PageShell
