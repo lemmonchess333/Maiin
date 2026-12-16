@@ -67,7 +67,9 @@ export default function HomeProOffer({
       >
         <Sparkles aria-hidden="true" className={ICON} />
         <span className={WORDS}>
-          {trialDaysLeft <= 1 ? (
+          {trialDaysLeft <= 0 ? (
+            "Trial ends today"
+          ) : trialDaysLeft === 1 ? (
             "Trial ends tomorrow"
           ) : trialDaysLeft === 2 ? (
             <>

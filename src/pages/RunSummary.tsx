@@ -1,4 +1,5 @@
 import CompletionExtras from "@/components/workout/CompletionExtras";
+import SessionBadge from "@/components/workout/SessionBadge";
 import RecoveryFoodButton from "@/components/workout/RecoveryFoodButton";
 import OptionalSummaryBoundary from "@/components/OptionalSummaryBoundary";
 import { recoveryFoodPath } from "@/lib/recoveryFood";
@@ -2226,6 +2227,11 @@ export default function RunSummary() {
               </div>
             )}
 
+          {/* The badge this run earned sits directly below the hero and results
+              (same placement as lift's SessionCompleteScreen), instead of
+              buried at the bottom below splits, elevation, shoes and notes. */}
+          {saved && <SessionBadge className="mx-4 pb-4" />}
+
           {/* Offline notice */}
           {!isOnline && !saved && (
             <div className="mx-4 mb-4 px-4 py-3 rounded-xl border border-border bg-muted flex items-center gap-2.5 text-sm">
@@ -2782,7 +2788,9 @@ export default function RunSummary() {
                   </p>
                 );
               })()}
-            {saved && <CompletionExtras share={shareAction} kind="run" />}
+            {saved && (
+              <CompletionExtras share={shareAction} badge={false} kind="run" />
+            )}
 
             {/* The save action the post-save fields never had. It appears
                 only once they differ from what was written, so a user who

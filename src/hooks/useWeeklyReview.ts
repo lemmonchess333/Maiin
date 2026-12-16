@@ -31,6 +31,8 @@ import {
 import {
   buildWeeklyReview,
   weekBounds,
+  type LiftWeekBest,
+  type RunWeekBest,
   type WeekBest,
   type WeeklyReview,
   type WeeklyReviewData,
@@ -39,8 +41,13 @@ import { epley1RMExact } from "@/lib/analytics";
 import { workoutTonnageKg } from "@/hooks/useWorkouts";
 import { resolveSnapshotCalorieTarget } from "@/lib/adaptiveTarget";
 import { useSubscription } from "@/lib/subscription";
-import { isVolumeEligible } from "@/lib/runStatsEligibility";
-import { fetchSavedRuns } from "@/lib/savedRuns";
+import { isPaceEligible, isVolumeEligible } from "@/lib/runStatsEligibility";
+import { fetchSavedRuns, type SavedRun } from "@/lib/savedRuns";
+import { runEffortSeconds } from "@/lib/runEfforts";
+import {
+  FASTEST_EFFORT_METERS,
+  LONGEST_RUN_MIN_EARLIER,
+} from "@/lib/postMoments";
 import { fetchSavedWorkouts } from "@/lib/savedWorkouts";
 import {
   buildPRMap,
@@ -121,7 +128,7 @@ function exerciseBest(map: PRMap, exerciseName: string): ExercisePR | null {
 export function weekNewBests(
   baseline: WorkoutDocLite[],
   weekWorkouts: WorkoutDocLite[]
-): { count: number; best: WeekBest | null } {
+): { count: number; best: LiftWeekBest | null; gain: number } {
   const beforeWeek = buildPRMap(baseline);
   let map = beforeWeek;
   const sessionCounts: Record<string, number> = {};
@@ -133,7 +140,7 @@ export function weekNewBests(
   }
   /* `${exerciseName}:${bucket}`, the finish screen's key for a best. */
   const fired = new Set<string>();
-  let best: WeekBest | null = null;
+  let best: LiftWeekBest | null = null;
   let bestGain = -Infinity;
   const chronological = [...weekWorkouts].sort((a, b) =>
     a.date.localeCompare(b.date)
@@ -172,6 +179,7 @@ export function weekNewBests(
           if (gain >= bestGain) {
             bestGain = gain;
             best = {
+              kind: "lift",
               exerciseId: ex.exerciseId ?? null,
               exerciseName: ex.exerciseName,
               weight: set.weightKg,
@@ -199,7 +207,127 @@ export function weekNewBests(
         (sessionCounts[ex.exerciseName] || 0) + 1;
     }
   }
-  return { count: fired.size, best };
+  return { count: fired.size, best, gain: bestGain };
+}
+
+type RunBestDoc = Pick<
+  SavedRun,
+  | "day"
+  | "distance"
+  | "duration"
+  | "avgPace"
+  | "activityType"
+  | "place"
+  | "isInvalid"
+  | "savedAnyway"
+  | "bestEfforts"
+  | "kmSplitSeconds"
+>;
+
+/**
+ * The week's new running bests: fastest 1K / 5K / 10K efforts (using the
+ * same `runEffortSeconds` and outdoor `isPaceEligible` rules as Bests and
+ * RunSummary) and a new longest run once the runner has at least
+ * `LONGEST_RUN_MIN_EARLIER` prior eligible runs. Counts each category once
+ * per week and picks the largest fractional gain for the recap's Best moment.
+ */
+export function weekNewRunBests(
+  baselineRuns: readonly RunBestDoc[],
+  weekRuns: readonly RunBestDoc[]
+): { count: number; best: RunWeekBest | null; gain: number } {
+  const baselineVol = baselineRuns.filter((r) => isVolumeEligible(r));
+  const baselinePace = baselineRuns.filter((r) => isPaceEligible(r));
+
+  const baselineFastest = new Map<number, { seconds: number; date: string }>();
+  for (const run of baselinePace) {
+    for (const meters of FASTEST_EFFORT_METERS) {
+      const sec = runEffortSeconds(run, meters);
+      if (sec === null) continue;
+      const cur = baselineFastest.get(meters);
+      if (!cur || sec < cur.seconds) {
+        baselineFastest.set(meters, { seconds: sec, date: run.day });
+      }
+    }
+  }
+
+  let baselineLongest: { meters: number; date: string } | null = null;
+  if (baselineVol.length >= LONGEST_RUN_MIN_EARLIER) {
+    for (const run of baselineVol) {
+      if (!baselineLongest || run.distance > baselineLongest.meters) {
+        baselineLongest = { meters: run.distance, date: run.day };
+      }
+    }
+  }
+
+  const runningFastest = new Map<number, number>();
+  for (const [m, rec] of baselineFastest.entries()) {
+    runningFastest.set(m, rec.seconds);
+  }
+  let runningLongest = baselineLongest?.meters ?? Infinity;
+
+  const fired = new Set<string>();
+  let best: RunWeekBest | null = null;
+  let bestGain = -Infinity;
+
+  const chronological = [...weekRuns].sort((a, b) =>
+    a.day.localeCompare(b.day)
+  );
+  for (const run of chronological) {
+    if (isPaceEligible(run)) {
+      for (const meters of FASTEST_EFFORT_METERS) {
+        const prev = baselineFastest.get(meters);
+        if (!prev) continue;
+        const sec = runEffortSeconds(run, meters);
+        const toBeat = runningFastest.get(meters);
+        if (sec !== null && toBeat !== undefined && sec < toBeat) {
+          runningFastest.set(meters, sec);
+          fired.add(`effort:${meters}`);
+          const gain = (prev.seconds - sec) / prev.seconds;
+          if (gain >= bestGain) {
+            bestGain = gain;
+            best = {
+              kind: "run",
+              metric: "fastestEffort",
+              meters,
+              seconds: sec,
+              date: run.day,
+              previous: {
+                meters,
+                seconds: prev.seconds,
+                date: prev.date,
+              },
+            };
+          }
+        }
+      }
+    }
+
+    if (
+      baselineLongest &&
+      isVolumeEligible(run) &&
+      run.distance > runningLongest
+    ) {
+      runningLongest = run.distance;
+      fired.add("longest");
+      const gain =
+        (run.distance - baselineLongest.meters) / baselineLongest.meters;
+      if (gain >= bestGain) {
+        bestGain = gain;
+        best = {
+          kind: "run",
+          metric: "longestRun",
+          meters: run.distance,
+          date: run.day,
+          previous: {
+            meters: baselineLongest.meters,
+            date: baselineLongest.date,
+          },
+        };
+      }
+    }
+  }
+
+  return { count: fired.size, best, gain: bestGain };
 }
 
 /* ── Entry eligibility (Home row + Analytics row) ─────────────── */
@@ -319,7 +447,7 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           prevPerfSnap,
           baselineDocs,
           programStateSnap,
-          runsBefore,
+          recentRunDocs,
         ] = await Promise.all([
           // The week's workouts and runs through their one readers, with
           // any finished on this phone and not yet synced.
@@ -357,9 +485,16 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
             before: start,
           }),
           getDoc(doc(db, "users", user.uid, "programState", "current")),
-          fetchSavedRuns(user.uid, { since: before.start, until: before.end }),
+          // Latest runs up to PR_BASELINE_LIMIT cover both the week before
+          // and the pre-week baseline for running PBs without an extra query.
+          fetchSavedRuns(user.uid, { latest: PR_BASELINE_LIMIT }),
         ]);
         if (cancelled) return;
+
+        const baselineRuns = recentRunDocs.filter((r) => r.day < start);
+        const runsBefore = baselineRuns.filter(
+          (r) => r.day >= before.start && r.day <= before.end
+        );
 
         const workouts = weekWorkoutDocs.map((w) => ({
           date: w.date,
@@ -438,15 +573,11 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
             : null;
 
         // Established = any deliberate event before the reviewed week.
-        // The PR baseline query already answers it for workouts; probe
-        // runs/meals only if needed.
-        let established = baselineDocs.length > 0;
+        // The workout and run baselines already answer it for training;
+        // probe meals only if neither has a prior session.
+        let established = baselineDocs.length > 0 || baselineRuns.length > 0;
         if (!established) {
-          const [pr, pm] = await Promise.all([
-            probeHasDoc(user.uid, "runs", start, null),
-            probeHasDoc(user.uid, "meals", start, null),
-          ]);
-          established = pr || pm;
+          established = await probeHasDoc(user.uid, "meals", start, null);
         }
         if (cancelled) return;
 
@@ -476,8 +607,8 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           runs: savedRuns,
           now: new Date(),
         });
-        // The week before, counted the same way. Its lifts are the PR
-        // baseline's: the latest 200 sessions before this week hold it.
+        // The week before, counted the same way. Its lifts and runs come
+        // from the latest 200 sessions before this week.
         const weekBefore = trainingWeek({
           weekKey: beforeKey,
           profile,
@@ -506,8 +637,17 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           mealDays,
           weighIns,
           ...(() => {
-            const bests = weekNewBests(baselineDocs, weekWorkoutDocs);
-            return { prsHit: bests.count || null, bestMoment: bests.best };
+            const liftBests = weekNewBests(baselineDocs, weekWorkoutDocs);
+            const runBests = weekNewRunBests(baselineRuns, savedRuns);
+            const totalCount = liftBests.count + runBests.count;
+            let bestMoment: WeekBest | null = null;
+            if (liftBests.best && runBests.best) {
+              bestMoment =
+                runBests.gain > liftBests.gain ? runBests.best : liftBests.best;
+            } else {
+              bestMoment = liftBests.best ?? runBests.best;
+            }
+            return { prsHit: totalCount || null, bestMoment };
           })(),
           perf,
           prevPi,

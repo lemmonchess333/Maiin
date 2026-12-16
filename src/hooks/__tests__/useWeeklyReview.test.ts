@@ -583,4 +583,75 @@ describe("useWeeklyReview — the week's days and the week before", () => {
     // Four sessions against the week before's two.
     expect(training.moreThanWeekBefore).toBe(2);
   });
+
+  it("surfaces a new fastest 5K and longest run in WeeklyReview for runners", async () => {
+    seedFirestore({
+      // 3 prior baseline runs so both fastestEffort and longestRun can fire
+      "users/u1/runs/b1": savedRunDoc("2026-06-15", {
+        distance: 5200,
+        duration: 1560,
+        bestEfforts: [{ distance: 5000, time: 1500 }],
+      }),
+      "users/u1/runs/b2": savedRunDoc("2026-06-22", {
+        distance: 7000,
+        duration: 2240,
+      }),
+      "users/u1/runs/b3": savedRunDoc("2026-06-29", {
+        distance: 8000,
+        duration: 2560,
+      }),
+      // Reviewed week: faster 5K (1350s = 10% faster) + longer 10 km run (+25%)
+      "users/u1/runs/w1": savedRunDoc("2026-07-08", {
+        distance: 5200,
+        duration: 1410,
+        bestEfforts: [{ distance: 5000, time: 1350 }],
+      }),
+      "users/u1/runs/w2": savedRunDoc("2026-07-11", {
+        distance: 10000,
+        duration: 3200,
+      }),
+    });
+
+    const { result } = renderHook(() => useWeeklyReview());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const training = result.current.review!.training!;
+    expect(training.prsHit).toBe(2);
+    expect(training.best).toEqual({
+      kind: "run",
+      metric: "longestRun",
+      meters: 10000,
+      date: "2026-07-11",
+      previous: { meters: 8000, date: "2026-06-29" },
+    });
+  });
+
+  it("highlights a fastest 5K effort when it is the week's biggest PB", async () => {
+    seedFirestore({
+      "users/u1/runs/b1": savedRunDoc("2026-06-20", {
+        distance: 6000,
+        duration: 1860,
+        bestEfforts: [{ distance: 5000, time: 1500 }],
+      }),
+      "users/u1/runs/w1": savedRunDoc("2026-07-09", {
+        distance: 5500,
+        duration: 1540,
+        bestEfforts: [{ distance: 5000, time: 1380 }],
+      }),
+    });
+
+    const { result } = renderHook(() => useWeeklyReview());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    const training = result.current.review!.training!;
+    expect(training.prsHit).toBe(1);
+    expect(training.best).toEqual({
+      kind: "run",
+      metric: "fastestEffort",
+      meters: 5000,
+      seconds: 1380,
+      date: "2026-07-09",
+      previous: { meters: 5000, seconds: 1500, date: "2026-06-20" },
+    });
+  });
 });
