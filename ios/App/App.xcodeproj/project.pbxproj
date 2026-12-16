@@ -22,6 +22,7 @@
 		B15D60000000000000000001 /* AccessibilityPrefsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15D60000000000000000001 /* AccessibilityPrefsPlugin.swift */; };
 		B15D60000000000000000002 /* TroposHapticsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15D60000000000000000002 /* TroposHapticsPlugin.swift */; };
 		B15D60000000000000000003 /* TroposBarcodeScannerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15D60000000000000000003 /* TroposBarcodeScannerPlugin.swift */; };
+		B15D60000000000000000004 /* TroposRunAudioPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A15D60000000000000000004 /* TroposRunAudioPlugin.swift */; };
 		B10000000000000000000005 /* TroposWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000005 /* TroposWatchApp.swift */; };
 		B10000000000000000000006 /* WatchRunModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* WatchRunModel.swift */; };
 		B10000000000000000000007 /* WatchRunView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000007 /* WatchRunView.swift */; };
@@ -111,6 +112,7 @@
 		A15D60000000000000000001 /* AccessibilityPrefsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityPrefsPlugin.swift; sourceTree = "<group>"; };
 		A15D60000000000000000002 /* TroposHapticsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TroposHapticsPlugin.swift; sourceTree = "<group>"; };
 		A15D60000000000000000003 /* TroposBarcodeScannerPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TroposBarcodeScannerPlugin.swift; sourceTree = "<group>"; };
+		A15D60000000000000000004 /* TroposRunAudioPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TroposRunAudioPlugin.swift; sourceTree = "<group>"; };
 		A10000000000000000000005 /* TroposWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TroposWatchApp.swift; sourceTree = "<group>"; };
 		A10000000000000000000006 /* WatchRunModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRunModel.swift; sourceTree = "<group>"; };
 		A10000000000000000000007 /* WatchRunView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchRunView.swift; sourceTree = "<group>"; };
@@ -209,6 +211,7 @@
 				A15D60000000000000000001 /* AccessibilityPrefsPlugin.swift */,
 				A15D60000000000000000002 /* TroposHapticsPlugin.swift */,
 				A15D60000000000000000003 /* TroposBarcodeScannerPlugin.swift */,
+				A15D60000000000000000004 /* TroposRunAudioPlugin.swift */,
 				D3000000000000000000000A /* HomeWidgetsPlugin.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
@@ -436,6 +439,7 @@
 				B15D60000000000000000001 /* AccessibilityPrefsPlugin.swift in Sources */,
 				B15D60000000000000000002 /* TroposHapticsPlugin.swift in Sources */,
 				B15D60000000000000000003 /* TroposBarcodeScannerPlugin.swift in Sources */,
+				B15D60000000000000000004 /* TroposRunAudioPlugin.swift in Sources */,
 				D30000000000000000000021 /* HomeWidgetsPlugin.swift in Sources */,
 				D30000000000000000000022 /* HomeWidgetStore.swift in Sources */,
 			);

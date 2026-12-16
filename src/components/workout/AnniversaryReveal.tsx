@@ -222,6 +222,7 @@ export default function AnniversaryReveal({
             variant="primary"
             fullWidth
             loading={sharing}
+            className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
             leftIcon={<Share2 className="size-4" />}
             onClick={() => void share()}
           >
@@ -230,7 +231,7 @@ export default function AnniversaryReveal({
           <Button
             variant="ghost"
             fullWidth
-            className="text-stage-foreground hover:bg-stage-raised"
+            className="text-stage-foreground hover:bg-stage-raised hover:text-stage-foreground"
             onClick={() => {
               haptic("light");
               onDone();

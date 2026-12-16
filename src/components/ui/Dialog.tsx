@@ -43,6 +43,7 @@ import type { ReactNode } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
@@ -133,6 +134,7 @@ export function Dialog({
   const titleId = title ? generatedTitleId : labelledBy;
   const descId = description ? generatedDescId : undefined;
   const reducedMotion = useReducedMotion();
+  const keyboardInset = useKeyboardInset(open);
 
   // Device/browser BACK closes the dialog when Escape would (back ≈ escape);
   // a forced-choice dialog (closeOnEscape=false) traps back instead of letting
@@ -204,6 +206,16 @@ export function Dialog({
               SIZE_CLASSES[size],
               className
             )}
+            style={
+              keyboardInset > 0
+                ? {
+                    maxHeight: `calc(100dvh - ${keyboardInset}px - 2rem)`,
+                    ...(position === "bottom"
+                      ? { bottom: `${keyboardInset + 16}px` }
+                      : { top: `calc((100dvh - ${keyboardInset}px) / 2)` }),
+                  }
+                : undefined
+            }
             initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96 }}

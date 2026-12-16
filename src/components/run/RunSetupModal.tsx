@@ -1314,8 +1314,9 @@ export default function RunSetupModal({
           flex-height chain resolves on iOS. The scroll area's pb-40 reserves
           space so the last options never hide behind it. */}
       <div
-        className="fixed bottom-0 left-0 right-0 z-20 px-5 pt-3 pb-5 safe-area-pb"
+        className="fixed bottom-0 left-0 right-0 z-20 px-5 pt-3 pb-[calc(1.25rem+var(--safe-bottom))]"
         style={{
+          bottom: "var(--keyboard-inset, 0px)",
           background:
             "linear-gradient(to top, var(--color-background) 80%, transparent)",
         }}

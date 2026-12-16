@@ -632,6 +632,10 @@
   --page-x: 1rem; /* horizontal gutter (matches px-4) */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Native iOS keyboard overlap pushed by TroposBridgeViewController (and
+     mirrored by useKeyboardInset on web/Android) so pinned inputs and dialogs
+     lift cleanly above the soft keyboard. */
+  --keyboard-inset: 0px;
   /* Enough room below scroll content that the bottom tab bar never
      hides the final row. Bottom nav height + home-indicator inset +
      breathing room. */

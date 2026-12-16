@@ -40,6 +40,7 @@ import { m, AnimatePresence } from "framer-motion";
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
+import { useEdgeSwipeBack } from "@/hooks/useEdgeSwipeBack";
 import { useDesktopNavShortcuts } from "@/hooks/useDesktopNavShortcuts";
 import { useTabScrollRestore } from "@/hooks/useTabScrollRestore";
 import {
@@ -231,6 +232,8 @@ export default function Layout() {
   const tabRoutes = tabs.map((t) => t.to);
   const { onTouchStart: onSwipeStart, onTouchEnd: onSwipeEnd } =
     useSwipeNavigation(tabRoutes, location.pathname);
+  const { onTouchStart: onEdgeBackStart, onTouchEnd: onEdgeBackEnd } =
+    useEdgeSwipeBack({ pathname: location.pathname, rootRoutes: tabRoutes });
   useDesktopNavShortcuts(tabRoutes, location.pathname, !hideNav);
   useTabScrollRestore(uid, location.pathname, tabRoutes);
 
@@ -399,8 +402,14 @@ export default function Layout() {
       <main
         id="main-content"
         className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] py-6 sm:py-7 lg:pb-10"
-        onTouchStart={onSwipeStart}
-        onTouchEnd={onSwipeEnd}
+        onTouchStart={(e) => {
+          onSwipeStart(e);
+          onEdgeBackStart(e);
+        }}
+        onTouchEnd={(e) => {
+          onSwipeEnd(e);
+          onEdgeBackEnd(e);
+        }}
       >
         {/* Keyed by path, so /user/a to /user/b mounts a fresh page, but
             with no fade: a page arrives at once, as a native tab does,
