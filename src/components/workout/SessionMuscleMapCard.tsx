@@ -191,6 +191,9 @@ export interface SessionMuscleMapCardProps {
   chipFormat?: "sets" | "count";
   /** Hide the dual silhouettes when the muscle figure already leads the hero above. */
   showFigure?: boolean;
+  /** Suppress the card's internal "Show all" button when the host renders one
+   *  directly above the filtered exercise list. */
+  hideClearButton?: boolean;
 }
 
 /**
@@ -208,6 +211,7 @@ export default function SessionMuscleMapCard({
   title = "Muscles worked",
   chipFormat = "sets",
   showFigure = true,
+  hideClearButton = false,
 }: SessionMuscleMapCardProps) {
   const isDark = useIsDarkTheme();
   const liftUnit = useLiftUnit();
@@ -237,7 +241,7 @@ export default function SessionMuscleMapCard({
         <p className="text-xs text-muted-foreground">
           Tap a muscle to filter exercises
         </p>
-        {(selectedGroup || highlightedGroup) && (
+        {!hideClearButton && (selectedGroup || highlightedGroup) && (
           <Button
             type="button"
             variant="ghost"

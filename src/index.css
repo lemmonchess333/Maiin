@@ -653,6 +653,15 @@
   --tab-bar-height: 0px;
 }
 
+@media (max-width: 1023px) {
+  :root[data-mobile-nav-hidden] {
+    --tab-bar-height: 0px;
+    --page-bottom-pad: calc(
+      var(--mini-bar-height, 0px) + var(--safe-bottom) + 1rem
+    );
+  }
+}
+
 /* Mobile Safari exposes a transparent status-bar area when the app is opened
    from the browser as well as standalone. Some iOS contexts report a zero
    safe-area inset even though the status bar overlays the viewport, which lets

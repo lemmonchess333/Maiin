@@ -15,10 +15,12 @@
  * (e.g. deeplinks from Programme → /settings/training shouldn't pop
  * back to Programme, they should pop to Settings).
  */
-import { ArrowLeft } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronLeft } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import type { ReactNode } from "react";
 import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/Button";
 import TrackSettingsSectionView from "./TrackSettingsSectionView";
 import type { SettingsSection as SettingsSectionId } from "@/lib/settingsAnalytics";
 
@@ -62,23 +64,59 @@ export default function SettingsSection({
   children,
 }: SettingsSectionProps) {
   const navigate = useNavigate();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [compactTitle, setCompactTitle] = useState(false);
+
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setCompactTitle(
+          !entry.isIntersecting && entry.boundingClientRect.top < 0
+        );
+      },
+      { threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   return (
     <div className="space-y-4 pb-8">
-      {/* Back-arrow row. Lives above the page title so a tall content
-          block can scroll under the back affordance without obscuring
-          it. Touch target meets the 44px floor. */}
-      <button
-        type="button"
-        onClick={() => {
-          haptic();
-          navigate(backTo);
-        }}
-        aria-label={`Back to ${backLabel.toLowerCase()}`}
-        className="inline-flex items-center gap-1 -ml-2 p-2 min-h-[44px] rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground transition-[transform,color] motion-safe:active:scale-95"
+      {/* Sticky frosted iOS-style pushed nav bar: back control stays pinned
+          above scrolling content and reveals the centered compact title once
+          the large H1 scrolls off-screen. */}
+      <div
+        className={cn(
+          "sticky z-20 -mx-[16px] -mt-2 flex items-center justify-between gap-2 px-[16px] py-1 pushed-nav-bar border-b motion-safe:transition-colors duration-150",
+          compactTitle ? "border-border/50" : "border-transparent"
+        )}
+        style={{ top: "var(--safe-top)" }}
       >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        <span>{backLabel}</span>
-      </button>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={() => {
+            haptic();
+            navigate(backTo);
+          }}
+          aria-label={`Back to ${backLabel.toLowerCase()}`}
+          leftIcon={<ChevronLeft className="size-4 -mr-1" aria-hidden="true" />}
+          className="-ml-3 shrink-0 px-3 text-sm font-medium text-muted-foreground hover:text-foreground"
+        >
+          {backLabel}
+        </Button>
+        <span
+          aria-hidden="true"
+          className="pointer-events-none min-w-0 truncate text-sm font-bold text-foreground"
+        >
+          {compactTitle ? title : ""}
+        </span>
+        <span className="w-16 shrink-0" aria-hidden="true" />
+      </div>
 
       <header className="@container space-y-1">
         {/* The H1 token, as PageShell sets it for every other page title
@@ -91,7 +129,10 @@ export default function SettingsSection({
             header (double text on a 320px phone, nowhere else) the title
             steps down to the H2 size, as iOS caps its large titles:
             "Notifications" at H1 was a pixel wider than the page. */}
-        <h1 className="text-h1 @max-[10em]:text-h2 leading-tight tracking-tight font-extrabold text-foreground break-words hyphens-auto">
+        <h1
+          ref={titleRef}
+          className="text-h1 @max-[10em]:text-h2 leading-tight tracking-tight font-extrabold text-foreground break-words hyphens-auto"
+        >
           {title}
         </h1>
         {subtitle ? (
