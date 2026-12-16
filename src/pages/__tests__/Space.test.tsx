@@ -14,6 +14,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
+  act,
   render,
   screen,
   cleanup,
@@ -21,7 +22,13 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
+import {
+  MemoryRouter,
+  Routes,
+  Route,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
@@ -901,5 +908,44 @@ describe("the hero while its lines are being read", () => {
     renderSpace();
     const { row } = await hero();
     expect(row.style.minHeight).toBe("");
+  });
+});
+
+describe("Space page — switching spaces", () => {
+  it("clears the previous Space's posts immediately when navigating to another Space", async () => {
+    seedFirestore({
+      [`${SPACE}/posts/p1`]: PRIYA,
+      "spaces/london-marathon/posts/lm1": {
+        ...PRIYA,
+        authorName: "Alex M.",
+        body: "Tapering for London.",
+      },
+    });
+    let go: ((path: string) => void) | null = null;
+    function Switcher() {
+      const navigate = useNavigate();
+      go = navigate;
+      return null;
+    }
+    render(
+      <MemoryRouter initialEntries={["/space/womens-running"]}>
+        <Switcher />
+        <Routes>
+          <Route path="/space/:spaceId" element={<Space />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await screen.findByText(/First 10K done this morning\./);
+
+    deferReads();
+    act(() => {
+      go?.("/space/london-marathon");
+    });
+    expect(screen.queryByText(/First 10K done this morning\./)).toBeNull();
+
+    resumeReads();
+    releaseAllReads();
+    await screen.findByText(/Tapering for London\./);
+    expect(screen.queryByText(/First 10K done this morning\./)).toBeNull();
   });
 });

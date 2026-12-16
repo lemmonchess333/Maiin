@@ -507,3 +507,45 @@ describe("ReportModal — freeform note cap", () => {
     expect(textarea.value.length).toBe(500);
   });
 });
+
+describe("ReportModal — non-activity targets ignore hidden Hide default", () => {
+  it.each(["user", "comment"] as const)(
+    "disables Submit when Report is unchecked on a %s target and sends hideFromFeed: false",
+    async (targetType) => {
+      const onClose = vi.fn();
+      renderWith(
+        <ReportModal
+          targetType={targetType}
+          targetId="t-1"
+          targetAuthorUid="u-other"
+          onClose={onClose}
+        />
+      );
+      fireEvent.click(screen.getByRole("radio", { name: /^Other$/i }));
+      const reportBox = screen.getByRole("checkbox", {
+        name: /Send to review team/i,
+      });
+      const submit = screen.getByRole("button", {
+        name: /^Submit$/i,
+      }) as HTMLButtonElement;
+
+      // Unchecking the only enabled action disables Submit (no hidden Hide fallback).
+      fireEvent.click(reportBox);
+      expect(submit.disabled).toBe(true);
+
+      // Re-checking enables Submit and sends hideFromFeed: false.
+      fireEvent.click(reportBox);
+      expect(submit.disabled).toBe(false);
+      await act(async () => {
+        fireEvent.click(submit);
+      });
+      expect(reportContentMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          targetType,
+          hideFromFeed: false,
+        })
+      );
+      expect(hideMock).not.toHaveBeenCalled();
+    }
+  );
+});

@@ -110,7 +110,8 @@ export function useDiscoverFeed(
 
           // Explore is for finding other people: the person's own posts
           // are on their profile and in Following, not here.
-          if (uid) pageItems = pageItems.filter((item) => item.authorId !== uid);
+          if (uid)
+            pageItems = pageItems.filter((item) => item.authorId !== uid);
 
           // Filter out blocked users before paying for kudos reads.
           if (blockedUsers && blockedUsers.size > 0) {
@@ -188,7 +189,7 @@ export function useDiscoverFeed(
     init();
   }, [loadFeed, enabled]);
 
-  const loading = inFlight !== null;
+  const loading = enabled && inFlight !== null;
 
   /* Posts kept from an earlier read, filtered against the blocks and
      hidden posts as they are now. */

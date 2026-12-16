@@ -185,7 +185,7 @@ export default function PostPhotosSheet({
                   onClick={() => void remove(photo.id)}
                   aria-label={`Remove photo ${i + 1}`}
                   icon={
-                    <span className="grid size-6 place-items-center rounded-full bg-card/90 text-foreground shadow-sm">
+                    <span className="grid size-6 place-items-center rounded-full bg-card/90 text-foreground elevated-shadow">
                       <X className="size-3.5" aria-hidden />
                     </span>
                   }

@@ -61,6 +61,8 @@ function toIso(value: unknown): string {
 }
 
 interface FreshnessInput {
+  /** True while the Feed tab is visible; prevents hidden tab mounts from marking content seen. */
+  active?: boolean;
   /** SOC-P3a: "communities" is a valid active sub-tab; the two dots it
    *  tracks stay following/explore (the communities source has no
    *  freshness pointer in v1). */
@@ -79,6 +81,7 @@ function purgeLegacyFreshnessKeys() {
 }
 
 export function useFeedSubTabFreshness({
+  active = true,
   activeSubTab,
   followingNewestCreatedAt,
   exploreNewestCreatedAt,
@@ -134,6 +137,7 @@ export function useFeedSubTabFreshness({
      external-state-sync pattern flagged in React's "you might not need
      an effect" docs as the legitimate exception. */
   useEffect(() => {
+    if (!active) return;
     if (
       activeSubTab === "following" &&
       followingKey &&
@@ -152,6 +156,7 @@ export function useFeedSubTabFreshness({
       writeSeen(exploreKey, exploreNewest);
     }
   }, [
+    active,
     activeSubTab,
     followingNewest,
     exploreNewest,

@@ -69,13 +69,26 @@ export default function SpaceCommentSheet({
 }) {
   const { user, profile } = useAuth();
   const gate = useEmailVerificationGate(user);
-  const { blocked } = useBlockedUsers();
+  const { blocked, ready: blockedReady = true } = useBlockedUsers();
   // A restricted account can read the comments but not add one (S4e).
   const { isRestricted } = useRestrictedStatus(user?.uid);
   const [comments, setComments] = useState<SpacePostComment[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const scopeKey = `${spaceId}/${postId}`;
+  const scopeKeyRef = useRef(scopeKey);
+  useEffect(() => {
+    scopeKeyRef.current = scopeKey;
+  }, [scopeKey]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   /* One comment being acted on (options, report, block, delete) shows in
      place of the list; null is the list. A closed sheet reopens on the
      list. */
@@ -88,11 +101,15 @@ export default function SpaceCommentSheet({
   const loadedForRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
+    const keyAtStart = `${spaceId}/${postId}`;
     setComments(null);
     setFailed(false);
     try {
-      setComments(await getSpacePostComments(spaceId, postId));
+      const next = await getSpacePostComments(spaceId, postId);
+      if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
+      setComments(next);
     } catch (err) {
+      if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
       // Said in the sheet, with Try again, not as "No comments yet".
       logger.error("[SpaceComments] load failed", err);
       loadedForRef.current = null;
@@ -117,13 +134,27 @@ export default function SpaceCommentSheet({
     const trimmed = text.trim();
     // Comments are public content: the callable refuses an unverified
     // email. Held here as well as on the button.
-    if (!user || !trimmed || sending || gate.needsVerification || isRestricted)
+    if (
+      !user ||
+      !trimmed ||
+      sending ||
+      sendingRef.current ||
+      gate.needsVerification ||
+      isRestricted
+    )
       return;
+    const keyAtStart = scopeKey;
+    sendingRef.current = true;
     // The word filter, caught before the round-trip. The callable is the
     // boundary and refuses the same text with the same sentence.
     setSending(true);
     const filter = await loadWordFilter().catch(() => null);
+    if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) {
+      sendingRef.current = false;
+      return;
+    }
     if (!filter || filter.containsProfanity(trimmed)) {
+      sendingRef.current = false;
       setSending(false);
       toast.error(
         filter
@@ -142,6 +173,8 @@ export default function SpaceCommentSheet({
         profile?.displayName || undefined,
         profile?.photoURL || undefined
       );
+      onCountChange(1);
+      if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
       setComments((prev) => [
         ...(prev ?? []),
         {
@@ -154,8 +187,8 @@ export default function SpaceCommentSheet({
         },
       ]);
       setText("");
-      onCountChange(1);
     } catch (err) {
+      if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
       logger.error("[SpaceComments] send failed", err);
       if (isRestrictedRefusal(err)) {
         showRestrictedToast();
@@ -168,17 +201,23 @@ export default function SpaceCommentSheet({
         );
       }
     } finally {
-      setSending(false);
+      sendingRef.current = false;
+      if (mountedRef.current && scopeKeyRef.current === keyAtStart) {
+        setSending(false);
+      }
     }
   };
 
   const remove = async (commentId: string) => {
+    const keyAtStart = scopeKey;
     try {
       await deleteSpacePostComment(spaceId, postId, commentId);
-      setComments((prev) => (prev ?? []).filter((c) => c.id !== commentId));
       onCountChange(-1);
       haptic("light");
+      if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
+      setComments((prev) => (prev ?? []).filter((c) => c.id !== commentId));
     } catch (err) {
+      if (!mountedRef.current || scopeKeyRef.current !== keyAtStart) return;
       logger.error("[SpaceComments] delete failed", err);
       const reason = describeRejection(err);
       toast.error(
@@ -191,9 +230,11 @@ export default function SpaceCommentSheet({
 
   /* Comments by someone either side of a block with you drop out, as
      their posts drop out of the space (Space.tsx). Your own are never in
-     the blocked set. */
+     the blocked set. Wait until blockedReady so a blocked author cannot flash. */
   const visibleComments =
-    comments?.filter((c) => !c.authorId || !blocked.has(c.authorId)) ?? null;
+    blockedReady && comments !== null
+      ? comments.filter((c) => !c.authorId || !blocked.has(c.authorId))
+      : null;
 
   return (
     <CommentSheetFrame

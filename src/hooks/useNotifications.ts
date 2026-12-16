@@ -1,4 +1,10 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+  useSyncExternalStore,
+} from "react";
 import { readString, writeString } from "@/lib/localStore";
 import {
   collection,
@@ -30,9 +36,11 @@ import { useBlockedUsers } from "./useBlockedUsers";
  *
  * Two readers show it: the bell on Social, with its count, and the Social
  * tab's dot (`Layout`, App1 Q34), so that someone's props, comment or
- * follow request is seen from any tab. Opening the tray clears both: the
- * pointer goes to storage for the next launch and out as `SEEN_EVENT` to
- * every reader mounted now, each of which holds its own state.
+ * follow request is seen from any tab. Both share ONE live Firestore
+ * subscription per signed-in uid (ref-counted, torn down as soon as the
+ * last reader unmounts). Opening the tray clears both: the pointer goes to
+ * storage for the next launch and out as `SEEN_EVENT` to every reader
+ * mounted now.
  */
 
 /** Every type the tray shows. A stored type outside this list is dropped
@@ -156,9 +164,8 @@ function readLastSeenMs(uid: string | undefined): number {
   return Number.isFinite(ms) ? ms : 0;
 }
 
-/** What one subscription generation answered, keyed `uid:retryNonce`. */
-interface TrayAnswer {
-  key: string | null;
+interface TraySnapshot {
+  answered: boolean;
   items: NotificationItem[];
   /** NOTIFICATION-TRUST-01: a failed read is a DISTINCT state, not an
    *  empty tray — the sheet renders "Notifications unavailable" + retry
@@ -167,31 +174,137 @@ interface TrayAnswer {
 }
 
 const NO_ITEMS: NotificationItem[] = [];
+const SIGNED_OUT_SNAPSHOT: TraySnapshot = {
+  answered: true,
+  items: NO_ITEMS,
+  error: false,
+};
+const PENDING_SNAPSHOT: TraySnapshot = {
+  answered: false,
+  items: NO_ITEMS,
+  error: false,
+};
+
+interface SharedTray {
+  uid: string;
+  gen: number;
+  snapshot: TraySnapshot;
+  listeners: Set<() => void>;
+  unsubscribe: (() => void) | null;
+}
+
+const sharedTrays = new Map<string, SharedTray>();
+
+function emitTray(tray: SharedTray) {
+  for (const listener of tray.listeners) listener();
+}
+
+function attachTrayListener(tray: SharedTray) {
+  tray.unsubscribe?.();
+  tray.unsubscribe = null;
+  const myGen = ++tray.gen;
+  const q = query(
+    collection(db, "notifications", tray.uid, "items"),
+    orderBy("createdAt", "desc"),
+    limit(NOTIF_CAP)
+  );
+  tray.unsubscribe = onSnapshot(
+    q,
+    (snap) => {
+      if (tray.gen !== myGen) return;
+      const next: NotificationItem[] = [];
+      snap.docs.forEach((d) => {
+        const data = d.data() as Record<string, unknown>;
+        const type = data.type;
+        if (typeof type !== "string" || !VALID_TYPES.has(type)) return;
+        const from = typeof data.fromUserId === "string" ? data.fromUserId : "";
+        const ts = data.createdAt as Timestamp | undefined;
+        next.push({
+          id: d.id,
+          type: type as NotificationType,
+          fromUserId: from,
+          fromName:
+            typeof data.fromName === "string" ? data.fromName : undefined,
+          activityId:
+            typeof data.activityId === "string" ? data.activityId : undefined,
+          spaceId: typeof data.spaceId === "string" ? data.spaceId : undefined,
+          postId: typeof data.postId === "string" ? data.postId : undefined,
+          message: typeof data.message === "string" ? data.message : undefined,
+          ...(data.fromInvite === true ? { fromInvite: true } : {}),
+          createdAt: ts && typeof ts.toDate === "function" ? ts.toDate() : null,
+        });
+      });
+      tray.snapshot = { answered: true, items: next, error: false };
+      emitTray(tray);
+    },
+    () => {
+      if (tray.gen !== myGen) return;
+      // Permission/network error → a TRUTHFUL unavailable state, not a
+      // silent empty tray. The sheet offers a retry.
+      tray.snapshot = { answered: true, items: NO_ITEMS, error: true };
+      emitTray(tray);
+    }
+  );
+}
+
+function subscribeTray(uid: string | null, listener: () => void): () => void {
+  if (!uid) return () => {};
+  let tray = sharedTrays.get(uid);
+  if (!tray) {
+    tray = {
+      uid,
+      gen: 0,
+      snapshot: PENDING_SNAPSHOT,
+      listeners: new Set(),
+      unsubscribe: null,
+    };
+    sharedTrays.set(uid, tray);
+  }
+  tray.listeners.add(listener);
+  if (!tray.unsubscribe) {
+    attachTrayListener(tray);
+  }
+  return () => {
+    const active = sharedTrays.get(uid);
+    if (!active) return;
+    active.listeners.delete(listener);
+    if (active.listeners.size === 0) {
+      active.gen += 1;
+      active.unsubscribe?.();
+      active.unsubscribe = null;
+      sharedTrays.delete(uid);
+    }
+  };
+}
+
+function getTraySnapshot(uid: string | null): TraySnapshot {
+  if (!uid) return SIGNED_OUT_SNAPSHOT;
+  return sharedTrays.get(uid)?.snapshot ?? PENDING_SNAPSHOT;
+}
+
+function retryTray(uid: string | null) {
+  if (!uid) return;
+  const tray = sharedTrays.get(uid);
+  if (!tray) return;
+  tray.snapshot = PENDING_SNAPSHOT;
+  emitTray(tray);
+  attachTrayListener(tray);
+}
 
 export function useNotifications() {
   const uid = useUid();
   // Same suppression the feed applies.
   const { blocked } = useBlockedUsers();
-  const [answer, setAnswer] = useState<TrayAnswer>({
-    key: null,
-    items: NO_ITEMS,
-    error: false,
-  });
-  // Bumped on account switch AND on an explicit retry; the snapshot
-  // callbacks commit only if they still own the current generation, so a
-  // late callback from a torn-down listener can never write.
-  const genRef = useRef(0);
-  const [retryNonce, setRetryNonce] = useState(0);
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeTray(uid, listener),
+    [uid]
+  );
+  const getSnapshot = useCallback(() => getTraySnapshot(uid), [uid]);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
-  // Account switch / sign-out / retry → the tray reads as an empty, loading
-  // generation from the render where the key changes, so the previous
-  // account's rows (or the failed read's error) can't linger — and signed
-  // out there are no rows at all.
-  const key = uid ? `${uid}:${retryNonce}` : null;
-  const answered = key !== null && answer.key === key;
-  const rawItems = answered ? answer.items : NO_ITEMS;
-  const error = answered && answer.error;
-  const loading = key !== null && !answered;
+  const rawItems = snapshot.items;
+  const error = snapshot.error;
+  const loading = uid !== null && !snapshot.answered;
 
   // Last-seen is uid-owned. The stored value is re-read when the account
   // changes; a `markAllSeen` in this session counts only for the account
@@ -219,56 +332,6 @@ export function useNotifications() {
     window.addEventListener(SEEN_EVENT, onSeen);
     return () => window.removeEventListener(SEEN_EVENT, onSeen);
   }, [uid]);
-
-  useEffect(() => {
-    if (!uid || !key) return;
-    const myGen = ++genRef.current;
-    const q = query(
-      collection(db, "notifications", uid, "items"),
-      orderBy("createdAt", "desc"),
-      limit(NOTIF_CAP)
-    );
-    const unsub = onSnapshot(
-      q,
-      (snap) => {
-        if (genRef.current !== myGen) return;
-        const next: NotificationItem[] = [];
-        snap.docs.forEach((d) => {
-          const data = d.data() as Record<string, unknown>;
-          const type = data.type;
-          if (typeof type !== "string" || !VALID_TYPES.has(type)) return;
-          const from =
-            typeof data.fromUserId === "string" ? data.fromUserId : "";
-          const ts = data.createdAt as Timestamp | undefined;
-          next.push({
-            id: d.id,
-            type: type as NotificationType,
-            fromUserId: from,
-            fromName:
-              typeof data.fromName === "string" ? data.fromName : undefined,
-            activityId:
-              typeof data.activityId === "string" ? data.activityId : undefined,
-            spaceId:
-              typeof data.spaceId === "string" ? data.spaceId : undefined,
-            postId: typeof data.postId === "string" ? data.postId : undefined,
-            message:
-              typeof data.message === "string" ? data.message : undefined,
-            ...(data.fromInvite === true ? { fromInvite: true } : {}),
-            createdAt:
-              ts && typeof ts.toDate === "function" ? ts.toDate() : null,
-          });
-        });
-        setAnswer({ key, items: next, error: false });
-      },
-      () => {
-        if (genRef.current !== myGen) return;
-        // Permission/network error → a TRUTHFUL unavailable state, not a
-        // silent empty tray. The sheet offers a retry.
-        setAnswer({ key, items: NO_ITEMS, error: true });
-      }
-    );
-    return unsub;
-  }, [uid, retryNonce, key]);
 
   // An unavailable read has no countable rows — don't surface a stale
   // unread badge over an error.
@@ -311,7 +374,7 @@ export function useNotifications() {
 
   /** Re-subscribe after a failed read — bumps the generation, hides the
    *  failed rows synchronously, and ignores the old listener's callbacks. */
-  const retry = useCallback(() => setRetryNonce((n) => n + 1), []);
+  const retry = useCallback(() => retryTray(uid), [uid]);
 
   return { items, loading, error, unreadCount, markAllSeen, retry };
 }

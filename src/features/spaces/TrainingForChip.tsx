@@ -3,7 +3,7 @@ import { Flag } from "lucide-react";
 import { spaceDef } from "./spaceDefs";
 import { resolveRaceEvent, useRaceEventOverrides } from "./raceEventOverrides";
 import { localDateString, wholeWeeksBetween } from "@/lib/dateHelpers";
-import { THEME } from "@/lib/theme";
+import { haptic } from "@/lib/haptic";
 
 /**
  * SOC-P2f — the "Training for {race}" identity chip (Runna's race-anchor
@@ -36,8 +36,8 @@ export default function TrainingForChip({ spaceId }: { spaceId: string }) {
   return (
     <Link
       to={`/space/${def.id}`}
-      className="relative inline-flex max-w-full items-center gap-1.5 min-h-[28px] px-2.5 py-1 rounded-2xl text-xs font-semibold active:scale-[0.97] transition-transform before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2"
-      style={{ background: `${THEME.running}14`, color: THEME.running }}
+      onClick={() => haptic("light")}
+      className="relative inline-flex max-w-full items-center gap-1.5 min-h-[28px] px-2.5 py-1 rounded-2xl bg-running/10 text-running-strong text-xs font-semibold active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary before:content-[''] before:absolute before:inset-x-0 before:-inset-y-2"
     >
       <Flag className="size-3.5 shrink-0" aria-hidden />
       <span className="min-w-0 break-words">
@@ -45,7 +45,7 @@ export default function TrainingForChip({ spaceId }: { spaceId: string }) {
         {weeksOut > 0 && (
           <>
             {" "}
-            <span className="whitespace-nowrap font-mono tabular-nums font-medium opacity-80">
+            <span className="whitespace-nowrap font-mono tabular-nums font-medium">
               · {weeksOut} wk{weeksOut === 1 ? "" : "s"}
             </span>
           </>
@@ -53,9 +53,7 @@ export default function TrainingForChip({ spaceId }: { spaceId: string }) {
         {weeksOut === 0 && (
           <>
             {" "}
-            <span className="whitespace-nowrap font-medium opacity-80">
-              · race week
-            </span>
+            <span className="whitespace-nowrap font-medium">· race week</span>
           </>
         )}
       </span>

@@ -112,7 +112,7 @@ export function BottomSheet({
    * visual viewport too, so a tall sheet scrolls internally rather than
    * running off the top.
    */
-  const keyboardInset = useKeyboardInset();
+  const keyboardInset = useKeyboardInset(open);
   return (
     <Drawer.Root
       open={open}

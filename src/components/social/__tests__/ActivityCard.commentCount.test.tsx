@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import ActivityCard from "../ActivityCard";
 import type { FeedItem } from "../../../hooks/useSocialFeed";
@@ -67,6 +67,7 @@ describe("the feed card's comment count", () => {
     // Named by the count it shows (WCAG 2.5.3), which moves with it.
     const button = screen.getByRole("button", { name: "2 comments" });
     expect(button).toHaveTextContent("2");
+    fireEvent.click(button);
     act(() => sheet.onCountChange?.(1));
     expect(button).toHaveTextContent("3");
     expect(button).toHaveAccessibleName("3 comments");

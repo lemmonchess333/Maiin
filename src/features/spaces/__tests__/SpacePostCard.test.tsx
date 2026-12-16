@@ -242,3 +242,27 @@ describe("SpacePostCard — an attached circuit (Circ1)", () => {
     expect(screen.queryByText(/^moves?$/)).toBeNull();
   });
 });
+
+describe("SpacePostCard — overflow menu", () => {
+  it("omits Block user on an official Tropos Team post while keeping Report post", () => {
+    renderCard(
+      makePost({ official: true, authorId: "ops-uid", authorName: "Ops" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Post options" }));
+    expect(
+      screen.getByRole("menuitem", { name: "Report post" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Block user" })).toBeNull();
+  });
+
+  it("offers both Report post and Block user on another member's post", () => {
+    renderCard(makePost());
+    fireEvent.click(screen.getByRole("button", { name: "Post options" }));
+    expect(
+      screen.getByRole("menuitem", { name: "Report post" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Block user" })
+    ).toBeInTheDocument();
+  });
+});

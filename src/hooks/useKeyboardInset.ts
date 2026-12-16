@@ -14,9 +14,10 @@ import { useEffect, useState } from "react";
  * plugin's `keyboardWillShow` height (a follow-up); this hook is the web +
  * Android half and no-ops where `visualViewport` is absent.
  */
-export function useKeyboardInset(): number {
+export function useKeyboardInset(enabled = true): number {
   const [inset, setInset] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     const vv = window.visualViewport;
     if (!vv) return;
     const update = () => {
@@ -34,6 +35,6 @@ export function useKeyboardInset(): number {
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
     };
-  }, []);
-  return inset;
+  }, [enabled]);
+  return enabled ? inset : 0;
 }

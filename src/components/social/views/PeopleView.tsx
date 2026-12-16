@@ -90,7 +90,9 @@ export default function PeopleView({
      gated below when isRestricted. Loading state is treated as not-
      restricted so we don't flash the gate on slow networks for the
      vast majority of users who aren't restricted. */
-  const { isRestricted } = useRestrictedStatus(uid ?? undefined);
+  const { isRestricted } = useRestrictedStatus(
+    active ? (uid ?? undefined) : undefined
+  );
 
   /* S4e-P13: fire social_restricted_gate_shown once per Find-tab
      mount where the gate actually renders. Guard with a ref so
@@ -191,6 +193,10 @@ export default function PeopleView({
 
   if (!active) return null;
 
+  const visibleSearchResults = blockedReady
+    ? searchResults.filter((u) => !blockedUsers.has(u.uid))
+    : [];
+
   return (
     <section aria-label="People">
       <div className="space-y-6">
@@ -272,9 +278,9 @@ export default function PeopleView({
               />
             ) : null}
           </div>
-          {searchResults.length > 0 && (
+          {visibleSearchResults.length > 0 && (
             <div className="space-y-2">
-              {searchResults.map((u) => (
+              {visibleSearchResults.map((u) => (
                 /* Tap-through to profile: avatar + name link to the
              user's profile so search becomes the start of a
              real social action, not just "see name → follow".
@@ -314,7 +320,8 @@ export default function PeopleView({
           {searchQuery.trim().length >= MIN_SEARCH_LEN &&
             searchedQuery === searchQuery.trim() &&
             !searching &&
-            searchResults.length === 0 &&
+            blockedReady &&
+            visibleSearchResults.length === 0 &&
             !searchError && (
               <div className="py-4 text-center space-y-1" aria-live="polite">
                 <p className="text-small text-foreground">

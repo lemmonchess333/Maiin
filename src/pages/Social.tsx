@@ -188,6 +188,8 @@ export default function Social() {
 
   useEffect(() => {
     if (!peopleOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
@@ -197,7 +199,10 @@ export default function Social() {
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [peopleOpen]);
 
   // Pull-to-refresh with iOS conflict fix (#9).
@@ -311,7 +316,7 @@ export default function Social() {
         pull={pull}
         readyAt={pullReadyAt}
         refreshing={pullRefreshing}
-        label="Refreshing feed"
+        label={tab === "feed" ? "Refreshing feed" : "Refreshing together"}
       />
 
       {showNotifications && (
@@ -375,7 +380,7 @@ export default function Social() {
           role="dialog"
           aria-modal="true"
           aria-label="People"
-          className="fixed inset-0 z-50 bg-background overflow-y-auto pt-[var(--safe-top)]"
+          className="fixed inset-0 z-50 bg-background overflow-y-auto overscroll-contain pt-[var(--safe-top)]"
         >
           <div className="max-w-lg mx-auto px-4 pt-3 pb-[calc(2rem+var(--safe-bottom))] space-y-4">
             <div className="flex items-center gap-2">
