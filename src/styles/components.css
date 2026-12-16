@@ -1071,13 +1071,16 @@ select.ds-input:focus {
   );
 }
 
-/* Soft top-edge frosted veil behind `PageShell`'s floating Liquid Glass title
-   pill, softening scrolled text cleanly behind the pill in light and dark mode. */
+/* The veil behind `PageShell`'s floating title pill, once the page has
+   scrolled. It holds solid through the pill's height and fades only in
+   the 1.5rem below it (the bar's bottom padding), so a card scrolled up
+   under the pill is covered beside it, not legible through it, as an iOS
+   navigation bar covers what scrolls under it. */
 .compact-header-veil {
   background: linear-gradient(
     to bottom,
-    hsl(var(--background) / 0.96) 0%,
-    hsl(var(--background) / 0.86) 54%,
+    hsl(var(--background) / 0.97) 0%,
+    hsl(var(--background) / 0.93) calc(100% - 1.5rem),
     hsl(var(--background) / 0) 100%
   );
 }
@@ -1092,10 +1095,15 @@ select.ds-input:focus {
   -webkit-mask-image: linear-gradient(
     to bottom,
     #000 0%,
-    #000 58%,
+    #000 calc(100% - 1.5rem),
     transparent 100%
   );
-  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 calc(100% - 1.5rem),
+    transparent 100%
+  );
 }
 :root[data-reduced-transparency] .compact-header-veil::before {
   -webkit-backdrop-filter: none;

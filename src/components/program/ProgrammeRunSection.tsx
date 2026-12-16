@@ -2492,6 +2492,17 @@ export default function ProgrammeRunSection({
                 : "half"
             }
             initialTargetTimeS={profile.raceGoal?.targetTimeS ?? null}
+            /* The race card plans this race: no other distances on offer,
+               and what is set stays set for it. */
+            race={
+              raceGoal && isRoadDistance(raceGoal.distance)
+                ? {
+                    distance: raceGoal.distance,
+                    name: raceGoal.eventName?.trim() || null,
+                    dateKey: raceGoal.targetDate,
+                  }
+                : null
+            }
           />
         </Suspense>
       )}

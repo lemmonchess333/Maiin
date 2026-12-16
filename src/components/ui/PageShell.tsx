@@ -213,7 +213,7 @@ export default function PageShell({
                         opacity: { duration: DURATION_FAST, ease: EASE_OUT },
                       }
                 }
-                className="pointer-events-none fixed top-0 left-0 right-0 z-40 lg:left-56 compact-header-veil pb-2.5"
+                className="pointer-events-none fixed top-0 left-0 right-0 z-40 lg:left-56 compact-header-veil pb-6"
                 style={{ paddingTop: "calc(var(--safe-top) + 6px)" }}
               >
                 <div className="mx-auto flex max-w-md items-center justify-center gap-2 px-[16px] md:max-w-lg lg:max-w-2xl">

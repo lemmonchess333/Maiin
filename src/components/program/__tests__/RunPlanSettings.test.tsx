@@ -2082,6 +2082,23 @@ describe("RunPlanSettings — what the page says follows the goal chosen", () =>
     ).not.toBeInTheDocument();
   });
 
+  /* The owner's tester (16 December 2026): one tap on 50K while scrolling
+     took Bournemouth off the plan, and the grey line was the only sign. */
+  it("keeps the race with one tap after a distance took it off", () => {
+    renderPage(racePlan());
+    fireEvent.click(ultra("50K"));
+    fireEvent.click(
+      screen.getByRole("button", { name: `Keep ${race().name}` })
+    );
+    expect(screen.getByLabelText(/Race name/i)).toHaveValue(race().name);
+    expect(
+      screen.queryByText(/no longer this plan’s race/)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Keep / })
+    ).not.toBeInTheDocument();
+  });
+
   it("names a new race over the notice", () => {
     renderPage(racePlan());
     fireEvent.click(ultra("50K"));
