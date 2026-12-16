@@ -80,7 +80,7 @@ export default function ActivityPostComments({
         className="sticky z-20 -mx-[16px] bg-background/95 backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-background"
         style={{
           bottom:
-            "calc(var(--tab-bar-height) + var(--safe-bottom) + var(--mini-bar-height, 0px))",
+            "calc(var(--tab-bar-height) + var(--safe-bottom) + var(--mini-bar-height, 0px) + var(--keyboard-inset, 0px))",
         }}
       >
         <CommentComposer

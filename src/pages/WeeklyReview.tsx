@@ -312,7 +312,7 @@ function BestArt({ exerciseId }: { exerciseId: string | null }) {
         alt=""
         draggable={false}
         decoding="async"
-        className="h-52 w-auto max-w-full object-contain"
+        className="h-52 w-auto max-w-full object-contain exercise-drawing"
       />
     );
   }

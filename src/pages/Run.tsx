@@ -3646,6 +3646,7 @@ export default function Run() {
           description="This can’t be undone."
           confirmLabel="Discard"
           destructive
+          tone="dark"
           onConfirm={() => {
             haptic("heavy");
             setShowDiscardConfirm(false);
@@ -3666,6 +3667,7 @@ export default function Run() {
           title="Leave this run?"
           description="Your progress is saved. You can resume where you left off."
           confirmLabel="Leave"
+          tone="dark"
           onConfirm={() => {
             setShowLeaveConfirm(false);
             if (timer.isRunning) timer.pause();
