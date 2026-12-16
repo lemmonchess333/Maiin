@@ -149,6 +149,7 @@ export default function Layout() {
     location.pathname.startsWith("/run/") ||
     location.pathname === "/program/plan" ||
     location.pathname.startsWith("/history/exercise/") ||
+    location.pathname.startsWith("/program/exercise/") ||
     location.pathname === "/history/sessions" ||
     location.pathname.startsWith("/segment/");
   const hideNav =

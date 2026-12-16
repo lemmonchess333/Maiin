@@ -262,6 +262,20 @@ describe("Layout — where the tab bar is not", () => {
     expect(
       document.documentElement.hasAttribute("data-mobile-nav-hidden")
     ).toBe(false);
+
+    const exView = render(
+      <MemoryRouter initialEntries={["/program/exercise/Bench%20Press"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/program/exercise/:name" element={<div>ex</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(
+      screen.getByRole("navigation", { name: /main navigation/i })
+    ).toHaveAttribute("data-mobile-hidden", "true");
+    exView.unmount();
   });
 
   it("takes the tab bar away while the phone's keyboard is up, and puts it back", () => {
