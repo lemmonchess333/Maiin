@@ -1510,7 +1510,7 @@ export default function FoodCameraModal({
           icon={<X className="size-5" />}
           variant="ghost"
           onClick={onClose}
-          className="rounded-full bg-black/50 text-white hover:bg-black/60 focus-visible:ring-white focus-visible:ring-offset-black"
+          className="rounded-full bg-black/50 text-white hover:bg-black/60 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
           aria-label="Close"
         />
         {torchSupported &&
@@ -1753,6 +1753,7 @@ export default function FoodCameraModal({
             <div className="h-[72px] flex items-center justify-center gap-2">
               <Button
                 variant="secondary"
+                className="bg-stage-raised text-stage-foreground border border-white/15 hover:bg-white/15 hover:text-stage-foreground"
                 onClick={() => {
                   haptic("light");
                   setTab("barcode");
@@ -1769,6 +1770,7 @@ export default function FoodCameraModal({
             <div className="h-[72px] flex items-center justify-center gap-2">
               <Button
                 variant="secondary"
+                className="bg-stage-raised text-stage-foreground border border-white/15 hover:bg-white/15 hover:text-stage-foreground"
                 onClick={() => {
                   haptic("light");
                   setTab("barcode");
@@ -1781,6 +1783,7 @@ export default function FoodCameraModal({
                   start it, so voice control still finds it. */}
               <Button
                 variant="primary"
+                className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
                 aria-label="Turn on AI analysis"
                 onClick={() => {
                   haptic("light");
@@ -1804,7 +1807,7 @@ export default function FoodCameraModal({
                   pickFromLibrary();
                 }}
                 icon={<ImageIcon className="size-5" />}
-                className="rounded-full bg-black/50 text-white hover:bg-black/60 focus-visible:ring-white focus-visible:ring-offset-black"
+                className="rounded-full bg-black/50 text-white hover:bg-black/60 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
                 aria-label="Photo library"
                 disabled={loading || busy}
               />
@@ -1864,7 +1867,7 @@ export default function FoodCameraModal({
                   );
                 }}
                 icon={<RefreshCw className="size-5" />}
-                className="rounded-full bg-black/50 text-white hover:bg-black/60 focus-visible:ring-white focus-visible:ring-offset-black"
+                className="rounded-full bg-black/50 text-white hover:bg-black/60 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black"
                 aria-label="Flip camera"
               />
             </div>

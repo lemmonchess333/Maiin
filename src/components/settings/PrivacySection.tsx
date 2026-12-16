@@ -7,8 +7,9 @@ import { Users, MapPin, Trash2, Plus, Shield } from "lucide-react";
 import { Toggle } from "@/components/ui/Toggle";
 import Select from "@/components/ui/Select";
 import { toast } from "@/lib/toast";
-import { deleteField, doc, getDoc, setDoc } from "firebase/firestore";
+import { deleteField, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { setDocGuarded } from "@/lib/firestoreWrite";
 import { getBlockedUsers, unblockUser } from "@/lib/socialApi";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import AccordionSection from "@/components/AccordionSection";
@@ -149,7 +150,7 @@ export default function PrivacySection({
               });
               const res = await updateProfile({ showStreakOnProfile: next });
               if (res.ok && !next && user?.uid) {
-                void setDoc(
+                void setDocGuarded(
                   doc(db, "users", user.uid, "public", "profile"),
                   {
                     uid: user.uid,

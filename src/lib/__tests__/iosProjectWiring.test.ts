@@ -925,6 +925,7 @@ describe("iOS project wiring — the app's own plugins", () => {
     // AccessibilityPrefs: Reduce Transparency, which WebKit cannot see (DS6).
     // TroposHaptics: haptic shapes on one warm Core Haptics engine.
     // TroposBarcodeScanner: native VisionKit live barcode scanner + Vision photo decoder.
+    // TroposRunAudio: native AVSpeechSynthesizer run cues with background audio + music ducking.
     expect(plugins.map((p) => p.jsName).sort()).toEqual([
       "AccessibilityPrefs",
       "HeartRateSensor",
@@ -932,6 +933,7 @@ describe("iOS project wiring — the app's own plugins", () => {
       "MotionActivity",
       "TroposBarcodeScanner",
       "TroposHaptics",
+      "TroposRunAudio",
       "WatchRun",
     ]);
     for (const { cls, jsName } of plugins) {
@@ -943,6 +945,7 @@ describe("iOS project wiring — the app's own plugins", () => {
         "src/lib/reducedTransparency.ts",
         "src/lib/runMotionSource.ts",
         "src/lib/troposHapticsPlugin.ts",
+        "src/lib/troposRunAudioPlugin.ts",
         "src/lib/watchRunBridge.ts",
       ].filter((file) =>
         new RegExp(`registerPlugin<\\w+>\\(\\s*"${jsName}"\\s*\\)`).test(
@@ -951,6 +954,28 @@ describe("iOS project wiring — the app's own plugins", () => {
       );
       expect(callers).toHaveLength(1);
     }
+  });
+
+  it("wires every TroposRunAudio TS method to Swift with AVAudioSession ducking and unducking", () => {
+    const plugin = read("ios/App/App/TroposRunAudioPlugin.swift");
+    const bridge = read("src/lib/troposRunAudioPlugin.ts");
+    const iface = bridge.match(
+      /interface TroposRunAudioPlugin \{([\s\S]*?)\n\}/
+    );
+    expect(iface).not.toBeNull();
+    const called = [...iface![1].matchAll(/^\s{2}(\w+)\(/gm)].map((m) => m[1]);
+    expect(called.sort()).toEqual(["prime", "speak", "stop"]);
+    for (const name of called) {
+      expect(plugin).toContain(`CAPPluginMethod(name: "${name}"`);
+      expect(plugin).toMatch(
+        new RegExp(`@objc func ${name}\\(_ call: CAPPluginCall\\)`)
+      );
+    }
+    expect(plugin).toContain(".duckOthers");
+    expect(plugin).toContain(".notifyOthersOnDeactivation");
+    expect(read("ios/App/App/TroposBridgeViewController.swift")).toContain(
+      "tropos:keyboardinset"
+    );
   });
 
   it("wires every TroposBarcodeScanner TS method to a Swift CAPPluginMethod with iOS 16 availability guards", () => {
@@ -985,6 +1010,7 @@ describe("iOS project wiring — the Bluetooth heart rate sensor", () => {
     // Anchor: the parse found the files that were already there.
     expect(sources).toContain("WatchRunPlugin.swift");
     expect(sources).toContain("HeartRateSensorPlugin.swift");
+    expect(sources).toContain("TroposRunAudioPlugin.swift");
   });
 
   it("registers it before the web view loads, under the name the web asks for", () => {
@@ -1028,15 +1054,16 @@ describe("iOS project wiring — the Bluetooth heart rate sensor", () => {
     for (const event of emitted) expect(bridge).toContain(`"${event}"`);
   });
 
-  it("asks for Bluetooth with a purpose string and keeps a run's sensor in the background", () => {
+  it("asks for Bluetooth with a purpose string and keeps a run's sensor and audio cues in the background", () => {
     // Apple: the key "is required if your app uses the device's Bluetooth
-    // interface", and the bluetooth-central mode wakes the app for a
-    // connected peripheral's updated values.
+    // interface", the bluetooth-central mode wakes the app for a connected
+    // peripheral's updated values, and audio keeps spoken run cues alive while
+    // the screen is locked.
     expect(infoPlist).toMatch(
       /<key>NSBluetoothAlwaysUsageDescription<\/key>\s*<string>[^<]*heart rate sensor[^<]*<\/string>/
     );
     expect(infoPlist).toMatch(
-      /<key>UIBackgroundModes<\/key>\s*<array>\s*<string>location<\/string>\s*<string>bluetooth-central<\/string>\s*<\/array>/
+      /<key>UIBackgroundModes<\/key>\s*<array>\s*<string>location<\/string>\s*<string>bluetooth-central<\/string>\s*<string>audio<\/string>\s*<\/array>/
     );
   });
 });

@@ -82,7 +82,7 @@ export function BadgeEarnedContent({
       className={
         inline
           ? "flex items-center justify-center"
-          : "fixed inset-0 z-50 flex items-center justify-center px-6"
+          : "fixed inset-0 z-50 flex items-center justify-center overflow-y-auto px-6 pt-[calc(var(--safe-top)+16px)] pb-[calc(var(--safe-bottom)+16px)]"
       }
       style={inline ? undefined : { background: "rgba(0,0,0,0.74)" }}
       // Pre-reveal: a backdrop tap counts as a seal tap (you can't accidentally
@@ -103,10 +103,9 @@ export function BadgeEarnedContent({
         exit={{ scale: 0.5, opacity: 0 }}
         transition={SPRING_POP}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xs rounded-3xl p-8 text-center space-y-4 shadow-2xl relative overflow-hidden"
+        className="my-auto w-full max-w-xs rounded-3xl p-8 text-center space-y-4 shadow-2xl relative overflow-hidden bg-stage-raised text-stage-foreground"
         style={{
-          background: "var(--glass-bg)",
-          border: `1.5px solid ${tier}40`,
+          border: `1.5px solid ${tier}55`,
         }}
       >
         {/* Rotating light rays — bloom in on reveal, behind the badge. */}
@@ -143,7 +142,7 @@ export function BadgeEarnedContent({
             preload={seal.taps > 0 && !reduce}
             width={120}
             height={120}
-            surface="surface"
+            surface="stage"
             spec={{
               shape: "hex",
               tier: badge.tier,
@@ -186,8 +185,10 @@ export function BadgeEarnedContent({
             <p className="text-xs font-semibold" style={{ color: tier }}>
               {badge.tier.charAt(0).toUpperCase() + badge.tier.slice(1)} badge
             </p>
-            <p className="text-xl font-bold text-foreground">{displayName}</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xl font-bold text-stage-foreground text-balance break-words">
+              {displayName}
+            </p>
+            <p className="text-sm text-stage-muted text-pretty break-words">
               {displayDescription}
             </p>
             {badge.id === "first_step" && (
@@ -203,15 +204,12 @@ export function BadgeEarnedContent({
             disabled={!revealed}
             style={{
               visibility: revealed ? "visible" : "hidden",
-              backgroundColor: `${tier}20`,
-              color: tier,
-              border: `1px solid ${tier}30`,
             }}
             initial={{ opacity: 0 }}
             animate={{ opacity: revealed ? 1 : 0 }}
             transition={{ delay: reduce ? 0 : 0.45 }}
             onClick={onDismiss}
-            className="relative z-10 w-full py-3 rounded-xl text-sm font-semibold transition-colors"
+            className="relative z-10 w-full min-h-[44px] py-3 rounded-xl text-sm font-semibold bg-stage-foreground text-stage hover:bg-stage-foreground/90 active:scale-[0.97] transition"
           >
             Nice
           </m.button>

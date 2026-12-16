@@ -100,6 +100,7 @@ const socialFanout = lazyMod("./lib/socialFanout");
 // Push (FCM) — epic #961. Pure decision helpers; the cron below is the I/O shell.
 const {
   savableStreak,
+  keptToday,
   shouldSendStreakNudge,
   shouldSendFirstWeekNudge,
   localDateKeyInTz,
@@ -3585,6 +3586,7 @@ async function eveningReminderArmed(uid, now, timezone) {
   if (pushState.lastStreakNudgeDateKey === todayKey) return false;
   const streak = streakSnap.data() || {};
   if (streak.lastActiveDate === todayKey) return false;
+  if (keptToday({ ...streak, timezone }, now)) return false;
   if (savableStreak({ ...streak, timezone }, now) >= STREAK_NUDGE_MIN_STREAK)
     return true;
   const yesterdayKey = localDateKeyInTz(

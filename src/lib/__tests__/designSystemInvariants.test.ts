@@ -434,7 +434,7 @@ describe("DS ratchets — surface-level drift", () => {
   // actions (×2) onto Button/IconButton primitives.
   // 232 → 221: migrated RunSummary Done, Routine Back (×2), SettingsAvatar
   // Remove photo, and earlier session/progress/social controls onto Button.
-  const RAW_BUTTON_BASELINE = 221;
+  const RAW_BUTTON_BASELINE = 216;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

@@ -1,14 +1,7 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import MuscleHeatMap from "../MuscleHeatMap";
-
-vi.mock("react-body-highlighter", () => ({
-  default: () => <svg data-testid="body-model" />,
-}));
-vi.mock("@/components/BodyMapGlow", () => ({
-  default: () => null,
-}));
 
 /**
  * The heat map's legend row is a group name and its set count. Two things

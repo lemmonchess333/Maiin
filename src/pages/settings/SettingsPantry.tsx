@@ -30,6 +30,7 @@ import SettingsSection from "@/components/settings/SettingsSection";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -282,6 +283,8 @@ export default function SettingsPantry() {
   const {
     favourites,
     loading,
+    error: pantryError,
+    retry: retryPantry,
     removeFavourite,
     restoreFavourite,
     updateFavourite,
@@ -526,6 +529,12 @@ export default function SettingsPantry() {
         <p className="text-sm text-muted-foreground" role="status">
           Loading…
         </p>
+      ) : pantryError && shown.length === 0 ? (
+        <ErrorState
+          title="Couldn’t load your pantry"
+          description="Your saved foods and recipes are safe. Check your connection and try again."
+          retry={{ label: "Try again", onClick: retryPantry }}
+        />
       ) : shown.length === 0 ? (
         <Card tone="flat">
           <EmptyState

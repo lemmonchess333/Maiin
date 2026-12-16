@@ -11,6 +11,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorState } from "@/components/ui/ErrorState";
 import IconButton from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
 import { formatRecipeSummary, isKeptFood } from "@/lib/recipeMath";
@@ -25,6 +26,8 @@ import type { FoodFavourite } from "@/hooks/useFoodFavourites";
 export interface MyFoodsSheetProps {
   open: boolean;
   favourites: FoodFavourite[];
+  error?: string | null;
+  onRetry?: () => void;
   onClose: () => void;
   onLog: (food: FoodFavourite) => Promise<boolean>;
   onChoosePortion: (food: FoodFavourite) => void;
@@ -42,6 +45,8 @@ export interface MyFoodsSheetProps {
 export default function MyFoodsSheet({
   open,
   favourites,
+  error,
+  onRetry,
   onClose,
   onLog,
   onChoosePortion,
@@ -171,7 +176,15 @@ export default function MyFoodsSheet({
           </div>
         )}
 
-        {keptFoods.length === 0 ? (
+        {error && keptFoods.length === 0 ? (
+          <ErrorState
+            title="Couldn’t load your saved foods"
+            description="Your custom foods and recipes are safe. Check your connection and try again."
+            retry={
+              onRetry ? { label: "Try again", onClick: onRetry } : undefined
+            }
+          />
+        ) : keptFoods.length === 0 ? (
           <Card tone="flat">
             <EmptyState
               compact

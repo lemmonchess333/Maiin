@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { useProfileSelector } from "@/lib/auth";
+import { useOptionalProfileSelector } from "@/lib/auth";
 import { usePrivacyZones } from "./usePrivacyZones";
 import {
   announceRouteShare,
@@ -18,7 +18,9 @@ import { toast } from "@/lib/toast";
  */
 export function useShareRoute() {
   const { zones, loading, error } = usePrivacyZones();
-  const hideSharedRouteEnds = useProfileSelector((p) => p?.hideSharedRouteEnds);
+  const hideSharedRouteEnds = useOptionalProfileSelector(
+    (p) => p?.hideSharedRouteEnds
+  );
   const hideEnds = hideSharedRouteEnds !== false;
 
   return useCallback(

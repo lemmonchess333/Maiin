@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { buildPRMap, type PRMap } from "@/lib/prTracking";
 import { fetchSavedWorkouts } from "@/lib/savedWorkouts";
 
@@ -47,6 +47,7 @@ export interface UseUserPRMap {
   prMap: PRMap | null;
   loading: boolean;
   error: boolean;
+  retry: () => void;
 }
 
 /** Lazy fetch + module-level cache for the signed-in user's PR map.
@@ -66,6 +67,12 @@ export function useUserPRMap(uid: string | null | undefined): UseUserPRMap {
     null
   );
   const [errored, setErrored] = useState<{ uid: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = useCallback(() => {
+    setErrored(null);
+    setAttempt((n) => n + 1);
+  }, []);
 
   useEffect(() => {
     if (!uid || cache.has(uid)) return;
@@ -83,7 +90,7 @@ export function useUserPRMap(uid: string | null | undefined): UseUserPRMap {
     return () => {
       cancelled = true;
     };
-  }, [uid]);
+  }, [uid, attempt]);
 
   // Derived. cached covers the "already in module cache" path; fetched
   // covers an in-this-render-cycle resolution. The uid match guards
@@ -91,5 +98,5 @@ export function useUserPRMap(uid: string | null | undefined): UseUserPRMap {
   const prMap = cached ?? (fetched && fetched.uid === uid ? fetched.map : null);
   const error = !!errored && errored.uid === uid;
   const loading = !!uid && !prMap && !error;
-  return { prMap, loading, error };
+  return { prMap, loading, error, retry };
 }

@@ -1071,15 +1071,47 @@ select.ds-input:focus {
   );
 }
 
-/* Soft top-edge veil behind `PageShell`'s floating Liquid Glass title pill,
-   replacing the rigid full-width divider strip. */
+/* Soft top-edge frosted veil behind `PageShell`'s floating Liquid Glass title
+   pill, softening scrolled text cleanly behind the pill in light and dark mode. */
 .compact-header-veil {
   background: linear-gradient(
     to bottom,
-    hsl(var(--background) / 0.84) 0%,
-    hsl(var(--background) / 0.42) 62%,
+    hsl(var(--background) / 0.96) 0%,
+    hsl(var(--background) / 0.86) 54%,
     hsl(var(--background) / 0) 100%
   );
+}
+.compact-header-veil::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 58%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, transparent 100%);
+}
+:root[data-reduced-transparency] .compact-header-veil::before {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Sticky frosted navigation bar for pushed 2-deep settings and detail screens. */
+.pushed-nav-bar {
+  background-color: hsl(var(--background) / 0.88);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+:root[data-reduced-transparency] .pushed-nav-bar {
+  background-color: hsl(var(--background));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 /* Selected pill specular depth inside `SegmentedControl` tracks (neutral
@@ -1422,11 +1454,10 @@ html.launching [data-brand-mark] {
 }
 
 /* The live workout's rest countdown (DS4 rule 6: a live screen's one
-   display element). Compact 44-52 px wide italic keeps the rest dock slim
-   so active set rows stay visible behind it while still reading at a
-   glance between sets. */
+   display element). Compact 28-34 px wide italic keeps the rest dock slim
+   so active set rows stay clear behind it while still reading at a glance. */
 .ds-display-figure.ds-display-rest {
-  font-size: clamp(44px, 12vw, 52px);
+  font-size: clamp(28px, 8vw, 34px);
 }
 
 /* The hold timer's countdown in the middle of its ring (`IsometricHoldTimer`),

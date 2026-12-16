@@ -781,13 +781,14 @@ export default function SessionCompleteScreen({
                 model={muscleModel}
                 selectedGroup={activeMuscleGroup}
                 showFigure={Boolean(object)}
+                hideClearButton={detailsOpen}
                 onSelectGroup={(group) => {
                   setSelectedMuscleGroup(group);
                   if (group) {
                     if (!detailsOpen) setDetailsToggled(true);
                     requestAnimationFrame(() => {
                       detailsRef.current?.scrollIntoView?.({
-                        behavior: reduce ? "instant" : "smooth",
+                        behavior: reduce ? "instant" : undefined,
                         block: "nearest",
                       });
                     });
