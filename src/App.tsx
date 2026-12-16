@@ -11,7 +11,9 @@ import {
 import {
   AuthProvider,
   hasSignedInOnThisDevice,
-  useAuth,
+  useAuthActions,
+  useAuthIdentity,
+  useProfileSelector,
   useUid,
 } from "@/lib/auth";
 import { logger } from "@/lib/logger";
@@ -335,15 +337,14 @@ function PageLoader() {
 ================================ */
 
 function AppRoutes() {
-  const {
-    user,
-    profile,
-    profileLoad,
-    loading,
-    watchAccountCleanup,
-    refreshProfile,
-    signOut,
-  } = useAuth();
+  const { user, profileLoad, loading, watchAccountCleanup } = useAuthIdentity();
+  const { refreshProfile, signOut } = useAuthActions();
+  const hasProfile = useProfileSelector((p) => p !== null);
+  const onboardingComplete = useProfileSelector((p) => !!p?.onboardingComplete);
+  const hasHealthConsent = useProfileSelector((p) =>
+    hasCurrentHealthConsent(p?.healthDataConsent)
+  );
+  const targetWaterGlasses = useProfileSelector((p) => p?.targetWaterGlasses);
   const uid = user?.uid ?? null;
   const deletion = useAccountDeletionStatus(user?.uid);
   /* Email accounts verify after the plan, not before it: onboarding opens
@@ -361,11 +362,8 @@ function AppRoutes() {
     !deletion.pending &&
     !deletion.completed &&
     profileLoad !== "failed";
-  const appReady =
-    signedInClear &&
-    !!profile?.onboardingComplete &&
-    hasCurrentHealthConsent(profile.healthDataConsent);
-  const inSetup = signedInClear && !profile?.onboardingComplete;
+  const appReady = signedInClear && onboardingComplete && hasHealthConsent;
+  const inSetup = signedInClear && !onboardingComplete;
   useNativePushNavigation(uid, appReady);
   // A tapped local notification (the Monday review) opens its page.
   useLocalNotificationNavigation(appReady);
@@ -376,7 +374,7 @@ function AppRoutes() {
   // drink the food widget's "+" queued is saved once, against the
   // person's own water target, so it waits for the profile.
   useWidgetLinkNavigation(appReady);
-  useWidgetDrinkReplay(profile ? uid : null, profile?.targetWaterGlasses);
+  useWidgetDrinkReplay(hasProfile ? uid : null, targetWaterGlasses);
   // Signed in: fetch the shell's chunks side by side, while the profile
   // loads, instead of one after another as each layer renders. A device
   // that has signed in before started them at module load already; this
@@ -394,7 +392,7 @@ function AppRoutes() {
      The plan stays, the answers given signed out are dropped, and Home
      says so in one line. Read once the profile is here, so an account
      whose profile could not be read keeps both until it can. */
-  const hasPlan = !!profile?.onboardingComplete;
+  const hasPlan = onboardingComplete;
   useEffect(() => {
     if (uid && hasPlan && keepExistingPlan()) toast.success(KEPT_PLAN_NOTICE);
   }, [uid, hasPlan]);
@@ -402,7 +400,7 @@ function AppRoutes() {
      week-4 return, the first trial and payment) are sent once per account
      by whichever of its devices is open (lib/launchEvents). Loaded once
      setup is finished, with Firestore, which Login never reads. */
-  const setUp = !!profile?.onboardingComplete;
+  const setUp = onboardingComplete;
   useEffect(() => {
     if (!uid || !setUp) return;
     let stop: (() => void) | undefined;
@@ -570,7 +568,8 @@ function AppRoutes() {
       <MotionRoot>
         <SignedInRoutes
           user={user}
-          profile={profile}
+          onboardingComplete={onboardingComplete}
+          hasHealthConsent={hasHealthConsent}
           profileUnreadable={profileLoad === "failed"}
           onRetryProfile={refreshProfile}
           onSignOut={signOut}
@@ -581,20 +580,22 @@ function AppRoutes() {
   );
 }
 
-type AuthState = ReturnType<typeof useAuth>;
+type AuthIdentityState = ReturnType<typeof useAuthIdentity>;
 
 /** Everything a signed-in person can reach: a pending deletion, setup, or
  *  the app. Rendered under the motion root, which signed-out pages skip. */
 function SignedInRoutes({
   user,
-  profile,
+  onboardingComplete,
+  hasHealthConsent,
   profileUnreadable,
   onRetryProfile,
   onSignOut,
   deletion,
 }: {
-  user: NonNullable<AuthState["user"]>;
-  profile: AuthState["profile"];
+  user: NonNullable<AuthIdentityState["user"]>;
+  onboardingComplete: boolean;
+  hasHealthConsent: boolean;
   /** The profile could not be read and the device holds no copy. */
   profileUnreadable: boolean;
   onRetryProfile: () => Promise<void>;
@@ -622,7 +623,7 @@ function SignedInRoutes({
     );
   }
 
-  if (!profile?.onboardingComplete) {
+  if (!onboardingComplete) {
     return (
       <Suspense fallback={<PageLoader />}>
         <Routes>
@@ -656,7 +657,7 @@ function SignedInRoutes({
      from before setup asked (Priv1 call 1). It agrees once, on this open,
      before the app; HealthConsentRoutes reads the account again first, so
      an agreement given on another device never flashes the question. */
-  if (!hasCurrentHealthConsent(profile.healthDataConsent)) {
+  if (!hasHealthConsent) {
     return (
       <Suspense fallback={<PageLoader />}>
         <HealthConsentRoutes key={user.uid} />

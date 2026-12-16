@@ -59,11 +59,9 @@ export default function SpaceSessionList({
         />
       ) : (
         items.map((item) => (
-          <ActivityCard
-            key={item.id}
-            feedItem={item}
-            followAuthor={followAuthor}
-          />
+          <div key={item.id} className="ds-cv-feed-item">
+            <ActivityCard feedItem={item} followAuthor={followAuthor} />
+          </div>
         ))
       )}
       {hasMore && (

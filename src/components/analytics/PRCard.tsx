@@ -2,6 +2,7 @@ import { Trophy, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import PlaceDisc from "@/components/run/PlaceDisc";
 import { placeLabel } from "@/lib/runPlacings";
+import { haptic } from "@/lib/haptic";
 
 /**
  * "New" beside a record set in the last week. Gold, the colour DS3 keeps
@@ -53,11 +54,7 @@ interface PRCardProps {
   icon?: string;
 }
 
-export default function PRCard({
-  title,
-  subtitle,
-  prs,
-}: PRCardProps) {
+export default function PRCard({ title, subtitle, prs }: PRCardProps) {
   if (prs.length === 0) return null;
 
   return (
@@ -101,7 +98,8 @@ export default function PRCard({
               </div>
             </>
           );
-          const rowClass = "flex items-center justify-between px-4 py-3";
+          const rowClass =
+            "flex min-h-[44px] items-center justify-between px-4 py-3";
           /* Two explicit branches rather than one polymorphic element: a
              `Link` requires `to`, so a component variable that is
              sometimes a plain div cannot be typed without widening
@@ -111,8 +109,9 @@ export default function PRCard({
             <Link
               key={pr.label}
               to={`/run/${pr.runId}`}
+              onClick={() => haptic("light")}
               aria-label={`${pr.label}, ${pr.value}, ${pr.date}. View this run.`}
-              className={`${rowClass} hover:bg-muted/40 active:bg-muted transition-colors`}
+              className={`${rowClass} hover:bg-muted/40 active:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary`}
             >
               {content}
             </Link>
@@ -129,8 +128,9 @@ export default function PRCard({
                 <Link
                   key={up.place}
                   to={`/run/${up.runId}`}
+                  onClick={() => haptic("light")}
                   aria-label={`${up.label}, ${placeLabel(up.place)}, ${up.value}, ${up.date}. View this run.`}
-                  className="flex min-h-[44px] items-center justify-between py-2 pl-6 pr-4 hover:bg-muted/40 active:bg-muted transition-colors"
+                  className="flex min-h-[44px] items-center justify-between py-2 pl-6 pr-4 hover:bg-muted/40 active:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <PlaceDisc place={up.place} decorative />

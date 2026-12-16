@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useAuth } from "@/lib/auth";
+import { useUid } from "@/lib/auth";
 import { fetchBodyweightLogs, type BodyweightLog } from "@/lib/api";
 import { calculateEMA } from "@/utils/weightTrend";
 
@@ -23,9 +23,8 @@ export function weightTrendPoints(
 }
 
 /** The signed-in user's weigh-ins and their trend. */
-export function useBodyweightTrend() {
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
+export function useBodyweightTrend(enabled = true) {
+  const uid = useUid();
   const [refreshTick, setRefreshTick] = useState(0);
   const [loaded, setLoaded] = useState<{
     uid: string;
@@ -33,15 +32,16 @@ export function useBodyweightTrend() {
   } | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     const onWeightChanged = () => setRefreshTick((n) => n + 1);
     window.addEventListener("tropos:weight-changed", onWeightChanged);
     return () => {
       window.removeEventListener("tropos:weight-changed", onWeightChanged);
     };
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
-    if (!uid) return;
+    if (!enabled || !uid) return;
     let cancelled = false;
     fetchBodyweightLogs(uid).then((entries) => {
       if (!cancelled) setLoaded({ uid, entries });
@@ -49,7 +49,7 @@ export function useBodyweightTrend() {
     return () => {
       cancelled = true;
     };
-  }, [uid, refreshTick]);
+  }, [enabled, uid, refreshTick]);
 
   /* Another account's weigh-ins are never shown while this one's load:
      the result is keyed by the uid it was read for. */

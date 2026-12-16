@@ -90,9 +90,13 @@ describe("useTabScrollRestore", () => {
     expect(scrollSpy).not.toHaveBeenCalled();
   });
 
-  it("does not fight /training-history's own scroll restoration", () => {
+  it("does not fight /history/sessions or /training-history's own scroll restoration", () => {
     const { rerender } = render(<Harness uid="u1" pathname="/history" />);
     scrollY = 300;
+    rerender(<Harness uid="u1" pathname="/history/sessions" />);
+    act(() => flushRaf());
+    expect(scrollSpy).not.toHaveBeenCalled();
+
     rerender(<Harness uid="u1" pathname="/training-history" />);
     act(() => flushRaf());
     expect(scrollSpy).not.toHaveBeenCalled();

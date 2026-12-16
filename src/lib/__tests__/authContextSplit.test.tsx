@@ -130,10 +130,10 @@ describe("AuthProvider context split", () => {
 
     function IdentityConsumer() {
       counts.identity += 1;
-      const { user, loading } = useAuthIdentity();
+      const { user, loading, profileLoad } = useAuthIdentity();
       return (
         <span data-testid="identity">
-          {loading ? "loading" : (user?.uid ?? "none")}
+          {loading ? "loading" : `${user?.uid ?? "none"}:${profileLoad}`}
         </span>
       );
     }

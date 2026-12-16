@@ -13,6 +13,7 @@ import {
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
+import { haptic } from "@/lib/haptic";
 import { THEME } from "@/lib/theme";
 import { formatDayMonth } from "@/utils/formatters";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -120,7 +121,7 @@ function PmcTooltip({
   const row = payload[0]?.payload;
   if (!row) return null;
   return (
-    <div style={CHART_TOOLTIP_STYLE} className="space-y-1 shadow-lg">
+    <div style={CHART_TOOLTIP_STYLE} className="space-y-1">
       <p className="font-medium text-foreground">
         {shortDateTick(row.date)}
         {row.projected ? " · Projected" : ""}
@@ -209,7 +210,10 @@ export default function HybridLoadCard({
               type="button"
               variant="ghost"
               size="md"
-              onClick={() => setShowProjection((v) => !v)}
+              onClick={() => {
+                haptic("light");
+                setShowProjection((v) => !v);
+              }}
               aria-pressed={showProjection}
               className="-my-2 min-h-11 px-2 text-xs text-muted-foreground hover:text-foreground"
             >

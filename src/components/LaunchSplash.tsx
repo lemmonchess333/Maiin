@@ -1,7 +1,7 @@
 import { EASE_OUT_CSS } from "@/lib/motion";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { useAuth } from "@/lib/auth";
+import { useAuthIdentity, useProfileSelector } from "@/lib/auth";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { MARK_BAR, MARK_STEM, MARK_VIEWBOX } from "@/lib/brandMark";
 import {
@@ -119,7 +119,8 @@ export default function LaunchSplash() {
     isAutomated(typeof navigator === "undefined" ? undefined : navigator)
   );
   const reduce = useReducedMotion();
-  const { user, profile, loading } = useAuth();
+  const { user, loading } = useAuthIdentity();
+  const onboardingComplete = useProfileSelector((p) => !!p?.onboardingComplete);
   const { pathname } = useLocation();
   const groundRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
@@ -199,7 +200,7 @@ export default function LaunchSplash() {
   // loading placeholders (or fades, under Reduce Motion). Anywhere else,
   // or past the hold, it fades once the app is ready.
   const waitForHome =
-    !!user && !!profile?.onboardingComplete && pathname === "/" && !overdue;
+    !!user && onboardingComplete && pathname === "/" && !overdue;
 
   // A slow start: after a beat, the whole mark breathes until it leaves.
   useEffect(() => {

@@ -6,7 +6,7 @@ import {
 import { useDiscoverFeed } from "@/hooks/useDiscoverFeed";
 import { useFeedSubTabFreshness } from "@/hooks/useFeedSubTabFreshness";
 import { useUid } from "@/lib/auth";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import {
   MAX_SPACES_IN_FEED,
@@ -181,6 +181,7 @@ export default function FeedView({
     : undefined;
   const exploreNewest = drawable ? exploreFeed.items[0]?.createdAt : undefined;
   const { followingHasNew, exploreHasNew } = useFeedSubTabFreshness({
+    active,
     activeSubTab: feedSubTab,
     followingNewestCreatedAt: followingNewest,
     exploreNewestCreatedAt: exploreNewest,
@@ -188,7 +189,7 @@ export default function FeedView({
   });
 
   // Soc5: capture initial-render duration. renderStartRef takes its
-  // timestamp from the post-mount effect (rather than lazy useState
+  // timestamp when Feed first becomes active (rather than lazy useState
   // which would trip the react-hooks/purity rule for performance.now()
   // in render). Fires once when the feed first shows something other
   // than its placeholder: the posts (or its empty state), or a failed
@@ -197,9 +198,12 @@ export default function FeedView({
   const renderStartRef = useRef<number>(0);
   const renderReportedRef = useRef(false);
   useEffect(() => {
-    renderStartRef.current = performance.now();
-  }, []);
+    if (active && renderStartRef.current === 0) {
+      renderStartRef.current = performance.now();
+    }
+  }, [active]);
   const feedShown =
+    active &&
     shown !== null &&
     (listKnown || (!!activeFeed.error && !activeFeed.loading));
   useEffect(() => {
@@ -231,7 +235,7 @@ export default function FeedView({
   const [shareCardData, setShareCardData] = useState<ShareCardSheetData | null>(
     null
   );
-  const openShareCard = (item: FeedItem) => {
+  const openShareCard = useCallback((item: FeedItem) => {
     const a = item.activity;
     if (!a) return;
     const created =
@@ -274,13 +278,15 @@ export default function FeedView({
             prExercise: a.prExercise,
           }
     );
-  };
+  }, []);
 
   // SOC-P1b — the following ACTIVITY feed renders from the FIRST follow.
   const showActivityList =
     shown === "explore" ||
     (shown === "following" && shouldRenderFollowingList(followingCount ?? 0));
-  const { isRestricted } = useRestrictedStatus(uid ?? undefined);
+  const { isRestricted } = useRestrictedStatus(
+    active ? (uid ?? undefined) : undefined
+  );
 
   // Infinite scroll sentinel — stable ref for loadMore (#21)
   const sentinelRef = useRef<HTMLDivElement>(null);
@@ -381,7 +387,7 @@ export default function FeedView({
                 While the source is pending, the line the last count
                 would bring holds its place unseen (`headHeld`). */}
             {headThin && headCount !== null && (
-              <p className="mt-1 text-small text-muted-foreground">
+              <p className="mt-2 mb-3 text-small text-muted-foreground">
                 <Held on={headHeld}>
                   You follow{" "}
                   <span className="font-mono tabular-nums font-semibold text-foreground">
@@ -403,7 +409,7 @@ export default function FeedView({
             {/* Someone following nobody lands on Explore. One line says
                 what it is and how Following fills; the posts follow. */}
             {headExplainer && (
-              <p className="mb-3 text-small text-muted-foreground">
+              <p className="mt-2 mb-3 text-small text-muted-foreground">
                 <Held on={headHeld}>
                   Sessions shared publicly. Follow someone to see theirs under
                   Following.
@@ -425,7 +431,7 @@ export default function FeedView({
             {shown === "following" && followingCountFailed && (
               <div
                 role="alert"
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 surface-flat"
+                className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 surface-flat"
               >
                 <p className="text-small text-muted-foreground">
                   Couldn&rsquo;t load who you follow.
@@ -442,12 +448,14 @@ export default function FeedView({
             {/* Following, with nobody followed yet: say so, and where to
                 find people. (Explore is one tap away on the chip.) */}
             {shown === "following" && followingCount === 0 && (
-              <HexEmptyState
-                icon={Users}
-                headline="You don’t follow anyone yet"
-                sub="Follow people to see their sessions here."
-                action={{ label: "Find people", onClick: openPeople }}
-              />
+              <div className="mt-3">
+                <HexEmptyState
+                  icon={Users}
+                  headline="You don’t follow anyone yet"
+                  sub="Follow people to see their sessions here."
+                  action={{ label: "Find people", onClick: openPeople }}
+                />
+              </div>
             )}
 
             {/* The full-width refresh button that used to live here was
@@ -461,11 +469,13 @@ export default function FeedView({
                 text ("Missing or insufficient permissions."), not a
                 sentence for the person. */}
             {shown === "following" && followingFeed.error && (
-              <ErrorState
-                title="Couldn’t load your feed"
-                description="Check your connection and try again."
-                retry={{ label: "Retry", onClick: followingFeed.refresh }}
-              />
+              <div className="mt-3">
+                <ErrorState
+                  title="Couldn’t load your feed"
+                  description="Check your connection and try again."
+                  retry={{ label: "Retry", onClick: followingFeed.refresh }}
+                />
+              </div>
             )}
 
             {/* Sprint 5: Discover feed errors now surface a retry banner
@@ -480,17 +490,19 @@ export default function FeedView({
               exploreFeed.error &&
               exploreFeed.items.length === 0 &&
               !exploreFeed.loading && (
-                <ErrorState
-                  title="Couldn’t load the community feed"
-                  description="Check your connection and try again."
-                  retry={{ label: "Retry", onClick: exploreFeed.refresh }}
-                />
+                <div className="mt-3">
+                  <ErrorState
+                    title="Couldn’t load the community feed"
+                    description="Check your connection and try again."
+                    retry={{ label: "Retry", onClick: exploreFeed.refresh }}
+                  />
+                </div>
               )}
 
             {/* Joined-Space posts, newest first. Props and comments work
                 here as on the post page; each card links straight there. */}
             {shown === "communities" && (
-              <div className="space-y-3 mt-4">
+              <div className="mt-3 space-y-3">
                 {joinedSpaceIds.length > MAX_SPACES_IN_FEED && (
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3.5 py-2">
                     <p className="text-xs text-muted-foreground">
@@ -570,7 +582,7 @@ export default function FeedView({
             )}
 
             {showActivityList && (
-              <div className="space-y-3">
+              <div className="mt-3 space-y-3">
                 {shownItems.map((item) => (
                   <div key={item.id} className="ds-cv-feed-item">
                     <ActivityCard
@@ -608,7 +620,7 @@ export default function FeedView({
             {(shown === null ||
               (!listKnown && !activeFeed.error && showActivityList)) && (
               <div
-                className="space-y-3"
+                className="mt-3 space-y-3"
                 aria-live="polite"
                 aria-label="Loading feed"
               >

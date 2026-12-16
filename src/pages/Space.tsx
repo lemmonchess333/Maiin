@@ -266,13 +266,14 @@ function RaceEventHeader({
             variant="sport"
             fullWidth
             disabled={!trainingDate}
-            onClick={() =>
+            onClick={() => {
+              haptic("light");
               navigate(
                 `/settings/run-plan?distance=${raceEventPlanDistance(event)}&date=${
                   trainingDate
                 }&eventName=${encodeURIComponent(name)}&spaceId=${spaceId}`
-              )
-            }
+              );
+            }}
           >
             Train for this race
           </Button>
@@ -325,11 +326,12 @@ function RaceEventHeader({
           variant="secondary"
           fullWidth
           className={cn("gap-2", SECONDARY_ON_CARD_EDGE)}
-          onClick={() =>
+          onClick={() => {
+            haptic("light");
             navigate(
               `/social?tab=together&circleCreate=race&circleTitle=${encodeURIComponent(name)}&circleDate=${encodeURIComponent(event.dateKey)}`
-            )
-          }
+            );
+          }}
         >
           Start a race circle
         </Button>
@@ -420,12 +422,22 @@ function postsPage(spaceId: string, cursor: QueryDocumentSnapshot | null) {
 
 export default function Space() {
   const { spaceId } = useParams<{ spaceId: string }>();
+  const { user } = useAuth();
+  return (
+    <SpaceContent
+      key={`${user?.uid ?? ""}:${spaceId ?? ""}`}
+      spaceId={spaceId}
+    />
+  );
+}
+
+function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
   const navigate = useNavigate();
   const { user, profile } = useAuth();
   const def = spaceId ? spaceDef(spaceId) : undefined;
   const { joined, memberCount, busy, join, leave, restricted } =
     useSpaceMembership(spaceId);
-  const { blocked: blockedUsers } = useBlockedUsers();
+  const { blocked, ready: blockedReady = true } = useBlockedUsers();
   const sessions = useRecentSessions();
   const [posts, setPosts] = useState<PostItem[] | null>(null);
   /* Where the next page starts: the last post document read. `hasMore` is
@@ -448,8 +460,10 @@ export default function Space() {
     open: false,
     attachLatest: false,
   });
-  const openComposer = (attachLatest: boolean) =>
+  const openComposer = (attachLatest: boolean) => {
+    haptic("light");
     setComposer({ open: true, attachLatest });
+  };
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
   // A failed read is not an empty space: "No posts from members yet" is a
@@ -527,14 +541,17 @@ export default function Space() {
   }, [def, spaceId, reloadNonce]);
 
   /* Retired coach posts and blocked authors are dropped. Pinned Tropos
-     Team notes sit above the members' posts rather than among them. */
+     Team notes sit above the members' posts rather than among them. Wait
+     until the block list has loaded so a blocked author's post never
+     flashes before being filtered out. */
   const visiblePosts = useMemo(
     () =>
-      (posts ?? []).filter(
-        (p) =>
-          isMemberFacing(p) && (!blockedUsers || !blockedUsers.has(p.authorId))
-      ),
-    [posts, blockedUsers]
+      !blockedReady
+        ? []
+        : (posts ?? []).filter(
+            (p) => isMemberFacing(p) && (!blocked || !blocked.has(p.authorId))
+          ),
+    [posts, blocked, blockedReady]
   );
   const pinnedPosts = visiblePosts.filter((p) => p.pinned);
   const memberPosts = visiblePosts.filter((p) => !p.pinned);
@@ -641,18 +658,19 @@ export default function Space() {
   });
 
   const renderPost = (post: PostItem) => (
-    <SpacePostCard
-      key={post.id}
-      spaceId={def.id}
-      postId={post.id}
-      post={post}
-      onRemoved={handleRemoved}
-      liked={spaceLikes.liked.has(post.id)}
-      likeDelta={spaceLikes.deltas[post.id] ?? 0}
-      onToggleLike={user ? () => spaceLikes.toggle(post.id) : undefined}
-      commentDelta={commentDeltas[post.id] ?? 0}
-      onOpenComments={user ? () => setCommentsFor(post.id) : undefined}
-    />
+    <div key={post.id} className="ds-cv-feed-item">
+      <SpacePostCard
+        spaceId={def.id}
+        postId={post.id}
+        post={post}
+        onRemoved={handleRemoved}
+        liked={spaceLikes.liked.has(post.id)}
+        likeDelta={spaceLikes.deltas[post.id] ?? 0}
+        onToggleLike={user ? () => spaceLikes.toggle(post.id) : undefined}
+        commentDelta={commentDeltas[post.id] ?? 0}
+        onOpenComments={user ? () => setCommentsFor(post.id) : undefined}
+      />
+    </div>
   );
 
   return (
@@ -810,7 +828,10 @@ export default function Space() {
               aria-label={`Joined. Leave ${def.name}`}
               aria-haspopup="dialog"
               disabled={busy}
-              onClick={() => setConfirmLeave(true)}
+              onClick={() => {
+                haptic("light");
+                setConfirmLeave(true);
+              }}
             >
               Joined
             </Button>
@@ -838,7 +859,7 @@ export default function Space() {
           </>
         )}
 
-        {posts === null && !postsFailed ? (
+        {(posts === null && !postsFailed) || !blockedReady ? (
           MEMBERS_PLACEHOLDER
         ) : (
           <>
@@ -975,14 +996,16 @@ export default function Space() {
         />
       )}
 
-      <SpacePostComposer
-        spaceId={def.id}
-        open={composer.open}
-        onOpenChange={(open) => setComposer((c) => ({ ...c, open }))}
-        onPosted={() => setReloadNonce((n) => n + 1)}
-        sessions={sessions}
-        attachLatest={composer.attachLatest}
-      />
+      {composer.open && (
+        <SpacePostComposer
+          spaceId={def.id}
+          open
+          onOpenChange={(open) => setComposer((c) => ({ ...c, open }))}
+          onPosted={() => setReloadNonce((n) => n + 1)}
+          sessions={sessions}
+          attachLatest={composer.attachLatest}
+        />
+      )}
     </div>
   );
 }

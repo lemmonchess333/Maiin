@@ -37,6 +37,7 @@ import {
   parseLocalDate,
   rollingWindowStart,
 } from "@/lib/dateHelpers";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { isTimedExerciseId } from "@/features/program/repUnits";
 import { bestSetsByReps } from "@/lib/repBuckets";
 import { ONE_CARD_RADIUS } from "@/components/ui/cardClasses";
@@ -159,6 +160,19 @@ export default function ExerciseHistory() {
           entry.exerciseName === decodedName && entry.repUnit === "seconds"
       )
     );
+  const effectiveTab: "progress" | "form" | "board" =
+    tab === "board" && !boardId ? "progress" : tab;
+  const todayKey = useLocalDateKey();
+  const formatBodyweightOrLoad = (
+    weightKg: number,
+    withUnit: boolean
+  ): string => {
+    if (weightKg === 0) return "BW";
+    const formatted = withUnit
+      ? formatKitLoad(weightKg, liftUnit, exercise?.id)
+      : `${kitLoadIn(weightKg, liftUnit, exercise?.id)}`;
+    return isBodyweight ? `+${formatted}` : formatted;
+  };
 
   // Build chronological session summary for this specific exercise from
   // every logged workout. Kept as one useMemo keyed on `workouts` so the
@@ -299,9 +313,11 @@ export default function ExerciseHistory() {
        `analyticsWindowAgreement.test.ts` holds every range-pill surface
        to this helper. The helper also returns local midnight, which is
        what keeps the boundary on the user's own calendar day. */
-    const cutoffStr = localDateString(rollingWindowStart(days));
+    const cutoffStr = localDateString(
+      rollingWindowStart(days, parseLocalDate(todayKey))
+    );
     return allSessions.filter((s) => s.date >= cutoffStr);
-  }, [allSessions, timeRange]);
+  }, [allSessions, timeRange, todayKey]);
 
   // Header stat strip. Always over all-time data, not the filtered range,
   // so "all-time best" actually means all-time.
@@ -333,10 +349,12 @@ export default function ExerciseHistory() {
         value = s.topSet?.reps ?? 0;
       } else if (isBodyweight) {
         value =
-          metric === "Volume" ? liftVolumeIn(s.volume, liftUnit) : s.totalReps;
-      } else if (metric === "1RM") {
+          displayMetric === "Volume"
+            ? liftVolumeIn(s.volume, liftUnit)
+            : s.totalReps;
+      } else if (displayMetric === "1RM") {
         value = wholeLoadIn(s.e1rm, liftUnit);
-      } else if (metric === "Max Weight") {
+      } else if (displayMetric === "Max Weight") {
         value = kitLoadIn(s.maxWeight, liftUnit, exercise?.id);
       } else {
         value = liftVolumeIn(s.volume, liftUnit);
@@ -345,7 +363,7 @@ export default function ExerciseHistory() {
     });
   }, [
     filteredSessions,
-    metric,
+    displayMetric,
     isBodyweight,
     isTimed,
     prSessions,
@@ -359,7 +377,7 @@ export default function ExerciseHistory() {
   const progressText = exerciseProgressReading(
     chartData,
     chartUnit,
-    new Date()
+    parseLocalDate(todayKey)
   );
   const progressReading = progressText
     ? { text: progressText, waiting: false }
@@ -460,7 +478,7 @@ export default function ExerciseHistory() {
         ariaLabel="Exercise view"
         /* The 36pt track History's control rows take, 44pt to tap. */
         size="sm"
-        value={tab}
+        value={effectiveTab}
         onChange={(value) => {
           haptic("light");
           setTab(value);
@@ -481,7 +499,7 @@ export default function ExerciseHistory() {
           a figure counts before the figure. One to a row under 15.5em of
           page (larger text, from 1.35x on a 320px phone): a third of the
           page no longer held "Sessions" or "101 kg". Wide-first. */}
-      {tab === "progress" && (
+      {effectiveTab === "progress" && (
         <div className="@container">
           <dl className="grid grid-cols-3 gap-x-4 gap-y-3 @max-[15.5em]:grid-cols-1">
             <div className="flex flex-col-reverse">
@@ -532,7 +550,7 @@ export default function ExerciseHistory() {
         </div>
       )}
 
-      {tab === "board" && boardId ? (
+      {effectiveTab === "board" && boardId ? (
         <Suspense
           fallback={
             <div className="h-40 bg-muted/30 rounded-2xl motion-safe:animate-pulse" />
@@ -545,7 +563,7 @@ export default function ExerciseHistory() {
             liftUnit={liftUnit}
           />
         </Suspense>
-      ) : tab === "form" ? (
+      ) : effectiveTab === "form" ? (
         <div className="rounded-2xl bg-card p-4 surface-flat">
           <Suspense
             fallback={
@@ -566,7 +584,7 @@ export default function ExerciseHistory() {
       ) : (
         <>
           {/* ── Bests by reps ───────────────────────────────── */}
-          {!isTimed && (
+          {!isTimed && repRangePRs.length > 0 && (
             <div className="@container rounded-2xl bg-card p-4 space-y-3 surface-flat">
               <div className="flex items-center gap-2">
                 <Trophy className="size-4 text-achievement" />
@@ -579,9 +597,7 @@ export default function ExerciseHistory() {
                   <div key={pr.reps} className="text-center">
                     <SectionLabel>{pr.reps}RM</SectionLabel>
                     <p className="text-lg font-extrabold font-figure tabular-nums text-foreground mt-0.5">
-                      {isBodyweight && pr.weightKg === 0
-                        ? "BW"
-                        : `${kitLoadIn(pr.weightKg, liftUnit, exercise?.id)}`}
+                      {formatBodyweightOrLoad(pr.weightKg, false)}
                       {pr.weightKg > 0 && (
                         <>
                           {" "}
@@ -728,80 +744,100 @@ export default function ExerciseHistory() {
                 Recent sessions
               </h3>
             </div>
-            <div className="divide-y divide-border/20">
-              {[...filteredSessions]
-                .reverse()
-                .slice(0, 20)
-                .map((s) => {
-                  const previous = previousSets.get(s.workoutId);
-                  const isPR = prSessions.has(s.workoutId);
-                  const inlineSets = s.sets
-                    .slice(0, 6)
-                    .map((set) =>
-                      isTimed
-                        ? `${set.reps}s`
-                        : `${set.weightKg === 0 ? "BW" : kitLoadIn(set.weightKg, liftUnit, exercise?.id)}×${set.reps}`
-                    );
-                  const extraSetCount = s.sets.length - inlineSets.length;
-                  return (
-                    <Link
-                      key={s.workoutId}
-                      to={`/workout/${encodeURIComponent(s.workoutId)}`}
-                      onClick={() => haptic("light")}
-                      className="flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-                    >
-                      <div className="min-w-[min(100%,8em)] flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-xs font-medium text-foreground">
-                            {formatDayMonth(parseLocalDate(s.date))}
+            {filteredSessions.length === 0 ? (
+              <div className="px-4 py-6 text-center space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  No sessions in this range.
+                </p>
+                {isRangeOpen("All", isPro) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      haptic("select");
+                      setTimeRange("All");
+                    }}
+                  >
+                    Show all time
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="divide-y divide-border/20">
+                {[...filteredSessions]
+                  .reverse()
+                  .slice(0, 20)
+                  .map((s) => {
+                    const previous = previousSets.get(s.workoutId);
+                    const isPR = prSessions.has(s.workoutId);
+                    const inlineSets = s.sets
+                      .slice(0, 6)
+                      .map((set) =>
+                        isTimed
+                          ? `${set.reps}s`
+                          : `${formatBodyweightOrLoad(set.weightKg, false)}×${set.reps}`
+                      );
+                    const extraSetCount = s.sets.length - inlineSets.length;
+                    return (
+                      <Link
+                        key={s.workoutId}
+                        to={`/workout/${encodeURIComponent(s.workoutId)}`}
+                        onClick={() => haptic("light")}
+                        className="flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                      >
+                        <div className="min-w-[min(100%,8em)] flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-xs font-medium text-foreground">
+                              {formatDayMonth(parseLocalDate(s.date))}
+                            </p>
+                            {isPR && (
+                              <span className="text-micro font-bold px-1.5 py-0.5 rounded-full bg-achievement/15 text-achievement-strong">
+                                Best
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs font-mono tabular-nums text-muted-foreground mt-0.5">
+                            {s.sets.length} set{s.sets.length !== 1 ? "s" : ""}
+                            {" · "}
+                            {isTimed
+                              ? `${s.totalReps}s total`
+                              : isBodyweight
+                                ? `${s.totalReps} reps total`
+                                : `${Math.round(liftVolumeIn(s.volume, liftUnit)).toLocaleString()} ${unitLabel} volume`}
                           </p>
-                          {isPR && (
-                            <span className="text-micro font-bold px-1.5 py-0.5 rounded-full bg-achievement/15 text-achievement-strong">
-                              Best
-                            </span>
+                          {inlineSets.length > 0 && (
+                            <p className="mt-1 text-micro font-mono tabular-nums text-muted-foreground break-words">
+                              {inlineSets.join(" · ")}
+                              {extraSetCount > 0 ? ` +${extraSetCount}` : ""}
+                            </p>
                           )}
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {s.sets.length} set{s.sets.length !== 1 ? "s" : ""}
-                          {" · "}
-                          {isTimed
-                            ? `${s.totalReps}s total`
-                            : isBodyweight
-                              ? `${s.totalReps} reps total`
-                              : `${Math.round(liftVolumeIn(s.volume, liftUnit))} ${unitLabel} volume`}
-                        </p>
-                        {inlineSets.length > 0 && (
-                          <p className="mt-1 text-micro font-mono tabular-nums text-muted-foreground break-words">
-                            {inlineSets.join(" · ")}
-                            {extraSetCount > 0 ? ` +${extraSetCount}` : ""}
+                        <div className="ml-auto max-w-full text-right flex-shrink-0">
+                          <p className="text-sm font-bold font-mono tabular-nums text-foreground">
+                            {s.topSet
+                              ? isTimed
+                                ? `${s.topSet.reps}s`
+                                : `${formatBodyweightOrLoad(s.topSet.weightKg, true)} × ${s.topSet.reps}`
+                              : "—"}
                           </p>
-                        )}
-                      </div>
-                      <div className="ml-auto max-w-full text-right flex-shrink-0">
-                        <p className="text-sm font-bold font-mono tabular-nums text-foreground">
-                          {s.topSet
-                            ? isTimed
-                              ? `${s.topSet.reps}s`
-                              : `${s.topSet.weightKg === 0 ? "BW" : formatKitLoad(s.topSet.weightKg, liftUnit, exercise?.id)} × ${s.topSet.reps}`
-                            : "—"}
-                        </p>
-                        {previous && (
-                          <p className="text-xs font-medium font-mono tabular-nums text-muted-foreground mt-0.5">
-                            Last:{" "}
-                            {isTimed
-                              ? `${previous.reps}s`
-                              : `${previous.weightKg === 0 ? "BW" : formatKitLoad(previous.weightKg, liftUnit, exercise?.id)} × ${previous.reps}`}
-                          </p>
-                        )}
-                      </div>
-                      <ChevronRight
-                        aria-hidden="true"
-                        className="size-4 shrink-0 text-muted-foreground"
-                      />
-                    </Link>
-                  );
-                })}
-            </div>
+                          {previous && (
+                            <p className="text-xs font-medium font-mono tabular-nums text-muted-foreground mt-0.5">
+                              Last:{" "}
+                              {isTimed
+                                ? `${previous.reps}s`
+                                : `${formatBodyweightOrLoad(previous.weightKg, true)} × ${previous.reps}`}
+                            </p>
+                          )}
+                        </div>
+                        <ChevronRight
+                          aria-hidden="true"
+                          className="size-4 shrink-0 text-muted-foreground"
+                        />
+                      </Link>
+                    );
+                  })}
+              </div>
+            )}
           </div>
         </>
       )}

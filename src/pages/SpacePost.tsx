@@ -215,8 +215,11 @@ function SpacePostPage({
           {uid && (
             <button
               type="button"
-              onClick={() => setCommentsOpen(true)}
-              className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-2xl bg-card surface-flat px-4 py-3 text-left text-sm text-muted-foreground hover:text-foreground active:scale-[0.99] transition"
+              onClick={() => {
+                haptic("light");
+                setCommentsOpen(true);
+              }}
+              className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-2xl bg-card surface-flat px-4 py-3 text-left text-sm text-muted-foreground hover:text-foreground active:scale-[0.99] transition-[color,transform]"
             >
               <span>
                 {(shown.post.commentCount ?? 0) + commentDelta > 0

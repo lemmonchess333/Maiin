@@ -21,9 +21,8 @@ import { useMemo } from "react";
 import { ANTERIOR, POSTERIOR } from "@/lib/bodyModelData";
 import { THEME } from "@/lib/theme";
 
-/** react-body-highlighter's default body grey — same constant the rig
- *  and Form views draw with. */
-const BODY = "#B6BDC3";
+/** Theme-aware neutral silhouette fill matching the app's muted ink token. */
+const BODY = "hsl(var(--muted-foreground))";
 
 const ANT_MAP: Record<string, string[]> = {
   horizontal_push: ["chest", "front-deltoids", "triceps"],

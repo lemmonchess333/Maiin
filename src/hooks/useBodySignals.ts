@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useAuth } from "@/lib/auth";
+import { useUid } from "@/lib/auth";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { isNativePlatform } from "@/lib/platform";
 import { readString, scopedKey, writeString } from "@/lib/localStore";
@@ -39,8 +39,7 @@ export interface UseBodySignals {
  * this reads nothing and asks nothing.
  */
 export function useBodySignals(enabled: boolean): UseBodySignals {
-  const { user } = useAuth();
-  const uid = user?.uid ?? null;
+  const uid = useUid();
   const today = useLocalDateKey();
   const native = isNativePlatform();
   const key = uid ? scopedKey(BODY_SIGNALS_ASKED_KEY, uid) : null;

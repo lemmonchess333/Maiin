@@ -133,7 +133,7 @@ export function useSpacesDirectory(
 ) {
   const skipCounts = options?.skipCounts === true;
   const enabled = options?.enabled !== false;
-  const overrides = useRaceEventOverrides();
+  const overrides = useRaceEventOverrides(enabled && includeRaces);
   const todayKey = localDateString();
   const upcomingRaces = useMemo(
     () => (includeRaces ? directoryResolvedRaceDefs(overrides, todayKey) : []),

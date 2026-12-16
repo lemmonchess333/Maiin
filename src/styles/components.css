@@ -1759,3 +1759,7 @@ html.launching [data-brand-mark] {
   content-visibility: auto;
   contain-intrinsic-size: auto 64px;
 }
+.ds-cv-exercise-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}

@@ -40,7 +40,11 @@ import {
   useTrainingHistoryPosition,
   useTrainingHistoryRestore,
 } from "@/hooks/useTrainingHistoryPosition";
-import { SAVED_WORKOUTS } from "@/lib/savedWorkouts";
+import {
+  SAVED_WORKOUTS,
+  fetchSavedWorkouts,
+  type Workout,
+} from "@/lib/savedWorkouts";
 import { SAVED_RUNS } from "@/lib/savedRuns";
 import { pendingDocumentWrites } from "@/lib/offlineQueue";
 import {
@@ -58,7 +62,7 @@ import {
 } from "@/lib/dateHelpers";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
-import { workoutsWithBests } from "@/lib/workoutBests";
+import { computeWorkoutsWithBests } from "@/lib/workoutBests";
 import { formatDayMonthYear, formatMonthYear } from "@/utils/formatters";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
@@ -266,24 +270,52 @@ export default function TrainingHistory() {
     (filters.sport === "lifts" ||
       (lastRun.evidenceReady && lastRun.items.length === 0));
   // The rows on screen that set a new best, worked out after the page.
-  const [bests, setBests] = useState<{ key: string; ids: Set<string> }>();
+  // Cache the full history up to the newest date we've already fetched so
+  // search keystrokes and "Show more" clicks compute PR marks in memory
+  // instead of re-reading the entire workouts collection every time.
+  const [bestsHistory, setBestsHistory] = useState<{
+    uid: string;
+    newest: string;
+    history: Workout[];
+  } | null>(null);
   const visible = sessions.slice(0, shownCount);
   const shownLifts = liftItems.filter((w) =>
     visible.some((row) => row.key === `lift:${w.id}`)
   );
-  const bestsKey = shownLifts.map((w) => w.id).join();
+  const newestShownLift = shownLifts.reduce(
+    (day, w) => (w.date > day ? w.date : day),
+    ""
+  );
+  const bestsCovered =
+    !!user?.uid &&
+    !!newestShownLift &&
+    bestsHistory?.uid === user.uid &&
+    newestShownLift <= bestsHistory.newest;
   useEffect(() => {
-    if (!user?.uid || !bestsKey) return;
+    if (!user?.uid || !newestShownLift || bestsCovered) return;
     let live = true;
-    workoutsWithBests(user.uid, shownLifts)
-      .then((ids) => live && setBests({ key: bestsKey, ids }))
+    fetchSavedWorkouts(user.uid, {
+      since: "1970-01-01",
+      until: newestShownLift,
+    })
+      .then((history) => {
+        if (!live) return;
+        setBestsHistory({ uid: user.uid, newest: newestShownLift, history });
+      })
       .catch(() => {});
     return () => {
       live = false;
     };
-    // shownLifts is read through its key.
+  }, [user?.uid, newestShownLift, bestsCovered]);
+  const bestsKey = shownLifts.map((w) => w.id).join();
+  const bestIds = useMemo(() => {
+    if (!bestsCovered || !bestsHistory || shownLifts.length === 0) {
+      return new Set<string>();
+    }
+    return computeWorkoutsWithBests(shownLifts, bestsHistory.history);
+    // shownLifts is read through its key + liftItems reference.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.uid, bestsKey]);
+  }, [bestsCovered, bestsHistory, bestsKey, liftItems]);
   const rowsRef = useRef<HTMLDivElement>(null);
   useTrainingHistoryRestore(
     position,
@@ -464,7 +496,10 @@ export default function TrainingHistory() {
               aria-label="Clear search"
               icon={<X />}
               className="absolute right-[2px] top-1/2 -translate-y-1/2"
-              onClick={() => change({ search: "" })}
+              onClick={() => {
+                haptic("light");
+                change({ search: "" });
+              }}
             />
           )}
         </div>
@@ -535,6 +570,20 @@ export default function TrainingHistory() {
                   sum + (Number.isFinite(r.distance) ? r.distance : 0),
                 0
               );
+              const distancePart =
+                runDistanceM > 0
+                  ? `${distanceIn(runDistanceM, unit).toFixed(1)} ${distanceUnitLabel(unit)}`
+                  : null;
+              // When only runs are shown the count heading already says "N runs",
+              // so show total distance alone instead of repeating "N runs · X km".
+              if (liftCount === 0 && visibleRuns.length > 0) {
+                if (!distancePart) return null;
+                return (
+                  <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+                    {distancePart} total
+                  </p>
+                );
+              }
               const parts: string[] = [];
               if (liftCount > 0) {
                 parts.push(
@@ -545,11 +594,7 @@ export default function TrainingHistory() {
                 parts.push(
                   `${visibleRuns.length} ${visibleRuns.length === 1 ? "run" : "runs"}`
                 );
-                if (runDistanceM > 0) {
-                  parts.push(
-                    `${distanceIn(runDistanceM, unit).toFixed(1)} ${distanceUnitLabel(unit)}`
-                  );
-                }
+                if (distancePart) parts.push(distancePart);
               }
               if (parts.length < 2) return null;
               return (
@@ -665,8 +710,7 @@ export default function TrainingHistory() {
                               </time>
                               <span className="text-base font-bold break-words [overflow-wrap:anywhere]">
                                 {session.title}
-                                {bests?.key === bestsKey &&
-                                  bests.ids.has(session.id) &&
+                                {bestIds.has(session.id) &&
                                   session.kind === "lift" && (
                                     <span className="ml-2 text-micro font-semibold text-achievement-strong">
                                       Best

@@ -106,7 +106,7 @@ export default function CommunityView({
   ) : null;
 
   return (
-    <section aria-label="Community" className={TOGETHER_STACK}>
+    <section aria-label="Together" className={TOGETHER_STACK}>
       {uid ? <RaceHero /> : null}
       <Suspense
         fallback={

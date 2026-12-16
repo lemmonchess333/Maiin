@@ -198,7 +198,7 @@ describe("Leave the league", () => {
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText("Leave the league?")).toBeInTheDocument();
     expect(
-      within(dialog).getByText(/You can join again from Social/)
+      within(dialog).getByText(/You can join again any time/)
     ).toBeInTheDocument();
     expect(H.call).not.toHaveBeenCalled();
     fireEvent.click(within(dialog).getByRole("button", { name: "Leave" }));

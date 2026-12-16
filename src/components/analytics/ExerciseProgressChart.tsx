@@ -210,16 +210,13 @@ export default function ExerciseProgressChart({
         <div
           aria-hidden="true"
           data-testid="exercise-scrub-readout"
-          className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 rounded-lg bg-card/95 px-2.5 py-1 text-xs ring-1 ring-border shadow-sm"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 rounded-lg bg-card/95 px-2.5 py-1 text-xs ring-1 ring-border elevated-shadow"
         >
           <span className="truncate text-muted-foreground">
             {formatDayMonthYear(new Date(active.date + "T12:00:00"))}
           </span>
           <span className="flex items-center gap-1.5 shrink-0">
-            <span
-              className="font-mono tabular-nums font-semibold"
-              style={{ color: accent }}
-            >
+            <span className="font-mono tabular-nums font-semibold text-foreground">
               {formatValue(active.value, unit)}
             </span>
             {activeDelta !== null && activeDelta !== 0 && (
@@ -291,19 +288,10 @@ export default function ExerciseProgressChart({
                   <div style={{ fontWeight: 600, marginBottom: 4 }}>
                     {label}
                   </div>
-                  <div
-                    className="font-mono tabular-nums"
-                    style={{ color: accent }}
-                  >
+                  <div className="font-mono tabular-nums font-semibold text-foreground">
                     {formatValue(point.value, unit)}
                     {point.isPR && (
-                      <span
-                        style={{
-                          marginLeft: 6,
-                          fontSize: "0.75rem",
-                          fontWeight: 700,
-                        }}
-                      >
+                      <span className="ml-1.5 text-xs font-bold text-achievement-strong">
                         Best
                       </span>
                     )}

@@ -98,7 +98,9 @@ export default function RunPaceCard({
                   </span>
                 </p>
                 {change && (
-                  <p className="text-xs text-muted-foreground">{change}</p>
+                  <p className="text-xs font-mono tabular-nums text-muted-foreground">
+                    {change}
+                  </p>
                 )}
               </div>
             </li>

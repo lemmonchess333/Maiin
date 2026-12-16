@@ -692,10 +692,12 @@ export default function History() {
      them too. */
   const { runs: trainingRuns, refresh: refreshTrainingRuns } =
     useRunningStats(TRAINING_LOAD_DAYS);
+  const lifetimeRuns = useLifetimeRunStats();
   const refreshRuns = useCallback(() => {
     refreshRangeRuns();
     refreshTrainingRuns();
-  }, [refreshRangeRuns, refreshTrainingRuns]);
+    lifetimeRuns.refresh();
+  }, [refreshRangeRuns, refreshTrainingRuns, lifetimeRuns]);
   // Lifetime totals below need EVERY workout, not just the newest 50.
   const { workouts, loading: workoutsLoading } = useWorkouts({
     coverage: "complete",
@@ -717,7 +719,6 @@ export default function History() {
     uid,
     rangeDays * 2
   );
-  const lifetimeRuns = useLifetimeRunStats();
   // The window above is every meal for an account that fits in it, so the
   // lifetime figures read nothing more; past it, one read a session.
   const lifetimeMeals = useLifetimeMealStats({
@@ -1184,9 +1185,10 @@ export default function History() {
   /* The Food page's day-by-day reading (`foodDays`): each finished day
      against the target it had that day, and protein over the trend
      weight. Hidden-number users get no protein per kg: with the protein
-     figure beside it, it would give the weight away. */
+     figure beside it, it would give the weight away. Scoped to Food so
+     Overview/Lifting/Running/Body don't hold an unused live listener. */
   const { targets: dayTargets, loading: dayTargetsLoading } =
-    useDailyTargetsInRange(uid, rangeDays);
+    useDailyTargetsInRange(view === "food" ? uid : null, rangeDays);
   const foodDays = useMemo(
     () =>
       foodDaysReading({
@@ -1203,6 +1205,7 @@ export default function History() {
      again (`foodDayTargetsMemory`). */
   const targetRowsExpected = foodDayTargetRowsExpected(uid, timeRange);
   const foodDaysRead =
+    view === "food" &&
     !rangeMealsLoading &&
     !dayTargetsLoading &&
     foodDays.averageProtein !== null;
@@ -1282,6 +1285,7 @@ export default function History() {
         targetCalories,
         targetProtein,
         proteinColor: macroAccent.protein,
+        caloriesColor: macroAccent.protein,
       })
     );
     const fitness = profile?.runFitness ?? null;
@@ -1403,6 +1407,7 @@ export default function History() {
         <Link
           to={periodHistoryHref}
           state={{ returnTo: historyReturnTo }}
+          onClick={() => haptic("light")}
           className={buttonClasses({ variant: "ghost" })}
         >
           All sessions
@@ -1737,7 +1742,7 @@ export default function History() {
             {filter === "analytics" && view === "overview" && !dataLoading && (
               <ArrivalFade {...overviewArrival} className="pt-4 space-y-3">
                 <AnalyticsGoDeeper onOpen={setView} lines={goDeeper} />
-                <WeeklyReviewRow />
+                {!scoreOpen && <WeeklyReviewRow />}
               </ArrivalFade>
             )}
 
@@ -1784,10 +1789,14 @@ export default function History() {
                     <p className="text-xs text-muted-foreground italic px-1">
                       No runs in this period
                     </p>
-                    {/* Predictions are a today-snapshot (see the card's
-                        carve-out footnote), so an empty WINDOW doesn't
-                        hide them — only an empty lifetime does. */}
-                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
+                    {/* Predictions and shoe mileage are today-snapshots, so an
+                        empty WINDOW doesn't hide them — only an empty lifetime does. */}
+                    <SectionErrorBoundary sectionName="race-predictions">
+                      <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
+                    </SectionErrorBoundary>
+                    <SectionErrorBoundary sectionName="shoe-mileage">
+                      <ShoeMileageSection />
+                    </SectionErrorBoundary>
                   </>
                 ) : runs.length === 0 ? (
                   /* The page's empty start keeps its domain's colour in the
@@ -1856,10 +1865,12 @@ export default function History() {
                       />
                     </SectionErrorBoundary>
                     {intensitySplit.measuredRuns > 0 && (
-                      <RunIntensitySplitCard
-                        split={intensitySplit}
-                        rangeLabel={rollingRangeLabel(timeRange)}
-                      />
+                      <SectionErrorBoundary sectionName="run-intensity-split">
+                        <RunIntensitySplitCard
+                          split={intensitySplit}
+                          rangeLabel={rollingRangeLabel(timeRange)}
+                        />
+                      </SectionErrorBoundary>
                     )}
                     <SectionErrorBoundary sectionName="fastest-kilometres">
                       <FastestKilometresCard
@@ -1879,8 +1890,12 @@ export default function History() {
                         comparedWith={previousRangeLabel(timeRange)}
                       />
                     </SectionErrorBoundary>
-                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
-                    <ShoeMileageSection />
+                    <SectionErrorBoundary sectionName="race-predictions">
+                      <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
+                    </SectionErrorBoundary>
+                    <SectionErrorBoundary sectionName="shoe-mileage">
+                      <ShoeMileageSection />
+                    </SectionErrorBoundary>
                   </>
                 )}
               </section>
@@ -1975,7 +1990,11 @@ export default function History() {
 
             {filter === "analytics" &&
               view === "lifting" &&
-              !workoutsLoading && <WorkoutHistoryList workouts={workouts} />}
+              !workoutsLoading && (
+                <SectionErrorBoundary sectionName="workout-history-list">
+                  <WorkoutHistoryList workouts={workouts} />
+                </SectionErrorBoundary>
+              )}
 
             {/* Weight is a body measurement, not a food one, and the code
                 said so three times before it said it once: TrendWeight was
@@ -2010,7 +2029,10 @@ export default function History() {
                   )}
                 </div>
                 <SectionErrorBoundary sectionName="trend-weight">
-                  <TrendWeight timeRange={timeRange} />
+                  <TrendWeight
+                    timeRange={timeRange}
+                    points={bodyweight.points}
+                  />
                 </SectionErrorBoundary>
                 <SectionErrorBoundary sectionName="weight-rate">
                   <WeightRateCard
@@ -2158,7 +2180,7 @@ export default function History() {
                             sparkline: nutrition.showSparklines
                               ? nutrition.caloriesSparkline
                               : undefined,
-                            lineColor: THEME.semantic.nutrition,
+                            lineColor: macroAccent.protein,
                           }}
                           rows={[
                             {
@@ -2281,8 +2303,8 @@ export default function History() {
                             {distanceUnitLabel(unit)}
                           </span>
                         </dd>
-                        <dd className="text-micro text-muted-foreground mt-0.5">
-                          {lifetimeTotals.runCount}{" "}
+                        <dd className="text-micro font-mono tabular-nums text-muted-foreground mt-0.5">
+                          {lifetimeTotals.runCount.toLocaleString()}{" "}
                           {lifetimeTotals.runCount === 1 ? "run" : "runs"}
                         </dd>
                       </div>
@@ -2297,8 +2319,8 @@ export default function History() {
                             </span>
                           )}
                         </dd>
-                        <dd className="text-micro text-muted-foreground mt-0.5">
-                          {lifetimeTotals.liftCount}{" "}
+                        <dd className="text-micro font-mono tabular-nums text-muted-foreground mt-0.5">
+                          {lifetimeTotals.liftCount.toLocaleString()}{" "}
                           {/* "lifts", as the figure beside it says "runs":
                               the range card's "sessions" counts both. */}
                           {lifetimeTotals.liftCount === 1 ? "lift" : "lifts"}

@@ -981,6 +981,7 @@ export type ProfileLoad = "loading" | "ready" | "missing" | "failed";
 export interface AuthIdentityContextType {
   user: User | null;
   loading: boolean;
+  profileLoad: ProfileLoad;
   watchAccountCleanup: { retry: () => void } | null;
 }
 
@@ -2263,9 +2264,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       loading: loading || leavingForReload,
+      profileLoad,
       watchAccountCleanup,
     }),
-    [user, loading, leavingForReload, watchAccountCleanup]
+    [user, loading, leavingForReload, profileLoad, watchAccountCleanup]
   );
 
   const actionsValue = useMemo<AuthActionsContextType>(
