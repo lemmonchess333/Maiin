@@ -7,7 +7,8 @@ import { haptic } from "@/lib/haptic";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
-import { BADGE_ART, BADGE_ICONS, type EarnedBadge } from "./badges";
+import { BADGE_ART, BADGE_ICONS, badgeName, type EarnedBadge } from "./badges";
+import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { BadgeHex } from "./BadgeHex";
 import BadgeSheet from "./BadgeSheet";
 
@@ -57,6 +58,7 @@ export default function BadgeShelf({
    *  scroll made before that lands the heading about 25 px off. */
   settled?: boolean;
 }) {
+  const distanceUnit = useDistanceUnit();
   const showAll = isOwn && open;
   const [inspecting, setInspecting] = useState<EarnedBadge | null>(null);
   const ref = useRef<HTMLElement>(null);
@@ -150,7 +152,7 @@ export default function BadgeShelf({
                           imageSrc={BADGE_ART[badge.id]}
                         />
                         <span className="text-xs text-muted-foreground text-center leading-tight">
-                          {badge.name}
+                          {badgeName(badge, distanceUnit)}
                         </span>
                       </Button>
                     ) : (
@@ -163,7 +165,7 @@ export default function BadgeShelf({
                           imageSrc={BADGE_ART[badge.id]}
                         />
                         <span className="text-xs text-muted-foreground text-center leading-tight">
-                          {badge.name}
+                          {badgeName(badge, distanceUnit)}
                         </span>
                       </div>
                     )}

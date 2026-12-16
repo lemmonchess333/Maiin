@@ -478,6 +478,9 @@ export interface UserProfileSocial {
    *  user's home/start isn't broadcast to followers. Explicit `false` opts
    *  out (shares the full route, subject to any explicit privacy zones). */
   hideSharedRouteEnds?: boolean;
+  /** Lock S5: opt-in switch to mirror active streak onto users/{uid}/public/profile.
+   *  Default off (false / absent) so streaks stay private unless enabled. */
+  showStreakOnProfile?: boolean;
 }
 
 /** Run and schedule configuration */
@@ -2409,6 +2412,34 @@ export function useProfileSelector<T>(
     return next;
   }, [store, selector, isEqual]);
   return useSyncExternalStore(store.subscribe, getSelected, getSelected);
+}
+
+const NOOP_SUBSCRIBE = () => () => {};
+
+/**
+ * Like `useProfileSelector`, but returns `selector(null)` when rendered outside
+ * `AuthProvider` (e.g., standalone hook unit tests) instead of throwing.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useOptionalProfileSelector<T>(
+  selector: (profile: UserProfile | null) => T,
+  isEqual: (a: T, b: T) => boolean = Object.is
+): T {
+  const store = use(AuthProfileStoreContext);
+  const cacheRef = useRef<{ initialized: boolean; value: T }>({
+    initialized: false,
+    value: undefined as T,
+  });
+  const subscribe = store ? store.subscribe : NOOP_SUBSCRIBE;
+  const getSelected = useCallback(() => {
+    const next = selector(store ? store.getSnapshot() : null);
+    if (cacheRef.current.initialized && isEqual(cacheRef.current.value, next)) {
+      return cacheRef.current.value;
+    }
+    cacheRef.current = { initialized: true, value: next };
+    return next;
+  }, [store, selector, isEqual]);
+  return useSyncExternalStore(subscribe, getSelected, getSelected);
 }
 
 /**

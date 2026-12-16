@@ -73,6 +73,19 @@ describe("resolveShareRoute (privacy trim)", () => {
     ];
     expect(resolveShareRoute(line, zones)).toBeNull();
   });
+
+  it("clips route start and end when hideEnds is enabled", () => {
+    const longLine: GPSPoint[] = Array.from({ length: 40 }, (_, i) =>
+      pt(51.5 + i * 0.001, -0.1)
+    );
+    const clipped = resolveShareRoute(longLine, [], { hideEnds: true });
+    expect(clipped).not.toBeNull();
+    expect(clipped!.length).toBeLessThan(longLine.length);
+    expect(clipped![0]).not.toEqual(longLine[0]);
+    expect(clipped![clipped!.length - 1]).not.toEqual(
+      longLine[longLine.length - 1]
+    );
+  });
 });
 
 describe("shareRoute", () => {

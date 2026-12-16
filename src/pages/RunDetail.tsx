@@ -513,7 +513,10 @@ function RunDetailContent() {
         fileLabel: `${heading} · ${distanceLabel(run.distance, unit)}`,
         hasGpsTrace,
         points: run.points ?? [],
-        privacy,
+        privacy: {
+          ...privacy,
+          hideEnds: hideSharedRouteEnds !== false,
+        },
         startedAtMs,
         distanceMeters: typeof run.distance === "number" ? run.distance : 0,
         durationSeconds: typeof run.duration === "number" ? run.duration : 0,

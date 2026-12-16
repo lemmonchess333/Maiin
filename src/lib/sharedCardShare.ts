@@ -200,8 +200,9 @@ export interface CardLinkDeps {
 export interface CardShare {
   /** The card's address once its copy is kept, else `fallback`. */
   link: (fallback: string | undefined) => Promise<string | undefined>;
-  /** What became of the share. */
-  finish: (outcome: CardShareOutcome) => void;
+  /** What became of the share. Returns a revoke callback when a newly stored
+   *  unlisted card link was shared, so the caller can let the user take it back. */
+  finish: (outcome: CardShareOutcome) => (() => Promise<void>) | null;
 }
 
 /**
@@ -241,7 +242,7 @@ export function cardLinkSession(deps: CardLinkDeps) {
     tapAt: number = now()
   ): CardShare {
     if (!copy || !online()) {
-      return { link: async (fallback) => fallback, finish: () => {} };
+      return { link: async (fallback) => fallback, finish: () => null };
     }
     const key = JSON.stringify([copy, sources]);
     // Other choices since the last tap: a new token, so one address only
@@ -269,16 +270,18 @@ export function cardLinkSession(deps: CardLinkDeps) {
         return carried ? sharedCardUrl(mine.token) : fallback;
       },
       finish(outcome) {
-        if (finished || mine.token !== token) return;
+        if (finished || mine.token !== token) return null;
         finished = true;
         if (carried && outcome === "shared") {
-          // Someone has this address now: its page stays.
+          // Someone has this address now: its page stays unless revoked.
+          const sharedToken = mine.token;
           rotate(false);
-          return;
+          return () => deps.remove(sharedToken);
         }
         // The tap had expired: the next tap shares the same copy.
-        if (outcome === "failed") return;
+        if (outcome === "failed") return null;
         rotate(true);
+        return null;
       },
     };
   }

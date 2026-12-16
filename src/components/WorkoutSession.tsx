@@ -194,6 +194,7 @@ import { logger } from "@/lib/logger";
 import { useScrollEdges } from "@/hooks/useScrollEdges";
 import WorkoutProgress from "@/components/workout/WorkoutProgress";
 import WorkoutRestTimer from "@/components/workout/WorkoutRestTimer";
+import { unlockRestAudio } from "@/lib/restAudio";
 import SetCheck from "@/components/workout/SetCheck";
 import { sessionLeadArt } from "@/lib/formArtCutouts";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -993,6 +994,37 @@ export default function WorkoutSession({
     }
   }, []);
 
+  // Rest timer: the rest fixed in Settings → Lift plan, or the
+  // plan's suggestion by role and reps, shorter in a plan built for 30
+  // minutes (`restSecondsFor`, Lift4 (5)). Restored from the draft when
+  // returning mid-rest so leaving a workout does not wipe the countdown.
+  const fixedRest =
+    typeof profile?.defaultRestSeconds === "number"
+      ? profile.defaultRestSeconds
+      : undefined;
+  const [rest, setRest] = useState<{
+    id: number;
+    startedAt: number;
+    target: number;
+  } | null>(() => {
+    if (
+      typeof initialDraft?.restStartedAt === "number" &&
+      typeof initialDraft?.restTarget === "number" &&
+      initialDraft.restTarget > 0 &&
+      Date.now() - initialDraft.restStartedAt <
+        initialDraft.restTarget * 1000 + 60_000
+    ) {
+      return {
+        id: 1,
+        startedAt: initialDraft.restStartedAt,
+        target: initialDraft.restTarget,
+      };
+    }
+    return null;
+  });
+  const isResting = rest !== null;
+  const restSequence = useRef(rest ? 1 : 0);
+
   useEffect(() => {
     const hasProgress = setLogs.some((exSets) =>
       exSets.some((s) => s.completed)
@@ -1013,7 +1045,7 @@ export default function WorkoutSession({
           `${exSets.length}:${exSets.map((s) => (s.completed ? "1" : "0")).join("")}`
       )
       .join("|");
-    const immediateSig = `${completedSig}::${currentExIndex}::${Object.keys(skippedRows).join(",")}::${prescription.exercises.length}::${prescription.supersets?.length ?? 0}::${prescription.swaps?.length ?? 0}`;
+    const immediateSig = `${completedSig}::${currentExIndex}::${Object.keys(skippedRows).join(",")}::${prescription.exercises.length}::${prescription.supersets?.length ?? 0}::${prescription.swaps?.length ?? 0}::${rest?.startedAt ?? ""}:${rest?.target ?? ""}`;
 
     if (
       !hasProgress &&
@@ -1044,6 +1076,9 @@ export default function WorkoutSession({
         prescription,
         skippedRows,
         programmeContext: sessionProgrammeContext,
+        ...(rest
+          ? { restStartedAt: rest.startedAt, restTarget: rest.target }
+          : {}),
       });
       if (stored) hasRecoveryDraft.current = true;
     };
@@ -1078,6 +1113,7 @@ export default function WorkoutSession({
     sessionProgrammeContext,
     sessionStartedAt,
     cancelPendingDraft,
+    rest,
   ]);
 
   // Flush any debounced keystroke draft before backgrounding or unmount (and
@@ -1136,20 +1172,6 @@ export default function WorkoutSession({
     };
   }, [sessionUid]);
 
-  // Rest timer: the rest fixed in Settings → Lift plan, or the
-  // plan's suggestion by role and reps, shorter in a plan built for 30
-  // minutes (`restSecondsFor`, Lift4 (5)).
-  const fixedRest =
-    typeof profile?.defaultRestSeconds === "number"
-      ? profile.defaultRestSeconds
-      : undefined;
-  const [rest, setRest] = useState<{
-    id: number;
-    startedAt: number;
-    target: number;
-  } | null>(null);
-  const isResting = rest !== null;
-  const restSequence = useRef(0);
   const reduceMotion = useReducedMotion();
   /* The session's own screen, once drawn: the app under it is out of
      reach (the tab bar, Train, the page's scroll) while it is up. */
@@ -1508,6 +1530,7 @@ export default function WorkoutSession({
      when set, otherwise the lift's planned rest. */
   const startRest = useCallback(
     (exercise: ProgramExercise | undefined, afterWarmup = false) => {
+      unlockRestAudio();
       const customSeconds = exercise
         ? restOverrides[exercise.exerciseId]
         : undefined;
@@ -3866,7 +3889,7 @@ export default function WorkoutSession({
             <div className="flex flex-wrap gap-2 border-t border-border/40 p-3">
               <Button
                 variant="secondary"
-                size="sm"
+                size="md"
                 className={cn("min-w-fit flex-1", SECONDARY_ON_CARD_EDGE)}
                 leftIcon={<Plus className="size-4" aria-hidden="true" />}
                 onClick={() => {
@@ -3878,7 +3901,7 @@ export default function WorkoutSession({
               </Button>
               <Button
                 variant="ghost"
-                size="sm"
+                size="md"
                 className="ml-auto text-muted-foreground"
                 onClick={() => {
                   haptic("select");

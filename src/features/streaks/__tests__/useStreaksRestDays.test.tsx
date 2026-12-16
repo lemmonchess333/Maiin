@@ -102,7 +102,7 @@ async function settle() {
 describe("useStreaks — the plan's rest days keep the streak", () => {
   it("a lifter who logs only lifts keeps every day, and saves the day it is kept through", async () => {
     // Lifts today and three days ago, each week; logged for two weeks.
-    h.profile = lifterOn(0, 3);
+    h.profile = { ...lifterOn(0, 3), showStreakOnProfile: true };
     h.workouts = workouts([0, 3, 7, 10]);
     const view = await settle();
     expect(view.result.current.currentStreak).toBe(11);
@@ -117,7 +117,7 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
       [1, 2, 4, 5, 6, 8, 9].map(day)
     );
     // Kept through the three rest days ahead, to the day before the next
-    // lift: what the server's nudge and the public profile read.
+    // lift: what the server's nudge and the opted-in public profile read.
     expect(readDoc(STREAKS)).toMatchObject({
       anchorStreak: 11,
       anchorDate: day(0),
@@ -128,6 +128,14 @@ describe("useStreaks — the plan's rest days keep the streak", () => {
       currentStreak: 11,
       lastActiveDate: day(-3),
     });
+  });
+
+  it("keeps the streak off the public profile unless showStreakOnProfile is enabled (Lock S5)", async () => {
+    h.profile = lifterOn(0, 3);
+    h.workouts = workouts([0, 3, 7, 10]);
+    await settle();
+    await waitFor(() => expect(readDoc(STREAKS)?.currentStreak).toBe(11));
+    expect(readDoc("users/lifter/public/profile")).toBeUndefined();
   });
 
   it("on a rest day, the day counts and nothing is asked of it", async () => {
