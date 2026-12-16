@@ -16,6 +16,7 @@
  * missing behaviour your hook needs, extend `firestoreFake.ts`.
  */
 import { act } from "@testing-library/react";
+import { resetSharedStreams } from "@/lib/sharedStreamRegistry";
 import { firestoreFake, type FailOp } from "./firestoreFake";
 
 /** Wipe all documents, listeners and the write log. Call in `beforeEach`. */
@@ -30,6 +31,7 @@ export function resetFirestore(): void {
       "UNFIRED_FAILURE " + JSON.stringify(firestoreFake.armedFailures)
     );
   }
+  resetSharedStreams();
   firestoreFake.reset();
 }
 

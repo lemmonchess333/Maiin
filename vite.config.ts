@@ -255,7 +255,44 @@ export default defineConfig(({ mode }) => ({
         // pinned to firebase-analytics below, which is lazy too.
         codeSplitting: {
           includeDependenciesRecursively: false,
-          groups: [{ name: chunkFor, debugName: "pinned packages" }],
+          groups: [
+            { name: chunkFor, priority: 20, debugName: "pinned packages" },
+            // Collapse 110+ tiny ~200 B lucide-react icon files into one pure
+            // leaf chunk (~44 KB raw / ~14 KB gzip). Lucide icons import only
+            // React, so they can never create a static edge to any lazy feature.
+            {
+              name: "lucide-icons",
+              test: /node_modules\/lucide-react\//,
+              priority: 15,
+              debugName: "lucide icons",
+            },
+            // Merge the tiny runtime modules already preloaded by index.html on
+            // cold start into one chunk, eliminating a dozen sub-2 KB cold-start
+            // fetches without moving any lazy code onto the critical path.
+            {
+              name: "core-runtime",
+              test: /\/src\/(?:lib\/(?:analyticsClient|bootTrace|firebaseApp|lifecycleAnalytics|localStore|logger|nativeAuth|platform|toast|utils|weightUnits)|components\/ui\/buttonClasses)\.[tj]sx?$/,
+              priority: 14,
+              debugName: "cold-start core runtime",
+            },
+            // Merge shared non-entry UI primitives (excluding BottomSheet) into
+            // one compact ~32 KB chunk; coldStart and heavy lazy SDKs stay isolated.
+            {
+              name: (id, ctx) => sharedAppChunkFor(id, ctx, "ui"),
+              priority: 13,
+              minShareCount: 2,
+              debugName: "shared UI primitives",
+            },
+            // Merge small shared non-entry app helpers (<= 8 KB per module)
+            // into one compact chunk while keeping large feature libs lazy.
+            {
+              name: (id, ctx) => sharedAppChunkFor(id, ctx, "app"),
+              priority: 12,
+              minShareCount: 2,
+              maxModuleSize: 8192,
+              debugName: "small shared app helpers",
+            },
+          ],
         },
       },
     },
@@ -326,4 +363,84 @@ function chunkFor(id: string) {
   )
     return "vendor";
   return undefined;
+}
+
+const HEAVY_LAZY_MODULE_RE =
+  /node_modules\/(?:maplibre-gl|three|recharts|victory-vendor|d3-[^/]+|@zxing|react-body-highlighter|date-fns|(?:@firebase|firebase)\/(?:storage|functions|messaging|analytics|installations))\/|\/src\/(?:data\/(?:exercises|formArtCutouts)|lib\/(?:bodyRig|foodDatabase|nlFoodParser|workoutTemplates|programEngine|spaceDefs|routeMapImage|basemap|maplibreWorker)|components\/ui\/BottomSheet)\b/;
+
+interface MinimalModuleInfo {
+  isEntry?: boolean;
+  importers?: readonly string[];
+  dynamicImporters?: readonly string[];
+  importedIds?: readonly string[];
+}
+
+interface MinimalChunkingContext {
+  getModuleInfo(id: string): MinimalModuleInfo | null;
+}
+
+function isStaticEntryDep(
+  startId: string,
+  ctx: MinimalChunkingContext
+): boolean {
+  const seen = new Set<string>([startId]);
+  const stack = [startId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    const info = ctx.getModuleInfo(id);
+    if (!info) continue;
+    if (info.isEntry) return true;
+    for (const importer of info.importers ?? []) {
+      if (!seen.has(importer)) {
+        seen.add(importer);
+        stack.push(importer);
+      }
+    }
+  }
+  return false;
+}
+
+function reachesHeavyLazy(
+  startId: string,
+  ctx: MinimalChunkingContext
+): boolean {
+  const seen = new Set<string>([startId]);
+  const stack = [startId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (HEAVY_LAZY_MODULE_RE.test(id)) return true;
+    const info = ctx.getModuleInfo(id);
+    if (!info) continue;
+    for (const dep of info.importedIds ?? []) {
+      if (!seen.has(dep)) {
+        seen.add(dep);
+        stack.push(dep);
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Groups shared non-entry UI primitives and small app helpers into compact
+ * chunks (`ui-primitives` and `app-core`) without letting `index.html` preload
+ * them, forcing dynamically imported boundaries together, or letting heavy lazy
+ * SDKs/datasets ride along.
+ */
+function sharedAppChunkFor(
+  id: string,
+  ctx: MinimalChunkingContext,
+  kind: "ui" | "app"
+): string | undefined {
+  const matches =
+    kind === "ui"
+      ? /\/src\/components\/ui\/[^/]+\.[tj]sx?$/.test(id)
+      : /\/src\/(?:lib|utils|hooks)\//.test(id);
+  if (!matches) return undefined;
+  if (HEAVY_LAZY_MODULE_RE.test(id)) return undefined;
+  const info = ctx.getModuleInfo(id);
+  if ((info?.dynamicImporters?.length ?? 0) > 0) return undefined;
+  if (isStaticEntryDep(id, ctx)) return undefined;
+  if (reachesHeavyLazy(id, ctx)) return undefined;
+  return kind === "ui" ? "ui-primitives" : "app-core";
 }

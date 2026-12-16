@@ -1,5 +1,11 @@
 import { recentWaterSizes, rememberWaterSize } from "@/lib/recentWaterSizes";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import {
+  useState,
+  useEffect,
+  useCallback,
+  useMemo,
+  useSyncExternalStore,
+} from "react";
 import { doc, onSnapshot, type Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth";
@@ -25,12 +31,146 @@ import {
   type WaterReceipt,
 } from "@/lib/waterActions";
 import { readJson, scopedKey } from "@/lib/localStore";
+import { registerSharedStreamReset } from "@/lib/sharedStreamRegistry";
 import { toast } from "@/lib/toast";
 export interface WaterLog {
   ml: number;
   targetMl: number;
   updatedAt: Timestamp;
 }
+
+interface WaterStreamSnapshot {
+  key: string | null;
+  ml: number;
+  receipts: Record<string, WaterReceipt>;
+  readError: boolean;
+}
+
+const EMPTY_WATER_SNAPSHOT: WaterStreamSnapshot = {
+  key: null,
+  ml: 0,
+  receipts: {},
+  readError: false,
+};
+
+interface SharedWaterStream {
+  key: string;
+  uid: string;
+  day: string;
+  gen: number;
+  snapshot: WaterStreamSnapshot;
+  listeners: Set<() => void>;
+  unsubscribe: (() => void) | null;
+}
+
+const sharedWaterStreams = new Map<string, SharedWaterStream>();
+
+registerSharedStreamReset(() => {
+  for (const stream of sharedWaterStreams.values()) {
+    stream.gen += 1;
+    stream.unsubscribe?.();
+    stream.unsubscribe = null;
+    stream.listeners.clear();
+  }
+  sharedWaterStreams.clear();
+});
+
+/** Diagnostic/test helper: count of live shared waterLog streams currently open. */
+export function activeSharedWaterStreamCount(): number {
+  return sharedWaterStreams.size;
+}
+
+function emitWaterStream(stream: SharedWaterStream) {
+  for (const listener of stream.listeners) listener();
+}
+
+function attachWaterStream(stream: SharedWaterStream) {
+  stream.unsubscribe?.();
+  stream.unsubscribe = null;
+  const myGen = ++stream.gen;
+  stream.unsubscribe = onSnapshot(
+    doc(db, "users", stream.uid, "waterLog", stream.day),
+    (snap) => {
+      if (stream.gen !== myGen) return;
+      const data = snap.data() ?? {};
+      const receipts = data.waterReceipts ?? {};
+      /* This snapshot is the proof a committed action was waiting for,
+         so retire it here rather than on a timer. */
+      retireSettled(stream.uid, receipts);
+      stream.snapshot = {
+        key: stream.key,
+        ml: resolveConsumedMl(data),
+        receipts,
+        readError: false,
+      };
+      emitWaterStream(stream);
+    },
+    () => {
+      if (stream.gen !== myGen) return;
+      stream.snapshot = {
+        ...stream.snapshot,
+        readError: true,
+      };
+      emitWaterStream(stream);
+    }
+  );
+}
+
+function subscribeWaterStream(
+  uid: string | null,
+  day: string,
+  listener: () => void
+): () => void {
+  if (!uid) return () => {};
+  const key = `${uid}/${day}`;
+  let stream = sharedWaterStreams.get(key);
+  if (!stream) {
+    stream = {
+      key,
+      uid,
+      day,
+      gen: 0,
+      snapshot: EMPTY_WATER_SNAPSHOT,
+      listeners: new Set(),
+      unsubscribe: null,
+    };
+    sharedWaterStreams.set(key, stream);
+  }
+  const bound = stream;
+  bound.listeners.add(listener);
+  if (!bound.unsubscribe) {
+    attachWaterStream(bound);
+  }
+  return () => {
+    bound.listeners.delete(listener);
+    if (bound.listeners.size === 0) {
+      bound.gen += 1;
+      bound.unsubscribe?.();
+      bound.unsubscribe = null;
+      if (sharedWaterStreams.get(key) === bound) {
+        sharedWaterStreams.delete(key);
+      }
+    }
+  };
+}
+
+function getWaterStreamSnapshot(
+  uid: string | null,
+  day: string
+): WaterStreamSnapshot {
+  if (!uid) return EMPTY_WATER_SNAPSHOT;
+  return (
+    sharedWaterStreams.get(`${uid}/${day}`)?.snapshot ?? EMPTY_WATER_SNAPSHOT
+  );
+}
+
+function retryWaterStream(uid: string | null, day: string) {
+  if (!uid) return;
+  const stream = sharedWaterStreams.get(`${uid}/${day}`);
+  if (!stream) return;
+  attachWaterStream(stream);
+}
+
 /**
  * A day's water: its total, its drinks and the controls that change them.
  *
@@ -40,20 +180,16 @@ export interface WaterLog {
  * `waterLog/{date}` document, the same document and the same receipts a
  * drink logged on the day writes, so a phone, a second tab or the Watch
  * (W1a, writing its own day directly) all add to one total.
+ *
+ * Concurrent consumers for the same `(uid, day)` share one ref-counted
+ * Firestore listener.
  */
 export function useWaterLog(date?: string) {
   const { user, profile } = useAuth();
   const uid = user?.uid ?? null;
   const [clockDay, setToday] = useState(localDateString);
   const day = date ?? clockDay;
-  const [snapshot, setSnapshot] = useState<{
-    key: string;
-    ml: number;
-    receipts: Record<string, WaterReceipt>;
-  } | null>(null);
   const [, refresh] = useState(0);
-  const [readVersion, setReadVersion] = useState(0);
-  const [readError, setReadError] = useState(false);
   const target = useMemo(
     () => resolveTargetMl({ targetWaterGlasses: profile?.targetWaterGlasses }),
     [profile?.targetWaterGlasses]
@@ -84,26 +220,21 @@ export function useWaterLog(date?: string) {
     };
   }, []);
   const key = `${uid}/${day}`;
-  useEffect(() => {
-    if (!uid) return;
-    return onSnapshot(
-      doc(db, "users", uid, "waterLog", day),
-      (snap) => {
-        const data = snap.data() ?? {};
-        const receipts = data.waterReceipts ?? {};
-        /* This snapshot is the proof a committed action was waiting for,
-           so retire it here rather than on a timer. */
-        retireSettled(uid, receipts);
-        setSnapshot({
-          key: `${uid}/${day}`,
-          ml: resolveConsumedMl(data),
-          receipts,
-        });
-        setReadError(false);
-      },
-      () => setReadError(true)
-    );
-  }, [uid, day, readVersion]);
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeWaterStream(uid, day, listener),
+    [uid, day]
+  );
+  const getSnapshot = useCallback(
+    () => getWaterStreamSnapshot(uid, day),
+    [uid, day]
+  );
+  const streamSnapshot = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getSnapshot
+  );
+  const snapshot = streamSnapshot.key === key ? streamSnapshot : null;
+  const readError = streamSnapshot.readError;
   const pending = uid ? pendingWater(uid) : [];
   /* Committed-but-unconfirmed actions ride alongside the pending ones,
      in queuedAt order so an undo still lands behind its drink. Once the
@@ -235,7 +366,7 @@ export function useWaterLog(date?: string) {
           ? "Saved on this device. It’ll sync when you’re back online."
           : "",
     retry: () => {
-      setReadVersion((v) => v + 1);
+      retryWaterStream(uid, day);
       if (uid) void flushWater(uid);
     },
   };
