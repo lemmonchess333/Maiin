@@ -699,7 +699,12 @@ export default function History() {
     lifetimeRuns.refresh();
   }, [refreshRangeRuns, refreshTrainingRuns, lifetimeRuns]);
   // Lifetime totals below need EVERY workout, not just the newest 50.
-  const { workouts, loading: workoutsLoading } = useWorkouts({
+  const {
+    workouts,
+    loading: workoutsLoading,
+    failed: workoutsFailed,
+    refresh: refreshWorkouts,
+  } = useWorkouts({
     coverage: "complete",
   });
   const uid = useUid();
@@ -709,16 +714,19 @@ export default function History() {
     hasMore: mealsPastWindow,
     loading: mealsLoading,
     error: mealsError,
+    refresh: refreshMeals,
   } = useMeals();
   /* The nutrition section reads its OWN range-scoped query rather than
      slicing the 400-doc `useMeals` window, which silently truncated 3M / 6M
      / 1Y for anyone logging more than a couple of meals a day. `* 2` because
      every stat card carries a delta against the preceding comparable period,
      so the fetch has to cover both halves. */
-  const { meals: rangeMeals, loading: rangeMealsLoading } = useMealsInRange(
-    uid,
-    rangeDays * 2
-  );
+  const {
+    meals: rangeMeals,
+    loading: rangeMealsLoading,
+    failed: rangeMealsFailed,
+    retry: retryRangeMeals,
+  } = useMealsInRange(uid, rangeDays * 2);
   // The window above is every meal for an account that fits in it, so the
   // lifetime figures read nothing more; past it, one read a session.
   const lifetimeMeals = useLifetimeMealStats({
@@ -862,6 +870,9 @@ export default function History() {
   } = usePullToRefresh({
     onRefresh: () => {
       refreshRuns();
+      refreshWorkouts?.();
+      void refreshMeals?.();
+      retryRangeMeals?.();
     },
     minDisplayMs: 600,
   });
@@ -1341,9 +1352,16 @@ export default function History() {
    * error reportable at all.
    */
   const runsFailed = runsError || lifetimeRuns.failed;
+  const liftingFailed = workoutsFailed;
+  const nutritionFailed = Boolean(mealsError) || rangeMealsFailed;
+  const failedSources: string[] = [];
+  if (runsFailed) failedSources.push("runs");
+  if (liftingFailed) failedSources.push("workouts");
+  if (nutritionFailed) failedSources.push("meals");
   const showRunningSection =
     runningHasLifetime || runningHasWindow || runsFailed;
-  const showLiftingSection = liftingHasLifetime || liftingHasWindow;
+  const showLiftingSection =
+    liftingHasLifetime || liftingHasWindow || liftingFailed;
 
   const renderRunningEmptyNote = runningHasLifetime && !runningHasWindow;
   const renderLiftingEmptyNote = liftingHasLifetime && !liftingHasWindow;
@@ -1360,7 +1378,8 @@ export default function History() {
      every account, so nothing logged so far is not yet day one: the first
      time, the page waits for them (`readsAnswered`), and while a later
      read is out (a refresh, another range) the last answer stands. */
-  const nothingLoggedSoFar = !showRunningSection && !showLiftingSection;
+  const nothingLoggedSoFar =
+    !showRunningSection && !showLiftingSection && !nutritionFailed;
   const [coldStartSettled, setColdStartSettled] = useState(false);
   if (!dataLoading && coldStartSettled !== nothingLoggedSoFar)
     setColdStartSettled(nothingLoggedSoFar);
@@ -1672,6 +1691,36 @@ export default function History() {
                 </div>
               )}
 
+            {filter === "analytics" &&
+              view === "overview" &&
+              !dataLoading &&
+              failedSources.length > 0 && (
+                <div
+                  role="alert"
+                  className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
+                >
+                  <p className="text-sm font-semibold text-foreground">
+                    Couldn’t load your {formatSourceList(failedSources)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Your data is safe. Tropos couldn’t read it just now.
+                  </p>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      if (runsFailed) refreshRuns();
+                      if (liftingFailed) refreshWorkouts?.();
+                      if (nutritionFailed) {
+                        void refreshMeals?.();
+                        retryRangeMeals?.();
+                      }
+                    }}
+                  >
+                    Try again
+                  </Button>
+                </div>
+              )}
+
             {/* Cold-start: one calm expectation-setting card instead of a
                 wall of zeroed rings + redundant PI strip. It stays while
                 a refresh reads again, as `isAnalyticsColdStart` does. */}
@@ -1913,6 +1962,25 @@ export default function History() {
                     <Skeleton className="h-24 w-full rounded-xl" />
                     <ChartSkeleton />
                   </div>
+                ) : liftingFailed ? (
+                  <div
+                    role="alert"
+                    className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
+                  >
+                    <p className="text-sm font-semibold text-foreground">
+                      Couldn’t load your workouts
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Your workouts are safe. Tropos couldn’t read them just
+                      now.
+                    </p>
+                    <Button
+                      variant="lifting-tinted"
+                      onClick={() => refreshWorkouts?.()}
+                    >
+                      Try again
+                    </Button>
+                  </div>
                 ) : renderLiftingEmptyNote ? (
                   <p className="text-xs text-muted-foreground italic px-1">
                     No workouts in this period
@@ -1988,7 +2056,8 @@ export default function History() {
 
             {filter === "analytics" &&
               view === "lifting" &&
-              !workoutsLoading && (
+              !workoutsLoading &&
+              !liftingFailed && (
                 <SectionErrorBoundary sectionName="workout-history-list">
                   <WorkoutHistoryList workouts={workouts} />
                 </SectionErrorBoundary>
@@ -2077,6 +2146,27 @@ export default function History() {
                   <div className="space-y-2">
                     <Skeleton className="h-24 w-full rounded-xl" />
                     <ChartSkeleton />
+                  </div>
+                ) : nutritionFailed ? (
+                  <div
+                    role="alert"
+                    className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
+                  >
+                    <p className="text-sm font-semibold text-foreground">
+                      Couldn’t load your food diary
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Your meals are safe. Tropos couldn’t read them just now.
+                    </p>
+                    <Button
+                      variant="nutrition-tinted"
+                      onClick={() => {
+                        void refreshMeals?.();
+                        retryRangeMeals?.();
+                      }}
+                    >
+                      Try again
+                    </Button>
                   </div>
                 ) : renderNutritionEmptyNote ? (
                   <>

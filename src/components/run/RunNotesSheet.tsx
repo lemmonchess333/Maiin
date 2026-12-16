@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
+import { settleWrite } from "@/lib/settleWrite";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -65,12 +66,19 @@ export default function RunNotesSheet({
     haptic("light");
     try {
       const nextNotes = trimmedNotes.length > 0 ? trimmedNotes : null;
-      await updateDocGuarded(doc(db, "users", uid, "runs", runId), {
-        notes: nextNotes,
-        relativeEffort: effort,
-      });
+      const outcome = await settleWrite(
+        updateDocGuarded(doc(db, "users", uid, "runs", runId), {
+          notes: nextNotes,
+          relativeEffort: effort,
+        }),
+        { label: "RunNotesSheet.save" }
+      );
       onSaved({ notes: nextNotes, relativeEffort: effort });
-      toast.success("Run notes saved");
+      toast.success(
+        outcome === "queued"
+          ? "Run notes saved on this phone"
+          : "Run notes saved"
+      );
       onOpenChange(false);
     } catch (err) {
       logger.error("RunNotesSheet save failed:", err);

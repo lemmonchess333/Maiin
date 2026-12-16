@@ -72,24 +72,21 @@ import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
  * the week from the same `planWeekSchedule(liftDays, weeklyRunDays, …)`
  * derivation, so what the runway preview shows is what the save writes.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatClock } from "@/utils/formatters";
 import { useSearchParams } from "react-router-dom";
-import { Minus, Plus } from "lucide-react";
+import { Check, Minus, Plus } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
 import { Button } from "@/components/ui/Button";
+import { IconButton } from "@/components/ui/IconButton";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Toggle } from "@/components/ui/Toggle";
 import RaceGoalPlanner from "@/components/program/RaceGoalPlanner";
 import RacePlanProNote from "./RacePlanProNote";
-import PhotoChoiceCards, {
-  type PhotoChoice,
-} from "@/components/program/PhotoChoiceCards";
-import { PLAN_GOAL_PHOTOS } from "@/lib/planPhotos";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import {
   getRaceGoalPlannerState,
@@ -256,30 +253,30 @@ function bindsRace(spaceId: string, distance: RaceDistance): boolean {
  *  "3:59:00"). */
 const formatRaceTime = formatClock;
 
-/** Whether the runner is training for a race. The stored mode follows from
- *  the answer (Run9a); the words never name it. Run9's starter goal sits
- *  between the two for those it is offered to (`starterOffered`). */
-/** The running goal's cards (DESIGN_GUIDE §14m rule 26): each a photograph with
- *  one fact. "Training for a race" shows the race's own place once the
- *  goal is bound to one, and says which race. */
+interface RunGoalOption {
+  value: RunMode;
+  label: string;
+  fact: string;
+  /** Real bound race place editorial thumbnail (e.g. London Marathon); omitted
+   *  for non-race modes so Settings stays calm without generic stock photos. */
+  placeThumb?: string | null;
+}
+
 function raceOrNotOptions(
   starterOffered: boolean,
   race: { spaceId: string; name: string }
-): PhotoChoice<RunMode>[] {
+): RunGoalOption[] {
   const racePlace = race.spaceId ? spaceEditorialImage(race.spaceId) : null;
   return [
     {
       value: "freeform",
       label: "No race",
       fact: "Run when you like",
-      photo: PLAN_GOAL_PHOTOS.freeform,
-      focus: "50% 40%",
     },
     {
       value: "rolling",
       label: "Plan, no race",
       fact: "Keep fit, 5K or 10K",
-      photo: PLAN_GOAL_PHOTOS.rolling,
     },
     ...(starterOffered
       ? [
@@ -287,8 +284,6 @@ function raceOrNotOptions(
             value: "starter" as const,
             label: STARTER_GOAL_NAME,
             fact: "About nine weeks",
-            photo: PLAN_GOAL_PHOTOS.starter,
-            focus: "50% 25%",
           },
         ]
       : []),
@@ -296,9 +291,127 @@ function raceOrNotOptions(
       value: "race_prep",
       label: "Training for a race",
       fact: (racePlace && race.name) || "A plan to race day",
-      photo: racePlace ?? PLAN_GOAL_PHOTOS.race_prep,
+      placeThumb: racePlace,
     },
   ];
+}
+
+function RunGoalRadioGroup({
+  options,
+  value,
+  onChange,
+}: {
+  options: readonly RunGoalOption[];
+  value: RunMode;
+  onChange: (next: RunMode) => void;
+}) {
+  const groupId = useId();
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const selectedIndex = options.findIndex((o) => o.value === value);
+  const tabbable = selectedIndex >= 0 ? selectedIndex : 0;
+
+  function select(index: number) {
+    const opt = options[index];
+    if (!opt) return;
+    refs.current[index]?.focus();
+    if (opt.value !== value) {
+      haptic("select");
+      onChange(opt.value);
+    }
+  }
+
+  function onKeyDown(e: React.KeyboardEvent, index: number) {
+    const last = options.length - 1;
+    const next =
+      e.key === "ArrowRight" || e.key === "ArrowDown"
+        ? index === last
+          ? 0
+          : index + 1
+        : e.key === "ArrowLeft" || e.key === "ArrowUp"
+          ? index === 0
+            ? last
+            : index - 1
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? last
+              : e.key === " " || e.key === "Enter"
+                ? index
+                : null;
+    if (next === null) return;
+    e.preventDefault();
+    select(next);
+  }
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Running goal"
+      className="rounded-xl bg-card overflow-hidden divide-y divide-border/40 surface-flat"
+    >
+      {options.map((opt, index) => {
+        const selected = index === selectedIndex;
+        const optId = `${groupId}-${opt.value}`;
+        return (
+          <Button
+            key={opt.value}
+            ref={(el) => {
+              refs.current[index] = el;
+            }}
+            type="button"
+            variant="ghost"
+            fullWidth
+            role="radio"
+            aria-checked={selected}
+            aria-labelledby={`${optId}-label`}
+            aria-describedby={`${optId}-desc`}
+            tabIndex={index === tabbable ? 0 : -1}
+            onClick={() => select(index)}
+            onKeyDown={(e) => onKeyDown(e, index)}
+            className={cn(
+              "h-auto min-h-[56px] justify-start gap-3 rounded-none px-[16px] py-3 text-left whitespace-normal font-normal",
+              selected
+                ? "bg-running/8 ring-1 ring-inset ring-running hover:bg-running/10"
+                : "hover:bg-muted/35"
+            )}
+          >
+            {opt.placeThumb && (
+              <img
+                src={opt.placeThumb}
+                alt=""
+                className="size-10 shrink-0 rounded-lg object-cover"
+              />
+            )}
+            <span className="min-w-0 flex-1">
+              <span
+                id={`${optId}-label`}
+                className="block text-sm font-semibold text-foreground leading-tight"
+              >
+                {opt.label}
+              </span>
+              <span
+                id={`${optId}-desc`}
+                className="mt-0.5 block text-xs text-muted-foreground leading-snug"
+              >
+                {opt.fact}
+              </span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={cn(
+                "size-5 shrink-0 rounded-full flex items-center justify-center transition-colors duration-150",
+                selected
+                  ? "bg-running text-white"
+                  : "border border-border/80 bg-transparent"
+              )}
+            >
+              {selected && <Check className="size-3" strokeWidth={2.75} />}
+            </span>
+          </Button>
+        );
+      })}
+    </div>
+  );
 }
 
 /**
@@ -1330,12 +1443,13 @@ export default function RunPlanSettings({
         <>
           {/* ── Race or not ───────────────────────────────────────────────
           Run9a: the plan is a race goal or nothing, so the question is
-          whether there is a race. Photograph cards, as the race's
-          Distance below (DESIGN_GUIDE §14m rule 26). */}
+          whether there is a race. Grouped iOS Settings rows keep 2-deep
+          Settings calm while preserving the real bound race's place photo. */}
           <div className="space-y-2">
-            <SectionHeading size="compact">Running goal</SectionHeading>
-            <PhotoChoiceCards<RunMode>
-              ariaLabel="Running goal"
+            <SectionHeading size="compact" className="px-1">
+              Running goal
+            </SectionHeading>
+            <RunGoalRadioGroup
               options={raceOrNotOptions(starterOffered, {
                 spaceId: raceEventSpaceId,
                 name: raceEventName.trim(),
@@ -1513,9 +1627,10 @@ export default function RunPlanSettings({
                   )}
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
+                <IconButton
+                  variant="secondary"
                   aria-label="Decrease run days"
+                  icon={<Minus className="size-4" />}
                   onClick={() => {
                     haptic();
                     setWeeklyRunDays((n) => Math.max(minRunDays, n - 1));
@@ -1523,25 +1638,22 @@ export default function RunPlanSettings({
                   disabled={weeklyRunDays <= minRunDays}
                   /* px, not rem: a control keeps its size with larger text,
                  so the heading beside it keeps the row (largeText). */
-                  className="size-[44px] rounded-lg bg-muted text-foreground inline-flex items-center justify-center transition-transform motion-safe:active:scale-95 disabled:opacity-40"
-                >
-                  <Minus className="size-4" />
-                </button>
+                  className="size-[44px] rounded-lg"
+                />
                 <span className="font-mono tabular-nums text-sm font-semibold min-w-[1.5rem] text-center">
                   {weeklyRunDays}
                 </span>
-                <button
-                  type="button"
+                <IconButton
+                  variant="secondary"
                   aria-label="Increase run days"
+                  icon={<Plus className="size-4" />}
                   onClick={() => {
                     haptic();
                     setWeeklyRunDays((n) => Math.min(7, n + 1));
                   }}
                   disabled={weeklyRunDays >= 7}
-                  className="size-[44px] rounded-lg bg-muted text-foreground inline-flex items-center justify-center transition-transform motion-safe:active:scale-95 disabled:opacity-40"
-                >
-                  <Plus className="size-4" />
-                </button>
+                  className="size-[44px] rounded-lg"
+                />
               </div>
             </div>
           )}
@@ -1585,11 +1697,7 @@ export default function RunPlanSettings({
             </div>
           )}
 
-          {/* ── Pgm6 tuning knobs (race prep only — they shape the periodised
-          generator; freeform has no scheduled sessions to tune). Moved here
-          from ProgrammeSettings' full variant (D14 dedupe): the focused
-          run editor is the ONE place run-plan fields are edited. Bounded
-          presets; `standard` is byte-identical to the untuned plan. */}
+          {/* ── Pgm6 tuning knobs (race prep and rolling plans) ── */}
           {(runMode === "race_prep" || runMode === "rolling") && (
             <>
               <div className="space-y-2">

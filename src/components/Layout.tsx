@@ -40,6 +40,7 @@ import { m, AnimatePresence } from "framer-motion";
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useSwipeNavigation } from "@/hooks/useSwipeNavigation";
+import { useEdgeSwipeBack } from "@/hooks/useEdgeSwipeBack";
 import { useDesktopNavShortcuts } from "@/hooks/useDesktopNavShortcuts";
 import { useTabScrollRestore } from "@/hooks/useTabScrollRestore";
 import {
@@ -139,6 +140,19 @@ export default function Layout() {
   // Not now / the close X), and five more ways to leave beneath it were
   // five ways to leave without deciding — while the fixed bar sat over
   // the legal links on a short phone. Its bottom padding goes with it.
+  // Pushed 2-deep detail and sub-settings screens own their own back bar
+  // and belong to no root tab on mobile, so hide the floating mobile capsule
+  // (desktop keeps its left sidebar) and zero --tab-bar-height so sticky
+  // bottom bars dock flush above the home indicator.
+  const isPushedDetailRoute =
+    location.pathname.startsWith("/settings/") ||
+    location.pathname.startsWith("/workout/") ||
+    location.pathname.startsWith("/run/") ||
+    location.pathname === "/program/plan" ||
+    location.pathname.startsWith("/history/exercise/") ||
+    location.pathname.startsWith("/program/exercise/") ||
+    location.pathname === "/history/sessions" ||
+    location.pathname.startsWith("/segment/");
   const hideNav =
     location.pathname === "/run" || location.pathname === "/upgrade";
   /* No tab bar while the phone's keyboard is up either: it rode on the
@@ -155,6 +169,14 @@ export default function Layout() {
       delete root.dataset.keyboardUp;
     };
   }, [keyboardUp]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isPushedDetailRoute) root.dataset.mobileNavHidden = "";
+    else delete root.dataset.mobileNavHidden;
+    return () => {
+      delete root.dataset.mobileNavHidden;
+    };
+  }, [isPushedDetailRoute]);
   const { isOnline, wasOffline } = useOnlineStatus();
   /* The Social tab's dot is the notification tray's unread (App1 Q34):
      someone did something for you. It is the same count Social's bell
@@ -231,6 +253,8 @@ export default function Layout() {
   const tabRoutes = tabs.map((t) => t.to);
   const { onTouchStart: onSwipeStart, onTouchEnd: onSwipeEnd } =
     useSwipeNavigation(tabRoutes, location.pathname);
+  const { onTouchStart: onEdgeBackStart, onTouchEnd: onEdgeBackEnd } =
+    useEdgeSwipeBack({ pathname: location.pathname, rootRoutes: tabRoutes });
   useDesktopNavShortcuts(tabRoutes, location.pathname, !hideNav);
   useTabScrollRestore(uid, location.pathname, tabRoutes);
 
@@ -399,8 +423,14 @@ export default function Layout() {
       <main
         id="main-content"
         className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] py-6 sm:py-7 lg:pb-10"
-        onTouchStart={onSwipeStart}
-        onTouchEnd={onSwipeEnd}
+        onTouchStart={(e) => {
+          onSwipeStart(e);
+          onEdgeBackStart(e);
+        }}
+        onTouchEnd={(e) => {
+          onSwipeEnd(e);
+          onEdgeBackEnd(e);
+        }}
       >
         {/* Keyed by path, so /user/a to /user/b mounts a fresh page, but
             with no fade: a page arrives at once, as a native tab does,
@@ -427,6 +457,7 @@ export default function Layout() {
             search={location.search}
             from={(location.state as { from?: string } | null)?.from ?? null}
             socialNewActivity={unreadActivity > 0}
+            mobileHidden={isPushedDetailRoute}
           />
         </>
       )}

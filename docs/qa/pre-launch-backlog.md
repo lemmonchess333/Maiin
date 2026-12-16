@@ -27,6 +27,32 @@ Needs a TestFlight build from `#3842` onwards.
       the spoken meal into the box, logging closes the keyboard, and the meal
       saves cleanly.
 
+## iPhone background run audio, keyboard inset, and left-edge swipe-back (16 December 2026)
+
+`TroposRunAudioPlugin.swift` speaks run cues via `AVSpeechSynthesizer` with
+`UIBackgroundModes` `audio` + `.playback`/`.voicePrompt`/`.duckOthers` so music
+ducks and restores cleanly even with the screen locked. `TroposBridgeViewController.swift`
+forwards UIKit keyboard overlap into `--keyboard-inset` + `tropos:keyboardinset`
+for sheets, dialogs, and pinned composers, and `useEdgeSwipeBack` handles
+left-edge swipe-back on pushed routes. Unit and wiring tests cover the bridges;
+confirm all three on a physical iPhone TestFlight build.
+
+- [ ] **Run voice cues speak with screen locked and duck music cleanly.** Start
+      Spotify or Apple Music, start an outdoor run with audio cues on, lock the
+      phone, and cover a split marker (or 500 m cue). Passing: the cue speaks
+      clearly while locked, music lowers smoothly under the cue, and music
+      returns to full volume once the cue finishes (never permanently paused).
+- [ ] **Native keyboard lifts sheets, dialogs, and comment composers.** Open a
+      BottomSheet with inputs (custom food, recipe builder), a Dialog, and an
+      activity post's comment bar (`/activity/:id`) on an iPhone and focus an
+      input. Passing: the focused field and Save/Send button stay visible above
+      the keyboard and return cleanly on dismiss.
+- [ ] **Left-edge swipe-back works on pushed screens and stays off live runs.**
+      Open Settings → Profile, Exercise history, and a Run detail screen, then
+      swipe right from the left edge. Passing: each pops back with a light
+      haptic; left-edge swipes during a live run or active workout do not leave
+      the session.
+
 ## A haptic for each moment (5 December 2026)
 
 Every haptic used to reach the iPhone as Capacitor's `vibrate`, which
@@ -3906,8 +3932,8 @@ In this order:
       with the bucket Firebase console → Storage shows, without `gs://`.
       Verified 2026-12-14: Purge legacy meal photos run `44951557005` (21 Nov,
       `4a4a859`, `dry-run`) completed green with `0 object(s) under
-  food-photos/ and 0 of 87 meal(s) hold a photo field; 0 of their photo
-  URLs name this bucket`.
+food-photos/ and 0 of 87 meal(s) hold a photo field; 0 of their photo
+URLs name this bucket`.
 - [x] **Soft delete, before applying.** Google Cloud console → Cloud
       Storage → the bucket → Protection → Soft delete policy. Cloud
       Storage's default policy keeps a deleted object restorable for 7
@@ -3941,7 +3967,7 @@ photo field`; Firebase console → Storage has no `food-photos`
       same script runs from a terminal with Admin credentials; its header
       has the command.)
       Verified 2026-12-14: dry run `44951557005` printed `DRY RUN: 0
-  object(s) under food-photos/ and 0 of 87 meal(s) hold a photo field`.
+object(s) under food-photos/ and 0 of 87 meal(s) hold a photo field`.
 - [ ] **An older build.** After the purge, a TestFlight build from before
       this change, on an account with a meal scanned before 18 August 2026. Passing: that meal's row shows our drawing of the food, not a
       broken picture (the row falls back when its photo fails to load).
@@ -8495,7 +8521,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

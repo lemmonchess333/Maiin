@@ -155,6 +155,25 @@ describe("Monday's review", () => {
     ).toBeUndefined();
   });
 
+  it("goes on a Monday rest day when keptThrough already covers today", async () => {
+    // A planned Monday rest day keeps the streak through Monday without a
+    // log, so the 20:00 streak nudge will not fire and must not block the
+    // 09:00 review push.
+    monday({
+      [`users/${UID}/streaks/data`]: {
+        anchorStreak: 5,
+        anchorDate: "2026-11-15",
+        lastActiveDate: "2026-11-15",
+        keptThrough: "2026-11-16",
+      },
+    });
+    expect(await fns._maybeSendWeeklyRecap(UID, MONDAY_9, PROFILE)).toBe(true);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(stored(BUDGET).sent).toEqual([
+      expect.objectContaining({ day: "2026-11-16", kind: "recap" }),
+    ]);
+  });
+
   it("grades the week that ended where the person lives (K4)", async () => {
     // 09:00 on Monday 16 November in Sydney is 22:00 on Sunday in UTC, when
     // the UTC week before is the week before last.

@@ -53,6 +53,7 @@ import InjuryChangesList from "@/components/onboarding/InjuryChangesList";
 import DailyTarget from "@/components/onboarding/DailyTarget";
 import ExerciseWarning from "@/components/legal/ExerciseWarning";
 import { lazyRetry } from "@/lib/lazyRetry";
+import { settleWrite } from "@/lib/settleWrite";
 import { injuryChanges } from "@/features/program/injuryChanges";
 import {
   equipmentLabel,
@@ -1618,22 +1619,25 @@ export default function Onboarding() {
       // fails (e.g. offline), the next streak mutation or backfill script
       // populates it lazily.
       try {
-        await setDocGuarded(
-          doc(db, "users", user.uid, "public", "profile"),
-          {
-            uid: user.uid,
-            displayName:
-              (profileData.displayName as string | undefined) || null,
-            // No photoURL: sign-up already wrote the Google or Apple photo
-            // here (writeNewProfileDocs), and onboarding has none of its
-            // own. Writing null erased it from everyone else's view.
-            athleteType:
-              (profileData.athleteType as string | undefined) ?? "Lifter",
-            currentStreak: 0,
-            longestStreak: 0,
-            createdAt: serverTimestamp(),
-          },
-          { merge: true }
+        await settleWrite(
+          setDocGuarded(
+            doc(db, "users", user.uid, "public", "profile"),
+            {
+              uid: user.uid,
+              displayName:
+                (profileData.displayName as string | undefined) || null,
+              // No photoURL: sign-up already wrote the Google or Apple photo
+              // here (writeNewProfileDocs), and onboarding has none of its
+              // own. Writing null erased it from everyone else's view.
+              athleteType:
+                (profileData.athleteType as string | undefined) ?? "Lifter",
+              currentStreak: 0,
+              longestStreak: 0,
+              createdAt: serverTimestamp(),
+            },
+            { merge: true }
+          ),
+          { label: "Onboarding.publicProfile" }
         );
       } catch (publicErr) {
         logger.warn(

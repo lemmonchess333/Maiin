@@ -287,7 +287,10 @@ export function finishKicker(
   const day = formatShortWeekdayDayMonth(
     startedAt === undefined ? end : new Date(startedAt)
   );
-  return startedAt === undefined
-    ? day
-    : `${day} · ${formatTimeOfDay(new Date(startedAt))}–${formatTimeOfDay(end)}`;
+  if (startedAt === undefined) return day;
+  const startTime = formatTimeOfDay(new Date(startedAt));
+  const endTime = formatTimeOfDay(end);
+  return startTime === endTime
+    ? `${day} · ${startTime}`
+    : `${day} · ${startTime}–${endTime}`;
 }

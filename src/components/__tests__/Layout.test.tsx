@@ -235,6 +235,47 @@ describe("Layout — where the tab bar is not", () => {
 
     renderAt("/settings");
     expect(nav()).toBeInTheDocument();
+    expect(nav()).not.toHaveAttribute("data-mobile-hidden");
+    expect(
+      document.documentElement.hasAttribute("data-mobile-nav-hidden")
+    ).toBe(false);
+  });
+
+  it("hides the mobile floating tab bar on pushed 2-deep routes while keeping desktop sidebar", () => {
+    const view = render(
+      <MemoryRouter initialEntries={["/settings/lift-plan"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/settings/:slug" element={<div>sub-settings</div>} />
+            <Route path="/workout/:id" element={<div>workout</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const nav = screen.getByRole("navigation", { name: /main navigation/i });
+    expect(nav).toHaveAttribute("data-mobile-hidden", "true");
+    expect(nav).toHaveClass("hidden", "lg:block");
+    expect(
+      document.documentElement.hasAttribute("data-mobile-nav-hidden")
+    ).toBe(true);
+    view.unmount();
+    expect(
+      document.documentElement.hasAttribute("data-mobile-nav-hidden")
+    ).toBe(false);
+
+    const exView = render(
+      <MemoryRouter initialEntries={["/program/exercise/Bench%20Press"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/program/exercise/:name" element={<div>ex</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(
+      screen.getByRole("navigation", { name: /main navigation/i })
+    ).toHaveAttribute("data-mobile-hidden", "true");
+    exView.unmount();
   });
 
   it("takes the tab bar away while the phone's keyboard is up, and puts it back", () => {

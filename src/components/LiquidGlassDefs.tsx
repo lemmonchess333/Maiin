@@ -139,7 +139,7 @@ export default function LiquidGlassDefs({
           <feColorMatrix
             in="gDisp"
             type="matrix"
-            values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 0 0"
+            values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
             result="gOnly"
           />
           <feDisplacementMap
@@ -153,28 +153,11 @@ export default function LiquidGlassDefs({
           <feColorMatrix
             in="bDisp"
             type="matrix"
-            values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 0 0"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
             result="bOnly"
           />
-          <feComposite
-            in="rOnly"
-            in2="gOnly"
-            operator="arithmetic"
-            k1="0"
-            k2="1"
-            k3="1"
-            k4="0"
-            result="rg"
-          />
-          <feComposite
-            in="rg"
-            in2="bOnly"
-            operator="arithmetic"
-            k1="0"
-            k2="1"
-            k3="1"
-            k4="0"
-          />
+          <feBlend in="rOnly" in2="gOnly" mode="screen" result="rg" />
+          <feBlend in="rg" in2="bOnly" mode="screen" />
         </filter>
 
         {/* Active droplet lens: stronger convex dome magnification + rim prism */}
@@ -220,7 +203,7 @@ export default function LiquidGlassDefs({
           <feColorMatrix
             in="gDisp"
             type="matrix"
-            values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 0 0"
+            values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
             result="gOnly"
           />
           <feDisplacementMap
@@ -234,28 +217,11 @@ export default function LiquidGlassDefs({
           <feColorMatrix
             in="bDisp"
             type="matrix"
-            values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 0 0"
+            values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
             result="bOnly"
           />
-          <feComposite
-            in="rOnly"
-            in2="gOnly"
-            operator="arithmetic"
-            k1="0"
-            k2="1"
-            k3="1"
-            k4="0"
-            result="rg"
-          />
-          <feComposite
-            in="rg"
-            in2="bOnly"
-            operator="arithmetic"
-            k1="0"
-            k2="1"
-            k3="1"
-            k4="0"
-          />
+          <feBlend in="rOnly" in2="gOnly" mode="screen" result="rg" />
+          <feBlend in="rg" in2="bOnly" mode="screen" />
         </filter>
       </defs>
     </svg>

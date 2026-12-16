@@ -17,15 +17,24 @@ export function useWordFilter(active = true): WordFilter | null {
   useEffect(() => {
     if (!active || filter) return;
     let live = true;
-    loadWordFilter().then(
-      (loaded) => {
-        if (live) setFilter(loaded);
-      },
-      // Not loaded: the send stays held, and the next open tries again.
-      () => {}
-    );
+    const attempt = () => {
+      loadWordFilter().then(
+        (loaded) => {
+          if (live) setFilter(loaded);
+        },
+        // Not loaded: the send stays held; retry on reconnect or next open.
+        () => {}
+      );
+    };
+    attempt();
+    if (typeof window !== "undefined") {
+      window.addEventListener("online", attempt);
+    }
     return () => {
       live = false;
+      if (typeof window !== "undefined") {
+        window.removeEventListener("online", attempt);
+      }
     };
   }, [active, filter]);
   return filter;

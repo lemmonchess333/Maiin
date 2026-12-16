@@ -26,6 +26,24 @@ import {
   act,
 } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
+vi.mock("@/components/ui/BottomSheet", () => ({
+  BottomSheet: ({
+    open,
+    title,
+    children,
+  }: {
+    open: boolean;
+    title: string | null;
+    children: React.ReactNode;
+  }) =>
+    open ? (
+      <div role="dialog" aria-label={title ?? undefined}>
+        {title && <h2>{title}</h2>}
+        {children}
+      </div>
+    ) : null,
+}));
+
 import ProgrammeSettings from "../ProgrammeSettings";
 import type { UserProfile } from "@/lib/auth";
 import { toast } from "@/lib/toast";
@@ -136,6 +154,44 @@ function setup(
   };
 }
 
+/** Open a SettingsRow picker sheet and choose an option inside it. */
+function pickFocus(label: string) {
+  fireEvent.click(screen.getByRole("button", { name: /^Training focus/i }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Training focus" })).getByText(
+      label
+    )
+  );
+}
+
+function pickExperience(label: string) {
+  fireEvent.click(screen.getByRole("button", { name: /^Experience/i }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Experience" })).getByRole(
+      "button",
+      { name: new RegExp(`^${label}`, "i") }
+    )
+  );
+}
+
+function pickEquipment(label: string) {
+  fireEvent.click(screen.getByRole("button", { name: /^Equipment access/i }));
+  fireEvent.click(
+    within(screen.getByRole("dialog", { name: "Equipment access" })).getByText(
+      label
+    )
+  );
+}
+
+function pickInjuries(...labels: string[]) {
+  fireEvent.click(screen.getByRole("button", { name: /^Injuries/i }));
+  const dialog = screen.getByRole("dialog", { name: "Injuries" });
+  for (const label of labels) {
+    fireEvent.click(within(dialog).getByText(label));
+  }
+  fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+}
+
 beforeEach(() => {
   cleanup();
   configureSpy.mockClear();
@@ -145,7 +201,7 @@ beforeEach(() => {
 describe("ProgrammeSettings — the lifting editor (Section-Split)", () => {
   it("shows lifting controls and the reset, and no nutrition or running", () => {
     setup({});
-    // Lifting-shaping controls are present.
+    // Lifting-shaping controls are present as compact iOS Settings rows & schedule controls.
     expect(screen.getByText("Training focus")).toBeInTheDocument();
     expect(screen.getByText("Lift days per week")).toBeInTheDocument();
     expect(screen.getByText("Equipment access")).toBeInTheDocument();
@@ -166,7 +222,10 @@ describe("ProgrammeSettings — the lifting editor (Section-Split)", () => {
     for (const outer of ["Goal", "Weekly plan", "Constraints"])
       expect(screen.queryByRole("heading", { name: outer })).toBeNull();
     expect(
-      screen.getByRole("heading", { name: "Training focus" })
+      screen.getByRole("button", { name: /Training focus.*Build muscle/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Lift days per week" })
     ).toBeInTheDocument();
     // The toggles have no headings of their own, so their group keeps one.
     expect(
@@ -204,7 +263,7 @@ describe("ProgrammeSettings — the lifting editor (Section-Split)", () => {
       undefined,
       { recentRuns }
     );
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(await screen.findByRole("button", { name: /^save$/i }));
     await vi.waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
@@ -230,7 +289,7 @@ describe("ProgrammeSettings — the lifting editor (Section-Split)", () => {
       runVolume: "lighter",
       runDifficulty: "harder",
     });
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(await screen.findByRole("button", { name: /^save$/i }));
     await vi.waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
@@ -251,7 +310,7 @@ describe("ProgrammeSettings — the lifting editor (Section-Split)", () => {
       )
     );
     setup({});
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(await screen.findByRole("button", { name: /^save$/i }));
     await vi.waitFor(() =>
@@ -289,7 +348,7 @@ describe("ProgrammeSettings — the lifting editor (Section-Split)", () => {
   ])("a save refused as out of date %s", async (_label, err, shown) => {
     configureSpy.mockRejectedValueOnce(err);
     setup({});
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(await screen.findByRole("button", { name: /^save$/i }));
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith(shown));
@@ -297,7 +356,7 @@ describe("ProgrammeSettings — the lifting editor (Section-Split)", () => {
 
   it("a lift edit still saves via configurePlan (rebuild path intact)", async () => {
     const { refreshProfile } = setup({});
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(await screen.findByRole("button", { name: /^save$/i }));
     await vi.waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
@@ -317,7 +376,7 @@ describe("ProgrammeSettings — save gating", () => {
       screen.queryByRole("button", { name: /save changes/i })
     ).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     const saveNow = screen.getByRole("button", { name: /save changes/i });
     expect(saveNow).not.toBeDisabled();
   });
@@ -328,9 +387,9 @@ describe("ProgrammeSettings — rebuild path", () => {
     setup();
 
     // Change focus, equipment, and add an injury — all rebuild-class.
-    fireEvent.click(screen.getByText("Get stronger"));
-    fireEvent.click(screen.getByText("Home gym"));
-    fireEvent.click(screen.getByText("Knee"));
+    pickFocus("Get stronger");
+    pickEquipment("Home gym");
+    pickInjuries("Knee");
 
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     // Confirmation modal Save
@@ -348,7 +407,7 @@ describe("ProgrammeSettings — rebuild path", () => {
 
   it("changing another field preserves the derived nutrition phase unchanged", async () => {
     setup(); // program.goal = "recomp"
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
 
@@ -400,7 +459,7 @@ describe("ProgrammeSettings — what do you have? (Lift4 (11))", () => {
     expect(
       screen.queryByRole("switch", { name: "A barbell and a rack" })
     ).toBeNull();
-    fireEvent.click(screen.getByText("Home gym"));
+    pickEquipment("Home gym");
     const bar = screen.getByRole("switch", { name: "A barbell and a rack" });
     expect(bar).toHaveAttribute("aria-checked", "false");
     fireEvent.click(bar);
@@ -446,16 +505,16 @@ describe("ProgrammeSettings — what do you have? (Lift4 (11))", () => {
   it("starts a newly chosen setup from its own bar answer, and asks a gym nothing", () => {
     setup({ equipment: "full_gym" });
     expect(screen.queryByRole("switch", { name: "A pull-up bar" })).toBeNull();
-    fireEvent.click(screen.getByText("Home gym"));
+    pickEquipment("Home gym");
     expect(
       screen.getByRole("switch", { name: "A pull-up bar" })
     ).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(screen.getByText("Minimal"));
+    pickEquipment("Minimal");
     expect(
       screen.getByRole("switch", { name: "A pull-up bar" })
     ).toHaveAttribute("aria-checked", "false");
     // No equipment asks too, off until turned on, and says what that means.
-    fireEvent.click(screen.getByText("No equipment"));
+    pickEquipment("No equipment");
     expect(
       screen.getByRole("switch", { name: "A pull-up bar" })
     ).toHaveAttribute("aria-checked", "false");
@@ -489,7 +548,7 @@ describe("ProgrammeSettings — what do you have? (Lift4 (11))", () => {
 
   it("asks no equipment only about a bar, and saves it with the plan", async () => {
     setup({ equipment: "home_gym", barbellAtHome: true });
-    fireEvent.click(screen.getByText("No equipment"));
+    pickEquipment("No equipment");
     // With no equipment there is no barbell to have.
     expect(
       screen.queryByRole("switch", { name: "A barbell and a rack" })
@@ -671,7 +730,7 @@ describe("ProgrammeSettings — waits for the programme it is built on", () => {
       readiness: "pending",
       programState: null,
     });
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
 
     // The anchor: the Save under test is on screen, named, and loading.
     const waiting = screen.getByRole("button", { name: "Save changes" });
@@ -703,7 +762,7 @@ describe("ProgrammeSettings — waits for the programme it is built on", () => {
 
   it("a failed load says so, and Save changes opens nothing", () => {
     setup({}, undefined, { readiness: "failed", programState: null });
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
 
     const save = screen.getByRole("button", { name: "Save changes" });
     expect(save).toHaveAccessibleDescription(LOAD_FAILED);
@@ -765,8 +824,7 @@ describe("ProgrammeSettings — injuries mutual exclusion", () => {
   it("selecting a specific injury clears 'none', and selecting 'none' clears the rest", () => {
     setup({ injuries: ["none"] });
     // pick knee -> none should drop, save payload reflects it
-    fireEvent.click(screen.getByText("Knee"));
-    fireEvent.click(screen.getByText("Shoulder"));
+    pickInjuries("Knee", "Shoulder");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
     return vi.waitFor(() => {
@@ -782,12 +840,16 @@ describe("ProgrammeSettings — injuries mutual exclusion", () => {
 });
 
 describe("ProgrammeSettings — the exercise warning", () => {
-  it("sits under the injury choices, after the last one", () => {
+  it("stays visible on the page and sits under the injury choices inside the Injuries sheet", () => {
     // The Terms send people to "the warnings in the app"; Lift plan is
     // where injuries are changed after setup.
     setup();
-    const warning = screen.getByText(EXERCISE_WARNING);
-    const options = screen.getAllByText(
+    expect(screen.getByText(EXERCISE_WARNING)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Injuries/i }));
+    const dialog = screen.getByRole("dialog", { name: "Injuries" });
+    const warning = within(dialog).getByText(EXERCISE_WARNING);
+    const options = within(dialog).getAllByText(
       /^(No injuries|Lower back|Shoulder|Knee|Elbow)$/
     );
     for (const option of options) {
@@ -826,7 +888,7 @@ describe("ProgrammeSettings — split is a derived display (Pgm5 Q1)", () => {
 
   it("threads the persisted preferredSplit through save (inert, not chosen)", async () => {
     setup(); // saved preferredSplit = "ppl"
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
     await vi.waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
@@ -855,7 +917,7 @@ describe("ProgrammeSettings — save disclosure reflects structure-preservation 
     // Equipment is the content-only driver here: post-LIFT-EV-06 a GOAL
     // change with a real prescription shows the keep-or-represcribe choice
     // instead (its own describe below).
-    fireEvent.click(screen.getByText("Home gym"));
+    pickEquipment("Home gym");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     expect(screen.getByText(/keep your current workouts/i)).toBeInTheDocument();
     expect(
@@ -917,7 +979,7 @@ describe("ProgrammeSettings — keep-or-represcribe on a same-frequency goal cha
 
   it("offers the choice with honest consequence copy, no silent default", () => {
     setup({}, liftState);
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     // Both explicit saves, plus cancel — the single "Save" is gone.
     expect(
@@ -935,7 +997,7 @@ describe("ProgrammeSettings — keep-or-represcribe on a same-frequency goal cha
     const { represcribeWorkouts } =
       await import("@/features/program/represcribe");
     setup({}, liftState);
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(
       screen.getByRole("button", { name: /save and update sessions/i })
@@ -954,7 +1016,7 @@ describe("ProgrammeSettings — keep-or-represcribe on a same-frequency goal cha
 
   it("'keep current sessions' sends the workouts verbatim", async () => {
     setup({}, liftState);
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(
       screen.getByRole("button", { name: /save, keep current sessions/i })
@@ -974,8 +1036,8 @@ describe("ProgrammeSettings — keep-or-represcribe on a same-frequency goal cha
     const { represcribeWorkouts } =
       await import("@/features/program/represcribe");
     setup({}, liftState);
-    fireEvent.click(screen.getByText("Get stronger"));
-    fireEvent.click(screen.getByRole("button", { name: /^advanced/i }));
+    pickFocus("Get stronger");
+    pickExperience("Advanced");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(
       screen.getByRole("button", { name: /save and update sessions/i })
@@ -991,7 +1053,7 @@ describe("ProgrammeSettings — keep-or-represcribe on a same-frequency goal cha
 
   it("no choice when lift days change too — the rebuild arm owns that", () => {
     setup({}, liftState);
-    fireEvent.click(screen.getByText("Get stronger"));
+    pickFocus("Get stronger");
     fireEvent.click(screen.getByRole("radio", { name: "5" }));
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     expect(
@@ -1040,7 +1102,7 @@ describe("ProgrammeSettings — supporting sets when the level goes up (Eng1 cal
   it("asks in the save, with what changes and what stays", () => {
     const { profile, programState: plan } = beginner();
     setup(profile, plan);
-    fireEvent.click(screen.getByRole("button", { name: /^intermediate/i }));
+    pickExperience("Intermediate");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     const dialog = screen.getByRole("alertdialog");
     expect(
@@ -1062,7 +1124,7 @@ describe("ProgrammeSettings — supporting sets when the level goes up (Eng1 cal
   it("'update sets' gives the supporting lifts their sets, and nothing else moves", async () => {
     const { profile, programState: plan } = beginner();
     setup(profile, plan);
-    fireEvent.click(screen.getByRole("button", { name: /^intermediate/i }));
+    pickExperience("Intermediate");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(
       screen.getByRole("button", { name: /save and update sets/i })
@@ -1090,7 +1152,7 @@ describe("ProgrammeSettings — supporting sets when the level goes up (Eng1 cal
   it("'keep sets' saves the level and leaves every set as it was", async () => {
     const { profile, programState: plan } = beginner();
     setup(profile, plan);
-    fireEvent.click(screen.getByRole("button", { name: /^intermediate/i }));
+    pickExperience("Intermediate");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     fireEvent.click(screen.getByRole("button", { name: /save, keep sets/i }));
     await vi.waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
@@ -1107,14 +1169,14 @@ describe("ProgrammeSettings — supporting sets when the level goes up (Eng1 cal
   it("asks nothing when the level goes down, or with new lift days", () => {
     const { profile, programState: plan } = beginner();
     setup({ ...profile, experience: "intermediate" }, plan);
-    fireEvent.click(screen.getByRole("button", { name: /^beginner/i }));
+    pickExperience("Beginner");
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     expect(
       screen.queryByRole("button", { name: /save and update sets/i })
     ).toBeNull();
     cleanup();
     setup(profile, plan);
-    fireEvent.click(screen.getByRole("button", { name: /^intermediate/i }));
+    pickExperience("Intermediate");
     fireEvent.click(screen.getByRole("radio", { name: "5" }));
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     expect(

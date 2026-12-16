@@ -138,7 +138,12 @@ describe("the one ask for notifications, after a saved session", () => {
     // The same yes turns the server's pushes on and registers the device;
     // until 13 Nov 2026 they were asked for only from Settings.
     await waitFor(() => expect(h.pushRegister).toHaveBeenCalledWith("u1"));
-    expect(h.pushUpdate).toHaveBeenCalledWith({ enabled: true });
+    expect(h.pushUpdate).toHaveBeenCalledWith({
+      enabled: true,
+      badge: false,
+      challenges: false,
+      challengeReminders: false,
+    });
     // No streak-reminder switch is asked for on its own.
     expect(h.pushAsked).not.toHaveBeenCalled();
   });

@@ -7,6 +7,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { addDocGuarded, updateDocGuarded } from "@/lib/firestoreWrite";
+import { settleWrite } from "@/lib/settleWrite";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
 import { logger } from "@/lib/logger";
@@ -44,7 +45,9 @@ export function useShoes() {
     currentUid.current = uid;
     let active = true;
     if (!uid) {
-      return () => { currentUid.current = null; };
+      return () => {
+        currentUid.current = null;
+      };
     }
 
     const ref = collection(db, "users", uid, "shoes");
@@ -99,23 +102,29 @@ export function useShoes() {
   const addShoe = async (name: string, brand: string, maxKm: number = 600) => {
     if (!uid || currentUid.current !== uid) return;
     const ref = collection(db, "users", uid, "shoes");
-    await addDocGuarded(ref, {
-      name,
-      brand,
-      totalKm: 0,
-      maxKm,
-      isDefault: shoes.filter((s) => !s.retired).length === 0,
-      retired: false,
-      addedAt: Timestamp.now(),
-      alert85Shown: false,
-      alert100Shown: false,
-    });
+    await settleWrite(
+      addDocGuarded(ref, {
+        name,
+        brand,
+        totalKm: 0,
+        maxKm,
+        isDefault: shoes.filter((s) => !s.retired).length === 0,
+        retired: false,
+        addedAt: Timestamp.now(),
+        alert85Shown: false,
+        alert100Shown: false,
+      }),
+      { label: "useShoes.add" }
+    );
   };
 
   const retireShoe = async (shoeId: string) => {
     if (!uid || currentUid.current !== uid) return;
     const ref = doc(db, "users", uid, "shoes", shoeId);
-    await updateDocGuarded(ref, { retired: true, isDefault: false });
+    await settleWrite(
+      updateDocGuarded(ref, { retired: true, isDefault: false }),
+      { label: "useShoes.retire" }
+    );
   };
 
   const setDefault = async (shoeId: string) => {
@@ -133,7 +142,7 @@ export function useShoes() {
     batch.update(doc(db, "users", uid, "shoes", shoeId), {
       isDefault: true,
     });
-    await batch.commit();
+    await settleWrite(batch.commit(), { label: "useShoes.setDefault" });
   };
 
   const updateMileage = async (shoeId: string, addKm: number) => {
@@ -150,7 +159,10 @@ export function useShoes() {
     if (pct >= 0.85 && !shoe.alert85Shown) updates.alert85Shown = true;
     if (pct >= 1.0 && !shoe.alert100Shown) updates.alert100Shown = true;
 
-    await updateDocGuarded(doc(db, "users", uid, "shoes", shoeId), updates);
+    await settleWrite(
+      updateDocGuarded(doc(db, "users", uid, "shoes", shoeId), updates),
+      { label: "useShoes.updateMileage" }
+    );
 
     // Return alert status
     if (pct >= 1.0 && !shoe.alert100Shown) return "replace";
@@ -220,7 +232,7 @@ export function useShoes() {
         alert100Shown: pct >= 1.0,
       });
     }
-    await batch.commit();
+    await settleWrite(batch.commit(), { label: "useShoes.reconcile" });
 
     return { updated: activeShoes.length, totalRuns: runs.length };
   }, [uid, activeShoes, defaultShoe]);

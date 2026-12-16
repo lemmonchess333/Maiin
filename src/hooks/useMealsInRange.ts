@@ -15,7 +15,7 @@
  * Meals are filtered to ACTIVE here, matching `useMeals().meals` — a
  * soft-deleted meal is not part of what you ate.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   collection,
   onSnapshot,
@@ -36,19 +36,27 @@ import { useLocalDateKey } from "./useLocalDateKey";
 
 /** Stable identity so a signed-out render does not churn consumers. */
 const EMPTY: Meal[] = [];
+const NOOP = () => {};
 
 export function useMealsInRange(
   uid: string | null | undefined,
   days: number
-): { meals: Meal[]; loading: boolean } {
+): { meals: Meal[]; loading: boolean; failed: boolean; retry: () => void } {
   /* The loaded meals tagged with the account and boundary they were fetched for. When
      the range changes, the previous result stops matching and the hook
      reports `loading` again — so a 1Y label can never be drawn over 1M's
      numbers, even for a frame. Storing a bare `loading` flag and flipping
      it at the top of the effect left exactly that window open. */
-  const [settled, setSettled] = useState<{ key: string; meals: Meal[] } | null>(
-    null
-  );
+  const [settled, setSettled] = useState<{
+    key: string;
+    meals: Meal[];
+    failed: boolean;
+  } | null>(null);
+  const [retryToken, setRetryToken] = useState(0);
+
+  const retry = useCallback(() => {
+    setRetryToken((n) => n + 1);
+  }, []);
 
   const todayKey = useLocalDateKey();
   /* `rollingWindowStart` matches `useRunningStats` and `historyFigures` across
@@ -58,7 +66,7 @@ export function useMealsInRange(
     [todayKey, days]
   );
 
-  const key = `${uid ?? ""}:${sinceKey}`;
+  const key = `${uid ?? ""}:${sinceKey}:${retryToken}`;
 
   useEffect(() => {
     if (!uid) return;
@@ -73,34 +81,39 @@ export function useMealsInRange(
       (snapshot) => {
         if (!active) return;
         setSettled({
-          key: `${uid}:${sinceKey}`,
+          key: `${uid}:${sinceKey}:${retryToken}`,
           meals: activeMealDocs(
             snapshot.docs.map((d) =>
               parseMealDoc(d.id, d.data() as Record<string, unknown>)
             )
           ) as Meal[],
+          failed: false,
         });
       },
       (err) => {
         if (!active) return;
-        // Settle EMPTY rather than leave the caller spinning: a chart that
-        // never resolves reads as a hang, and the error is logged here.
+        // Settle EMPTY with failed: true so Progress shows an explicit error
+        // + Retry rather than spinning forever or faking zero logged meals.
         logger.error("[useMealsInRange] subscription failed", err);
-        setSettled({ key: `${uid}:${sinceKey}`, meals: [] });
+        setSettled({
+          key: `${uid}:${sinceKey}:${retryToken}`,
+          meals: [],
+          failed: true,
+        });
       }
     );
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [uid, sinceKey]);
+  }, [uid, sinceKey, retryToken]);
 
   /* Derived, not stored. A signed-out caller is a fact about the argument,
      so answering it here avoids a setState in the effect body and the
      frame of stale state that comes with one. */
   const fresh = settled?.key === key;
-  if (!uid) return { meals: EMPTY, loading: false };
+  if (!uid) return { meals: EMPTY, loading: false, failed: false, retry: NOOP };
   return fresh
-    ? { meals: settled.meals, loading: false }
-    : { meals: EMPTY, loading: true };
+    ? { meals: settled.meals, loading: false, failed: settled.failed, retry }
+    : { meals: EMPTY, loading: true, failed: false, retry };
 }

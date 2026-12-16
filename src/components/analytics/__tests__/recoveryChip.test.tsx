@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 
 /**
@@ -19,11 +19,6 @@ import { render, screen } from "@testing-library/react";
  * footnote below the legend and the "ready" chip beside it are what carry
  * that reading, and both already ship.
  */
-vi.mock("react-body-highlighter", () => ({
-  default: () => null,
-}));
-vi.mock("@/components/BodyMapGlow", () => ({ default: () => null }));
-
 import MuscleHeatMap from "../MuscleHeatMap";
 
 function renderMap() {
