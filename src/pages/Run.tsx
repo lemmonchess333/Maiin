@@ -1903,7 +1903,6 @@ export default function Run() {
     );
     // A one-shot reaction to the address, consumed above so it cannot
     // repeat; the stored run is read outside React.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
     if (resumePrompt && !resumeCoaching?.fallback) resumeFromStrip();
   }, [
     resumeRequested,

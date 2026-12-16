@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Share2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -13,16 +13,12 @@ import { formatDayMonthLong, formatDayMonthYear } from "@/utils/formatters";
 import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
 import StatRow from "@/components/review/StatRow";
 import { ProLines } from "@/components/review/ProMonthCard";
-import { lazyRetry } from "@/lib/lazyRetry";
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
 import { haptic } from "@/lib/haptic";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Spinner";
-
-const ShareCardSheet = lazyRetry(
-  () => import("@/components/share/ShareCardSheet")
-);
 
 /** The recap's counts land as the weekly review's do. */
 const COUNT_SECONDS = 0.6;
@@ -268,21 +264,19 @@ export default function YearRecap({
         label="Your year"
       />
       {data && shareOpen && (
-        <Suspense fallback={null}>
-          <ShareCardSheet
-            open={shareOpen}
-            onOpenChange={setShareOpen}
-            data={{
-              template: "recap",
-              recapTitle: "This year",
-              handle: profile?.displayName || "Athlete",
-              date: `Since ${since}`,
-              sessionsCount: data.training.lifts + data.training.runs,
-              distanceKm: data.training.km,
-              totalVolumeKg: data.training.tonnageKg,
-            }}
-          />
-        </Suspense>
+        <ShareCardSheet
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          data={{
+            template: "recap",
+            recapTitle: "This year",
+            handle: profile?.displayName || "Athlete",
+            date: `Since ${since}`,
+            sessionsCount: data.training.lifts + data.training.runs,
+            distanceKm: data.training.km,
+            totalVolumeKg: data.training.tonnageKg,
+          }}
+        />
       )}
     </div>
   );

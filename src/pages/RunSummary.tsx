@@ -273,14 +273,8 @@ const RunFlyoverModal = lazyRetry(
   () => import("@/components/run/RunFlyoverModal"),
   { reloadOnChunkError: false }
 );
-const ShareCardSheet = lazyRetry(
-  () => import("@/components/share/ShareCardSheet"),
-  { reloadOnChunkError: false }
-);
-const CircleShareSheet = lazyRetry(
-  () => import("@/components/social/CircleShareSheet"),
-  { reloadOnChunkError: false }
-);
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
+import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
 
 interface InvalidRunReviewProps {
   unit: DistanceUnit;
@@ -2909,13 +2903,11 @@ export default function RunSummary() {
       {/* CIRCLE-SESSION-01 — lazily mounted: zero Goal Space reads
           unless the user explicitly opens the share flow. */}
       {user && circleShareOpen && (
-        <Suspense fallback={null}>
-          <CircleShareSheet
-            open
-            onOpenChange={setCircleShareOpen}
-            uid={user.uid}
-          />
-        </Suspense>
+        <CircleShareSheet
+          open
+          onOpenChange={setCircleShareOpen}
+          uid={user.uid}
+        />
       )}
 
       {/* The 50th or 100th session, a year of Tropos or 1,000 km, full
@@ -2951,39 +2943,37 @@ export default function RunSummary() {
 
       {/* S1 share-card system — customization sheet + new renderer */}
       {shareOpen && (
-        <Suspense fallback={null}>
-          <ShareCardSheet
-            open={shareOpen}
-            onOpenChange={setShareOpen}
-            extras={shareExtras}
-            data={{
-              template: "run",
-              handle: profile?.displayName || "Athlete",
-              // Posted to the feed: the card links to the post while public.
-              postId: postedActivityId(shareAction),
-              // Saved: any other card's page goes with the run (Soc17).
-              runId: savedRunId ?? undefined,
-              // The finish screen's words and colour, on the card (DS4).
-              headline: heroCopy,
-              line: finishCardLine,
-              tone: finishReward?.tone,
-              date: runDate.toLocaleDateString("en-GB", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              }),
-              points: privacyZonesLoading || privacyZonesError ? [] : points,
-              distanceKm: distance / 1000,
-              durationSec: elapsed,
-              paceSecPerKm: avgPaceSeconds,
-              elevationM: elevationGain ?? undefined,
-              splits: displaySplits.map((s) => ({
-                lap: s.km,
-                paceSecPerKm: s.paceSeconds,
-              })),
-            }}
-          />
-        </Suspense>
+        <ShareCardSheet
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          extras={shareExtras}
+          data={{
+            template: "run",
+            handle: profile?.displayName || "Athlete",
+            // Posted to the feed: the card links to the post while public.
+            postId: postedActivityId(shareAction),
+            // Saved: any other card's page goes with the run (Soc17).
+            runId: savedRunId ?? undefined,
+            // The finish screen's words and colour, on the card (DS4).
+            headline: heroCopy,
+            line: finishCardLine,
+            tone: finishReward?.tone,
+            date: runDate.toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            }),
+            points: privacyZonesLoading || privacyZonesError ? [] : points,
+            distanceKm: distance / 1000,
+            durationSec: elapsed,
+            paceSecPerKm: avgPaceSeconds,
+            elevationM: elevationGain ?? undefined,
+            splits: displaySplits.map((s) => ({
+              lap: s.km,
+              paceSecPerKm: s.paceSeconds,
+            })),
+          }}
+        />
       )}
 
       <ConfirmDialog

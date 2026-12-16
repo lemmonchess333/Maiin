@@ -97,12 +97,8 @@ import {
 const CorrectWorkoutSheet = lazyRetry(
   () => import("@/components/workout/CorrectWorkoutSheet")
 );
-const ShareCardSheet = lazyRetry(
-  () => import("@/components/share/ShareCardSheet")
-);
-const CircleShareSheet = lazyRetry(
-  () => import("@/components/social/CircleShareSheet")
-);
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
+import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
 const WorkoutFeedShareSheet = lazyRetry(
   () => import("@/components/workout/WorkoutFeedShareSheet")
 );
@@ -893,31 +889,27 @@ function WorkoutDetailContent() {
         </Suspense>
       )}
       {cardOpen && (
-        <Suspense fallback={null}>
-          <ShareCardSheet
-            open={cardOpen}
-            onOpenChange={setCardOpen}
-            data={{
-              template: "lift",
-              handle: profile?.displayName || "Athlete",
-              date: shortDate,
-              // Shared to the feed: the card links to the post while public.
-              postId: sharedActivityId ?? undefined,
-              // Any other card's page goes with the workout (Soc17).
-              workoutId,
-              totalVolumeKg: tonnage,
-              totalReps,
-              exerciseCount: exercises.length,
-              durationSec: (workout.durationMinutes ?? 0) * 60,
-            }}
-          />
-        </Suspense>
+        <ShareCardSheet
+          open={cardOpen}
+          onOpenChange={setCardOpen}
+          data={{
+            template: "lift",
+            handle: profile?.displayName || "Athlete",
+            date: shortDate,
+            // Shared to the feed: the card links to the post while public.
+            postId: sharedActivityId ?? undefined,
+            // Any other card's page goes with the workout (Soc17).
+            workoutId,
+            totalVolumeKg: tonnage,
+            totalReps,
+            exerciseCount: exercises.length,
+            durationSec: (workout.durationMinutes ?? 0) * 60,
+          }}
+        />
       )}
 
       {user && circleOpen && (
-        <Suspense fallback={null}>
-          <CircleShareSheet open onOpenChange={setCircleOpen} uid={user.uid} />
-        </Suspense>
+        <CircleShareSheet open onOpenChange={setCircleOpen} uid={user.uid} />
       )}
 
       {user && feedOpen && (

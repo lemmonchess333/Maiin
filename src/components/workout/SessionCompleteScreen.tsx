@@ -58,20 +58,15 @@ import { useLiftUnit } from "@/hooks/useLiftUnit";
 import type { ProgramExercise } from "@/features/program/programTypes";
 import { postedActivityId, type SessionShareAction } from "@/lib/sessionPost";
 
-/* The share card's sheet loads when Share is tapped, never with the
-   screen. */
-const ShareCardSheet = lazyRetry(
-  () => import("@/components/share/ShareCardSheet")
-);
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
+import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
+
 /* What the run's finish has and the lift's lacked (App1 Q30): the props
    prompt, once the session is saved, and the Circle share, whose sheet
    (and its Circle reads) loads only when it is opened. */
 const SavedSessionKudos = lazyRetry(
   () => import("@/components/social/SavedSessionKudos"),
   { reloadOnChunkError: false }
-);
-const CircleShareSheet = lazyRetry(
-  () => import("@/components/social/CircleShareSheet")
 );
 
 type SetType = "working" | "warmup" | "dropset" | "failure";
@@ -973,61 +968,57 @@ export default function SessionCompleteScreen({
         </div>
       </div>
       {shareOpen && (
-        <Suspense fallback={null}>
-          <ShareCardSheet
-            open
-            onOpenChange={setShareOpen}
-            data={{
-              template: "lift",
-              handle: profile?.displayName || "Athlete",
-              // The session's day, as the kicker and the saved workout
-              // date it: by its start.
-              date: finishKicker(undefined, startedAt ?? openedAt),
-              // Posted to the feed: the card links to the post while public.
-              postId: postedActivityId(share),
-              // Saved: any other card's page goes with the workout (Soc17).
-              workoutId: saved ? savedWorkoutId : undefined,
-              totalVolumeKg: totalVolume,
-              totalReps,
-              exerciseCount: exerciseSummary.length,
-              prCount: bests.length,
-              prExercise: bests[0]?.name,
-              durationSec: Math.round(sessionDurationMinutes * 60),
-              headline: heading,
-              line: cardLine,
-              tone: reward?.tone,
-              artSrc: object ? formArtCutoutUrl(object.cutout) : undefined,
-              // The same drawing on the card's own page (Soc17).
-              artId: object?.exerciseId,
-            }}
-            /* CIRCLE-SESSION-01, as on the run's finish: a planned
-               session, saved, can tell a Circle it was done. Only
-               "completed a session" is shared, never a number. */
-            extras={
-              saved && planWeek && user ? (
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  onClick={() => {
-                    setShareOpen(false);
-                    setCircleShareOpen(true);
-                  }}
-                >
-                  Share to circle
-                </Button>
-              ) : undefined
-            }
-          />
-        </Suspense>
+        <ShareCardSheet
+          open
+          onOpenChange={setShareOpen}
+          data={{
+            template: "lift",
+            handle: profile?.displayName || "Athlete",
+            // The session's day, as the kicker and the saved workout
+            // date it: by its start.
+            date: finishKicker(undefined, startedAt ?? openedAt),
+            // Posted to the feed: the card links to the post while public.
+            postId: postedActivityId(share),
+            // Saved: any other card's page goes with the workout (Soc17).
+            workoutId: saved ? savedWorkoutId : undefined,
+            totalVolumeKg: totalVolume,
+            totalReps,
+            exerciseCount: exerciseSummary.length,
+            prCount: bests.length,
+            prExercise: bests[0]?.name,
+            durationSec: Math.round(sessionDurationMinutes * 60),
+            headline: heading,
+            line: cardLine,
+            tone: reward?.tone,
+            artSrc: object ? formArtCutoutUrl(object.cutout) : undefined,
+            // The same drawing on the card's own page (Soc17).
+            artId: object?.exerciseId,
+          }}
+          /* CIRCLE-SESSION-01, as on the run's finish: a planned
+             session, saved, can tell a Circle it was done. Only
+             "completed a session" is shared, never a number. */
+          extras={
+            saved && planWeek && user ? (
+              <Button
+                variant="secondary"
+                fullWidth
+                onClick={() => {
+                  setShareOpen(false);
+                  setCircleShareOpen(true);
+                }}
+              >
+                Share to circle
+              </Button>
+            ) : undefined
+          }
+        />
       )}
       {saved && user && circleShareOpen && (
-        <Suspense fallback={null}>
-          <CircleShareSheet
-            open
-            onOpenChange={setCircleShareOpen}
-            uid={user.uid}
-          />
-        </Suspense>
+        <CircleShareSheet
+          open
+          onOpenChange={setCircleShareOpen}
+          uid={user.uid}
+        />
       )}
     </m.div>
   );
