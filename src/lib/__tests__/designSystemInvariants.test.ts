@@ -432,7 +432,9 @@ describe("DS ratchets — surface-level drift", () => {
   // calculator and Remove set (×2), FoodDateBar prev/next (×2),
   // NutritionSection goal weight stepper (×2), and ShoesManager default/retire
   // actions (×2) onto Button/IconButton primitives.
-  const RAW_BUTTON_BASELINE = 232;
+  // 232 → 221: migrated RunSummary Done, Routine Back (×2), SettingsAvatar
+  // Remove photo, and earlier session/progress/social controls onto Button.
+  const RAW_BUTTON_BASELINE = 221;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

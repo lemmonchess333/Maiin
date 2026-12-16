@@ -177,4 +177,13 @@ describe("RunFitnessSection — pending auto-derive (RUN-EV-08)", () => {
       screen.getByRole("button", { name: /Use for pace targets/i })
     ).toBeInTheDocument();
   });
+
+  it("shows an accessible alert when confirming or removing a pending benchmark fails", async () => {
+    const updateProfile = renderWith({ runFitness: pending });
+    updateProfile.mockRejectedValueOnce(new Error("offline"));
+    fireEvent.click(screen.getByRole("button", { name: /^Remove$/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Couldn’t remove/i
+    );
+  });
 });

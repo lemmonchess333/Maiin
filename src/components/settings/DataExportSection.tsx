@@ -118,15 +118,23 @@ export default function DataExportSection({
           chevron={false}
           disabled={exporting !== null || !user}
           onClick={async () => {
-            if (!user) return;
-            const { csvFile } = await import("@/lib/export");
-            await deliver(
-              csvFile(
-                emailConsentCsv(emailConsent),
-                `tropos-email-choices-${localDateString()}.csv`
-              ),
-              "Email choices"
-            );
+            if (!user || exporting !== null) return;
+            setExporting("email");
+            try {
+              const { csvFile } = await import("@/lib/export");
+              await deliver(
+                csvFile(
+                  emailConsentCsv(emailConsent),
+                  `tropos-email-choices-${localDateString()}.csv`
+                ),
+                "Email choices"
+              );
+            } catch (err) {
+              toast.error("Couldn’t export your data. Try again.");
+              logger.error(err);
+            } finally {
+              setExporting(null);
+            }
           }}
         />
       )}

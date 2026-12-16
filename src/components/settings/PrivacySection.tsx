@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { haptic } from "@/lib/haptic";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import { Users, MapPin, Trash2, Plus, Shield } from "lucide-react";
@@ -70,6 +70,10 @@ export default function PrivacySection({
   >([]);
   const [blockedUsersLoading, setBlockedUsersLoading] = useState(false);
   const [blockedUsersLoaded, setBlockedUsersLoaded] = useState(false);
+  const [unblockingIds, setUnblockingIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const unblockingRef = useRef<Set<string>>(new Set());
 
   return (
     <>
@@ -376,9 +380,13 @@ export default function PrivacySection({
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
+                      loading={unblockingIds.has(bu.uid)}
+                      disabled={unblockingIds.has(bu.uid)}
                       onClick={async () => {
-                        if (!user) return;
+                        if (!user || unblockingRef.current.has(bu.uid)) return;
+                        unblockingRef.current.add(bu.uid);
+                        haptic("light");
+                        setUnblockingIds((prev) => new Set(prev).add(bu.uid));
                         try {
                           await unblockUser(user.uid, bu.uid);
                           /* The shared blocked Set too, not just this list.
@@ -400,9 +408,16 @@ export default function PrivacySection({
                           );
                         } catch {
                           toast.error("Couldn’t unblock. Try again.");
+                        } finally {
+                          unblockingRef.current.delete(bu.uid);
+                          setUnblockingIds((prev) => {
+                            const next = new Set(prev);
+                            next.delete(bu.uid);
+                            return next;
+                          });
                         }
                       }}
-                      className="min-h-[44px] hover:bg-destructive/10 hover:text-destructive-strong"
+                      className="hover:bg-destructive/10 hover:text-destructive-strong"
                     >
                       Unblock
                     </Button>

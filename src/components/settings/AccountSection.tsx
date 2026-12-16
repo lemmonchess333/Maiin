@@ -138,6 +138,8 @@ function AccountSectionContent({
   );
 
   const inFlight = useRef(false);
+  const signingOutRef = useRef(false);
+  const openingPortalRef = useRef(false);
   const activeUser = useRef(user);
   useEffect(() => {
     activeUser.current = user;
@@ -148,6 +150,8 @@ function AccountSectionContent({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [accountDeleted, setAccountDeleted] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [openingPortal, setOpeningPortal] = useState(false);
   const linkedProviders = user ? listSupportedProviders(user) : [];
   // Even a fresh session must obtain Apple's revocation credential. Linked
   // Apple accounts use Apple here so another provider cannot skip revocation.
@@ -159,7 +163,8 @@ function AccountSectionContent({
     inReauthFlight ||
     modalState.phase === "deleting" ||
     modalState.phase === "retrying" ||
-    finishing;
+    finishing ||
+    signingOut;
   const showPasswordInput = providers.includes("password");
 
   const closeAndReset = () => {
@@ -178,7 +183,10 @@ function AccountSectionContent({
     setShowDeleteModal(true);
   };
   const safeSignOut = async () => {
+    if (signingOutRef.current) return;
     if (user && activeUser.current?.uid !== user.uid) return;
+    signingOutRef.current = true;
+    setSigningOut(true);
     try {
       await signOut();
     } catch (error) {
@@ -190,6 +198,9 @@ function AccountSectionContent({
           ? "Signing out needs a connection, so this phone stops getting this account’s notifications. Try again when you’re online."
           : "Couldn’t sign out. Try again."
       );
+    } finally {
+      signingOutRef.current = false;
+      setSigningOut(false);
     }
   };
 
@@ -523,12 +534,25 @@ function AccountSectionContent({
           <Button
             variant="primary"
             fullWidth
-            onClick={() => {
-              void import("@/lib/purchaseProvider")
-                .then(({ openWebSubscription }) => openWebSubscription())
-                .then((result) => {
-                  if (!result.ok) toast.error(result.error);
-                });
+            loading={openingPortal}
+            onClick={async () => {
+              if (openingPortalRef.current) return;
+              openingPortalRef.current = true;
+              setOpeningPortal(true);
+              try {
+                const { openWebSubscription } =
+                  await import("@/lib/purchaseProvider");
+                const result = await openWebSubscription();
+                if (!result.ok) toast.error(result.error);
+              } catch (err) {
+                logger.error("AccountSection openWebSubscription failed", err);
+                toast.error(
+                  "Couldn’t open subscription management. Try again."
+                );
+              } finally {
+                openingPortalRef.current = false;
+                setOpeningPortal(false);
+              }
             }}
           >
             Manage subscription

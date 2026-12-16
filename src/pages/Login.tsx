@@ -142,7 +142,7 @@ export default function Login() {
               <Button
                 size="md"
                 variant="ghost"
-                className="text-stage-foreground hover:bg-white/10"
+                className="text-stage-foreground hover:bg-white/10 focus-visible:ring-stage-foreground focus-visible:ring-offset-stage"
                 onClick={() => setView("signIn")}
               >
                 Sign in
@@ -152,7 +152,7 @@ export default function Login() {
               <Link
                 to="/privacy"
                 onClick={() => keepForm()}
-                className="inline-flex items-center min-h-[44px] px-1 hover:text-stage-foreground transition-colors"
+                className="inline-flex items-center min-h-[44px] px-1 rounded-sm hover:text-stage-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-stage"
               >
                 Privacy Policy
               </Link>
@@ -160,7 +160,7 @@ export default function Login() {
               <Link
                 to="/terms"
                 onClick={() => keepForm()}
-                className="inline-flex items-center min-h-[44px] px-1 hover:text-stage-foreground transition-colors"
+                className="inline-flex items-center min-h-[44px] px-1 rounded-sm hover:text-stage-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-stage"
               >
                 Terms of Service
               </Link>

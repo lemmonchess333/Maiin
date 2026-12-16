@@ -116,6 +116,7 @@ export default function NotificationsSection({
     loading: pushLoading,
   } = usePushSettings();
   const [pushBusy, setPushBusy] = useState(false);
+  const pushBusyRef = useRef(false);
   // Old native binaries without FirebaseMessaging keep every reminder on
   // the phone; push is set up only where the delivery channel exists.
   const pushOffered = isRemotePushOffered();
@@ -559,7 +560,8 @@ export default function NotificationsSection({
                 label={`Toggle ${label} push`}
                 disabled={pushLoading || pushBusy || remindersLoading}
                 onChange={async () => {
-                  if (pushBusy || pushLoading) return;
+                  if (pushBusyRef.current || pushBusy || pushLoading) return;
+                  pushBusyRef.current = true;
                   haptic("light");
                   setPushBusy(true);
                   const next = !(pushConsent.enabled && pushConsent[type]);
@@ -583,6 +585,7 @@ export default function NotificationsSection({
                       "Couldn’t save notification settings. Try again when you’re online."
                     );
                   } finally {
+                    pushBusyRef.current = false;
                     setPushBusy(false);
                   }
                 }}
@@ -650,12 +653,7 @@ export function ReminderDiagnostics({
           </span>
         )}
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={onTest}
-        className="ml-auto shrink-0"
-      >
+      <Button variant="ghost" onClick={onTest} className="ml-auto shrink-0">
         Send test
       </Button>
     </div>

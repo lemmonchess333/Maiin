@@ -2,6 +2,7 @@ import { Sparkles, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Held } from "@/components/LoadingSkeleton";
 import { useScanUsage } from "@/hooks/useScanUsage";
+import { haptic } from "@/lib/haptic";
 import { formatTimeOfDay } from "@/utils/formatters";
 
 /**
@@ -81,8 +82,11 @@ export default function AiUsageSection() {
   return (
     <button
       type="button"
-      onClick={() => navigate("/upgrade?from=settings")}
-      className="w-full flex items-center justify-between p-4 rounded-2xl bg-card surface-flat"
+      onClick={() => {
+        haptic();
+        navigate("/upgrade?from=settings");
+      }}
+      className="w-full flex items-center justify-between p-4 rounded-2xl bg-card surface-flat hover:bg-muted/30 motion-safe:transition-[transform,background-color] motion-safe:active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       aria-label="AI food logging is part of Pro. See Pro"
     >
       <div className="flex items-center gap-3">

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -65,16 +65,22 @@ export default function RunFitnessSection({
   const [timeStr, setTimeStr] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
-  const [confirming, setConfirming] = useState(false);
+  const [pendingAction, setPendingAction] = useState<
+    "confirm" | "remove" | null
+  >(null);
+  const pendingRef = useRef(false);
 
   /** RUN-EV-08 explicit acceptance: keep the derived benchmark, flip it to
    *  confirmed so prescriptions may use it. Full-object write — the
    *  optimistic local patch replaces the field wholesale, so a partial
    *  nested write would blank the benchmark until the next hydration. */
   async function handleConfirmDerived() {
-    if (!fitness || confirming) return;
-    setConfirming(true);
+    if (!fitness || pendingRef.current) return;
+    pendingRef.current = true;
+    setError(null);
+    setPendingAction("confirm");
     try {
       await updateProfile(
         { runFitness: { ...fitness, pendingConfirmation: false } },
@@ -84,27 +90,37 @@ export default function RunFitnessSection({
     } catch {
       setError("Couldn’t save. Check your connection and try again.");
     } finally {
-      setConfirming(false);
+      pendingRef.current = false;
+      setPendingAction(null);
     }
   }
 
   /** RUN-EV-08 reversal: clear the auto-derived benchmark entirely —
    *  everything falls back to template paces, as if it never fired. */
   async function handleRemoveDerived() {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
     haptic("light");
+    setError(null);
+    setPendingAction("remove");
     try {
       await updateProfile({ runFitness: null }, { throwOnError: true });
     } catch {
       setError("Couldn’t remove. Check your connection and try again.");
+    } finally {
+      pendingRef.current = false;
+      setPendingAction(null);
     }
   }
 
   async function handleSave() {
+    if (savingRef.current) return;
     const entry = benchmarkFromRaceTime(distance, timeStr);
     if ("error" in entry) {
       setError(RACE_TIME_ERRORS[entry.error]);
       return;
     }
+    savingRef.current = true;
     setError(null);
     setSaving(true);
     try {
@@ -118,6 +134,7 @@ export default function RunFitnessSection({
     } catch {
       setError("Couldn’t save. Check your connection and try again.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -160,7 +177,6 @@ export default function RunFitnessSection({
               </div>
               <Button
                 variant="ghost"
-                size="sm"
                 className="ml-auto"
                 onClick={() => {
                   haptic("light");
@@ -184,15 +200,16 @@ export default function RunFitnessSection({
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    size="sm"
-                    loading={confirming}
+                    loading={pendingAction === "confirm"}
+                    disabled={pendingAction !== null}
                     onClick={() => void handleConfirmDerived()}
                   >
                     Use for pace targets
                   </Button>
                   <Button
                     variant="ghost"
-                    size="sm"
+                    loading={pendingAction === "remove"}
+                    disabled={pendingAction !== null}
                     onClick={() => void handleRemoveDerived()}
                   >
                     Remove
@@ -240,6 +257,12 @@ export default function RunFitnessSection({
           </div>
         )}
 
+        {error && !editing && (
+          <p role="alert" className="text-xs text-destructive-strong">
+            {error}
+          </p>
+        )}
+
         {editing && (
           <div className="space-y-3 pt-1">
             <div>
@@ -273,7 +296,9 @@ export default function RunFitnessSection({
               />
             </div>
             {error && (
-              <p className="text-xs text-destructive-strong">{error}</p>
+              <p role="alert" className="text-xs text-destructive-strong">
+                {error}
+              </p>
             )}
             <Button
               variant="sport"

@@ -62,7 +62,10 @@ export default function HealthSection({
     "authorized" | "denied" | "notDetermined" | "unavailable" | null
   >(null);
   const [pendingExports, setPendingExports] = useState(0);
-  const [busy, setBusy] = useState<"watch" | "export" | null>(null);
+  const [busy, setBusy] = useState<"watch" | "export" | "permission" | null>(
+    null
+  );
+  const permissionBusyRef = useRef(false);
   const syncAttempted = useRef<string | null>(null);
   const currentUid = useRef(uid);
   useLayoutEffect(() => {
@@ -498,18 +501,33 @@ export default function HealthSection({
                     action={
                       <Button
                         variant="secondary"
+                        loading={busy === "permission"}
+                        disabled={busy !== null}
                         onClick={async () => {
-                          if (writeAuthorization === "notDetermined") {
-                            const granted =
-                              await requestWorkoutWritePermission();
-                            if (granted && uid && isNativePlatform()) {
-                              const { reconcilePendingHealthExports } =
-                                await import("@/lib/healthWorkoutExport");
-                              await reconcilePendingHealthExports(uid);
+                          if (permissionBusyRef.current) return;
+                          permissionBusyRef.current = true;
+                          haptic("light");
+                          setBusy("permission");
+                          try {
+                            if (writeAuthorization === "notDetermined") {
+                              const granted =
+                                await requestWorkoutWritePermission();
+                              if (granted && uid && isNativePlatform()) {
+                                const { reconcilePendingHealthExports } =
+                                  await import("@/lib/healthWorkoutExport");
+                                await reconcilePendingHealthExports(uid);
+                              }
+                              await refresh();
+                            } else {
+                              await openHealthSettings();
                             }
-                            await refresh();
-                          } else {
-                            await openHealthSettings();
+                          } catch {
+                            toast.error(
+                              "Couldn’t update Apple Health access. Try again."
+                            );
+                          } finally {
+                            permissionBusyRef.current = false;
+                            setBusy(null);
                           }
                         }}
                       >

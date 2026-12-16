@@ -62,4 +62,20 @@ describe("account deletion progress", () => {
     expect(result.current.pending).toBe(false);
     expect(result.current.completed).toBe(false);
   });
+  it("shares a single onSnapshot listener across concurrent callers for the same uid", async () => {
+    seedFirestore({
+      [path]: { status: "running", supportCode: "DL-SHARE1" },
+    });
+    const first = renderHook(() => useAccountDeletionStatus("alice"));
+    const second = renderHook(() => useAccountDeletionStatus("alice"));
+    await subscriptionReady();
+    const subscriptions = readLog().filter(
+      (read) => read.op === "onSnapshot" && read.path === path
+    );
+    expect(subscriptions).toHaveLength(1);
+    expect(first.result.current.pending).toBe(true);
+    expect(second.result.current.supportCode).toBe("DL-SHARE1");
+    first.unmount();
+    second.unmount();
+  });
 });

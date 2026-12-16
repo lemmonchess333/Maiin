@@ -153,17 +153,25 @@ export default function HeartRateZonesSection({
             id="max-hr"
             type="text"
             inputMode="numeric"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "max-hr-error" : undefined}
             /* The estimate the header shows, never a number of its own:
                a fixed "188" here sat under "Max heart rate 207 bpm"
                (owner's recording, 23 November 2026). */
-            placeholder={
-              maxHrSource === "estimate" ? String(maxHr) : undefined
-            }
+            placeholder={maxHrSource === "estimate" ? String(maxHr) : undefined}
             value={value}
             onChange={(e) => setValue(e.target.value)}
             className="ds-input text-sm font-mono tabular-nums"
           />
-          {error && <p className="text-xs text-destructive-strong">{error}</p>}
+          {error && (
+            <p
+              id="max-hr-error"
+              role="alert"
+              className="text-xs text-destructive-strong"
+            >
+              {error}
+            </p>
+          )}
           <div className="flex gap-2">
             <Button
               variant="sport"

@@ -117,6 +117,7 @@ export default function NutritionSection({
   const calorieTargetsRef = useRef<HTMLDivElement>(null);
   const prefersReducedMotion = useReducedMotion();
   const scrolledRef = useRef(false);
+  const latestActivityRef = useRef(0);
   useEffect(() => {
     // StrictMode double-invokes effects in dev, so the ref does real
     // work even with an empty dep list.
@@ -302,12 +303,16 @@ export default function NutritionSection({
                   aria-checked={activityLevel === key}
                   key={key}
                   onClick={async () => {
+                    haptic("light");
+                    const mine = ++latestActivityRef.current;
                     const prev = activityLevel;
                     setActivityLevel(key);
                     const result = await updateProfile({
                       activityLevel: key,
                     });
-                    if (!result.ok) setActivityLevel(prev);
+                    if (!result.ok && latestActivityRef.current === mine) {
+                      setActivityLevel(prev);
+                    }
                   }}
                   className={cn(
                     "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
@@ -479,7 +484,7 @@ export default function NutritionSection({
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>Base TDEE</span>
-              <span>
+              <span className="font-mono tabular-nums">
                 {formatCalories(tdee.tdee)} {CALORIE_UNIT}
               </span>
             </div>
@@ -514,10 +519,14 @@ export default function NutritionSection({
               </span>
               <m.span
                 key={tdee.targetCalories}
-                initial={{ opacity: 0.5, scale: 0.95 }}
+                initial={
+                  prefersReducedMotion ? false : { opacity: 0.5, scale: 0.95 }
+                }
                 animate={{ opacity: 1, scale: 1 }}
-                transition={SPRING_SNAP}
-                className="text-sm font-bold text-foreground"
+                transition={
+                  prefersReducedMotion ? { duration: 0 } : SPRING_SNAP
+                }
+                className="text-sm font-bold font-mono tabular-nums text-foreground"
               >
                 {formatCalories(tdee.targetCalories)} {CALORIE_UNIT}
               </m.span>
@@ -535,10 +544,7 @@ export default function NutritionSection({
             </p>
             {showDrift && drift && (
               <div className="pt-2 space-y-2">
-                <p
-                  className="text-micro leading-snug"
-                  style={{ color: "hsl(var(--warning-strong))" }}
-                >
+                <p className="text-micro leading-snug text-warning-strong">
                   Your body has changed since this target was set, so it now
                   works out at{" "}
                   <span className="font-mono tabular-nums">
@@ -572,8 +578,9 @@ export default function NutritionSection({
           <div className="flex items-center justify-between pt-1">
             <m.div
               key={`protein-${split.protein}`}
-              initial={{ opacity: 0.5 }}
+              initial={prefersReducedMotion ? false : { opacity: 0.5 }}
               animate={{ opacity: 1 }}
+              transition={prefersReducedMotion ? { duration: 0 } : undefined}
               className="text-center flex-1"
             >
               <p
@@ -590,8 +597,9 @@ export default function NutritionSection({
             <div className="w-px h-6 bg-border/50" />
             <m.div
               key={`carbs-${split.carbs}`}
-              initial={{ opacity: 0.5 }}
+              initial={prefersReducedMotion ? false : { opacity: 0.5 }}
               animate={{ opacity: 1 }}
+              transition={prefersReducedMotion ? { duration: 0 } : undefined}
               className="text-center flex-1"
             >
               <p
@@ -608,8 +616,9 @@ export default function NutritionSection({
             <div className="w-px h-6 bg-border/50" />
             <m.div
               key={`fat-${split.fat}`}
-              initial={{ opacity: 0.5 }}
+              initial={prefersReducedMotion ? false : { opacity: 0.5 }}
               animate={{ opacity: 1 }}
+              transition={prefersReducedMotion ? { duration: 0 } : undefined}
               className="text-center flex-1"
             >
               <p

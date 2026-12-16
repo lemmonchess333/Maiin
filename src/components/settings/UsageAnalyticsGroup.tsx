@@ -14,6 +14,7 @@
  * It sends no analytics event of its own, unlike the switches beside it:
  * turning analytics off is not reported to analytics.
  */
+import { useRef } from "react";
 import { Toggle } from "@/components/ui/Toggle";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { setUsageAnalytics } from "@/lib/analyticsProvider";
@@ -32,13 +33,15 @@ export default function UsageAnalyticsGroup({
   updateProfile: (data: Partial<UserProfile>) => Promise<UpdateProfileResult>;
 }) {
   const on = accountSharesUsageAnalytics(profile);
+  const latestRef = useRef(0);
 
   async function flip() {
+    const mine = ++latestRef.current;
     const next = !on;
     haptic("light");
     setUsageAnalytics(next);
     const saved = await updateProfile({ usageAnalytics: next });
-    if (!saved.ok) setUsageAnalytics(on);
+    if (!saved.ok && latestRef.current === mine) setUsageAnalytics(on);
   }
 
   return (
