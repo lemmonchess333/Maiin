@@ -925,6 +925,7 @@ export default function TrainingPlan() {
                                   <Link
                                     key={to}
                                     to={to}
+                                    tabIndex={evidencePending ? -1 : undefined}
                                     onClick={() => haptic("light")}
                                     className={buttonClasses({
                                       variant: "ghost",

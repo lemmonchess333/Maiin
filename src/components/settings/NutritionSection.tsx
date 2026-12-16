@@ -1,4 +1,4 @@
-import { SPRING_SNAP } from "@/lib/motion";
+import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
 import { formatSigned, withSign } from "@/utils/formatters";
@@ -580,7 +580,10 @@ export default function NutritionSection({
               key={`protein-${split.protein}`}
               initial={prefersReducedMotion ? false : { opacity: 0.5 }}
               animate={{ opacity: 1 }}
-              transition={prefersReducedMotion ? { duration: 0 } : undefined}
+              transition={{
+                duration: prefersReducedMotion ? 0 : DURATION_FAST,
+                ease: EASE_OUT,
+              }}
               className="text-center flex-1"
             >
               <p
@@ -599,7 +602,10 @@ export default function NutritionSection({
               key={`carbs-${split.carbs}`}
               initial={prefersReducedMotion ? false : { opacity: 0.5 }}
               animate={{ opacity: 1 }}
-              transition={prefersReducedMotion ? { duration: 0 } : undefined}
+              transition={{
+                duration: prefersReducedMotion ? 0 : DURATION_FAST,
+                ease: EASE_OUT,
+              }}
               className="text-center flex-1"
             >
               <p
@@ -618,7 +624,10 @@ export default function NutritionSection({
               key={`fat-${split.fat}`}
               initial={prefersReducedMotion ? false : { opacity: 0.5 }}
               animate={{ opacity: 1 }}
-              transition={prefersReducedMotion ? { duration: 0 } : undefined}
+              transition={{
+                duration: prefersReducedMotion ? 0 : DURATION_FAST,
+                ease: EASE_OUT,
+              }}
               className="text-center flex-1"
             >
               <p

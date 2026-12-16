@@ -44,19 +44,24 @@ vi.mock("@/lib/firebase", () => ({
     },
   },
 }));
-vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({
-    user: h.user,
-    profile: {
-      uid: h.user.uid,
-      weight: 80,
-      experience: "beginner",
-      autoRestTimer: false,
-    },
-  }),
-  useUidForStorageKey: () => h.user.uid,
-  useUid: () => h.user.uid,
-}));
+vi.mock("@/lib/auth", () => {
+  const getProfile = () => ({
+    uid: h.user.uid,
+    weight: 80,
+    experience: "beginner",
+    autoRestTimer: false,
+  });
+  return {
+    useAuth: () => ({
+      user: h.user,
+      profile: getProfile(),
+    }),
+    useProfileSelector: (sel: (p: ReturnType<typeof getProfile>) => unknown) =>
+      sel(getProfile()),
+    useUidForStorageKey: () => h.user.uid,
+    useUid: () => h.user.uid,
+  };
+});
 vi.mock("@/features/streaks/useStreaks", () => ({
   useStreaks: () => ({}),
 }));

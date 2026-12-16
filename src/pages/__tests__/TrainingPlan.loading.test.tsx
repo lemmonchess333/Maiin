@@ -139,7 +139,7 @@ function open() {
 function dayBlocks(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll("ol > li")).map((li) =>
     [
-      `rows:${li.querySelectorAll(".min-h-\\[44px\\]").length}`,
+      `rows:${li.querySelectorAll(".flex-1.min-h-\\[44px\\]").length}`,
       `rest:${li.querySelectorAll("p.text-base.font-bold").length}`,
       `add:${li.querySelectorAll("p.mt-1.flex").length}`,
     ].join(" ")
@@ -209,7 +209,7 @@ describe("Your plan, while it loads", () => {
     // Nothing in the list opens anything until the sessions are read: a
     // held row may not be the session the day turns out to have.
     expect(within(list).queryAllByRole("link")).toHaveLength(0);
-    for (const row of list.querySelectorAll(".min-h-\\[44px\\]")) {
+    for (const row of list.querySelectorAll(".flex-1.min-h-\\[44px\\]")) {
       expect(row).toHaveAttribute("aria-hidden", "true");
     }
     const rest = within(list).getAllByText("Rest day");

@@ -41,9 +41,8 @@ export default function WorkoutHistoryList({
         Saved workouts
       </Button>
       <Collapse open={open} id={listId}>
-        <p className="px-3 py-2 text-xs text-muted-foreground">
-          All dates ·{" "}
-          <span className="font-mono tabular-nums">{workouts.length}</span>{" "}
+        <p className="px-3 py-2 text-xs text-muted-foreground font-mono tabular-nums">
+          All dates · {workouts.length}{" "}
           {workouts.length === 1 ? "session" : "sessions"}
         </p>
         <ul className="divide-y divide-border/40">

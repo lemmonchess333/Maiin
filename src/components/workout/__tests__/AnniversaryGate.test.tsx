@@ -15,9 +15,14 @@ import {
 
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
-vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({ profile: { displayName: "Sam" } }),
-}));
+vi.mock("@/lib/auth", () => {
+  const profile = { displayName: "Sam" };
+  return {
+    useAuth: () => ({ profile }),
+    useProfileSelector: (sel: (p: typeof profile | null) => unknown) =>
+      sel(profile),
+  };
+});
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), log: vi.fn(), info: vi.fn() },
