@@ -229,6 +229,7 @@ export default function TreadmillMode({
         description="This can’t be undone."
         confirmLabel="Discard"
         destructive
+        tone="dark"
         onConfirm={() => {
           haptic("heavy");
           setShowDiscardConfirm(false);

@@ -175,6 +175,26 @@ describe("useKeyboardInset — both keyboard viewport models", () => {
       });
     }
   });
+
+  it("responds to native iOS tropos:keyboardinset events even when visualViewport stays unchanged", () => {
+    stubViewport(window.innerHeight, 0);
+    const { result } = renderHook(() => useKeyboardInset());
+    expect(result.current).toBe(0);
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("tropos:keyboardinset", { detail: { height: 312 } })
+      );
+    });
+    expect(result.current).toBe(312);
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("tropos:keyboardinset", { detail: { height: 0 } })
+      );
+    });
+    expect(result.current).toBe(0);
+  });
 });
 
 /**
