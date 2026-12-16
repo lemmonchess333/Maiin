@@ -22,7 +22,8 @@ const motionPref = vi.hoisted(() => ({ reduce: true }));
 vi.mock("@/hooks/useReducedMotion", () => ({
   useReducedMotion: () => motionPref.reduce,
 }));
-vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
+const hapticMock = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/haptic", () => ({ haptic: hapticMock }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     profile: { preferredWeightUnit: "kg" },
@@ -575,21 +576,26 @@ describe("SessionCompleteScreen — the reward and the summary (DS4)", () => {
     expect(screen.getByText(/Was/)).toHaveTextContent("Was 77.5 kg × 8");
   });
 
-  it("keeps a routine session calm: no light, no confetti, its next session", async () => {
+  it("keeps a routine session calm: no light, no pulse ceremony, no confetti, its next session", async () => {
+    confetti.mockClear();
+    hapticMock.mockClear();
     motionPref.reduce = false;
     render(
       <SessionCompleteScreen {...screenProps({ saved: true, moments: [] })} />
     );
     expect(register()).toBe("summary");
     expect(document.body.innerHTML).not.toMatch(/finish-glow|radial-gradient/);
+    expect(document.querySelector("[data-finish-celebration]")).toBeNull();
     expect(line()!.querySelector("[class*='-strong']")).toBeNull();
     expect(line()).toHaveTextContent("Next: Legs · Squat focus");
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => setTimeout(resolve, 350));
     expect(confetti).not.toHaveBeenCalled();
+    expect(hapticMock).not.toHaveBeenCalled();
   });
 
-  it("throws confetti for a first, once, and none under Reduce Motion", async () => {
+  it("plays the kinetic pulse ring and haptic for a first without canvas confetti, and skips both under Reduce Motion", async () => {
     confetti.mockClear();
+    hapticMock.mockClear();
     motionPref.reduce = true;
     const view = render(
       <SessionCompleteScreen
@@ -597,8 +603,10 @@ describe("SessionCompleteScreen — the reward and the summary (DS4)", () => {
       />
     );
     expect(line()).toHaveTextContent("You finished your first workout!");
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(document.querySelector("[data-finish-celebration]")).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 350));
     expect(confetti).not.toHaveBeenCalled();
+    expect(hapticMock).not.toHaveBeenCalled();
     view.unmount();
 
     motionPref.reduce = false;
@@ -607,37 +615,27 @@ describe("SessionCompleteScreen — the reward and the summary (DS4)", () => {
         {...screenProps({ saved: true, moments: [{ kind: "firstSession" }] })}
       />
     );
-    await waitFor(() => expect(confetti).toHaveBeenCalledTimes(1));
-  });
-
-  it("takes its confetti with it when the screen closes", async () => {
-    confetti.mockClear();
-    confetti.reset.mockClear();
-    motionPref.reduce = false;
-    const view = render(
-      <SessionCompleteScreen
-        {...screenProps({ saved: true, moments: [{ kind: "firstSession" }] })}
-      />
+    expect(document.querySelector("[data-finish-celebration]")).toHaveAttribute(
+      "data-finish-celebration",
+      "lifting"
     );
-    await waitFor(() => expect(confetti).toHaveBeenCalledTimes(1));
-    expect(confetti.reset).not.toHaveBeenCalled();
-    view.unmount();
-    expect(confetti.reset).toHaveBeenCalledTimes(1);
-  });
-
-  it("clears nothing when it closes before any was thrown", async () => {
-    confetti.mockClear();
-    confetti.reset.mockClear();
-    motionPref.reduce = false;
-    const view = render(
-      <SessionCompleteScreen
-        {...screenProps({ saved: true, moments: [{ kind: "firstSession" }] })}
-      />
-    );
-    view.unmount();
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await waitFor(() => expect(hapticMock).toHaveBeenCalledWith("finish"));
     expect(confetti).not.toHaveBeenCalled();
-    expect(confetti.reset).not.toHaveBeenCalled();
+  });
+
+  it("cancels its pending finish haptic when the screen closes before it fires", async () => {
+    confetti.mockClear();
+    hapticMock.mockClear();
+    motionPref.reduce = false;
+    const view = render(
+      <SessionCompleteScreen
+        {...screenProps({ saved: true, moments: [{ kind: "firstSession" }] })}
+      />
+    );
+    view.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    expect(hapticMock).not.toHaveBeenCalled();
+    expect(confetti).not.toHaveBeenCalled();
   });
 
   it("rewards a runner's first workout as a first, though its post claims none", () => {
@@ -650,8 +648,9 @@ describe("SessionCompleteScreen — the reward and the summary (DS4)", () => {
     expect(line()).toHaveTextContent("You finished your first workout!");
   });
 
-  it("gives a streak milestone the flame's purple and no confetti", async () => {
+  it("gives a streak milestone the flame's purple and no pulse ceremony or confetti", async () => {
     confetti.mockClear();
+    hapticMock.mockClear();
     motionPref.reduce = false;
     render(
       <SessionCompleteScreen
@@ -662,12 +661,14 @@ describe("SessionCompleteScreen — the reward and the summary (DS4)", () => {
       />
     );
     expect(document.body.innerHTML).not.toMatch(/finish-glow|radial-gradient/);
+    expect(document.querySelector("[data-finish-celebration]")).toBeNull();
     expect(line()).toHaveTextContent(
       "You’ve trained 7 days in a row. 14 is next."
     );
     expect(line()!.querySelector(".text-lifting-strong")).not.toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 400));
+    await new Promise((resolve) => setTimeout(resolve, 350));
     expect(confetti).not.toHaveBeenCalled();
+    expect(hapticMock).not.toHaveBeenCalled();
   });
 
   it("still says what comes next when a reward takes the first screen's line", () => {

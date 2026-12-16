@@ -351,6 +351,14 @@ describe("finishKicker: the date and the time it ran, en-GB and 24-hour", () => 
     );
   });
 
+  it("collapses identical start and end minutes into a single time", () => {
+    const start = new Date(2026, 11, 16, 16, 55, 5);
+    const end = new Date(2026, 11, 16, 16, 55, 42);
+    expect(finishKicker(start.getTime(), end.getTime())).toBe(
+      "Wed 16 Dec · 16:55"
+    );
+  });
+
   it("writes the day alone without a start", () => {
     expect(
       finishKicker(undefined, new Date(2026, 10, 7, 8, 23).getTime())

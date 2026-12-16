@@ -1,18 +1,18 @@
 import { useMemo, useState } from "react";
-import Model, {
-  type IExerciseData,
-  type IMuscleStats,
-} from "react-body-highlighter";
 import { THEME } from "@/lib/theme";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
-import BodyMapGlow from "@/components/BodyMapGlow";
-import { getShareTier, getFrequencyForShare } from "./muscleShare";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { getShareTier } from "./muscleShare";
 import { CATEGORY_DISPLAY, MUSCLE_MAP } from "./muscleGroupTaxonomy";
 import type { GroupRecovery } from "@/lib/muscleRecovery";
 import { muscleShareReading } from "@/lib/historyReadings";
 import ChartReading from "./ChartReading";
 import Collapse from "@/components/ui/Collapse";
 import { Button } from "@/components/ui/Button";
+import AnatomyFigure, {
+  type AnatomyMuscleState,
+} from "@/components/workout/AnatomyFigure";
+import { ANATOMY_TIERS_DARK, ANATOMY_TIERS_LIGHT } from "@/lib/anatomyPaths";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
@@ -42,39 +42,6 @@ interface MuscleHeatMapProps {
 
 const LOW_COLOR = THEME.liftingLight;
 const MID_COLOR = THEME.lifting;
-const HIGH_COLOR = THEME.brandStrong; // #6560C8 — darker lifting shade
-
-/* The map's three shares of the range's sets, least to most, in the
-   lifting purples. The more sets, the further the muscle stands from
-   the body: darker on light's pale figure, lighter on dark's grey one.
-   On dark the old order put the most-trained muscles in the darkest
-   purple, 1.6:1 against the brightened body (owner, 28 November 2026). */
-const TIERS_LIGHT = [LOW_COLOR, MID_COLOR, HIGH_COLOR] as const;
-const TIERS_DARK = [HIGH_COLOR, MID_COLOR, LOW_COLOR] as const;
-
-/* The untrained body. Light: a near-white figure (#e8e8f0), the calm iOS
-   grouped-background grey. Dark: #4E4E57, 2.2:1 on the card, where
-   #2A2A30 was 1.25:1 and the figure's head, arms and untrained muscles
-   were dark on dark (owner, 28 November 2026). Each purple keeps 23 or
-   more (CIEDE2000) from it in normal vision and at deutan and protan
-   100, and the most-trained, now the lightest, is 2.9:1 against it. */
-const BODY_LIGHT = "#e8e8f0";
-const BODY_DARK = "#4E4E57";
-
-/* Hist5c pin 8 — relative-volume share thresholds in ./muscleShare.
-   Replaces the previous absolute set-count buckets which saturated
-   the body diagram uniformly purple at long windows. */
-
-function getLegendDotColor(
-  sets: number,
-  totalSets: number,
-  tiers: readonly [string, string, string]
-): string {
-  const tier = getShareTier(sets, totalSets);
-  if (tier === "low") return tiers[0];
-  if (tier === "mid") return tiers[1];
-  return tiers[2];
-}
 
 /** Legend recovery chip colours: still-loaded muscles stay in the lifting
  *  register (the map's own palette); READY gets the success token. */
@@ -92,8 +59,8 @@ export default function MuscleHeatMap({
   // Recolours when the theme flips at runtime (Settings writes .dark on
   // the root element).
   const isDark = useIsDarkTheme();
-  const bodyColor = isDark ? BODY_DARK : BODY_LIGHT;
-  const tiers = isDark ? TIERS_DARK : TIERS_LIGHT;
+  const reduceMotion = useReducedMotion();
+  const tiers = isDark ? ANATOMY_TIERS_DARK : ANATOMY_TIERS_LIGHT;
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
 
   // Normalize technical keys → friendly names and merge counts
@@ -128,17 +95,6 @@ export default function MuscleHeatMap({
       ? selectedGroup
       : null;
 
-  // Build exercise data for react-body-highlighter
-  const exerciseData: IExerciseData[] = useMemo(() => {
-    return Object.entries(normalizedData)
-      .filter(([, sets]) => sets > 0)
-      .map(([group, sets]) => ({
-        name: group,
-        muscles: MUSCLE_MAP[group] ?? [],
-        frequency: getFrequencyForShare(sets, totalSets),
-      }));
-  }, [normalizedData, totalSets]);
-
   // Only show trained muscle groups, sorted descending
   const trainedGroups = useMemo(() => {
     return Object.entries(normalizedData)
@@ -146,51 +102,50 @@ export default function MuscleHeatMap({
       .sort((a, b) => b[1] - a[1]);
   }, [normalizedData]);
 
-  const visibleExerciseData = useMemo(
-    () =>
-      activeGroup
-        ? exerciseData.filter((e) => e.name === activeGroup)
-        : exerciseData,
-    [exerciseData, activeGroup]
-  );
+  // Build AnatomyFigure muscle state map (descending set order ensures
+  // higher-volume group sets the tier if two groups share a muscle id,
+  // while an isolated group always elevates its own muscles).
+  const muscleStates = useMemo(() => {
+    const out = new Map<string, AnatomyMuscleState>();
+    for (const [group, sets] of trainedGroups) {
+      const tier = getShareTier(sets, totalSets);
+      const isSelected = Boolean(activeGroup && group === activeGroup);
+      const isDimmed = Boolean(activeGroup && !isSelected);
+      for (const muscleId of MUSCLE_MAP[group] ?? []) {
+        const prev = out.get(muscleId);
+        if (!prev || isSelected) {
+          out.set(muscleId, {
+            tier,
+            selected: isSelected,
+            dimmed: isDimmed,
+          });
+        }
+      }
+    }
+    return out;
+  }, [trainedGroups, totalSets, activeGroup]);
 
   /* Where the range's sets went, as a share of all of them, in the
      legend's own group names: "Most sets went to legs: 64 of 180." */
   const shareText = muscleShareReading(normalizedData);
   const reading = shareText ? { text: shareText, waiting: false } : null;
 
-  /* Phase-2 glow (visual audit W1/W2): the flat tier fills read static —
-     especially on OLED dark where they sit dead on the card. Volume becomes
-     light: high-share muscles emit a brighter halo that settles first,
-     mid-share a fainter one moments later (intensity stagger), and the
-     single most-trained group carries one slow ambient pulse. Implemented
-     as blurred overlay Models behind the base diagram (see BodyMapGlow) —
-     static filter, animated opacity only. */
-  const glowHigh = useMemo(
-    () => visibleExerciseData.filter((e) => e.frequency === 3),
-    [visibleExerciseData]
-  );
-  const glowMid = useMemo(
-    () => visibleExerciseData.filter((e) => e.frequency === 2),
-    [visibleExerciseData]
-  );
-  const topGroup = activeGroup ?? trainedGroups[0]?.[0];
-  const glowTop = useMemo(
-    () => visibleExerciseData.filter((e) => e.name === topGroup),
-    [visibleExerciseData, topGroup]
-  );
-
   const toggleGroup = (group: string) => {
     haptic("select");
     setSelectedGroup((prev) => (prev === group ? null : group));
   };
 
-  const handleModelClick = (stats: IMuscleStats) => {
-    const matched =
-      stats.data.exercises?.find((name) => (normalizedData[name] ?? 0) > 0) ??
-      trainedGroups.find(([group]) =>
-        (MUSCLE_MAP[group] ?? []).includes(stats.muscle)
-      )?.[0];
+  const handleMuscleSelect = (muscleId: string | null) => {
+    if (!muscleId) {
+      if (activeGroup) {
+        haptic("select");
+        setSelectedGroup(null);
+      }
+      return;
+    }
+    const matched = trainedGroups.find(([group]) =>
+      (MUSCLE_MAP[group] ?? []).includes(muscleId as never)
+    )?.[0];
     if (matched) {
       toggleGroup(matched);
     } else if (activeGroup) {
@@ -199,47 +154,27 @@ export default function MuscleHeatMap({
     }
   };
 
-  const renderView = (type: "anterior" | "posterior", width?: number) => {
+  const renderView = (side: "front" | "back", width?: number) => {
     const responsive = width === undefined;
-    const modelWidth = responsive ? "100%" : width;
     return (
       <div
         className={
-          responsive ? "relative min-w-0 flex-1 max-w-[140px]" : "relative"
+          responsive
+            ? "flex justify-center min-w-0 flex-1 max-w-[144px]"
+            : "relative shrink-0"
         }
       >
-        <BodyMapGlow
-          data={glowHigh}
-          type={type}
-          color={MID_COLOR}
-          opacity={0.55}
-          delay={0.1}
-          width={modelWidth}
-        />
-        <BodyMapGlow
-          data={glowMid}
-          type={type}
-          color={LOW_COLOR}
-          opacity={0.28}
-          delay={0.4}
-          width={modelWidth}
-        />
-        <BodyMapGlow
-          data={glowTop}
-          type={type}
-          color={THEME.liftingLight}
-          opacity={0.45}
-          pulse
-          width={modelWidth}
-        />
-        <Model
-          data={visibleExerciseData}
-          style={{ width: modelWidth }}
-          svgStyle={variant === "full" ? { cursor: "pointer" } : undefined}
-          highlightedColors={[...tiers]}
-          bodyColor={bodyColor}
-          type={type}
-          onClick={variant === "full" ? handleModelClick : undefined}
+        <AnatomyFigure
+          side={side}
+          muscles={muscleStates}
+          isDark={isDark}
+          reduceMotion={reduceMotion}
+          onSelectMuscle={variant === "full" ? handleMuscleSelect : undefined}
+          testId={`body-model-${side === "front" ? "anterior" : "posterior"}`}
+          className={responsive ? "h-44 w-auto" : "w-auto"}
+          style={
+            responsive ? undefined : { width, height: Math.round(width * 2.1) }
+          }
         />
       </div>
     );
@@ -254,8 +189,8 @@ export default function MuscleHeatMap({
         <ChartReading line={reading} />
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex shrink-0 gap-1">
-            {renderView("anterior", 60)}
-            {renderView("posterior", 60)}
+            {renderView("front", 60)}
+            {renderView("back", 60)}
           </div>
           <ul className="min-w-[min(100%,9em)] flex-1 space-y-2">
             {trainedGroups.slice(0, 4).map(([group, sets]) => (
@@ -293,9 +228,9 @@ export default function MuscleHeatMap({
         <ChartReading line={reading} className="mt-1" />
       </div>
       <div className="flex flex-col items-center">
-        <div className="flex w-full justify-center gap-2 py-4">
-          {renderView("anterior")}
-          {renderView("posterior")}
+        <div className="flex w-full justify-center gap-4 py-2">
+          {renderView("front")}
+          {renderView("back")}
         </div>
 
         {/* Focused muscle group readout when isolated by tapping a body zone
@@ -376,7 +311,7 @@ export default function MuscleHeatMap({
                     <span
                       className="size-2 shrink-0 rounded-full"
                       style={{
-                        background: getLegendDotColor(sets, totalSets, tiers),
+                        background: tiers[getShareTier(sets, totalSets)],
                       }}
                     />
                     <span

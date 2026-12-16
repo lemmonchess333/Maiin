@@ -41,6 +41,9 @@ interface BottomNavigationProps {
    *  comment, a follow request (App1 Q34). A dot on Social, and the tab's
    *  name says so. It clears when the tray is opened, not on this tab. */
   socialNewActivity: boolean;
+  /** Hide the floating mobile tab capsule on pushed 2-deep detail/settings
+   *  routes while keeping the desktop left sidebar intact. */
+  mobileHidden?: boolean;
 }
 
 /** What the Social tab's name adds while its dot shows: "Social, new
@@ -79,6 +82,7 @@ export default function BottomNavigation({
   search,
   from,
   socialNewActivity,
+  mobileHidden = false,
 }: BottomNavigationProps) {
   const navigate = useNavigate();
   const activeTab = activeTabForPath(pathname, { search, from });
@@ -419,7 +423,11 @@ export default function BottomNavigation({
     <nav
       aria-label="Main navigation"
       data-tab-bar
-      className="bottom-nav-frame fixed bottom-0 left-0 right-0 z-30 lg:top-0 lg:right-auto lg:w-56 lg:border-r lg:border-border/60 lg:bg-card/85"
+      data-mobile-hidden={mobileHidden ? "true" : undefined}
+      className={cn(
+        "bottom-nav-frame fixed bottom-0 left-0 right-0 z-30 lg:top-0 lg:right-auto lg:w-56 lg:border-r lg:border-border/60 lg:bg-card/85",
+        mobileHidden && "hidden lg:block"
+      )}
     >
       {canRefract && (
         <Suspense fallback={null}>

@@ -64,13 +64,11 @@ export default function CompactRestTimer({
 
   return (
     <div
-      className="@container space-y-2 px-3 py-2.5"
+      className="@container space-y-1 px-3 py-2"
       role="group"
       aria-label="Rest timer"
     >
-      {/* Row 1: countdown, upcoming set summary, and compact ring. Wraps
-          cleanly at double text on a 320 px phone without pushing anything
-          past its box. */}
+      {/* Row 1: ring, compact countdown, upcoming set summary, and status. */}
       <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
           <button
@@ -81,8 +79,36 @@ export default function CompactRestTimer({
             }}
             aria-expanded={presetsOpen}
             aria-label={`Rest time remaining ${clock(remaining)}. Tap to pick a quick duration`}
-            className="min-h-[44px] shrink-0 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition-transform"
+            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition-transform"
           >
+            <svg
+              viewBox="0 0 36 36"
+              className="size-[28px] shrink-0 -rotate-90"
+              aria-hidden="true"
+            >
+              <circle
+                cx="18"
+                cy="18"
+                r="15"
+                fill="none"
+                strokeWidth="4"
+                stroke="hsl(var(--muted-foreground) / 0.22)"
+              />
+              <circle
+                cx="18"
+                cy="18"
+                r="15"
+                fill="none"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray={RING}
+                strokeDashoffset={done ? 0 : RING * elapsed}
+                className={cn(
+                  "transition-[stroke-dashoffset] duration-1000 ease-linear",
+                  done ? "stroke-success" : "stroke-lifting"
+                )}
+              />
+            </svg>
             <span className="ds-display-figure ds-display-rest whitespace-nowrap text-foreground">
               {clock(remaining)}
             </span>
@@ -104,51 +130,21 @@ export default function CompactRestTimer({
                     : ""}
                   {next.name}
                 </span>
-                <span className="block truncate text-sm font-semibold font-mono tabular-nums text-foreground">
+                <span className="block truncate text-xs font-semibold font-mono tabular-nums text-foreground">
                   {next.load}
                 </span>
               </p>
             </div>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          <span
-            className={cn(
-              "whitespace-nowrap text-xs",
-              done ? "font-semibold text-foreground" : "text-muted-foreground"
-            )}
-          >
-            {done ? "Rest done" : "Rest"}
-          </span>
-          <svg
-            viewBox="0 0 36 36"
-            className="size-[32px] -rotate-90"
-            aria-hidden="true"
-          >
-            <circle
-              cx="18"
-              cy="18"
-              r="15"
-              fill="none"
-              strokeWidth="4"
-              stroke="hsl(var(--muted-foreground) / 0.22)"
-            />
-            <circle
-              cx="18"
-              cy="18"
-              r="15"
-              fill="none"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeDasharray={RING}
-              strokeDashoffset={done ? 0 : RING * elapsed}
-              className={cn(
-                "transition-[stroke-dashoffset] duration-1000 ease-linear",
-                done ? "stroke-success" : "stroke-lifting"
-              )}
-            />
-          </svg>
-        </div>
+        <span
+          className={cn(
+            "shrink-0 whitespace-nowrap text-xs",
+            done ? "font-semibold text-foreground" : "text-muted-foreground"
+          )}
+        >
+          {done ? "Rest done" : "Rest"}
+        </span>
       </div>
       {presetsOpen && (
         <div
@@ -161,7 +157,7 @@ export default function CompactRestTimer({
               key={preset.seconds}
               variant="secondary"
               className={cn(
-                "font-mono tabular-nums px-3",
+                "font-mono tabular-nums px-2.5 text-xs",
                 SECONDARY_ON_CARD_EDGE
               )}
               onClick={() => {
@@ -175,11 +171,14 @@ export default function CompactRestTimer({
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-1.5">
+      <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-border/35 pt-1.5">
         {!done && target - seconds > 0 && (
           <Button
             variant="secondary"
-            className={cn("whitespace-nowrap px-3", SECONDARY_ON_CARD_EDGE)}
+            className={cn(
+              "whitespace-nowrap px-2.5 text-xs",
+              SECONDARY_ON_CARD_EDGE
+            )}
             aria-label="Remove 15 seconds of rest"
             onClick={() => {
               haptic("light");
@@ -193,7 +192,10 @@ export default function CompactRestTimer({
         )}
         <Button
           variant="secondary"
-          className={cn("whitespace-nowrap px-3", SECONDARY_ON_CARD_EDGE)}
+          className={cn(
+            "whitespace-nowrap px-2.5 text-xs",
+            SECONDARY_ON_CARD_EDGE
+          )}
           aria-label="Add 15 seconds of rest"
           onClick={() => {
             haptic("light");
@@ -206,7 +208,7 @@ export default function CompactRestTimer({
         </Button>
         <Button
           variant="ghost"
-          className="whitespace-nowrap px-3"
+          className="whitespace-nowrap px-2.5 text-xs"
           onClick={() => {
             haptic("light");
             onStop();

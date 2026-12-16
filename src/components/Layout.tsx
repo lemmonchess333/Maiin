@@ -139,6 +139,19 @@ export default function Layout() {
   // Not now / the close X), and five more ways to leave beneath it were
   // five ways to leave without deciding — while the fixed bar sat over
   // the legal links on a short phone. Its bottom padding goes with it.
+  // Pushed 2-deep detail and sub-settings screens own their own back bar
+  // and belong to no root tab on mobile, so hide the floating mobile capsule
+  // (desktop keeps its left sidebar) and zero --tab-bar-height so sticky
+  // bottom bars dock flush above the home indicator.
+  const isPushedDetailRoute =
+    location.pathname.startsWith("/settings/") ||
+    location.pathname.startsWith("/workout/") ||
+    location.pathname.startsWith("/run/") ||
+    location.pathname === "/program/plan" ||
+    location.pathname.startsWith("/history/exercise/") ||
+    location.pathname.startsWith("/program/exercise/") ||
+    location.pathname === "/history/sessions" ||
+    location.pathname.startsWith("/segment/");
   const hideNav =
     location.pathname === "/run" || location.pathname === "/upgrade";
   /* No tab bar while the phone's keyboard is up either: it rode on the
@@ -155,6 +168,14 @@ export default function Layout() {
       delete root.dataset.keyboardUp;
     };
   }, [keyboardUp]);
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isPushedDetailRoute) root.dataset.mobileNavHidden = "";
+    else delete root.dataset.mobileNavHidden;
+    return () => {
+      delete root.dataset.mobileNavHidden;
+    };
+  }, [isPushedDetailRoute]);
   const { isOnline, wasOffline } = useOnlineStatus();
   /* The Social tab's dot is the notification tray's unread (App1 Q34):
      someone did something for you. It is the same count Social's bell
@@ -427,6 +448,7 @@ export default function Layout() {
             search={location.search}
             from={(location.state as { from?: string } | null)?.from ?? null}
             socialNewActivity={unreadActivity > 0}
+            mobileHidden={isPushedDetailRoute}
           />
         </>
       )}

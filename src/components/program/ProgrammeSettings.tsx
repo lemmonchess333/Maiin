@@ -41,6 +41,7 @@ import {
 } from "@/features/program/programMaintenance";
 import { useId, useMemo, useState } from "react";
 import { Dialog } from "@/components/ui/Dialog";
+import { BottomSheet } from "@/components/ui/BottomSheet";
 import {
   Target,
   Dumbbell,
@@ -51,10 +52,12 @@ import {
   Sparkles,
   Check,
   AlertTriangle,
+  CalendarDays,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { THEME } from "@/lib/theme";
+import { haptic } from "@/lib/haptic";
 import { focusLabel } from "@/features/program/trainingBlock";
 import { Toggle } from "@/components/ui/Toggle";
 import { Button } from "@/components/ui/Button";
@@ -99,7 +102,6 @@ import {
 } from "@/lib/programmeChanges";
 import SessionLengthLabel from "./SessionLengthLabel";
 import { SESSION_MINUTES_OPTIONS } from "@/features/program/sessionFit";
-import ProgrammeSettingsGroup from "./ProgrammeSettingsGroup";
 import ChoiceRadioGroup, {
   type ChoiceRadioOption,
 } from "@/components/onboarding/ChoiceRadioGroup";
@@ -121,6 +123,8 @@ import type { UserProfile } from "@/lib/auth";
 import { sportChange, sportChangeRefusal } from "@/lib/sportChange";
 import { localDateString } from "@/lib/dateHelpers";
 import StopSportDialog from "./StopSportDialog";
+
+type LiftPickerSheet = "focus" | "experience" | "equipment" | "injuries" | null;
 
 // RunMode / RaceDistance / Experience / Equipment are imported from the
 // single-source measure vocabularies (D3) — no longer re-declared here.
@@ -186,7 +190,7 @@ function GroupHeading({ children }: { children: React.ReactNode }) {
   return <SectionHeading size="compact">{children}</SectionHeading>;
 }
 
-interface SettingsOptionCardProps {
+interface PickerOptionRowProps {
   selected: boolean;
   onSelect: () => void;
   icon: React.ReactNode;
@@ -195,42 +199,37 @@ interface SettingsOptionCardProps {
   disabled?: boolean;
 }
 
-function SettingsOptionCard({
+function PickerOptionRow({
   selected,
   onSelect,
   icon,
   label,
   desc,
   disabled,
-}: SettingsOptionCardProps) {
-  // The card is a container so its picture can give way at larger text,
-  // as setup's OptionCard does: under 15em the icon tile left a word like
-  // "Intermediate" no room, and a single word cannot wrap. Wide-first, so
-  // a browser without container queries keeps the designed card.
+}: PickerOptionRowProps) {
   return (
     <div className="@container">
-      {/* The options arrive with the editor, at once: a stagger each
-          time the editor opened was decoration on a form (Emil's
-          remove-animations; §14h, a page arrives at once). */}
-      <button
+      <Button
         type="button"
-        onClick={onSelect}
+        variant="ghost"
+        fullWidth
+        onClick={() => {
+          haptic("select");
+          onSelect();
+        }}
         disabled={disabled}
+        aria-pressed={selected}
         className={cn(
-          "w-full min-h-[68px] flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-left",
-          "bg-card text-foreground transition active:scale-[0.98] surface-flat",
+          "h-auto min-h-[60px] justify-start gap-3 rounded-2xl border px-3.5 py-3 text-left whitespace-normal font-normal",
+          "bg-card text-foreground surface-flat hover:bg-muted/40",
           selected
             ? "border-primary ring-1 ring-primary"
-            : "border-border/70 dark:border-transparent",
-          disabled && "opacity-35 pointer-events-none",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            : "border-border/70 dark:border-transparent"
         )}
       >
         <span className="shrink-0 text-muted-foreground @max-[15em]:hidden">
           {icon}
         </span>
-        {/* A word wider than the card (larger text on a narrow phone)
-          hyphenates rather than running out of it. */}
         <span className="min-w-0 flex-1 break-words hyphens-auto">
           <span className="block text-body font-bold leading-tight">
             {label}
@@ -244,7 +243,7 @@ function SettingsOptionCard({
         {selected && !disabled ? (
           <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
         ) : null}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -437,6 +436,7 @@ export default function ProgrammeSettings({
   // rebuild unchanged, and renders a read-only Running summary that
   // links out (same treatment as the derived Nutrition phase card).
 
+  const [openSheet, setOpenSheet] = useState<LiftPickerSheet>(null);
   const [saving, setSaving] = useState(false);
   const [confirmRebuild, setConfirmRebuild] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -950,134 +950,176 @@ export default function ProgrammeSettings({
     </Dialog>
   );
 
+  const experienceLabel =
+    EXPERIENCE_OPTIONS.find((opt) => opt.id === experience)?.label ??
+    experience;
+  const equipmentLabel =
+    EQUIPMENT_OPTIONS.find((opt) => opt.id === equipment)?.label ?? equipment;
+  const activeInjuries = injuries.filter((id) => id !== "none");
+  const injuriesSummary =
+    activeInjuries.length === 0
+      ? "No injuries"
+      : activeInjuries
+          .map((id) => INJURY_OPTIONS.find((opt) => opt.id === id)?.label ?? id)
+          .join(", ");
+
+  const selectEquipment = (nextEquipment: Equipment) => {
+    // A setup chosen anew starts from its own bar answer;
+    // back to the saved one, the saved answer.
+    if (nextEquipment !== equipment) {
+      setPullUpBar(
+        nextEquipment === saved.equipment
+          ? saved.pullUpBar
+          : pullUpBarWhenChosen(nextEquipment)
+      );
+    }
+    setEquipment(nextEquipment);
+  };
+
   return (
     <div className="space-y-6 pb-6">
-      {/* Each group's controls carry their own headings, so the first
-          three groups take no title above them (`ProgrammeSettingsGroup`).
-          Group 1: the goal. */}
-      <ProgrammeSettingsGroup>
-        <div className="space-y-2">
-          <GroupHeading>Training focus</GroupHeading>
+      {/* ── Group 1: Plan profile (summary rows → focused BottomSheet pickers) ── */}
+      <div className="space-y-2">
+        <SettingsGroup>
           {activeBlockFocus ? (
             /* Blk2: a block OWNS the focus while it runs, so this becomes a
-               read-only display pointing at the one place that sets it —
-               the same pattern PR #953 used for the split picker once the
-               engine took ownership. Days, experience, equipment and
-               injuries stay editable below, so an injury or an equipment
-               change never costs the user their block. */
-            <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-card px-3.5 py-3 shadow-sm surface-flat dark:border-transparent">
-              <span className="min-w-0 flex-1">
-                <span className="block text-body font-bold leading-tight">
-                  {focusLabel(activeBlockFocus)}
-                </span>
-                <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
-                  Set by your training block.
-                </span>
-              </span>
-            </div>
+               read-only display pointing at the one place that sets it. */
+            <SettingsRow
+              icon={Target}
+              label="Training focus"
+              description="Set by your training block."
+              value={focusLabel(activeBlockFocus)}
+            />
           ) : (
-            <ChoiceRadioGroup<PrimaryGoal>
-              ariaLabel="Training focus"
-              tone="neutral"
-              options={FOCUS_OPTIONS}
-              value={primaryGoal}
-              onChange={setPrimaryGoal}
+            <SettingsRow
+              icon={Target}
+              label="Training focus"
+              value={focusLabel(primaryGoal)}
+              onClick={() => setOpenSheet("focus")}
             />
           )}
-        </div>
-
-        <div className="space-y-2">
-          <GroupHeading>Experience</GroupHeading>
-          <div className="space-y-2">
-            {EXPERIENCE_OPTIONS.map((opt) => (
-              <SettingsOptionCard
-                key={opt.id}
-                selected={experience === opt.id}
-                onSelect={() => setExperience(opt.id)}
-                icon={opt.icon}
-                label={opt.label}
-                desc={opt.desc}
-              />
-            ))}
-          </div>
-        </div>
-      </ProgrammeSettingsGroup>
-
-      {/* Group 2: the week. */}
-      <ProgrammeSettingsGroup>
-        <div className="space-y-2">
-          <GroupHeading>Lift days per week</GroupHeading>
-          <SegmentedControl
-            ariaLabel="Lift days per week"
-            options={[2, 3, 4, 5, 6].map((d) => ({
-              value: d,
-              // Numeric picker labels follow the design rule: mono + tabular.
-              label: <span className="font-mono tabular-nums">{d}</span>,
-            }))}
-            value={liftDays}
-            onChange={setLiftDays}
+          <SettingsRow
+            icon={Award}
+            label="Experience"
+            value={experienceLabel}
+            onClick={() => setOpenSheet("experience")}
           />
-        </div>
-
-        <div className="space-y-2">
-          <GroupHeading>Session length</GroupHeading>
-          <SegmentedControl
-            ariaLabel="Minutes per lift session"
-            options={SESSION_MINUTES_OPTIONS.map((n) => ({
-              value: n,
-              label: <SessionLengthLabel minutes={n} />,
-            }))}
-            value={sessionMinutes}
-            onChange={setSessionMinutes}
-            className="@container"
+          <SettingsRow
+            icon={Dumbbell}
+            label="Equipment access"
+            value={equipmentLabel}
+            onClick={() => setOpenSheet("equipment")}
           />
-          <p className="text-xs leading-snug text-muted-foreground">
-            Warm-ups and rests included.
-          </p>
-        </div>
+          {takesBarbellAtHome(equipment) && (
+            <SettingsRow
+              label="A barbell and a rack"
+              description="Squats, deadlifts and presses with the bar."
+              trailing={
+                <Toggle
+                  checked={barbellAtHome}
+                  label="A barbell and a rack"
+                  onChange={() => setBarbellAtHome((v) => !v)}
+                />
+              }
+            />
+          )}
+          {takesPullUpBar(equipment) && (
+            <SettingsRow
+              label="A pull-up bar"
+              description="A doorway bar works. Pull-ups and chin-ups."
+              trailing={
+                <Toggle
+                  checked={pullUpBar}
+                  label="A pull-up bar"
+                  onChange={() => setPullUpBar((v) => !v)}
+                />
+              }
+            />
+          )}
+          <SettingsRow
+            icon={AlertTriangle}
+            label="Injuries"
+            value={injuriesSummary}
+            onClick={() => setOpenSheet("injuries")}
+          />
+        </SettingsGroup>
+        {pullNote && (
+          <p className="px-1 text-xs text-muted-foreground">{pullNote}</p>
+        )}
+        {openSheet !== "injuries" && <ExerciseWarning className="px-1" />}
+      </div>
 
-        {/* Pgm5 (Q1): split is a derived DISPLAY — the coach sets it from your
-            weekly training days; the user expresses preference via lift-days +
-            the exercise editor, not a split toggle. */}
-        <div className="space-y-2">
-          <GroupHeading>Split</GroupHeading>
-          <div className="rounded-xl bg-muted px-3 py-2.5 chip-edge">
-            <p className="text-sm font-medium text-foreground">
-              {currentSplitLabel}
-            </p>
-            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-              {splitRationale(
-                liftDays,
-                liftDays === saved.liftDays ? savedNoPull : draftNoPull
-              )}
-              {liftDays !== saved.liftDays && (
-                <>
-                  {" "}
-                  At <span className="font-mono tabular-nums">
-                    {liftDays}
-                  </span>{" "}
-                  {liftDays === 1 ? "day" : "days"} it becomes{" "}
-                  <span className="font-medium text-foreground">
-                    {generatedSplitLabel}
-                  </span>
-                  .
-                </>
-              )}
-            </p>
-          </div>
-        </div>
+      {/* ── Group 2: Weekly schedule (inline segmented pickers + derived split + layout) ── */}
+      <section className="space-y-2">
+        <ul className="@container rounded-xl bg-card overflow-hidden divide-y divide-border/40 surface-flat">
+          <li className="px-[16px] py-3 space-y-2">
+            <GroupHeading>Lift days per week</GroupHeading>
+            <SegmentedControl
+              ariaLabel="Lift days per week"
+              options={[2, 3, 4, 5, 6].map((d) => ({
+                value: d,
+                // Numeric picker labels follow the design rule: mono + tabular.
+                label: <span className="font-mono tabular-nums">{d}</span>,
+              }))}
+              value={liftDays}
+              onChange={setLiftDays}
+            />
+          </li>
 
-        {/* P2: weekly-layout preview — counts derived from the draft lift/run
-          days; opens the existing day-by-day editor (ScheduleLayoutSheet). */}
-        <div className="rounded-xl bg-muted px-3 py-2.5 chip-edge">
-          {/* "Edit days" drops under the counts when the two no longer
-              fit side by side (larger text), rather than squeezing them. */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <div className="min-w-[min(100%,8em)] flex-1">
-              <p className="text-sm font-medium text-foreground">
-                Weekly layout
-              </p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+          <li className="px-[16px] py-3 space-y-2">
+            <GroupHeading>Session length</GroupHeading>
+            <SegmentedControl
+              ariaLabel="Minutes per lift session"
+              options={SESSION_MINUTES_OPTIONS.map((n) => ({
+                value: n,
+                label: <SessionLengthLabel minutes={n} />,
+              }))}
+              value={sessionMinutes}
+              onChange={setSessionMinutes}
+              className="@container"
+            />
+            <p className="text-xs leading-snug text-muted-foreground">
+              Warm-ups and rests included.
+            </p>
+          </li>
+
+          {/* Pgm5 (Q1): split is a derived DISPLAY — the coach sets it from your
+              weekly training days; the user expresses preference via lift-days +
+              the exercise editor, not a split toggle. */}
+          <SettingsRow
+            label="Split"
+            value={currentSplitLabel}
+            description={
+              <>
+                {splitRationale(
+                  liftDays,
+                  liftDays === saved.liftDays ? savedNoPull : draftNoPull
+                )}
+                {liftDays !== saved.liftDays && (
+                  <>
+                    {" "}
+                    At{" "}
+                    <span className="font-mono tabular-nums">
+                      {liftDays}
+                    </span>{" "}
+                    {liftDays === 1 ? "day" : "days"} it becomes{" "}
+                    <span className="font-medium text-foreground">
+                      {generatedSplitLabel}
+                    </span>
+                    .
+                  </>
+                )}
+              </>
+            }
+          />
+
+          {/* P2: weekly-layout preview — counts derived from the draft lift/run
+              days; opens the existing day-by-day editor (ScheduleLayoutSheet). */}
+          <SettingsRow
+            icon={CalendarDays}
+            label="Weekly layout"
+            description={
+              <>
                 <span className="font-mono tabular-nums">{weekLiftDays}</span>{" "}
                 lift
                 {weekRunDays > 0 && (
@@ -1107,142 +1149,42 @@ export default function ProgrammeSettings({
                     rest
                   </>
                 )}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenWeeklyLayout}
-              className="-mr-1 ml-auto inline-flex min-h-[44px] shrink-0 items-center gap-1 px-1 text-xs font-semibold text-foreground transition-transform active:scale-[0.97]"
-            >
-              Edit days &rarr;
-            </button>
-          </div>
-        </div>
-      </ProgrammeSettingsGroup>
+              </>
+            }
+            onClick={onOpenWeeklyLayout}
+          />
+        </ul>
+      </section>
 
-      {/* Group 3: what the plan works around. */}
-      <ProgrammeSettingsGroup>
-        <div className="space-y-2">
-          <GroupHeading>Equipment access</GroupHeading>
-          <div className="space-y-2">
-            {EQUIPMENT_OPTIONS.map((opt) => (
-              <SettingsOptionCard
-                key={opt.id}
-                selected={equipment === opt.id}
-                onSelect={() => {
-                  // A setup chosen anew starts from its own bar answer;
-                  // back to the saved one, the saved answer.
-                  if (opt.id !== equipment)
-                    setPullUpBar(
-                      opt.id === saved.equipment
-                        ? saved.pullUpBar
-                        : pullUpBarWhenChosen(opt.id)
-                    );
-                  setEquipment(opt.id);
-                }}
-                icon={opt.icon}
-                label={opt.label}
-                desc={opt.desc}
-              />
-            ))}
-          </div>
-          {/* Lift4 (11): "what do you have?" beside the setups. */}
-          {takesBarbellAtHome(equipment) && (
-            <div className="mt-3 flex items-center justify-between">
-              <div>
-                <p className="text-sm text-foreground">A barbell and a rack</p>
-                <p className="text-xs text-muted-foreground">
-                  Squats, deadlifts and presses with the bar.
-                </p>
-              </div>
-              <Toggle
-                checked={barbellAtHome}
-                label="A barbell and a rack"
-                className="ml-3"
-                onChange={() => setBarbellAtHome((v) => !v)}
-              />
-            </div>
-          )}
-          {takesPullUpBar(equipment) && (
-            <div className="mt-3 flex items-center justify-between">
-              <div>
-                <p className="text-sm text-foreground">A pull-up bar</p>
-                <p className="text-xs text-muted-foreground">
-                  A doorway bar works. Pull-ups and chin-ups.
-                </p>
-              </div>
-              <Toggle
-                checked={pullUpBar}
-                label="A pull-up bar"
-                className="ml-3"
-                onChange={() => setPullUpBar((v) => !v)}
-              />
-            </div>
-          )}
-          {/* What a no-equipment plan can't train, under its bar switch. */}
-          {pullNote && (
-            <p className="mt-3 text-sm text-muted-foreground">{pullNote}</p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <GroupHeading>Injuries</GroupHeading>
-          <div className="space-y-2">
-            {INJURY_OPTIONS.map((opt) => (
-              <SettingsOptionCard
-                key={opt.id}
-                selected={injuries.includes(opt.id)}
-                onSelect={() => toggleInjury(opt.id)}
-                icon={opt.icon}
-                label={opt.label}
-                desc={opt.desc}
-              />
-            ))}
-          </div>
-          <ExerciseWarning className="mt-3" />
-        </div>
-      </ProgrammeSettingsGroup>
-
-      {/* ── Group 4: Advanced (engine toggles — live-save, no rebuild) ── */}
-      <ProgrammeSettingsGroup
-        title="Advanced"
-        subtitle="These save as you switch them."
-      >
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-foreground">Auto progression</p>
-              <p className="text-xs text-muted-foreground">
-                Raises the weight or reps when you hit the target reps.
-              </p>
-            </div>
+      {/* ── Group 3: Advanced (engine toggles — live-save, no rebuild) ── */}
+      <SettingsGroup title="Advanced" footer="These save as you switch them.">
+        <SettingsRow
+          label="Auto progression"
+          description="Raises the weight or reps when you hit the target reps."
+          trailing={
             <Toggle
               checked={settings.autoProgression}
               label="Auto progression"
-              className="ml-3"
               onChange={() =>
                 updateSettings({ autoProgression: !settings.autoProgression })
               }
             />
-          </div>
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm text-foreground">I have small plates</p>
-              <p className="text-xs text-muted-foreground">
-                {smallPlatesHint(settings.loadUnit ?? "kg")}
-              </p>
-            </div>
+          }
+        />
+        <SettingsRow
+          label="I have small plates"
+          description={smallPlatesHint(settings.loadUnit ?? "kg")}
+          trailing={
             <Toggle
               checked={settings.smallPlates}
               label="I have small plates"
-              className="ml-3"
               onChange={() =>
                 updateSettings({ smallPlates: !settings.smallPlates })
               }
             />
-          </div>
-        </div>
-      </ProgrammeSettingsGroup>
+          }
+        />
+      </SettingsGroup>
 
       {afterForm}
 
@@ -1329,6 +1271,107 @@ export default function ProgrammeSettings({
           </Button>
         </div>
       )}
+
+      {/* ── Focused picker sheets (keeps Settings → Lift plan compact & scannable) ── */}
+      <BottomSheet
+        open={openSheet === "focus"}
+        onOpenChange={(open) => {
+          if (!open) setOpenSheet(null);
+        }}
+        title="Training focus"
+      >
+        <div className="px-4 py-4">
+          <ChoiceRadioGroup<PrimaryGoal>
+            ariaLabel="Training focus"
+            tone="neutral"
+            options={FOCUS_OPTIONS}
+            value={primaryGoal}
+            onChange={(next) => {
+              setPrimaryGoal(next);
+              setOpenSheet(null);
+            }}
+          />
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={openSheet === "experience"}
+        onOpenChange={(open) => {
+          if (!open) setOpenSheet(null);
+        }}
+        title="Experience"
+      >
+        <div className="px-4 py-4 space-y-2">
+          {EXPERIENCE_OPTIONS.map((opt) => (
+            <PickerOptionRow
+              key={opt.id}
+              selected={experience === opt.id}
+              onSelect={() => {
+                setExperience(opt.id);
+                setOpenSheet(null);
+              }}
+              icon={opt.icon}
+              label={opt.label}
+              desc={opt.desc}
+            />
+          ))}
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={openSheet === "equipment"}
+        onOpenChange={(open) => {
+          if (!open) setOpenSheet(null);
+        }}
+        title="Equipment access"
+      >
+        <div className="px-4 py-4 space-y-2">
+          {EQUIPMENT_OPTIONS.map((opt) => (
+            <PickerOptionRow
+              key={opt.id}
+              selected={equipment === opt.id}
+              onSelect={() => {
+                selectEquipment(opt.id);
+                setOpenSheet(null);
+              }}
+              icon={opt.icon}
+              label={opt.label}
+              desc={opt.desc}
+            />
+          ))}
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={openSheet === "injuries"}
+        onOpenChange={(open) => {
+          if (!open) setOpenSheet(null);
+        }}
+        title="Injuries"
+      >
+        <div className="px-4 py-4 space-y-3">
+          <div className="space-y-2">
+            {INJURY_OPTIONS.map((opt) => (
+              <PickerOptionRow
+                key={opt.id}
+                selected={injuries.includes(opt.id)}
+                onSelect={() => toggleInjury(opt.id)}
+                icon={opt.icon}
+                label={opt.label}
+                desc={opt.desc}
+              />
+            ))}
+          </div>
+          <ExerciseWarning />
+          <Button
+            variant="neutral"
+            fullWidth
+            onClick={() => setOpenSheet(null)}
+          >
+            Done
+          </Button>
+        </div>
+      </BottomSheet>
 
       {confirmModal}
       <StopSportDialog

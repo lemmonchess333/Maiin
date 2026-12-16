@@ -9,7 +9,7 @@ import "@fontsource-variable/archivo/wdth-italic.css";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { throwConfetti } from "@/lib/confetti";
+import { haptic } from "@/lib/haptic";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import type { FinishTone, RewardLine } from "@/lib/finishMoment";
@@ -20,42 +20,92 @@ const STRONG: Record<FinishTone, string> = {
   running: "text-running-strong",
 };
 
-/** Confetti in the achievement's colours, a centre burst from the object. */
-const CONFETTI: Record<FinishTone, string[]> = {
-  achievement: [THEME.tier.gold, THEME.amberLight, THEME.textPrimary],
-  lifting: [THEME.lifting, THEME.liftingLight, THEME.textPrimary],
-  running: [THEME.running, THEME.runningLight, THEME.textPrimary],
+/** Closed-palette stroke colours for the kinetic finish pulse rings. */
+const RING_STROKE: Record<FinishTone, string> = {
+  achievement: THEME.tier.gold,
+  lifting: THEME.lifting,
+  running: THEME.running,
 };
 
-/** Rule 32: confetti for a first, a new best and a finished plan, thrown
- *  once as the reward appears, and never under Reduce Motion. It leaves
- *  with the screen: Done stops it, so none of it falls on the next page. */
-function useFinishConfetti(tone: FinishTone | null, on: boolean) {
+const RING_STROKE_LIGHT: Record<FinishTone, string> = {
+  achievement: THEME.amberLight,
+  lifting: THEME.liftingLight,
+  running: THEME.runningLight,
+};
+
+/**
+ * Tactile completion beat for a first, a new best, or a finished plan.
+ * Replaces party-popper `canvas-confetti` spray with a single timed haptic
+ * cue paired with the crisp concentric pulse ring below — cancelled cleanly
+ * if the user leaves before it fires, and silent under Reduce Motion.
+ */
+function useFinishCelebrationHaptic(tone: FinishTone | null, on: boolean) {
   const reduce = useReducedMotion();
   useEffect(() => {
     if (!on || !tone || reduce) return;
-    let stop: (() => void) | null = null;
     const timer = window.setTimeout(() => {
-      stop = throwConfetti([
-        {
-          colors: CONFETTI[tone],
-          particleCount: 90,
-          spread: 90,
-          startVelocity: 40,
-          ticks: 220,
-          gravity: 0.9,
-          decay: 0.92,
-          scalar: 0.9,
-          origin: { y: 0.3 },
-          disableForReducedMotion: true,
-        },
-      ]);
-    }, 250);
+      haptic(tone === "achievement" ? "newBest" : "finish");
+    }, 220);
     return () => {
       window.clearTimeout(timer);
-      stop?.();
     };
   }, [on, tone, reduce]);
+}
+
+/**
+ * Restraint-first concentric vector pulse rings + cardinal ticks for milestone
+ * finishes (first session, new PR, finished plan). Pure GPU transform & opacity
+ * strokes on the flat page — zero canvas confetti rectangles, zero blurry glow.
+ */
+function FinishPulseCeremony({ tone }: { tone: FinishTone }) {
+  const primary = RING_STROKE[tone];
+  const secondary = RING_STROKE_LIGHT[tone];
+  return (
+    <div
+      data-finish-celebration={tone}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-visible"
+    >
+      <m.svg
+        viewBox="0 0 240 240"
+        className="size-[220px] max-h-full max-w-full overflow-visible"
+        initial={{ opacity: 0, scale: 0.72 }}
+        animate={{ opacity: [0, 0.65, 0], scale: [0.72, 1.06, 1.24] }}
+        transition={{ duration: 0.85, delay: 0.14, ease: EASE_OUT }}
+      >
+        <circle
+          cx="120"
+          cy="120"
+          r="92"
+          fill="none"
+          stroke={primary}
+          strokeWidth="1.75"
+        />
+        <g stroke={secondary} strokeWidth="1.75" strokeLinecap="round">
+          <line x1="120" y1="14" x2="120" y2="24" />
+          <line x1="120" y1="216" x2="120" y2="226" />
+          <line x1="14" y1="120" x2="24" y2="120" />
+          <line x1="216" y1="120" x2="226" y2="120" />
+        </g>
+      </m.svg>
+      <m.svg
+        viewBox="0 0 240 240"
+        className="absolute size-[220px] max-h-full max-w-full overflow-visible"
+        initial={{ opacity: 0, scale: 0.8 }}
+        animate={{ opacity: [0, 0.36, 0], scale: [0.8, 1.16, 1.34] }}
+        transition={{ duration: 0.92, delay: 0.24, ease: EASE_OUT }}
+      >
+        <circle
+          cx="120"
+          cy="120"
+          r="98"
+          fill="none"
+          stroke={secondary}
+          strokeWidth="1.15"
+        />
+      </m.svg>
+    </div>
+  );
 }
 
 export type FinishFigure =
@@ -77,10 +127,11 @@ function displayScale(text: string): number {
  * with its caption, and one line.
  *
  * `tone` makes it the reward: the line's figure and its icon take the
- * achievement's colour, and `confetti` throws once. Without a tone it is
- * the calm summary, the same structure. Both stand on the flat page with
- * no light behind the object (§14o): the reward is the object, the
- * display figure and the coloured line.
+ * achievement's colour, and `confetti` triggers a single restraint-first
+ * concentric vector pulse + choreographed figure landing (never under Reduce
+ * Motion). Without a tone it is the calm summary, the same structure. Both
+ * stand on the flat page with no light behind the object (§14o): the reward
+ * is the object, the display figure and the coloured line.
  */
 export default function FinishHero({
   kicker,
@@ -142,7 +193,8 @@ export default function FinishHero({
   const reduce = useReducedMotion();
   const titleId = useId();
   const figureTone = tone ?? lineTone;
-  useFinishConfetti(tone, confetti);
+  const celebrate = Boolean(confetti && tone && !reduce);
+  useFinishCelebrationHaptic(tone, confetti);
   const figureText =
     "value" in figure ? figure.value : figure.format(figure.to);
   const Icon =
@@ -200,13 +252,15 @@ export default function FinishHero({
             className="absolute inset-0 flex items-center justify-center pb-1"
             initial={reduce ? false : { opacity: 0, scale: 0.92 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, ease: EASE_OVERSHOOT }}
+            transition={{ duration: 0.45, ease: EASE_OVERSHOOT }}
           >
             {picture}
           </m.div>
+          {celebrate && tone && <FinishPulseCeremony tone={tone} />}
         </div>
       )}
       <div className={cn("relative w-full", review ? "mt-2" : "mt-3")}>
+        {!picture && celebrate && tone && <FinishPulseCeremony tone={tone} />}
         {titleLevel === 1 ? (
           <h1 id={titleId} className={cn("relative", headingClass)}>
             <InlineNumerals>{title}</InlineNumerals>
@@ -216,8 +270,15 @@ export default function FinishHero({
             <InlineNumerals>{title}</InlineNumerals>
           </h2>
         )}
-        <p
+        <m.p
           data-finish-figure
+          initial={celebrate ? { opacity: 0, y: 10, scale: 0.94 } : false}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={
+            celebrate
+              ? { delay: 0.1, duration: 0.42, ease: EASE_OVERSHOOT }
+              : { duration: 0 }
+          }
           className={cn(
             "relative mt-1 text-foreground",
             review
@@ -241,7 +302,7 @@ export default function FinishHero({
               duration={0.6}
             />
           )}
-        </p>
+        </m.p>
         <p
           data-finish-caption
           className="relative mt-1 text-base text-muted-foreground"
@@ -255,7 +316,7 @@ export default function FinishHero({
           className="mt-5 max-w-[22rem] text-center text-base font-semibold leading-snug text-foreground text-balance"
           initial={reduce ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.35, duration: 0.4, ease: EASE_OUT }}
+          transition={{ delay: 0.28, duration: 0.35, ease: EASE_OUT }}
         >
           {Icon && tone && (
             <Icon

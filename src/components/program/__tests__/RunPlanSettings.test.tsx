@@ -517,26 +517,28 @@ describe("RunPlanSettings", () => {
      is a race, on the same coral segmented control as Distance, where two
      cards named the stored modes ("Freeform", "Race prep") and the chosen
      one wore a hand-mixed coral wash. */
-  /* Owner, 2026-11-13: the goal and the distance are photograph cards,
-     as Runna draws them; the chosen card has the running colour's edge. */
-  it("asks whether there is a race on photograph cards", () => {
+  /* Calm 2-deep Settings rows for Running goal: keeps coral active edge
+     and accessible description without generic stock-photo clutter, while
+     preserving the real bound race's editorial place thumbnail. */
+  it("asks whether there is a race in a calm grouped radio list", () => {
     renderPage(baseProfile);
     const group = screen.getByRole("radiogroup", { name: "Running goal" });
     const noRace = screen.getByRole("radio", { name: "No race" });
     expect(group).toContainElement(noRace);
     expect(noRace).toHaveAttribute("aria-checked", "true");
     // A ring: the outline it had was taken off a tapped card by the
-    // global :focus rule, so the chosen card drew no edge.
+    // global :focus rule, so the chosen row draws a coral inset ring.
     expect(noRace.className).toMatch(/(^| )ring-running( |$)/);
-    // The fact is the card's description, not part of its name.
+    // The fact is the row's description, not part of its name.
     expect(noRace).toHaveAccessibleDescription("Run when you like");
+    // No generic stock photos inside 2-deep Settings when unbound.
     for (const card of within(group).getAllByRole("radio"))
-      expect(card.querySelector("img")).toHaveAttribute("alt", "");
+      expect(card.querySelector("img")).toBeNull();
     expect(screen.queryByText("Freeform")).not.toBeInTheDocument();
     expect(screen.queryByText("Race prep")).not.toBeInTheDocument();
   });
 
-  it("names the race on its card, over the race's own place", () => {
+  it("names the race on its row with the race's own place thumbnail", () => {
     renderPage({
       ...baseProfile,
       runMode: "race_prep",
@@ -550,6 +552,7 @@ describe("RunPlanSettings", () => {
     } as UserProfile);
     const race = screen.getByRole("radio", { name: "Training for a race" });
     expect(race).toHaveAccessibleDescription("London Marathon");
+    expect(race.querySelector("img")).toHaveAttribute("alt", "");
     expect(race.querySelector("img")?.getAttribute("src")).toMatch(
       /space-london-marathon/
     );
