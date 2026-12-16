@@ -36,7 +36,7 @@ import {
   describeRouteConfidence,
   type RouteQuality,
 } from "../lib/routeQuality";
-import { useAuth } from "../lib/auth";
+import { useAuth, useUid } from "../lib/auth";
 import { THEME } from "../lib/theme";
 import {
   isOutdoorGpsRun,
@@ -164,8 +164,8 @@ function isBestEffort(value: unknown): value is BestEffort {
 
 export default function RunDetail() {
   const { runId } = useParams<{ runId: string }>();
-  const { user } = useAuth();
-  return <RunDetailContent key={`${user?.uid ?? ""}:${runId ?? ""}`} />;
+  const uid = useUid();
+  return <RunDetailContent key={`${uid ?? ""}:${runId ?? ""}`} />;
 }
 
 function RunDetailContent() {

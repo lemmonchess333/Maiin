@@ -5,7 +5,7 @@ const tabScrollPositions = new Map<string, number>();
 const MAX_ENTRIES = 20;
 
 /** Routes that own their own row-relative scroll restoration. */
-const SELF_MANAGED_ROUTES = new Set(["/training-history"]);
+const SELF_MANAGED_ROUTES = new Set(["/history/sessions", "/training-history"]);
 
 /** Max animation frames to retry restoring a non-zero offset while cached data paints. */
 const MAX_RESTORE_FRAMES = 5;

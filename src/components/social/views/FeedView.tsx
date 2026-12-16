@@ -6,7 +6,7 @@ import {
 import { useDiscoverFeed } from "@/hooks/useDiscoverFeed";
 import { useFeedSubTabFreshness } from "@/hooks/useFeedSubTabFreshness";
 import { useUid } from "@/lib/auth";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MutableRefObject } from "react";
 import {
   MAX_SPACES_IN_FEED,
@@ -231,7 +231,7 @@ export default function FeedView({
   const [shareCardData, setShareCardData] = useState<ShareCardSheetData | null>(
     null
   );
-  const openShareCard = (item: FeedItem) => {
+  const openShareCard = useCallback((item: FeedItem) => {
     const a = item.activity;
     if (!a) return;
     const created =
@@ -274,7 +274,7 @@ export default function FeedView({
             prExercise: a.prExercise,
           }
     );
-  };
+  }, []);
 
   // SOC-P1b — the following ACTIVITY feed renders from the FIRST follow.
   const showActivityList =

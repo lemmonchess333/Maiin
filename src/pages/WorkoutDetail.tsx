@@ -43,7 +43,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 
-import { useAuth } from "@/lib/auth";
+import { useAuth, useUid } from "@/lib/auth";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
@@ -439,10 +439,12 @@ function ExerciseRecord({
 
 export default function WorkoutDetail() {
   const { workoutId } = useParams<{ workoutId: string }>();
-  const { user } = useAuth();
+  const uid = useUid();
   // A route/account change must clear the prior record and its share state
   // immediately, including while the next read is pending or fails.
-  return <WorkoutDetailContent key={JSON.stringify([user?.uid, workoutId])} />;
+  return (
+    <WorkoutDetailContent key={JSON.stringify([uid ?? undefined, workoutId])} />
+  );
 }
 
 function WorkoutDetailContent() {

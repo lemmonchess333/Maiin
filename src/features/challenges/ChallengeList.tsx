@@ -13,7 +13,7 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import RestrictedNotice from "@/components/social/RestrictedNotice";
 import { toast } from "@/lib/toast";
 import { lazyRetry } from "@/lib/lazyRetry";
-import { useAuth } from "@/lib/auth";
+import { useUid } from "@/lib/auth";
 import {
   getTimeRemaining,
   useChallenges,
@@ -72,7 +72,7 @@ export function ChallengeList({
    *  page's one filled button and the weekly action steps down. */
   weeklyLeads?: boolean;
 }) {
-  const { user } = useAuth();
+  const uid = useUid();
   const {
     challenges,
     myChallenges,
@@ -158,7 +158,7 @@ export function ChallengeList({
             but not join one (S4e). Said once, above the first Join. */}
         {restricted && availableChallenges.length > 0 && <RestrictedNotice />}
         <WeekTop
-          uid={user?.uid}
+          uid={uid ?? undefined}
           loading={loading}
           weekly={
             <WeeklyChallengeCard
@@ -201,7 +201,7 @@ export function ChallengeList({
                 challenge={ch}
                 myProgress={myProgress[ch.id]}
                 leaderboard={leaderboards[ch.id]}
-                selfUid={user?.uid}
+                selfUid={uid ?? undefined}
               />
             ))}
         </WeekTop>

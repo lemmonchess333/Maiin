@@ -935,7 +935,7 @@ function ExerciseRow({
   return (
     <div
       className={cn(
-        "w-full flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl border transition-colors min-h-[64px]",
+        "ds-cv-exercise-row w-full flex items-center gap-2 pl-3 pr-1.5 py-1.5 rounded-xl border transition-colors min-h-[64px]",
         isSelected
           ? "bg-lifting/8 border-lifting/40"
           : "bg-card border-border/40 surface-flat dark:border-transparent"

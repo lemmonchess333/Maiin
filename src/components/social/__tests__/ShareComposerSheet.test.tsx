@@ -34,6 +34,8 @@ vi.mock("@/lib/sessionDelete", () => ({ recordSharedActivity: vi.fn() }));
 // verified account keeps the gate off so these cases test the composer.
 vi.mock("@/lib/auth", () => ({
   useUid: () => "u1",
+  useAuthUser: () => ({ uid: "u1", emailVerified: true, providerData: [] }),
+  useAuthActions: () => ({ updateShareDefaults: h.save }),
   useAuth: () => ({
     user: { uid: "u1", emailVerified: true, providerData: [] },
     updateShareDefaults: h.save,

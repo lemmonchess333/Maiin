@@ -21,7 +21,17 @@ const auth: {
   profile: { onboardingComplete: boolean } | null;
   loading: boolean;
 } = { user: null, profile: null, loading: true };
-vi.mock("@/lib/auth", () => ({ useAuth: () => auth }));
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => auth,
+  useAuthIdentity: () => ({
+    user: auth.user,
+    loading: auth.loading,
+    profileLoad: auth.profile ? "ready" : "missing",
+    watchAccountCleanup: null,
+  }),
+  useProfileSelector: <T,>(selector: (p: typeof auth.profile) => T) =>
+    selector(auth.profile),
+}));
 
 const native = vi.hoisted(() => ({ order: [] as string[] }));
 vi.mock("@/lib/nativeLaunchImage", () => ({

@@ -6,7 +6,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { haptic } from "@/lib/haptic";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useEmailVerificationGate } from "@/hooks/useEmailVerificationGate";
-import { useAuth, useUid } from "@/lib/auth";
+import { useAuthActions, useAuthUser, useUid } from "@/lib/auth";
 import { postActivity } from "@/lib/socialApi";
 import { CAPTION_MAX } from "@/lib/activityPost";
 import { recordSharedActivity } from "@/lib/sessionDelete";
@@ -62,7 +62,8 @@ export default function ShareComposerSheet() {
   const [remember, setRemember] = useState(false);
   const { isOnline } = useOnlineStatus();
   const uid = useUid();
-  const { user, updateShareDefaults } = useAuth();
+  const user = useAuthUser();
+  const { updateShareDefaults } = useAuthActions();
   const gate = useEmailVerificationGate(user);
   // A restricted account cannot share to the feed (S4e).
   const { isRestricted } = useRestrictedStatus(user?.uid);
