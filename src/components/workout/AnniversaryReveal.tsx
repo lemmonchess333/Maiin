@@ -5,7 +5,7 @@ import { m } from "framer-motion";
 import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import ShareCardRenderer from "@/components/share/ShareCardRenderer";
-import { useAuth } from "@/lib/auth";
+import { useProfileSelector } from "@/lib/auth";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -62,8 +62,9 @@ export default function AnniversaryReveal({
   const titleId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
+  const sharingRef = useRef(false);
   const [sharing, setSharing] = useState(false);
-  const { profile } = useAuth();
+  const displayName = useProfileSelector((p) => p?.displayName ?? "");
   const unit = useDistanceUnit();
   const words = anniversaryWords(anniversary.kind, anniversary.since);
   const colour = words.tone === "running" ? THEME.running : THEME.lifting;
@@ -88,7 +89,9 @@ export default function AnniversaryReveal({
   }, [onDone]);
 
   const share = useCallback(async () => {
-    if (!cardRef.current || sharing) return;
+    if (!cardRef.current || sharingRef.current) return;
+    sharingRef.current = true;
+    haptic("light");
     setSharing(true);
     try {
       const file = await generateShareImage(cardRef.current, {
@@ -102,9 +105,10 @@ export default function AnniversaryReveal({
       const outcome = await shareImageFile(file, words.card.share);
       if (outcome === "failed") toast.error("Couldn’t share. Try again.");
     } finally {
+      sharingRef.current = false;
       setSharing(false);
     }
-  }, [sharing, words.card.share]);
+  }, [words.card.share]);
 
   return (
     <m.div
@@ -227,7 +231,10 @@ export default function AnniversaryReveal({
             variant="ghost"
             fullWidth
             className="text-stage-foreground hover:bg-stage-raised"
-            onClick={onDone}
+            onClick={() => {
+              haptic("light");
+              onDone();
+            }}
           >
             Done
           </Button>
@@ -241,7 +248,7 @@ export default function AnniversaryReveal({
           template: "anniversary",
           format: "square",
           background: "brand",
-          handle: profile?.displayName ?? "",
+          handle: displayName,
           date: formatDayMonthYear(parseLocalDate(anniversary.day)),
           headline: words.card.headline,
           line: words.card.line,

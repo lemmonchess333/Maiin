@@ -35,7 +35,7 @@
  * photos (PostPhotosSheet). A post waiting in the offline queue offers
  * nothing until it is posted, and offline the button is off and says why.
  */
-import { Suspense, useEffect, useId, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { Camera, Check, Clock, EyeOff, Globe, Users } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -197,6 +197,7 @@ function ShareRow({
       ? initialState(action, saved, gate.needsVerification)
       : { kind: "held" }
   );
+  const actionRef = useRef(false);
 
   const asking = state.kind === "ask";
   useEffect(() => {
@@ -239,7 +240,8 @@ function ShareRow({
   };
 
   const undo = async () => {
-    if (state.kind !== "live" || state.undoing) return;
+    if (actionRef.current || state.kind !== "live" || state.undoing) return;
+    actionRef.current = true;
     haptic("light");
     const { outcome } = state;
     setState({ kind: "live", outcome, undoing: true });
@@ -252,11 +254,14 @@ function ShareRow({
       logger.warn("[SessionShareRow] undo failed:", err);
       toast.error("Couldn’t remove the post. Try again.");
       setState({ kind: "live", outcome });
+    } finally {
+      actionRef.current = false;
     }
   };
 
   const shareOnce = async () => {
-    if (state.kind === "sheet") return;
+    if (actionRef.current || state.kind === "sheet") return;
+    actionRef.current = true;
     haptic("light");
     setState({ kind: "sheet" });
     try {
@@ -271,6 +276,8 @@ function ShareRow({
     } catch (err) {
       logger.warn("[SessionShareRow] share failed:", err);
       setState({ kind: "held", note: "failed" });
+    } finally {
+      actionRef.current = false;
     }
   };
 

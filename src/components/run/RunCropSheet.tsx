@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -51,6 +51,7 @@ export default function RunCropSheet({
   const [startIndex, setStartIndex] = useState(0);
   const [endIndex, setEndIndex] = useState(last);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const clampedStart = Math.min(startIndex, Math.max(0, last - 1));
   const clampedEnd = Math.max(clampedStart + 1, Math.min(endIndex, last));
@@ -75,7 +76,8 @@ export default function RunCropSheet({
   const at = (index: number) => nearDistanceLabel(along[index] ?? 0, unit);
 
   const handleSave = async () => {
-    if (!preview.ok || unchanged || saving) return;
+    if (!preview.ok || unchanged || saving || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       // The run and its shoe's distance, in one transaction (runCropSave).
@@ -88,6 +90,7 @@ export default function RunCropSheet({
       logger.error("[RunCropSheet] failed to crop run", err);
       toast.error("Couldn’t save the cropped route. Try again.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

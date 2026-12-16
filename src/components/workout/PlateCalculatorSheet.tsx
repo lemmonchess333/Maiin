@@ -330,7 +330,10 @@ export default function PlateCalculatorSheet({
           <Button
             variant={!useLightBar ? "lifting-tinted" : "secondary"}
             aria-pressed={!useLightBar}
-            onClick={() => setUseLightBar(false)}
+            onClick={() => {
+              haptic("light");
+              setUseLightBar(false);
+            }}
           >
             <span className="whitespace-nowrap">
               <span className="font-mono tabular-nums">{standardBar}</span>{" "}
@@ -340,7 +343,10 @@ export default function PlateCalculatorSheet({
           <Button
             variant={useLightBar ? "lifting-tinted" : "secondary"}
             aria-pressed={useLightBar}
-            onClick={() => setUseLightBar(true)}
+            onClick={() => {
+              haptic("light");
+              setUseLightBar(true);
+            }}
           >
             <span className="whitespace-nowrap">
               <span className="font-mono tabular-nums">{lightBar}</span> {label}{" "}
@@ -462,7 +468,10 @@ export default function PlateCalculatorSheet({
               aria-expanded={showWarmup}
               aria-controls={warmupListId}
               className="min-h-11 justify-between px-1 text-foreground"
-              onClick={() => setShowWarmup((openState) => !openState)}
+              onClick={() => {
+                haptic("light");
+                setShowWarmup((openState) => !openState);
+              }}
             >
               <span>Warm-up ramp</span>
               <span className="inline-flex items-center gap-1.5 text-xs font-normal text-muted-foreground">

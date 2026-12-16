@@ -44,9 +44,16 @@ function MileagePill({ shoe }: { shoe: Shoe }) {
         <p
           className={`text-xs ${pct >= 100 ? "text-destructive-strong" : "text-warning-strong"}`}
         >
-          {pct >= 100
-            ? "Time to replace"
-            : `${storedKmLabel(remainingKm, unit)} until replacement`}
+          {pct >= 100 ? (
+            "Time to replace"
+          ) : (
+            <>
+              <span className="font-mono tabular-nums">
+                {storedKmLabel(remainingKm, unit)}
+              </span>{" "}
+              until replacement
+            </>
+          )}
         </p>
       )}
     </div>
@@ -80,7 +87,10 @@ export default function ShoeMileageSection() {
       </div>
       {activeShoes.length > 3 && (
         <p className="text-xs text-muted-foreground text-center">
-          +{activeShoes.length - 3} more in Settings
+          <span className="font-mono tabular-nums">
+            +{activeShoes.length - 3}
+          </span>{" "}
+          more in Settings
         </p>
       )}
     </Link>

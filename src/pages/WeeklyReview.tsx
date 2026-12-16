@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Share2, Sparkles, Trophy } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -21,10 +21,14 @@ import { getExerciseById } from "@/lib/exercises";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-import ShareCardSheet from "@/components/share/ShareCardSheet";
+import { lazyRetry } from "@/lib/lazyRetry";
 import { Spinner } from "@/components/ui/Spinner";
 import WeekAheadEnding from "@/components/review/WeekAheadEnding";
 import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
+
+const ShareCardSheet = lazyRetry(
+  () => import("@/components/share/ShareCardSheet")
+);
 import StatRow from "@/components/review/StatRow";
 import RecapWeek from "@/components/review/RecapWeek";
 import ProMonthCard from "@/components/review/ProMonthCard";
@@ -641,20 +645,22 @@ export default function WeeklyReview() {
         onClose={close}
         onSlideChange={setActiveSlide}
       />
-      {review && training && (
-        <ShareCardSheet
-          open={shareOpen}
-          onOpenChange={setShareOpen}
-          data={{
-            template: "recap",
-            handle: profile?.displayName || "Athlete",
-            date: formatWeekRange(review.range.start, review.range.end),
-            sessionsCount:
-              (training.lifts?.done ?? 0) + (training.runs?.count ?? 0),
-            distanceKm: training.runs?.km ?? 0,
-            totalVolumeKg: training.lifts?.tonnageKg ?? 0,
-          }}
-        />
+      {review && training && shareOpen && (
+        <Suspense fallback={null}>
+          <ShareCardSheet
+            open={shareOpen}
+            onOpenChange={setShareOpen}
+            data={{
+              template: "recap",
+              handle: profile?.displayName || "Athlete",
+              date: formatWeekRange(review.range.start, review.range.end),
+              sessionsCount:
+                (training.lifts?.done ?? 0) + (training.runs?.count ?? 0),
+              distanceKm: training.runs?.km ?? 0,
+              totalVolumeKg: training.lifts?.tonnageKg ?? 0,
+            }}
+          />
+        </Suspense>
       )}
     </>
   );

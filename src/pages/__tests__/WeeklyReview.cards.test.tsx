@@ -428,14 +428,13 @@ describe("WeeklyReview — sharing the week", () => {
   /* "Share your week" lived at the top of the Social feed as a "Build
      recap" card until 2026-10-01, where it pushed every post down. It
      moved here, onto the week it describes. */
-  it("shares the week it reviews, in its own numbers", () => {
+  it("shares the week it reviews, in its own numbers", async () => {
     mockProfile = { displayName: "Sam" };
     mockReview = normal();
     renderRecap();
     fireEvent.click(screen.getByRole("button", { name: "Share your week" }));
-    expect(
-      JSON.parse(screen.getByTestId("share-sheet").textContent ?? "{}")
-    ).toEqual({
+    const sheet = await screen.findByTestId("share-sheet");
+    expect(JSON.parse(sheet.textContent ?? "{}")).toEqual({
       template: "recap",
       handle: "Sam",
       date: "29 Jun – 5 Jul",

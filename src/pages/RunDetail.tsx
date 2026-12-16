@@ -30,13 +30,14 @@ import { usePrivacyZones } from "@/hooks/usePrivacyZones";
 import { applyPrivacyZones } from "@/lib/privacyZones";
 import { clipRouteEnds, DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
 import { useShareRoute } from "@/hooks/useShareRoute";
-import { useSavedRoutes } from "@/hooks/useSavedRoutes";
+import { saveRoute } from "@/lib/savedRoutes";
+import { logger } from "@/lib/logger";
 import { toast } from "@/lib/toast";
 import {
   describeRouteConfidence,
   type RouteQuality,
 } from "../lib/routeQuality";
-import { useAuth, useUid } from "../lib/auth";
+import { useProfileSelector, useUid } from "../lib/auth";
 import { THEME } from "../lib/theme";
 import {
   isOutdoorGpsRun,
@@ -173,19 +174,25 @@ function RunDetailContent() {
   const { runId } = useParams<{ runId: string }>();
   const navigate = useNavigate();
   const historyReturnTo = trainingHistoryReturnTo(useLocation().state);
-  const { user, profile } = useAuth();
+  const uid = useUid();
+  const hideSharedRouteEnds = useProfileSelector((p) => p?.hideSharedRouteEnds);
+  const profileWeightKg = useProfileSelector((p) => p?.weightKg);
+  const profileDisplayName = useProfileSelector((p) => p?.displayName);
   // The basemap follows the theme on screen, not the profile field.
   const darkTheme = useIsDarkTheme();
   const shareRouteWithPrivacy = useShareRoute();
   const privacy = usePrivacyZones();
-  const { save: saveRoute } = useSavedRoutes();
+  const savingRouteRef = useRef(false);
+  const exportingTcxRef = useRef(false);
+  const [savingRoute, setSavingRoute] = useState(false);
+  const [exportingTcx, setExportingTcx] = useState(false);
   const {
     status: runStatus,
     data: run,
     retry: retryRun,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } = useSessionDoc<Record<string, any> & { id: string }>(
-    user?.uid,
+    uid ?? undefined,
     "runs",
     runId
   );
@@ -232,10 +239,10 @@ function RunDetailContent() {
 
   const flyoverPoints = useMemo(() => {
     if (sharedPoints.length < 2) return [];
-    return profile?.hideSharedRouteEnds === false
+    return hideSharedRouteEnds === false
       ? sharedPoints
       : clipRouteEnds(sharedPoints, DEFAULT_CLIP_METERS);
-  }, [sharedPoints, profile?.hideSharedRouteEnds]);
+  }, [sharedPoints, hideSharedRouteEnds]);
 
   /* Best efforts, as the finish screen listed them: saved with the run,
      worked out from the full trace. A run saved before they were kept
@@ -281,7 +288,7 @@ function RunDetailContent() {
     const parsed = run && runId ? parseSavedRun(runId, run) : null;
     return parsed ? { ...parsed, bestEfforts } : null;
   }, [run, runId, bestEfforts]);
-  const placings = useRunPlacings(user?.uid, placingRun);
+  const placings = useRunPlacings(uid ?? undefined, placingRun);
 
   const startReplay = useCallback(() => {
     if (!run?.points?.length) return;
@@ -441,10 +448,12 @@ function RunDetailContent() {
     }) ?? "";
 
   const handleShare = () => {
+    haptic("light");
     setShareOpen(true);
   };
 
   const shareThisRoute = () => {
+    haptic("light");
     const label = heading;
     shareRouteWithPrivacy(
       `${label} · ${distanceLabel(run.distance, unit)}`,
@@ -456,49 +465,71 @@ function RunDetailContent() {
   // "save/reuse" half of route planning v1. Same store the planner and GPX
   // import write to; it then appears under Saved routes in run setup.
   const saveThisRoute = async () => {
+    if (!uid || savingRouteRef.current) return;
+    savingRouteRef.current = true;
+    setSavingRoute(true);
+    haptic("light");
     const label = heading;
-    const ok = await saveRoute({
-      name: `${label} · ${distanceLabel(run.distance, unit)}`,
-      points: run.points,
-      source: "run",
-    });
-    toast[ok ? "success" : "error"](
-      ok ? "Route saved. Find it in run setup" : "Couldn’t save route"
-    );
+    try {
+      await saveRoute(uid, {
+        name: `${label} · ${distanceLabel(run.distance, unit)}`,
+        points: run.points,
+        source: "run",
+      });
+      toast.success("Route saved. Find it in run setup");
+    } catch (err) {
+      logger.error("[RunDetail] saveRoute failed", err);
+      toast.error("Couldn’t save route");
+    } finally {
+      savingRouteRef.current = false;
+      setSavingRoute(false);
+    }
   };
 
   const exportThisRunTcx = async () => {
-    const { exportRunTcx } = await import("@/lib/exportRunTcx");
-    const startedAtMs =
-      (run.startedAt as { toDate?: () => Date } | undefined)
-        ?.toDate?.()
-        ?.getTime() ??
-      (
-        run.recordingStartedAt as { toMillis?: () => number } | undefined
-      )?.toMillis?.() ??
-      run.points?.[0]?.timestamp ??
-      (run.completedAt?.toDate
-        ? run.completedAt.toDate().getTime() - (run.duration ?? 0) * 1000
-        : date
-          ? date.getTime() +
-            12 * 3_600_000 -
-            Math.min(run.duration ?? 0, 12 * 3_600) * 1000
-          : Date.now());
-    const hr = run.heartRate as
-      { averageBpm?: number; maxBpm?: number } | undefined;
-    await exportRunTcx({
-      heading,
-      fileLabel: `${heading} · ${distanceLabel(run.distance, unit)}`,
-      hasGpsTrace,
-      points: run.points ?? [],
-      privacy,
-      startedAtMs,
-      distanceMeters: typeof run.distance === "number" ? run.distance : 0,
-      durationSeconds: typeof run.duration === "number" ? run.duration : 0,
-      calories: typeof run.calories === "number" ? run.calories : undefined,
-      avgHeartRate: hr?.averageBpm,
-      maxHeartRate: hr?.maxBpm,
-    });
+    if (exportingTcxRef.current) return;
+    exportingTcxRef.current = true;
+    setExportingTcx(true);
+    haptic("light");
+    try {
+      const { exportRunTcx } = await import("@/lib/exportRunTcx");
+      const startedAtMs =
+        (run.startedAt as { toDate?: () => Date } | undefined)
+          ?.toDate?.()
+          ?.getTime() ??
+        (
+          run.recordingStartedAt as { toMillis?: () => number } | undefined
+        )?.toMillis?.() ??
+        run.points?.[0]?.timestamp ??
+        (run.completedAt?.toDate
+          ? run.completedAt.toDate().getTime() - (run.duration ?? 0) * 1000
+          : date
+            ? date.getTime() +
+              12 * 3_600_000 -
+              Math.min(run.duration ?? 0, 12 * 3_600) * 1000
+            : Date.now());
+      const hr = run.heartRate as
+        { averageBpm?: number; maxBpm?: number } | undefined;
+      await exportRunTcx({
+        heading,
+        fileLabel: `${heading} · ${distanceLabel(run.distance, unit)}`,
+        hasGpsTrace,
+        points: run.points ?? [],
+        privacy,
+        startedAtMs,
+        distanceMeters: typeof run.distance === "number" ? run.distance : 0,
+        durationSeconds: typeof run.duration === "number" ? run.duration : 0,
+        calories: typeof run.calories === "number" ? run.calories : undefined,
+        avgHeartRate: hr?.averageBpm,
+        maxHeartRate: hr?.maxBpm,
+      });
+    } catch (err) {
+      logger.error("[RunDetail] exportRunTcx failed", err);
+      toast.error("Couldn’t export TCX. Try again.");
+    } finally {
+      exportingTcxRef.current = false;
+      setExportingTcx(false);
+    }
   };
 
   return (
@@ -592,7 +623,7 @@ function RunDetailContent() {
 
       <div className="pt-4 space-y-4">
         {/* Making a segment: under the map it draws on, before the rest. */}
-        {segmentRange && user && runId && (
+        {segmentRange && uid && runId && (
           <Suspense fallback={null}>
             <SegmentMaker
               runId={runId}
@@ -687,13 +718,14 @@ function RunDetailContent() {
                 >
                   {heading}
                 </p>
-                {user && runId && (
+                {uid && runId && (
                   <IconButton
                     variant="ghost"
                     aria-label="Rename run"
                     icon={<Pencil aria-hidden="true" />}
                     className="size-[44px] text-muted-foreground"
                     onClick={() => {
+                      haptic("light");
                       setRenameWanted(true);
                       setRenameOpen(true);
                     }}
@@ -810,13 +842,14 @@ function RunDetailContent() {
                   <SectionLabel>Notes</SectionLabel>
                 </div>
               )}
-              {user && runId && (
+              {uid && runId && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="md"
                   className="-mr-2 -mt-1 min-h-11 shrink-0 text-xs text-muted-foreground"
                   onClick={() => {
+                    haptic("light");
                     setNotesWanted(true);
                     setNotesOpen(true);
                   }}
@@ -841,7 +874,7 @@ function RunDetailContent() {
             )}
           </Card>
         ) : (
-          user &&
+          uid &&
           runId && (
             <Button
               type="button"
@@ -849,6 +882,7 @@ function RunDetailContent() {
               fullWidth
               leftIcon={<Pencil className="size-4 shrink-0" />}
               onClick={() => {
+                haptic("light");
                 setNotesWanted(true);
                 setNotesOpen(true);
               }}
@@ -860,10 +894,10 @@ function RunDetailContent() {
 
         {/* Shoe attribution: view or edit the running shoe for this session,
             so imported GPX/TCX runs or mis-attributed runs feed shoe mileage. */}
-        {user && runId && (
+        {uid && runId && (
           <Suspense fallback={null}>
             <RunDetailShoeCard
-              uid={user.uid}
+              uid={uid}
               runId={runId}
               storedShoeId={
                 typeof run.shoeId === "string"
@@ -887,7 +921,7 @@ function RunDetailContent() {
         <BestEffortsCard efforts={bestEfforts} placings={placings} />
         {/* Run26 call 3: the segments this run was timed on. */}
         <Suspense fallback={null}>
-          <RunSegmentEfforts uid={user?.uid} runId={runId} unit={unit} />
+          <RunSegmentEfforts uid={uid ?? undefined} runId={runId} unit={unit} />
         </Suspense>
         {(displaySplits.length > 0 || lapSplits.length > 0) && (
           <SplitsTable
@@ -941,9 +975,10 @@ function RunDetailContent() {
                   aria-hidden="true"
                 />
               }
-              onClick={() =>
-                navigate("/run", { state: { followRoute: run.points } })
-              }
+              onClick={() => {
+                haptic("light");
+                navigate("/run", { state: { followRoute: run.points } });
+              }}
             >
               Run this route again
             </Button>
@@ -951,6 +986,7 @@ function RunDetailContent() {
               <Button
                 variant="outline"
                 className="flex-1"
+                loading={savingRoute}
                 onClick={() => void saveThisRoute()}
               >
                 <Bookmark
@@ -973,13 +1009,14 @@ function RunDetailContent() {
             </div>
             {/* Run26 call 3: a segment is cut from an outdoor run with GPS
                 that counts. Opens under the map, which scrolls into view. */}
-            {user && runId && isOutdoorGpsRun(kind) && !run.isInvalid && (
+            {uid && runId && isOutdoorGpsRun(kind) && !run.isInvalid && (
               <div className="flex flex-wrap gap-2">
                 <Button
                   variant="outline"
                   className="flex-1"
                   disabled={segmentRange !== null}
                   onClick={() => {
+                    haptic("light");
                     setSegmentRange(defaultStretch(run.points));
                     window.scrollTo({ top: 0 });
                   }}
@@ -995,6 +1032,7 @@ function RunDetailContent() {
                     variant="outline"
                     className="flex-1"
                     onClick={() => {
+                      haptic("light");
                       setCropWanted(true);
                       setCropOpen(true);
                     }}
@@ -1016,6 +1054,7 @@ function RunDetailContent() {
           <Button
             variant="outline"
             fullWidth
+            loading={exportingTcx}
             onClick={() => void exportThisRunTcx()}
           >
             <Share2 className="size-4 @max-[7em]:hidden" aria-hidden="true" />
@@ -1026,9 +1065,9 @@ function RunDetailContent() {
         {/* ADR-0012. Last on the page and behind a confirm: a records
             correction for a mis-log, not a primary action. A phone-in-
             pocket accidental "run" is the case this exists for. */}
-        {user && runId && (
+        {uid && runId && (
           <DeleteSessionAction
-            uid={user.uid}
+            uid={uid}
             kind="run"
             id={runId}
             /* Runs shared since the delete-link fix carry this; older
@@ -1039,13 +1078,13 @@ function RunDetailContent() {
         )}
       </div>
 
-      {user && runId && renameWanted && (
+      {uid && runId && renameWanted && (
         <Suspense fallback={null}>
           <RenameRunSheet
             key={renameOpen ? "open" : "closed"}
             open={renameOpen}
             onOpenChange={setRenameOpen}
-            uid={user.uid}
+            uid={uid}
             runId={runId}
             currentName={heading}
             shared={typeof run.sharedActivityId === "string"}
@@ -1054,13 +1093,13 @@ function RunDetailContent() {
         </Suspense>
       )}
 
-      {user && runId && notesWanted && (
+      {uid && runId && notesWanted && (
         <Suspense fallback={null}>
           <RunNotesSheet
             key={notesOpen ? "open" : "closed"}
             open={notesOpen}
             onOpenChange={setNotesOpen}
-            uid={user.uid}
+            uid={uid}
             runId={runId}
             initialNotes={notes}
             initialEffort={currentRelativeEffort}
@@ -1075,7 +1114,7 @@ function RunDetailContent() {
         </Suspense>
       )}
 
-      {user &&
+      {uid &&
         runId &&
         cropWanted &&
         Array.isArray(run.points) &&
@@ -1085,10 +1124,10 @@ function RunDetailContent() {
               key={cropOpen ? "open" : "closed"}
               open={cropOpen}
               onOpenChange={setCropOpen}
-              uid={user.uid}
+              uid={uid}
               runId={runId}
               points={run.points as GPSPoint[]}
-              weightKg={profile?.weightKg || 70}
+              weightKg={profileWeightKg || 70}
               unit={unit}
               lapSplits={lapSplits}
               recordingStartedAtMs={
@@ -1111,7 +1150,7 @@ function RunDetailContent() {
             onOpenChange={setShareOpen}
             data={{
               template: "run",
-              handle: profile?.displayName ?? "Athlete",
+              handle: profileDisplayName ?? "Athlete",
               date:
                 date?.toLocaleDateString("en-GB", {
                   day: "numeric",

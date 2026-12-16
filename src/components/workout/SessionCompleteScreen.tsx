@@ -843,7 +843,6 @@ export default function SessionCompleteScreen({
                     {activeMuscleGroup && (
                       <Button
                         variant="ghost"
-                        size="sm"
                         className="-my-2 px-2 text-xs font-semibold text-foreground"
                         onClick={() => {
                           haptic("select");

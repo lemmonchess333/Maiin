@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ChevronLeft,
@@ -73,6 +73,7 @@ export default function Segment() {
   const board = useSegmentBoard(segmentId, page.status === "ready");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
   const menu = useMenuButton();
   const [showReport, setShowReport] = useState(false);
   const yoursId = useId();
@@ -104,12 +105,15 @@ export default function Segment() {
   const rows = boardRows(board.entries, best, uid ?? null, blocked);
 
   const remove = async () => {
+    if (deletingRef.current) return;
+    deletingRef.current = true;
     setDeleting(true);
     try {
       await removeSegment(segment.id);
       toast.success("Segment deleted");
       goBackOr(navigate, "/history");
     } catch (err) {
+      deletingRef.current = false;
       setDeleting(false);
       toast.error(
         segmentRejection(err) ?? "Couldn’t delete the segment. Try again."
@@ -242,7 +246,7 @@ export default function Segment() {
                 ? effort.elapsedSeconds - best.elapsedSeconds
                 : 0;
               return (
-                <li key={effort.id}>
+                <li key={effort.id} className="ds-cv-history-row">
                   <Link
                     to={`/run/${effort.runId}`}
                     className="-mx-2 flex min-h-[44px] items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted/40 active:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -347,7 +351,10 @@ export default function Segment() {
           variant="destructive-tinted"
           fullWidth
           loading={deleting}
-          onClick={() => setConfirmDelete(true)}
+          onClick={() => {
+            haptic("light");
+            setConfirmDelete(true);
+          }}
         >
           Delete segment
         </Button>
@@ -368,6 +375,7 @@ export default function Segment() {
         confirmLabel="Delete"
         destructive
         onConfirm={() => {
+          haptic("light");
           setConfirmDelete(false);
           void remove();
         }}

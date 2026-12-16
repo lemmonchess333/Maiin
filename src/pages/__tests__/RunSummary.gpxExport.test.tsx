@@ -25,6 +25,13 @@ vi.mock("@/lib/firebase", () => ({
 
 const h = vi.hoisted(() => ({
   auth: { user: { uid: "runner" }, profile: { displayName: "Runner" } },
+  zones: [] as Array<{
+    id: string;
+    name: string;
+    lat: number;
+    lon: number;
+    radiusMeters: number;
+  }>,
   shareFile: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
@@ -55,7 +62,7 @@ vi.mock("@/hooks/useDistanceUnit", () => ({
   useDistanceUnit: () => "km" as const,
 }));
 vi.mock("@/hooks/usePrivacyZones", () => ({
-  usePrivacyZones: () => ({ zones: [], loading: false, error: null }),
+  usePrivacyZones: () => ({ zones: h.zones, loading: false, error: null }),
 }));
 vi.mock("@/hooks/useOnlineStatus", () => ({
   useOnlineStatus: () => ({ isOnline: true }),
@@ -139,6 +146,7 @@ function renderSummary() {
 beforeEach(() => {
   resetFirestore();
   localStorage.clear();
+  h.zones = [];
   h.shareFile.mockReset();
   h.toast.success.mockReset();
   h.toast.error.mockReset();
@@ -148,7 +156,7 @@ afterEach(cleanup);
 /** Export GPX, as a runner reaches it: under the summary's one Share. */
 async function exportGpx() {
   fireEvent.click(await screen.findByRole("button", { name: "Share" }));
-  fireEvent.click(screen.getByRole("button", { name: "Export GPX" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Export GPX" }));
 }
 
 describe("RunSummary — Export GPX", () => {
@@ -197,6 +205,18 @@ describe("RunSummary — Export GPX", () => {
     expect(h.toast.success).not.toHaveBeenCalled();
     expect(h.toast.error).not.toHaveBeenCalled();
   });
+
+  it("shows an error toast and skips sharing when a privacy zone covers the whole route", async () => {
+    h.zones = [
+      { id: "home", name: "Home", lat: 51.5, lon: -0.1, radiusMeters: 5000 },
+    ];
+    renderSummary();
+    await exportGpx();
+    expect(h.toast.error).toHaveBeenCalledWith(
+      "That route is inside a privacy zone, so there’s nothing to export"
+    );
+    expect(h.shareFile).not.toHaveBeenCalled();
+  });
 });
 
 describe("RunSummary — saved, Done comes last", () => {
@@ -215,7 +235,7 @@ describe("RunSummary — saved, Done comes last", () => {
     expect(screen.queryByRole("button", { name: "Export GPX" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     expect(
-      screen.getByRole("button", { name: "Export GPX" })
+      await screen.findByRole("button", { name: "Export GPX" })
     ).toBeInTheDocument();
   });
 });

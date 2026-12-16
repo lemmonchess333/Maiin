@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import type { GPSPoint } from "@/lib/gps";
 
 const reduced = vi.hoisted(() => ({ value: false }));
@@ -57,7 +64,14 @@ vi.mock("@/hooks/useReducedMotion", () => ({
   useReducedMotion: () => reduced.value,
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
-vi.mock("@/lib/backDismiss", () => ({ useBackDismiss: vi.fn() }));
+const backDismissRef = vi.hoisted(() => ({
+  handler: null as null | (() => void),
+}));
+vi.mock("@/lib/backDismiss", () => ({
+  useBackDismiss: (active: boolean, onDismiss: () => void) => {
+    backDismissRef.handler = active ? onDismiss : null;
+  },
+}));
 vi.mock("maplibre-gl", () => {
   class MockMarker {
     setLngLat = (...args: unknown[]) => {
@@ -140,9 +154,7 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     expect(
       screen.getByRole("button", { name: "Playback speed 2x" })
     ).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Playback speed 2x" })
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Playback speed 2x" }));
     expect(
       screen.getByRole("button", { name: "Playback speed 4x" })
     ).toBeInTheDocument();
@@ -269,5 +281,60 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     fireEvent.click(screen.getByRole("button", { name: "Share video" }));
     await waitFor(() => expect(shareFileMock).toHaveBeenCalledTimes(2));
     expect(toastMock.success).toHaveBeenCalledWith("Flyover video shared");
+  });
+
+  it("cancels an in-flight export on back-dismiss and ignores a late stop() resolution after cancel", async () => {
+    exportSupport.value = true;
+    let resolveStop!: (file: File | null) => void;
+    recorderMocks.stop.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveStop = resolve;
+        })
+    );
+    const rafQueue: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    const onClose = vi.fn();
+    render(
+      <RunFlyoverModal
+        points={sampleRoute()}
+        title="Morning 10K"
+        durationSec={330}
+        avgPaceSecPerKm={300}
+        unit="km"
+        darkMode
+        onClose={onClose}
+      />
+    );
+
+    // Start export and drive to stop() without resolving stop() yet.
+    rafQueue.length = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    await waitFor(() => expect(rafQueue.length).toBeGreaterThan(0));
+    act(() => {
+      rafQueue.pop()?.(1000);
+    });
+    act(() => {
+      rafQueue.pop()?.(20_000);
+    });
+    expect(recorderMocks.stop).toHaveBeenCalledTimes(1);
+
+    // Trigger Android/iOS back-dismiss while stop() is still awaiting.
+    act(() => {
+      backDismissRef.handler?.();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Resolving stop() after cancellation must neither share nor toast an error.
+    await act(async () => {
+      resolveStop(null);
+    });
+    expect(shareFileMock).not.toHaveBeenCalled();
+    expect(toastMock.error).not.toHaveBeenCalled();
   });
 });

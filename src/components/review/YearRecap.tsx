@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Share2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
@@ -13,11 +13,16 @@ import { formatDayMonthLong, formatDayMonthYear } from "@/utils/formatters";
 import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
 import StatRow from "@/components/review/StatRow";
 import { ProLines } from "@/components/review/ProMonthCard";
-import ShareCardSheet from "@/components/share/ShareCardSheet";
+import { lazyRetry } from "@/lib/lazyRetry";
+import { haptic } from "@/lib/haptic";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Spinner";
+
+const ShareCardSheet = lazyRetry(
+  () => import("@/components/share/ShareCardSheet")
+);
 
 /** The recap's counts land as the weekly review's do. */
 const COUNT_SECONDS = 0.6;
@@ -91,7 +96,14 @@ function YourYear({
         )}
       </div>
       <div className="mt-auto pt-8">
-        <Button variant="secondary" fullWidth onClick={next}>
+        <Button
+          variant="secondary"
+          fullWidth
+          onClick={() => {
+            haptic("light");
+            next();
+          }}
+        >
           Pro this year
         </Button>
       </div>
@@ -200,7 +212,14 @@ export default function YearRecap({
           <YourYear
             training={data.training}
             next={next}
-            onShare={sessions > 0 ? () => setShareOpen(true) : null}
+            onShare={
+              sessions > 0
+                ? () => {
+                    haptic("light");
+                    setShareOpen(true);
+                  }
+                : null
+            }
           />
         ),
       },
@@ -222,7 +241,14 @@ export default function YearRecap({
                 </p>
                 <ManageLink store={due.store} />
               </div>
-              <Button variant="neutral" fullWidth onClick={onClose}>
+              <Button
+                variant="neutral"
+                fullWidth
+                onClick={() => {
+                  haptic("light");
+                  onClose();
+                }}
+              >
                 Done
               </Button>
             </div>
@@ -241,20 +267,22 @@ export default function YearRecap({
         title="Your year"
         label="Your year"
       />
-      {data && (
-        <ShareCardSheet
-          open={shareOpen}
-          onOpenChange={setShareOpen}
-          data={{
-            template: "recap",
-            recapTitle: "This year",
-            handle: profile?.displayName || "Athlete",
-            date: `Since ${since}`,
-            sessionsCount: data.training.lifts + data.training.runs,
-            distanceKm: data.training.km,
-            totalVolumeKg: data.training.tonnageKg,
-          }}
-        />
+      {data && shareOpen && (
+        <Suspense fallback={null}>
+          <ShareCardSheet
+            open={shareOpen}
+            onOpenChange={setShareOpen}
+            data={{
+              template: "recap",
+              recapTitle: "This year",
+              handle: profile?.displayName || "Athlete",
+              date: `Since ${since}`,
+              sessionsCount: data.training.lifts + data.training.runs,
+              distanceKm: data.training.km,
+              totalVolumeKg: data.training.tonnageKg,
+            }}
+          />
+        </Suspense>
       )}
     </div>
   );

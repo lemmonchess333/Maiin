@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { toast } from "@/lib/toast";
@@ -37,11 +37,13 @@ export default function RenameRunSheet({
   // the run's current name every time.
   const [draft, setDraft] = useState(currentName);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const next = runRenameValue(draft);
   const canSave = !saving && next !== null && next !== currentName;
 
   const save = async () => {
-    if (!canSave) return;
+    if (!canSave || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     haptic("light");
     try {
@@ -53,6 +55,7 @@ export default function RenameRunSheet({
       logger.error("renameRun failed:", err);
       toast.error("Couldn’t rename the run. Try again.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -63,6 +66,7 @@ export default function RenameRunSheet({
       onOpenChange={(value) => {
         if (!saving) onOpenChange(value);
       }}
+      dismissible={!saving}
       title="Rename run"
       description={shared ? "Your post takes the new name too." : undefined}
     >

@@ -41,12 +41,12 @@ const TYPE_COLOR: Record<string, string> = {
   cooldown: `${RUN}73`,
 };
 const TYPE_EYEBROW: Record<string, string> = {
-  warmup: `${RUN}CC`,
-  easy: `${RUN}CC`,
+  warmup: RUN,
+  easy: RUN,
   moderate: RUN,
   hard: RUN,
   recovery: "rgba(255,255,255,0.6)",
-  cooldown: `${RUN}CC`,
+  cooldown: RUN,
 };
 
 /** A countdown shows 0:01 until it reaches zero — ceil before formatting. */

@@ -241,7 +241,6 @@ export default function SessionMuscleMapCard({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             onClick={() => {
               haptic("select");
               onSelectGroup(null);
@@ -413,7 +412,7 @@ export default function SessionMuscleMapCard({
                 <span
                   className={cn(
                     "font-mono tabular-nums",
-                    active ? "text-white/85" : "text-muted-foreground"
+                    active ? "text-white" : "text-muted-foreground"
                   )}
                 >
                   {chipFormat === "count" ? (

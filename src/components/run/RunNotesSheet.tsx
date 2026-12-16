@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
@@ -52,13 +52,15 @@ export default function RunNotesSheet({
   const [notes, setNotes] = useState(initialNotes);
   const [effort, setEffort] = useState<RunRelativeEffort | null>(initialEffort);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const trimmedNotes = notes.trim();
   const initialTrimmed = initialNotes.trim();
   const changed = trimmedNotes !== initialTrimmed || effort !== initialEffort;
 
   const save = async () => {
-    if (saving || !changed) return;
+    if (saving || savingRef.current || !changed) return;
+    savingRef.current = true;
     setSaving(true);
     haptic("light");
     try {
@@ -74,6 +76,7 @@ export default function RunNotesSheet({
       logger.error("RunNotesSheet save failed:", err);
       toast.error("Couldn’t save your notes. Try again.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -84,6 +87,7 @@ export default function RunNotesSheet({
       onOpenChange={(value) => {
         if (!saving) onOpenChange(value);
       }}
+      dismissible={!saving}
       title="Run reflection"
       description="Record how the run felt and any notes for next time."
     >

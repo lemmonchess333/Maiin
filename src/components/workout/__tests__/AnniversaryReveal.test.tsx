@@ -14,6 +14,8 @@ import {
 
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ profile: { displayName: "Sam" } }),
+  useProfileSelector: <T,>(sel: (p: { displayName: string } | null) => T) =>
+    sel({ displayName: "Sam" }),
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 const share = vi.hoisted(() => ({

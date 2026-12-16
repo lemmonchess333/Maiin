@@ -765,7 +765,8 @@ function WorkoutDetailContent() {
               size="lg"
               variant="neutral"
               leftIcon={<RotateCcw className="size-4 shrink-0" />}
-              onClick={() =>
+              onClick={() => {
+                haptic("light");
                 navigate(EMPTY_WORKOUT_PATH, {
                   state: {
                     repeatWorkout: {
@@ -773,8 +774,8 @@ function WorkoutDetailContent() {
                       exercises: routineExercises,
                     },
                   },
-                })
-              }
+                });
+              }}
             >
               Repeat workout
             </Button>
@@ -785,7 +786,10 @@ function WorkoutDetailContent() {
                 <Button
                   variant="secondary"
                   className="flex-1 min-w-[9rem]"
-                  onClick={() => setEditOpen(true)}
+                  onClick={() => {
+                    haptic("light");
+                    setEditOpen(true);
+                  }}
                 >
                   Correct workout
                 </Button>
@@ -794,7 +798,10 @@ function WorkoutDetailContent() {
                 <Button
                   variant="secondary"
                   className="flex-1 min-w-[9rem]"
-                  onClick={() => setRoutineOpen(true)}
+                  onClick={() => {
+                    haptic("light");
+                    setRoutineOpen(true);
+                  }}
                   leftIcon={<Bookmark className="size-4 shrink-0" />}
                 >
                   Save as routine
@@ -818,7 +825,10 @@ function WorkoutDetailContent() {
               <Button
                 variant="secondary"
                 className="flex-1 min-w-[9rem]"
-                onClick={() => setFeedOpen(true)}
+                onClick={() => {
+                  haptic("light");
+                  setFeedOpen(true);
+                }}
                 leftIcon={<Share2 className="size-4 shrink-0" />}
               >
                 Share to feed
@@ -828,7 +838,10 @@ function WorkoutDetailContent() {
               <Button
                 variant="secondary"
                 className="flex-1 min-w-[9rem]"
-                onClick={() => setCircleOpen(true)}
+                onClick={() => {
+                  haptic("light");
+                  setCircleOpen(true);
+                }}
                 leftIcon={<Users className="size-4 shrink-0" />}
               >
                 Share to circle

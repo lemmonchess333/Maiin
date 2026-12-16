@@ -1141,7 +1141,7 @@ export default function RunMap({
               haptic("light");
               mapRef.current?.zoomIn();
             }}
-            className="border border-border bg-card/85 text-foreground shadow-sm backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
+            className="border border-border bg-card/85 text-foreground elevated-shadow backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
           />
           <IconButton
             aria-label="Zoom out"
@@ -1150,7 +1150,7 @@ export default function RunMap({
               haptic("light");
               mapRef.current?.zoomOut();
             }}
-            className="border border-border bg-card/85 text-foreground shadow-sm backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
+            className="border border-border bg-card/85 text-foreground elevated-shadow backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
           />
           <IconButton
             aria-label={
@@ -1160,8 +1160,8 @@ export default function RunMap({
             onClick={toggleHeadingUp}
             className={
               headingUp
-                ? "bg-primary text-primary-foreground shadow-sm"
-                : "border border-border bg-card/85 text-foreground shadow-sm backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
+                ? "bg-primary text-primary-foreground elevated-shadow"
+                : "border border-border bg-card/85 text-foreground elevated-shadow backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
             }
           />
           {showRecenter && (
@@ -1169,7 +1169,7 @@ export default function RunMap({
               aria-label="Recenter map on your location"
               icon={<LocateFixed />}
               onClick={recenter}
-              className="bg-primary text-primary-foreground shadow-sm"
+              className="bg-primary text-primary-foreground elevated-shadow"
             />
           )}
         </div>

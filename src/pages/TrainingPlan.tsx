@@ -925,9 +925,9 @@ export default function TrainingPlan() {
                                   <Link
                                     key={to}
                                     to={to}
+                                    onClick={() => haptic("light")}
                                     className={buttonClasses({
                                       variant: "ghost",
-                                      size: "sm",
                                     })}
                                   >
                                     {label}

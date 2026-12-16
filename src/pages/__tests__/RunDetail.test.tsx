@@ -31,12 +31,15 @@ const h = vi.hoisted(() => ({
   placingCalls: [] as unknown[][],
 }));
 
+const MOCK_PROFILE = { displayName: "Runner", darkMode: false };
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     user: { uid: "runner" },
-    profile: { displayName: "Runner", darkMode: false },
+    profile: MOCK_PROFILE,
   }),
   useUid: () => "runner",
+  useProfileSelector: <T,>(sel: (p: typeof MOCK_PROFILE | null) => T) =>
+    sel(MOCK_PROFILE),
 }));
 vi.mock("@/hooks/useSessionDoc", () => ({
   useSessionDoc: () => ({
@@ -60,8 +63,8 @@ vi.mock("@/hooks/useShoes", () => ({
   }),
 }));
 vi.mock("@/hooks/useShareRoute", () => ({ useShareRoute: () => vi.fn() }));
-vi.mock("@/hooks/useSavedRoutes", () => ({
-  useSavedRoutes: () => ({ save: vi.fn() }),
+vi.mock("@/lib/savedRoutes", () => ({
+  saveRoute: vi.fn(async () => "route-1"),
 }));
 vi.mock("@/components/run/RunMapLazy", () => ({
   default: (props: Record<string, unknown>) => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Footprints } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -41,6 +41,7 @@ export default function RunDetailShoeCard({
     shoeId: string | null;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   if (loading || shoes.length === 0) return null;
 
@@ -56,9 +57,10 @@ export default function RunDetailShoeCard({
 
   const handleChange = async (nextValue: string) => {
     const nextShoeId = nextValue || null;
-    if (nextShoeId === currentShoeId || saving) return;
+    if (nextShoeId === currentShoeId || saving || savingRef.current) return;
 
     const previousShoeId = currentShoeId;
+    savingRef.current = true;
     setOverride({ runId, shoeId: nextShoeId });
     setSaving(true);
     haptic("light");
@@ -86,6 +88,7 @@ export default function RunDetailShoeCard({
       logger.error("assignRunShoe failed:", err);
       toast.error("Couldn’t update shoe. Try again.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

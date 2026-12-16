@@ -14,7 +14,7 @@
  * notification before Home, the review still shows the week after its
  * rollover, and the commands run through the same engine Home's run.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/auth";
 import { useHomeProgram } from "@/features/program/useHomeProgram";
@@ -476,6 +476,7 @@ function WeekAgreement({
     Partial<Record<WeekOfferKind, { offer: WeekOffer; line: string }>>
   >({});
   const [closing, setClosing] = useState(false);
+  const busyRef = useRef(false);
 
   const realignTaken = REALIGN.some((kind) => taken[kind]);
   const cards = ORDER.flatMap((kind): OfferCardState[] => {
@@ -493,7 +494,8 @@ function WeekAgreement({
   const open = cards.filter((card) => card.status === "open");
 
   async function accept(offer: WeekOffer) {
-    if (pending || closing) return;
+    if (pending || closing || busyRef.current) return;
+    busyRef.current = true;
     haptic("light");
     setPending({ offer, action: "accept" });
     let line: string | null = null;
@@ -523,39 +525,44 @@ function WeekAgreement({
         else if (result === "failure")
           toast.error("Couldn’t update your paces. Try again.");
       }
+      if (line) {
+        haptic("success");
+        const result = line;
+        setTaken((now) => ({ ...now, [offer.kind]: { offer, line: result } }));
+      }
     } catch {
       toast.error(
         "Couldn’t change your plan. Check your connection and try again."
       );
+    } finally {
+      busyRef.current = false;
+      setPending(null);
     }
-    if (line) {
-      haptic("success");
-      const result = line;
-      setTaken((now) => ({ ...now, [offer.kind]: { offer, line: result } }));
-    }
-    setPending(null);
   }
 
   async function undo(offer: WeekOffer) {
-    if (pending || closing) return;
+    if (pending || closing || busyRef.current) return;
+    busyRef.current = true;
     haptic("light");
     setPending({ offer, action: "undo" });
     let undone = false;
     try {
       undone = await program.revertDeloadWeek();
+      if (undone) {
+        setTaken((now) => {
+          const next = { ...now };
+          delete next[offer.kind];
+          return next;
+        });
+      } else {
+        toast.error("Couldn’t undo the lighter week.");
+      }
     } catch {
-      undone = false;
-    }
-    if (undone) {
-      setTaken((now) => {
-        const next = { ...now };
-        delete next[offer.kind];
-        return next;
-      });
-    } else {
       toast.error("Couldn’t undo the lighter week.");
+    } finally {
+      busyRef.current = false;
+      setPending(null);
     }
-    setPending(null);
   }
 
   /** Set one offer aside, as its own "Not now" does where it lives. */
@@ -568,19 +575,30 @@ function WeekAgreement({
   }
 
   async function route(offer: WeekOffer) {
-    if (!offer.route || pending || closing) return;
+    if (!offer.route || pending || closing || busyRef.current) return;
+    busyRef.current = true;
     haptic("light");
     setPending({ offer, action: "route" });
-    // The race's date is changed on its own page: the offer is answered.
-    await setAside(offer);
-    navigate(offer.route.to);
+    try {
+      // The race's date is changed on its own page: the offer is answered.
+      await setAside(offer);
+      navigate(offer.route.to);
+    } finally {
+      busyRef.current = false;
+    }
   }
 
   async function keepPlan() {
-    if (pending || closing) return;
+    if (pending || closing || busyRef.current) return;
+    busyRef.current = true;
+    haptic("light");
     setClosing(true);
-    for (const card of open) await setAside(card.offer);
-    onClose();
+    try {
+      for (const card of open) await setAside(card.offer);
+      onClose();
+    } finally {
+      busyRef.current = false;
+    }
   }
 
   return (

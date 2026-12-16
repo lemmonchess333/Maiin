@@ -7,6 +7,7 @@ import { workoutTitle, type Workout } from "@/hooks/useWorkouts";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonthYear } from "@/utils/formatters";
 import { Collapse } from "@/components/ui/Collapse";
+import { haptic } from "@/lib/haptic";
 
 /** Reuses History's complete subscription; opening records adds no list query. */
 export default function WorkoutHistoryList({
@@ -27,7 +28,10 @@ export default function WorkoutHistoryList({
         className="justify-between"
         aria-expanded={open}
         aria-controls={listId}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          haptic("light");
+          setOpen(!open);
+        }}
         rightIcon={
           <ChevronRight
             className={`size-4 motion-safe:transition-transform duration-200 ${open ? "rotate-90" : ""}`}
@@ -38,12 +42,13 @@ export default function WorkoutHistoryList({
       </Button>
       <Collapse open={open} id={listId}>
         <p className="px-3 py-2 text-xs text-muted-foreground">
-          All dates · {workouts.length}{" "}
+          All dates ·{" "}
+          <span className="font-mono tabular-nums">{workouts.length}</span>{" "}
           {workouts.length === 1 ? "session" : "sessions"}
         </p>
         <ul className="divide-y divide-border/40">
           {workouts.slice(0, visibleCount).map((workout) => (
-            <li key={workout.id}>
+            <li key={workout.id} className="ds-cv-history-row">
               <Link
                 to={`/workout/${encodeURIComponent(workout.id)}`}
                 className={buttonClasses({
@@ -69,7 +74,10 @@ export default function WorkoutHistoryList({
           <Button
             variant="ghost"
             fullWidth
-            onClick={() => setVisibleCount((count) => count + 10)}
+            onClick={() => {
+              haptic("light");
+              setVisibleCount((count) => count + 10);
+            }}
           >
             Show more workouts
           </Button>
