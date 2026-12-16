@@ -9,6 +9,7 @@ import {
   increment,
 } from "firebase/firestore";
 import { setDocGuarded, deleteDocGuarded } from "@/lib/firestoreWrite";
+import { settleWrite } from "@/lib/settleWrite";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
 import { logger } from "@/lib/logger";
@@ -542,7 +543,10 @@ export function useFoodFavourites() {
     async (id: string): Promise<boolean> => {
       if (!uid) return false;
       try {
-        await deleteDocGuarded(doc(db, "users", uid, "foodFavourites", id));
+        await settleWrite(
+          deleteDocGuarded(doc(db, "users", uid, "foodFavourites", id)),
+          { label: "useFoodFavourites.remove" }
+        );
         return true;
       } catch (err) {
         logger.error("[useFoodFavourites] removeFavourite failed", err);
@@ -562,27 +566,30 @@ export function useFoodFavourites() {
     async (favourite: FoodFavourite): Promise<boolean> => {
       if (!uid) return false;
       try {
-        await setDocGuarded(
-          doc(db, "users", uid, "foodFavourites", favourite.id),
-          {
-            name: favourite.name,
-            calories: favourite.calories,
-            protein: favourite.protein,
-            carbs: favourite.carbs,
-            fat: favourite.fat,
-            fiber: favourite.fiber ?? null,
-            sugar: favourite.sugar ?? null,
-            sodium: favourite.sodium ?? null,
-            ...(favourite.micros ? { micros: favourite.micros } : {}),
-            servingSize: favourite.servingSize,
-            lastUsed: favourite.lastUsed,
-            useCount: favourite.useCount,
-            timeOfDay: favourite.timeOfDay,
-            source: favourite.source,
-            ...(favourite.barcode ? { barcode: favourite.barcode } : {}),
-            ...keptFields(favourite),
-          },
-          { merge: false }
+        await settleWrite(
+          setDocGuarded(
+            doc(db, "users", uid, "foodFavourites", favourite.id),
+            {
+              name: favourite.name,
+              calories: favourite.calories,
+              protein: favourite.protein,
+              carbs: favourite.carbs,
+              fat: favourite.fat,
+              fiber: favourite.fiber ?? null,
+              sugar: favourite.sugar ?? null,
+              sodium: favourite.sodium ?? null,
+              ...(favourite.micros ? { micros: favourite.micros } : {}),
+              servingSize: favourite.servingSize,
+              lastUsed: favourite.lastUsed,
+              useCount: favourite.useCount,
+              timeOfDay: favourite.timeOfDay,
+              source: favourite.source,
+              ...(favourite.barcode ? { barcode: favourite.barcode } : {}),
+              ...keptFields(favourite),
+            },
+            { merge: false }
+          ),
+          { label: "useFoodFavourites.restore" }
         );
         return true;
       } catch (err) {
@@ -655,22 +662,29 @@ export function useFoodFavourites() {
           /* Replacing a recipe uses a full overwrite (`merge: false`) so
              Firestore's deep map merge never keeps a cleared optional
              field like `recipe.cookedWeightGrams`. */
-          await setDocGuarded(
-            doc(db, "users", uid, "foodFavourites", favourite.id),
-            changes.recipe ? fullDoc : next,
-            { merge: !changes.recipe }
+          await settleWrite(
+            setDocGuarded(
+              doc(db, "users", uid, "foodFavourites", favourite.id),
+              changes.recipe ? fullDoc : next,
+              { merge: !changes.recipe }
+            ),
+            { label: "useFoodFavourites.update" }
           );
           return "saved";
         }
         /* The new place first, the old one after: a failure between the
            two leaves the food under both names, never under neither. */
-        await setDocGuarded(
-          doc(db, "users", uid, "foodFavourites", key),
-          fullDoc,
-          { merge: false }
+        await settleWrite(
+          setDocGuarded(doc(db, "users", uid, "foodFavourites", key), fullDoc, {
+            merge: false,
+          }),
+          { label: "useFoodFavourites.renameWrite" }
         );
-        await deleteDocGuarded(
-          doc(db, "users", uid, "foodFavourites", favourite.id)
+        await settleWrite(
+          deleteDocGuarded(
+            doc(db, "users", uid, "foodFavourites", favourite.id)
+          ),
+          { label: "useFoodFavourites.renameDelete" }
         );
         return "saved";
       } catch (err) {
@@ -709,28 +723,31 @@ export function useFoodFavourites() {
       );
       if (existing && isKeptFood(existing)) return "taken";
       try {
-        await setDocGuarded(
-          doc(db, "users", uid, "foodFavourites", key),
-          {
-            name: trimmed,
-            calories: safeNum(body.calories),
-            protein: safeNum(body.protein),
-            carbs: safeNum(body.carbs),
-            fat: safeNum(body.fat),
-            fiber: body.fiber == null ? null : safeNum(body.fiber),
-            sugar: existing?.sugar ?? null,
-            sodium: existing?.sodium ?? null,
-            ...(existing?.micros ? { micros: existing.micros } : {}),
-            servingSize: body.servingSize.trim() || "1 serving",
-            lastUsed: Timestamp.now(),
-            useCount: Math.max(GRADUATION_THRESHOLD, existing?.useCount ?? 0),
-            timeOfDay: "any",
-            source: "manual",
-            kind: body.kind,
-            pinned: true,
-            ...(body.recipe ? { recipe: body.recipe } : {}),
-          },
-          { merge: false }
+        await settleWrite(
+          setDocGuarded(
+            doc(db, "users", uid, "foodFavourites", key),
+            {
+              name: trimmed,
+              calories: safeNum(body.calories),
+              protein: safeNum(body.protein),
+              carbs: safeNum(body.carbs),
+              fat: safeNum(body.fat),
+              fiber: body.fiber == null ? null : safeNum(body.fiber),
+              sugar: existing?.sugar ?? null,
+              sodium: existing?.sodium ?? null,
+              ...(existing?.micros ? { micros: existing.micros } : {}),
+              servingSize: body.servingSize.trim() || "1 serving",
+              lastUsed: Timestamp.now(),
+              useCount: Math.max(GRADUATION_THRESHOLD, existing?.useCount ?? 0),
+              timeOfDay: "any",
+              source: "manual",
+              kind: body.kind,
+              pinned: true,
+              ...(body.recipe ? { recipe: body.recipe } : {}),
+            },
+            { merge: false }
+          ),
+          { label: "useFoodFavourites.saveKept" }
         );
         trackFoodEvent(
           body.kind === "recipe" ? "food_recipe_saved" : "food_custom_saved",

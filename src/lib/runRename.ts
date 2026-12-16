@@ -10,6 +10,7 @@
 import { doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
+import { settleWrite } from "@/lib/settleWrite";
 import {
   flushQueue,
   pendingDocumentWrites,
@@ -42,6 +43,9 @@ export async function renameRun(
     if (navigator.onLine) void flushQueue(db, uid).catch(() => {});
     return name;
   }
-  await updateDocGuarded(doc(db, "users", uid, "runs", runId), { name });
+  await settleWrite(
+    updateDocGuarded(doc(db, "users", uid, "runs", runId), { name }),
+    { label: "runRename" }
+  );
   return name;
 }
