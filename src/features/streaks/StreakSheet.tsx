@@ -24,7 +24,7 @@ const WEEKDAY_INITIALS = ["M", "T", "W", "T", "F", "S", "S"];
 /** A day's circle: the logged days filled in the flame's purple, a
  *  covered day ringed in it, the rest plain. */
 const DAY_CLASSES: Record<StreakDayState, string> = {
-  logged: "bg-lifting/25 text-foreground",
+  logged: "bg-lifting/30 text-foreground",
   covered: "border-2 border-lifting text-foreground",
   none: "text-muted-foreground",
   ahead: "text-muted-foreground",
@@ -184,7 +184,7 @@ export default function StreakSheet({
           <li className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="size-4 shrink-0 rounded-full bg-lifting/25"
+              className="size-4 shrink-0 rounded-full bg-lifting/30"
             />
             Logged
           </li>

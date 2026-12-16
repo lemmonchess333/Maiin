@@ -139,7 +139,7 @@ export default function SessionMuscleMapCard({
               haptic("select");
               onSelectGroup(null);
             }}
-            className="-my-2 -mr-2 shrink-0 text-xs font-semibold text-lifting-strong hover:bg-transparent hover:underline"
+            className="-my-2 -mr-2 shrink-0 text-xs font-semibold text-foreground hover:bg-transparent hover:underline"
           >
             Show all
           </Button>
