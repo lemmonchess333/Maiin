@@ -11,6 +11,7 @@ import {
 import { THEME } from "@/lib/theme";
 import { formatDayMonth, formatSigned } from "@/utils/formatters";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { formatLoad, liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
@@ -78,7 +79,7 @@ export default function ExerciseCompareSheet({
   const uid = useUid();
   // Lift18: both sets in the reader's unit; both are stored in kg.
   const liftUnit = useLiftUnit();
-  const { prMap, loading, error } = useUserPRMap(open ? uid : null);
+  const { prMap, loading, error, retry } = useUserPRMap(open ? uid : null);
 
   const isBodyweight = authorTargetWeightKg <= 0;
   const bucket = getRepBucket(authorTargetReps);
@@ -105,7 +106,10 @@ export default function ExerciseCompareSheet({
     yourE1rm !== null && authorE1rm !== null ? yourE1rm - authorE1rm : null;
 
   const displayDelta =
-    !isBodyweight && yourPR && yourPR.reps !== authorTargetReps && e1rmDelta !== null
+    !isBodyweight &&
+    yourPR &&
+    yourPR.reps !== authorTargetReps &&
+    e1rmDelta !== null
       ? e1rmDelta
       : delta;
   const Icon =
@@ -145,10 +149,16 @@ export default function ExerciseCompareSheet({
         )}
 
         {!loading && error && (
-          <div className="rounded-xl bg-muted/50 px-3.5 py-3">
+          <div
+            role="alert"
+            className="rounded-xl bg-muted/50 px-3.5 py-3 space-y-2"
+          >
             <p className="text-xs text-muted-foreground">
-              Couldn’t load your history. Try again later.
+              Couldn’t load your history. Check your connection and try again.
             </p>
+            <Button variant="secondary" onClick={retry}>
+              Try again
+            </Button>
           </div>
         )}
 

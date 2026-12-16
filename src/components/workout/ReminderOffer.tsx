@@ -9,6 +9,7 @@ import {
   registerDeviceToken,
   requestRemotePushPermission,
 } from "@/lib/pushNotifications";
+import { pushTurnedOn } from "@/lib/pushConsent";
 import { logger } from "@/lib/logger";
 import { useFirstSessionReturnChoice } from "@/hooks/useFirstSessionReturnChoice";
 import {
@@ -141,7 +142,7 @@ export default function ReminderOffer({ kind }: { kind: "lift" | "run" }) {
     if (!forUid) return;
     try {
       if (!(await requestRemotePushPermission())) return;
-      if (!(await push.update({ enabled: true }))) return;
+      if (!push.consent.enabled && !(await push.update(pushTurnedOn()))) return;
       const registered = await registerDeviceToken(forUid);
       if (!registered.ok)
         logger.warn("[ReminderOffer] push registration failed", registered);

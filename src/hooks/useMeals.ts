@@ -18,6 +18,7 @@ import {
   getDocs,
   serverTimestamp,
   runTransaction,
+  Timestamp,
   QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { noteActivitySnapshot } from "@/lib/activationTracker";
@@ -26,7 +27,9 @@ import { useUid } from "@/lib/auth";
 import { activeMealDocs, sumMealTotals } from "@/lib/mealTotals";
 import { validateFoodEntry } from "@/lib/foodValidation";
 import {
+  flushQueue,
   pendingDocumentWrites,
+  queueDurableWrite,
   queuedWritesVersion,
   subscribeQueuedWrites,
 } from "@/lib/offlineQueue";
@@ -464,40 +467,109 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
         throw new Error(validation.reason);
       }
 
-      const ref = doc(db, "users", uid, "meals", mealId);
-      await runTransaction(db, async (tx) => {
-        const snap = await tx.get(ref);
-        if (!snap.exists()) throw new Error("Meal not found");
-        const current = snap.data() as Record<string, unknown>;
+      const sanitizedUpdates: EditMealUpdates = {
+        ...updates,
+        ...(typeof updates.foodName === "string"
+          ? { foodName: clampFoodName(updates.foodName) }
+          : {}),
+      };
+
+      const collectionPath = `users/${uid}/meals`;
+      const isPendingInQueue = pendingDocumentWrites(uid, collectionPath).some(
+        (entry) => entry.id === mealId
+      );
+      const isOffline =
+        typeof navigator !== "undefined" && navigator.onLine === false;
+
+      const queueOfflineEdit = () => {
+        const existing = allMeals.find((m) => m.id === mealId);
+        if (!existing) throw new Error("Meal not found");
         const currentRevision =
-          typeof current.revisionCount === "number" ? current.revisionCount : 0;
+          typeof existing.revisionCount === "number"
+            ? existing.revisionCount
+            : 0;
         const currentUserEdit =
-          typeof current.userEditCount === "number" ? current.userEditCount : 0;
-        // F1d: union of existing locks + the keys of THIS update.
-        // Deduped via Set. Defensive on the existing value: anything
-        // not an array of strings is treated as empty so a corrupted
-        // doc doesn't propagate junk.
-        const currentLocks = Array.isArray(current.userEditedFields)
-          ? (current.userEditedFields as unknown[]).filter(
+          typeof existing.userEditCount === "number"
+            ? existing.userEditCount
+            : 0;
+        const currentLocks = Array.isArray(existing.userEditedFields)
+          ? existing.userEditedFields.filter(
               (k): k is string => typeof k === "string"
             )
           : [];
         const nextLocks = Array.from(
           new Set<string>([...currentLocks, ...Object.keys(updates)])
         );
-        tx.update(ref, {
-          ...updates,
-          ...(typeof updates.foodName === "string"
-            ? { foodName: clampFoodName(updates.foodName) }
-            : {}),
-          updatedAt: serverTimestamp(),
-          revisionCount: currentRevision + 1,
-          userEditCount: currentUserEdit + 1,
-          userEditedFields: nextLocks,
+        queueDurableWrite(
+          uid,
+          collectionPath,
+          mealId,
+          {
+            ...sanitizedUpdates,
+            updatedAt: Timestamp.now(),
+            revisionCount: currentRevision + 1,
+            userEditCount: currentUserEdit + 1,
+            userEditedFields: nextLocks,
+          },
+          true
+        );
+        if (typeof navigator !== "undefined" && navigator.onLine) {
+          void flushQueue(db, uid).catch(() => {});
+        }
+      };
+
+      if (isPendingInQueue || isOffline) {
+        queueOfflineEdit();
+        return;
+      }
+
+      const ref = doc(db, "users", uid, "meals", mealId);
+      try {
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists()) throw new Error("Meal not found");
+          const current = snap.data() as Record<string, unknown>;
+          const currentRevision =
+            typeof current.revisionCount === "number"
+              ? current.revisionCount
+              : 0;
+          const currentUserEdit =
+            typeof current.userEditCount === "number"
+              ? current.userEditCount
+              : 0;
+          // F1d: union of existing locks + the keys of THIS update.
+          // Deduped via Set. Defensive on the existing value: anything
+          // not an array of strings is treated as empty so a corrupted
+          // doc doesn't propagate junk.
+          const currentLocks = Array.isArray(current.userEditedFields)
+            ? (current.userEditedFields as unknown[]).filter(
+                (k): k is string => typeof k === "string"
+              )
+            : [];
+          const nextLocks = Array.from(
+            new Set<string>([...currentLocks, ...Object.keys(updates)])
+          );
+          tx.update(ref, {
+            ...sanitizedUpdates,
+            updatedAt: serverTimestamp(),
+            revisionCount: currentRevision + 1,
+            userEditCount: currentUserEdit + 1,
+            userEditedFields: nextLocks,
+          });
         });
-      });
+      } catch (err) {
+        const code = (err as { code?: string })?.code;
+        if (
+          code === "unavailable" ||
+          (typeof navigator !== "undefined" && navigator.onLine === false)
+        ) {
+          queueOfflineEdit();
+          return;
+        }
+        throw err;
+      }
     },
-    [uid]
+    [uid, allMeals]
   );
 
   /** Hard-delete — ends the 30-day soft-delete window now. Reserved for

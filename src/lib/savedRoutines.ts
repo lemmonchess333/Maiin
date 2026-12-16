@@ -25,11 +25,11 @@ import {
   serverTimestamp,
 } from "firebase/firestore";
 import {
-  addDocGuarded,
   deleteDocGuarded,
   setDocGuarded,
   updateDocGuarded,
 } from "@/lib/firestoreWrite";
+import { settleWrite } from "@/lib/settleWrite";
 import { db } from "@/lib/firebase";
 import { postedExercises } from "@/lib/liftPost";
 import type { WorkoutExercise } from "@/lib/savedWorkouts";
@@ -63,9 +63,9 @@ export async function saveRoutine(
   uid: string,
   input: SaveRoutineInput
 ): Promise<string> {
-  const ref = await addDocGuarded(
-    collection(db, "users", uid, "savedRoutines"),
-    {
+  const ref = doc(collection(db, "users", uid, "savedRoutines"));
+  await settleWrite(
+    setDocGuarded(ref, {
       name: input.name,
       ...(input.sourceActivityId
         ? { sourceActivityId: input.sourceActivityId }
@@ -81,7 +81,8 @@ export async function saveRoutine(
         input.exercises
       ),
       createdAt: serverTimestamp(),
-    }
+    }),
+    { label: "savedRoutines.save" }
   );
   return ref.id;
 }
@@ -102,7 +103,10 @@ export async function deleteSavedRoutine(
   uid: string,
   routineId: string
 ): Promise<void> {
-  await deleteDocGuarded(doc(db, "users", uid, "savedRoutines", routineId));
+  await settleWrite(
+    deleteDocGuarded(doc(db, "users", uid, "savedRoutines", routineId)),
+    { label: "savedRoutines.delete" }
+  );
 }
 
 /**
@@ -116,10 +120,13 @@ export async function restoreSavedRoutine(
   routine: SavedRoutine
 ): Promise<void> {
   const { id, createdAt, ...fields } = routine;
-  await setDocGuarded(doc(db, "users", uid, "savedRoutines", id), {
-    ...fields,
-    createdAt: createdAt ?? serverTimestamp(),
-  });
+  await settleWrite(
+    setDocGuarded(doc(db, "users", uid, "savedRoutines", id), {
+      ...fields,
+      createdAt: createdAt ?? serverTimestamp(),
+    }),
+    { label: "savedRoutines.restore" }
+  );
 }
 
 export async function getSavedRoutine(
@@ -199,12 +206,15 @@ export async function updateSavedRoutine(
     exercises: SavedRoutineExercise[];
   }
 ): Promise<void> {
-  await updateDocGuarded(doc(db, "users", uid, "savedRoutines", routineId), {
-    name: patch.name,
-    exercises: patch.exercises,
-    sourceAuthorId: uid,
-    updatedAt: serverTimestamp(),
-  });
+  await settleWrite(
+    updateDocGuarded(doc(db, "users", uid, "savedRoutines", routineId), {
+      name: patch.name,
+      exercises: patch.exercises,
+      sourceAuthorId: uid,
+      updatedAt: serverTimestamp(),
+    }),
+    { label: "savedRoutines.update" }
+  );
 }
 
 export interface RoutineDiffResult {

@@ -403,6 +403,8 @@ export default function Food() {
     touchFavourite,
     getTimeRelevant,
     favourites,
+    error: favouritesError,
+    retry: retryFavourites,
     removeFavourite,
     restoreFavourite,
     updateFavourite,
@@ -3087,6 +3089,8 @@ export default function Food() {
           <MyFoodsSheet
             open
             favourites={visibleFavourites}
+            error={favouritesError}
+            onRetry={retryFavourites}
             onClose={() => setMyFoodsOpen(false)}
             onLog={handleLogMyFood}
             onChoosePortion={(food) => {
