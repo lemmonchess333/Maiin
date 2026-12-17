@@ -7,15 +7,10 @@
  * (npm 10, report version 2): the picomatch advisory as it stood, filed
  * against picomatch and reached through five dev tools.
  *
- * The allowlist the verdicts are judged against is a fixture: the
- * picomatch entry as `audit-allowlist.json` held it until the advisory
- * left the audit (December 2026), when the entry was deleted. The real
- * file is only checked for entries the gate cannot read, so it can be
- * empty, or hold other advisories, without these tests moving.
- *
  * No test reads the real clock: every verdict takes `today` from the
- * test. `unit-future` runs this suite 90 days on, so a test that asked
- * the clock whether an entry is live would go red there at once.
+ * test. `unit-future` runs this suite 90 days on, and the checked-in
+ * entry is dated a month out, so a test that asked the clock whether the
+ * real entry is live would go red there at once.
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -58,9 +53,27 @@ const MAX_DAYS_AHEAD = gate.MAX_DAYS_AHEAD as number;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../..");
-const checkedIn = JSON.parse(
+const checkedInFile = JSON.parse(
   readFileSync(resolve(here, "audit-allowlist.json"), "utf8")
 ) as { advisories: Json[] };
+
+/**
+ * The picomatch entry exactly as it was accepted in December 2026. The
+ * real allowlist emptied once the advisory left `npm audit`, so the
+ * verdicts below are judged against this copy rather than the file.
+ */
+const checkedIn = {
+  advisories: [
+    {
+      id: "GHSA-fc5q-39xc-vjpf",
+      package: "picomatch",
+      reason:
+        "ReDoS in picomatch's extglob handling, installed only for dev tooling that matches it against this repository's own config and paths.",
+      recheckBy: "2026-12-18",
+      nodes: ["node_modules/picomatch"],
+    },
+  ],
+} as { advisories: Json[] };
 
 const PICOMATCH = "GHSA-fc5q-39xc-vjpf";
 /** picomatch and the five packages the report lists it through. */
@@ -165,16 +178,7 @@ const lock = {
   },
 };
 
-/** The picomatch entry, as the checked-in allowlist held it. */
-const entry: Json = {
-  id: PICOMATCH,
-  package: "picomatch",
-  reason:
-    "ReDoS in picomatch's extglob handling, installed only for dev tooling that matches it against this repository's own patterns.",
-  recheckBy: "2026-12-18",
-  nodes: ["node_modules/picomatch"],
-};
-const allowlist = { advisories: [entry] };
+const entry = checkedIn.advisories.find((e) => e.id === PICOMATCH)!;
 const recheckBy = String(entry.recheckBy);
 
 /** A YYYY-MM-DD day `n` days from `day`. */
@@ -187,23 +191,26 @@ function shift(day: string, n: number): string {
 const before = shift(recheckBy, -30);
 
 describe("the checked-in allowlist", () => {
-  it("holds nothing the gate cannot check", () => {
-    /* The day before its earliest entry runs out, or any day when it
-       holds none: the file is checked, never the clock. */
-    const days = checkedIn.advisories
-      .map((e) => String(e.recheckBy))
-      .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
-      .sort();
-    const day = days.length ? shift(days[0], -1) : recheckBy;
-    expect(allowlistProblems(checkedIn, day)).toEqual([]);
+  it("holds nothing it cannot check", () => {
+    // Each entry must pass on a day before its own recheck date; an empty
+    // list passes on any day. No real clock (see the header).
+    const days = checkedInFile.advisories.map((e) =>
+      shift(String(e.recheckBy), -1)
+    );
+    for (const day of days.length ? days : [before]) {
+      expect(allowlistProblems(checkedInFile, day)).toEqual([]);
+    }
   });
-});
 
-describe("an allowlist entry", () => {
+  it("the picomatch fixture is a valid entry", () => {
+    expect(entry, `${PICOMATCH} fixture is missing`).toBeDefined();
+    expect(allowlistProblems(checkedIn, shift(recheckBy, -1))).toEqual([]);
+  });
+
   it("covers the report it was written for, and says when it runs out", () => {
     const v = judge({
       report: report(),
-      allowlist,
+      allowlist: checkedIn,
       lock,
       today: before,
     });
@@ -245,7 +252,7 @@ describe("what fails the gate", () => {
           nodes: ["node_modules/left-pad"],
         },
       }),
-      allowlist,
+      allowlist: checkedIn,
       lock,
       today: before,
     });
@@ -257,14 +264,14 @@ describe("what fails the gate", () => {
   it("the allowlisted advisory on the day after its recheck date, not on the day", () => {
     const onTheDay = judge({
       report: report(),
-      allowlist,
+      allowlist: checkedIn,
       lock,
       today: recheckBy,
     });
     expect(onTheDay.failures).toEqual([]);
     const after = judge({
       report: report(),
-      allowlist,
+      allowlist: checkedIn,
       lock,
       today: shift(recheckBy, 1),
     });
@@ -280,7 +287,7 @@ describe("what fails the gate", () => {
       "node_modules/picomatch",
       "node_modules/foo/node_modules/picomatch",
     ];
-    const v = judge({ report: r, allowlist, lock, today: before });
+    const v = judge({ report: r, allowlist: checkedIn, lock, today: before });
     expect(v.failures).toEqual([
       expect.stringContaining(
         "it is now installed at node_modules/foo/node_modules/picomatch"
@@ -297,7 +304,7 @@ describe("what fails the gate", () => {
     };
     const v = judge({
       report: report(),
-      allowlist,
+      allowlist: checkedIn,
       lock: prodLock,
       today: before,
     });
@@ -321,7 +328,7 @@ describe("what fails the gate", () => {
   it("a report npm could not produce", () => {
     const errored = judge({
       report: { error: { code: "ENOTFOUND", summary: "registry unreachable" } },
-      allowlist,
+      allowlist: checkedIn,
       lock,
       today: before,
     });
@@ -352,7 +359,7 @@ describe("what fails the gate", () => {
       "no `vulnerabilities` object",
     ],
   ])("a report with %s", (_label, bad, message) => {
-    const v = judge({ report: bad, allowlist, lock, today: before });
+    const v = judge({ report: bad, allowlist: checkedIn, lock, today: before });
     expect(v.failures).toEqual([expect.stringContaining(message)]);
   });
 
@@ -366,7 +373,7 @@ describe("what fails the gate", () => {
         nodes: ["node_modules/left-pad"],
       },
     });
-    const v = judge({ report: r, allowlist, lock, today: before });
+    const v = judge({ report: r, allowlist: checkedIn, lock, today: before });
     expect(v.failures).toEqual([
       expect.stringContaining(
         "left-pad (high) reported with no high or critical advisory under it"
@@ -378,7 +385,7 @@ describe("what fails the gate", () => {
     const r = report();
     const vulns = r.vulnerabilities as Record<string, Json>;
     for (const name of PICOMATCH_CHAIN) delete vulns[name];
-    const v = judge({ report: r, allowlist, lock, today: before });
+    const v = judge({ report: r, allowlist: checkedIn, lock, today: before });
     expect(v.failures).toEqual([
       expect.stringContaining(
         "counts 6 high or critical packages but lists none"
@@ -389,7 +396,7 @@ describe("what fails the gate", () => {
   it("the allowlisted package imported from the app", () => {
     const v = judge({
       report: report(),
-      allowlist,
+      allowlist: checkedIn,
       lock,
       today: before,
       importersOf: (name) => (name === "picomatch" ? ["src/lib/globs.ts"] : []),
@@ -449,7 +456,7 @@ describe("what the gate lets through", () => {
   it("names an entry the audit no longer reports, without failing", () => {
     const v = judge({
       report: withoutPicomatch(),
-      allowlist,
+      allowlist: checkedIn,
       lock,
       today: before,
     });
