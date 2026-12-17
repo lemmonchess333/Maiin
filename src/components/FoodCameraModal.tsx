@@ -4,7 +4,7 @@ import {
   DURATION_SLOW,
   EASE_OUT,
 } from "@/lib/motion";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
@@ -339,6 +339,28 @@ export default function FoodCameraModal({
   useEffect(() => {
     initialTabRef.current = initialTab;
   }, [initialTab]);
+  /* The photo mode the person was on before Barcode, where closing
+     Apple's scanner takes them back to. */
+  const lastPhotoTabRef = useRef<TabMode>(
+    initialTab === "barcode" ? "food" : initialTab
+  );
+  useEffect(() => {
+    if (tab !== "barcode") lastPhotoTabRef.current = tab;
+  }, [tab]);
+  /* Apple's scanner is one sheet over the whole app, and its answer
+     belongs to the scanner session that asked for it, not to one run
+     of an effect. `nativeScanBusyRef` holds from asking until the code
+     is looked up, so nothing asks for a second sheet over the first
+     (iOS refuses that, and the ask never answers); `sessionRef` counts
+     openings, so an answer that comes back after this scanner closed
+     acts on nothing. */
+  const nativeScanBusyRef = useRef(false);
+  const sessionRef = useRef(0);
+  const openRef = useRef(open);
+  useLayoutEffect(() => {
+    openRef.current = open;
+    if (open) sessionRef.current += 1;
+  }, [open]);
   const onShownRef = useRef(onShown);
   useEffect(() => {
     onShownRef.current = onShown;
@@ -587,24 +609,43 @@ export default function FoodCameraModal({
     // Wait for native hardware support probe on iOS before launching a scanner.
     if (nativeLiveState === "unknown") return;
 
-    /* Cancellation flag mirrors the stream effect above: the async init
-       (dynamic import + decodeFromVideoElement or native VisionKit scan)
-       can resolve AFTER this effect's cleanup ran — user left the Barcode
-       tab, or the modal closed — and without the flag the late-arriving
-       decoder could hijack a photo session with a barcode detection. */
+    /* Cancellation flag mirrors the stream effect above: the web reader's
+       async init (dynamic import + decodeFromVideoElement) can resolve
+       AFTER this effect's cleanup ran — user left the Barcode tab, or the
+       modal closed — and without the flag the late-arriving decoder could
+       hijack a photo session with a barcode detection. Apple's scanner
+       answers through the session check below instead. */
     let cancelled = false;
 
     if (nativeLiveState === "supported") {
-      if (nativeRetryReady) return;
-      const startNative = async () => {
+      /* Apple's scanner is already up, or its code is being looked up
+         (this effect ran again meanwhile), or a lookup failed and waits
+         for Scan again. The answer is handled below whichever run of this
+         effect asked, so a re-run never drops it and never asks for a
+         second sheet. */
+      if (nativeRetryReady || nativeScanBusyRef.current) return;
+      const session = sessionRef.current;
+      const stillHere = () => openRef.current && sessionRef.current === session;
+      /* Closing Apple's scanner goes back to where the person was: out of
+         the scanner when Barcode is all it opened for, else to the photo
+         mode they left. This sheet's own barcode screen is never left
+         showing, the old one the person sees as a second scanner. */
+      const leaveBarcode = () => {
+        if (photoLockedRef.current || initialTabRef.current === "barcode") {
+          onCloseRef.current();
+        } else {
+          setTab(lastPhotoTabRef.current);
+        }
+      };
+      const runNative = async () => {
         setBarcodeFound(false);
         const res = await scanBarcodeNative();
-        if (cancelled) return;
+        if (!stillHere()) return;
         if (res.status === "scanned") {
           setBarcodeFound(true);
           setBarcodeHint("Found it");
           const lookupFailure = await onBarcodeDetectedRef.current(res.barcode);
-          if (cancelled) return;
+          if (!stillHere()) return;
           if (lookupFailure === "unreachable") {
             haptic("error");
             setBarcodeFound(false);
@@ -618,20 +659,36 @@ export default function FoodCameraModal({
           return;
         }
         if (res.status === "cancelled") {
-          if (photoLockedRef.current || initialTabRef.current === "barcode") {
-            onCloseRef.current();
-          } else {
-            setTab(initialTabRef.current);
-          }
+          leaveBarcode();
           return;
         }
-        // Unsupported / unavailable at runtime: drop cleanly to web ZXing.
+        if (res.status === "unavailable") {
+          /* The camera could not be had (in use, restricted, or lost
+             mid-scan). The web camera would fail the same way, so the
+             person goes back as from Close, told why. */
+          toast.error("Couldn’t open the camera. Try again.", {
+            id: "native-barcode-unavailable",
+          });
+          leaveBarcode();
+          return;
+        }
+        /* No Apple scanner in this build of the app (an older install):
+           the web reader is the scanner here. */
         setNativeLiveState("fallback");
       };
-      void startNative();
-      return () => {
-        cancelled = true;
-      };
+      nativeScanBusyRef.current = true;
+      void runNative()
+        .catch((e: unknown) => logger.error(e))
+        .finally(() => {
+          nativeScanBusyRef.current = false;
+          /* Closed during the lookup and opened again before it ended:
+             that opening found the scanner busy and asked for nothing,
+             so ask now. */
+          if (openRef.current && sessionRef.current !== session) {
+            setBarcodeRun((n) => n + 1);
+          }
+        });
+      return;
     }
 
     const startZXing = async () => {
@@ -873,6 +930,14 @@ export default function FoodCameraModal({
     loading || busy || tab === "barcode" || cameraState !== "granted";
   const cameraBlocked =
     cameraState === "denied" || cameraState === "unavailable";
+  /* On an iPhone with Apple's scanner, Barcode IS Apple's full-screen
+     scanner. This sheet draws only the dark stage it opens over and
+     closes back to (with the close button, the lookup's wait and its
+     answers): never its own frame, hint, moving line, library or flip
+     buttons. Drawn under Apple's, that screen was a second scanner the
+     person met whenever Apple's closed. Still deciding ("unknown") counts
+     as Apple's, so a supported phone never flashes it either. */
+  const nativeBarcode = tab === "barcode" && nativeLiveState !== "fallback";
 
   /* The one instruction above the frame. In Barcode mode it carries the
      reader's state ("Found it", "No barcode found in that photo"). */
@@ -1515,6 +1580,7 @@ export default function FoodCameraModal({
         />
         {torchSupported &&
           !overlayUp &&
+          !nativeBarcode &&
           (tab === "barcode" || tab === "label") && (
             <IconButton
               variant="ghost"
@@ -1591,119 +1657,154 @@ export default function FoodCameraModal({
           moving line does).
 
           The bottom padding keeps the column centred in the visible
-          viewfinder, clear of the controls. */}
-      <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center gap-3 pb-[196px]">
-        {/* Raised above the frame: the frame darkens everything around it
+          viewfinder, clear of the controls.
+
+          None of it under Apple's scanner (`nativeBarcode`). */}
+      {!nativeBarcode && (
+        <div className="absolute inset-0 pointer-events-none flex flex-col items-center justify-center gap-3 pb-[196px]">
+          {/* Raised above the frame: the frame darkens everything around it
             with a wide shadow, and that shadow would dim this line too. */}
-        <div
-          className="relative z-10 flex h-8 items-center justify-center"
-          aria-live="polite"
-          data-testid="scan-hint"
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            <m.p
-              key={modeHint}
-              initial={reducedMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={reducedMotion ? undefined : { opacity: 0 }}
-              transition={
-                reducedMotion
-                  ? { duration: 0 }
-                  : { duration: DURATION_FAST, ease: EASE_OUT }
-              }
-              className="whitespace-nowrap rounded-full bg-black/60 px-3.5 py-1.5 text-sm font-medium text-white"
-            >
-              {modeHint}
-            </m.p>
-          </AnimatePresence>
-        </div>
-        {tab === "food" ? (
-          <div className="w-[86%] max-w-[420px] aspect-square relative rounded-3xl shadow-[0_0_0_9999px_rgba(0,0,0,0.18)]">
-            <div className="absolute top-0 left-0 size-8 border-l-[3px] border-t-[3px] border-white/90 rounded-tl-2xl" />
-            <div className="absolute top-0 right-0 size-8 border-r-[3px] border-t-[3px] border-white/90 rounded-tr-2xl" />
-            <div className="absolute bottom-0 left-0 size-8 border-l-[3px] border-b-[3px] border-white/90 rounded-bl-2xl" />
-            <div className="absolute bottom-0 right-0 size-8 border-r-[3px] border-b-[3px] border-white/90 rounded-br-2xl" />
-          </div>
-        ) : (
           <div
-            data-testid="scan-frame-live"
-            data-mode={tab}
-            className={cn(
-              "relative rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]",
-              tab === "label"
-                ? "w-[64%] max-w-[300px] aspect-[3/4]"
-                : "w-[78%] max-w-[360px] aspect-[4/2.3]"
-            )}
+            className="relative z-10 flex h-8 items-center justify-center"
+            aria-live="polite"
+            data-testid="scan-hint"
           >
-            {[
-              "top-0 left-0 border-l-[3px] border-t-[3px] rounded-tl-xl",
-              "top-0 right-0 border-r-[3px] border-t-[3px] rounded-tr-xl",
-              "bottom-0 left-0 border-l-[3px] border-b-[3px] rounded-bl-xl",
-              "bottom-0 right-0 border-r-[3px] border-b-[3px] rounded-br-xl",
-            ].map((corner) => (
-              <div
-                key={corner}
-                data-testid="scan-frame-corner"
-                className={cn(
-                  "absolute size-6",
-                  corner,
-                  !barcodeFound && "border-white/85"
-                )}
-                /* A read barcode turns the corners orange for a beat
-                   before the lookup covers the screen. */
-                style={
-                  barcodeFound
-                    ? { borderColor: THEME.semantic.nutrition }
-                    : undefined
+            <AnimatePresence mode="wait" initial={false}>
+              <m.p
+                key={modeHint}
+                initial={reducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={reducedMotion ? undefined : { opacity: 0 }}
+                transition={
+                  reducedMotion
+                    ? { duration: 0 }
+                    : { duration: DURATION_FAST, ease: EASE_OUT }
                 }
-              />
-            ))}
-            {/* Barcode mode has no shutter, so something has to say it is
+                className="whitespace-nowrap rounded-full bg-black/60 px-3.5 py-1.5 text-sm font-medium text-white"
+              >
+                {modeHint}
+              </m.p>
+            </AnimatePresence>
+          </div>
+          {tab === "food" ? (
+            <div className="w-[86%] max-w-[420px] aspect-square relative rounded-3xl shadow-[0_0_0_9999px_rgba(0,0,0,0.18)]">
+              <div className="absolute top-0 left-0 size-8 border-l-[3px] border-t-[3px] border-white/90 rounded-tl-2xl" />
+              <div className="absolute top-0 right-0 size-8 border-r-[3px] border-t-[3px] border-white/90 rounded-tr-2xl" />
+              <div className="absolute bottom-0 left-0 size-8 border-l-[3px] border-b-[3px] border-white/90 rounded-bl-2xl" />
+              <div className="absolute bottom-0 right-0 size-8 border-r-[3px] border-b-[3px] border-white/90 rounded-br-2xl" />
+            </div>
+          ) : (
+            <div
+              data-testid="scan-frame-live"
+              data-mode={tab}
+              className={cn(
+                "relative rounded-2xl shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]",
+                tab === "label"
+                  ? "w-[64%] max-w-[300px] aspect-[3/4]"
+                  : "w-[78%] max-w-[360px] aspect-[4/2.3]"
+              )}
+            >
+              {[
+                "top-0 left-0 border-l-[3px] border-t-[3px] rounded-tl-xl",
+                "top-0 right-0 border-r-[3px] border-t-[3px] rounded-tr-xl",
+                "bottom-0 left-0 border-l-[3px] border-b-[3px] rounded-bl-xl",
+                "bottom-0 right-0 border-r-[3px] border-b-[3px] rounded-br-xl",
+              ].map((corner) => (
+                <div
+                  key={corner}
+                  data-testid="scan-frame-corner"
+                  className={cn(
+                    "absolute size-6",
+                    corner,
+                    !barcodeFound && "border-white/85"
+                  )}
+                  /* A read barcode turns the corners orange for a beat
+                   before the lookup covers the screen. */
+                  style={
+                    barcodeFound
+                      ? { borderColor: THEME.semantic.nutrition }
+                      : undefined
+                  }
+                />
+              ))}
+              {/* Barcode mode has no shutter, so something has to say it is
                 looking: a line crossing the frame. It is the live screen's
                 one moving thing, and it holds still under reduced motion. */}
-            {tab === "barcode" && !barcodeFound && (
-              <div
-                aria-hidden
-                data-testid="barcode-scan-line"
-                className="absolute inset-x-3 inset-y-2 overflow-hidden"
-              >
-                {reducedMotion ? (
-                  <div
-                    className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full"
-                    style={scanLineStyle}
-                  />
-                ) : (
-                  <m.div
-                    className="absolute inset-0 will-change-transform"
-                    initial={{ y: "-50%" }}
-                    animate={{ y: "50%" }}
-                    transition={{
-                      duration: 1.4,
-                      ease: "easeInOut",
-                      repeat: Infinity,
-                      repeatType: "mirror",
-                    }}
-                  >
+              {tab === "barcode" && !barcodeFound && (
+                <div
+                  aria-hidden
+                  data-testid="barcode-scan-line"
+                  className="absolute inset-x-3 inset-y-2 overflow-hidden"
+                >
+                  {reducedMotion ? (
                     <div
                       className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full"
                       style={scanLineStyle}
                     />
-                  </m.div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+                  ) : (
+                    <m.div
+                      className="absolute inset-0 will-change-transform"
+                      initial={{ y: "-50%" }}
+                      animate={{ y: "50%" }}
+                      transition={{
+                        duration: 1.4,
+                        ease: "easeInOut",
+                        repeat: Infinity,
+                        repeatType: "mirror",
+                      }}
+                    >
+                      <div
+                        className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full"
+                        style={scanLineStyle}
+                      />
+                    </m.div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* A dark band behind the controls, like the Camera app's bottom
           bar. Labels sitting straight on the photo cannot be read over a
-          bright plate. */}
-      <div
-        aria-hidden
-        data-testid="camera-scrim"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/85 via-black/60 to-transparent"
-      />
+          bright plate. There is no photo under Apple's scanner. */}
+      {!nativeBarcode && (
+        <div
+          aria-hidden
+          data-testid="camera-scrim"
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/85 via-black/60 to-transparent"
+        />
+      )}
+
+      {/* A lookup Apple's scanner fed could not reach the database: the
+          one thing this sheet says under it, centred, with the way to
+          scan again. Its hint is the reader's live region in this state. */}
+      {nativeBarcode && nativeRetryReady && !overlayUp && (
+        <div
+          data-testid="native-barcode-retry"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-4 px-8 text-center"
+        >
+          <p
+            role="status"
+            className="rounded-full bg-black/60 px-3.5 py-1.5 text-sm font-medium text-white"
+          >
+            {barcodeHint}
+          </p>
+          <Button
+            variant="nutrition"
+            leftIcon={<ScanBarcode className="size-4" />}
+            onClick={() => {
+              haptic("light");
+              setBarcodeHint(BARCODE_HINT);
+              setNativeRetryReady(false);
+              setBarcodeRun((n) => n + 1);
+            }}
+          >
+            Scan again
+          </Button>
+        </div>
+      )}
 
       {/* bottom — inert while the overlay is up (see `overlayUp`). */}
       <div
@@ -1715,41 +1816,46 @@ export default function FoodCameraModal({
           {/* Mode tabs. The selected mode is a near-white chip with dark
               text; it was white on the scan coral, 2.8:1, below the 4.5:1
               that text this size needs. Coral stays on the shutter ring.
-              44px tall, the touch-target floor. */}
-          <div
-            role="group"
-            aria-label="Scan mode"
-            className="mx-auto flex w-fit gap-1 rounded-full bg-white/10 p-1"
-          >
-            {MODE_TABS.map(({ key, label }) => (
-              <button
-                type="button"
-                key={key}
-                aria-pressed={tab === key}
-                onClick={() => {
-                  haptic("select");
-                  setTab(key);
-                }}
-                className={cn(
-                  "inline-flex min-h-11 min-w-[84px] items-center justify-center gap-1 rounded-full px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black",
-                  tab === key
-                    ? "bg-stage-foreground font-semibold text-stage"
-                    : "font-medium text-white/85 hover:text-white"
-                )}
-              >
-                {photoLock && key !== "barcode" && (
-                  <Lock className="size-3" aria-hidden="true" />
-                )}
-                {label}
-              </button>
-            ))}
-          </div>
+              44px tall, the touch-target floor. Under Apple's scanner a
+              locked account has no other mode to go to, so none show:
+              only Pro's offer would, on two locked tabs. */}
+          {!(nativeBarcode && photoLock) && (
+            <div
+              role="group"
+              aria-label="Scan mode"
+              className="mx-auto flex w-fit gap-1 rounded-full bg-white/10 p-1"
+            >
+              {MODE_TABS.map(({ key, label }) => (
+                <button
+                  type="button"
+                  key={key}
+                  aria-pressed={tab === key}
+                  onClick={() => {
+                    haptic("select");
+                    setTab(key);
+                  }}
+                  className={cn(
+                    "inline-flex min-h-11 min-w-[84px] items-center justify-center gap-1 rounded-full px-4 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-black",
+                    tab === key
+                      ? "bg-stage-foreground font-semibold text-stage"
+                      : "font-medium text-white/85 hover:text-white"
+                  )}
+                >
+                  {photoLock && key !== "barcode" && (
+                    <Lock className="size-3" aria-hidden="true" />
+                  )}
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* capture row — library · shutter · flip-camera (symmetrical).
               On a photo tab of a locked account the row is the offer
               instead, at the shutter's height so the tabs above never
-              move when switching. */}
-          {photoLock && tab !== "barcode" ? (
+              move when switching. Under Apple's scanner there is no row:
+              its own screen is the camera. */}
+          {nativeBarcode ? null : photoLock && tab !== "barcode" ? (
             <div className="h-[72px] flex items-center justify-center gap-2">
               <Button
                 variant="secondary"
@@ -1839,19 +1945,6 @@ export default function FoodCameraModal({
                   {/* eslint-disable-next-line no-restricted-syntax -- camera shutter is white in every theme (universal camera idiom on the always-black camera chrome) */}
                   <div className="size-[60px] rounded-full bg-white" />
                 </button>
-              ) : nativeLiveState === "supported" && nativeRetryReady ? (
-                <Button
-                  variant="nutrition"
-                  leftIcon={<ScanBarcode className="size-4" />}
-                  onClick={() => {
-                    haptic("light");
-                    setBarcodeHint(BARCODE_HINT);
-                    setNativeRetryReady(false);
-                    setBarcodeRun((n) => n + 1);
-                  }}
-                >
-                  Scan again
-                </Button>
               ) : (
                 <div className="size-[72px]" aria-hidden="true" />
               )}
