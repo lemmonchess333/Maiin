@@ -39,6 +39,31 @@ camera restarts after leaving the app) only a phone shows.
       on Meal, switch to Label, then Barcode, and close Apple's scanner.
       Passing: the scanner is on Label with its live camera.
 
+### Apple's scanner screen: the box, Type the number, the mode switch (17 December 2026)
+
+Apple's screen now has what the reference food apps draw around their
+scanners (MyFitnessPal, Yazio, Lifesum, MacroFactor, Cal AI): a box with "Line
+up the barcode in the box" under it, read only there; Type the number at the
+foot, with the same check as `src/lib/barcodeNumber.ts`; and, for Pro, the
+camera's Meal / Barcode / Label switch above it. The Swift has no simulator
+path (VisionKit needs a real camera), so only a phone shows any of it.
+
+- [ ] **The box.** Open the scanner. Passing: a rounded box with dimming
+      around it and "Line up the barcode in the box" under it; a barcode held
+      in the box scans, and one held at the screen's edge, outside it, does
+      not.
+- [ ] **Type the number.** Tap Type the number and type the digits under a
+      packet's barcode. Passing: the product opens as from a scan. Type one
+      digit wrong first: the box stays, saying "That number doesn’t match a
+      barcode. Check the digits." Cancel goes back to scanning.
+- [ ] **Pro: the switch.** On a Pro account, open the scanner on Meal and tap
+      Barcode. Passing: Apple's screen shows Meal / Barcode / Label with
+      Barcode chosen; tapping Label goes to the Label camera. On a free
+      account the switch is not there.
+- [ ] **Large text.** With the largest text size in Settings, open the
+      scanner. Passing: the hint, the switch and Type the number all fit, none
+      under the box.
+
 ## Food text box on iPhone: no mic button, keyboard dictation works (#3842, 13 December 2026)
 
 The iPhone app has no microphone permission declared (`NSMicrophoneUsageDescription`),
@@ -8547,7 +8572,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

@@ -14,6 +14,9 @@
  *   falling back to the web reader's screen.
  * - Picking a barcode photo from the library uses Apple Vision without loading ZXing.
  * - Unsupported devices (Simulator / iOS 15) fall back cleanly to web ZXing.
+ * - Apple's screen carries the camera's mode switch (not for a locked
+ *   account), and a mode chosen there is the one the sheet moves to.
+ * - The web reader's Type the number looks a checked number up as a scan.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
@@ -285,5 +288,111 @@ describe("FoodCameraModal — native iOS VisionKit barcode scanner", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Scan again" }));
     await waitFor(() => expect(scanNativeMock).toHaveBeenCalledTimes(2));
+  });
+
+  it("gives Apple's screen the camera's mode switch, except for a locked account", async () => {
+    isSupportedMock.mockResolvedValue(true);
+    scanNativeMock.mockImplementation(() => new Promise(() => {}));
+
+    render(<FoodCameraModal {...baseProps()} initialTab="barcode" />);
+    await waitFor(() =>
+      expect(scanNativeMock).toHaveBeenCalledWith({
+        modes: ["food", "barcode", "label"],
+      })
+    );
+    cleanup();
+    scanNativeMock.mockClear();
+
+    render(
+      <FoodCameraModal {...baseProps()} photoLock={{ onUpgrade: vi.fn() }} />
+    );
+    await waitFor(() => expect(scanNativeMock).toHaveBeenCalledWith({}));
+  });
+
+  it("moves to the mode chosen on Apple's switch, without closing", async () => {
+    isSupportedMock.mockResolvedValue(true);
+    scanNativeMock.mockResolvedValue({ status: "switch", mode: "label" });
+
+    const p = baseProps();
+    render(<FoodCameraModal {...p} initialTab="barcode" />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Label" })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      )
+    );
+    expect(scanNativeMock).toHaveBeenCalledTimes(1);
+    expect(p.onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("FoodCameraModal — Type the number on the web reader", () => {
+  beforeEach(() => {
+    isNativeMock.mockReturnValue(false);
+  });
+
+  it("looks up a typed number as a read one, in the form a scan reads it", async () => {
+    const p = baseProps();
+    render(<FoodCameraModal {...p} initialTab="barcode" />);
+    await waitFor(() => expect(zxingDecodeVideoMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Type the number" }));
+    const field = await screen.findByRole("textbox", {
+      name: "Barcode number",
+    });
+    expect(field).toHaveFocus();
+
+    // One digit wrong: refused, with the reason, and nothing looked up.
+    fireEvent.change(field, { target: { value: "036000291453" } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    expect(field).toHaveAccessibleDescription(
+      "That number doesn’t match a barcode. Check the digits."
+    );
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(p.onBarcodeDetected).not.toHaveBeenCalled();
+
+    // A UPC-A as printed: looked up as the EAN-13 a scan reads.
+    fireEvent.change(field, { target: { value: "0 36000 29145 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Look up" }));
+    await waitFor(() =>
+      expect(p.onBarcodeDetected).toHaveBeenCalledWith("0036000291452")
+    );
+    expect(
+      screen.queryByTestId("barcode-number-entry")
+    ).not.toBeInTheDocument();
+  });
+
+  it("pauses the reader under the box, and Cancel or Escape closes only the box", async () => {
+    const p = baseProps();
+    render(<FoodCameraModal {...p} initialTab="barcode" />);
+    await waitFor(() => expect(zxingDecodeVideoMock).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole("button", { name: "Type the number" }));
+    await screen.findByTestId("barcode-number-entry");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(
+      screen.queryByTestId("barcode-number-entry")
+    ).not.toBeInTheDocument();
+    // The reader starts again once the box is gone.
+    await waitFor(() => expect(zxingDecodeVideoMock).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(screen.getByRole("button", { name: "Type the number" }));
+    await screen.findByTestId("barcode-number-entry");
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() =>
+      expect(
+        screen.queryByTestId("barcode-number-entry")
+      ).not.toBeInTheDocument()
+    );
+    expect(p.onClose).not.toHaveBeenCalled();
+  });
+
+  it("offers it only in Barcode mode", async () => {
+    render(<FoodCameraModal {...baseProps()} initialTab="food" />);
+    await screen.findByRole("button", { name: "Capture" });
+    expect(
+      screen.queryByRole("button", { name: "Type the number" })
+    ).not.toBeInTheDocument();
   });
 });

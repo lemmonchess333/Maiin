@@ -106,4 +106,48 @@ describe("nativeBarcodeScanner", () => {
     expect(await scanBarcodeNative()).toEqual({ status: "unsupported" });
     expect(plugin.scan).not.toHaveBeenCalled();
   });
+
+  it("hands Apple's screen the camera's modes, and reads its switch to another", async () => {
+    isNativeMock.mockReturnValue(true);
+    const plugin = {
+      isSupported: vi.fn(),
+      scan: vi.fn().mockResolvedValue({ status: "switch", mode: "label" }),
+      detectInImage: vi.fn(),
+    };
+    registerPluginMock.mockReturnValue(plugin);
+
+    expect(
+      await scanBarcodeNative({ modes: ["food", "barcode", "label"] })
+    ).toEqual({ status: "switch", mode: "label" });
+    expect(plugin.scan).toHaveBeenLastCalledWith({
+      modes: ["food", "barcode", "label"],
+    });
+
+    // Barcode alone: no switch to show.
+    await scanBarcodeNative();
+    expect(plugin.scan).toHaveBeenLastCalledWith({ modes: [] });
+
+    // A mode this camera does not have is read as Close.
+    plugin.scan.mockResolvedValue({ status: "switch", mode: "video" });
+    expect(await scanBarcodeNative()).toEqual({ status: "cancelled" });
+  });
+
+  it("takes a typed number as a read one", async () => {
+    isNativeMock.mockReturnValue(true);
+    registerPluginMock.mockReturnValue({
+      isSupported: vi.fn(),
+      scan: vi.fn().mockResolvedValue({
+        status: "scanned",
+        barcode: "0036000291452",
+        symbology: "typed",
+      }),
+      detectInImage: vi.fn(),
+    });
+
+    expect(await scanBarcodeNative()).toEqual({
+      status: "scanned",
+      barcode: "0036000291452",
+      symbology: "typed",
+    });
+  });
 });

@@ -60,16 +60,27 @@ final class TroposBarcodeScannerPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     /// Presents Apple's live VisionKit barcode scanner and resolves with one of:
-    /// - `{ status: "scanned", barcode: String, symbology: String }`
+    /// - `{ status: "scanned", barcode: String, symbology: String }` (a
+    ///   number typed with Type the number has the symbology `"typed"`)
+    /// - `{ status: "switch", mode: "food" | "label" }`: the person chose
+    ///   another of the scanner's modes (`modes`, below)
     /// - `{ status: "cancelled" }`
     /// - `{ status: "denied" }`
     /// - `{ status: "unsupported" }`
     /// - `{ status: "unavailable", reason: String }`
+    ///
+    /// `modes` lists the scanner's modes, in order, when the account has
+    /// more than Barcode (`["food", "barcode", "label"]` for Pro): the screen
+    /// shows them as the switch the app's own camera has, so Apple's screen
+    /// reads as that camera's Barcode mode. Without it, Barcode is all there
+    /// is and no switch shows.
     @objc func scan(_ call: CAPPluginCall) {
+        let modes = (call.getArray("modes", String.self) ?? [])
+            .filter { ScanModeSwitch.knownModes.contains($0) }
         #if canImport(VisionKit)
         if #available(iOS 16.0, *) {
             Task { @MainActor in
-                await self.runVisionKitScan(call)
+                await self.runVisionKitScan(call, modes: modes)
             }
             return
         }
@@ -127,7 +138,7 @@ final class TroposBarcodeScannerPlugin: CAPPlugin, CAPBridgedPlugin {
     #if canImport(VisionKit)
     @available(iOS 16.0, *)
     @MainActor
-    private func runVisionKitScan(_ call: CAPPluginCall) async {
+    private func runVisionKitScan(_ call: CAPPluginCall, modes: [String]) async {
         guard DataScannerViewController.isSupported else {
             call.resolve(["status": "unsupported"])
             return
@@ -172,6 +183,7 @@ final class TroposBarcodeScannerPlugin: CAPPlugin, CAPBridgedPlugin {
 
         let session = VisionKitBarcodeSession(
             symbologies: Self.foodSymbologies,
+            modes: modes,
             onFinish: { [weak self] payload in
                 self?.activeSession = nil
                 call.resolve(payload)
@@ -197,20 +209,351 @@ final class TroposBarcodeScannerPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+/// The modes of the app's camera, as `FoodCameraModal`'s `MODE_TABS` names
+/// them: the switch on Apple's screen says the same three words.
+private enum ScanModeSwitch {
+    static let knownModes: Set<String> = ["food", "barcode", "label"]
+
+    static func label(for mode: String) -> String {
+        switch mode {
+        case "food": return "Meal"
+        case "label": return "Label"
+        default: return "Barcode"
+        }
+    }
+}
+
+/// A barcode number typed by hand, read by the rules of
+/// `src/lib/barcodeNumber.ts` (`readTypedBarcode`): change one, change the
+/// other. Its test vectors: 4006381333931, 5000159484695 (EAN-13),
+/// 10012345678902 (GTIN-14), 73513537 (EAN-8) and 04252614 (a UPC-E) are
+/// taken as typed; 036000291452 (UPC-A) is taken as 0036000291452;
+/// 4006381333932, 036000291453, 73513538 and 04252615 fail the check.
+private enum TypedBarcode {
+    enum Problem: Error {
+        case empty
+        case length
+        case check
+
+        /// The words `TYPED_BARCODE_PROBLEM_COPY` gives each problem.
+        var message: String {
+            switch self {
+            case .empty: return "Type the numbers under the barcode."
+            case .length: return "A barcode number has 8, 12, 13 or 14 digits."
+            case .check: return "That number doesn’t match a barcode. Check the digits."
+            }
+        }
+    }
+
+    static func read(_ input: String) -> Result<String, Problem> {
+        let digits = String(input.filter { !$0.isWhitespace && $0 != "-" })
+        if digits.isEmpty { return .failure(.empty) }
+        let isAllDigits = digits.allSatisfy { $0.isASCII && $0.isNumber }
+        guard isAllDigits, [8, 12, 13, 14].contains(digits.count) else {
+            return .failure(.length)
+        }
+        if digits.count == 8 {
+            let upcA = expandUpcE(digits)
+            let valid = hasValidCheckDigit(digits) || (upcA.map(hasValidCheckDigit) ?? false)
+            return valid ? .success(digits) : .failure(.check)
+        }
+        guard hasValidCheckDigit(digits) else { return .failure(.check) }
+        return .success(digits.count == 12 ? "0" + digits : digits)
+    }
+
+    /// From the right, the digits before the check digit weigh 3, 1, 3, 1…
+    /// and the check digit brings the sum to a multiple of ten.
+    static func hasValidCheckDigit(_ digits: String) -> Bool {
+        let values = digits.compactMap { $0.wholeNumberValue }
+        guard values.count == digits.count, values.count >= 2, let check = values.last else {
+            return false
+        }
+        var sum = 0
+        for (offset, value) in values.dropLast().reversed().enumerated() {
+            sum += value * (offset % 2 == 0 ? 3 : 1)
+        }
+        return (10 - sum % 10) % 10 == check
+    }
+
+    /// A UPC-E's eight digits as the twelve of the UPC-A it shortens.
+    static func expandUpcE(_ digits: String) -> String? {
+        let d = Array(digits)
+        guard d.count == 8, d[0] == "0" || d[0] == "1" else { return nil }
+        let (d1, d2, d3, d4, d5, d6) = (d[1], d[2], d[3], d[4], d[5], d[6])
+        let middle: [Character]
+        switch d6 {
+        case "0", "1", "2": middle = [d1, d2, d6, "0", "0", "0", "0", d3, d4, d5]
+        case "3": middle = [d1, d2, d3, "0", "0", "0", "0", "0", d4, d5]
+        case "4": middle = [d1, d2, d3, d4, "0", "0", "0", "0", "0", d5]
+        default: middle = [d1, d2, d3, d4, d5, "0", "0", "0", "0", d6]
+        }
+        return String([d[0]] + middle + [d[7]])
+    }
+}
+
 #if canImport(VisionKit)
+/// Apple's live scanner inside the screen the reference food apps draw
+/// around theirs: a box to line the barcode up in (the scanner reads only
+/// there), the one line of instruction under it, and at the foot the
+/// camera's mode switch (Pro) over Type the number.
+@available(iOS 16.0, *)
+@MainActor
+private final class BarcodeScannerScreen: UIViewController {
+    let scanner: DataScannerViewController
+    private let modes: [String]
+    var onTypeNumber: (() -> Void)?
+    var onSwitchMode: ((String) -> Void)?
+
+    private let overlay = UIView()
+    private let dimLayer = CAShapeLayer()
+    private let cornersLayer = CAShapeLayer()
+    private let hint = UILabel()
+    private let hintBackground = UIView()
+    private var hintTop: NSLayoutConstraint?
+    private let controls = UIStackView()
+
+    init(scanner: DataScannerViewController, modes: [String]) {
+        self.scanner = scanner
+        self.modes = modes
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+
+        addChild(scanner)
+        scanner.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(scanner.view)
+        NSLayoutConstraint.activate([
+            scanner.view.topAnchor.constraint(equalTo: view.topAnchor),
+            scanner.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            scanner.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            scanner.view.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+        ])
+        scanner.didMove(toParent: self)
+
+        // The box and the dimming around it pass every touch to the
+        // scanner (pinch to zoom, tap a code).
+        overlay.isUserInteractionEnabled = false
+        overlay.frame = view.bounds
+        overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        dimLayer.fillRule = .evenOdd
+        dimLayer.fillColor = UIColor.black.withAlphaComponent(0.35).cgColor
+        cornersLayer.fillColor = nil
+        cornersLayer.strokeColor = UIColor.white.withAlphaComponent(0.9).cgColor
+        cornersLayer.lineWidth = 3
+        cornersLayer.lineCap = .round
+        overlay.layer.addSublayer(dimLayer)
+        overlay.layer.addSublayer(cornersLayer)
+        view.addSubview(overlay)
+
+        hintBackground.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+        hintBackground.layer.cornerRadius = 16
+        hintBackground.layer.cornerCurve = .continuous
+        hintBackground.isUserInteractionEnabled = false
+        hintBackground.translatesAutoresizingMaskIntoConstraints = false
+        hint.text = "Line up the barcode in the box"
+        hint.textColor = .white
+        hint.textAlignment = .center
+        hint.numberOfLines = 0
+        hint.font = UIFontMetrics(forTextStyle: .subheadline)
+            .scaledFont(for: .systemFont(ofSize: 15, weight: .medium))
+        hint.adjustsFontForContentSizeCategory = true
+        hint.translatesAutoresizingMaskIntoConstraints = false
+        hintBackground.addSubview(hint)
+        view.addSubview(hintBackground)
+        let hintTop = hintBackground.topAnchor.constraint(equalTo: view.topAnchor)
+        self.hintTop = hintTop
+        NSLayoutConstraint.activate([
+            hint.topAnchor.constraint(equalTo: hintBackground.topAnchor, constant: 6),
+            hint.bottomAnchor.constraint(equalTo: hintBackground.bottomAnchor, constant: -6),
+            hint.leadingAnchor.constraint(equalTo: hintBackground.leadingAnchor, constant: 14),
+            hint.trailingAnchor.constraint(equalTo: hintBackground.trailingAnchor, constant: -14),
+            hintBackground.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            hintBackground.widthAnchor.constraint(lessThanOrEqualTo: view.widthAnchor, constant: -48),
+            hintTop
+        ])
+
+        controls.axis = .vertical
+        controls.alignment = .center
+        controls.spacing = 16
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        if modes.count > 1, let barcodeIndex = modes.firstIndex(of: "barcode") {
+            controls.addArrangedSubview(makeModeSwitch(selected: barcodeIndex))
+        }
+        controls.addArrangedSubview(makeTypeNumberButton())
+        view.addSubview(controls)
+        NSLayoutConstraint.activate([
+            controls.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            controls.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            controls.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            controls.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -24)
+        ])
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let bounds = view.bounds
+        guard bounds.width > 0, bounds.height > 0 else { return }
+
+        // The web reader's frame: 78% of the width up to 360 pt, 4 : 2.3,
+        // centred between the title bar and the controls (less the hint).
+        let width = min(bounds.width * 0.78, 360)
+        let height = (width * 0.575).rounded()
+        let hintRoom = hintBackground.bounds.height + 16
+        let top = view.safeAreaInsets.top
+        let bottom = max(top + height + hintRoom, controls.frame.minY - 24)
+        let centerY = (top + bottom - hintRoom) / 2
+        let box = CGRect(
+            x: ((bounds.width - width) / 2).rounded(),
+            y: (centerY - height / 2).rounded(),
+            width: width,
+            height: height
+        )
+
+        let dim = UIBezierPath(rect: bounds)
+        dim.append(UIBezierPath(roundedRect: box, cornerRadius: 16))
+        // Placed, not animated: a rotation or a text-size change moves the
+        // box at once.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        dimLayer.frame = bounds
+        dimLayer.path = dim.cgPath
+        cornersLayer.frame = bounds
+        cornersLayer.path = Self.cornersPath(for: box, length: 26, radius: 14).cgPath
+        CATransaction.commit()
+
+        if let hintTop, hintTop.constant != box.maxY + 16 {
+            hintTop.constant = box.maxY + 16
+        }
+
+        // Read only what is in the box, with a little give at its edges:
+        // a shelf of products holds more than one barcode.
+        let region = box.insetBy(dx: -16, dy: -16).intersection(scanner.view.bounds)
+        if !region.isNull, !region.isEmpty, scanner.regionOfInterest != region {
+            scanner.regionOfInterest = region
+        }
+    }
+
+    private func makeModeSwitch(selected: Int) -> UISegmentedControl {
+        let control = UISegmentedControl(items: modes.map(ScanModeSwitch.label(for:)))
+        control.selectedSegmentIndex = selected
+        control.selectedSegmentTintColor = .white
+        control.backgroundColor = UIColor.white.withAlphaComponent(0.12)
+        let font = UIFontMetrics(forTextStyle: .subheadline)
+            .scaledFont(for: .systemFont(ofSize: 15, weight: .medium))
+        let selectedFont = UIFontMetrics(forTextStyle: .subheadline)
+            .scaledFont(for: .systemFont(ofSize: 15, weight: .semibold))
+        control.setTitleTextAttributes(
+            [.foregroundColor: UIColor.white.withAlphaComponent(0.85), .font: font],
+            for: .normal
+        )
+        control.setTitleTextAttributes(
+            [.foregroundColor: UIColor.black, .font: selectedFont],
+            for: .selected
+        )
+        control.accessibilityLabel = "Scan mode"
+        control.addTarget(self, action: #selector(modeChanged(_:)), for: .valueChanged)
+        control.translatesAutoresizingMaskIntoConstraints = false
+        let width = control.widthAnchor.constraint(equalToConstant: CGFloat(modes.count) * 96)
+        width.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            width,
+            control.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        ])
+        return control
+    }
+
+    private func makeTypeNumberButton() -> UIButton {
+        var config = UIButton.Configuration.filled()
+        config.title = "Type the number"
+        config.image = UIImage(systemName: "keyboard")
+        config.imagePadding = 8
+        config.cornerStyle = .capsule
+        config.baseBackgroundColor = UIColor.white.withAlphaComponent(0.16)
+        config.baseForegroundColor = .white
+        config.contentInsets = NSDirectionalEdgeInsets(top: 12, leading: 20, bottom: 12, trailing: 20)
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var outgoing = incoming
+            outgoing.font = UIFontMetrics(forTextStyle: .body)
+                .scaledFont(for: .systemFont(ofSize: 16, weight: .semibold))
+            return outgoing
+        }
+        let button = UIButton(configuration: config)
+        button.accessibilityHint = "Look up a product by the number under its barcode"
+        button.addTarget(self, action: #selector(typeNumberTapped), for: .touchUpInside)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44).isActive = true
+        return button
+    }
+
+    @objc private func modeChanged(_ control: UISegmentedControl) {
+        let index = control.selectedSegmentIndex
+        guard modes.indices.contains(index) else { return }
+        let mode = modes[index]
+        guard mode != "barcode" else { return }
+        UISelectionFeedbackGenerator().selectionChanged()
+        onSwitchMode?(mode)
+    }
+
+    @objc private func typeNumberTapped() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        onTypeNumber?()
+    }
+
+    /// Four rounded corners of `box`, each `length` along both sides.
+    private static func cornersPath(for box: CGRect, length: CGFloat, radius: CGFloat) -> UIBezierPath {
+        let path = UIBezierPath()
+        let (minX, minY, maxX, maxY) = (box.minX, box.minY, box.maxX, box.maxY)
+        path.move(to: CGPoint(x: minX, y: minY + length))
+        path.addLine(to: CGPoint(x: minX, y: minY + radius))
+        path.addArc(withCenter: CGPoint(x: minX + radius, y: minY + radius), radius: radius,
+                    startAngle: .pi, endAngle: 1.5 * .pi, clockwise: true)
+        path.addLine(to: CGPoint(x: minX + length, y: minY))
+        path.move(to: CGPoint(x: maxX - length, y: minY))
+        path.addLine(to: CGPoint(x: maxX - radius, y: minY))
+        path.addArc(withCenter: CGPoint(x: maxX - radius, y: minY + radius), radius: radius,
+                    startAngle: 1.5 * .pi, endAngle: 2 * .pi, clockwise: true)
+        path.addLine(to: CGPoint(x: maxX, y: minY + length))
+        path.move(to: CGPoint(x: maxX, y: maxY - length))
+        path.addLine(to: CGPoint(x: maxX, y: maxY - radius))
+        path.addArc(withCenter: CGPoint(x: maxX - radius, y: maxY - radius), radius: radius,
+                    startAngle: 0, endAngle: 0.5 * .pi, clockwise: true)
+        path.addLine(to: CGPoint(x: maxX - length, y: maxY))
+        path.move(to: CGPoint(x: minX + length, y: maxY))
+        path.addLine(to: CGPoint(x: minX + radius, y: maxY))
+        path.addArc(withCenter: CGPoint(x: minX + radius, y: maxY - radius), radius: radius,
+                    startAngle: 0.5 * .pi, endAngle: .pi, clockwise: true)
+        path.addLine(to: CGPoint(x: minX, y: maxY - length))
+        return path
+    }
+}
+
 @available(iOS 16.0, *)
 @MainActor
 private final class VisionKitBarcodeSession: NSObject, DataScannerViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
     private let symbologies: [VNBarcodeSymbology]
+    private let modes: [String]
     private var onFinish: (([String: Any]) -> Void)?
     private weak var navController: UINavigationController?
+    private weak var screen: BarcodeScannerScreen?
     private weak var scanner: DataScannerViewController?
     private var torchButton: UIBarButtonItem?
     private var torchOn = false
     private var finished = false
+    /// Type the number's box is up: the camera is paused under it and a
+    /// code that comes into view meanwhile is not taken.
+    private var enteringNumber = false
 
-    init(symbologies: [VNBarcodeSymbology], onFinish: @escaping ([String: Any]) -> Void) {
+    init(symbologies: [VNBarcodeSymbology], modes: [String], onFinish: @escaping ([String: Any]) -> Void) {
         self.symbologies = symbologies
+        self.modes = modes
         self.onFinish = onFinish
     }
 
@@ -228,7 +571,15 @@ private final class VisionKitBarcodeSession: NSObject, DataScannerViewController
             isHighlightingEnabled: true
         )
         scannerVC.delegate = self
-        scannerVC.title = "Scan barcode"
+
+        let screenVC = BarcodeScannerScreen(scanner: scannerVC, modes: modes)
+        screenVC.title = "Scan barcode"
+        screenVC.onTypeNumber = { [weak self] in
+            self?.presentNumberEntry(text: nil, problem: nil)
+        }
+        screenVC.onSwitchMode = { [weak self] mode in
+            self?.finish(with: ["status": "switch", "mode": mode])
+        }
 
         let closeItem = UIBarButtonItem(
             barButtonSystemItem: .close,
@@ -236,7 +587,7 @@ private final class VisionKitBarcodeSession: NSObject, DataScannerViewController
             action: #selector(handleCancel)
         )
         closeItem.accessibilityLabel = "Close"
-        scannerVC.navigationItem.leftBarButtonItem = closeItem
+        screenVC.navigationItem.leftBarButtonItem = closeItem
 
         if Self.cameraHasTorch {
             let torchItem = UIBarButtonItem(
@@ -247,11 +598,11 @@ private final class VisionKitBarcodeSession: NSObject, DataScannerViewController
             )
             torchItem.tintColor = .white
             torchItem.accessibilityLabel = "Turn flashlight on"
-            scannerVC.navigationItem.rightBarButtonItem = torchItem
+            screenVC.navigationItem.rightBarButtonItem = torchItem
             self.torchButton = torchItem
         }
 
-        let nav = UINavigationController(rootViewController: scannerVC)
+        let nav = UINavigationController(rootViewController: screenVC)
         nav.modalPresentationStyle = .fullScreen
         nav.presentationController?.delegate = self
 
@@ -263,6 +614,7 @@ private final class VisionKitBarcodeSession: NSObject, DataScannerViewController
         nav.navigationBar.tintColor = .white
 
         self.scanner = scannerVC
+        self.screen = screenVC
         self.navController = nav
 
         var presenter = host
@@ -316,6 +668,11 @@ private final class VisionKitBarcodeSession: NSObject, DataScannerViewController
     }
 
     @objc private func appDidBecomeActive() {
+        guard !finished, !enteringNumber else { return }
+        resumeScanning()
+    }
+
+    private func resumeScanning() {
         guard !finished, let scanner, !scanner.isScanning else { return }
         do {
             try scanner.startScanning()
@@ -325,6 +682,66 @@ private final class VisionKitBarcodeSession: NSObject, DataScannerViewController
                 "reason": error.localizedDescription
             ])
         }
+    }
+
+    /// Type the number: a box for the digits over the paused camera. A
+    /// number the check refuses comes back with the reason and what was
+    /// typed; Cancel goes back to scanning.
+    private func presentNumberEntry(text: String?, problem: TypedBarcode.Problem?, attempt: Int = 0) {
+        guard !finished, let screen else { return }
+        // The last box is still on its way out: ask again in a moment, for
+        // up to two seconds, then go back to scanning.
+        if screen.presentedViewController != nil {
+            guard attempt < 20 else {
+                enteringNumber = false
+                resumeScanning()
+                return
+            }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                self?.presentNumberEntry(text: text, problem: problem, attempt: attempt + 1)
+            }
+            return
+        }
+        enteringNumber = true
+        scanner?.stopScanning()
+
+        let alert = UIAlertController(
+            title: "Type the barcode number",
+            message: problem?.message ?? "The digits under the barcode.",
+            preferredStyle: .alert
+        )
+        alert.addTextField { field in
+            field.keyboardType = .numberPad
+            field.text = text
+            field.placeholder = "Barcode number"
+            field.accessibilityLabel = "Barcode number"
+        }
+        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { [weak self] _ in
+            guard let self else { return }
+            self.enteringNumber = false
+            self.resumeScanning()
+        })
+        let lookUp = UIAlertAction(title: "Look up", style: .default) { [weak self, weak alert] _ in
+            guard let self else { return }
+            let typed = alert?.textFields?.first?.text ?? ""
+            switch TypedBarcode.read(typed) {
+            case .success(let code):
+                self.enteringNumber = false
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                self.finish(with: [
+                    "status": "scanned",
+                    "barcode": code,
+                    "symbology": "typed"
+                ])
+            case .failure(let problem):
+                UINotificationFeedbackGenerator().notificationOccurred(.error)
+                self.presentNumberEntry(text: typed, problem: problem)
+            }
+        }
+        alert.addAction(lookUp)
+        alert.preferredAction = lookUp
+        screen.present(alert, animated: true)
     }
 
     @objc private func handleCancel() {
@@ -378,7 +795,7 @@ private final class VisionKitBarcodeSession: NSObject, DataScannerViewController
     }
 
     private func handleRecognizedItems(_ items: [RecognizedItem]) {
-        guard !finished else { return }
+        guard !finished, !enteringNumber else { return }
         for item in items {
             if case .barcode(let barcode) = item,
                let raw = barcode.payloadStringValue?.trimmingCharacters(in: .whitespacesAndNewlines),

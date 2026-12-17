@@ -1405,6 +1405,10 @@ describe("form controls share the field primitive", () => {
       count: 2,
       why: "the set row's weight and reps: compact 44px cells on FIELD_EDGE",
     },
+    "src/components/food/BarcodeNumberEntry.tsx": {
+      count: 1,
+      why: "the camera's dark stage, as the run screen's: white on translucent black",
+    },
     "src/components/food/EditServingsSheet.tsx": {
       count: 2,
       why: "the serving editor's quantity and unit, sized per field, on FIELD_FOCUS_RING",
