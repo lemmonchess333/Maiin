@@ -653,7 +653,7 @@ test.describe("large text", () => {
 
       // A challenge row, opened into its sheet.
       await page
-        .getByRole("region", { name: "Community" })
+        .getByRole("region", { name: "Together" })
         .locator('li > button[aria-haspopup="dialog"]')
         .first()
         .click();

@@ -658,7 +658,7 @@ export const FEATURES: Feature[] = [
     steps: [
       { goto: "social?tab=together" },
       { see: { role: "heading", name: "Social", level: 1 } },
-      { see: { role: "region", name: "Community" }, timeoutMs: 30_000 },
+      { see: { role: "region", name: "Together" }, timeoutMs: 30_000 },
     ],
     expected:
       "Together: the Circles, this month's challenges and the community " +
