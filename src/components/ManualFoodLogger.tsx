@@ -154,12 +154,21 @@ export function ManualFoodLogger({
 
   /* A product needs its name: the pantry files it under its code and the
      next scan shows it. Anything else can go without one and is saved as
-     "Quick add" (the calories are what was asked for). */
+     "Quick add" (the calories are what was asked for), provided at least
+     one figure is positive — a blank form with no name and 0 across every
+     field is an accidental tap, not a meal. Named zero-cal items like
+     "Black coffee" still save. */
   const nameRequired = !!barcode;
+  const hasPositiveFigure =
+    numOrZero(calories) > 0 ||
+    numOrZero(protein) > 0 ||
+    numOrZero(carbs) > 0 ||
+    numOrZero(fat) > 0;
+  const blankQuickAdd = !nameRequired && !name.trim() && !hasPositiveFigure;
   const entryName = () => name.trim() || QUICK_ADD_NAME;
 
   const handleSave = async () => {
-    if (!uid || (nameRequired && !name.trim())) return;
+    if (!uid || (nameRequired && !name.trim()) || blankQuickAdd) return;
 
     const entry: FoodEntry = {
       name: entryName(),
@@ -293,7 +302,7 @@ export function ManualFoodLogger({
             fullWidth
             size="lg"
             onClick={handleSave}
-            disabled={saving || (nameRequired && !name.trim())}
+            disabled={saving || (nameRequired && !name.trim()) || blankQuickAdd}
             loading={saving}
           >
             {saving ? "Saving…" : "Log meal"}

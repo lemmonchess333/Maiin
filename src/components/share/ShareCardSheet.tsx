@@ -6,6 +6,7 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
 import { Collapse } from "@/components/ui/Collapse";
+import { Toggle } from "@/components/ui/Toggle";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
@@ -169,6 +170,7 @@ export function ShareCardSheet({
   const [photoPosition, setPhotoPosition] = useState<
     "top" | "center" | "bottom"
   >("center");
+  const [includePublicLink, setIncludePublicLink] = useState(true);
   const [exporting, setExporting] = useState(false);
   const captureRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -330,15 +332,15 @@ export function ShareCardSheet({
     setExporting(true);
     haptic();
     // Kept from the tap, beside the drawing, so its wait is the drawing's.
-    // Where an Instagram story can take the card, it starts only once that
-    // is ruled out: a story carries no words, so it keeps nothing.
+    // Where an Instagram story can take the card, or the user turned off
+    // public links, nothing is stored on the server.
     const tap = { art: data.artId, at: Date.now() };
     const sources: SharedCardSources = {};
     if (data.postId) sources.postId = data.postId;
     if (data.workoutId) sources.workoutId = data.workoutId;
     if (data.runId) sources.runId = data.runId;
     const begin = () =>
-      link
+      link || !includePublicLink
         ? null
         : (cardLinks.current?.begin(renderData, sources, tap) ?? null);
     let card = isInstagramShareAvailable() ? null : begin();
@@ -377,14 +379,18 @@ export function ShareCardSheet({
       }
       card ??= begin();
       const fallback = inviteCode ? appInviteUrl(inviteCode) : undefined;
-      const words = card ? await card.link(fallback) : (link ?? fallback);
+      const words = !includePublicLink
+        ? undefined
+        : card
+          ? await card.link(fallback)
+          : (link ?? fallback);
       const outcome = await shareImageFile(
         file,
         `My ${data.template} on Tropos`,
         words
       );
       // Before the sheet closes, which takes back a copy no one was sent.
-      card?.finish(outcome);
+      const revoke = card?.finish(outcome) ?? null;
       track("share_card_exported", {
         template: data.template,
         format,
@@ -394,6 +400,19 @@ export function ShareCardSheet({
       });
       if (outcome === "shared" || outcome === "downloaded") {
         haptic("success");
+        if (revoke) {
+          toast.success("Shared with a public link", {
+            duration: 6000,
+            action: {
+              label: "Remove link",
+              onClick: () => {
+                void revoke().then(() => {
+                  toast.success("Public link removed");
+                });
+              },
+            },
+          });
+        }
         onOpenChange(false);
       } else if (outcome === "failed") {
         haptic("error");
@@ -545,6 +564,30 @@ export function ShareCardSheet({
             })}
           </div>
         )}
+
+        {/* Public link disclosure (Soc17): make explicit that sharing creates
+            an unlisted web page anyone with the link can open, and allow
+            image-only sharing without creating a link. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-muted p-3 chip-edge">
+          <div className="min-w-[min(100%,10em)] flex-1">
+            <p className="text-sm font-medium text-foreground">
+              Include a public link
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {link
+                ? "Links to your public post. Off shares the image only."
+                : "Creates an unlisted page anyone with the link can open. Off shares the image only."}
+            </p>
+          </div>
+          <Toggle
+            checked={includePublicLink}
+            label="Include a public link when sharing"
+            onChange={() => {
+              haptic("light");
+              setIncludePublicLink((on) => !on);
+            }}
+          />
+        </div>
 
         <Button
           variant="primary"

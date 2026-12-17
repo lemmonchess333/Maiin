@@ -97,6 +97,10 @@ export interface WorkoutDraft {
    *  the session, so a resumed session can still bring them back. */
   skippedRows?: Record<number, DraftSetLog[]>;
   programmeContext?: ProgrammeCompletionContext;
+  /** Wall-clock start (ms) and target duration (s) of an active rest timer,
+   *  so leaving and resuming mid-rest keeps the countdown alive. */
+  restStartedAt?: number;
+  restTarget?: number;
 }
 
 /**

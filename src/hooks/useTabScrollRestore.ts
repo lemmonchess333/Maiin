@@ -45,7 +45,8 @@ export function resetTabScrollPositions(): void {
 export function useTabScrollRestore(
   uid: string | null | undefined,
   pathname: string,
-  tabRoutes: readonly string[]
+  tabRoutes: readonly string[],
+  navigationType: "POP" | "PUSH" | "REPLACE" = "PUSH"
 ): void {
   const prevPathRef = useRef<string | null>(null);
   const tabRoutesKey = tabRoutes.join("\0");
@@ -54,10 +55,11 @@ export function useTabScrollRestore(
     [tabRoutesKey]
   );
 
-  // Track live scroll offset on primary tabs so retaps to top and mid-scroll
-  // departures always capture the exact offset.
+  // Track live scroll offset on primary tabs and pushed sub-pages (excluding
+  // routes that own their own row-relative scroll restoration) so returning
+  // after /run or pressing Back always restores the exact scroll position.
   useEffect(() => {
-    if (!tabSet.has(pathname)) return;
+    if (SELF_MANAGED_ROUTES.has(pathname)) return;
     const onScroll = () => {
       recordScroll(uid, pathname, window.scrollY);
     };
@@ -65,26 +67,36 @@ export function useTabScrollRestore(
     return () => {
       window.removeEventListener("scroll", onScroll);
     };
-  }, [uid, pathname, tabSet]);
+  }, [uid, pathname]);
 
   useLayoutEffect(() => {
     const prevPath = prevPathRef.current;
     prevPathRef.current = pathname;
 
-    // Initial mount: never fight the browser's own entry position.
-    if (prevPath === null || prevPath === pathname) return;
+    if (prevPath === pathname) return;
 
-    // Persist the departing primary tab's latest position before moving.
-    if (tabSet.has(prevPath)) {
+    // Persist the departing route's latest position before moving.
+    if (prevPath !== null && !SELF_MANAGED_ROUTES.has(prevPath)) {
       recordScroll(uid, prevPath, window.scrollY);
     }
 
     // Leave routes with custom row-relative restoration alone.
     if (SELF_MANAGED_ROUTES.has(pathname)) return;
 
-    const targetY = tabSet.has(pathname)
-      ? (tabScrollPositions.get(keyFor(uid, pathname)) ?? 0)
-      : 0;
+    const saved = tabScrollPositions.get(keyFor(uid, pathname));
+    const isPrimaryTab = tabSet.has(pathname);
+
+    // Initial mount (e.g. cold boot or returning from full-screen /run):
+    // never fight a fresh load at y=0, but restore a previously saved offset
+    // for a primary tab or a POP back into a sub-page.
+    if (prevPath === null) {
+      if (!(saved && saved > 0 && (isPrimaryTab || navigationType === "POP"))) {
+        return;
+      }
+    }
+
+    const shouldRestore = isPrimaryTab || navigationType === "POP";
+    const targetY = shouldRestore ? (saved ?? 0) : 0;
 
     if (targetY <= 0) {
       if (window.scrollY > 0) {
@@ -137,5 +149,5 @@ export function useTabScrollRestore(
       window.removeEventListener("touchstart", cancelOnUserGesture);
       window.removeEventListener("wheel", cancelOnUserGesture);
     };
-  }, [uid, pathname, tabSet]);
+  }, [uid, pathname, tabSet, navigationType]);
 }

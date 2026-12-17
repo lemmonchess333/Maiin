@@ -39,7 +39,7 @@ import SettingsAvatar from "@/components/settings/SettingsAvatar";
 import SettingsOfflineBanner from "@/components/settings/SettingsOfflineBanner";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { haptic } from "@/lib/haptic";
-import { resolveLiftUnit } from "@/lib/liftLoad";
+import { liftUnitLabel, resolveLiftUnit } from "@/lib/liftLoad";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { formatCalories, CALORIE_UNIT } from "@/utils/formatNutrition";
 
@@ -245,7 +245,7 @@ export default function SettingsIndex() {
     }
     const weightU = resolveLiftUnit(profile.liftingWeightUnit);
     const distU = resolveDistanceUnit(profile.preferredDistanceUnit);
-    rowValues["units-appearance"] = `${weightU} · ${distU}`;
+    rowValues["units-appearance"] = `${liftUnitLabel(weightU)} · ${distU}`;
   }
 
   return (

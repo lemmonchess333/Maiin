@@ -24,6 +24,7 @@ import { macroInfeasibilityMessage } from "@/lib/macroInfeasibility";
 import AdaptiveWarmupBar from "./AdaptiveWarmupBar";
 import { StepActivityOffer } from "./StepActivityOfferCard";
 import { beforeStart, startDayKey } from "@/lib/startDay";
+import { parseLocalDate } from "@/lib/dateHelpers";
 
 interface DailyTotals {
   calories: number;
@@ -421,7 +422,7 @@ export default function FoodHeroCard({
           data={{
             template: "nutrition",
             handle: profile?.displayName || "Athlete",
-            date: new Date().toLocaleDateString("en-GB", {
+            date: parseLocalDate(selectedDate).toLocaleDateString("en-GB", {
               day: "numeric",
               month: "short",
               year: "numeric",
