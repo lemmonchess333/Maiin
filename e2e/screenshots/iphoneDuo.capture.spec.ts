@@ -269,10 +269,15 @@ test.describe("iPhone Duo", () => {
     });
     await start.waitFor({ timeout: 20_000 });
     await start.click();
-    // The set in hand's reps (a whole number, so nothing rounds it to the
-    // lifter's plates as a weight would be), once the count-in over the
-    // first exercise (§14u) has gone and its button is there.
-    const field = page.getByRole("spinbutton", { name: /(reps|seconds)$/ });
+    // The first set's reps in the set table (#3856): a whole number, so
+    // nothing rounds it to the lifter's plates as a weight would be. The
+    // table has a field per set, the first is the set in hand, and a tab
+    // kept alive behind this one (#3874) may hold fields of its own, so
+    // the visible ones only.
+    const field = page
+      .getByRole("spinbutton", { name: /(reps|seconds)$/ })
+      .filter({ visible: true })
+      .first();
     await field.waitFor({ timeout: 20_000 });
     await page
       .getByRole("button", { name: /^Log (set|warm-up)\b/ })
