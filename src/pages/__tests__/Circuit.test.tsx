@@ -177,6 +177,7 @@ const timer = () => screen.getByRole("timer").textContent;
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
 
 beforeEach(() => {
+  localStorage.clear();
   h.completeCircuit.mockReset().mockResolvedValue({
     workoutId: "free-c1",
     syncStatus: "synced",

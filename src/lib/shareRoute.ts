@@ -2,23 +2,32 @@ import { haptic } from "./haptic";
 import { rawTrace, toGPX, type GPSPoint } from "./gps";
 import { splitRouteSegments } from "./routeSegments";
 import { applyPrivacyZones, type PrivacyZone } from "./privacyZones";
+import { clipRouteEnds, DEFAULT_CLIP_METERS } from "./shareCard/polyline";
 import { shareFile } from "./shareFile";
 import { toast } from "./toast";
 
 export type ShareRouteResult = "shared" | "downloaded" | "cancelled" | "failed";
 
+export interface ExportTraceOptions {
+  /** When true (matches Privacy → "Hide route start & end on shared runs"),
+   *  clips the first and last 200 m of the exported track (capped at 10% per
+   *  end so short routes stay intact). */
+  hideEnds?: boolean;
+}
+
 /**
- * The points a GPX export writes: the raw fixes (`rawTrace`), with every
- * privacy-zone crossing removed on those same coordinates. A raw fix can
- * sit a few metres nearer a zone than its smoothed point, so the cut is
- * made on what the file carries, not on what the map drew.
+ * The points a GPX/TCX export writes: the raw fixes (`rawTrace`), with every
+ * privacy-zone crossing removed on those same coordinates, and optional start/
+ * end clipping when "Hide route start & end on shared runs" is enabled.
  */
 export function exportTrace(
   points: GPSPoint[],
-  zones: PrivacyZone[]
+  zones: PrivacyZone[],
+  options: ExportTraceOptions = {}
 ): GPSPoint[] {
   const raw = rawTrace(points);
-  return zones.length === 0 ? raw : applyPrivacyZones(raw, zones);
+  const zoned = zones.length === 0 ? raw : applyPrivacyZones(raw, zones);
+  return options.hideEnds ? clipRouteEnds(zoned, DEFAULT_CLIP_METERS) : zoned;
 }
 
 /**
@@ -28,9 +37,10 @@ export function exportTrace(
  */
 export function resolveShareRoute(
   points: GPSPoint[],
-  zones: PrivacyZone[]
+  zones: PrivacyZone[],
+  options: ExportTraceOptions = {}
 ): GPSPoint[] | null {
-  const trimmed = exportTrace(points, zones);
+  const trimmed = exportTrace(points, zones, options);
   if (zones.length === 0) return trimmed;
   return splitRouteSegments(trimmed).some((segment) => segment.length >= 2)
     ? trimmed

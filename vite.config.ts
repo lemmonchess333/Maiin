@@ -271,26 +271,27 @@ export default defineConfig(({ mode }) => ({
             // fetches without moving any lazy code onto the critical path.
             {
               name: "core-runtime",
-              test: /\/src\/(?:lib\/(?:analyticsClient|bootTrace|firebaseApp|lifecycleAnalytics|localStore|logger|nativeAuth|platform|toast|utils|weightUnits)|components\/ui\/buttonClasses)\.[tj]sx?$/,
+              test: (id) => CORE_RUNTIME_RE.test(id),
               priority: 14,
               debugName: "cold-start core runtime",
             },
-            // Merge shared non-entry UI primitives (excluding BottomSheet) into
-            // one compact ~32 KB chunk; coldStart and heavy lazy SDKs stay isolated.
+            // Merge leaf shared non-entry UI primitives whose static imports
+            // stay strictly inside vendor / lucide-icons / core-runtime /
+            // ui-primitives (zero outgoing edges to feature chunks → zero cycles).
             {
               name: (id, ctx) => sharedAppChunkFor(id, ctx, "ui"),
               priority: 13,
               minShareCount: 2,
-              debugName: "shared UI primitives",
+              debugName: "leaf shared UI primitives",
             },
-            // Merge small shared non-entry app helpers (<= 8 KB per module)
-            // into one compact chunk while keeping large feature libs lazy.
+            // Merge leaf shared non-entry helpers whose entire static import
+            // closure stays inside vendor / lucide-icons / core-runtime /
+            // app-leaf (zero outgoing edges to ungrouped chunks → zero cycles).
             {
               name: (id, ctx) => sharedAppChunkFor(id, ctx, "app"),
               priority: 12,
               minShareCount: 2,
-              maxModuleSize: 8192,
-              debugName: "small shared app helpers",
+              debugName: "leaf shared app helpers",
             },
           ],
         },
@@ -365,8 +366,14 @@ function chunkFor(id: string) {
   return undefined;
 }
 
-const HEAVY_LAZY_MODULE_RE =
-  /node_modules\/(?:maplibre-gl|three|recharts|victory-vendor|d3-[^/]+|@zxing|react-body-highlighter|date-fns|(?:@firebase|firebase)\/(?:storage|functions|messaging|analytics|installations))\/|\/src\/(?:data\/(?:exercises|formArtCutouts)|lib\/(?:bodyRig|foodDatabase|nlFoodParser|workoutTemplates|programEngine|spaceDefs|routeMapImage|basemap|maplibreWorker)|components\/ui\/BottomSheet)\b/;
+const CORE_RUNTIME_RE =
+  /\/src\/(?:lib\/(?:analyticsClient|analyticsProvider|analyticsRedaction|appCheck|appCheckNative|bootTrace|firebaseApp|firebaseConfig|lifecycleAnalytics|localStore|logger|nativeAuth|platform|toast|toastDurations|usageAnalytics|utils|weightUnits)|components\/ui\/buttonClasses)\.[tj]sx?$/;
+
+const SAFE_EXTERNAL_LEAF_RE =
+  /node_modules\/(?:react|react-dom|react-router|react-router-dom|scheduler|clsx|tailwind-merge|lucide-react|sonner|react-is|tiny-invariant|use-sync-external-store)\//;
+
+const EXCLUDED_LEAF_RE =
+  /\/src\/(?:lib\/(?:bodyRig|exercises|formArtCutouts|releasedFormPlacards|foodDatabase|nlFoodParser|workoutTemplates|programEngine|spaceDefs|routeMapImage|basemap|maplibreWorker|auth|firebase)|components\/ui\/BottomSheet)\b/;
 
 interface MinimalModuleInfo {
   isEntry?: boolean;
@@ -400,47 +407,67 @@ function isStaticEntryDep(
   return false;
 }
 
-function reachesHeavyLazy(
+function isCandidateInBucket(
+  id: string,
+  ctx: MinimalChunkingContext,
+  kind: "ui" | "app"
+): boolean {
+  const matches =
+    kind === "ui"
+      ? /\/src\/components\/ui\/[^/]+\.[tj]sx?$/.test(id)
+      : /\/src\/(?:lib|utils|hooks)\//.test(id);
+  if (!matches) return false;
+  if (CORE_RUNTIME_RE.test(id)) return false;
+  if (EXCLUDED_LEAF_RE.test(id)) return false;
+  const info = ctx.getModuleInfo(id);
+  if ((info?.dynamicImporters?.length ?? 0) > 0) return false;
+  if (isStaticEntryDep(id, ctx)) return false;
+  return true;
+}
+
+/**
+ * Strict sink-closure check: returns true iff EVERY static transitive
+ * dependency of `startId` stays inside `{same bucket} ∪ core-runtime ∪
+ * safe external leaf packages`. Because no module in the bucket can import an
+ * ungrouped app chunk, the resulting chunk cannot participate in an ESM
+ * circular-chunk initialization cycle.
+ */
+function isClosedLeaf(
   startId: string,
-  ctx: MinimalChunkingContext
+  ctx: MinimalChunkingContext,
+  kind: "ui" | "app"
 ): boolean {
   const seen = new Set<string>([startId]);
   const stack = [startId];
   while (stack.length > 0) {
     const id = stack.pop()!;
-    if (HEAVY_LAZY_MODULE_RE.test(id)) return true;
     const info = ctx.getModuleInfo(id);
     if (!info) continue;
     for (const dep of info.importedIds ?? []) {
+      if (dep.startsWith("\0")) continue;
+      if (SAFE_EXTERNAL_LEAF_RE.test(dep)) continue;
+      if (CORE_RUNTIME_RE.test(dep)) continue;
+      // UI primitives may also depend on closed app-leaf helpers without
+      // introducing a cycle (edges only go ui-primitives → app-leaf, never back).
+      const allowedDep =
+        isCandidateInBucket(dep, ctx, kind) ||
+        (kind === "ui" && isCandidateInBucket(dep, ctx, "app"));
+      if (!allowedDep) return false;
       if (!seen.has(dep)) {
         seen.add(dep);
         stack.push(dep);
       }
     }
   }
-  return false;
+  return true;
 }
 
-/**
- * Groups shared non-entry UI primitives and small app helpers into compact
- * chunks (`ui-primitives` and `app-core`) without letting `index.html` preload
- * them, forcing dynamically imported boundaries together, or letting heavy lazy
- * SDKs/datasets ride along.
- */
 function sharedAppChunkFor(
   id: string,
   ctx: MinimalChunkingContext,
   kind: "ui" | "app"
 ): string | undefined {
-  const matches =
-    kind === "ui"
-      ? /\/src\/components\/ui\/[^/]+\.[tj]sx?$/.test(id)
-      : /\/src\/(?:lib|utils|hooks)\//.test(id);
-  if (!matches) return undefined;
-  if (HEAVY_LAZY_MODULE_RE.test(id)) return undefined;
-  const info = ctx.getModuleInfo(id);
-  if ((info?.dynamicImporters?.length ?? 0) > 0) return undefined;
-  if (isStaticEntryDep(id, ctx)) return undefined;
-  if (reachesHeavyLazy(id, ctx)) return undefined;
-  return kind === "ui" ? "ui-primitives" : "app-core";
+  if (!isCandidateInBucket(id, ctx, kind)) return undefined;
+  if (!isClosedLeaf(id, ctx, kind)) return undefined;
+  return kind === "ui" ? "ui-primitives" : "app-leaf";
 }

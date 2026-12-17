@@ -758,6 +758,7 @@ service cloud.firestore {
         'program', 'targetCalories', 'targetProtein',
         'autoRestTimer', 'defaultRestSeconds', 'audioCues',
         'hideSharedRouteEnds',
+        'showStreakOnProfile',
         // Soc11 share answers, per type. Value-gated by shareDefaultsValid()
         // above; also in profileSanitizer.js.
         'shareDefaults',

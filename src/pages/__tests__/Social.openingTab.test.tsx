@@ -222,10 +222,9 @@ it("choosing Feed says so in the address, and Together from Feed", async () => {
   expect(screen.getByTestId("where")).toHaveTextContent("?tab=together");
 });
 
-/* Not the opening tab, but the same page: its last card scrolls clear of
-   the floating tab bar, on the token Food pins (the tab bar's height, the
-   home indicator's inset and 1rem). */
-it("pads its foot by the tab bar's clearance", async () => {
+/* Layout already reserves --page-bottom-pad for the floating tab bar;
+   repeating it on Social's PageShell doubled the bottom whitespace (~270 px). */
+it("leaves tab-bar bottom clearance to Layout rather than doubling it", async () => {
   const { container } = render(
     <MemoryRouter initialEntries={["/social"]}>
       <Social />
@@ -236,7 +235,7 @@ it("pads its foot by the tab bar's clearance", async () => {
   expect(root).toContainElement(
     screen.getByRole("heading", { name: "Social" })
   );
-  expect(root.style.paddingBottom).toBe("var(--page-bottom-pad)");
+  expect(root.style.paddingBottom).toBe("");
 });
 
 function OpenInvite() {

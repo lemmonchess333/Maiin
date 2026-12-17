@@ -304,6 +304,7 @@ const PROFILE_FIELD_VALIDATORS = Object.freeze({
   audioCues: cleanBoolean,
   // Shared-run route privacy (opt-out; default-on enforced client-side).
   hideSharedRouteEnds: cleanBoolean,
+  showStreakOnProfile: cleanBoolean,
   // Soc11: who sees a finished session, per type — the answer to "Share
   // sessions automatically?". Only the two session types, each one of the
   // three answers or null ("Ask": the next finish asks). An absent type

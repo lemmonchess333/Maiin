@@ -20,6 +20,7 @@ export interface ExportRunTcxParams {
     zones: PrivacyZone[];
     loading: boolean;
     error: unknown;
+    hideEnds?: boolean;
   };
   startedAtMs: number;
   distanceMeters: number;
@@ -40,7 +41,9 @@ export async function exportRunTcx(params: ExportRunTcxParams): Promise<void> {
       );
       return;
     }
-    const safe = resolveShareRoute(params.points, params.privacy.zones);
+    const safe = resolveShareRoute(params.points, params.privacy.zones, {
+      hideEnds: params.privacy.hideEnds,
+    });
     if (!safe) {
       toast.error(
         "That route is inside a privacy zone, so there’s nothing to export"

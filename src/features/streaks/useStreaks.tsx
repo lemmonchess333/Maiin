@@ -1355,6 +1355,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       anchor.streak,
       streakData.longestStreak
     );
+    const showStreakOnProfile = planProfile?.showStreakOnProfile === true;
     const next = {
       currentStreak,
       lastActiveDate,
@@ -1362,6 +1363,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       anchorDate: anchor.lastActiveDate,
       keptThrough: keptThroughToStore,
       longestStreak: nextLongest,
+      showStreakOnProfile,
     };
     const signature = JSON.stringify(next);
     if (signature === lastWrittenStreakRef.current) return;
@@ -1369,6 +1371,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     // pointless write on every fresh mount).
     if (
       lastWrittenStreakRef.current === null &&
+      !showStreakOnProfile &&
       currentStreak === storedCurrent &&
       lastActiveDate === storedLastActive &&
       (anchor.streak <= 0 ||
@@ -1399,28 +1402,25 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
       },
       { merge: true }
     );
-    // Mirror onto the cross-user-readable public profile doc.
-    // Readable by any authenticated user per firestore.rules match /users/{uid}/public/{doc}.
-    // With the day it is kept through, so a reader can tell a streak that
-    // has lapsed since this device last wrote it (publicStreakAsOf). The
-    // field keeps its name, `lastActiveDate`, so the rules and every reader
-    // stand as they are: it is the last logged day for a person with no
-    // plan, and runs on over the plan's rest days after it for one with a
-    // plan, which keep the streak (App1 Q32).
-    const publicThrough = keptThroughToStore ?? lastActiveDate;
-    batch.set(
-      publicProfileRef,
-      {
-        uid,
-        currentStreak,
-        longestStreak: nextLongest,
-        ...(typeof publicThrough === "string" &&
-        /^\d{4}-\d{2}-\d{2}$/.test(publicThrough)
-          ? { lastActiveDate: publicThrough }
-          : {}),
-      },
-      { merge: true }
-    );
+    // Mirror onto the cross-user-readable public profile doc ONLY when the
+    // user has opted in via Settings → Privacy → "Show streak on public
+    // profile" (Lock S5: default off).
+    if (showStreakOnProfile) {
+      const publicThrough = keptThroughToStore ?? lastActiveDate;
+      batch.set(
+        publicProfileRef,
+        {
+          uid,
+          currentStreak,
+          longestStreak: nextLongest,
+          ...(typeof publicThrough === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(publicThrough)
+            ? { lastActiveDate: publicThrough }
+            : {}),
+        },
+        { merge: true }
+      );
+    }
 
     const loggedToday = activeDateSet.has(today);
     batch
@@ -1462,6 +1462,7 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     totalActiveDays,
     activeDateSet,
     streakData.longestStreak,
+    planProfile?.showStreakOnProfile,
   ]);
 
   // ── Public API ─────────────────────────────────────────────────────────
@@ -1608,6 +1609,7 @@ const StreaksContext = createContext<StreaksValue | null>(null);
 interface PlanProfile {
   schedule: NonNullable<StreakPlan["profile"]>;
   startKey: string | null;
+  showStreakOnProfile: boolean;
 }
 
 function usePlanProfile(): PlanProfile | null {
@@ -1619,19 +1621,20 @@ function usePlanProfile(): PlanProfile | null {
         profile.weeklyRunDaysTarget ?? null,
         profile.weeklyRunsTarget ?? null,
         startDayKey(profile.createdAt),
+        profile.showStreakOnProfile === true,
       ])
     : null;
   return useMemo(() => {
     if (key === null) return null;
-    const [weekSchedule, workouts, runDays, runs, startKey] = JSON.parse(
-      key
-    ) as [
-      NonNullable<StreakPlan["profile"]>["weekSchedule"] | null,
-      number | null,
-      number | null,
-      number | null,
-      string | null,
-    ];
+    const [weekSchedule, workouts, runDays, runs, startKey, showStreak] =
+      JSON.parse(key) as [
+        NonNullable<StreakPlan["profile"]>["weekSchedule"] | null,
+        number | null,
+        number | null,
+        number | null,
+        string | null,
+        boolean,
+      ];
     return {
       schedule: {
         weekSchedule: weekSchedule ?? undefined,
@@ -1640,6 +1643,7 @@ function usePlanProfile(): PlanProfile | null {
         weeklyRunsTarget: runs ?? undefined,
       },
       startKey,
+      showStreakOnProfile: showStreak,
     };
   }, [key]);
 }

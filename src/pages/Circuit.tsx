@@ -28,6 +28,11 @@ import {
 import { circuitKit } from "@/features/circuit/circuitMoves";
 import { circuitCounts } from "@/features/circuit/circuitRules";
 import {
+  clearCircuitDraft,
+  loadCircuitDraft,
+  saveCircuitDraft,
+} from "@/features/circuit/circuitDraft";
+import {
   CIRCUIT_SESSION_START,
   circuitClockRuns,
   stepCircuitSession,
@@ -162,18 +167,92 @@ export default function Circuit() {
   const timer = useRunTimer();
   const { rehydrate: setClock, recalcNow } = timer;
   const player = useSessionPlayer(segments, "manual");
+  const { restore: restorePlayer } = player;
   const [voice, setVoice] = useState(true);
   const audio = useAudioCues(voice, "off");
   const wakeLock = useWakeLock({ onNative: true });
-  const [completionId] = useState(createWorkoutCompletionId);
+  const completionIdRef = useRef(createWorkoutCompletionId());
   const [share, setShare] = useState<SessionShareAction | null>(null);
   const startedAtRef = useRef(0);
   // The session clock at the last tick the player was given: with the
   // player's seconds into its step, where that step began.
   const lastTickRef = useRef(0);
+  const draftCheckedUidRef = useRef<string | null>(null);
 
   const { phase } = session;
   const running = circuitClockRuns(phase);
+
+  // Restore an interrupted in-progress circuit (always paused, so background
+  // time never counts) or unsaved finish screen once the account is known.
+  useEffect(() => {
+    if (!uid || phase !== "picking" || draftCheckedUidRef.current === uid) {
+      return;
+    }
+    draftCheckedUidRef.current = uid;
+    const draft = loadCircuitDraft(uid);
+    if (!draft) return;
+    const draftSteps = circuitSteps(draft.circuit);
+    const draftSegments = circuitSegments(draft.circuit, draftSteps);
+    if (draft.checkpoint) {
+      restorePlayer(
+        draft.checkpoint,
+        draftSegments,
+        draft.elapsedSeconds,
+        0,
+        "manual"
+      );
+    }
+    setClock({ accumulatedSeconds: draft.elapsedSeconds, isRunning: false });
+    startedAtRef.current = draft.startedAt;
+    lastTickRef.current = draft.elapsedSeconds;
+    pickingRef.current = false;
+    completionIdRef.current = draft.completionId;
+    dispatch({
+      type: "restore",
+      circuit: draft.circuit,
+      phase: draft.phase,
+      finished: draft.finished,
+      effort: draft.effort,
+    });
+  }, [uid, phase, restorePlayer, setClock]);
+
+  // Persist active or unsaved-finish progress so a phone call, app switch, or
+  // WebView reload never drops the user back to the picker.
+  useEffect(() => {
+    if (!uid) return;
+    if (phase === "saved" || phase === "discarded") {
+      clearCircuitDraft(uid);
+      return;
+    }
+    if (
+      !circuit ||
+      (phase !== "running" &&
+        phase !== "paused" &&
+        phase !== "ending" &&
+        phase !== "finish" &&
+        phase !== "discarding")
+    ) {
+      return;
+    }
+    saveCircuitDraft(uid, {
+      circuit,
+      phase: phase === "finish" || phase === "discarding" ? "finish" : "paused",
+      finished: session.finished,
+      effort: session.effort,
+      elapsedSeconds: timer.elapsed,
+      startedAt: startedAtRef.current || Date.now(),
+      completionId: completionIdRef.current,
+      checkpoint: player.checkpoint,
+    });
+  }, [
+    uid,
+    circuit,
+    phase,
+    session.finished,
+    session.effort,
+    timer.elapsed,
+    player.checkpoint,
+  ]);
 
   const choose = useCallback(
     (chosen: CircuitShape) => {
@@ -360,6 +439,7 @@ export default function Circuit() {
   const leave = () => {
     haptic("medium");
     void wakeLock.release();
+    clearCircuitDraft(uid);
     dispatch({ type: "discard" });
     navigate("/program", { replace: true });
   };
@@ -385,7 +465,7 @@ export default function Circuit() {
     try {
       const receipt = await completeCircuit({
         uid,
-        completionId,
+        completionId: completionIdRef.current,
         startedAt: startedAtRef.current,
         circuit,
         outcome: {

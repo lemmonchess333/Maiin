@@ -3,6 +3,7 @@ import { Minus, Plus, Search, Trash2 } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import IconButton from "@/components/ui/IconButton";
 import SectionHeading from "@/components/ui/SectionHeading";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -109,6 +110,11 @@ export default function RecipeBuilderSheet({
   const [manualOpen, setManualOpen] = useState(false);
   const [manual, setManual] = useState(MANUAL_EMPTY);
   const [saving, setSaving] = useState(false);
+  const [warnPending, setWarnPending] = useState<{
+    title: string;
+    description: string;
+    onConfirm: () => void;
+  } | null>(null);
   const pending = useRef(false);
 
   const parsedServings = parsePositive(servingsRaw);
@@ -332,18 +338,56 @@ export default function RecipeBuilderSheet({
         : {}),
       servingSize: manual.servingSize.trim() || "1 serving",
     };
+    const commitAdd = () => {
+      appendIngredient(ing);
+      setManual(MANUAL_EMPTY);
+      setManualOpen(false);
+    };
     const verdict = validateFoodEntry(ing);
     if (verdict.kind === "blocked") {
       toast.error(verdict.reason, { id: "recipe-manual-validation-error" });
       return;
     }
-    appendIngredient(ing);
-    setManual(MANUAL_EMPTY);
-    setManualOpen(false);
+    if (verdict.kind === "warn") {
+      setWarnPending({
+        title: verdict.title,
+        description: verdict.description,
+        onConfirm: commitAdd,
+      });
+      return;
+    }
+    commitAdd();
   };
 
   const canSave =
     !!name.trim() && servingsValid && cookedValid && rows.length > 0 && !saving;
+
+  const commitSave = async (input: RecipeInput, andLog: boolean) => {
+    if (pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    try {
+      const handler = andLog && onSaveAndLog ? onSaveAndLog : onSave;
+      const result = await handler(input);
+      if (result === "taken") {
+        toast.error(`${input.name} is already in your pantry.`, {
+          id: "recipe-name-taken",
+        });
+        return;
+      }
+      if (result === "failed") {
+        toast.error("Couldn’t save recipe. Try again.", {
+          id: "recipe-save-error",
+        });
+        return;
+      }
+      haptic("light");
+      onClose();
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  };
 
   const submit = async (andLog: boolean) => {
     if (!canSave || pending.current || !parsedServings) return;
@@ -371,468 +415,477 @@ export default function RecipeBuilderSheet({
         ...(serving.fiber > 0 ? { fiber: serving.fiber } : {}),
       },
     };
-    pending.current = true;
-    setSaving(true);
-    try {
-      const handler = andLog && onSaveAndLog ? onSaveAndLog : onSave;
-      const result = await handler(input);
-      if (result === "taken") {
-        toast.error(`${input.name} is already in your pantry.`, {
-          id: "recipe-name-taken",
-        });
-        return;
-      }
-      if (result === "failed") {
-        toast.error("Couldn’t save recipe. Try again.", {
-          id: "recipe-save-error",
-        });
-        return;
-      }
-      haptic("light");
-      onClose();
-    } finally {
-      pending.current = false;
-      setSaving(false);
+    if (verdict.kind === "warn") {
+      setWarnPending({
+        title: verdict.title,
+        description: verdict.description,
+        onConfirm: () => {
+          void commitSave(input, andLog);
+        },
+      });
+      return;
     }
+    await commitSave(input, andLog);
   };
 
   return (
-    <BottomSheet
-      open={open}
-      onOpenChange={(next) => {
-        if (!next && !pending.current) onClose();
-      }}
-      title={initial ? "Edit recipe" : "New recipe"}
-      description={
-        initial
-          ? initial.name
-          : "Add ingredients once and log portions by serving or cooked weight."
-      }
-      dismissible={!saving}
-      maxHeight="max-h-[90dvh]"
-    >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-4">
-        {/* Recipe name + servings / cooked weight */}
-        <div className="space-y-3">
-          <div className="space-y-2">
-            <label
-              htmlFor="recipe-name"
-              className="text-sm font-medium text-muted-foreground"
-            >
-              Recipe name
-            </label>
-            <input
-              id="recipe-name"
-              type="text"
-              value={name}
-              placeholder="e.g. Turkey chilli"
-              maxLength={FOOD_NAME_MAX}
-              disabled={saving}
-              onChange={(e) => setName(e.target.value)}
-              className="ds-input px-3 py-3 text-base"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="min-w-0 space-y-2">
+    <>
+      <BottomSheet
+        open={open}
+        onOpenChange={(next) => {
+          if (!next && !pending.current) onClose();
+        }}
+        title={initial ? "Edit recipe" : "New recipe"}
+        description={
+          initial
+            ? initial.name
+            : "Add ingredients once and log portions by serving or cooked weight."
+        }
+        dismissible={!saving}
+        maxHeight="max-h-[90dvh]"
+      >
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          {/* Recipe name + servings / cooked weight */}
+          <div className="space-y-3">
+            <div className="space-y-2">
               <label
-                htmlFor="recipe-servings"
+                htmlFor="recipe-name"
                 className="text-sm font-medium text-muted-foreground"
               >
-                Servings
+                Recipe name
               </label>
               <input
-                id="recipe-servings"
+                id="recipe-name"
                 type="text"
-                inputMode="decimal"
-                aria-invalid={!servingsValid || undefined}
-                value={servingsRaw}
+                value={name}
+                placeholder="e.g. Turkey chilli"
+                maxLength={FOOD_NAME_MAX}
                 disabled={saving}
-                onChange={(e) => setServingsRaw(e.target.value)}
-                className="ds-input px-3 py-3 text-base font-mono tabular-nums"
+                onChange={(e) => setName(e.target.value)}
+                className="ds-input px-3 py-3 text-base"
               />
             </div>
-            <div className="min-w-0 space-y-2">
-              <label
-                htmlFor="recipe-cooked-weight"
-                className="text-sm font-medium text-muted-foreground"
-              >
-                Cooked weight
-              </label>
-              <div className="relative">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="min-w-0 space-y-2">
+                <label
+                  htmlFor="recipe-servings"
+                  className="text-sm font-medium text-muted-foreground"
+                >
+                  Servings
+                </label>
                 <input
-                  id="recipe-cooked-weight"
+                  id="recipe-servings"
                   type="text"
                   inputMode="decimal"
-                  aria-label="Cooked weight (g)"
-                  aria-invalid={!cookedValid || undefined}
-                  value={cookedWeightRaw}
-                  placeholder="Optional"
+                  aria-invalid={!servingsValid || undefined}
+                  value={servingsRaw}
                   disabled={saving}
-                  onChange={(e) => setCookedWeightRaw(e.target.value)}
-                  className="ds-input py-3 pl-3 pr-10 text-base font-mono tabular-nums"
+                  onChange={(e) => setServingsRaw(e.target.value)}
+                  className="ds-input px-3 py-3 text-base font-mono tabular-nums"
                 />
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+              </div>
+              <div className="min-w-0 space-y-2">
+                <label
+                  htmlFor="recipe-cooked-weight"
+                  className="text-sm font-medium text-muted-foreground"
                 >
-                  g
-                </span>
+                  Cooked weight
+                </label>
+                <div className="relative">
+                  <input
+                    id="recipe-cooked-weight"
+                    type="text"
+                    inputMode="decimal"
+                    aria-label="Cooked weight (g)"
+                    aria-invalid={!cookedValid || undefined}
+                    value={cookedWeightRaw}
+                    placeholder="Optional"
+                    disabled={saving}
+                    onChange={(e) => setCookedWeightRaw(e.target.value)}
+                    className="ds-input py-3 pl-3 pr-10 text-base font-mono tabular-nums"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+                  >
+                    g
+                  </span>
+                </div>
               </div>
             </div>
-          </div>
-          {!servingsValid && (
-            <p role="alert" className="text-sm text-destructive-strong">
-              Enter between 1 and {MAX_RECIPE_SERVINGS} servings.
-            </p>
-          )}
-          {!cookedValid && (
-            <p role="alert" className="text-sm text-destructive-strong">
-              Enter a cooked weight between 1 and 50,000 g.
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-muted-foreground">
-              Weigh the finished pot to log bowls by the gram later.
-            </p>
-            {cookedTrim === "" && estimatedRawGrams !== null && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="md"
-                disabled={saving}
-                onClick={() => {
-                  haptic("light");
-                  setCookedWeightRaw(String(estimatedRawGrams));
-                }}
-                className="min-h-11 px-2 text-xs text-muted-foreground"
-              >
-                Use raw weight (~{estimatedRawGrams} g)
-              </Button>
+            {!servingsValid && (
+              <p role="alert" className="text-sm text-destructive-strong">
+                Enter between 1 and {MAX_RECIPE_SERVINGS} servings.
+              </p>
             )}
+            {!cookedValid && (
+              <p role="alert" className="text-sm text-destructive-strong">
+                Enter a cooked weight between 1 and 50,000 g.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                Weigh the finished pot to log bowls by the gram later.
+              </p>
+              {cookedTrim === "" && estimatedRawGrams !== null && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="md"
+                  disabled={saving}
+                  onClick={() => {
+                    haptic("light");
+                    setCookedWeightRaw(String(estimatedRawGrams));
+                  }}
+                  className="min-h-11 px-2 text-xs text-muted-foreground"
+                >
+                  Use raw weight (~{estimatedRawGrams} g)
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Live nutrition breakdown */}
-        <Card tone="flat" size="compact" className="space-y-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <SectionLabel as="span">Per serving</SectionLabel>
-            <span className="text-xs text-muted-foreground font-mono tabular-nums">
-              Pot: {formatCalories(wholePot.calories)} {CALORIE_UNIT}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="inline-flex items-baseline gap-1">
-              <span className="font-figure tabular-nums text-lg font-bold text-foreground">
-                {formatCalories(perServing.calories)}
-              </span>{" "}
-              <span className="text-sm font-medium text-muted-foreground">
-                {CALORIE_UNIT}
+          {/* Live nutrition breakdown */}
+          <Card tone="flat" size="compact" className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <SectionLabel as="span">Per serving</SectionLabel>
+              <span className="text-xs text-muted-foreground font-mono tabular-nums">
+                Pot: {formatCalories(wholePot.calories)} {CALORIE_UNIT}
               </span>
-            </span>
-            <span className="text-xs text-muted-foreground font-mono tabular-nums">
-              P {formatMacro(perServing.protein)}g · C{" "}
-              {formatMacro(perServing.carbs)}g · F {formatMacro(perServing.fat)}
-              g
-              {perServing.fiber > 0 && (
-                <> · Fibre {formatMacro(perServing.fiber)}g</>
-              )}
-            </span>
-          </div>
-          {per100g && (
-            <p className="text-xs text-muted-foreground font-mono tabular-nums">
-              Per 100 g: {formatCalories(per100g.calories)} {CALORIE_UNIT} · P{" "}
-              {formatMacro(per100g.protein)}g · C {formatMacro(per100g.carbs)}g
-              · F {formatMacro(per100g.fat)}g
-            </p>
-          )}
-        </Card>
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span className="inline-flex items-baseline gap-1">
+                <span className="font-figure tabular-nums text-lg font-bold text-foreground">
+                  {formatCalories(perServing.calories)}
+                </span>{" "}
+                <span className="text-sm font-medium text-muted-foreground">
+                  {CALORIE_UNIT}
+                </span>
+              </span>
+              <span className="text-xs text-muted-foreground font-mono tabular-nums">
+                P {formatMacro(perServing.protein)}g · C{" "}
+                {formatMacro(perServing.carbs)}g · F{" "}
+                {formatMacro(perServing.fat)}g
+                {perServing.fiber > 0 && (
+                  <> · Fibre {formatMacro(perServing.fiber)}g</>
+                )}
+              </span>
+            </div>
+            {per100g && (
+              <p className="text-xs text-muted-foreground font-mono tabular-nums">
+                Per 100 g: {formatCalories(per100g.calories)} {CALORIE_UNIT} · P{" "}
+                {formatMacro(per100g.protein)}g · C {formatMacro(per100g.carbs)}
+                g · F {formatMacro(per100g.fat)}g
+              </p>
+            )}
+          </Card>
 
-        {/* Ingredients search + manual entry */}
-        <div className="space-y-3">
-          <SectionHeading
-            as="h3"
-            size="compact"
-            action={
-              <Button
-                variant="ghost"
-                size="md"
+          {/* Ingredients search + manual entry */}
+          <div className="space-y-3">
+            <SectionHeading
+              as="h3"
+              size="compact"
+              action={
+                <Button
+                  variant="ghost"
+                  size="md"
+                  disabled={saving || atLimit}
+                  onClick={() => setManualOpen((v) => !v)}
+                >
+                  {manualOpen ? "Close manual" : "Add manually"}
+                </Button>
+              }
+            >
+              Ingredients ({rows.length})
+            </SectionHeading>
+
+            <div className="relative">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
+              />
+              <input
+                id="recipe-ingredient-search"
+                type="text"
+                aria-label="Search ingredients"
+                value={searchQuery}
+                placeholder="Search your pantry or food library"
                 disabled={saving || atLimit}
-                onClick={() => setManualOpen((v) => !v)}
-              >
-                {manualOpen ? "Close manual" : "Add manually"}
-              </Button>
-            }
-          >
-            Ingredients ({rows.length})
-          </SectionHeading>
-
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground"
-            />
-            <input
-              id="recipe-ingredient-search"
-              type="text"
-              aria-label="Search ingredients"
-              value={searchQuery}
-              placeholder="Search your pantry or food library"
-              disabled={saving || atLimit}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="ds-input py-3 pl-9 pr-3 text-base"
-            />
-          </div>
-
-          {searchQuery.trim().length >= 2 && (
-            <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
-              {searchResults.length > 0 ? (
-                searchResults.map(({ key, source, ingredient }) => (
-                  <div
-                    key={key}
-                    className="flex items-center justify-between gap-3 px-3 py-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-foreground truncate">
-                        {ingredient.name}
-                      </p>
-                      <p className="text-xs text-muted-foreground font-mono tabular-nums truncate">
-                        {source === "pantry" ? "Pantry · " : ""}
-                        {ingredient.servingSize} ·{" "}
-                        {formatCalories(ingredient.calories)} {CALORIE_UNIT} · P{" "}
-                        {formatMacro(ingredient.protein)}g
-                      </p>
-                    </div>
-                    <Button
-                      variant="secondary"
-                      size="md"
-                      aria-label={`Add ${ingredient.name}`}
-                      disabled={saving || atLimit}
-                      onClick={() => appendIngredient(ingredient)}
-                    >
-                      Add
-                    </Button>
-                  </div>
-                ))
-              ) : (
-                <div className="flex items-center justify-between gap-3 px-3 py-2">
-                  <p className="text-sm text-muted-foreground">No matches</p>
-                  <Button
-                    variant="ghost"
-                    size="md"
-                    disabled={saving || atLimit}
-                    onClick={() => {
-                      setManual((m) => ({ ...m, name: searchQuery.trim() }));
-                      setManualOpen(true);
-                      setSearchQuery("");
-                    }}
-                  >
-                    Add manually
-                  </Button>
-                </div>
-              )}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="ds-input py-3 pl-9 pr-3 text-base"
+              />
             </div>
-          )}
 
-          {manualOpen && (
-            <div className="rounded-xl border border-border/60 bg-muted/30 p-3 space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="col-span-2 space-y-1">
-                  <label
-                    htmlFor="recipe-manual-name"
-                    className="text-xs font-medium text-muted-foreground"
-                  >
-                    Ingredient name
-                  </label>
-                  <input
-                    id="recipe-manual-name"
-                    type="text"
-                    value={manual.name}
-                    placeholder="e.g. Lean turkey mince"
-                    maxLength={FOOD_NAME_MAX}
-                    disabled={saving}
-                    onChange={(e) =>
-                      setManual((m) => ({ ...m, name: e.target.value }))
-                    }
-                    className="ds-input px-3 py-2 text-base"
-                  />
-                </div>
-                <div className="col-span-2 space-y-1">
-                  <label
-                    htmlFor="recipe-manual-serving"
-                    className="text-xs font-medium text-muted-foreground"
-                  >
-                    Amount in pot
-                  </label>
-                  <input
-                    id="recipe-manual-serving"
-                    type="text"
-                    value={manual.servingSize}
-                    placeholder="e.g. 500 g"
-                    disabled={saving}
-                    onChange={(e) =>
-                      setManual((m) => ({ ...m, servingSize: e.target.value }))
-                    }
-                    className="ds-input px-3 py-2 text-base"
-                  />
-                </div>
-                {(
-                  [
-                    ["calories", "Calories", CALORIE_UNIT],
-                    ["protein", "Protein", "g"],
-                    ["carbs", "Carbs", "g"],
-                    ["fat", "Fat", "g"],
-                  ] as const
-                ).map(([field, label, unit]) => (
-                  <div key={field} className="space-y-1">
-                    <label
-                      htmlFor={`recipe-manual-${field}`}
-                      className="text-xs font-medium text-muted-foreground"
+            {searchQuery.trim().length >= 2 && (
+              <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+                {searchResults.length > 0 ? (
+                  searchResults.map(({ key, source, ingredient }) => (
+                    <div
+                      key={key}
+                      className="flex items-center justify-between gap-3 px-3 py-2"
                     >
-                      {label} ({unit})
-                    </label>
-                    <input
-                      id={`recipe-manual-${field}`}
-                      type="text"
-                      inputMode="decimal"
-                      value={manual[field]}
-                      placeholder="0"
-                      disabled={saving}
-                      onChange={(e) =>
-                        setManual((m) => ({ ...m, [field]: e.target.value }))
-                      }
-                      className="ds-input px-3 py-2 text-base font-mono tabular-nums"
-                    />
-                  </div>
-                ))}
-              </div>
-              {manualInvalid && (
-                <p role="alert" className="text-xs text-destructive-strong">
-                  Enter 0 or more.
-                </p>
-              )}
-              <Button
-                variant="secondary"
-                fullWidth
-                disabled={!canAddManual || saving}
-                onClick={addManualIngredient}
-              >
-                Add ingredient
-              </Button>
-            </div>
-          )}
-
-          {/* Added ingredients list */}
-          {rows.length > 0 ? (
-            <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
-              {rows.map((row, index) => {
-                const ing = resolvedIngredients[index];
-                return (
-                  <div key={row.id} className="px-3 py-3 space-y-2">
-                    <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-foreground truncate">
-                          {ing.name}
+                          {ingredient.name}
                         </p>
                         <p className="text-xs text-muted-foreground font-mono tabular-nums truncate">
-                          {ing.servingSize ? `${ing.servingSize} · ` : ""}
-                          {formatCalories(ing.calories)} {CALORIE_UNIT} · P{" "}
-                          {formatMacro(ing.protein)}g · C{" "}
-                          {formatMacro(ing.carbs)}g · F {formatMacro(ing.fat)}g
+                          {source === "pantry" ? "Pantry · " : ""}
+                          {ingredient.servingSize} ·{" "}
+                          {formatCalories(ingredient.calories)} {CALORIE_UNIT} ·
+                          P {formatMacro(ingredient.protein)}g
                         </p>
                       </div>
-                      <IconButton
-                        aria-label={`Remove ${ing.name}`}
+                      <Button
+                        variant="secondary"
+                        size="md"
+                        aria-label={`Add ${ingredient.name}`}
+                        disabled={saving || atLimit}
+                        onClick={() => appendIngredient(ingredient)}
+                      >
+                        Add
+                      </Button>
+                    </div>
+                  ))
+                ) : (
+                  <div className="flex items-center justify-between gap-3 px-3 py-2">
+                    <p className="text-sm text-muted-foreground">No matches</p>
+                    <Button
+                      variant="ghost"
+                      size="md"
+                      disabled={saving || atLimit}
+                      onClick={() => {
+                        setManual((m) => ({ ...m, name: searchQuery.trim() }));
+                        setManualOpen(true);
+                        setSearchQuery("");
+                      }}
+                    >
+                      Add manually
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {manualOpen && (
+              <div className="rounded-xl border border-border/60 bg-muted/30 p-3 space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="col-span-2 space-y-1">
+                    <label
+                      htmlFor="recipe-manual-name"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      Ingredient name
+                    </label>
+                    <input
+                      id="recipe-manual-name"
+                      type="text"
+                      value={manual.name}
+                      placeholder="e.g. Lean turkey mince"
+                      maxLength={FOOD_NAME_MAX}
+                      disabled={saving}
+                      onChange={(e) =>
+                        setManual((m) => ({ ...m, name: e.target.value }))
+                      }
+                      className="ds-input px-3 py-2 text-base"
+                    />
+                  </div>
+                  <div className="col-span-2 space-y-1">
+                    <label
+                      htmlFor="recipe-manual-serving"
+                      className="text-xs font-medium text-muted-foreground"
+                    >
+                      Amount in pot
+                    </label>
+                    <input
+                      id="recipe-manual-serving"
+                      type="text"
+                      value={manual.servingSize}
+                      placeholder="e.g. 500 g"
+                      maxLength={60}
+                      disabled={saving}
+                      onChange={(e) =>
+                        setManual((m) => ({
+                          ...m,
+                          servingSize: e.target.value,
+                        }))
+                      }
+                      className="ds-input px-3 py-2 text-base"
+                    />
+                  </div>
+                  {(
+                    [
+                      ["calories", "Calories", CALORIE_UNIT],
+                      ["protein", "Protein", "g"],
+                      ["carbs", "Carbs", "g"],
+                      ["fat", "Fat", "g"],
+                    ] as const
+                  ).map(([field, label, unit]) => (
+                    <div key={field} className="space-y-1">
+                      <label
+                        htmlFor={`recipe-manual-${field}`}
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        {label} ({unit})
+                      </label>
+                      <input
+                        id={`recipe-manual-${field}`}
+                        type="text"
+                        inputMode="decimal"
+                        value={manual[field]}
+                        placeholder="0"
                         disabled={saving}
-                        onClick={() => removeRow(row.id)}
-                        icon={<Trash2 className="size-4" />}
+                        onChange={(e) =>
+                          setManual((m) => ({ ...m, [field]: e.target.value }))
+                        }
+                        className="ds-input px-3 py-2 text-base font-mono tabular-nums"
                       />
                     </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-muted-foreground">
-                        Quantity
-                      </span>
-                      <div className="flex items-center">
+                  ))}
+                </div>
+                {manualInvalid && (
+                  <p role="alert" className="text-xs text-destructive-strong">
+                    Enter 0 or more.
+                  </p>
+                )}
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  disabled={!canAddManual || saving}
+                  onClick={addManualIngredient}
+                >
+                  Add ingredient
+                </Button>
+              </div>
+            )}
+
+            {/* Added ingredients list */}
+            {rows.length > 0 ? (
+              <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+                {rows.map((row, index) => {
+                  const ing = resolvedIngredients[index];
+                  return (
+                    <div key={row.id} className="px-3 py-3 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-medium text-foreground truncate">
+                            {ing.name}
+                          </p>
+                          <p className="text-xs text-muted-foreground font-mono tabular-nums truncate">
+                            {ing.servingSize ? `${ing.servingSize} · ` : ""}
+                            {formatCalories(ing.calories)} {CALORIE_UNIT} · P{" "}
+                            {formatMacro(ing.protein)}g · C{" "}
+                            {formatMacro(ing.carbs)}g · F {formatMacro(ing.fat)}
+                            g
+                          </p>
+                        </div>
                         <IconButton
-                          aria-label={`Decrease ${ing.name}`}
-                          disabled={saving || row.qty <= MIN_QTY}
-                          onClick={() => stepQty(row.id, -QTY_STEP)}
-                          icon={<Minus className="size-4" />}
-                        />
-                        <span className="min-w-10 text-center text-sm font-mono tabular-nums text-foreground">
-                          {row.qty}×
-                        </span>
-                        <IconButton
-                          aria-label={`Increase ${ing.name}`}
-                          disabled={saving || row.qty >= MAX_QTY}
-                          onClick={() => stepQty(row.id, QTY_STEP)}
-                          icon={<Plus className="size-4" />}
+                          aria-label={`Remove ${ing.name}`}
+                          disabled={saving}
+                          onClick={() => removeRow(row.id)}
+                          icon={<Trash2 className="size-4" />}
                         />
                       </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs text-muted-foreground">
+                          Quantity
+                        </span>
+                        <div className="flex items-center">
+                          <IconButton
+                            aria-label={`Decrease ${ing.name}`}
+                            disabled={saving || row.qty <= MIN_QTY}
+                            onClick={() => stepQty(row.id, -QTY_STEP)}
+                            icon={<Minus className="size-4" />}
+                          />
+                          <span className="min-w-10 text-center text-sm font-mono tabular-nums text-foreground">
+                            {row.qty}×
+                          </span>
+                          <IconButton
+                            aria-label={`Increase ${ing.name}`}
+                            disabled={saving || row.qty >= MAX_QTY}
+                            onClick={() => stepQty(row.id, QTY_STEP)}
+                            icon={<Plus className="size-4" />}
+                          />
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">
-              Search above or add ingredients manually to calculate nutrition
-              per serving.
-            </p>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Search above or add ingredients manually to calculate nutrition
+                per serving.
+              </p>
+            )}
+          </div>
+
+          {onDelete && (
+            <Button
+              variant="destructive"
+              fullWidth
+              disabled={saving}
+              onClick={() => {
+                haptic("light");
+                onDelete();
+              }}
+            >
+              Remove from pantry
+            </Button>
           )}
         </div>
 
-        {onDelete && (
-          <Button
-            variant="destructive"
-            fullWidth
-            disabled={saving}
-            onClick={() => {
-              haptic("light");
-              onDelete();
-            }}
-          >
-            Remove from pantry
-          </Button>
-        )}
-      </div>
-
-      <div className="shrink-0 border-t border-border/40 px-4 pt-3 pb-4">
-        {onSaveAndLog && !initial ? (
-          <div className="grid grid-cols-2 gap-2">
+        <div className="shrink-0 border-t border-border/40 px-4 pt-3 pb-4">
+          {onSaveAndLog && !initial ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                size="lg"
+                fullWidth
+                disabled={!canSave}
+                loading={saving}
+                onClick={() => void submit(false)}
+              >
+                Save recipe
+              </Button>
+              <Button
+                variant="nutrition"
+                size="lg"
+                fullWidth
+                disabled={!canSave}
+                loading={saving}
+                onClick={() => void submit(true)}
+              >
+                Save &amp; log
+              </Button>
+            </div>
+          ) : (
             <Button
-              variant="secondary"
+              variant="neutral"
               size="lg"
               fullWidth
-              disabled={!canSave}
               loading={saving}
+              disabled={!canSave}
               onClick={() => void submit(false)}
             >
-              Save recipe
+              {saving ? "Saving…" : "Save recipe"}
             </Button>
-            <Button
-              variant="nutrition"
-              size="lg"
-              fullWidth
-              disabled={!canSave}
-              loading={saving}
-              onClick={() => void submit(true)}
-            >
-              Save &amp; log
-            </Button>
-          </div>
-        ) : (
-          <Button
-            variant="neutral"
-            size="lg"
-            fullWidth
-            loading={saving}
-            disabled={!canSave}
-            onClick={() => void submit(false)}
-          >
-            {saving ? "Saving…" : "Save recipe"}
-          </Button>
-        )}
-      </div>
-    </BottomSheet>
+          )}
+        </div>
+      </BottomSheet>
+      <ConfirmDialog
+        open={warnPending !== null}
+        title={warnPending?.title ?? ""}
+        description={warnPending?.description ?? ""}
+        confirmLabel="Save anyway"
+        cancelLabel="Edit"
+        overSheet
+        onConfirm={() => {
+          const next = warnPending;
+          setWarnPending(null);
+          next?.onConfirm();
+        }}
+        onCancel={() => setWarnPending(null)}
+      />
+    </>
   );
 }
