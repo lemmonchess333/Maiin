@@ -25,13 +25,26 @@ interface Props {
   onKeep: () => void;
   /** Whether the adaptive target ever set a number for this person. */
   targetAdapted: boolean;
+  /** Whether a half, marathon, or ultra race plan is now locked without Pro. */
+  racePlanLocked?: boolean;
 }
 
 export default function TrialEndedDialog({
   onDismiss,
   onKeep,
   targetAdapted,
+  racePlanLocked = false,
 }: Props) {
+  const pausedLine = racePlanLocked
+    ? targetAdapted
+      ? "Photo logging, your race plan and adaptive calorie targets are paused."
+      : "Photo logging and your race plan are paused."
+    : targetAdapted
+      ? "Photo logging is paused and your calorie target has stopped adapting."
+      : "Photo logging is paused.";
+  const freeLine = racePlanLocked
+    ? "Typing, search, lifting and free runs work as before."
+    : "Typing, search and your programme work as before.";
   /* The shared dialog: focus moves in (to Not now) and stays there,
      Escape and the device's Back mean Not now, and focus goes back where
      it was. Home mounts this only while the prompt is due. */
@@ -54,10 +67,7 @@ export default function TrialEndedDialog({
           </p>
         </div>
         <p className="text-sm text-muted-foreground">
-          {targetAdapted
-            ? "Photo logging is paused and your calorie target has stopped adapting."
-            : "Photo logging is paused."}{" "}
-          Typing, search and your programme work as before.
+          {pausedLine} {freeLine}
         </p>
         <div className="flex gap-3">
           <Button

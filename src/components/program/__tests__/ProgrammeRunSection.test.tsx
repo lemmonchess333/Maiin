@@ -3063,4 +3063,32 @@ describe("the ease-week nudge on every plan with runs (Eng1 call 17)", () => {
     );
     expect(screen.queryByText("Take this week easier?")).toBeNull();
   });
+
+  it("renders today's planned run compact with a secondary Start button when secondarySession is true", () => {
+    const props = commonProps();
+    const today = localDateString(new Date());
+    const runDay = makeRunDay({
+      id: `runday_${today}_easy_30`,
+      date: today,
+      templateId: "easy_30",
+      type: "easy",
+    });
+    renderWith(
+      <ProgrammeRunSection
+        {...props}
+        profile={makeProfile()}
+        runsTarget={3}
+        controlledDateKey={today}
+        unifiedMode
+        secondarySession
+        programState={makeProgramState([runDay])}
+      />
+    );
+    const startBtn = screen.getByRole("button", { name: "Start run" });
+    const card = startBtn.closest("section");
+    expect(card).toHaveClass("rounded-xl");
+    expect(card).not.toHaveClass("rounded-2xl");
+    // Secondary button rather than a second competing neutral filled primary CTA
+    expect(startBtn.className).toMatch(/bg-muted|border/);
+  });
 });

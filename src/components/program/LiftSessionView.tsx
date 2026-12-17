@@ -172,6 +172,9 @@ interface LiftSessionViewProps {
   pagerProps?: ComponentPropsWithoutRef<"div"> & {
     [data: `data-${string}`]: unknown;
   };
+  /** Hybrid double day where a run leads above: render the lift command card
+   *  compact with a secondary Start button so one primary CTA leads the screen. */
+  secondarySession?: boolean;
 }
 
 /**
@@ -198,6 +201,7 @@ export default function LiftSessionView({
   onSkipped,
   onStartReorder,
   pagerProps,
+  secondarySession = false,
 }: LiftSessionViewProps) {
   const navigate = useNavigate();
   const motionSafe = useMotionSafe();
@@ -670,6 +674,7 @@ export default function LiftSessionView({
                     editable exercise list stays its own body below. */}
               <SessionCommandCard
                 sport="lift"
+                compact={secondarySession}
                 eyebrow={[sessionTitle.category, sessionStatusLabel]
                   .filter(Boolean)
                   .join(" · ")}
@@ -682,12 +687,18 @@ export default function LiftSessionView({
                       draggable={false}
                       decoding="async"
                       data-session-art={sessionArt.exerciseName}
-                      className="h-28 w-28 object-contain object-right @max-[19em]:h-20 @max-[19em]:w-20"
+                      className={
+                        secondarySession
+                          ? "h-20 w-20 object-contain object-right"
+                          : "h-28 w-28 object-contain object-right @max-[19em]:h-20 @max-[19em]:w-20"
+                      }
                     />
                   ) : hasMuscleFigure(sessionMuscleCategories) ? (
                     <MiniMuscleFigure
                       categories={sessionMuscleCategories}
-                      className="h-24 w-auto"
+                      className={
+                        secondarySession ? "h-16 w-auto" : "h-24 w-auto"
+                      }
                     />
                   ) : undefined
                 }
@@ -747,7 +758,9 @@ export default function LiftSessionView({
                   ) : undefined
                 }
                 primaryActionVariant={
-                  status === "upcoming" ? "secondary" : undefined
+                  status === "upcoming" || secondarySession
+                    ? "secondary"
+                    : undefined
                 }
                 action={
                   liftStripOnCard && liftStrip && resumable ? (

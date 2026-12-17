@@ -274,13 +274,16 @@ describe("Progress while its reads are out, for an account with no counted sessi
     for (const part of populatedParts(view.container)) expect(part).toBeNull();
   });
 
-  it("gives way to the overview as soon as a read shows food logged", () => {
-    reads.loading = true;
+  it("keeps the day-one card when only meals are logged before a first workout or run", async () => {
+    reads.loading = false;
     reads.launchMilestones = {};
     reads.daysLogged = 3;
     const { container } = render(page());
-    expect(dayOnePlaceholder(container)).toBeNull();
-    for (const part of populatedParts(container)) expect(part).not.toBeNull();
+    expect(
+      await screen.findByRole("link", { name: "Start a workout" })
+    ).toBeTruthy();
+    expect(screen.getByTestId("progress-day-one-picture")).toBeTruthy();
+    for (const part of populatedParts(container)) expect(part).toBeNull();
   });
 
   it("keeps the populated shape for an account with a first session", () => {

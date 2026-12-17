@@ -55,6 +55,18 @@ describe("HomeProOffer", () => {
     expect(onOpenProModal).toHaveBeenCalledTimes(1);
   });
 
+  it("says 'Trial ends today' when 0 days remain and 'Trial ends tomorrow' when 1 day remains", () => {
+    draw({ trialDaysLeft: 0 });
+    expect(
+      screen.getByRole("button", { name: /Trial ends today/ })
+    ).toBeInTheDocument();
+    cleanup();
+    draw({ trialDaysLeft: 1 });
+    expect(
+      screen.getByRole("button", { name: /Trial ends tomorrow/ })
+    ).toBeInTheDocument();
+  });
+
   it("offers the trial once the personal target is ready, and snoozes for a month", () => {
     const { onSnoozeStrip } = draw({
       showStrip: true,

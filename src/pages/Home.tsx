@@ -1995,6 +1995,7 @@ export default function Home() {
         {trialSurface.active && (
           <TrialEndedDialog
             targetAdapted={targetHasAdapted(profile?.adaptiveCapState)}
+            racePlanLocked={runPlanLocked}
             onDismiss={function () {
               trialSurface.dismiss();
               updateProfile({ trialExpiryPromptShown: true });
