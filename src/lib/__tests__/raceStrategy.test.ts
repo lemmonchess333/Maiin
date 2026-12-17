@@ -4,7 +4,7 @@ import { buildRaceStrategy } from "../raceStrategy";
 describe("raceStrategy", () => {
   it("conserves exact target finish time across distances, strategies, and units", () => {
     for (const distance of ["5k", "10k", "half", "marathon"] as const) {
-      for (const strategy of ["negative", "even", "conservative"] as const) {
+      for (const strategy of ["negative", "even"] as const) {
         for (const unit of ["km", "mi"] as const) {
           const targetTimeS =
             distance === "5k"
@@ -29,7 +29,7 @@ describe("raceStrategy", () => {
     }
   });
 
-  it("shapes negative and conservative splits slower in first half and faster in second half", () => {
+  it("shapes a negative split slower in the first half and faster in the second", () => {
     const even = buildRaceStrategy({
       distance: "half",
       targetTimeS: 6000,
@@ -42,18 +42,9 @@ describe("raceStrategy", () => {
       strategy: "negative",
       unit: "km",
     });
-    const conservative = buildRaceStrategy({
-      distance: "half",
-      targetTimeS: 6000,
-      strategy: "conservative",
-      unit: "km",
-    });
 
     expect(Math.abs(even.firstHalfS - even.secondHalfS)).toBeLessThanOrEqual(1);
     expect(negative.firstHalfS).toBeGreaterThan(negative.secondHalfS);
-    expect(conservative.firstHalfS - conservative.secondHalfS).toBeGreaterThan(
-      negative.firstHalfS - negative.secondHalfS
-    );
     // Distance-midpoint weighting keeps the short final 1.1 km segment (20 -> 21.1 km)
     // smoothly close to the 15 -> 20 km segment rather than jumping by a full 25% index step.
     const lastTwo = negative.splits.slice(-2);

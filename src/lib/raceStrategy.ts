@@ -19,7 +19,11 @@ import {
 } from "@/lib/fueling";
 import { raceTimeLabel, type RaceDistance } from "@/lib/raceDayPlan";
 
-export type PacingStrategy = "negative" | "even" | "conservative";
+/* Two choices, not three: "Conservative" (3% slower to halfway, 3% faster
+   after) was a bigger negative split under a name that promised the safer
+   race, and asked for the fastest last kilometre of the three (owner's
+   tester, 16 December 2026). */
+export type PacingStrategy = "negative" | "even";
 
 export interface RaceDistancePreset {
   id: RaceDistance;
@@ -70,16 +74,12 @@ export const STRATEGY_META: Record<
   { label: string; summary: string }
 > = {
   negative: {
-    label: "Negative",
-    summary: "Opens ~2% controlled and closes ~2% stronger.",
+    label: "Start easier",
+    summary: "About 2% slower to halfway, then about 2% faster to the finish.",
   },
   even: {
     label: "Even",
-    summary: "Steady metronomic pace from gun to finish.",
-  },
-  conservative: {
-    label: "Conservative",
-    summary: "Opens ~3% relaxed through halfway, builds in the second half.",
+    summary: "The same pace all the way.",
   },
 };
 
@@ -139,11 +139,7 @@ function checkpointStepInUnit(
 function biasFor(strategy: PacingStrategy, midpointFraction: number): number {
   if (strategy === "even") return 1;
   const t = Math.max(0, Math.min(1, midpointFraction));
-  if (strategy === "negative") {
-    return 1.02 - 0.04 * t;
-  }
-  // Conservative: gentler first half (~+3% slower), progressive second half (~-3% faster)
-  return 1.03 - 0.06 * t;
+  return 1.02 - 0.04 * t;
 }
 
 export function buildRaceStrategy(input: {
