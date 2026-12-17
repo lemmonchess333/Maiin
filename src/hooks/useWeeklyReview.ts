@@ -128,7 +128,7 @@ function exerciseBest(map: PRMap, exerciseName: string): ExercisePR | null {
 export function weekNewBests(
   baseline: WorkoutDocLite[],
   weekWorkouts: WorkoutDocLite[]
-): { count: number; best: LiftWeekBest | null; gain: number } {
+): { count: number; best: LiftWeekBest | null } {
   const beforeWeek = buildPRMap(baseline);
   let map = beforeWeek;
   const sessionCounts: Record<string, number> = {};
@@ -179,7 +179,6 @@ export function weekNewBests(
           if (gain >= bestGain) {
             bestGain = gain;
             best = {
-              kind: "lift",
               exerciseId: ex.exerciseId ?? null,
               exerciseName: ex.exerciseName,
               weight: set.weightKg,
@@ -207,7 +206,7 @@ export function weekNewBests(
         (sessionCounts[ex.exerciseName] || 0) + 1;
     }
   }
-  return { count: fired.size, best, gain: bestGain };
+  return { count: fired.size, best };
 }
 
 type RunBestDoc = Pick<
@@ -642,8 +641,16 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
             const totalCount = liftBests.count + runBests.count;
             let bestMoment: WeekBest | null = null;
             if (liftBests.best && runBests.best) {
+              const liftGain = liftBests.best.previous
+                ? epley1RMExact(liftBests.best.weight, liftBests.best.reps) /
+                    epley1RMExact(
+                      liftBests.best.previous.weight,
+                      liftBests.best.previous.reps
+                    ) -
+                  1
+                : 0;
               bestMoment =
-                runBests.gain > liftBests.gain ? runBests.best : liftBests.best;
+                runBests.gain > liftGain ? runBests.best : liftBests.best;
             } else {
               bestMoment = liftBests.best ?? runBests.best;
             }
