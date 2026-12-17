@@ -53,9 +53,27 @@ const MAX_DAYS_AHEAD = gate.MAX_DAYS_AHEAD as number;
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../..");
-const checkedIn = JSON.parse(
+const checkedInFile = JSON.parse(
   readFileSync(resolve(here, "audit-allowlist.json"), "utf8")
 ) as { advisories: Json[] };
+
+/**
+ * The picomatch entry exactly as it was accepted in December 2026. The
+ * real allowlist emptied once the advisory left `npm audit`, so the
+ * verdicts below are judged against this copy rather than the file.
+ */
+const checkedIn = {
+  advisories: [
+    {
+      id: "GHSA-fc5q-39xc-vjpf",
+      package: "picomatch",
+      reason:
+        "ReDoS in picomatch's extglob handling, installed only for dev tooling that matches it against this repository's own config and paths.",
+      recheckBy: "2026-12-18",
+      nodes: ["node_modules/picomatch"],
+    },
+  ],
+} as { advisories: Json[] };
 
 const PICOMATCH = "GHSA-fc5q-39xc-vjpf";
 /** picomatch and the five packages the report lists it through. */
@@ -173,8 +191,19 @@ function shift(day: string, n: number): string {
 const before = shift(recheckBy, -30);
 
 describe("the checked-in allowlist", () => {
-  it("holds the picomatch advisory and nothing it cannot check", () => {
-    expect(entry, `${PICOMATCH} is not in audit-allowlist.json`).toBeDefined();
+  it("holds nothing it cannot check", () => {
+    // Each entry must pass on a day before its own recheck date; an empty
+    // list passes on any day. No real clock (see the header).
+    const days = checkedInFile.advisories.map((e) =>
+      shift(String(e.recheckBy), -1)
+    );
+    for (const day of days.length ? days : [before]) {
+      expect(allowlistProblems(checkedInFile, day)).toEqual([]);
+    }
+  });
+
+  it("the picomatch fixture is a valid entry", () => {
+    expect(entry, `${PICOMATCH} fixture is missing`).toBeDefined();
     expect(allowlistProblems(checkedIn, shift(recheckBy, -1))).toEqual([]);
   });
 
