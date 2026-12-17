@@ -284,21 +284,21 @@ test.describe("axe", () => {
     await check(page, "history-lifting", found);
 
     /* Together, asked for by name, though Social opens on it (owner,
-       29 November 2026). The Community
+       29 November 2026). The Together
        section, then (in `settle`) its skeletons gone: which Circles card
        it shows depends on what other specs on the shared account have
        done, so the marker names none of them. */
     await open(
       page,
       "social?tab=together",
-      page.getByRole("region", { name: "Community" })
+      page.getByRole("region", { name: "Together" })
     );
     await check(page, "social", found);
 
     // A challenge row, opened into its sheet: its card, board and Join
     // or Leave.
     await page
-      .getByRole("region", { name: "Community" })
+      .getByRole("region", { name: "Together" })
       .locator('li > button[aria-haspopup="dialog"]')
       .first()
       .click();
