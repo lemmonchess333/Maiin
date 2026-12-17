@@ -308,6 +308,9 @@ interface ProgrammeRunSectionProps {
   /** In unified mode on a lift-only or rest day, let Program.tsx own the
    *  day's card rather than rendering a duplicate Lift day / Rest day run card. */
   hideNonRunDayCard?: boolean;
+  /** Hybrid double day where a lift leads above: render the run command card
+   *  compact with a secondary Start button so one primary CTA leads the screen. */
+  secondarySession?: boolean;
 }
 
 /** Two actions in a wrapping row: side by side while both labels fit on
@@ -335,6 +338,7 @@ export default function ProgrammeRunSection({
   controlledDateKey = null,
   unifiedMode = false,
   hideNonRunDayCard = false,
+  secondarySession = false,
 }: ProgrammeRunSectionProps) {
   const navigate = useNavigate();
   const todayKeyDerivation = useLocalDateKey();
@@ -1954,13 +1958,16 @@ export default function ProgrammeRunSection({
                     <div className="space-y-2">
                       <SessionCommandCard
                         sport="run"
+                        compact={secondarySession}
                         figure={
                           <img
                             src={runPoseUrl(runPoseFor(selectedTemplate?.type))}
                             alt=""
                             draggable={false}
                             decoding="async"
-                            className="h-28 w-auto"
+                            className={
+                              secondarySession ? "h-20 w-auto" : "h-28 w-auto"
+                            }
                           />
                         }
                         onFigurePress={openRunForm}
@@ -1998,7 +2005,8 @@ export default function ProgrammeRunSection({
                           ) : undefined
                         }
                         primaryActionVariant={
-                          !selectedLocked && !selectedIsToday
+                          !selectedLocked &&
+                          (!selectedIsToday || secondarySession)
                             ? "secondary"
                             : undefined
                         }
@@ -2098,13 +2106,16 @@ export default function ProgrammeRunSection({
                     // offers a free run.
                     <SessionCommandCard
                       sport="run"
+                      compact={secondarySession}
                       figure={
                         <img
                           src={runPoseUrl("run-easy")}
                           alt=""
                           draggable={false}
                           decoding="async"
-                          className="h-28 w-auto"
+                          className={
+                            secondarySession ? "h-20 w-auto" : "h-28 w-auto"
+                          }
                         />
                       }
                       onFigurePress={openRunForm}
@@ -2137,6 +2148,9 @@ export default function ProgrammeRunSection({
                       }
                       meta={[]}
                       primaryActionLabel="Start free run"
+                      primaryActionVariant={
+                        secondarySession ? "secondary" : undefined
+                      }
                       onPrimaryAction={() => {
                         haptic();
                         navigate(FREE_RUN_URL);

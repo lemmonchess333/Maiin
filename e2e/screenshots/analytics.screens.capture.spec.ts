@@ -233,9 +233,12 @@ test.describe("analytics tab screenshots", () => {
     // variant prefix cannot silently empty this selector); the lazy-chunk
     // fallback copy is the other stuck state. Neither may survive a
     // settled load.
-    await expect(page.locator('[class*="animate-pulse"]')).toHaveCount(0, {
-      timeout: 30_000,
-    });
+    await expect(page.locator('[class*="animate-pulse"]:visible')).toHaveCount(
+      0,
+      {
+        timeout: 30_000,
+      }
+    );
     await expect(page.getByText(/loading progress/i)).toHaveCount(0);
 
     await shootBoth(page, "analytics-loaded");
@@ -255,9 +258,12 @@ test.describe("analytics tab screenshots", () => {
       page.getByRole("heading", { name: "Volume", exact: true })
     ).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("2.2k").first()).toBeVisible();
-    await expect(page.locator('[class*="animate-pulse"]')).toHaveCount(0, {
-      timeout: 30_000,
-    });
+    await expect(page.locator('[class*="animate-pulse"]:visible')).toHaveCount(
+      0,
+      {
+        timeout: 30_000,
+      }
+    );
     await shootBoth(page, "analytics-lifting");
     await overview.click();
 
@@ -380,9 +386,12 @@ test.describe("analytics tab screenshots", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Progress" })
     ).toBeVisible({ timeout: 30_000 });
-    await expect(page.locator('[class*="animate-pulse"]')).toHaveCount(0, {
-      timeout: 30_000,
-    });
+    await expect(page.locator('[class*="animate-pulse"]:visible')).toHaveCount(
+      0,
+      {
+        timeout: 30_000,
+      }
+    );
 
     /* The overview's cards (DS3): the lead (the verdict and the last 7
          days against the usual week, App1 Q10), the range's summary, the

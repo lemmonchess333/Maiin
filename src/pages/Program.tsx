@@ -612,6 +612,21 @@ function ProgramInner() {
     !hasRunOnView;
   const runFirstToday =
     isDoubleDay && (urlTab === "run" || weekLayout.runFirst);
+  const liftFinishedOnView =
+    activeLiftIndex !== null &&
+    Boolean(
+      displayWorkouts[activeLiftIndex]?.completed ||
+      displayWorkouts[activeLiftIndex]?.skipped
+    );
+  const runFinishedOnView =
+    dayPlanRun?.state === "done" || dayPlanRun?.state === "skipped";
+  // Hybrid double day: keep one full-size hero with a primary Start CTA and
+  // step the second session down to a compact card + secondary button, unless
+  // the leading session is already finished and the second is now up next.
+  const liftSecondaryOnDoubleDay =
+    isDoubleDay && runFirstToday && (!runFinishedOnView || liftFinishedOnView);
+  const runSecondaryOnDoubleDay =
+    isDoubleDay && !runFirstToday && (!liftFinishedOnView || runFinishedOnView);
 
   // Historical lift selector cells (past weeks are lift-only archived snapshots).
   const historySelectorCells: ProgrammeWeekSelectorCell[] = isViewingHistory
@@ -1248,6 +1263,7 @@ function ProgramInner() {
             reorderMode={reorderMode}
             direction={direction}
             weekAdvice={deloadAdvice}
+            secondarySession={liftSecondaryOnDoubleDay}
             onStartReorder={
               !isViewingHistory ? () => setReorderMode(true) : undefined
             }
@@ -1388,6 +1404,7 @@ function ProgramInner() {
           refreshRef={runSectionRefreshRef}
           controlledDateKey={selectedDate}
           unifiedMode
+          secondarySession={runSecondaryOnDoubleDay}
           hideNonRunDayCard={
             (hasLiftOnView || isRestDay) && !explicitRunDeepLink
           }

@@ -24,7 +24,7 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 import { flushWater, pendingWater } from "@/lib/waterActions";
-import { useWaterLog } from "../useWaterLog";
+import { activeSharedWaterStreamCount, useWaterLog } from "../useWaterLog";
 import {
   seedFirestore,
   failNextFirestore,
@@ -436,5 +436,22 @@ describe("a named day", () => {
       await flushWater("u1");
     });
     expect(readDoc(PAST_PATH)).toMatchObject({ ml: 250, targetMl: 2000 });
+  });
+
+  it("shares one live Firestore listener across concurrent consumers of the same day", async () => {
+    seedFirestore({ [PATH]: { ml: 500, targetMl: 2000 } });
+    const first = renderHook(() => useWaterLog());
+    await waitFor(() => expect(first.result.current.loading).toBe(false));
+    expect(activeSharedWaterStreamCount()).toBe(1);
+
+    const second = renderHook(() => useWaterLog());
+    expect(second.result.current.loading).toBe(false);
+    expect(second.result.current.ml).toBe(500);
+    expect(activeSharedWaterStreamCount()).toBe(1);
+
+    first.unmount();
+    expect(activeSharedWaterStreamCount()).toBe(1);
+    second.unmount();
+    expect(activeSharedWaterStreamCount()).toBe(0);
   });
 });

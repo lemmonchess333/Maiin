@@ -614,6 +614,9 @@ describe("Training history while its reads are out", () => {
 
   it("keeps the placeholder for a period this phone holds nothing for until the server answers", async () => {
     resetFirestore();
+    seedFirestore({
+      "users/history-owner/runs/older": savedRunDoc("2026-08-01"),
+    });
     fromThisPhone(true);
     open();
     // The phone's empty copy has answered: neither empty state can be said.

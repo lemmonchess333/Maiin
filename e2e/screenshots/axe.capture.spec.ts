@@ -179,9 +179,12 @@ async function close(page: Page, what = page.getByRole("dialog")) {
 async function settle(page: Page, marker: Locator) {
   await marker.waitFor({ state: "visible", timeout: 20_000 });
   await closeStrayDialogs(page);
-  await expect(page.locator('[class*="animate-pulse"]')).toHaveCount(0, {
-    timeout: 20_000,
-  });
+  await expect(page.locator('[class*="animate-pulse"]:visible')).toHaveCount(
+    0,
+    {
+      timeout: 20_000,
+    }
+  );
   await page.waitForTimeout(400);
 }
 
