@@ -7,6 +7,11 @@
  * - A native scan feeds straight into `onBarcodeDetected`.
  * - Camera denial surfaces the existing Settings fallback.
  * - Cancelling VisionKit closes a barcode-only session or returns to the previous tab.
+ * - Under VisionKit this sheet draws none of its own barcode screen (frame, hint,
+ *   moving line, library, flip; a locked account's tabs), and its answer is
+ *   never dropped or asked for twice when the sheet re-renders under it.
+ * - A camera VisionKit cannot have closes the scanner with a reason, rather than
+ *   falling back to the web reader's screen.
  * - Picking a barcode photo from the library uses Apple Vision without loading ZXing.
  * - Unsupported devices (Simulator / iOS 15) fall back cleanly to web ZXing.
  */
@@ -17,8 +22,10 @@ import {
   fireEvent,
   cleanup,
   waitFor,
+  act,
 } from "@testing-library/react";
 import FoodCameraModal from "../FoodCameraModal";
+import { toast } from "@/lib/toast";
 
 const {
   isNativeMock,
@@ -169,5 +176,114 @@ describe("FoodCameraModal — native iOS VisionKit barcode scanner", () => {
       "data:image/jpeg;base64,BARCODE"
     );
     expect(zxingDecodeImageMock).not.toHaveBeenCalled();
+  });
+
+  it("draws none of its own barcode screen under Apple's scanner", async () => {
+    isSupportedMock.mockResolvedValue(true);
+    scanNativeMock.mockImplementation(() => new Promise(() => {}));
+
+    render(
+      <FoodCameraModal {...baseProps()} photoLock={{ onUpgrade: vi.fn() }} />
+    );
+
+    await waitFor(() => expect(scanNativeMock).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId("scan-frame-live")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("scan-hint")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("barcode-scan-line")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("camera-scrim")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Photo library")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Flip camera")).not.toBeInTheDocument();
+    // A locked account has only Barcode: no tabs carrying locks.
+    expect(
+      screen.queryByRole("group", { name: "Scan mode" })
+    ).not.toBeInTheDocument();
+    // The way out stays.
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+
+  it("acts on Apple's answer once, however often the sheet re-renders under it", async () => {
+    isSupportedMock.mockResolvedValue(true);
+    let answer!: (v: unknown) => void;
+    scanNativeMock.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+
+    const p = baseProps();
+    const { rerender } = render(
+      <FoodCameraModal {...p} initialTab="barcode" />
+    );
+    await waitFor(() => expect(scanNativeMock).toHaveBeenCalledTimes(1));
+
+    // Re-runs of the reader under the sheet (here the completion beat
+    // coming and going) used to drop the answer and ask for a second
+    // sheet, which iOS refuses: the old screen was left showing.
+    rerender(<FoodCameraModal {...p} initialTab="barcode" locked />);
+    rerender(<FoodCameraModal {...p} initialTab="barcode" />);
+    await act(async () => {
+      answer({ status: "cancelled" });
+    });
+
+    expect(scanNativeMock).toHaveBeenCalledTimes(1);
+    expect(p.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes with a reason when the camera can't be had, instead of the web reader", async () => {
+    isSupportedMock.mockResolvedValue(true);
+    scanNativeMock.mockResolvedValue({
+      status: "unavailable",
+      reason: "scanner-unavailable",
+    });
+
+    const p = baseProps();
+    render(<FoodCameraModal {...p} photoLock={{ onUpgrade: vi.fn() }} />);
+
+    await waitFor(() => expect(p.onClose).toHaveBeenCalledTimes(1));
+    expect(toast.error).toHaveBeenCalledWith(
+      "Couldn’t open the camera. Try again.",
+      expect.anything()
+    );
+    expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();
+    expect(zxingDecodeVideoMock).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the photo mode the person left when Apple's scanner closes", async () => {
+    isSupportedMock.mockResolvedValue(true);
+    scanNativeMock.mockResolvedValue({ status: "cancelled" });
+
+    const p = baseProps();
+    render(<FoodCameraModal {...p} initialTab="food" />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Label" }));
+    fireEvent.click(screen.getByRole("button", { name: "Barcode" }));
+
+    await waitFor(() => expect(scanNativeMock).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Label" })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      )
+    );
+    expect(p.onClose).not.toHaveBeenCalled();
+  });
+
+  it("offers Scan again, centred, when the lookup can't reach the database", async () => {
+    isSupportedMock.mockResolvedValue(true);
+    scanNativeMock
+      .mockResolvedValueOnce({ status: "scanned", barcode: "5000159459228" })
+      .mockImplementation(() => new Promise(() => {}));
+
+    const p = baseProps();
+    p.onBarcodeDetected.mockResolvedValue("unreachable");
+    render(<FoodCameraModal {...p} initialTab="barcode" />);
+
+    const retry = await screen.findByTestId("native-barcode-retry");
+    expect(retry).toHaveTextContent("Couldn’t look up that barcode");
+    expect(screen.queryByTestId("scan-frame-live")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Scan again" }));
+    await waitFor(() => expect(scanNativeMock).toHaveBeenCalledTimes(2));
   });
 });

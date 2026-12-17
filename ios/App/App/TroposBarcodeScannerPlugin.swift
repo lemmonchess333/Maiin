@@ -161,10 +161,13 @@ final class TroposBarcodeScannerPlugin: CAPPlugin, CAPBridgedPlugin {
             return
         }
 
-        // Cancel any previous in-flight session cleanly before presenting a new one.
+        // Cancel any previous in-flight session, and present the new one only
+        // once the old sheet has gone: UIKit refuses a presentation while
+        // another is being dismissed, and a refused one never calls back, so
+        // the call would never be answered.
         if let previous = self.activeSession as? VisionKitBarcodeSession {
-            previous.forceCancel()
             self.activeSession = nil
+            await previous.forceCancel()
         }
 
         let session = VisionKitBarcodeSession(
@@ -278,10 +281,50 @@ private final class VisionKitBarcodeSession: NSObject, DataScannerViewController
                 ])
             }
         }
+
+        // A presentation UIKit refused (another one still on its way in or
+        // out) neither shows nor calls back: answer it rather than leave the
+        // web page waiting under nothing.
+        Task { @MainActor [weak self, weak nav] in
+            try? await Task.sleep(nanoseconds: 750_000_000)
+            guard let self, !self.finished else { return }
+            if nav?.presentingViewController == nil && nav?.isBeingPresented != true {
+                self.finish(with: [
+                    "status": "unavailable",
+                    "reason": "presentation-refused"
+                ])
+            }
+        }
+
+        // Leaving the app (the app switcher, a call, Control Centre) can stop
+        // the camera under the scanner; it picks up again on return.
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(appDidBecomeActive),
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
     }
 
-    func forceCancel() {
-        finish(with: ["status": "cancelled"])
+    /// Cancels this session and returns once its sheet is off screen.
+    func forceCancel() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            finish(with: ["status": "cancelled"]) {
+                continuation.resume()
+            }
+        }
+    }
+
+    @objc private func appDidBecomeActive() {
+        guard !finished, let scanner, !scanner.isScanning else { return }
+        do {
+            try scanner.startScanning()
+        } catch {
+            finish(with: [
+                "status": "unavailable",
+                "reason": error.localizedDescription
+            ])
+        }
     }
 
     @objc private func handleCancel() {
@@ -299,9 +342,20 @@ private final class VisionKitBarcodeSession: NSObject, DataScannerViewController
         }
     }
 
-    private func finish(with payload: [String: Any]) {
-        guard !finished else { return }
+    /// Ends the session once: stops the camera, dismisses the sheet, then
+    /// answers the web page and runs `completion`, both after the sheet is
+    /// off screen. A second call only runs its `completion`.
+    private func finish(with payload: [String: Any], completion: (() -> Void)? = nil) {
+        guard !finished else {
+            completion?()
+            return
+        }
         finished = true
+        NotificationCenter.default.removeObserver(
+            self,
+            name: UIApplication.didBecomeActiveNotification,
+            object: nil
+        )
         let callback = onFinish
         onFinish = nil
 
@@ -315,9 +369,11 @@ private final class VisionKitBarcodeSession: NSObject, DataScannerViewController
         if let nav = navController, nav.presentingViewController != nil {
             nav.dismiss(animated: true) {
                 callback?(payload)
+                completion?()
             }
         } else {
             callback?(payload)
+            completion?()
         }
     }
 
@@ -358,6 +414,11 @@ private final class VisionKitBarcodeSession: NSObject, DataScannerViewController
         _ dataScanner: DataScannerViewController,
         becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable
     ) {
+        // Lost because the person left the app: keep the sheet, and
+        // `appDidBecomeActive` starts the camera again on their return.
+        if UIApplication.shared.applicationState != .active {
+            return
+        }
         finish(with: [
             "status": "unavailable",
             "reason": error.localizedDescription

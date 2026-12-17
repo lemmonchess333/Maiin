@@ -13,6 +13,32 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## Barcode on iPhone: Apple's scanner only, never the old screen under it (17 December 2026)
+
+On an iPhone with Apple's scanner (VisionKit), Barcode is Apple's full-screen
+scanner alone. `FoodCameraModal` used to draw its own barcode screen under it
+(frame, "Point at a barcode", the moving line, library and flip buttons, and a
+free account's locked Meal and Label tabs), which the owner met on build 32
+whenever Apple's closed. Now the sheet under it is the plain dark stage, one
+native scan is asked for at a time and its answer is never dropped, and a camera
+that cannot be had closes with "Couldn’t open the camera" rather than falling
+back to that screen. Unit tests pin the web side; the native plugin's changes
+(the next sheet waits for the last one to go, a refused sheet is answered, the
+camera restarts after leaving the app) only a phone shows.
+
+- [ ] **Close goes back to Food.** On a free account, tap Food's scan button:
+      Apple's scanner opens. Tap its close button. Passing: you are back on
+      Food, with no "Point at a barcode" screen at any point, opening or
+      closing.
+- [ ] **A product scans and logs.** Scan a packet's barcode. Passing: the
+      product's sheet opens over Food with no scanner screen left behind.
+- [ ] **Leaving the app mid-scan.** Open the scanner, swipe to the app
+      switcher (or open Control Centre), and come back. Passing: Apple's
+      scanner is still there and scanning; close returns to Food.
+- [ ] **Pro: back to the mode you left.** On a Pro account, open the scanner
+      on Meal, switch to Label, then Barcode, and close Apple's scanner.
+      Passing: the scanner is on Label with its live camera.
+
 ## Food text box on iPhone: no mic button, keyboard dictation works (#3842, 13 December 2026)
 
 The iPhone app has no microphone permission declared (`NSMicrophoneUsageDescription`),
@@ -8521,7 +8547,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
