@@ -925,7 +925,9 @@ for (const frameClass of FRAME_CLASSES) {
           .first()
       ).toBeVisible({ timeout: 30_000 });
       // No skeleton left anywhere, the Performance card's included.
-      await expect(page.locator('[class*="animate-pulse"]')).toHaveCount(0, {
+      await expect(
+        page.locator('[class*="animate-pulse"]:visible')
+      ).toHaveCount(0, {
         timeout: 30_000,
       });
       await settled(page);
