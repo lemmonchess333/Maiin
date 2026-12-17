@@ -2,7 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Share2, Sparkles, Trophy } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { storedKmLabel } from "@/lib/runLabels";
+import {
+  distanceLabel,
+  distanceValue,
+  finishTimeLabel,
+  storedKmLabel,
+} from "@/lib/runLabels";
 import { distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useWeeklyReview, reviewViewedKey } from "@/hooks/useWeeklyReview";
@@ -16,6 +21,7 @@ import { retireReviewReminder } from "@/hooks/useReviewReminder";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonth, withSign } from "@/utils/formatters";
 import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
+import { runPoseUrl } from "@/lib/runPoses";
 import { categoryFigureUri } from "@/lib/muscleFigureSvg";
 import { getExerciseById } from "@/lib/exercises";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -301,10 +307,28 @@ function YourWeek({
   );
 }
 
-/** The best's exercise, drawn: its cut-out drawing, else the muscles its
- *  category works, else a trophy. Decorative: the name is beside it. */
-function BestArt({ exerciseId }: { exerciseId: string | null }) {
-  const cutout = exerciseId ? getFormArtCutout(exerciseId) : null;
+const EFFORT_LABELS: Readonly<Record<number, string>> = {
+  1000: "Fastest 1K",
+  5000: "Fastest 5K",
+  10000: "Fastest 10K",
+};
+
+/** The best's exercise or running pose, drawn. Decorative: the name is beside it. */
+function BestArt({ best }: { best: WeekBest }) {
+  if (best.kind === "run") {
+    return (
+      <img
+        src={runPoseUrl(
+          best.metric === "fastestEffort" ? "run-fast" : "run-easy"
+        )}
+        alt=""
+        draggable={false}
+        decoding="async"
+        className="h-52 w-auto max-w-full object-contain"
+      />
+    );
+  }
+  const cutout = best.exerciseId ? getFormArtCutout(best.exerciseId) : null;
   if (cutout) {
     return (
       <img
@@ -317,7 +341,7 @@ function BestArt({ exerciseId }: { exerciseId: string | null }) {
     );
   }
   const figure = categoryFigureUri(
-    getExerciseById(exerciseId ?? "")?.category ?? ""
+    getExerciseById(best.exerciseId ?? "")?.category ?? ""
   );
   if (figure) {
     return (
@@ -336,53 +360,102 @@ function BestMoment({
   nextLabel,
 }: {
   best: WeekBest;
-  /** The week's new bests, one per exercise and rep range, this one included. */
+  /** The week's new bests, lifts and runs combined, this one included. */
   count: number;
   next: () => void;
   nextLabel: string;
 }) {
   const more = Math.max(0, count - 1);
   const liftUnit = useLiftUnit();
+  const distanceUnit = useDistanceUnit();
   useEffect(() => {
     haptic("newBest");
   }, []);
+
+  const isRun = best.kind === "run";
+  const runTitle = isRun
+    ? best.metric === "fastestEffort"
+      ? (EFFORT_LABELS[best.meters] ??
+        `Fastest ${distanceLabel(best.meters, distanceUnit)}`)
+      : "Longest run"
+    : "";
+
   return (
     <div className="flex flex-1 flex-col">
       <h2 className="text-sm font-semibold text-achievement-strong">
         Best moment
       </h2>
       <div className="mt-4 flex min-h-44 items-center justify-center">
-        <BestArt exerciseId={best.exerciseId} />
+        <BestArt best={best} />
       </div>
       <div className="mt-4 space-y-2 text-center">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-achievement/15 px-3 py-1 text-sm font-semibold text-achievement-strong">
           <Trophy className="size-4" aria-hidden="true" />
           New best
         </span>
-        <p className="text-h2 font-extrabold text-foreground text-balance">
-          {best.exerciseName}
-        </p>
-        <p className="text-foreground">
-          <span className="text-display font-extrabold font-figure tabular-nums">
-            {loadIn(best.weight, liftUnit)}
-          </span>
-          <span className="text-xl font-semibold text-muted-foreground">
-            {" "}
-            {liftUnitLabel(liftUnit)} ×{" "}
-          </span>
-          <span className="text-display font-extrabold font-figure tabular-nums">
-            {best.reps}
-          </span>
-        </p>
-        {best.previous && (
-          <p className="text-sm text-muted-foreground">
-            Previous best{" "}
-            <span className="font-mono tabular-nums">
-              {formatLoad(best.previous.weight, liftUnit)} ×{" "}
-              {best.previous.reps}
-            </span>
-            , {formatDayMonth(parseLocalDate(best.previous.date))}
-          </p>
+        {isRun ? (
+          <>
+            <p className="text-h2 font-extrabold text-foreground text-balance">
+              {runTitle}
+            </p>
+            <p className="text-foreground">
+              {best.metric === "fastestEffort" && best.seconds != null ? (
+                <span className="text-display font-extrabold font-figure tabular-nums">
+                  {finishTimeLabel(best.seconds)}
+                </span>
+              ) : (
+                <>
+                  <span className="text-display font-extrabold font-figure tabular-nums">
+                    {distanceValue(best.meters, distanceUnit)}
+                  </span>
+                  <span className="text-xl font-semibold text-muted-foreground">
+                    {" "}
+                    {distanceUnitLabel(distanceUnit)}
+                  </span>
+                </>
+              )}
+            </p>
+            {best.previous && (
+              <p className="text-sm text-muted-foreground">
+                Previous best{" "}
+                <span className="font-mono tabular-nums">
+                  {best.metric === "fastestEffort" &&
+                  best.previous.seconds != null
+                    ? finishTimeLabel(best.previous.seconds)
+                    : distanceLabel(best.previous.meters, distanceUnit)}
+                </span>
+                , {formatDayMonth(parseLocalDate(best.previous.date))}
+              </p>
+            )}
+          </>
+        ) : (
+          <>
+            <p className="text-h2 font-extrabold text-foreground text-balance">
+              {best.exerciseName}
+            </p>
+            <p className="text-foreground">
+              <span className="text-display font-extrabold font-figure tabular-nums">
+                {loadIn(best.weight, liftUnit)}
+              </span>
+              <span className="text-xl font-semibold text-muted-foreground">
+                {" "}
+                {liftUnitLabel(liftUnit)} ×{" "}
+              </span>
+              <span className="text-display font-extrabold font-figure tabular-nums">
+                {best.reps}
+              </span>
+            </p>
+            {best.previous && (
+              <p className="text-sm text-muted-foreground">
+                Previous best{" "}
+                <span className="font-mono tabular-nums">
+                  {formatLoad(best.previous.weight, liftUnit)} ×{" "}
+                  {best.previous.reps}
+                </span>
+                , {formatDayMonth(parseLocalDate(best.previous.date))}
+              </p>
+            )}
+          </>
         )}
         {more > 0 && (
           <p className="text-sm text-muted-foreground">

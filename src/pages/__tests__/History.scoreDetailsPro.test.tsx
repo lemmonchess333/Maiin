@@ -92,10 +92,11 @@ vi.mock("@/hooks/useMeals", () => ({
 vi.mock("@/hooks/useMealsInRange", () => ({
   useMealsInRange: () => ({ meals: [], loading: false }),
 }));
+/* A logged training session, so the page is past its day-one state. */
 vi.mock("@/hooks/useLifetimeRunStats", () => ({
   useLifetimeRunStats: () => ({
-    runCount: 0,
-    totalDistanceM: 0,
+    runCount: 1,
+    totalDistanceM: 5000,
     firstRun: null,
     races: [],
     dated: [],
@@ -104,7 +105,6 @@ vi.mock("@/hooks/useLifetimeRunStats", () => ({
     failed: false,
   }),
 }));
-/* A food day logged, so the page is past its cold start. */
 vi.mock("@/hooks/useLifetimeMealStats", () => ({
   useLifetimeMealStats: () => ({ mealCount: 3, daysLogged: 1 }),
 }));

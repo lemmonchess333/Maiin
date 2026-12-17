@@ -219,7 +219,8 @@ describe("LaunchSplash", () => {
       { transform: "translateY(11%)" },
       { transform: "translateY(0)" },
     ]);
-    expect(rise.options.duration).toBeGreaterThan(400);
+    expect(rise.options.duration).toBeGreaterThanOrEqual(240);
+    expect(rise.options.duration).toBeLessThanOrEqual(350);
     // Solid before it slows into place.
     expect(solid.keyframes).toEqual([{ opacity: 0 }, { opacity: 1 }]);
     expect(solid.options.duration).toBeLessThan(
@@ -388,7 +389,7 @@ describe("LaunchSplash", () => {
     watch.observe(document.body, { childList: true, subtree: true });
     try {
       show("/");
-      await wait(800);
+      await wait(400);
       expect(document.documentElement).toHaveClass("launching");
 
       // From where the overlay's mark is, landing exactly on the header's.

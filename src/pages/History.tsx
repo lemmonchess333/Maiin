@@ -1362,25 +1362,24 @@ export default function History() {
     runningHasLifetime || runningHasWindow || runsFailed;
   const showLiftingSection =
     liftingHasLifetime || liftingHasWindow || liftingFailed;
-  const showNutritionSection =
-    nutritionHasLifetime || nutritionHasWindow || nutritionFailed;
 
   const renderRunningEmptyNote = runningHasLifetime && !runningHasWindow;
   const renderLiftingEmptyNote = liftingHasLifetime && !liftingHasWindow;
   const renderNutritionEmptyNote = nutritionHasLifetime && !nutritionHasWindow;
 
-  /* True cold-start: the user has never logged a run, lift, or meal, so
-     every sport section is Tier-1 suppressed. Rather than show a wall of
-     zeroed figures plus a redundant "PI appears later" strip,
-     render ONE calm card that sets the expectation. The moment anything is
-     logged, lifetime>0 flips this off and the normal analytics return.
+  /* True cold-start: the user has never logged a run or lift, so both
+     training sections are Tier-1 suppressed. Logging a meal on day one
+     before a first workout or run should not replace the welcome card
+     with "0 sessions, 0 kg, 0 km". Rather than show a wall of zeroed
+     figures plus a redundant "PI appears later" strip, render ONE calm
+     card that sets the expectation until a first lift or run arrives.
 
      Only the reads can say it. While they are out lists are empty for
      every account, so nothing logged so far is not yet day one: the first
      time, the page waits for them (`readsAnswered`), and while a later
      read is out (a refresh, another range) the last answer stands. */
   const nothingLoggedSoFar =
-    !showRunningSection && !showLiftingSection && !showNutritionSection;
+    !showRunningSection && !showLiftingSection && !nutritionFailed;
   const [coldStartSettled, setColdStartSettled] = useState(false);
   if (!dataLoading && coldStartSettled !== nothingLoggedSoFar)
     setColdStartSettled(nothingLoggedSoFar);
@@ -1391,16 +1390,15 @@ export default function History() {
      `launchMilestones` empty at setup and writes `firstSession` on the
      first session that counts, so an account with the map and no
      `firstSession` has no counted session on the server. It says nothing
-     of meals, of a session that does not count, or of one saved a moment
-     ago or still waiting to sync, and a meal alone ends day one. So for
-     such an account the page keeps the first-week card's shape, as a
-     placeholder with none of its words, and the card or the overview
-     takes its place once the reads say which it is; a read that shows
-     something logged ends the wait at once. Any other account (one set
-     up before the stamp has no map) keeps the populated overview's
-     shape. The route's placeholder has both shapes too
-     (`HistorySkeleton`'s `dayOne`), for whoever mounts it to choose by
-     the same field. */
+     of a session that does not count, or of one saved a moment ago or
+     still waiting to sync. So for such an account the page keeps the
+     first-week card's shape, as a placeholder with none of its words,
+     and the card or the overview takes its place once the reads say
+     which it is; a read that shows a lift or run ends the wait at once.
+     Any other account (one set up before the stamp has no map) keeps the
+     populated overview's shape. The route's placeholder has both shapes
+     too (`HistorySkeleton`'s `dayOne`), for whoever mounts it to choose
+     by the same field. */
   const noCountedSession = noCountedSessionYet(profile);
   const dayOneExpected =
     !readsAnswered && noCountedSession && nothingLoggedSoFar;
