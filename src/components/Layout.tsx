@@ -1,4 +1,9 @@
-import { Outlet, useLocation, useNavigationType } from "react-router-dom";
+import {
+  useLocation,
+  useNavigationType,
+  useOutlet,
+  UNSAFE_LocationContext,
+} from "react-router-dom";
 import BottomNavigation from "@/components/BottomNavigation";
 import ActiveSessionMiniBar from "@/components/ActiveSessionMiniBar";
 import { cn } from "@/lib/utils";
@@ -44,11 +49,15 @@ import { useEdgeSwipeBack } from "@/hooks/useEdgeSwipeBack";
 import { useDesktopNavShortcuts } from "@/hooks/useDesktopNavShortcuts";
 import { useTabScrollRestore } from "@/hooks/useTabScrollRestore";
 import {
+  Activity,
   Suspense,
+  useContext,
   useEffect,
   useSyncExternalStore,
   useCallback,
   useState,
+  type ContextType,
+  type ReactNode,
 } from "react";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
 import { completeTabSwitch } from "@/lib/perfTelemetry";
@@ -133,8 +142,20 @@ const tabs: { to: string; icon: TabIcon; label: string }[] = [
   { to: "/history", icon: ProgressTabIcon, label: "Progress" },
 ];
 
+const PRIMARY_TAB_KEYS: ReadonlySet<string> = new Set(tabs.map((t) => t.to));
+
+interface KeptTab {
+  key: string;
+  pathname: string;
+  locationSig: string;
+  element: ReactNode;
+  locationCtx: ContextType<typeof UNSAFE_LocationContext>;
+}
+
 export default function Layout() {
   const location = useLocation();
+  const outlet = useOutlet();
+  const locationCtx = useContext(UNSAFE_LocationContext);
   // No tab bar under the live run, and none under the Pro offer: the
   // offer is a decision screen with its own exits (Continue with Free /
   // Not now / the close X), and five more ways to leave beneath it were
@@ -184,6 +205,78 @@ export default function Layout() {
   const { unreadCount: unreadActivity } = useNotifications();
   const prefersReducedMotion = useReducedMotion();
   const uid = useUid();
+
+  const currentKey = layoutKey(location.pathname);
+  const isPrimaryTab = PRIMARY_TAB_KEYS.has(currentKey);
+  const locationSig = `${location.key}:${location.pathname}:${location.search}:${location.hash}`;
+  const [keptTabs, setKeptTabs] = useState<{
+    uid: string | null;
+    tabs: KeptTab[];
+  }>(() => ({
+    uid,
+    tabs:
+      isPrimaryTab && outlet
+        ? [
+            {
+              key: currentKey,
+              pathname: location.pathname,
+              locationSig,
+              element: outlet,
+              locationCtx,
+            },
+          ]
+        : [],
+  }));
+
+  // Adjust kept-alive tabs during render: reset immediately on uid change
+  // so account A's cached tabs never render under account B, and record or
+  // refresh each primary tab whenever its location changes.
+  if (keptTabs.uid !== uid) {
+    setKeptTabs({
+      uid,
+      tabs:
+        isPrimaryTab && outlet
+          ? [
+              {
+                key: currentKey,
+                pathname: location.pathname,
+                locationSig,
+                element: outlet,
+                locationCtx,
+              },
+            ]
+          : [],
+    });
+  } else if (isPrimaryTab && outlet) {
+    const idx = keptTabs.tabs.findIndex((t) => t.key === currentKey);
+    if (idx === -1) {
+      setKeptTabs({
+        uid,
+        tabs: [
+          ...keptTabs.tabs,
+          {
+            key: currentKey,
+            pathname: location.pathname,
+            locationSig,
+            element: outlet,
+            locationCtx,
+          },
+        ],
+      });
+    } else if (keptTabs.tabs[idx].locationSig !== locationSig) {
+      const next = [...keptTabs.tabs];
+      next[idx] = {
+        key: currentKey,
+        pathname: location.pathname,
+        locationSig,
+        element: outlet,
+        locationCtx,
+      };
+      setKeptTabs({ uid, tabs: next });
+    }
+  }
+  const visibleKeptTabs = keptTabs.uid === uid ? keptTabs.tabs : [];
+
   const {
     count: queueCount,
     failedWorkouts,
@@ -433,19 +526,45 @@ export default function Layout() {
           onEdgeBackEnd(e);
         }}
       >
-        {/* Keyed by path, so /user/a to /user/b mounts a fresh page, but
-            with no fade: a page arrives at once, as a native tab does,
-            and PageShell's content starts settled for the same reason
-            (DESIGN_GUIDE §14h). Train and its session pages share a key,
-            so the engine they share stays mounted (`layoutKey`). */}
-        <div key={layoutKey(location.pathname)}>
-          <Suspense
-            fallback={<RoutePlaceholder pathname={location.pathname} />}
-          >
-            <Outlet />
-            <TabPaintBeacon pathname={location.pathname} />
-          </Suspense>
-        </div>
+        {/* Primary tabs stay mounted inside React 19.2 <Activity> so returning
+            to Home, Train, Food, Social or Progress keeps its DOM, scroll height
+            and local UI state without flashing placeholders, while hidden tabs
+            clean up effects and freeze their Router location context so offscreen
+            pages never react to another tab's query params. Switching accounts
+            resets the cache immediately during render. Non-primary drill-in
+            routes still mount fresh per pathname key. */}
+        {visibleKeptTabs.map((entry) => {
+          const isActive = isPrimaryTab && entry.key === currentKey;
+          return (
+            <Activity
+              key={`${keptTabs.uid ?? "anon"}:${entry.key}`}
+              mode={isActive ? "visible" : "hidden"}
+            >
+              <UNSAFE_LocationContext.Provider
+                value={isActive ? locationCtx : entry.locationCtx}
+              >
+                <Suspense
+                  fallback={<RoutePlaceholder pathname={entry.pathname} />}
+                >
+                  <div data-keep-alive-tab={entry.key}>
+                    {isActive ? outlet : entry.element}
+                  </div>
+                  {isActive && <TabPaintBeacon pathname={location.pathname} />}
+                </Suspense>
+              </UNSAFE_LocationContext.Provider>
+            </Activity>
+          );
+        })}
+        {!isPrimaryTab && (
+          <div key={currentKey}>
+            <Suspense
+              fallback={<RoutePlaceholder pathname={location.pathname} />}
+            >
+              {outlet}
+              <TabPaintBeacon pathname={location.pathname} />
+            </Suspense>
+          </div>
+        )}
       </main>
 
       {/* Global active-session mini-bar + Bottom tab bar */}

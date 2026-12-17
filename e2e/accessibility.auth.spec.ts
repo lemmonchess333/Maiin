@@ -42,10 +42,16 @@ async function goTo(page: Page, path: string) {
   }, path);
   await page.waitForLoadState("networkidle");
   await expect(page.locator("[data-tab-bar]")).toBeVisible({ timeout: 20_000 });
-  // Let lazy route chunks and their first paint land.
-  await expect(page.locator('[class*="animate-pulse"]')).toHaveCount(0, {
-    timeout: 20_000,
-  });
+  // Let lazy route chunks and their first paint land. `:visible` because
+  // primary tabs stay mounted (hidden) inside <Activity> after you leave
+  // them, and a tab hidden mid-load keeps its skeleton in the DOM until
+  // you come back — it is display:none, not a stuck state on this page.
+  await expect(page.locator('[class*="animate-pulse"]:visible')).toHaveCount(
+    0,
+    {
+      timeout: 20_000,
+    }
+  );
 }
 
 /**

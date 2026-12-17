@@ -1,9 +1,118 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useUid } from "@/lib/auth";
 import { fetchBodyweightLogs, type BodyweightLog } from "@/lib/api";
+import { registerSharedStreamReset } from "@/lib/sharedStreamRegistry";
 import { calculateEMA } from "@/utils/weightTrend";
 
 export type WeightTrendPoint = { date: string; actual: number; trend: number };
+
+const EMPTY_LOGS: BodyweightLog[] = [];
+
+interface WeightStoreSnapshot {
+  loaded: boolean;
+  entries: BodyweightLog[];
+}
+
+const PENDING_WEIGHT: WeightStoreSnapshot = {
+  loaded: false,
+  entries: EMPTY_LOGS,
+};
+
+interface SharedWeightStore {
+  uid: string;
+  gen: number;
+  inFlight: boolean;
+  snapshot: WeightStoreSnapshot;
+  listeners: Set<() => void>;
+  onWeightChanged: () => void;
+}
+
+const sharedWeightStores = new Map<string, SharedWeightStore>();
+
+registerSharedStreamReset(() => {
+  for (const store of sharedWeightStores.values()) {
+    store.gen += 1;
+    if (typeof window !== "undefined") {
+      window.removeEventListener(
+        "tropos:weight-changed",
+        store.onWeightChanged
+      );
+    }
+    store.listeners.clear();
+  }
+  sharedWeightStores.clear();
+});
+
+function emitWeightStore(store: SharedWeightStore) {
+  for (const listener of store.listeners) listener();
+}
+
+function loadWeightStore(store: SharedWeightStore, force: boolean) {
+  if (store.inFlight && !force) return;
+  const myGen = ++store.gen;
+  store.inFlight = true;
+  fetchBodyweightLogs(store.uid)
+    .then((entries) => {
+      if (store.gen !== myGen) return;
+      store.inFlight = false;
+      store.snapshot = { loaded: true, entries };
+      emitWeightStore(store);
+    })
+    .catch(() => {
+      if (store.gen !== myGen) return;
+      store.inFlight = false;
+      store.snapshot = { loaded: true, entries: store.snapshot.entries };
+      emitWeightStore(store);
+    });
+}
+
+function subscribeWeightStore(
+  uid: string | null,
+  enabled: boolean,
+  listener: () => void
+): () => void {
+  if (!enabled || !uid) return () => {};
+  let store = sharedWeightStores.get(uid);
+  if (!store) {
+    const created: SharedWeightStore = {
+      uid,
+      gen: 0,
+      inFlight: false,
+      snapshot: PENDING_WEIGHT,
+      listeners: new Set(),
+      onWeightChanged: () => loadWeightStore(created, true),
+    };
+    window.addEventListener("tropos:weight-changed", created.onWeightChanged);
+    sharedWeightStores.set(uid, created);
+    store = created;
+  }
+  const bound = store;
+  bound.listeners.add(listener);
+  if (!bound.snapshot.loaded && !bound.inFlight) {
+    loadWeightStore(bound, false);
+  }
+  return () => {
+    bound.listeners.delete(listener);
+    if (bound.listeners.size === 0) {
+      bound.gen += 1;
+      window.removeEventListener(
+        "tropos:weight-changed",
+        bound.onWeightChanged
+      );
+      if (sharedWeightStores.get(uid) === bound) {
+        sharedWeightStores.delete(uid);
+      }
+    }
+  };
+}
+
+function getWeightStoreSnapshot(
+  uid: string | null,
+  enabled: boolean
+): WeightStoreSnapshot {
+  if (!enabled || !uid) return PENDING_WEIGHT;
+  return sharedWeightStores.get(uid)?.snapshot ?? PENDING_WEIGHT;
+}
 
 /**
  * Weigh-ins as the smoothed trend, oldest first: invalid weights dropped,
@@ -22,41 +131,20 @@ export function weightTrendPoints(
   return calculateEMA([...byDate.values()]);
 }
 
-/** The signed-in user's weigh-ins and their trend. */
+/** The signed-in user's weigh-ins and their trend, deduplicated across concurrent views. */
 export function useBodyweightTrend(enabled = true) {
   const uid = useUid();
-  const [refreshTick, setRefreshTick] = useState(0);
-  const [loaded, setLoaded] = useState<{
-    uid: string;
-    entries: BodyweightLog[];
-  } | null>(null);
-
-  useEffect(() => {
-    if (!enabled) return;
-    const onWeightChanged = () => setRefreshTick((n) => n + 1);
-    window.addEventListener("tropos:weight-changed", onWeightChanged);
-    return () => {
-      window.removeEventListener("tropos:weight-changed", onWeightChanged);
-    };
-  }, [enabled]);
-
-  useEffect(() => {
-    if (!enabled || !uid) return;
-    let cancelled = false;
-    fetchBodyweightLogs(uid).then((entries) => {
-      if (!cancelled) setLoaded({ uid, entries });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, uid, refreshTick]);
-
-  /* Another account's weigh-ins are never shown while this one's load:
-     the result is keyed by the uid it was read for. */
-  const entries = useMemo(
-    () => (loaded && loaded.uid === uid ? loaded.entries : []),
-    [loaded, uid]
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeWeightStore(uid, enabled, listener),
+    [uid, enabled]
   );
+  const getSnapshot = useCallback(
+    () => getWeightStoreSnapshot(uid, enabled),
+    [uid, enabled]
+  );
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+
+  const entries = enabled && uid ? snapshot.entries : EMPTY_LOGS;
   const points = useMemo(() => weightTrendPoints(entries), [entries]);
-  return { entries, points, loading: !!uid && loaded?.uid !== uid };
+  return { entries, points, loading: !!uid && enabled && !snapshot.loaded };
 }

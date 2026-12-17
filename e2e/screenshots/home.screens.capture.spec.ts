@@ -240,9 +240,12 @@ test.describe("app screenshots", () => {
     await page
       .getByRole("heading", { level: 1 })
       .waitFor({ state: "visible", timeout: 20000 });
-    await expect(page.locator('[class*="animate-pulse"]')).toHaveCount(0, {
-      timeout: 20000,
-    });
+    await expect(page.locator('[class*="animate-pulse"]:visible')).toHaveCount(
+      0,
+      {
+        timeout: 20000,
+      }
+    );
     await shootLightDark("user-profile");
   });
 

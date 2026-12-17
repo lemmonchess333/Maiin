@@ -255,7 +255,45 @@ export default defineConfig(({ mode }) => ({
         // pinned to firebase-analytics below, which is lazy too.
         codeSplitting: {
           includeDependenciesRecursively: false,
-          groups: [{ name: chunkFor, debugName: "pinned packages" }],
+          groups: [
+            { name: chunkFor, priority: 20, debugName: "pinned packages" },
+            // Collapse 110+ tiny ~200 B lucide-react icon files into one pure
+            // leaf chunk (~44 KB raw / ~14 KB gzip). Lucide icons import only
+            // React, so they can never create a static edge to any lazy feature.
+            {
+              name: "lucide-icons",
+              test: /node_modules\/lucide-react\//,
+              priority: 15,
+              debugName: "lucide icons",
+            },
+            // Merge the tiny runtime modules already preloaded by index.html on
+            // cold start into one chunk, eliminating a dozen sub-2 KB cold-start
+            // fetches without moving any lazy code onto the critical path.
+            {
+              name: "core-runtime",
+              test: (id) => CORE_RUNTIME_RE.test(id),
+              priority: 14,
+              debugName: "cold-start core runtime",
+            },
+            // Merge leaf shared non-entry UI primitives whose static imports
+            // stay strictly inside vendor / lucide-icons / core-runtime /
+            // ui-primitives (zero outgoing edges to feature chunks → zero cycles).
+            {
+              name: (id, ctx) => sharedAppChunkFor(id, ctx, "ui"),
+              priority: 13,
+              minShareCount: 2,
+              debugName: "leaf shared UI primitives",
+            },
+            // Merge leaf shared non-entry helpers whose entire static import
+            // closure stays inside vendor / lucide-icons / core-runtime /
+            // app-leaf (zero outgoing edges to ungrouped chunks → zero cycles).
+            {
+              name: (id, ctx) => sharedAppChunkFor(id, ctx, "app"),
+              priority: 12,
+              minShareCount: 2,
+              debugName: "leaf shared app helpers",
+            },
+          ],
         },
       },
     },
@@ -326,4 +364,110 @@ function chunkFor(id: string) {
   )
     return "vendor";
   return undefined;
+}
+
+const CORE_RUNTIME_RE =
+  /\/src\/(?:lib\/(?:analyticsClient|analyticsProvider|analyticsRedaction|appCheck|appCheckNative|bootTrace|firebaseApp|firebaseConfig|lifecycleAnalytics|localStore|logger|nativeAuth|platform|toast|toastDurations|usageAnalytics|utils|weightUnits)|components\/ui\/buttonClasses)\.[tj]sx?$/;
+
+const SAFE_EXTERNAL_LEAF_RE =
+  /node_modules\/(?:react|react-dom|react-router|react-router-dom|scheduler|clsx|tailwind-merge|lucide-react|sonner|react-is|tiny-invariant|use-sync-external-store)\//;
+
+const EXCLUDED_LEAF_RE =
+  /\/src\/(?:lib\/(?:bodyRig|exercises|formArtCutouts|releasedFormPlacards|foodDatabase|nlFoodParser|workoutTemplates|programEngine|spaceDefs|routeMapImage|basemap|maplibreWorker|auth|firebase)|components\/ui\/BottomSheet)\b/;
+
+interface MinimalModuleInfo {
+  isEntry?: boolean;
+  importers?: readonly string[];
+  dynamicImporters?: readonly string[];
+  importedIds?: readonly string[];
+}
+
+interface MinimalChunkingContext {
+  getModuleInfo(id: string): MinimalModuleInfo | null;
+}
+
+function isStaticEntryDep(
+  startId: string,
+  ctx: MinimalChunkingContext
+): boolean {
+  const seen = new Set<string>([startId]);
+  const stack = [startId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    const info = ctx.getModuleInfo(id);
+    if (!info) continue;
+    if (info.isEntry) return true;
+    for (const importer of info.importers ?? []) {
+      if (!seen.has(importer)) {
+        seen.add(importer);
+        stack.push(importer);
+      }
+    }
+  }
+  return false;
+}
+
+function isCandidateInBucket(
+  id: string,
+  ctx: MinimalChunkingContext,
+  kind: "ui" | "app"
+): boolean {
+  const matches =
+    kind === "ui"
+      ? /\/src\/components\/ui\/[^/]+\.[tj]sx?$/.test(id)
+      : /\/src\/(?:lib|utils|hooks)\//.test(id);
+  if (!matches) return false;
+  if (CORE_RUNTIME_RE.test(id)) return false;
+  if (EXCLUDED_LEAF_RE.test(id)) return false;
+  const info = ctx.getModuleInfo(id);
+  if ((info?.dynamicImporters?.length ?? 0) > 0) return false;
+  if (isStaticEntryDep(id, ctx)) return false;
+  return true;
+}
+
+/**
+ * Strict sink-closure check: returns true iff EVERY static transitive
+ * dependency of `startId` stays inside `{same bucket} ∪ core-runtime ∪
+ * safe external leaf packages`. Because no module in the bucket can import an
+ * ungrouped app chunk, the resulting chunk cannot participate in an ESM
+ * circular-chunk initialization cycle.
+ */
+function isClosedLeaf(
+  startId: string,
+  ctx: MinimalChunkingContext,
+  kind: "ui" | "app"
+): boolean {
+  const seen = new Set<string>([startId]);
+  const stack = [startId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    const info = ctx.getModuleInfo(id);
+    if (!info) continue;
+    for (const dep of info.importedIds ?? []) {
+      if (dep.startsWith("\0")) continue;
+      if (SAFE_EXTERNAL_LEAF_RE.test(dep)) continue;
+      if (CORE_RUNTIME_RE.test(dep)) continue;
+      // UI primitives may also depend on closed app-leaf helpers without
+      // introducing a cycle (edges only go ui-primitives → app-leaf, never back).
+      const allowedDep =
+        isCandidateInBucket(dep, ctx, kind) ||
+        (kind === "ui" && isCandidateInBucket(dep, ctx, "app"));
+      if (!allowedDep) return false;
+      if (!seen.has(dep)) {
+        seen.add(dep);
+        stack.push(dep);
+      }
+    }
+  }
+  return true;
+}
+
+function sharedAppChunkFor(
+  id: string,
+  ctx: MinimalChunkingContext,
+  kind: "ui" | "app"
+): string | undefined {
+  if (!isCandidateInBucket(id, ctx, kind)) return undefined;
+  if (!isClosedLeaf(id, ctx, kind)) return undefined;
+  return kind === "ui" ? "ui-primitives" : "app-leaf";
 }

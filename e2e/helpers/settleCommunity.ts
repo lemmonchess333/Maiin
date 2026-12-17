@@ -12,7 +12,9 @@ import { expect, type Page } from "@playwright/test";
 export async function settleCommunity(page: Page): Promise<void> {
   const community = page.getByRole("region", { name: "Community" });
   await community.waitFor({ state: "visible", timeout: 20_000 });
-  await expect(community.locator('[class*="animate-pulse"]')).toHaveCount(0, {
+  await expect(
+    community.locator('[class*="animate-pulse"]:visible')
+  ).toHaveCount(0, {
     timeout: 20_000,
   });
 }

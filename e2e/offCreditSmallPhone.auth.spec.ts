@@ -49,7 +49,9 @@ const PRODUCTS = [
 
 /** Where an element sits against the screen, before anything scrolls. */
 async function onScreen(page: Page, name: string) {
-  const el = page.getByText(name, { exact: true });
+  // Visible matches only: Home stays mounted (hidden) after you leave it,
+  // and its own "Log food" link would otherwise make this ambiguous.
+  const el = page.getByText(name, { exact: true }).filter({ visible: true });
   await expect(el).toBeVisible();
   return el.evaluate((node) => {
     const r = node.getBoundingClientRect();
