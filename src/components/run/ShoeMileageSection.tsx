@@ -4,14 +4,18 @@ import { Footprints, ChevronRight } from "lucide-react";
 import { useShoes, type Shoe } from "@/hooks/useShoes";
 import { storedKmLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { haptic } from "@/lib/haptic";
 
 function MileagePill({ shoe }: { shoe: Shoe }) {
   const unit = useDistanceUnit();
-  const pct = Math.min((shoe.totalKm / shoe.maxKm) * 100, 100);
-  // Wear sentiment → AA-tuned status tokens (see MileageBar in ShoesManager):
-  // fresh → success, mid-life → warning, overdue → destructive.
+  const pct =
+    shoe.maxKm > 0
+      ? Math.max(0, Math.min((shoe.totalKm / shoe.maxKm) * 100, 100))
+      : 0;
+  // Domain-coded running wear bar: coral through normal life, escalating
+  // only once the shoe nears (85%) or passes (100%) retirement.
   const wearClass =
-    pct < 60 ? "bg-success" : pct < 85 ? "bg-warning" : "bg-destructive";
+    pct < 85 ? "bg-running" : pct < 100 ? "bg-warning" : "bg-destructive";
   const remainingKm = Math.max(0, shoe.maxKm - shoe.totalKm);
 
   return (
@@ -40,9 +44,16 @@ function MileagePill({ shoe }: { shoe: Shoe }) {
         <p
           className={`text-xs ${pct >= 100 ? "text-destructive-strong" : "text-warning-strong"}`}
         >
-          {pct >= 100
-            ? "Time to replace"
-            : `${storedKmLabel(remainingKm, unit)} until replacement`}
+          {pct >= 100 ? (
+            "Time to replace"
+          ) : (
+            <>
+              <span className="font-mono tabular-nums">
+                {storedKmLabel(remainingKm, unit)}
+              </span>{" "}
+              until replacement
+            </>
+          )}
         </p>
       )}
     </div>
@@ -61,7 +72,8 @@ export default function ShoeMileageSection() {
       // generic Settings list — the shoe mileage card is about shoes, so
       // tapping it should land on shoes (mirrors the Food-gear pattern).
       to="/settings/shoes"
-      className="block rounded-2xl bg-card p-4 space-y-3 active:scale-[0.98] transition-transform surface-flat"
+      onClick={() => haptic("light")}
+      className="block rounded-2xl bg-card p-4 space-y-3 active:scale-[0.98] transition-transform surface-flat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <div className="flex items-center gap-2">
         <Footprints className="size-4 text-muted-foreground" />
@@ -75,7 +87,10 @@ export default function ShoeMileageSection() {
       </div>
       {activeShoes.length > 3 && (
         <p className="text-xs text-muted-foreground text-center">
-          +{activeShoes.length - 3} more in Settings
+          <span className="font-mono tabular-nums">
+            +{activeShoes.length - 3}
+          </span>{" "}
+          more in Settings
         </p>
       )}
     </Link>

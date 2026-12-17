@@ -15,7 +15,7 @@
  * before, with no summary on its rows, and the card that drew it broke.
  * A circuit (Circ1) is posted by `circuitPost`, as its finish posts it.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Users, Globe } from "lucide-react";
 
 import { useAuth } from "@/lib/auth";
@@ -68,6 +68,7 @@ export default function WorkoutFeedShareSheet({
   const [caption, setCaption] = useState("");
   const liftUnit = useLiftUnit();
   const [posting, setPosting] = useState(false);
+  const postingRef = useRef(false);
 
   // The word filter loads as the sheet opens; posting waits for it.
   const wordFilter = useWordFilter(open);
@@ -88,10 +89,11 @@ export default function WorkoutFeedShareSheet({
     // Held while the email is unverified or the account is restricted —
     // the rules refuse the write.
     if (held) return;
-    if (captionIsProfane || posting || unchecked) {
+    if (captionIsProfane || posting || postingRef.current || unchecked) {
       if (captionIsProfane) haptic("error");
       return;
     }
+    postingRef.current = true;
     haptic("light");
     setPosting(true);
     try {
@@ -124,6 +126,7 @@ export default function WorkoutFeedShareSheet({
       logger.error("[WorkoutDetail] feed share failed:", err);
       toast.error("Couldn’t share that workout. Try again.");
     } finally {
+      postingRef.current = false;
       setPosting(false);
     }
   };
@@ -131,7 +134,10 @@ export default function WorkoutFeedShareSheet({
   return (
     <BottomSheet
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (!posting) onOpenChange(next);
+      }}
+      dismissible={!posting}
       title="Share to your feed"
     >
       <div className="px-5 pb-5 pt-3 space-y-4">

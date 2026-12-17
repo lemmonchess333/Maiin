@@ -309,4 +309,23 @@ describe("warm-ups on the lift's own kit", () => {
     // The bar alone ramps nothing.
     expect(built[0]).toBe(0);
   });
+
+  it("skips rep-based warm-up ramps on timed holds and loaded carries", () => {
+    const carry = {
+      ...ex("farmers-walk", 60),
+      repUnit: "seconds" as const,
+      sets: 3,
+      reps: 40,
+    };
+    expect(warmupTargets([carry])).toEqual([false]);
+    expect(warmupSetCounts([carry])).toEqual([0]);
+    expect(
+      buildInitialSetLogs([carry])[0].every((s) => s.type === "working")
+    ).toBe(true);
+  });
+
+  it("gives a 110 lb barbell lift its empty-bar warm-up set, matching 50 kg", () => {
+    const ramp110 = warmupRamp(lbToKg(110), "Barbell", 8, "lbs");
+    expect(ramp110[0]).toEqual({ weight: barWeight("lbs"), reps: 10 });
+  });
 });

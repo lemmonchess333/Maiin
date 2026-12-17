@@ -63,10 +63,10 @@ const TYPE_ICON: Record<
   circle_meetup_cancelled: { Icon: CalendarX, color: THEME.chrome.text },
   circle_meetup_reminder: { Icon: CalendarClock, color: THEME.chrome.text },
   circle_handed_on: { Icon: Users, color: THEME.chrome.text },
-  // SOC-P2g — space-post engagement, in the coral of the flame action on
-  // a Space post.
-  space_post_like: { Icon: Flame, color: THEME.running },
-  space_post_comment: { Icon: MessageCircle, color: THEME.running },
+  // SOC-P2g — space-post engagement, in neutral chrome like every other
+  // social notification (coral is strictly reserved for running).
+  space_post_like: { Icon: Flame, color: THEME.chrome.text },
+  space_post_comment: { Icon: MessageCircle, color: THEME.chrome.text },
   invite_joined: { Icon: UserCheck, color: THEME.chrome.text },
   // Soc15 call 3: the league's result, in the chrome's colour as every
   // other row without a domain of its own.

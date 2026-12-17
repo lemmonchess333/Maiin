@@ -1,17 +1,10 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Toggle } from "@/components/ui/Toggle";
 import Select from "@/components/ui/Select";
 import { haptic } from "@/lib/haptic";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
-import ProgrammeSettingsGroup from "@/components/program/ProgrammeSettingsGroup";
+import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
-
-/* A row's control drops under its label, at the right, once the label
-   would be narrower than 8em: at double text on a 320px phone the switch
-   beside it ran past the screen. At the designed size each row is one
-   line. */
-const ROW = "flex flex-wrap items-center gap-x-3 gap-y-2";
-const LABEL = "min-w-[min(100%,8em)] flex-1";
 
 /**
  * The rest timer, on Lift plan: whether it starts by itself after a set,
@@ -37,26 +30,21 @@ export default function RestTimerPrefs({
   const [defaultRestSeconds, setDefaultRestSeconds] = useState(
     profile.defaultRestSeconds ?? 0
   );
+  const latestAutoRef = useRef(0);
+  const latestSecondsRef = useRef(0);
 
   return (
-    <ProgrammeSettingsGroup
-      title="Rest timer"
-      subtitle="These save as you switch them."
-    >
-      <div className="space-y-3">
-        <div className={ROW}>
-          <div className={LABEL}>
-            <p className="text-sm text-foreground">Auto-start rest timer</p>
-            <p className="text-xs text-muted-foreground">
-              Timer starts after completing a set
-            </p>
-          </div>
+    <SettingsGroup title="Rest timer" footer="These save as you switch them.">
+      <SettingsRow
+        label="Auto-start rest timer"
+        description="Timer starts after completing a set"
+        trailing={
           <Toggle
-            className="ml-auto"
             checked={autoRestTimer}
             label="Toggle auto-start rest timer"
             onChange={async () => {
               haptic("light");
+              const mine = ++latestAutoRef.current;
               const prev = autoRestTimer;
               const next = !autoRestTimer;
               setAutoRestTimer(next);
@@ -65,29 +53,31 @@ export default function RestTimerPrefs({
                 value: next,
               });
               const result = await updateProfile({ autoRestTimer: next });
-              if (!result.ok) setAutoRestTimer(prev);
+              if (!result.ok && latestAutoRef.current === mine) {
+                setAutoRestTimer(prev);
+              }
             }}
           />
-        </div>
-
-        <div className={ROW}>
-          <label
-            htmlFor="rest-between-sets"
-            className="text-sm text-foreground"
-          >
-            Rest between sets
-          </label>
+        }
+      />
+      <SettingsRow
+        label={<label htmlFor="rest-between-sets">Rest between sets</label>}
+        trailing={
           <Select
             id="rest-between-sets"
             value={defaultRestSeconds}
             onChange={async (e) => {
+              haptic("light");
+              const mine = ++latestSecondsRef.current;
               const prev = defaultRestSeconds;
               const val = Number(e.target.value);
               setDefaultRestSeconds(val);
               const result = await updateProfile({ defaultRestSeconds: val });
-              if (!result.ok) setDefaultRestSeconds(prev);
+              if (!result.ok && latestSecondsRef.current === mine) {
+                setDefaultRestSeconds(prev);
+              }
             }}
-            className="ml-auto w-auto min-w-0 max-w-full"
+            className="w-auto min-w-0 max-w-full"
           >
             <option value={0}>Plan’s suggestion</option>
             <option value={60}>1:00</option>
@@ -98,8 +88,8 @@ export default function RestTimerPrefs({
             <option value={240}>4:00</option>
             <option value={300}>5:00</option>
           </Select>
-        </div>
-      </div>
-    </ProgrammeSettingsGroup>
+        }
+      />
+    </SettingsGroup>
   );
 }

@@ -17,7 +17,9 @@
 import {
   ringFill,
   WHEEL_SIZE,
+  WHEEL_START_DEG,
   WHEEL_STROKE,
+  WHEEL_SWEEP_FRACTION,
   type CalorieRingMode,
 } from "@/lib/calorieRingFill";
 
@@ -107,9 +109,8 @@ export interface ScreenBox {
 /**
  * Where the wheel's arc ends, on screen, with `calories` of `target`
  * logged in the view the wheel is showing: the middle of the arc's line,
- * starting at twelve o'clock and running clockwise, as `CalorieRing`
- * draws it. In the logged view the arc then grows from there; in the
- * left view it shrinks back from there.
+ * starting at 7:30 (`WHEEL_START_DEG`, 135° SVG) and sweeping 270°
+ * clockwise to 4:30 (`WHEEL_SWEEP_FRACTION`), matching `CalorieRing`.
  */
 export function arcEndPoint(
   wheel: ScreenBox,
@@ -120,10 +121,14 @@ export function arcEndPoint(
   const radius =
     (wheel.width / 2) *
     ((WHEEL_SIZE / 2 - WHEEL_STROKE / 2) / (WHEEL_SIZE / 2));
-  const angle = 2 * Math.PI * ringFill(calories, target, mode);
+  const svgRad =
+    ((WHEEL_START_DEG +
+      360 * WHEEL_SWEEP_FRACTION * ringFill(calories, target, mode)) *
+      Math.PI) /
+    180;
   return {
-    x: wheel.left + wheel.width / 2 + radius * Math.sin(angle),
-    y: wheel.top + wheel.height / 2 - radius * Math.cos(angle),
+    x: wheel.left + wheel.width / 2 + radius * Math.cos(svgRad),
+    y: wheel.top + wheel.height / 2 + radius * Math.sin(svgRad),
   };
 }
 

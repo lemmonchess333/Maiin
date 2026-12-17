@@ -468,6 +468,8 @@ export default function CirclesSection({
     "detail"
   );
   const [focusBusy, setFocusBusy] = useState(false);
+  const [publishBusy, setPublishBusy] = useState(false);
+  const publishBusyRef = useRef(false);
   const [backingId, setBackingId] = useState<string | null>(null);
   /* CIRCLE-TARGET-LIFECYCLE — the reached-target prompt on the featured
      hero. `extendOpen` reveals the date input; `newTargetDate` holds it;
@@ -987,16 +989,36 @@ export default function CirclesSection({
     }
   };
 
+  const detailSpaceIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    detailSpaceIdRef.current = detailOf?.space.id ?? null;
+  }, [detailOf?.space.id]);
+
   const publish = async (kind: "milestone" | "needs_support") => {
-    if (!detailOf || refused()) return;
+    if (!detailOf || publishBusyRef.current || refused()) return;
+    const spaceId = detailOf.space.id;
+    const gen = detailGenRef.current;
+    publishBusyRef.current = true;
+    setPublishBusy(true);
     haptic("light");
-    const ok = await publishEvent(detailOf.space.id, kind);
-    if (ok) {
-      const detail = await loadDetail(detailOf.space.id);
-      setEvents(detail.events);
-      toast.success("Shared with your circle.");
-    } else {
-      toast.error("Couldn’t share. Try again.");
+    try {
+      const ok = await publishEvent(spaceId, kind);
+      if (ok) {
+        const detail = await loadDetail(spaceId);
+        if (
+          gen === detailGenRef.current &&
+          detailSpaceIdRef.current === spaceId &&
+          detail.events.length > 0
+        ) {
+          setEvents(detail.events);
+        }
+        toast.success("Shared with your circle.");
+      } else {
+        toast.error("Couldn’t share. Try again.");
+      }
+    } finally {
+      publishBusyRef.current = false;
+      setPublishBusy(false);
     }
   };
 
@@ -1860,6 +1882,7 @@ export default function CirclesSection({
                       variant="secondary"
                       size="md"
                       className="min-w-fit flex-1"
+                      disabled={publishBusy}
                       onClick={() => void publish("milestone")}
                     >
                       Milestone
@@ -1868,6 +1891,7 @@ export default function CirclesSection({
                       variant="secondary"
                       size="md"
                       className="min-w-fit flex-1"
+                      disabled={publishBusy}
                       onClick={() => void publish("needs_support")}
                     >
                       Need a nudge

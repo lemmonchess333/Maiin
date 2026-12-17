@@ -431,4 +431,36 @@ describe("a restricted account (S4e)", () => {
       expect.anything()
     );
   });
+
+  it("does not show a post-failed error when addComment succeeds but the follow-up refresh fails", async () => {
+    H.addComment.mockResolvedValue({ id: "c-new" });
+    const onCountChange = vi.fn();
+    render(
+      <CommentSheet
+        activityId="post-1"
+        activityAuthorId="author"
+        open
+        onOpenChange={vi.fn()}
+        commentCount={0}
+        onCountChange={onCountChange}
+      />
+    );
+    await act(async () => {
+      H.reads[0].resolve({ comments: [], hasMore: false });
+    });
+
+    const input = screen.getByLabelText("Add a comment") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "Nice one" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => expect(H.reads).toHaveLength(2));
+    await act(async () => {
+      H.reads[1].reject(new Error("transient refresh hiccup"));
+    });
+
+    expect(H.addComment).toHaveBeenCalledTimes(1);
+    expect(onCountChange).toHaveBeenCalledWith(1);
+    expect(input.value).toBe("");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
 });

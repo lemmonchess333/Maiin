@@ -155,6 +155,15 @@ describe("buildEasierSession", () => {
     expect(plan.exercises.map((e) => e.weight)).toEqual([20, 20, 15]);
   });
 
+  it("never drops a light loaded cable or machine lift down to 0 kg", () => {
+    expect(
+      easierWeight({ exerciseId: "face-pulls", weight: 1.25 }, false, "kg")
+    ).toBe(1.25);
+    expect(
+      easierWeight({ exerciseId: "pull-ups", weight: 1.25 }, false, "kg")
+    ).toBe(0);
+  });
+
   it("goes down in small plates' steps for someone who has them", () => {
     const bench = day([
       ex("Bench Press", 3, 45, { exerciseId: "bench-press" }),

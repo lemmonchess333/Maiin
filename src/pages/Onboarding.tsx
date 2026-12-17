@@ -10,13 +10,16 @@ import { useSubscription } from "@/lib/subscription";
 import { doc, getDocFromServer, serverTimestamp } from "firebase/firestore";
 import { setDocGuarded } from "@/lib/firestoreWrite";
 import { httpsCallable } from "firebase/functions";
-import { db, functions } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { calculateTDEE, type ActivityLevel } from "@/lib/tdee";
 import { sexFromAnswer } from "@/lib/sex";
 import {
   MAINTAIN_DEADBAND_KG,
+  isBelowDeficitBmi,
   resolveGoalWeightPlan,
 } from "@/lib/goalWeightPlan";
+import DeficitBmiNotice from "@/components/nutrition/DeficitBmiNotice";
 import { HEIGHT_CM, WEIGHT_KG, formatHeight } from "@/lib/bodyMetrics";
 import { logger } from "@/lib/logger";
 import {
@@ -25,20 +28,15 @@ import {
   writeSessionJson,
 } from "@/lib/sessionStore";
 import Button from "@/components/ui/Button";
+import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import RacePlanProNote from "@/components/program/RacePlanProNote";
 import { IconButton } from "@/components/ui/IconButton";
 import RangeInput from "@/components/ui/RangeInput";
-import PhotoChoiceCards, {
-  type PhotoChoice,
-} from "@/components/program/PhotoChoiceCards";
-import {
-  ACTIVITY_PHOTO_FOCUS,
-  ACTIVITY_PHOTOS,
-  GOAL_PHOTO_FOCUS,
-  GOAL_PHOTOS,
-  resolvePlanRevealCover,
-} from "@/lib/planPhotos";
+import ChoiceRadioGroup, {
+  type ChoiceRadioOption,
+} from "@/components/onboarding/ChoiceRadioGroup";
+import { resolvePlanRevealCover } from "@/lib/planPhotos";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
@@ -55,6 +53,7 @@ import InjuryChangesList from "@/components/onboarding/InjuryChangesList";
 import DailyTarget from "@/components/onboarding/DailyTarget";
 import ExerciseWarning from "@/components/legal/ExerciseWarning";
 import { lazyRetry } from "@/lib/lazyRetry";
+import { settleWrite } from "@/lib/settleWrite";
 import { injuryChanges } from "@/features/program/injuryChanges";
 import {
   equipmentLabel,
@@ -290,71 +289,66 @@ const STEP_META = [
     "Start with one or both. You can add the other any time.",
   ],
 ];
-/* Each goal is a photograph (owner, 30 November 2026), as Run plan's goal
-   and distance are, where DS3 drew the training it leads to. The fact is
-   the one line under its name; Support my running is a running card. */
-const GOALS: PhotoChoice<PrimaryGoal>[] = [
+/* Each goal uses Tropos's drawn exercise / runner art beside its words,
+   keeping onboarding visually unified with Train without mismatched
+   stock photos. Support my running takes the running tone. */
+const GOALS: ChoiceRadioOption<PrimaryGoal>[] = [
   {
     value: "hypertrophy",
     label: goalLabel("hypertrophy"),
-    fact: "Higher reps, more volume",
-    photo: GOAL_PHOTOS.hypertrophy,
+    desc: "Higher reps, more volume",
+    art: { kind: "exercise", id: "db-curl" },
   },
   {
     value: "strength",
     label: goalLabel("strength"),
-    fact: "Heavier lifts, lower reps",
-    photo: GOAL_PHOTOS.strength,
+    desc: "Heavier lifts, lower reps",
+    art: { kind: "exercise", id: "squat" },
   },
   {
     value: "fat_loss",
     label: goalLabel("fat_loss"),
-    fact: "Keeps your muscle as you lose fat",
-    photo: GOAL_PHOTOS.fat_loss,
+    desc: "Keeps your muscle as you lose fat",
+    art: { kind: "exercise", id: "kettlebell-swing" },
   },
   {
     value: "general",
     label: goalLabel("general"),
-    fact: "Balanced training",
-    photo: GOAL_PHOTOS.general,
+    desc: "Balanced training",
+    art: { kind: "exercise", id: "push-ups" },
   },
   {
     value: "running",
     label: goalLabel("running"),
-    fact: "Lifting that complements your runs",
-    photo: GOAL_PHOTOS.running,
-    focus: GOAL_PHOTO_FOCUS.running,
+    desc: "Lifting that complements your runs",
+    art: { kind: "run", pose: "run-easy" },
     tone: "running",
   },
 ];
 
-/* Setup's first question, each a photograph one to a row (DS12), both
-   sports first as the report's flow leads with it. "First" means the other
-   can be added any time, which each fact says, so Strength first promises
-   no runs it does not plan. */
-const ACTIVITIES: PhotoChoice<OnboardingActivity>[] = [
+/* Setup's first question, both sports first as the flow leads with hybrid.
+   "First" means the other can be added any time, which each line says, so
+   Strength first promises no runs it does not plan. */
+const ACTIVITIES: ChoiceRadioOption<OnboardingActivity>[] = [
   {
     value: "both",
     label: "Run + strength",
-    fact: "Lifts and runs in one week",
-    photo: ACTIVITY_PHOTOS.both,
-    focus: ACTIVITY_PHOTO_FOCUS.both,
+    desc: "Lifts and runs in one week",
+    art: { kind: "hybrid" },
     tone: "neutral",
   },
   {
     value: "running",
     label: "Running first",
-    fact: "Runs only. Add lifting any time",
-    photo: ACTIVITY_PHOTOS.running,
-    focus: ACTIVITY_PHOTO_FOCUS.running,
+    desc: "Runs only. Add lifting any time",
+    art: { kind: "run", pose: "run-easy" },
     tone: "running",
   },
   {
     value: "lifting",
     label: "Strength first",
-    fact: "Lifts only. Add runs any time",
-    photo: ACTIVITY_PHOTOS.lifting,
-    focus: ACTIVITY_PHOTO_FOCUS.lifting,
+    desc: "Lifts only. Add runs any time",
+    art: { kind: "exercise", id: "bench-press" },
     tone: "lifting",
   },
 ];
@@ -927,25 +921,40 @@ export default function Onboarding() {
     }
     setWeightDisplayUnit(next);
   };
+  const currentUnderDeficitBmi =
+    bodyAnswered &&
+    isBelowDeficitBmi({
+      currentKg: weightKg,
+      targetKg: weightKg,
+      heightCm,
+    });
   const goalPlan = useMemo(
     () =>
       resolveGoalWeightPlan({
         currentKg: weightKg,
         targetKg: goalWeightKgInput ?? weightKg,
         rateKgPerWeek: paceKgPerWeek,
+        heightCm: bodyAnswered ? heightCm : null,
       }),
-    [weightKg, goalWeightKgInput, paceKgPerWeek]
+    [weightKg, goalWeightKgInput, paceKgPerWeek, bodyAnswered, heightCm]
+  );
+  const deficitBlockedByBmi = Boolean(
+    goalPlan.deficitBlockedByBmi ||
+    (primaryGoal === "fat_loss" && currentUnderDeficitBmi)
   );
   /* Lose fat asks for the weight it is aiming at, below the weight now
      (A5 STATUS 2026-11-01). Left empty, the plan started at maintenance,
      the aim and the calories disagreeing; every other goal keeps the box
-     optional. The target still sets the direction (goalWeightPlan). */
-  const goalWeightRequired = primaryGoal === "fat_loss";
+     optional. The target still sets the direction (goalWeightPlan). When
+     BMI is already below 18.5, Tropos does not require or apply a deficit. */
+  const goalWeightRequired =
+    primaryGoal === "fat_loss" && !currentUnderDeficitBmi;
   const goalWeightMissing = goalWeightRequired && goalWeightText.trim() === "";
   const goalWeightNotBelow =
     goalWeightRequired &&
     goalWeightKgInput !== null &&
-    goalPlan.direction !== "lose";
+    goalPlan.direction !== "lose" &&
+    !goalPlan.deficitBlockedByBmi;
   const paceLabel = (kg: number) =>
     weightUnit === "lbs"
       ? `${Math.round(kg * 2.20462 * 2) / 2} lb`
@@ -1517,7 +1526,7 @@ export default function Onboarding() {
       // client SDK's default wait window and surface as functions/internal even
       // though the warm instance will handle the second call fine.
       const completeOnboarding = httpsCallable<unknown, { success: boolean }>(
-        functions,
+        getFirebaseFunctions(),
         "completeOnboarding"
       );
       // P0-5: payload now includes weekSchedule as an explicit
@@ -1610,22 +1619,25 @@ export default function Onboarding() {
       // fails (e.g. offline), the next streak mutation or backfill script
       // populates it lazily.
       try {
-        await setDocGuarded(
-          doc(db, "users", user.uid, "public", "profile"),
-          {
-            uid: user.uid,
-            displayName:
-              (profileData.displayName as string | undefined) || null,
-            // No photoURL: sign-up already wrote the Google or Apple photo
-            // here (writeNewProfileDocs), and onboarding has none of its
-            // own. Writing null erased it from everyone else's view.
-            athleteType:
-              (profileData.athleteType as string | undefined) ?? "Lifter",
-            currentStreak: 0,
-            longestStreak: 0,
-            createdAt: serverTimestamp(),
-          },
-          { merge: true }
+        await settleWrite(
+          setDocGuarded(
+            doc(db, "users", user.uid, "public", "profile"),
+            {
+              uid: user.uid,
+              displayName:
+                (profileData.displayName as string | undefined) || null,
+              // No photoURL: sign-up already wrote the Google or Apple photo
+              // here (writeNewProfileDocs), and onboarding has none of its
+              // own. Writing null erased it from everyone else's view.
+              athleteType:
+                (profileData.athleteType as string | undefined) ?? "Lifter",
+              currentStreak: 0,
+              longestStreak: 0,
+              createdAt: serverTimestamp(),
+            },
+            { merge: true }
+          ),
+          { label: "Onboarding.publicProfile" }
         );
       } catch (publicErr) {
         logger.warn(
@@ -2070,9 +2082,8 @@ export default function Onboarding() {
           <legend className="sr-only">{chapters[chapter]}</legend>
           {step === SPORT_STEP && (
             <div className="space-y-3">
-              <PhotoChoiceCards<OnboardingActivity>
+              <ChoiceRadioGroup<OnboardingActivity>
                 ariaLabel="Training activities"
-                large
                 options={ACTIVITIES}
                 value={activityConfirmed ? trainingActivity : null}
                 onChange={(activity) => {
@@ -2107,13 +2118,18 @@ export default function Onboarding() {
               <NewAccountMethodNote
                 method={signInMethodOf(user?.providerData?.[0]?.providerId)}
                 email={user?.email ?? null}
-                onSignInAnotherWay={() => void signOut()}
+                onSignInAnotherWay={() =>
+                  void signOut().catch((err: unknown) => {
+                    logger.warn("Onboarding: sign-out failed", err);
+                    toast.error(SIGN_OUT_FAILED);
+                  })
+                }
               />
             </div>
           )}
           {step === 0 && (
             <div className="space-y-3">
-              <PhotoChoiceCards<PrimaryGoal>
+              <ChoiceRadioGroup<PrimaryGoal>
                 ariaLabel="Training goal"
                 tone="lifting"
                 options={GOALS}
@@ -2792,6 +2808,8 @@ export default function Onboarding() {
                       </InlineNumerals>
                     </p>
                   )
+                ) : deficitBlockedByBmi ? (
+                  <DeficitBmiNotice />
                 ) : goalPlan.direction === "maintain" ? (
                   <p className="text-sm text-muted-foreground">
                     {goalWeightRequired
@@ -3258,6 +3276,8 @@ export default function Onboarding() {
               {step !== flow[0] && (
                 <Button
                   variant="secondary"
+                  size="lg"
+                  className={SECONDARY_ON_CARD_EDGE}
                   disabled={saving}
                   leftIcon={<ArrowLeft className="size-4" />}
                   onClick={() => {

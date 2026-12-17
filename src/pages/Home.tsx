@@ -38,6 +38,7 @@ import FirstWeekCard from "@/components/home/FirstWeekCard";
 import StarterDoneCard from "@/components/run/StarterDoneCard";
 import { starterGoalReached } from "@/features/program/starterProgress";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
+import { recordHomeReady } from "@/lib/perfTelemetry";
 import NewBadgeRow from "@/components/home/NewBadgeRow";
 import YearRecapRow from "@/components/home/YearRecapRow";
 
@@ -323,6 +324,7 @@ export default function Home() {
       if (homeRenderStartRef.current === 0) return;
       const ms = performance.now() - homeRenderStartRef.current;
       trackHomeEvent("home_initial_render_ms", { durationMs: Math.round(ms) });
+      recordHomeReady();
       homeRenderReportedRef.current = true;
     },
     [mealsLoading, programLoading]
@@ -507,8 +509,40 @@ export default function Home() {
     // HOME-TARGET-01, protein half: the post-workout nudge must quote the
     // same target the macro rings on this screen show.
     effectiveTargets?.protein ?? null,
-    { key: todayKey, protein: todayIntake.protein }
+    { key: todayKey, protein: todayIntake.protein },
+    savedRuns
   );
+
+  const trialActivityNote = useMemo(() => {
+    if (!activeTrialStartKey || !profile?.subscriptionTrial) return null;
+    const trialLifts = workouts.filter(
+      (w) =>
+        w.date &&
+        w.date >= activeTrialStartKey &&
+        (w.exercises?.length ?? 0) > 0
+    ).length;
+    const trialRuns = (recentRuns ?? []).filter((r) =>
+      Boolean(r.date && r.date >= activeTrialStartKey)
+    ).length;
+    const trialSessions = trialLifts + trialRuns;
+    const trialMeals = meals.filter(
+      (m) => m.date >= activeTrialStartKey
+    ).length;
+    const parts: string[] = [];
+    if (trialSessions > 0)
+      parts.push(
+        `${trialSessions} ${trialSessions === 1 ? "session" : "sessions"}`
+      );
+    if (trialMeals > 0)
+      parts.push(`${trialMeals} ${trialMeals === 1 ? "meal" : "meals"}`);
+    return parts.length > 0 ? `${parts.join(" and ")} logged so far.` : null;
+  }, [
+    activeTrialStartKey,
+    profile?.subscriptionTrial,
+    workouts,
+    recentRuns,
+    meals,
+  ]);
 
   // Meal history for the energy row's cold-start state. TodayEnergy gets
   // no meal-pattern insight or post-workout nudge — one voice per screen;
@@ -1447,40 +1481,10 @@ export default function Home() {
           it costs after, with the store's own page to manage it. It sells
           nothing, so it is not the page's Pro offer (`HomeProOffer`, at
           the foot): it stays here, seen before the charge. */}
-      {(() => {
-        const trialStartKey = activeTrialStartKey;
-        let activityNote: string | null = null;
-        if (trialStartKey) {
-          const trialLifts = workouts.filter(
-            (w) =>
-              w.date &&
-              w.date >= trialStartKey &&
-              (w.exercises?.length ?? 0) > 0
-          ).length;
-          const trialRuns = (recentRuns ?? []).filter((r) =>
-            Boolean(r.date && r.date >= trialStartKey)
-          ).length;
-          const trialSessions = trialLifts + trialRuns;
-          const trialMeals = meals.filter(
-            (m) => m.date >= trialStartKey
-          ).length;
-          const parts: string[] = [];
-          if (trialSessions > 0)
-            parts.push(
-              `${trialSessions} ${trialSessions === 1 ? "session" : "sessions"}`
-            );
-          if (trialMeals > 0)
-            parts.push(`${trialMeals} ${trialMeals === 1 ? "meal" : "meals"}`);
-          if (parts.length > 0)
-            activityNote = `${parts.join(" and ")} logged so far.`;
-        }
-        return (
-          <TrialEndingStrip
-            trial={profile.subscriptionTrial}
-            activityNote={activityNote}
-          />
-        );
-      })()}
+      <TrialEndingStrip
+        trial={profile.subscriptionTrial}
+        activityNote={trialActivityNote}
+      />
       {/* Streak count stays in the header. Recovery remains available through
           Food's date picker; native reminders are deferred in POST_LAUNCH.md. */}
 
@@ -1536,6 +1540,7 @@ export default function Home() {
                       liftReadiness={liftReadiness}
                       runReadiness={runReadiness}
                       unit={resolveDistanceUnit(profile?.preferredDistanceUnit)}
+                      todayKey={todayKey}
                       liftUnit={resolveLiftUnit(profile?.liftingWeightUnit)}
                       freeRunLine={freeRunLine}
                       lastSetsOf={lastSetsOf}
@@ -1599,10 +1604,10 @@ export default function Home() {
                     onDayTap={handleDayTap}
                   />
                   {/* What the count above is made of, and the way into the
-                  Weekly Review while one waits (Trim1 call 1). Both were
-                  a "This week" card at the foot of Home, which read the
-                  same counts as the line above the segments. */}
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-2.5">
+                  Weekly Review while one waits (Trim1 call 1). Hidden when
+                  neither renders anything so no orphan hairline divider sits
+                  at the bottom of the week card. */}
+                  <div className="empty:hidden flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border pt-2.5">
                     <SectionErrorBoundary sectionName="week-summary">
                       <WeekSummary
                         counts={weekCounts}
@@ -2007,6 +2012,7 @@ export default function Home() {
         {trialSurface.active && (
           <TrialEndedDialog
             targetAdapted={targetHasAdapted(profile?.adaptiveCapState)}
+            racePlanLocked={runPlanLocked}
             onDismiss={function () {
               trialSurface.dismiss();
               updateProfile({ trialExpiryPromptShown: true });

@@ -1361,82 +1361,89 @@ export default function Run() {
   };
   const countdown = useStartCountdown(handleGo);
 
+  const startingRef = useRef(false);
   const handleStart = async (config: RunConfig) => {
+    if (startingRef.current) return;
     const uid = user?.uid ?? profile?.uid;
     if (!uid || (user && auth.currentUser?.uid !== uid)) return;
-    replaceManualDistanceDraft(null);
-    setManualLapAnchors([]);
-    audioCues.prime();
-    await wakeLock.request();
-    if (user && auth.currentUser?.uid !== uid) return;
-    // Phase B1: finalise plan metadata against the user's actual
-    // activityType (chooser may have diverged from the prefill).
-    // RunSetupModal carries the prefill snapshot on config.planMetadata;
-    // here we recompute the four user-dependent fields and persist.
-    // The type alone decides: the treadmill is where the run is done
-    // (`config.place`, Pgm8), so a planned run on one is still the planned
-    // run and the summary has nothing to ask about it.
-    const finalisedMetadata = finalisePlanMetadata(
-      config.planMetadata,
-      config.activityType
-    );
-    const finalConfig: RunConfig = {
-      ...config,
-      planMetadata: finalisedMetadata,
-      // A run started on a hot day is never judged slow afterwards.
-      ...(hotNow ? { hotDay: true } : {}),
-      ...(startWeather ? { startWeather } : {}),
-    };
-    startedThisVisitRef.current = true;
-    setRunConfig(finalConfig);
-    // Phase B3: capture the original-start epoch so the periodic
-    // write effect persists it in every snapshot. Resume re-uses
-    // the stored value (see handleResumeFromPrompt below).
-    const startedAt = Date.now();
-    const runId = allocateRunId(uid);
-    const identity = createRunSessionIdentity(
-      uid,
-      runId,
-      finalConfig,
-      startedAt
-    );
-    clearWatchRunSyncStatus(uid);
-    identityRef.current = identity;
-    finishedRef.current = false;
-    startedAtRef.current = startedAt;
-    recordingStartedAtRef.current = null;
-    movingEvidenceRef.current = noMovingEvidence();
-    setActiveSessionId(identity.sessionId);
-    watchRevisionRef.current = 0;
-    watchConnectedRef.current = false;
-    watchLastStatusCheckRef.current = 0;
-    watchPhaseRef.current = "running";
-    watchCommandLedgerRef.current.clear();
-    // Persist the identity before the countdown and GPS. A crash while the
-    // run waits for either can safely resume as a paused, zero-second run.
-    setSnapshotWriteFailed(
-      !writeStoredRun(uid, {
-        v: RUN_RESUME_SCHEMA_VERSION,
-        config: finalConfig,
-        identity,
-        watchRevision: 0,
-        startedAt,
-        accumulatedSeconds: 0,
-        isRunning: false,
-        points: [],
-        lastWriteAt: startedAt,
-        phase: "paused",
-      })
-    );
-    // B0: runs ARE date-pinned (ADR-0002), so `offPlan` is meaningful here
-    // and is already decided by computePlanMetadata — read, not re-derived.
-    trackLifecycleEvent("session_started", {
-      kind: "run",
-      offPlan: planDecision.metadata.offPlan,
-    });
-    // Run27 (1): 3-2-1, then Go (handleGo).
-    dispatch({ type: "COUNTDOWN" });
-    countdown.begin();
+    startingRef.current = true;
+    try {
+      replaceManualDistanceDraft(null);
+      setManualLapAnchors([]);
+      audioCues.prime();
+      await wakeLock.request();
+      if (user && auth.currentUser?.uid !== uid) return;
+      // Phase B1: finalise plan metadata against the user's actual
+      // activityType (chooser may have diverged from the prefill).
+      // RunSetupModal carries the prefill snapshot on config.planMetadata;
+      // here we recompute the four user-dependent fields and persist.
+      // The type alone decides: the treadmill is where the run is done
+      // (`config.place`, Pgm8), so a planned run on one is still the planned
+      // run and the summary has nothing to ask about it.
+      const finalisedMetadata = finalisePlanMetadata(
+        config.planMetadata,
+        config.activityType
+      );
+      const finalConfig: RunConfig = {
+        ...config,
+        planMetadata: finalisedMetadata,
+        // A run started on a hot day is never judged slow afterwards.
+        ...(hotNow ? { hotDay: true } : {}),
+        ...(startWeather ? { startWeather } : {}),
+      };
+      startedThisVisitRef.current = true;
+      setRunConfig(finalConfig);
+      // Phase B3: capture the original-start epoch so the periodic
+      // write effect persists it in every snapshot. Resume re-uses
+      // the stored value (see handleResumeFromPrompt below).
+      const startedAt = Date.now();
+      const runId = allocateRunId(uid);
+      const identity = createRunSessionIdentity(
+        uid,
+        runId,
+        finalConfig,
+        startedAt
+      );
+      clearWatchRunSyncStatus(uid);
+      identityRef.current = identity;
+      finishedRef.current = false;
+      startedAtRef.current = startedAt;
+      recordingStartedAtRef.current = null;
+      movingEvidenceRef.current = noMovingEvidence();
+      setActiveSessionId(identity.sessionId);
+      watchRevisionRef.current = 0;
+      watchConnectedRef.current = false;
+      watchLastStatusCheckRef.current = 0;
+      watchPhaseRef.current = "running";
+      watchCommandLedgerRef.current.clear();
+      // Persist the identity before the countdown and GPS. A crash while the
+      // run waits for either can safely resume as a paused, zero-second run.
+      setSnapshotWriteFailed(
+        !writeStoredRun(uid, {
+          v: RUN_RESUME_SCHEMA_VERSION,
+          config: finalConfig,
+          identity,
+          watchRevision: 0,
+          startedAt,
+          accumulatedSeconds: 0,
+          isRunning: false,
+          points: [],
+          lastWriteAt: startedAt,
+          phase: "paused",
+        })
+      );
+      // B0: runs ARE date-pinned (ADR-0002), so `offPlan` is meaningful here
+      // and is already decided by computePlanMetadata — read, not re-derived.
+      trackLifecycleEvent("session_started", {
+        kind: "run",
+        offPlan: planDecision.metadata.offPlan,
+      });
+      // Run27 (1): 3-2-1, then Go (handleGo).
+      dispatch({ type: "COUNTDOWN" });
+      countdown.begin();
+    } finally {
+      startingRef.current = false;
+    }
   };
 
   /* Start anyway, on "Finding GPS": the clock starts at the tap, and the
@@ -1708,129 +1715,136 @@ export default function Run() {
   //     to the stored phase, restart wake-lock + GPS if appropriate.
   //   - Start new: clear storage, dismiss the prompt → setup modal.
   //   - Discard: clear storage, dismiss → navigate home.
+  const resumingPromptRef = useRef(false);
   const handleResumeFromPrompt = useCallback(async () => {
-    if (!resumePrompt) return;
+    if (!resumePrompt || resumingPromptRef.current) return;
     const uid = profile?.uid;
     if (!uid || (user && auth.currentUser?.uid !== uid)) return;
-    audioCues.prime();
-    await wakeLock.request();
-    replaceManualDistanceDraft(
-      requiresManualDistance(resumePrompt.config)
-        ? (resumePrompt.manualDistanceDraft ?? null)
-        : null
-    );
-    setManualLapAnchors(resumePrompt.manualLapAnchors ?? []);
-    const coachingRestored = !!(
-      resumeCoaching?.checkpoint &&
-      resumeCoaching.segments &&
-      player.restore(
-        resumeCoaching.checkpoint,
-        resumeCoaching.segments,
-        resumePrompt.accumulatedSeconds,
-        resumeCoaching.distance,
-        resumeCoaching.mode
-      )
-    );
-    resumedRef.current = !coachingRestored;
-    const fallback = !!resumeCoaching?.segments?.length && !coachingRestored;
-    setContinuedWithoutCoaching(fallback);
-    if (coachingRestored) {
-      // Restored state arrives on mount; it must not replay its step cue or
-      // completion announcement. A subsequent real transition still speaks.
-      segmentIndexRef.current = resumeCoaching!.checkpoint!.index;
-    }
-    if (fallback) {
-      const activityType =
-        requiresManualDistance(resumePrompt.config) &&
-        !isTreadmillRun(resumePrompt.config)
-          ? "manual"
-          : "freerun";
-      setRunConfig({
-        ...resumePrompt.config,
-        activityType,
-        ...(isTreadmillRun(resumePrompt.config)
-          ? { place: "treadmill" as const }
-          : {}),
-        segments: undefined,
-        intervals: undefined,
-        guidedWorkout: undefined,
-        target: { type: "none" },
-        paceAlerts: false,
-        // Preserve the planned slot; the existing boundary records an
-        // uncoached continuation as modified rather than an exact session.
-        planMetadata: finalisePlanMetadata(
-          resumePrompt.config.planMetadata,
-          activityType
-        ),
+    resumingPromptRef.current = true;
+    try {
+      audioCues.prime();
+      await wakeLock.request();
+      if (user && auth.currentUser?.uid !== uid) return;
+      replaceManualDistanceDraft(
+        requiresManualDistance(resumePrompt.config)
+          ? (resumePrompt.manualDistanceDraft ?? null)
+          : null
+      );
+      setManualLapAnchors(resumePrompt.manualLapAnchors ?? []);
+      const coachingRestored = !!(
+        resumeCoaching?.checkpoint &&
+        resumeCoaching.segments &&
+        player.restore(
+          resumeCoaching.checkpoint,
+          resumeCoaching.segments,
+          resumePrompt.accumulatedSeconds,
+          resumeCoaching.distance,
+          resumeCoaching.mode
+        )
+      );
+      resumedRef.current = !coachingRestored;
+      const fallback = !!resumeCoaching?.segments?.length && !coachingRestored;
+      setContinuedWithoutCoaching(fallback);
+      if (coachingRestored) {
+        // Restored state arrives on mount; it must not replay its step cue or
+        // completion announcement. A subsequent real transition still speaks.
+        segmentIndexRef.current = resumeCoaching!.checkpoint!.index;
+      }
+      if (fallback) {
+        const activityType =
+          requiresManualDistance(resumePrompt.config) &&
+          !isTreadmillRun(resumePrompt.config)
+            ? "manual"
+            : "freerun";
+        setRunConfig({
+          ...resumePrompt.config,
+          activityType,
+          ...(isTreadmillRun(resumePrompt.config)
+            ? { place: "treadmill" as const }
+            : {}),
+          segments: undefined,
+          intervals: undefined,
+          guidedWorkout: undefined,
+          target: { type: "none" },
+          paceAlerts: false,
+          // Preserve the planned slot; the existing boundary records an
+          // uncoached continuation as modified rather than an exact session.
+          planMetadata: finalisePlanMetadata(
+            resumePrompt.config.planMetadata,
+            activityType
+          ),
+        });
+      } else {
+        setRunConfig(resumePrompt.config);
+      }
+      startedAtRef.current = resumePrompt.startedAt;
+      recordingStartedAtRef.current = resumePrompt.recordingStartedAt ?? null;
+      // Nothing before the app closed was kept: the restored trace's hold
+      // keeps its timer (`runMovingTime.ts`).
+      movingEvidenceRef.current = noMovingEvidence();
+      const identity =
+        resumePrompt.identity ??
+        createRunSessionIdentity(
+          uid,
+          allocateRunId(uid),
+          resumePrompt.config,
+          resumePrompt.startedAt
+        );
+      identityRef.current = identity;
+      finishedRef.current = false;
+      setActiveSessionId(identity.sessionId);
+      watchRevisionRef.current = resumePrompt.watchRevision ?? 0;
+      watchConnectedRef.current = false;
+      watchLastStatusCheckRef.current = 0;
+      watchPhaseRef.current =
+        resumePrompt.phase === "paused" || !resumePrompt.isRunning
+          ? "paused"
+          : "running";
+      watchCommandLedgerRef.current.clear();
+      // Auto-pause snapshots kept the active screen phase with a stopped
+      // timer. Restore them as explicitly paused so GPS cannot run alone.
+      const restoredPhase =
+        resumePrompt.phase === "paused" || !resumePrompt.isRunning
+          ? "paused"
+          : "active";
+      timer.rehydrate({
+        accumulatedSeconds: resumePrompt.accumulatedSeconds,
+        isRunning: restoredPhase === "active",
       });
-    } else {
-      setRunConfig(resumePrompt.config);
+      if (resumePrompt.points.length > 0) {
+        gps.appendPoints(resumePrompt.points);
+        /* Nothing was recorded between the app going away and now, and the
+           timer leaves that gap out (rehydrate restarts it from the saved
+           seconds). Hold the trace from the same moment, so the line from
+           the last restored point to the first new fix is not timed as one
+           long slow stretch: from the last write for a run that was moving,
+           from its last point for one that was paused (the pause began then
+           or just after, and the snapshot does not keep when). The phase
+           effect below releases the hold once the run is moving. */
+        const last = resumePrompt.points[resumePrompt.points.length - 1];
+        gps.pause(
+          restoredPhase === "active" ? resumePrompt.lastWriteAt : last.timestamp
+        );
+      }
+      // 5s suppression window: the cold-start GPS chip won't fire its
+      // first fix for a few seconds, and the existing gap-banner gate
+      // would otherwise display "GPS recovering · last fix Xs ago"
+      // using the stale lastFixAt from the restored trail.
+      setGapBannerSuppressUntil(Date.now() + 5000);
+      dispatch({ type: "RESUME_SNAPSHOT", phase: restoredPhase });
+      setResumePrompt(null);
+      // Restart GPS for outdoor runs that were active. Paused runs
+      // get GPS back on user-driven Resume (handleResume below); we
+      // only re-arm here when the snapshot itself was active.
+      // A run stored before Pgm8 as `activityType: "treadmill"` reads as
+      // a treadmill run too (`isTreadmillRun`), so it resumes without GPS.
+      if (isOutdoorGpsRun(resumePrompt.config) && restoredPhase === "active") {
+        gps.start();
+      }
+      haptic("medium");
+    } finally {
+      resumingPromptRef.current = false;
     }
-    startedAtRef.current = resumePrompt.startedAt;
-    recordingStartedAtRef.current = resumePrompt.recordingStartedAt ?? null;
-    // Nothing before the app closed was kept: the restored trace's hold
-    // keeps its timer (`runMovingTime.ts`).
-    movingEvidenceRef.current = noMovingEvidence();
-    const identity =
-      resumePrompt.identity ??
-      createRunSessionIdentity(
-        uid,
-        allocateRunId(uid),
-        resumePrompt.config,
-        resumePrompt.startedAt
-      );
-    identityRef.current = identity;
-    finishedRef.current = false;
-    setActiveSessionId(identity.sessionId);
-    watchRevisionRef.current = resumePrompt.watchRevision ?? 0;
-    watchConnectedRef.current = false;
-    watchLastStatusCheckRef.current = 0;
-    watchPhaseRef.current =
-      resumePrompt.phase === "paused" || !resumePrompt.isRunning
-        ? "paused"
-        : "running";
-    watchCommandLedgerRef.current.clear();
-    // Auto-pause snapshots kept the active screen phase with a stopped
-    // timer. Restore them as explicitly paused so GPS cannot run alone.
-    const restoredPhase =
-      resumePrompt.phase === "paused" || !resumePrompt.isRunning
-        ? "paused"
-        : "active";
-    timer.rehydrate({
-      accumulatedSeconds: resumePrompt.accumulatedSeconds,
-      isRunning: restoredPhase === "active",
-    });
-    if (resumePrompt.points.length > 0) {
-      gps.appendPoints(resumePrompt.points);
-      /* Nothing was recorded between the app going away and now, and the
-         timer leaves that gap out (rehydrate restarts it from the saved
-         seconds). Hold the trace from the same moment, so the line from
-         the last restored point to the first new fix is not timed as one
-         long slow stretch: from the last write for a run that was moving,
-         from its last point for one that was paused (the pause began then
-         or just after, and the snapshot does not keep when). The phase
-         effect below releases the hold once the run is moving. */
-      const last = resumePrompt.points[resumePrompt.points.length - 1];
-      gps.pause(
-        restoredPhase === "active" ? resumePrompt.lastWriteAt : last.timestamp
-      );
-    }
-    // 5s suppression window: the cold-start GPS chip won't fire its
-    // first fix for a few seconds, and the existing gap-banner gate
-    // would otherwise display "GPS recovering · last fix Xs ago"
-    // using the stale lastFixAt from the restored trail.
-    setGapBannerSuppressUntil(Date.now() + 5000);
-    dispatch({ type: "RESUME_SNAPSHOT", phase: restoredPhase });
-    setResumePrompt(null);
-    // Restart GPS for outdoor runs that were active. Paused runs
-    // get GPS back on user-driven Resume (handleResume below); we
-    // only re-arm here when the snapshot itself was active.
-    // A run stored before Pgm8 as `activityType: "treadmill"` reads as
-    // a treadmill run too (`isTreadmillRun`), so it resumes without GPS.
-    if (isOutdoorGpsRun(resumePrompt.config) && restoredPhase === "active") {
-      gps.start();
-    }
-    haptic("medium");
   }, [
     resumePrompt,
     resumeCoaching,
@@ -1889,7 +1903,6 @@ export default function Run() {
     );
     // A one-shot reaction to the address, consumed above so it cannot
     // repeat; the stored run is read outside React.
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- see above
     if (resumePrompt && !resumeCoaching?.fallback) resumeFromStrip();
   }, [
     resumeRequested,
@@ -2402,6 +2415,7 @@ export default function Run() {
   }, [player.state.index, player, sessionSegments, audioCues, cueSeed]);
 
   const finishRun = (distanceOverride?: number, requireDurable = false) => {
+    if (finishedRef.current) return false;
     // Persist the finished review before navigating. A relaunch can reopen
     // RunSummary with its original run ID and stopped clock.
     const finishedAt = Date.now();
@@ -3174,10 +3188,7 @@ export default function Run() {
                         }}
                       />
                     ))}
-                    <p
-                      className="text-micro ml-2 font-mono"
-                      style={{ color: "rgba(255,255,255,0.5)" }}
-                    >
+                    <p className="text-micro ml-2 font-mono text-stage-muted">
                       {acc ? `\u00B1${Math.round(acc)} m` : "---"}
                     </p>
                   </div>
@@ -3191,10 +3202,7 @@ export default function Run() {
                       ? "Location is off for Tropos"
                       : "Finding GPS"}
                   </p>
-                  <p
-                    className="text-sm text-center max-w-[260px]"
-                    style={{ color: "rgba(255,255,255,0.6)" }}
-                  >
+                  <p className="text-sm text-center max-w-[260px] text-stage-muted">
                     {locationDenied
                       ? isNativePlatform()
                         ? "Turn it on in Settings to track this run with GPS, or track it without GPS."
@@ -3247,10 +3255,7 @@ export default function Run() {
                         >
                           Start anyway
                         </Button>
-                        <p
-                          className="text-xs text-center mt-2"
-                          style={{ color: "rgba(255,255,255,0.5)" }}
-                        >
+                        <p className="text-xs text-center mt-2 text-stage-muted">
                           Your run starts by itself when GPS finds you.
                         </p>
                       </div>
@@ -3264,17 +3269,15 @@ export default function Run() {
                      Start anyway it is the quieter choice. */
                       <div className="w-full">
                         {locationDenied ? (
-                          <button
-                            type="button"
+                          <Button
+                            variant="sport"
+                            size="lg"
+                            fullWidth
                             onClick={handleSwitchToManual}
-                            className="w-full py-3.5 rounded-2xl font-semibold text-sm transition-transform active:scale-95"
-                            style={{
-                              background: THEME.running,
-                              color: "hsl(var(--stage))",
-                            }}
+                            className="rounded-2xl"
                           >
                             Track without GPS
-                          </button>
+                          </Button>
                         ) : (
                           <Button
                             variant="ghost"
@@ -3285,10 +3288,7 @@ export default function Run() {
                             Track without GPS
                           </Button>
                         )}
-                        <p
-                          className="text-xs text-center mt-2"
-                          style={{ color: "rgba(255,255,255,0.5)" }}
-                        >
+                        <p className="text-xs text-center mt-2 text-stage-muted">
                           Record time now and enter distance after.
                         </p>
                       </div>
@@ -3464,11 +3464,11 @@ export default function Run() {
 
                 {autoPaused && (
                   <div
-                    className="max-w-full rounded-2xl bg-warning-bg px-3 py-2 text-center"
+                    className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-3 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
                     role="status"
                     aria-live="polite"
                   >
-                    <p className="text-xs text-balance text-warning-strong">
+                    <p className="text-xs font-medium text-balance text-stage-foreground">
                       Auto-paused · start moving to resume
                     </p>
                   </div>
@@ -3476,11 +3476,11 @@ export default function Run() {
 
                 {bgGapBanner && (
                   <div
-                    className="max-w-full rounded-2xl bg-warning-bg px-4 py-2 text-center motion-safe:animate-pulse"
+                    className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-4 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
                     role="status"
                     aria-live="polite"
                   >
-                    <p className="text-xs text-balance text-warning-strong">
+                    <p className="text-xs font-medium text-balance text-stage-foreground">
                       {bgGapBanner}
                     </p>
                   </div>
@@ -3526,12 +3526,16 @@ export default function Run() {
                   if (gapSeconds < 8) return null;
                   return (
                     <div
-                      className="max-w-full rounded-2xl bg-destructive-bg px-4 py-2 text-center motion-safe:animate-pulse"
+                      className="max-w-full rounded-2xl border border-white/15 bg-stage-raised/90 px-4 py-2 text-center backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage-raised"
                       role="status"
                       aria-live="polite"
                     >
-                      <p className="text-xs text-balance text-destructive-strong">
-                        GPS recovering · last fix {Math.round(gapSeconds)}s ago
+                      <p className="text-xs font-medium text-balance text-stage-foreground">
+                        GPS recovering · last fix{" "}
+                        <span className="font-mono tabular-nums">
+                          {Math.round(gapSeconds)}s
+                        </span>{" "}
+                        ago
                       </p>
                     </div>
                   );
@@ -3645,6 +3649,7 @@ export default function Run() {
           description="This can’t be undone."
           confirmLabel="Discard"
           destructive
+          tone="dark"
           onConfirm={() => {
             haptic("heavy");
             setShowDiscardConfirm(false);
@@ -3665,6 +3670,7 @@ export default function Run() {
           title="Leave this run?"
           description="Your progress is saved. You can resume where you left off."
           confirmLabel="Leave"
+          tone="dark"
           onConfirm={() => {
             setShowLeaveConfirm(false);
             if (timer.isRunning) timer.pause();

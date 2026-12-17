@@ -32,6 +32,7 @@ import { X } from "lucide-react";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { cn } from "@/lib/utils";
+import IconButton from "./IconButton";
 
 interface BottomSheetProps {
   open: boolean;
@@ -111,7 +112,7 @@ export function BottomSheet({
    * visual viewport too, so a tall sheet scrolls internally rather than
    * running off the top.
    */
-  const keyboardInset = useKeyboardInset();
+  const keyboardInset = useKeyboardInset(open);
   return (
     <Drawer.Root
       open={open}
@@ -120,7 +121,10 @@ export function BottomSheet({
     >
       <Drawer.Portal>
         <Drawer.Overlay
-          className={cn("fixed inset-0 bg-black/50 z-40", overlayClassName)}
+          className={cn(
+            "fixed inset-0 z-40 bg-black/45 backdrop-blur-[6px] transparency-reduce:backdrop-blur-none transparency-reduce:bg-black/60",
+            overlayClassName
+          )}
         />
         <Drawer.Content
           /* No description supplied -> explicitly declare there is no
@@ -135,7 +139,7 @@ export function BottomSheet({
                Duo's side column (0 on a portrait iPhone); from 640 it is a
                phone's width, centred, clear of it already. */
             "max-sm:pl-[var(--safe-left)] max-sm:pr-[var(--safe-right)]",
-            "rounded-t-2xl flex flex-col bg-card sheet-surface safe-area-pb",
+            "rounded-t-3xl flex flex-col bg-background sheet-surface safe-area-pb",
             maxHeight,
             className
           )}
@@ -186,14 +190,13 @@ export function BottomSheet({
                     ) : null}
                   </div>
                   {dismissible && (
-                    <button
-                      type="button"
+                    <IconButton
+                      variant="ghost"
                       aria-label="Close sheet"
+                      icon={<X className="size-[18px]" />}
                       onClick={() => onOpenChange(false)}
-                      className="h-[44px] w-[44px] -mr-2 -mt-1 shrink-0 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/60 active:scale-95 motion-safe:transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    >
-                      <X className="h-[18px] w-[18px]" aria-hidden="true" />
-                    </button>
+                      className="-mr-2 -mt-1 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/60"
+                    />
                   )}
                 </div>
               ) : null}

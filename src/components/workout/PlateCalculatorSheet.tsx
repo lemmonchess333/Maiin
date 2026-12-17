@@ -14,6 +14,7 @@ import {
   LIGHT_BAR_LB,
   addPlatePerSide,
   barbellTotalFromPlates,
+  nearestPlatesInKit,
   plateKitDenominations,
   platesInKit,
   removePlatePerSide,
@@ -227,7 +228,7 @@ export default function PlateCalculatorSheet({
   const lightBar = unit === "lbs" ? LIGHT_BAR_LB : LIGHT_BAR_KG;
   const bar = useLightBar ? lightBar : standardBar;
   const kitOptions = { smallPlates, barWeight: bar };
-  const baseBreakdown = platesInKit(weightKg, unit, kitOptions);
+  const baseBreakdown = nearestPlatesInKit(weightKg, unit, kitOptions);
   const denominations = plateKitDenominations(unit, smallPlates);
 
   const activeDraft =
@@ -329,7 +330,10 @@ export default function PlateCalculatorSheet({
           <Button
             variant={!useLightBar ? "lifting-tinted" : "secondary"}
             aria-pressed={!useLightBar}
-            onClick={() => setUseLightBar(false)}
+            onClick={() => {
+              haptic("light");
+              setUseLightBar(false);
+            }}
           >
             <span className="whitespace-nowrap">
               <span className="font-mono tabular-nums">{standardBar}</span>{" "}
@@ -339,7 +343,10 @@ export default function PlateCalculatorSheet({
           <Button
             variant={useLightBar ? "lifting-tinted" : "secondary"}
             aria-pressed={useLightBar}
-            onClick={() => setUseLightBar(true)}
+            onClick={() => {
+              haptic("light");
+              setUseLightBar(true);
+            }}
           >
             <span className="whitespace-nowrap">
               <span className="font-mono tabular-nums">{lightBar}</span> {label}{" "}
@@ -403,7 +410,10 @@ export default function PlateCalculatorSheet({
 
         {!isCustom && baseBreakdown && baseBreakdown.remainder > 0 && (
           <p className="text-xs text-muted-foreground leading-relaxed">
-            {baseBreakdown.remainder} {label} can’t be loaded with{" "}
+            <span className="font-mono tabular-nums">
+              {formatLoad(weightKg, unit)}
+            </span>{" "}
+            can’t be loaded with{" "}
             {smallPlates ? "this plate set" : "standard plates"}. Nearest:{" "}
             <span className="font-mono tabular-nums text-foreground">
               {baseBreakdown.loadable} {label}
@@ -458,7 +468,10 @@ export default function PlateCalculatorSheet({
               aria-expanded={showWarmup}
               aria-controls={warmupListId}
               className="min-h-11 justify-between px-1 text-foreground"
-              onClick={() => setShowWarmup((openState) => !openState)}
+              onClick={() => {
+                haptic("light");
+                setShowWarmup((openState) => !openState);
+              }}
             >
               <span>Warm-up ramp</span>
               <span className="inline-flex items-center gap-1.5 text-xs font-normal text-muted-foreground">

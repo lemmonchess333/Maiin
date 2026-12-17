@@ -46,9 +46,17 @@ export function useSpacePostLikes(
   // Track which (uid, spaceId) pair the seeded set belongs to so account
   // or space switches clear all state, while pagination ("Load more") only
   // reads likes/{uid} for the newly appended post IDs.
-  const scopeRef = useRef<string | null>(null);
+  const scopeRef = useRef<string>(`${uid ?? ""}:${spaceId}`);
   const seededIdsRef = useRef<Set<string>>(new Set());
   const reloadRef = useRef<number>(reloadNonce);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const scope = `${uid ?? ""}:${spaceId}`;
@@ -60,16 +68,18 @@ export function useSpacePostLikes(
     setDeltas({});
     if (scopeChanged) {
       seededIdsRef.current = new Set();
+      busyRef.current.clear();
       setLiked(new Set());
     }
   }, [uid, spaceId, reloadNonce]);
 
   // Seed liked state once per unseen postId within the current (uid, space).
+  // Mark IDs seeded only after the read settles without cancellation so a
+  // StrictMode double-invoke or fast postIds update never permanently skips them.
   useEffect(() => {
     if (!uid || postIds.length === 0) return;
     const unseen = postIds.filter((id) => !seededIdsRef.current.has(id));
     if (unseen.length === 0) return;
-    for (const id of unseen) seededIdsRef.current.add(id);
     let cancelled = false;
     Promise.all(
       unseen.map(async (postId) => {
@@ -77,14 +87,18 @@ export function useSpacePostLikes(
           const snap = await getDoc(
             doc(db, "spaces", spaceId, "posts", postId, "likes", uid)
           );
-          return snap.exists() ? postId : null;
+          return { postId, ok: true, liked: snap.exists() };
         } catch {
-          return null;
+          return { postId, ok: false, liked: false };
         }
       })
     ).then((results) => {
       if (cancelled) return;
-      const found = results.filter((r): r is string => r !== null);
+      const found: string[] = [];
+      for (const r of results) {
+        if (r.ok) seededIdsRef.current.add(r.postId);
+        if (r.liked) found.push(r.postId);
+      }
       if (found.length === 0) return;
       setLiked((prev) => {
         const next = new Set(prev);
@@ -110,6 +124,7 @@ export function useSpacePostLikes(
         showRestrictedToast();
         return;
       }
+      const startScope = `${uid}:${spaceId}`;
       busyRef.current.add(postId);
       haptic("light");
       // Optimistic flip.
@@ -127,6 +142,7 @@ export function useSpacePostLikes(
         const serverLiked = await toggleSpacePostLike(spaceId, postId, {
           fromName,
         });
+        if (!mountedRef.current || scopeRef.current !== startScope) return;
         // Reconcile if the server disagrees (e.g. a stale seed).
         if (serverLiked === wasLiked) {
           setLiked((prev) => {
@@ -141,6 +157,7 @@ export function useSpacePostLikes(
           }));
         }
       } catch (err) {
+        if (!mountedRef.current || scopeRef.current !== startScope) return;
         // Revert the optimistic flip — honest failure, no silent lie.
         logger.error("[SpaceLikes] toggle failed:", err);
         setLiked((prev) => {
@@ -156,7 +173,9 @@ export function useSpacePostLikes(
         if (isRestrictedRefusal(err)) showRestrictedToast();
         else toast.error("Couldn’t update. Try again.");
       } finally {
-        busyRef.current.delete(postId);
+        if (scopeRef.current === startScope) {
+          busyRef.current.delete(postId);
+        }
       }
     },
     [uid, spaceId, liked, fromName, isRestricted]

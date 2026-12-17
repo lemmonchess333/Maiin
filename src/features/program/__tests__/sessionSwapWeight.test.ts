@@ -7,7 +7,7 @@
  * S2).
  */
 import { describe, it, expect } from "vitest";
-import { swappedForToday } from "../sessionSwap";
+import { keptSwap, swappedForToday } from "../sessionSwap";
 import { scaleLoadForReps } from "../represcribe";
 import { normalizeExercise, type ProgramExercise } from "../programTypes";
 import { lbToKg } from "@/lib/weightUnits";
@@ -134,5 +134,40 @@ describe("Swap for today, on the lift's kit (Lift5, Lift18)", () => {
     expect(swapped).toMatchObject({ reps: 10, baseReps: 10 });
     expect(swapped.repUnit).toBeUndefined();
     expect(swapped.weight).toBe(122.5);
+  });
+
+  it("enforces safety floors on dumbbell, easy-bodyweight, and floor-deadlift swaps", () => {
+    const heavyMain = slot({
+      name: "Bench Press",
+      exerciseId: "bench-press",
+      movementCategory: "horizontal_push",
+      sets: 4,
+      baseSets: 4,
+      reps: 5,
+      baseReps: 5,
+      repRangeMax: undefined,
+      weight: 100,
+      progressionType: "linear",
+    });
+
+    const dbSwap = swappedForToday(heavyMain, "db-bench", {
+      lastSets: done(30, 5),
+    });
+    expect(dbSwap.reps).toBe(5);
+    expect(dbSwap.baseReps).toBe(5);
+
+    const bwSwap = swappedForToday(heavyMain, "push-ups");
+    expect(bwSwap.reps).toBe(8);
+    expect(bwSwap.baseReps).toBe(8);
+
+    const dlSwap = swappedForToday(heavyMain, "deadlift", {
+      lastSets: done(140, 5),
+    });
+    expect(dlSwap.sets).toBe(3);
+    expect(dlSwap.baseSets).toBe(3);
+
+    const keptDl = keptSwap(heavyMain, dlSwap);
+    expect(keptDl.sets).toBe(3);
+    expect(keptDl.baseSets).toBe(3);
   });
 });

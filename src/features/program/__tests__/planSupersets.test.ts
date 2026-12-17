@@ -71,6 +71,11 @@ describe("what may pair (Lift22 calls 2 and 3, STATUS 2026-11-12)", () => {
     expect(canPair(lift("db-curl"), lift("hammer-curl"))).toBe(false);
   });
 
+  it("never pairs a compound with an isolation targeting its taxed secondary muscle", () => {
+    expect(canPair(lift("db-bench"), lift("rope-tricep-pushdown"))).toBe(false);
+    expect(canPair(lift("seated-row"), lift("db-curl"))).toBe(false);
+  });
+
   it("never pairs two supporting compounds", () => {
     expect(canPair(lift("db-bench"), lift("db-shoulder-press"))).toBe(false);
   });
@@ -133,6 +138,20 @@ describe("a pair on the clock (Lift22 call 4)", () => {
       estimateSessionSeconds(straight, rest) -
         estimateSessionSeconds(paired, rest)
     ).toBe(3 * curlRest);
+  });
+
+  it("prices a compound + isolation superset round at the longer member's rest", () => {
+    const straight = [lift("hack-squat"), lift("standing-calf-raise")];
+    const paired = writePairs(straight);
+    const rest = { sessionMinutes: 45 };
+    const squatRest = restSecondsFor(straight[0], rest);
+    const calfRest = restSecondsFor(straight[1], rest);
+    expect(squatRest).toBeGreaterThan(calfRest);
+    // Saves only the shorter (calf) rest per round, keeping the squat's full rest.
+    expect(
+      estimateSessionSeconds(straight, rest) -
+        estimateSessionSeconds(paired, rest)
+    ).toBe(3 * calfRest);
   });
 });
 

@@ -50,16 +50,32 @@ export function maxHrFromAge(age: number): number {
   return Math.round(208 - 0.7 * age);
 }
 
-/** The five zones as bpm bands for a given max HR. Empty when maxHr invalid. */
-export function hrZones(maxHr: number): HrZone[] {
+function hasValidRestingHr(
+  maxHr: number,
+  restingHr: number | undefined
+): restingHr is number {
+  return (
+    typeof restingHr === "number" &&
+    Number.isFinite(restingHr) &&
+    restingHr >= 30 &&
+    restingHr < maxHr - 20
+  );
+}
+
+/** The five zones as bpm bands for a given max HR (using Karvonen HRR when a
+ *  valid `restingHr` is provided, otherwise classic %HRmax). Empty when maxHr invalid. */
+export function hrZones(maxHr: number, restingHr?: number): HrZone[] {
   if (!Number.isFinite(maxHr) || maxHr <= 0) return [];
+  const useHrr = hasValidRestingHr(maxHr, restingHr);
+  const reserve = useHrr ? maxHr - restingHr : maxHr;
+  const floor = useHrr ? restingHr : 0;
   return ([1, 2, 3, 4, 5] as ZoneNumber[]).map((z) => {
     const [minPct, maxPct] = ZONE_PCT[z];
     return {
       zone: z,
       name: ZONE_NAMES[z],
-      minBpm: Math.round(maxHr * minPct),
-      maxBpm: Math.round(maxHr * maxPct),
+      minBpm: Math.round(floor + reserve * minPct),
+      maxBpm: Math.round(floor + reserve * maxPct),
       minPct,
       maxPct,
     };
@@ -69,11 +85,18 @@ export function hrZones(maxHr: number): HrZone[] {
 /**
  * Zone (1–5) for a heart rate, or 0 when below Z1 (very easy / not yet warm).
  * Boundaries are inclusive-lower; the top of Z5 is open upward (an HR above
- * the estimated max still reads Z5 rather than falling off).
+ * the estimated max still reads Z5 rather than falling off). Uses Karvonen
+ * HRR when a valid `restingHr` is supplied.
  */
-export function zoneForHr(hr: number, maxHr: number): 0 | ZoneNumber {
+export function zoneForHr(
+  hr: number,
+  maxHr: number,
+  restingHr?: number
+): 0 | ZoneNumber {
   if (!Number.isFinite(hr) || hr <= 0 || maxHr <= 0) return 0;
-  const pct = hr / maxHr;
+  const pct = hasValidRestingHr(maxHr, restingHr)
+    ? (hr - restingHr) / (maxHr - restingHr)
+    : hr / maxHr;
   if (pct < 0.5) return 0;
   if (pct < 0.6) return 1;
   if (pct < 0.7) return 2;
@@ -113,7 +136,8 @@ export function targetZoneForRun(
   type: RunIntensity,
   maxHr: number,
   /** A race's distance, which sets its zone. */
-  raceDistanceKm?: number
+  raceDistanceKm?: number,
+  restingHr?: number
 ): HrZone | null {
   if (!Number.isFinite(maxHr) || maxHr <= 0) return null;
   const z =
@@ -121,7 +145,7 @@ export function targetZoneForRun(
       ? 5
       : ZONE_FOR_INTENSITY[type];
   if (!z) return null;
-  return hrZones(maxHr).find((b) => b.zone === z) ?? null;
+  return hrZones(maxHr, restingHr).find((b) => b.zone === z) ?? null;
 }
 
 /**

@@ -271,12 +271,13 @@ function source(path: string): string {
   );
 }
 
-describe("Train's two halves and the run week", () => {
-  it("the switch between lifting and running", () => {
+describe("Train's unified week strip and the run week", () => {
+  it("replaces the Lift | Run switch with the unified week strip", () => {
     const program = source("pages/Program.tsx");
-    expect(program).toContain(`ariaLabel="${TRAIN.mode}"`);
-    expect(program).toContain(`<span>${TRAIN.lift}</span>`);
-    expect(program).toContain(`<span>${TRAIN.run}</span>`);
+    expect(program).toContain("<UnifiedTrainWeekStrip");
+    const strip = source("components/program/UnifiedTrainWeekStrip.tsx");
+    expect(strip).toContain(`"${TRAIN.runWeek}"`);
+    expect(strip).toContain(`"${TRAIN.trainingWeek}"`);
   });
 
   it("labels each day's run with the function the journeys read it by", () => {

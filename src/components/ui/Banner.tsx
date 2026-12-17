@@ -46,7 +46,6 @@
 import type { ReactNode } from "react";
 import { Info, AlertTriangle, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { THEME } from "@/lib/theme";
 
 export type BannerVariant = "info" | "warning" | "neutral";
 
@@ -68,16 +67,10 @@ interface BannerProps {
 }
 
 interface VariantStyle {
-  /** Surface + border classes — the DS1b token path (--running). Present
-   *  for variants whose colour has a sport token. */
-  surfaceClass?: string;
+  /** Surface + border classes — semantic token path (`--running`, `--warning`, `--muted`). */
+  surfaceClass: string;
   /** Icon + emphasis text colour class (token path). */
-  accentClass?: string;
-  /** Inline surface background — the no-token fallback. Amber warning is
-   *  out of DS1b scope, so it stays a computed alpha on a theme const. */
-  background?: string;
-  /** Inline accent — paired with `background` on the no-token path. */
-  accent?: string;
+  accentClass: string;
   /** The description's colour. The secondary grey misses 4.5:1 on the
    *  coral and amber washes, so a tinted banner's body is foreground; the
    *  neutral banner sits on the muted tile, where the grey passes. */
@@ -88,16 +81,6 @@ interface VariantStyle {
   DefaultIcon: typeof Info;
 }
 
-/* Tint alphas:
- *   info    coral 6%  (Run7 Q7 + Q10) — running discipline neutral
- *   warning amber 8%  (Run7 Q10)
- *
- * Dark-mode visibility floor (12–15% per Q10) is applied via a class
- * suffix below — the inline alpha is the light-mode value; the
- * Tailwind `dark:` class layer bumps it up via a CSS variable when
- * needed. For now we leave the inline value as the light spec since
- * existing banners across the file follow the same pattern; the
- * dark-mode bump lands when banners migrate in B2.6. */
 const VARIANT_STYLES: Record<BannerVariant, VariantStyle> = {
   info: {
     // coral 6% surface + ~19% border (was `${THEME.running}0F` / `30`),
@@ -109,8 +92,9 @@ const VARIANT_STYLES: Record<BannerVariant, VariantStyle> = {
     DefaultIcon: Info,
   },
   warning: {
-    background: `${THEME.amber}14`, // 8% in hex
-    accent: THEME.amber,
+    // Semantic warning surface + AA-passing warning-strong icon in both themes.
+    surfaceClass: "bg-warning-bg border-warning/20",
+    accentClass: "text-warning-strong",
     descriptionClass: "text-foreground",
     role: "alert",
     DefaultIcon: AlertTriangle,
@@ -150,20 +134,10 @@ export function Banner({
         onDismiss
           ? "grid-cols-[auto_minmax(0,1fr)_auto]"
           : "grid-cols-[auto_minmax(0,1fr)]",
-        // Border at higher alpha so the surface reads as a contained
-        // element on white. The token path carries its own border via
-        // surfaceClass (border-running/19); the inline path keeps the
-        // `${accent}30` border. Matches existing banner pattern in
-        // ProgrammeRunSection.
         "border",
         style.surfaceClass,
         className
       )}
-      style={
-        style.background
-          ? { background: style.background, borderColor: `${style.accent}30` }
-          : undefined
-      }
     >
       <span
         aria-hidden="true"
@@ -171,7 +145,6 @@ export function Banner({
           "col-start-1 row-start-1 mt-0.5 @max-[16em]:hidden",
           style.accentClass
         )}
-        style={style.accent ? { color: style.accent } : undefined}
       >
         {icon ?? <IconComponent className="size-4" />}
       </span>
@@ -195,7 +168,7 @@ export function Banner({
           aria-label={dismissLabel ?? "Dismiss"}
           // Visual stays a quiet 24px glyph; the pseudo-element extends the
           // hit area to the 44px floor without growing the banner.
-          className="col-start-3 row-start-1 row-end-3 -m-1 p-1 relative before:absolute before:-inset-2.5 before:content-[''] rounded-md text-muted-foreground hover:text-foreground transition active:scale-95 @max-[16em]:row-end-2 @max-[16em]:self-start"
+          className="col-start-3 row-start-1 row-end-3 -m-1 p-1 relative before:absolute before:-inset-2.5 before:content-[''] rounded-md text-muted-foreground hover:text-foreground transition-[color,transform] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary @max-[16em]:row-end-2 @max-[16em]:self-start"
         >
           <X className="size-4" />
         </button>

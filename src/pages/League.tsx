@@ -52,7 +52,7 @@ export default function League() {
   const { profile } = useAuth();
   const navigate = useNavigate();
   const league = useLeague(uid);
-  const { blocked } = useBlockedUsers();
+  const { blocked, ready: blockedReady = true } = useBlockedUsers();
   const { isRestricted } = useRestrictedStatus(uid ?? undefined);
   const sharing = useLeagueJoin(league.reload);
   const optedIn = profile?.leagueOptIn === true;
@@ -70,7 +70,10 @@ export default function League() {
         variant="ghost"
         loading={sharing.busy === "leave"}
         className="text-destructive-strong hover:bg-destructive/10"
-        onClick={() => setConfirmLeave(true)}
+        onClick={() => {
+          haptic("light");
+          setConfirmLeave(true);
+        }}
       >
         Leave the league
       </Button>
@@ -78,7 +81,7 @@ export default function League() {
   );
 
   let body: ReactNode;
-  if (!uid || league.loading) {
+  if (!uid || league.loading || !blockedReady) {
     body = (
       <ul aria-label="Loading the league" className="space-y-2">
         {[0, 1, 2, 3].map((i) => (
@@ -201,7 +204,7 @@ export default function League() {
       <ConfirmDialog
         open={confirmLeave}
         title="Leave the league?"
-        description="Your row comes out of this week’s group now, and you won’t be placed in the next one. You can join again from Social, starting in Bronze."
+        description="Your row comes out of this week’s group now, and you won’t be placed in the next one. You can join again any time, starting in Bronze."
         confirmLabel="Leave"
         destructive
         onConfirm={() => {

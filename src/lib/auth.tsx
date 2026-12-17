@@ -1,11 +1,13 @@
 import {
   createContext,
   useCallback,
+  useLayoutEffect,
   useMemo,
   use,
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -69,6 +71,7 @@ import type { EmailConsentRecord } from "@/lib/emailConsent";
 import { auth } from "./firebaseApp";
 import { logger } from "./logger";
 import { traceBoot } from "@/lib/bootTrace";
+import { recordAuthResolved, recordProfileReady } from "@/lib/perfTelemetry";
 import { rememberSignInMethod, signInMethodOf } from "./signInMethod";
 import type { Goal } from "./types";
 import type {
@@ -475,6 +478,9 @@ export interface UserProfileSocial {
    *  user's home/start isn't broadcast to followers. Explicit `false` opts
    *  out (shares the full route, subject to any explicit privacy zones). */
   hideSharedRouteEnds?: boolean;
+  /** Lock S5: opt-in switch to mirror active streak onto users/{uid}/public/profile.
+   *  Default off (false / absent) so streaks stay private unless enabled. */
+  showStreakOnProfile?: boolean;
 }
 
 /** Run and schedule configuration */
@@ -975,7 +981,40 @@ interface AuthContextType {
  */
 export type ProfileLoad = "loading" | "ready" | "missing" | "failed";
 
+export interface AuthIdentityContextType {
+  user: User | null;
+  loading: boolean;
+  profileLoad: ProfileLoad;
+  watchAccountCleanup: { retry: () => void } | null;
+}
+
+export interface AuthActionsContextType {
+  signIn: (email: string, password: string) => Promise<void>;
+  signUp: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
+  signInWithApple: () => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  fetchSignInMethods: (email: string) => Promise<string[]>;
+  signOut: () => Promise<void>;
+  updateProfile: (
+    data: Partial<UserProfile>,
+    options?: UpdateProfileOptions
+  ) => Promise<UpdateProfileResult>;
+  updateShareDefaults: (answers: ShareDefaults) => Promise<UpdateProfileResult>;
+  refreshProfile: (options?: {
+    until?: (data: Record<string, unknown>) => boolean;
+  }) => Promise<void>;
+}
+
+interface AuthProfileStore {
+  getSnapshot: () => UserProfile | null;
+  subscribe: (listener: () => void) => () => void;
+}
+
 const AuthContext = createContext<AuthContextType | null>(null);
+const AuthIdentityContext = createContext<AuthIdentityContextType | null>(null);
+const AuthActionsContext = createContext<AuthActionsContextType | null>(null);
+const AuthProfileStoreContext = createContext<AuthProfileStore | null>(null);
 
 /**
  * The signed-in uid, on its own context.
@@ -1189,6 +1228,29 @@ async function clearOutgoingWatchAccount(
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  // Mirrors `profile` for narrow slice subscriptions (`useProfileSelector`)
+  // and stable action callbacks (`updateShareDefaults`) without forcing
+  // AuthActionsContext or non-matching slice subscribers to re-render.
+  const profileRef = useRef<UserProfile | null>(null);
+  const profileListenersRef = useRef<Set<() => void>>(new Set());
+  const profileStore = useMemo<AuthProfileStore>(
+    () => ({
+      getSnapshot: () => profileRef.current,
+      subscribe: (listener) => {
+        profileListenersRef.current.add(listener);
+        return () => {
+          profileListenersRef.current.delete(listener);
+        };
+      },
+    }),
+    []
+  );
+  useLayoutEffect(() => {
+    profileRef.current = profile;
+    for (const listener of profileListenersRef.current) {
+      listener();
+    }
+  }, [profile]);
   const [loading, setLoading] = useState(true);
   /* The last read of this account's profile failed. It matters only while
      no profile is held: with one, the app carries on with it. */
@@ -1298,6 +1360,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         traceBoot("Sign-in answer was out of date");
         return;
       }
+      recordAuthResolved(Boolean(uid));
 
       stopSubscriptionUpdates();
       stopSubscriptionUpdates = () => {};
@@ -1444,6 +1507,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setProfile(cachedProfile);
             syncDarkMode(cachedProfile.darkMode);
             setLoading(false);
+            recordProfileReady("cache");
           }
         } catch {
           // Cache miss / persistence unavailable — fall through to the server
@@ -1462,6 +1526,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const safeProfile = hydrateProfile(firebaseUser.uid, data);
             setProfile(safeProfile);
             syncDarkMode(safeProfile.darkMode);
+            recordProfileReady("server");
             // Boot reconciliation writes — run at most once per uid per session
             // (onAuthStateChanged fires several times per sign-in; without the
             // guard each emission re-issued these).
@@ -1845,9 +1910,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
        link via the Admin SDK (works for any account) and emails it via
        Resend, so a Google/Apple user can set a password. Matches Spotify /
        MyFitnessPal. Native uses the same callable. */
-    const { getFunctions, httpsCallable } = await import("firebase/functions");
+    const [{ httpsCallable }, { getFirebaseFunctions }] = await Promise.all([
+      import("firebase/functions"),
+      import("./firebaseFunctions"),
+    ]);
     const fn = httpsCallable<{ email: string }, { ok: boolean }>(
-      getFunctions(),
+      getFirebaseFunctions(),
       "sendPasswordResetLinkCallable"
     );
     await fn({ email: email.trim() });
@@ -2062,8 +2130,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         (type) => answers[type] !== undefined
       );
       if (types.length === 0) return { ok: true };
+      const currentProfile = profileRef.current;
       const before =
-        profile?.uid === writeUid ? profile.shareDefaults : undefined;
+        currentProfile?.uid === writeUid
+          ? currentProfile.shareDefaults
+          : undefined;
 
       // Shown before the write settles, and synchronously with dropping
       // this device's own answers for these types: an answer given now
@@ -2113,7 +2184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: false, error: err };
       }
     },
-    [user, profile]
+    [user]
   );
 
   const refreshProfile = useCallback(
@@ -2192,6 +2263,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ? "failed"
           : "missing";
 
+  const identityValue = useMemo<AuthIdentityContextType>(
+    () => ({
+      user,
+      loading: loading || leavingForReload,
+      profileLoad,
+      watchAccountCleanup,
+    }),
+    [user, loading, leavingForReload, profileLoad, watchAccountCleanup]
+  );
+
+  const actionsValue = useMemo<AuthActionsContextType>(
+    () => ({
+      ...credentialActions,
+      resetPassword,
+      fetchSignInMethods,
+      updateProfile,
+      updateShareDefaults,
+      refreshProfile,
+    }),
+    [
+      credentialActions,
+      resetPassword,
+      fetchSignInMethods,
+      updateProfile,
+      updateShareDefaults,
+      refreshProfile,
+    ]
+  );
+
   const value = useMemo(
     () => ({
       user,
@@ -2225,12 +2325,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Memoised on the uid alone — this is the whole point of the second
   // context. `children` is a stable prop reference across AuthProvider's own
   // re-renders, so when only `value` changes React re-renders this Provider
-  // but bails out of the subtree, and uid consumers stay put.
+  // but bails out of the subtree, and uid/identity/actions consumers stay put.
   const uid = user?.uid ?? null;
 
   return (
     <AuthContext.Provider value={value}>
-      <AuthUidContext.Provider value={uid}>{children}</AuthUidContext.Provider>
+      <AuthIdentityContext.Provider value={identityValue}>
+        <AuthActionsContext.Provider value={actionsValue}>
+          <AuthProfileStoreContext.Provider value={profileStore}>
+            <AuthUidContext.Provider value={uid}>
+              {children}
+            </AuthUidContext.Provider>
+          </AuthProfileStoreContext.Provider>
+        </AuthActionsContext.Provider>
+      </AuthIdentityContext.Provider>
     </AuthContext.Provider>
   );
 }
@@ -2240,6 +2348,98 @@ export function useAuth() {
   const ctx = use(AuthContext);
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
+}
+
+/**
+ * Auth identity (`user`, `loading`, `watchAccountCleanup`) decoupled from
+ * `profile`. Consumers do not re-render on `updateProfile()` or
+ * `refreshProfile()` writes.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAuthIdentity(): AuthIdentityContextType {
+  const ctx = use(AuthIdentityContext);
+  if (!ctx) throw new Error("useAuthIdentity must be used within AuthProvider");
+  return ctx;
+}
+
+/**
+ * The signed-in Firebase `User` object, decoupled from `profile` mutations.
+ * Prefer `useUid()` when only the uid string is needed; use `useAuthUser()`
+ * when you need `user.email`, `user.emailVerified`, `user.getIdToken`, or
+ * `user`'s object identity without re-rendering on profile writes.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAuthUser(): User | null {
+  return useAuthIdentity().user;
+}
+
+/**
+ * Auth and profile mutation callbacks (`signIn`, `signOut`, `updateProfile`,
+ * `updateShareDefaults`, `refreshProfile`, …), decoupled from `profile`
+ * reads so action-only consumers never re-render when profile fields change.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useAuthActions(): AuthActionsContextType {
+  const ctx = use(AuthActionsContext);
+  if (!ctx) throw new Error("useAuthActions must be used within AuthProvider");
+  return ctx;
+}
+
+/**
+ * Subscribes to a narrow derived slice of `UserProfile` via
+ * `useSyncExternalStore`. The calling component only re-renders when
+ * `isEqual(prevSlice, nextSlice)` returns `false` — unrelated `updateProfile`
+ * writes (water, weight, settings, streak, …) bail out with zero re-render.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useProfileSelector<T>(
+  selector: (profile: UserProfile | null) => T,
+  isEqual: (a: T, b: T) => boolean = Object.is
+): T {
+  const store = use(AuthProfileStoreContext);
+  if (!store)
+    throw new Error("useProfileSelector must be used within AuthProvider");
+  const cacheRef = useRef<{ initialized: boolean; value: T }>({
+    initialized: false,
+    value: undefined as T,
+  });
+  const getSelected = useCallback(() => {
+    const next = selector(store.getSnapshot());
+    if (cacheRef.current.initialized && isEqual(cacheRef.current.value, next)) {
+      return cacheRef.current.value;
+    }
+    cacheRef.current = { initialized: true, value: next };
+    return next;
+  }, [store, selector, isEqual]);
+  return useSyncExternalStore(store.subscribe, getSelected, getSelected);
+}
+
+const NOOP_SUBSCRIBE = () => () => {};
+
+/**
+ * Like `useProfileSelector`, but returns `selector(null)` when rendered outside
+ * `AuthProvider` (e.g., standalone hook unit tests) instead of throwing.
+ */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useOptionalProfileSelector<T>(
+  selector: (profile: UserProfile | null) => T,
+  isEqual: (a: T, b: T) => boolean = Object.is
+): T {
+  const store = use(AuthProfileStoreContext);
+  const cacheRef = useRef<{ initialized: boolean; value: T }>({
+    initialized: false,
+    value: undefined as T,
+  });
+  const subscribe = store ? store.subscribe : NOOP_SUBSCRIBE;
+  const getSelected = useCallback(() => {
+    const next = selector(store ? store.getSnapshot() : null);
+    if (cacheRef.current.initialized && isEqual(cacheRef.current.value, next)) {
+      return cacheRef.current.value;
+    }
+    cacheRef.current = { initialized: true, value: next };
+    return next;
+  }, [store, selector, isEqual]);
+  return useSyncExternalStore(subscribe, getSelected, getSelected);
 }
 
 /**

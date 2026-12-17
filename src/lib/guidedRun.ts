@@ -18,12 +18,7 @@
 import { THEME } from "@/lib/theme";
 
 export type SegmentType =
-  | "warmup"
-  | "easy"
-  | "moderate"
-  | "hard"
-  | "recovery"
-  | "cooldown";
+  "warmup" | "easy" | "moderate" | "hard" | "recovery" | "cooldown";
 
 export interface RunSegment {
   type: SegmentType;
@@ -42,14 +37,17 @@ export interface GuidedRunWorkout {
   segments: RunSegment[];
 }
 
+/* Monochromatic Running coral luminance scale (`THEME.routePace`) + calm
+   neutral chrome for bookend/recovery steps — matching `HeartRateSummaryCard`
+   and finished run splits instead of 5 hardcoded rainbow hexes. */
 const SEGMENT_COLORS: Record<SegmentType, string> = {
-  warmup: "#e09510",
-  easy: "#22b558",
-  moderate: "#3b7ee6",
-  hard: "#e04040",
+  warmup: THEME.chrome.grey,
+  easy: THEME.routePace.slow,
+  moderate: THEME.routePace.average,
+  hard: THEME.routePace.fast,
   // Grey, not the brand purple: purple means lifting (DS10).
   recovery: THEME.chrome.grey,
-  cooldown: "#06a8c8",
+  cooldown: THEME.chrome.grey,
 };
 
 export function getSegmentColor(type: SegmentType): string {

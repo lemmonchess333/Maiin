@@ -389,7 +389,9 @@ function weekendRunWeek(schedule: ScheduleDay[], both = false): ScheduleDay[] {
     (d) => (d.day === 0 || d.day === 6) && runsOn(d)
   ).length;
   if (onWeekend >= (both ? 2 : 1)) return schedule;
-  const weekend = [0, 6].find((day) => schedule[day].type === "rest");
+  const weekend = [0, 6].find(
+    (day) => schedule.find((d) => d.day === day)?.type === "rest"
+  );
   if (weekend === undefined) return schedule;
   const runDaysNow = schedule.filter(runsOn).map((d) => d.day);
   // Only a run-only day moves: a Both day would take its lift with it, and

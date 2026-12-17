@@ -17,6 +17,8 @@ import type { FoodFavourite } from "@/hooks/useFoodFavourites";
 const api = vi.hoisted(() => ({
   favourites: [] as FoodFavourite[],
   loading: false,
+  error: null as string | null,
+  retry: vi.fn(),
   removeFavourite: vi.fn(),
   restoreFavourite: vi.fn(),
   updateFavourite: vi.fn(),
@@ -32,6 +34,8 @@ vi.mock("@/hooks/useFoodFavourites", () => ({
   useFoodFavourites: () => ({
     favourites: api.favourites,
     loading: api.loading,
+    error: api.error,
+    retry: api.retry,
     removeFavourite: api.removeFavourite,
     restoreFavourite: api.restoreFavourite,
     updateFavourite: api.updateFavourite,
@@ -75,6 +79,7 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks();
   api.loading = false;
+  api.error = null;
   api.favourites = [
     food("mocha", "Mocha", 230),
     food("flat", "Flat white", 120),
@@ -178,6 +183,18 @@ describe("SettingsPantry", () => {
     expect(screen.getByText("Nothing in your pantry yet")).toBeInTheDocument();
   });
 
+  it("shows an error with Try again instead of empty state when the read fails", () => {
+    api.favourites = [];
+    api.error = "Couldn’t load your saved foods.";
+    renderPage();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn’t load your pantry"
+    );
+    expect(screen.queryByText("Nothing in your pantry yet")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(api.retry).toHaveBeenCalledOnce();
+  });
+
   it("creates a custom food via New food", async () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "New food" }));
@@ -214,8 +231,20 @@ describe("SettingsPantry", () => {
           servings: 4,
           cookedWeightGrams: 1600,
           ingredients: [
-            { name: "Turkey mince", calories: 1200, protein: 120, carbs: 0, fat: 40 },
-            { name: "Kidney beans", calories: 800, protein: 40, carbs: 160, fat: 8 },
+            {
+              name: "Turkey mince",
+              calories: 1200,
+              protein: 120,
+              carbs: 0,
+              fat: 40,
+            },
+            {
+              name: "Kidney beans",
+              calories: 800,
+              protein: 40,
+              carbs: 160,
+              fat: 8,
+            },
           ],
         },
       }),

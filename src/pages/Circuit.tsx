@@ -28,6 +28,11 @@ import {
 import { circuitKit } from "@/features/circuit/circuitMoves";
 import { circuitCounts } from "@/features/circuit/circuitRules";
 import {
+  clearCircuitDraft,
+  loadCircuitDraft,
+  saveCircuitDraft,
+} from "@/features/circuit/circuitDraft";
+import {
   CIRCUIT_SESSION_START,
   circuitClockRuns,
   stepCircuitSession,
@@ -46,7 +51,8 @@ import { useRunTimer } from "@/hooks/useRunTimer";
 import { useSessionPlayer } from "@/hooks/useSessionPlayer";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { createWorkoutCompletionId } from "@/hooks/useWorkoutDraft";
-import { useAuth } from "@/lib/auth";
+import { auth } from "@/lib/firebase";
+import { useProfileSelector, useUid } from "@/lib/auth";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { completeCircuit } from "@/lib/circuitCompletion";
 import { haptic } from "@/lib/haptic";
@@ -88,13 +94,17 @@ type CircuitHistory =
  */
 export default function Circuit() {
   const navigate = useNavigate();
-  const { user, profile } = useAuth();
+  const uid = useUid();
+  const equipment = useProfileSelector((p) => p?.equipment);
+  const injuries = useProfileSelector((p) => p?.injuries);
+  const weightKg = useProfileSelector((p) => p?.weightKg);
+  const displayName = useProfileSelector((p) => p?.displayName);
+  const photoURL = useProfileSelector((p) => p?.photoURL);
   const [session, dispatch] = useReducer(
     stepCircuitSession,
     CIRCUIT_SESSION_START
   );
-  const kit = circuitKit(profile?.equipment);
-  const injuries = profile?.injuries;
+  const kit = circuitKit(equipment);
 
   const [history, setHistory] = useState<CircuitHistory>({
     status: "reading",
@@ -103,7 +113,7 @@ export default function Circuit() {
   // the wait's answer: the offers move to their rungs. Once one is chosen,
   // the history it was chosen from stands.
   const pickingRef = useRef(true);
-  const uid = user?.uid;
+  const savingRef = useRef(false);
   useEffect(() => {
     if (!uid) return;
     let live = true;
@@ -157,18 +167,92 @@ export default function Circuit() {
   const timer = useRunTimer();
   const { rehydrate: setClock, recalcNow } = timer;
   const player = useSessionPlayer(segments, "manual");
+  const { restore: restorePlayer } = player;
   const [voice, setVoice] = useState(true);
   const audio = useAudioCues(voice, "off");
   const wakeLock = useWakeLock({ onNative: true });
-  const [completionId] = useState(createWorkoutCompletionId);
+  const completionIdRef = useRef(createWorkoutCompletionId());
   const [share, setShare] = useState<SessionShareAction | null>(null);
   const startedAtRef = useRef(0);
   // The session clock at the last tick the player was given: with the
   // player's seconds into its step, where that step began.
   const lastTickRef = useRef(0);
+  const draftCheckedUidRef = useRef<string | null>(null);
 
   const { phase } = session;
   const running = circuitClockRuns(phase);
+
+  // Restore an interrupted in-progress circuit (always paused, so background
+  // time never counts) or unsaved finish screen once the account is known.
+  useEffect(() => {
+    if (!uid || phase !== "picking" || draftCheckedUidRef.current === uid) {
+      return;
+    }
+    draftCheckedUidRef.current = uid;
+    const draft = loadCircuitDraft(uid);
+    if (!draft) return;
+    const draftSteps = circuitSteps(draft.circuit);
+    const draftSegments = circuitSegments(draft.circuit, draftSteps);
+    if (draft.checkpoint) {
+      restorePlayer(
+        draft.checkpoint,
+        draftSegments,
+        draft.elapsedSeconds,
+        0,
+        "manual"
+      );
+    }
+    setClock({ accumulatedSeconds: draft.elapsedSeconds, isRunning: false });
+    startedAtRef.current = draft.startedAt;
+    lastTickRef.current = draft.elapsedSeconds;
+    pickingRef.current = false;
+    completionIdRef.current = draft.completionId;
+    dispatch({
+      type: "restore",
+      circuit: draft.circuit,
+      phase: draft.phase,
+      finished: draft.finished,
+      effort: draft.effort,
+    });
+  }, [uid, phase, restorePlayer, setClock]);
+
+  // Persist active or unsaved-finish progress so a phone call, app switch, or
+  // WebView reload never drops the user back to the picker.
+  useEffect(() => {
+    if (!uid) return;
+    if (phase === "saved" || phase === "discarded") {
+      clearCircuitDraft(uid);
+      return;
+    }
+    if (
+      !circuit ||
+      (phase !== "running" &&
+        phase !== "paused" &&
+        phase !== "ending" &&
+        phase !== "finish" &&
+        phase !== "discarding")
+    ) {
+      return;
+    }
+    saveCircuitDraft(uid, {
+      circuit,
+      phase: phase === "finish" || phase === "discarding" ? "finish" : "paused",
+      finished: session.finished,
+      effort: session.effort,
+      elapsedSeconds: timer.elapsed,
+      startedAt: startedAtRef.current || Date.now(),
+      completionId: completionIdRef.current,
+      checkpoint: player.checkpoint,
+    });
+  }, [
+    uid,
+    circuit,
+    phase,
+    session.finished,
+    session.effort,
+    timer.elapsed,
+    player.checkpoint,
+  ]);
 
   const choose = useCallback(
     (chosen: CircuitShape) => {
@@ -355,6 +439,7 @@ export default function Circuit() {
   const leave = () => {
     haptic("medium");
     void wakeLock.release();
+    clearCircuitDraft(uid);
     dispatch({ type: "discard" });
     navigate("/program", { replace: true });
   };
@@ -365,13 +450,22 @@ export default function Circuit() {
   };
 
   const save = async () => {
-    if (!circuit || !progress || !user) return;
+    if (
+      !circuit ||
+      !progress ||
+      !uid ||
+      savingRef.current ||
+      (auth.currentUser && auth.currentUser.uid !== uid)
+    ) {
+      return;
+    }
+    savingRef.current = true;
     haptic("medium");
     dispatch({ type: "save" });
     try {
       const receipt = await completeCircuit({
-        uid: user.uid,
-        completionId,
+        uid,
+        completionId: completionIdRef.current,
         startedAt: startedAtRef.current,
         circuit,
         outcome: {
@@ -382,10 +476,10 @@ export default function Circuit() {
           finished: progress.complete,
           effort: session.effort,
         },
-        bodyweightKg: profile?.weightKg ?? 0,
+        bodyweightKg: weightKg ?? 0,
         author: {
-          displayName: profile?.displayName,
-          photoURL: profile?.photoURL,
+          displayName,
+          photoURL,
         },
       });
       // The finish stays, saved, with its post (Circ1 (11)): shared on the
@@ -399,6 +493,7 @@ export default function Circuit() {
           : "Circuit saved"
       );
     } catch (error) {
+      savingRef.current = false;
       haptic("error");
       logger.warn("[Circuit] save failed", error);
       dispatch({ type: "failed", error: "Couldn’t save. Try again." });

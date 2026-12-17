@@ -95,7 +95,8 @@ export function readSessionSets(
     .slice(0, planned > 0 ? planned : undefined);
   const hasAnyRpe = counted.some((set) => typeof set.rpe === "number");
   if (!hasAnyRpe) return { weight, counted };
-  const nonFinalRpes = atWeight
+  const rpeWindow = planned > 0 ? atWeight.slice(0, planned) : atWeight;
+  const nonFinalRpes = rpeWindow
     .slice(0, -1)
     .map((set) => set.rpe)
     .filter((rpe): rpe is number => typeof rpe === "number");

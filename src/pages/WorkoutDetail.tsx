@@ -26,7 +26,7 @@
  * 50 and would 404 on an older session or on a cold deep-link before the
  * snapshot resolves.
  */
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import { trainingHistoryReturnTo } from "@/lib/trainingHistory";
@@ -36,6 +36,7 @@ import {
   ChevronRight,
   ChevronDown,
   Bookmark,
+  Pencil,
   Share2,
   Users,
   Check,
@@ -43,7 +44,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 
-import { useAuth } from "@/lib/auth";
+import { useAuth, useUid } from "@/lib/auth";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
@@ -68,6 +69,7 @@ import { IconButton } from "@/components/ui/IconButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import SectionHeading from "@/components/ui/SectionHeading";
 import StatFigure from "@/components/ui/StatFigure";
+import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import CircuitRecord from "@/components/circuit/CircuitRecord";
 import { workoutCircuit } from "@/features/circuit/savedCircuit";
@@ -97,12 +99,8 @@ import {
 const CorrectWorkoutSheet = lazyRetry(
   () => import("@/components/workout/CorrectWorkoutSheet")
 );
-const ShareCardSheet = lazyRetry(
-  () => import("@/components/share/ShareCardSheet")
-);
-const CircleShareSheet = lazyRetry(
-  () => import("@/components/social/CircleShareSheet")
-);
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
+import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
 const WorkoutFeedShareSheet = lazyRetry(
   () => import("@/components/workout/WorkoutFeedShareSheet")
 );
@@ -249,7 +247,7 @@ function ExerciseRecord({
         />
       </Link>
       {(comparison || (muscleGroup && onToggleHighlight)) && (
-        <div className="border-t border-border/40 px-3 py-2 space-y-2">
+        <div className="border-t border-border/40 px-3 py-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             {comparison ? (
               <p
@@ -293,24 +291,6 @@ function ExerciseRecord({
               </Button>
             )}
           </div>
-          {comparison && (
-            <div
-              aria-hidden="true"
-              className="relative h-1.5 w-full rounded-full track-cut overflow-hidden"
-            >
-              <div
-                className={cn(
-                  "absolute inset-y-0 left-0 rounded-full",
-                  hasBest ? "bg-achievement" : "bg-lifting"
-                )}
-                style={{ width: `${comparison.currentPct}%` }}
-              />
-              <div
-                className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-foreground/60"
-                style={{ left: `${comparison.previousPct}%` }}
-              />
-            </div>
-          )}
         </div>
       )}
       {warmups.length > 0 && (
@@ -439,10 +419,12 @@ function ExerciseRecord({
 
 export default function WorkoutDetail() {
   const { workoutId } = useParams<{ workoutId: string }>();
-  const { user } = useAuth();
+  const uid = useUid();
   // A route/account change must clear the prior record and its share state
   // immediately, including while the next read is pending or fails.
-  return <WorkoutDetailContent key={JSON.stringify([user?.uid, workoutId])} />;
+  return (
+    <WorkoutDetailContent key={JSON.stringify([uid ?? undefined, workoutId])} />
+  );
 }
 
 function WorkoutDetailContent() {
@@ -524,6 +506,27 @@ function WorkoutDetailContent() {
       }))
     );
   }, [workout, circuit, bestsForDoc]);
+
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const [compactTitle, setCompactTitle] = useState(false);
+  const isReady = status === "ready" && Boolean(workout);
+  useEffect(() => {
+    if (!isReady) return;
+    const el = titleRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setCompactTitle(
+          !entry.isIntersecting && entry.boundingClientRect.top < 0
+        );
+      },
+      { threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isReady]);
 
   /* A failed read is no longer reported as a missing workout. The old
      catch dropped the error and fell through to "not found", so a dropped
@@ -618,49 +621,69 @@ function WorkoutDetailContent() {
   });
 
   return (
-    <div className="min-h-screen bg-background pb-24">
-      <div className="pt-2 space-y-4">
-        <IconButton
-          icon={<ChevronLeft className="size-5" />}
-          aria-label="Back"
-          variant="ghost"
-          onClick={() => {
-            haptic("light");
-            goBackOr(navigate, historyReturnTo ?? "/history");
-          }}
-        />
+    <div className="min-h-screen bg-background pb-10">
+      <div className="space-y-4">
+        {/* Sticky frosted iOS-style pushed nav bar: Back on left, centered
+            title fading in on scroll, Share card CTA on right. */}
+        <div
+          className={cn(
+            "sticky z-20 -mx-[16px] -mt-2 flex items-center justify-between gap-2 px-[16px] py-1 pushed-nav-bar border-b motion-safe:transition-colors duration-150",
+            compactTitle ? "border-border/50" : "border-transparent"
+          )}
+          style={{ top: "var(--safe-top)" }}
+        >
+          <IconButton
+            icon={<ChevronLeft className="size-5" />}
+            aria-label="Back"
+            variant="ghost"
+            className="-ml-2 shrink-0"
+            onClick={() => {
+              haptic("light");
+              goBackOr(navigate, historyReturnTo ?? "/history");
+            }}
+          />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none min-w-0 truncate text-sm font-bold text-foreground"
+          >
+            {compactTitle ? title : ""}
+          </span>
+          {!circuit ? (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                haptic("light");
+                setCardOpen(true);
+              }}
+              leftIcon={<Share2 className="size-4" aria-hidden="true" />}
+              className="-mr-2 shrink-0 px-3 text-sm font-semibold"
+            >
+              Share
+            </Button>
+          ) : (
+            <span className="w-11 shrink-0" aria-hidden="true" />
+          )}
+        </div>
 
         {/* Header (DS3), as RunDetail's: the sport, the session's name, when. */}
         <div className="@container">
-          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-            <div className="min-w-[min(100%,10rem)] flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-bold text-lifting-strong">
-                  {circuit ? "Circuit" : "Lift"}
-                </p>
-                {totalBestSets > 0 && (
-                  <span className="inline-flex items-center rounded-full bg-achievement/15 px-2 py-0.5 text-micro font-semibold font-mono tabular-nums text-achievement-strong">
-                    {totalBestSets}{" "}
-                    {totalBestSets === 1 ? "new best" : "new bests"}
-                  </span>
-                )}
-              </div>
-              <h1 className="mt-1 text-h1 font-extrabold leading-tight text-foreground text-balance break-words hyphens-auto">
-                {title}
-              </h1>
-            </div>
-            {!circuit && (
-              <Button
-                variant="secondary"
-                onClick={() => setCardOpen(true)}
-                leftIcon={<Share2 className="size-4" aria-hidden="true" />}
-                className="ml-auto shrink-0"
-              >
-                Share
-              </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-sm font-bold text-lifting-strong">
+              {circuit ? "Circuit" : "Lift"}
+            </p>
+            {totalBestSets > 0 && (
+              <span className="inline-flex items-center rounded-full bg-achievement/15 px-2 py-0.5 text-micro font-semibold font-mono tabular-nums text-achievement-strong">
+                {totalBestSets} {totalBestSets === 1 ? "new best" : "new bests"}
+              </span>
             )}
           </div>
-          <p className="mt-2 text-sm text-muted-foreground">{dateStr}</p>
+          <h1
+            ref={titleRef}
+            className="mt-1 text-h1 font-extrabold leading-tight text-foreground text-balance break-words hyphens-auto"
+          >
+            {title}
+          </h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">{dateStr}</p>
         </div>
 
         {/* As on the finish screen, stack the figures when a row cannot
@@ -689,6 +712,7 @@ function WorkoutDetailContent() {
             highlightedGroup={highlightedGroup}
             highlightedExerciseName={highlightedExerciseName}
             chipFormat="count"
+            hideClearButton={Boolean(activeMuscleGroup)}
           />
         )}
 
@@ -705,7 +729,6 @@ function WorkoutDetailContent() {
                   <Button
                     type="button"
                     variant="ghost"
-                    size="sm"
                     onClick={() => setSelectedMuscleGroup(null)}
                     className="-mr-2 text-xs font-semibold text-foreground"
                   >
@@ -754,17 +777,18 @@ function WorkoutDetailContent() {
           </section>
         )}
 
-        {/* Primary repeat CTA + compact paired secondary actions. Keeping
-            every destination named and directly reachable while cutting the
-            vertical button stack in half. */}
-        <div className="space-y-2 pt-1">
+        {/* One calm primary CTA followed by an iOS grouped action list instead
+            of a multi-row grid of pill buttons. Every action stays one tap away
+            with its exact accessible name. */}
+        <div className="space-y-3 pt-1">
           {user && !circuit && routineExercises.length > 0 && (
             <Button
               fullWidth
               size="lg"
               variant="neutral"
               leftIcon={<RotateCcw className="size-4 shrink-0" />}
-              onClick={() =>
+              onClick={() => {
+                haptic("light");
                 navigate(EMPTY_WORKOUT_PATH, {
                   state: {
                     repeatWorkout: {
@@ -772,68 +796,57 @@ function WorkoutDetailContent() {
                       exercises: routineExercises,
                     },
                   },
-                })
-              }
+                });
+              }}
             >
               Repeat workout
             </Button>
           )}
-          {user && (!circuit || routineExercises.length > 0) && (
-            <div className="flex flex-wrap gap-2">
-              {!circuit && (
-                <Button
-                  variant="secondary"
-                  className="flex-1 min-w-[9rem]"
-                  onClick={() => setEditOpen(true)}
-                >
-                  Correct workout
-                </Button>
-              )}
-              {routineExercises.length > 0 && (
-                <Button
-                  variant="secondary"
-                  className="flex-1 min-w-[9rem]"
-                  onClick={() => setRoutineOpen(true)}
-                  leftIcon={<Bookmark className="size-4 shrink-0" />}
-                >
-                  Save as routine
-                </Button>
-              )}
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2">
+          <SettingsGroup>
+            {user && !circuit && (
+              <SettingsRow
+                icon={Pencil}
+                label="Correct workout"
+                onClick={() => setEditOpen(true)}
+              />
+            )}
+            {user && routineExercises.length > 0 && (
+              <SettingsRow
+                icon={Bookmark}
+                label="Save as routine"
+                onClick={() => setRoutineOpen(true)}
+              />
+            )}
             {sharedActivityId ? (
               // Already posted — the completion flow's composer or an earlier
               // visit here. Re-posting would create a second activity doc for
-              // one session, so this is a state, not a disabled button.
-              <div className="flex flex-1 min-w-[9rem] items-center justify-center gap-2 px-4 py-3 rounded-xl bg-muted text-muted-foreground chip-edge">
-                <Check
-                  className="size-4 shrink-0"
-                  style={{ color: THEME.success }}
-                />
-                <span className="text-sm font-medium">Shared to your feed</span>
-              </div>
+              // one session, so this is a state, not a button.
+              <SettingsRow
+                icon={Share2}
+                label="Shared to your feed"
+                trailing={
+                  <Check
+                    className="size-4 shrink-0"
+                    style={{ color: THEME.success }}
+                    aria-hidden="true"
+                  />
+                }
+              />
             ) : (
-              <Button
-                variant="secondary"
-                className="flex-1 min-w-[9rem]"
+              <SettingsRow
+                icon={Share2}
+                label="Share to feed"
                 onClick={() => setFeedOpen(true)}
-                leftIcon={<Share2 className="size-4 shrink-0" />}
-              >
-                Share to feed
-              </Button>
+              />
             )}
             {user && (
-              <Button
-                variant="secondary"
-                className="flex-1 min-w-[9rem]"
+              <SettingsRow
+                icon={Users}
+                label="Share to circle"
                 onClick={() => setCircleOpen(true)}
-                leftIcon={<Users className="size-4 shrink-0" />}
-              >
-                Share to circle
-              </Button>
+              />
             )}
-          </div>
+          </SettingsGroup>
         </div>
 
         {/* ADR-0012. Last on the page and behind a confirm: a records
@@ -879,31 +892,27 @@ function WorkoutDetailContent() {
         </Suspense>
       )}
       {cardOpen && (
-        <Suspense fallback={null}>
-          <ShareCardSheet
-            open={cardOpen}
-            onOpenChange={setCardOpen}
-            data={{
-              template: "lift",
-              handle: profile?.displayName || "Athlete",
-              date: shortDate,
-              // Shared to the feed: the card links to the post while public.
-              postId: sharedActivityId ?? undefined,
-              // Any other card's page goes with the workout (Soc17).
-              workoutId,
-              totalVolumeKg: tonnage,
-              totalReps,
-              exerciseCount: exercises.length,
-              durationSec: (workout.durationMinutes ?? 0) * 60,
-            }}
-          />
-        </Suspense>
+        <ShareCardSheet
+          open={cardOpen}
+          onOpenChange={setCardOpen}
+          data={{
+            template: "lift",
+            handle: profile?.displayName || "Athlete",
+            date: shortDate,
+            // Shared to the feed: the card links to the post while public.
+            postId: sharedActivityId ?? undefined,
+            // Any other card's page goes with the workout (Soc17).
+            workoutId,
+            totalVolumeKg: tonnage,
+            totalReps,
+            exerciseCount: exercises.length,
+            durationSec: (workout.durationMinutes ?? 0) * 60,
+          }}
+        />
       )}
 
       {user && circleOpen && (
-        <Suspense fallback={null}>
-          <CircleShareSheet open onOpenChange={setCircleOpen} uid={user.uid} />
-        </Suspense>
+        <CircleShareSheet open onOpenChange={setCircleOpen} uid={user.uid} />
       )}
 
       {user && feedOpen && (

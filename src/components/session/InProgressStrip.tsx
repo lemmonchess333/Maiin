@@ -39,13 +39,34 @@ export default function InProgressStrip({
 }) {
   const isRun = session.sport === "run";
   const reviewPending = isRun && session.reviewPending === true;
+  const hasTotal =
+    typeof session.totalSets === "number" && session.totalSets > 0;
+  const allSetsTicked =
+    !isRun &&
+    hasTotal &&
+    typeof session.sets === "number" &&
+    session.sets >= session.totalSets!;
+  const setsLabel =
+    hasTotal && typeof session.sets === "number"
+      ? `${session.sets}/${session.totalSets} sets`
+      : session.sets
+        ? `${session.sets} ${session.sets === 1 ? "set" : "sets"}`
+        : null;
   const items = [
     ...(onCard ? [] : [session.name]),
-    ...(session.sets
-      ? [`${session.sets} ${session.sets === 1 ? "set" : "sets"}`]
-      : []),
+    ...(setsLabel ? [setsLabel] : []),
     formatClock(session.elapsedSeconds),
   ];
+  const ctaLabel = reviewPending
+    ? "Review run"
+    : allSetsTicked
+      ? "Finish"
+      : "Resume";
+  const ctaAriaLabel = reviewPending
+    ? `Review ${session.name}`
+    : allSetsTicked
+      ? `Finish ${session.name}`
+      : `Resume ${session.name}`;
   return (
     <div
       role="group"
@@ -70,15 +91,19 @@ export default function InProgressStrip({
             isRun ? "text-running-strong" : "text-lifting-strong"
           )}
         >
-          {reviewPending ? "Ready to review" : "In progress"}
+          {reviewPending
+            ? "Ready to review"
+            : allSetsTicked
+              ? "Ready to finish"
+              : "In progress"}
         </p>
         <MetaLine items={items} />
       </div>
       <Button
         variant={isRun ? "sport" : "primary"}
-        aria-label={`${reviewPending ? "Review" : "Resume"} ${session.name}`}
+        aria-label={ctaAriaLabel}
         leftIcon={
-          reviewPending ? (
+          reviewPending || allSetsTicked ? (
             <ArrowRight className="size-4" />
           ) : (
             <Play className="size-4 fill-current" />
@@ -93,7 +118,7 @@ export default function InProgressStrip({
           onResume();
         }}
       >
-        {reviewPending ? "Review run" : "Resume"}
+        {ctaLabel}
       </Button>
     </div>
   );

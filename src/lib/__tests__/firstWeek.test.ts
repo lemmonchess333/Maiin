@@ -28,13 +28,9 @@ describe("firstWeek", () => {
     expect(w.items.every((i) => !i.done)).toBe(true);
   });
 
-  it("leaves out what the plan doesn't have", () => {
-    const keys = firstWeek({ ...base, runs: false })!.items.map((i) => i.key);
-    expect(keys).toEqual(["workout"]);
-    const runner = firstWeek({ ...base, lifts: false })!.items.map(
-      (i) => i.key
-    );
-    expect(runner).toEqual(["run"]);
+  it("stays hidden for single-sport plans where the hero already carries the single first-session CTA", () => {
+    expect(firstWeek({ ...base, runs: false })).toBeNull();
+    expect(firstWeek({ ...base, lifts: false })).toBeNull();
     expect(firstWeek({ ...base, lifts: false, runs: false })).toBeNull();
   });
 

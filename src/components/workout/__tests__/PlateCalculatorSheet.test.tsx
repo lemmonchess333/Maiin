@@ -237,4 +237,22 @@ describe("PlateCalculatorSheet", () => {
     expect(onApplyWeight).toHaveBeenCalledWith(60);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("rounds up to the strictly closer plate step when above the midpoint (62 kg → 62.5 kg)", () => {
+    const onApplyWeight = vi.fn();
+    const onClose = vi.fn();
+    render(
+      <PlateCalculatorSheet
+        open
+        onClose={onClose}
+        weightKg={62}
+        onApplyWeight={onApplyWeight}
+      />
+    );
+
+    expect(screen.getByText(/can’t be loaded/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Use 62\.5 kg/i }));
+    expect(onApplyWeight).toHaveBeenCalledWith(62.5);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

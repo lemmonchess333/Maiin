@@ -13,10 +13,11 @@ it("routes a real callable SDK request to loopback in emulator mode", async () =
     })
   );
   vi.stubGlobal("fetch", fetcher);
-  const { functions } = await import("../firebase");
+  await import("../firebaseApp");
+  const { getFirebaseFunctions } = await import("../firebaseFunctions");
   const { httpsCallable } = await import("firebase/functions");
   await expect(
-    httpsCallable(functions, "applyProgramCommand")({})
+    httpsCallable(getFirebaseFunctions(), "applyProgramCommand")({})
   ).resolves.toMatchObject({ data: { ok: true } });
   expect(fetcher).toHaveBeenCalledOnce();
   expect(fetcher.mock.calls[0][0]).toBe(

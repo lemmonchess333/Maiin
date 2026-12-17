@@ -180,50 +180,24 @@ function openSession(
   return onCompleteDay;
 }
 
-/** The session's clock in the top bar, as it is drawn: "5:02" (a screen
- *  reader hears "Time 5:02"). */
+/** The session's clock in the top bar WorkoutProgress <dl>: "5:02". */
 function sessionClock(): string {
   return (
-    screen.getByText("Time", { selector: ".sr-only" }).nextElementSibling
+    screen.getByText("time", { selector: "dt" }).nextElementSibling
       ?.textContent ?? ""
   );
 }
 
-/** The session so far, under the screen's button: "1 of 3 sets · 800 kg
- *  lifted". */
+/** The session so far from WorkoutProgress <dl>: "1 of 3 sets · 800 kg lifted". */
 function sessionTally(): string {
-  return (
-    screen.getByText(
-      (_, element) =>
-        element?.tagName === "P" &&
-        /^\d+ of \d+ sets · /.test(element.textContent ?? "")
-    ).textContent ?? ""
-  );
-}
-
-/** The list's scrollTo, which jsdom lacks: the session leaves the list
- *  where it is without one. Each call records the list's dock height as
- *  it was asked. */
-function stubListScroll() {
-  const calls: {
-    options: ScrollToOptions;
-    dockH: string;
-    onList: boolean;
-  }[] = [];
-  const proto = HTMLElement.prototype as { scrollTo?: unknown };
-  proto.scrollTo = function (this: HTMLElement, options: ScrollToOptions) {
-    calls.push({
-      options,
-      dockH: this.style.getPropertyValue("--dock-h"),
-      onList: this.hasAttribute("data-workout-list"),
-    });
-  };
-  return {
-    calls,
-    restore: () => {
-      delete proto.scrollTo;
-    },
-  };
+  const setsTerm = screen.getByText("sets", { selector: "dt" });
+  const setsText =
+    setsTerm.nextElementSibling?.querySelector(".sr-only")?.textContent ?? "";
+  const dl = setsTerm.closest("dl")!;
+  const terms = Array.from(dl.querySelectorAll("dt"));
+  const workTerm = terms[2];
+  const workVal = workTerm?.nextElementSibling?.textContent ?? "";
+  return `${setsText} sets · ${workVal} ${workTerm?.textContent ?? ""}`;
 }
 
 /** The done chips that carry a new best: a trophy, described as "Best". */
@@ -285,7 +259,7 @@ it("gives the session screen its heading, the day it names at the top", () => {
   // a screen of its own, and a screen reader finds it by this heading.
   openSession(writer(), vi.fn(), {}, { dayLabel: "Pull B" });
   const title = screen.getByRole("heading", { level: 1, name: "Pull B" });
-  expect(title).toHaveClass("text-small", "font-semibold");
+  expect(title).toHaveClass("text-base", "font-bold");
   expect(screen.getAllByRole("heading", { level: 1 })).toEqual([title]);
 });
 
@@ -312,25 +286,32 @@ describe("set completion through row controls", () => {
     });
     logOutstandingSet(0);
     expect(h.error).not.toHaveBeenCalled();
-    expect(doneChip("Set 1")).toHaveTextContent(/^120 s$/);
+    expect(doneChip("Set 1")).toBeInTheDocument();
+    expect(setField("Set 1", "seconds")).toHaveValue(120);
   });
 
-  /* The set being logged is the one chip filled and marked as the step
-     in hand; a done one says done with its tick. */
+  /* The active set row carries the subtle purple wash and active marker;
+     a done row shows its green check without the active marker. */
   it("sets apart only the set being logged, not the done ones", async () => {
     openSession();
     fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
-    const inHand = () => screen.getByRole("button", { name: /^Set 2, / });
+    const activeRow = () =>
+      document.querySelector<HTMLElement>('[data-set-row="1"]');
+    const doneRow = () =>
+      document.querySelector<HTMLElement>('[data-set-row="0"]');
     await vi.waitFor(() =>
-      expect(inHand()).toHaveAttribute("aria-current", "step")
+      expect(activeRow()).toHaveAttribute("data-set-active", "true")
     );
-    const hasActiveFill = (el: HTMLElement) =>
-      el.className.split(" ").includes("bg-foreground") ||
-      Boolean(el.querySelector("[data-set-active-pill].bg-foreground"));
-    expect(hasActiveFill(inHand())).toBe(true);
-    const done = screen.getByRole("button", { name: "Edit completed set 1" });
-    expect(done).not.toHaveAttribute("aria-current");
-    expect(hasActiveFill(done)).toBe(false);
+    expect(activeRow()?.firstElementChild?.className).toContain(
+      "bg-lifting/10"
+    );
+    expect(doneRow()).not.toHaveAttribute("data-set-active");
+    expect(doneRow()?.firstElementChild?.className).not.toContain(
+      "bg-lifting/10"
+    );
+    expect(
+      screen.getByRole("button", { name: "Edit completed set 1" })
+    ).toBeInTheDocument();
   });
 
   it("completes a set on the neutral full-width button (DS4 call 1a)", () => {
@@ -369,22 +350,32 @@ describe("set completion through row controls", () => {
     expect(setField("Set 2", "reps")).toBeEnabled();
   });
 
-  /* Each move of the set in hand places the list again: instant on the
+  /* Each move of the set in hand places the row in view: instant on the
      first render (Pol1); later ones pass no behavior, so the list's
      scroll-behavior decides, as Reduce Motion needs. */
   it("places the set in hand, instantly on arrival", async () => {
-    const scroll = stubListScroll();
+    const calls: { row: string | null; options: unknown }[] = [];
+    const spy = vi
+      .spyOn(Element.prototype, "scrollIntoView")
+      .mockImplementation(function (this: Element, options?: unknown) {
+        if (this.hasAttribute("data-set-row")) {
+          calls.push({ row: this.getAttribute("data-set-row"), options });
+        }
+      });
     try {
       openSession();
-      expect(scroll.calls.map((call) => call.options)).toEqual([
-        { top: 0, behavior: "instant" },
+      expect(calls).toEqual([
+        { row: "0", options: { block: "nearest", behavior: "instant" } },
       ]);
       fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
       await vi.waitFor(() =>
-        expect(scroll.calls.at(-1)?.options).toEqual({ top: 0 })
+        expect(calls.at(-1)).toEqual({
+          row: "1",
+          options: { block: "nearest" },
+        })
       );
     } finally {
-      scroll.restore();
+      spy.mockRestore();
     }
   });
 
@@ -417,10 +408,15 @@ describe("set completion through row controls", () => {
     expect(finish()).toBeVisible();
   });
 
-  /* The exercise's head (its drawing, place and name) leads the list, so
-     another exercise starts there, at once: the whole list has changed. */
+  /* The exercise's head leads the list, so another exercise scrolls its
+     header to the top immediately when opened. */
   it("brings another exercise's head to the top when it opens", () => {
-    const scroll = stubListScroll();
+    const calls: { el: Element; options: unknown }[] = [];
+    const spy = vi
+      .spyOn(Element.prototype, "scrollIntoView")
+      .mockImplementation(function (this: Element, options?: unknown) {
+        calls.push({ el: this, options });
+      });
     try {
       render(
         <WorkoutSession
@@ -453,17 +449,23 @@ describe("set completion through row controls", () => {
         />
       );
       fireEvent.click(screen.getByRole("button", { name: /^Log set 1\b/ }));
-      scroll.calls.length = 0;
+      calls.length = 0;
       fireEvent.click(screen.getByRole("button", { name: "Second lift" }));
-      expect(
-        screen.getByRole("heading", { level: 2, name: "Second lift" })
-      ).toBeInTheDocument();
-      expect(scroll.calls.at(-1)).toMatchObject({
-        onList: true,
-        options: { top: 0, behavior: "instant" },
+      const heading = screen.getByRole("heading", {
+        level: 2,
+        name: "Second lift",
       });
+      expect(heading).toBeInTheDocument();
+      expect(
+        calls.some(
+          (call) =>
+            call.el.contains(heading) &&
+            JSON.stringify(call.options) ===
+              JSON.stringify({ block: "start", behavior: "instant" })
+        )
+      ).toBe(true);
     } finally {
-      scroll.restore();
+      spy.mockRestore();
     }
   });
 
@@ -555,7 +557,7 @@ describe("the new-best moment (non-blocking header pill)", () => {
   };
   const spoken = () => screen.queryByText(/^New best on /);
 
-  it("announces a new best in the top bar without blocking steppers, with full spoken status", async () => {
+  it("announces a new best in the top bar without blocking set inputs, with full spoken status", async () => {
     seedBest();
     await act(async () => {
       openSession();
@@ -564,15 +566,15 @@ describe("the new-best moment (non-blocking header pill)", () => {
     const pill = screen.getByTestId("new-best-moment");
     expect(pill).toHaveTextContent("New best · Test exercise");
     expect(pill).toHaveTextContent("62.5 kg × 8");
-    // No floating bottom dock overlaying Weight/Reps steppers.
-    expect(document.querySelector("[data-workout-dock]")).toBeNull();
+    // The PR pill lives in the top bar, never inside the bottom rest dock.
+    expect(pill.closest("[data-workout-dock]")).toBeNull();
     expect(spoken()).toHaveAttribute("role", "status");
     expect(spoken()?.textContent).toBe(
       "New best on Test exercise: 62.5 kg for 8 reps. Previous best 60 kg for 8 reps."
     );
   });
 
-  it("sits above the rest timer and never stacks over the steppers or bottom bar", async () => {
+  it("sits in the top bar above the set table, docked rest timer, and bottom bar", async () => {
     seedBest();
     await act(async () => {
       openSession();
@@ -583,69 +585,41 @@ describe("the new-best moment (non-blocking header pill)", () => {
     const undo = screen.getByRole("button", { name: "Undo last set" });
     expect(follows(pill, timer)).toBe(true);
     expect(follows(timer, logButton())).toBe(true);
+    expect(timer.closest("[data-workout-dock]")).not.toBeNull();
     // Undo lives inside the pinned bottom bar beside Log set.
     expect(undo.closest("[data-workout-bar]")).not.toBeNull();
   });
 
-  it("keeps the exercise head unclipped when Weight and Reps fit in the list", () => {
-    const client = vi
-      .spyOn(HTMLElement.prototype, "clientHeight", "get")
-      .mockImplementation(function (this: HTMLElement) {
-        return this.hasAttribute("data-workout-list") ? 500 : 0;
+  it("keeps the active set row in view on open and as the lifter advances through the table", () => {
+    const calls: { row: string | null; options: unknown }[] = [];
+    const spy = vi
+      .spyOn(Element.prototype, "scrollIntoView")
+      .mockImplementation(function (this: Element, options?: unknown) {
+        if (this.hasAttribute("data-set-row")) {
+          calls.push({
+            row: this.getAttribute("data-set-row"),
+            options,
+          });
+        }
       });
-    const rects = vi
-      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
-      .mockImplementation(function (this: HTMLElement) {
-        const bottom = this.hasAttribute("data-set-figures")
-          ? 450
-          : this.hasAttribute("data-set-cue")
-            ? 540
-            : 0;
-        return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: bottom });
-      });
-    const scroll = stubListScroll();
     try {
       openSession(writer(), vi.fn(), {
         weight: 60,
         lastPerformance: { sets: 3, reps: 8, weight: 60, completed: true },
       });
-      // Figures fit inside the 500px viewport (450 + 8 <= 500), so top stays
-      // 0 and the drawing / rest ring at the top is never clipped.
-      expect(scroll.calls.at(-1)?.options).toEqual({
-        top: 0,
-        behavior: "instant",
+      // First placement snaps instantly to row 0 without visible jump.
+      expect(calls[0]).toEqual({
+        row: "0",
+        options: { block: "nearest", behavior: "instant" },
+      });
+      logOutstandingSet(0);
+      // Advancing to Set 2 scrolls row 1 into view smoothly ("nearest").
+      expect(calls.at(-1)).toEqual({
+        row: "1",
+        options: { block: "nearest" },
       });
     } finally {
-      client.mockRestore();
-      rects.mockRestore();
-      scroll.restore();
-    }
-  });
-
-  it("scrolls only as far as needed when Weight and Reps themselves exceed a short viewport", () => {
-    const client = vi
-      .spyOn(HTMLElement.prototype, "clientHeight", "get")
-      .mockImplementation(function (this: HTMLElement) {
-        return this.hasAttribute("data-workout-list") ? 500 : 0;
-      });
-    const rects = vi
-      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
-      .mockImplementation(function (this: HTMLElement) {
-        const bottom = this.hasAttribute("data-set-figures") ? 600 : 0;
-        return DOMRect.fromRect({ x: 0, y: 0, width: 0, height: bottom });
-      });
-    const scroll = stubListScroll();
-    try {
-      openSession();
-      // 600 + 8 - 500 = 108px so the steppers clear the bottom bar.
-      expect(scroll.calls.at(-1)?.options).toEqual({
-        top: 108,
-        behavior: "instant",
-      });
-    } finally {
-      client.mockRestore();
-      rects.mockRestore();
-      scroll.restore();
+      spy.mockRestore();
     }
   });
 
@@ -1365,7 +1339,9 @@ describe("completed-set corrections", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // Set 1 stays done, at its corrected figures; set 2 is untouched.
-    expect(doneChip("Set 1")).toHaveTextContent(/^12\.5×6$/);
+    expect(doneChip("Set 1")).toBeInTheDocument();
+    expect(setField("Set 1", "weight")).toHaveValue(12.5);
+    expect(setField("Set 1", "reps")).toHaveValue(6);
     expect(setField("Set 2", "reps")).toHaveValue(8);
     expect(setField("Set 2", "reps")).toBeEnabled();
   });
@@ -1386,7 +1362,8 @@ describe("completed-set corrections", () => {
       )
     );
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(doneChip("Set 1")).toHaveTextContent(/^8$/);
+    expect(doneChip("Set 1")).toBeInTheDocument();
+    expect(setField("Set 1", "reps")).toHaveValue(8);
   });
 
   it("replaces the final progression result and saves the corrected workout", async () => {
@@ -1453,9 +1430,7 @@ describe("WorkoutSession — an accidental extra set can be removed", () => {
      session counted as outstanding: finishing the three sets the programme
      prescribed still routed the lifter through "Finish early". */
   const rows = () =>
-    within(screen.getByRole("list", { name: "Sets" }))
-      .getAllByRole("button")
-      .filter((chip) => chip.hasAttribute("data-chip"));
+    Array.from(document.querySelectorAll<HTMLElement>("[data-set-row]"));
 
   /* The set type sheet is the menu each set already has; its trigger is
      the numbered badge of the set in hand. */
@@ -1702,7 +1677,9 @@ describe("WorkoutSession — Previous shows the same set last time", () => {
     // A done set is the record of what was lifted: last time no longer
     // offers to write over it, and it keeps its figures.
     logOutstandingSet(1);
-    expect(doneChip("Set 2")).toHaveTextContent(/^62\.5×6$/);
+    expect(doneChip("Set 2")).toBeInTheDocument();
+    expect(setField("Set 2", "weight")).toHaveValue(62.5);
+    expect(setField("Set 2", "reps")).toHaveValue(6);
     expect(
       screen.queryByRole("button", { name: /^Last time .*Use it for set 2$/ })
     ).toBeNull();
@@ -1804,12 +1781,14 @@ describe("WorkoutSession — Previous shows the same set last time", () => {
     expect(setField("Warm-up 1", "weight")).toHaveValue(20);
     // ...and the three warm-ups carry none.
     for (const warmup of ["Warm-up 1", "Warm-up 2", "Warm-up 3"]) {
-      chooseSet(warmup);
+      const row = setField(warmup, "weight").closest<HTMLElement>(
+        "[data-set-row]"
+      )!;
       expect(
-        screen.getByRole("button", { name: `${warmup}. Change set type` })
+        within(row).getByRole("button", { name: `${warmup}. Change set type` })
       ).toBeInTheDocument();
       expect(
-        screen.queryAllByRole("button", { name: /^Last time / })
+        within(row).queryAllByRole("button", { name: /^Last time / })
       ).toHaveLength(0);
     }
   });
@@ -1824,31 +1803,49 @@ describe("WorkoutSession — warm-ups are optional", () => {
     name: "Barbell Squat",
     weight: 100,
   } satisfies Partial<ProgramExercise>;
-  /** The set in hand's badge, which says it within its kind: "Warm-up 1
-   *  of 3", "Set 2 of 3". */
-  const inHand = () =>
-    screen.getByRole("button", { name: /\. Change set type$/ });
+  /** The active set row's counter within its kind: "Warm-up 1 of 3", "Set 2 of 3". */
+  const inHand = () => {
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-set-row]")
+    );
+    const active = rows.find(
+      (row) => row.getAttribute("data-set-active") === "true"
+    );
+    if (!active) return "";
+    const label = within(active)
+      .getByRole("button", { name: /\. Change set type$/ })
+      .getAttribute("aria-label")
+      ?.split(".")[0]
+      ?.split(",")[0];
+    if (!label) return "";
+    const kind = label.slice(0, label.indexOf(" "));
+    const ofKind = rows.filter((row) =>
+      (
+        within(row)
+          .getByRole("button", { name: /\. Change set type$/ })
+          .getAttribute("aria-label") ?? ""
+      ).startsWith(`${kind} `)
+    );
+    return `${label} of ${ofKind.length}`;
+  };
   /** The sets done on the exercise in hand. */
   const doneChips = () =>
     screen.queryAllByRole("button", { name: /^Edit completed / });
 
   it("numbers the working sets from 1, after a lettered ramp", () => {
     openSession(writer(), vi.fn(), squat);
-    expect(inHand()).toHaveTextContent(/Warm-up 1 of 3$/);
+    expect(inHand()).toMatch(/Warm-up 1 of 3$/);
     expect(doneChips()).toHaveLength(0);
     expect(
       screen.getByRole("button", { name: /^Log warm-up 1\b/ })
     ).toBeInTheDocument();
     // The session's progress counts the sets that count.
     expect(sessionTally()).toMatch(/^0 of 3 sets · /);
-    // Each set's badge, chosen in turn.
+    // Each set row's badge in table order.
     expect(
-      outstandingChips()
-        .map((chip) => chip.getAttribute("aria-label")!.split(",")[0])
-        .map((name) => {
-          chooseSet(name);
-          return inHand().querySelector("[data-set-type]")?.textContent;
-        })
+      Array.from(document.querySelectorAll<HTMLElement>("[data-set-row]")).map(
+        (row) => row.querySelector("[data-set-type]")?.textContent
+      )
     ).toEqual(["W", "W", "W", "1", "2", "3"]);
     expect(setField("Set 1", "weight")).toHaveValue(100);
     expect(setField("Warm-up 1", "weight")).toHaveValue(20);
@@ -1861,7 +1858,7 @@ describe("WorkoutSession — warm-ups are optional", () => {
     expect(
       screen.getByRole("button", { name: /^Log set 2\b/ })
     ).toBeInTheDocument();
-    expect(inHand()).toHaveTextContent(/Set 2 of 3$/);
+    expect(inHand()).toMatch(/Set 2 of 3$/);
     expect(doneChips()).toHaveLength(1);
     expect(doneChip("Set 1")).toBeInTheDocument();
   });
@@ -1940,9 +1937,8 @@ describe("WorkoutSession — rest timer", () => {
     expect(restLabel()).toContain("3:00");
   });
 
-  /* On the same exercise the set the rest leads to is the one in hand,
-     which the screen's button names; the ring names only a set on another
-     exercise. */
+  /* The docked rest band names the upcoming set and planned load beside the
+     countdown (DS4) while the bottom button remains ready to log it. */
   it("names the set the rest leads to, as planned (DS4)", () => {
     openSession(writer(), vi.fn(), {
       exerciseId: "bench-press",
@@ -1952,8 +1948,9 @@ describe("WorkoutSession — rest timer", () => {
     });
     logOutstandingSet(0);
     expect(restLabel()).toContain("3:00");
+    expect(restLabel()).toContain("Next · Set 2");
+    expect(restLabel()).toContain("20 kg × 5");
     expect(logButton()).toHaveAccessibleName("Log set 2 · 20 kg × 5");
-    expect(restLabel()).not.toContain("Next ·");
   });
 
   it("+15 s extends the rest in progress", () => {
@@ -1978,18 +1975,14 @@ describe("WorkoutSession — rest timer", () => {
     expect(restLabel()).toContain("1:30");
   });
 
-  it("takes the drawing's place over the sets, so logging moves nothing under it", () => {
-    // The ring is drawn in the exercise drawing's own box, by its corner
-    // buttons, so the sets and the steppers stay where they were.
+  it("docks over the foot of the set table without shifting the rows above it", () => {
     startFirstRest();
     const timer = screen.getByRole("group", { name: "Rest timer" });
-    const howTo = screen.getByRole("button", {
-      name: "How to do Test exercise",
-    });
-    expect(howTo.parentElement!.contains(timer)).toBe(true);
-    expect(follows(timer, screen.getByRole("list", { name: "Sets" }))).toBe(
+    expect(timer.closest("[data-workout-dock]")).not.toBeNull();
+    expect(follows(document.querySelector("[data-set-row]")!, timer)).toBe(
       true
     );
+    expect(follows(timer, logButton())).toBe(true);
   });
 
   it("with auto-start off, offers the rest under the sets and starts it on a tap", () => {
@@ -1999,7 +1992,7 @@ describe("WorkoutSession — rest timer", () => {
     const start = screen.getByRole("button", { name: "Start rest timer" });
     expect(screen.queryByRole("group", { name: "Rest timer" })).toBeNull();
     // Under the sets, over the screen's button.
-    expect(follows(screen.getByRole("list", { name: "Sets" }), start)).toBe(
+    expect(follows(document.querySelector("[data-set-row]")!, start)).toBe(
       true
     );
     expect(follows(start, logButton())).toBe(true);
@@ -2575,9 +2568,7 @@ describe("a loaded lift needs a weight to be ticked", () => {
   /** The sets still to do; none once the session has gone to its
    *  review. */
   const setsToDo = () =>
-    screen.queryByRole("list", { name: "Sets" })
-      ? outstandingChips().length
-      : 0;
+    document.querySelector("[data-set-row]") ? outstandingChips().length : 0;
 
   it("refuses a barbell set at 0 kg, and its empty weight reads –", () => {
     openSession(writer(), vi.fn(), {
@@ -2764,17 +2755,21 @@ describe("an effort rating names the reps left and no weight", () => {
       sets: 3,
     });
     fireEvent.click(screen.getByRole("button", { name: "Show RPE" }));
-    // Each rating says what it leaves, under the set in hand.
+    // Each rated set says what it leaves inside its own RPE row.
     for (const set of [1, 3]) {
       const row = rpeRow(`Set ${set}`);
       fireEvent.click(within(row).getByRole("radio", { name: "10" }));
-      expect(screen.getAllByText(/nothing left/)).toHaveLength(1);
+      expect(
+        within(row.closest<HTMLElement>("[data-rpe-row]")!).getAllByText(
+          /nothing left/
+        )
+      ).toHaveLength(1);
     }
-    // Set 1 keeps its rating once another set is in hand.
+    // Set 1 keeps its rating once another set is rated.
     expect(
       within(rpeRow("Set 1")).getByRole("radio", { name: "10" })
     ).toHaveAttribute("aria-checked", "true");
-    expect(screen.getAllByText(/nothing left/)).toHaveLength(1);
+    expect(screen.getAllByText(/nothing left/)).toHaveLength(2);
     expect(
       screen.queryByRole("button", { name: /next set/i })
     ).not.toBeInTheDocument();
@@ -2815,9 +2810,8 @@ describe("the plate sheet's warm-ups are the session's", () => {
 });
 
 describe("the plan's lines caption the set table", () => {
-  /* Centred at the bottom of the list, under Up next, the target and the
-     plates read as loose notes. They sit under the sets, in one block,
-     before the note field, with the RPE switch beside them. */
+  /* Target and plates sit together directly beneath the set-table card,
+     between the table's footer (+ Add set / Show RPE) and the exercise note. */
   it("puts the target and plates under the table, before the note", () => {
     openSession(writer(), vi.fn(), {
       exerciseId: "bench-press",
@@ -2831,12 +2825,12 @@ describe("the plan's lines caption the set table", () => {
     expect(
       target.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-    expect(follows(screen.getByRole("list", { name: "Sets" }), target)).toBe(
+    expect(follows(document.querySelector("[data-set-row]")!, target)).toBe(
       true
     );
-    expect(screen.getByRole("button", { name: "Show RPE" }).parentElement).toBe(
-      target.parentElement!.parentElement
-    );
+    expect(
+      follows(screen.getByRole("button", { name: "Show RPE" }), target)
+    ).toBe(true);
     expect(note).toHaveAttribute("placeholder", "Add a note for next time");
   });
 });

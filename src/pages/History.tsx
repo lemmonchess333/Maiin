@@ -692,12 +692,19 @@ export default function History() {
      them too. */
   const { runs: trainingRuns, refresh: refreshTrainingRuns } =
     useRunningStats(TRAINING_LOAD_DAYS);
+  const lifetimeRuns = useLifetimeRunStats();
   const refreshRuns = useCallback(() => {
     refreshRangeRuns();
     refreshTrainingRuns();
-  }, [refreshRangeRuns, refreshTrainingRuns]);
+    lifetimeRuns.refresh();
+  }, [refreshRangeRuns, refreshTrainingRuns, lifetimeRuns]);
   // Lifetime totals below need EVERY workout, not just the newest 50.
-  const { workouts, loading: workoutsLoading } = useWorkouts({
+  const {
+    workouts,
+    loading: workoutsLoading,
+    failed: workoutsFailed,
+    refresh: refreshWorkouts,
+  } = useWorkouts({
     coverage: "complete",
   });
   const uid = useUid();
@@ -707,17 +714,19 @@ export default function History() {
     hasMore: mealsPastWindow,
     loading: mealsLoading,
     error: mealsError,
+    refresh: refreshMeals,
   } = useMeals();
   /* The nutrition section reads its OWN range-scoped query rather than
      slicing the 400-doc `useMeals` window, which silently truncated 3M / 6M
      / 1Y for anyone logging more than a couple of meals a day. `* 2` because
      every stat card carries a delta against the preceding comparable period,
      so the fetch has to cover both halves. */
-  const { meals: rangeMeals, loading: rangeMealsLoading } = useMealsInRange(
-    uid,
-    rangeDays * 2
-  );
-  const lifetimeRuns = useLifetimeRunStats();
+  const {
+    meals: rangeMeals,
+    loading: rangeMealsLoading,
+    failed: rangeMealsFailed,
+    retry: retryRangeMeals,
+  } = useMealsInRange(uid, rangeDays * 2);
   // The window above is every meal for an account that fits in it, so the
   // lifetime figures read nothing more; past it, one read a session.
   const lifetimeMeals = useLifetimeMealStats({
@@ -861,6 +870,9 @@ export default function History() {
   } = usePullToRefresh({
     onRefresh: () => {
       refreshRuns();
+      refreshWorkouts?.();
+      void refreshMeals?.();
+      retryRangeMeals?.();
     },
     minDisplayMs: 600,
   });
@@ -1184,9 +1196,10 @@ export default function History() {
   /* The Food page's day-by-day reading (`foodDays`): each finished day
      against the target it had that day, and protein over the trend
      weight. Hidden-number users get no protein per kg: with the protein
-     figure beside it, it would give the weight away. */
+     figure beside it, it would give the weight away. Scoped to Food so
+     Overview/Lifting/Running/Body don't hold an unused live listener. */
   const { targets: dayTargets, loading: dayTargetsLoading } =
-    useDailyTargetsInRange(uid, rangeDays);
+    useDailyTargetsInRange(view === "food" ? uid : null, rangeDays);
   const foodDays = useMemo(
     () =>
       foodDaysReading({
@@ -1203,6 +1216,7 @@ export default function History() {
      again (`foodDayTargetsMemory`). */
   const targetRowsExpected = foodDayTargetRowsExpected(uid, timeRange);
   const foodDaysRead =
+    view === "food" &&
     !rangeMealsLoading &&
     !dayTargetsLoading &&
     foodDays.averageProtein !== null;
@@ -1282,6 +1296,7 @@ export default function History() {
         targetCalories,
         targetProtein,
         proteinColor: macroAccent.protein,
+        caloriesColor: macroAccent.protein,
       })
     );
     const fitness = profile?.runFitness ?? null;
@@ -1337,27 +1352,34 @@ export default function History() {
    * error reportable at all.
    */
   const runsFailed = runsError || lifetimeRuns.failed;
+  const liftingFailed = workoutsFailed;
+  const nutritionFailed = Boolean(mealsError) || rangeMealsFailed;
+  const failedSources: string[] = [];
+  if (runsFailed) failedSources.push("runs");
+  if (liftingFailed) failedSources.push("workouts");
+  if (nutritionFailed) failedSources.push("meals");
   const showRunningSection =
     runningHasLifetime || runningHasWindow || runsFailed;
-  const showLiftingSection = liftingHasLifetime || liftingHasWindow;
-  const showNutritionSection = nutritionHasLifetime || nutritionHasWindow;
+  const showLiftingSection =
+    liftingHasLifetime || liftingHasWindow || liftingFailed;
 
   const renderRunningEmptyNote = runningHasLifetime && !runningHasWindow;
   const renderLiftingEmptyNote = liftingHasLifetime && !liftingHasWindow;
   const renderNutritionEmptyNote = nutritionHasLifetime && !nutritionHasWindow;
 
-  /* True cold-start: the user has never logged a run, lift, or meal, so
-     every sport section is Tier-1 suppressed. Rather than show a wall of
-     zeroed figures plus a redundant "PI appears later" strip,
-     render ONE calm card that sets the expectation. The moment anything is
-     logged, lifetime>0 flips this off and the normal analytics return.
+  /* True cold-start: the user has never logged a run or lift, so both
+     training sections are Tier-1 suppressed. Logging a meal on day one
+     before a first workout or run should not replace the welcome card
+     with "0 sessions, 0 kg, 0 km". Rather than show a wall of zeroed
+     figures plus a redundant "PI appears later" strip, render ONE calm
+     card that sets the expectation until a first lift or run arrives.
 
      Only the reads can say it. While they are out lists are empty for
      every account, so nothing logged so far is not yet day one: the first
      time, the page waits for them (`readsAnswered`), and while a later
      read is out (a refresh, another range) the last answer stands. */
   const nothingLoggedSoFar =
-    !showRunningSection && !showLiftingSection && !showNutritionSection;
+    !showRunningSection && !showLiftingSection && !nutritionFailed;
   const [coldStartSettled, setColdStartSettled] = useState(false);
   if (!dataLoading && coldStartSettled !== nothingLoggedSoFar)
     setColdStartSettled(nothingLoggedSoFar);
@@ -1368,16 +1390,15 @@ export default function History() {
      `launchMilestones` empty at setup and writes `firstSession` on the
      first session that counts, so an account with the map and no
      `firstSession` has no counted session on the server. It says nothing
-     of meals, of a session that does not count, or of one saved a moment
-     ago or still waiting to sync, and a meal alone ends day one. So for
-     such an account the page keeps the first-week card's shape, as a
-     placeholder with none of its words, and the card or the overview
-     takes its place once the reads say which it is; a read that shows
-     something logged ends the wait at once. Any other account (one set
-     up before the stamp has no map) keeps the populated overview's
-     shape. The route's placeholder has both shapes too
-     (`HistorySkeleton`'s `dayOne`), for whoever mounts it to choose by
-     the same field. */
+     of a session that does not count, or of one saved a moment ago or
+     still waiting to sync. So for such an account the page keeps the
+     first-week card's shape, as a placeholder with none of its words,
+     and the card or the overview takes its place once the reads say
+     which it is; a read that shows a lift or run ends the wait at once.
+     Any other account (one set up before the stamp has no map) keeps the
+     populated overview's shape. The route's placeholder has both shapes
+     too (`HistorySkeleton`'s `dayOne`), for whoever mounts it to choose
+     by the same field. */
   const noCountedSession = noCountedSessionYet(profile);
   const dayOneExpected =
     !readsAnswered && noCountedSession && nothingLoggedSoFar;
@@ -1403,6 +1424,7 @@ export default function History() {
         <Link
           to={periodHistoryHref}
           state={{ returnTo: historyReturnTo }}
+          onClick={() => haptic("light")}
           className={buttonClasses({ variant: "ghost" })}
         >
           All sessions
@@ -1669,6 +1691,36 @@ export default function History() {
                 </div>
               )}
 
+            {filter === "analytics" &&
+              view === "overview" &&
+              !dataLoading &&
+              failedSources.length > 0 && (
+                <div
+                  role="alert"
+                  className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
+                >
+                  <p className="text-sm font-semibold text-foreground">
+                    Couldn’t load your {formatSourceList(failedSources)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Your data is safe. Tropos couldn’t read it just now.
+                  </p>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      if (runsFailed) refreshRuns();
+                      if (liftingFailed) refreshWorkouts?.();
+                      if (nutritionFailed) {
+                        void refreshMeals?.();
+                        retryRangeMeals?.();
+                      }
+                    }}
+                  >
+                    Try again
+                  </Button>
+                </div>
+              )}
+
             {/* Cold-start: one calm expectation-setting card instead of a
                 wall of zeroed rings + redundant PI strip. It stays while
                 a refresh reads again, as `isAnalyticsColdStart` does. */}
@@ -1724,6 +1776,7 @@ export default function History() {
                           runs={trainingRuns}
                           todayKey={range.todayKey}
                           programState={trainingFuel.program}
+                          weekSchedule={profile?.weekSchedule}
                         />
                       </Suspense>
                     </div>
@@ -1736,7 +1789,7 @@ export default function History() {
             {filter === "analytics" && view === "overview" && !dataLoading && (
               <ArrivalFade {...overviewArrival} className="pt-4 space-y-3">
                 <AnalyticsGoDeeper onOpen={setView} lines={goDeeper} />
-                <WeeklyReviewRow />
+                {!scoreOpen && <WeeklyReviewRow />}
               </ArrivalFade>
             )}
 
@@ -1783,10 +1836,14 @@ export default function History() {
                     <p className="text-xs text-muted-foreground italic px-1">
                       No runs in this period
                     </p>
-                    {/* Predictions are a today-snapshot (see the card's
-                        carve-out footnote), so an empty WINDOW doesn't
-                        hide them — only an empty lifetime does. */}
-                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
+                    {/* Predictions and shoe mileage are today-snapshots, so an
+                        empty WINDOW doesn't hide them — only an empty lifetime does. */}
+                    <SectionErrorBoundary sectionName="race-predictions">
+                      <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
+                    </SectionErrorBoundary>
+                    <SectionErrorBoundary sectionName="shoe-mileage">
+                      <ShoeMileageSection />
+                    </SectionErrorBoundary>
                   </>
                 ) : runs.length === 0 ? (
                   /* The page's empty start keeps its domain's colour in the
@@ -1855,10 +1912,12 @@ export default function History() {
                       />
                     </SectionErrorBoundary>
                     {intensitySplit.measuredRuns > 0 && (
-                      <RunIntensitySplitCard
-                        split={intensitySplit}
-                        rangeLabel={rollingRangeLabel(timeRange)}
-                      />
+                      <SectionErrorBoundary sectionName="run-intensity-split">
+                        <RunIntensitySplitCard
+                          split={intensitySplit}
+                          rangeLabel={rollingRangeLabel(timeRange)}
+                        />
+                      </SectionErrorBoundary>
                     )}
                     <SectionErrorBoundary sectionName="fastest-kilometres">
                       <FastestKilometresCard
@@ -1878,8 +1937,12 @@ export default function History() {
                         comparedWith={previousRangeLabel(timeRange)}
                       />
                     </SectionErrorBoundary>
-                    <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
-                    <ShoeMileageSection />
+                    <SectionErrorBoundary sectionName="race-predictions">
+                      <RacePredictionsCard recentWeeklyKm={recentWeeklyKm} />
+                    </SectionErrorBoundary>
+                    <SectionErrorBoundary sectionName="shoe-mileage">
+                      <ShoeMileageSection />
+                    </SectionErrorBoundary>
                   </>
                 )}
               </section>
@@ -1898,6 +1961,25 @@ export default function History() {
                   <div className="space-y-2">
                     <Skeleton className="h-24 w-full rounded-xl" />
                     <ChartSkeleton />
+                  </div>
+                ) : liftingFailed ? (
+                  <div
+                    role="alert"
+                    className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
+                  >
+                    <p className="text-sm font-semibold text-foreground">
+                      Couldn’t load your workouts
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Your workouts are safe. Tropos couldn’t read them just
+                      now.
+                    </p>
+                    <Button
+                      variant="lifting-tinted"
+                      onClick={() => refreshWorkouts?.()}
+                    >
+                      Try again
+                    </Button>
                   </div>
                 ) : renderLiftingEmptyNote ? (
                   <p className="text-xs text-muted-foreground italic px-1">
@@ -1974,7 +2056,12 @@ export default function History() {
 
             {filter === "analytics" &&
               view === "lifting" &&
-              !workoutsLoading && <WorkoutHistoryList workouts={workouts} />}
+              !workoutsLoading &&
+              !liftingFailed && (
+                <SectionErrorBoundary sectionName="workout-history-list">
+                  <WorkoutHistoryList workouts={workouts} />
+                </SectionErrorBoundary>
+              )}
 
             {/* Weight is a body measurement, not a food one, and the code
                 said so three times before it said it once: TrendWeight was
@@ -2009,7 +2096,10 @@ export default function History() {
                   )}
                 </div>
                 <SectionErrorBoundary sectionName="trend-weight">
-                  <TrendWeight timeRange={timeRange} />
+                  <TrendWeight
+                    timeRange={timeRange}
+                    points={bodyweight.points}
+                  />
                 </SectionErrorBoundary>
                 <SectionErrorBoundary sectionName="weight-rate">
                   <WeightRateCard
@@ -2056,6 +2146,27 @@ export default function History() {
                   <div className="space-y-2">
                     <Skeleton className="h-24 w-full rounded-xl" />
                     <ChartSkeleton />
+                  </div>
+                ) : nutritionFailed ? (
+                  <div
+                    role="alert"
+                    className="p-4 rounded-2xl bg-card space-y-2 surface-flat"
+                  >
+                    <p className="text-sm font-semibold text-foreground">
+                      Couldn’t load your food diary
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Your meals are safe. Tropos couldn’t read them just now.
+                    </p>
+                    <Button
+                      variant="nutrition-tinted"
+                      onClick={() => {
+                        void refreshMeals?.();
+                        retryRangeMeals?.();
+                      }}
+                    >
+                      Try again
+                    </Button>
                   </div>
                 ) : renderNutritionEmptyNote ? (
                   <>
@@ -2157,7 +2268,7 @@ export default function History() {
                             sparkline: nutrition.showSparklines
                               ? nutrition.caloriesSparkline
                               : undefined,
-                            lineColor: THEME.semantic.nutrition,
+                            lineColor: macroAccent.protein,
                           }}
                           rows={[
                             {
@@ -2280,8 +2391,8 @@ export default function History() {
                             {distanceUnitLabel(unit)}
                           </span>
                         </dd>
-                        <dd className="text-micro text-muted-foreground mt-0.5">
-                          {lifetimeTotals.runCount}{" "}
+                        <dd className="text-micro font-mono tabular-nums text-muted-foreground mt-0.5">
+                          {lifetimeTotals.runCount.toLocaleString()}{" "}
                           {lifetimeTotals.runCount === 1 ? "run" : "runs"}
                         </dd>
                       </div>
@@ -2296,8 +2407,8 @@ export default function History() {
                             </span>
                           )}
                         </dd>
-                        <dd className="text-micro text-muted-foreground mt-0.5">
-                          {lifetimeTotals.liftCount}{" "}
+                        <dd className="text-micro font-mono tabular-nums text-muted-foreground mt-0.5">
+                          {lifetimeTotals.liftCount.toLocaleString()}{" "}
                           {/* "lifts", as the figure beside it says "runs":
                               the range card's "sessions" counts both. */}
                           {lifetimeTotals.liftCount === 1 ? "lift" : "lifts"}

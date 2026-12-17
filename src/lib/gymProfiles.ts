@@ -5,11 +5,15 @@
  */
 import { readString, writeString } from "@/lib/localStore";
 import { applyEquipmentFilterToWorkouts } from "@/features/program/matchTemplate";
+import { represcribeSwapped } from "@/features/program/represcribe";
+import type { StartingLoadContext } from "@/features/program/startingLoads";
 import type {
   Equipment,
   Experience,
+  PrimaryGoal,
   WorkoutDay,
 } from "@/features/program/programTypes";
+import type { LiftUnit } from "@/lib/liftLoad";
 
 export interface GymProfile {
   id: string;
@@ -92,7 +96,9 @@ export function summariseGymKit(
 ): string {
   if (equipment === "full_gym") return "Barbells, cables, machines & dumbbells";
   if (equipment === "no_equipment") {
-    return pullUpBar ? "Bodyweight & doorway pull-up bar" : "Floor & bodyweight only";
+    return pullUpBar
+      ? "Bodyweight & doorway pull-up bar"
+      : "Floor & bodyweight only";
   }
   const bits: string[] =
     equipment === "home_gym" ? ["Dumbbells", "kettlebells"] : ["Dumbbells"];
@@ -230,28 +236,51 @@ export interface GymSessionAdaptation {
   changedCount: number;
 }
 
+export interface GymAdaptationOptions {
+  primaryGoal?: PrimaryGoal;
+  loadContext?: StartingLoadContext;
+  loadUnit?: LiftUnit;
+  smallPlates?: boolean;
+}
+
 /**
  * Non-destructively adapts a single workout day for a chosen GymProfile using
- * Tropos's injury-aware equipment substitution engine. Leaves the stored
- * programme untouched and returns an exact list of swapped exercises for preview.
+ * Tropos's injury-aware equipment substitution engine and re-prescribes swapped
+ * lifts to match their new role/safety floors and starting load context.
+ * Leaves the stored programme untouched and returns an exact list of swapped
+ * exercises for preview.
  */
 export function adaptWorkoutDayForGymProfile(
   day: WorkoutDay,
   gymProfile: GymProfile,
   injuries: readonly string[] = [],
-  experience?: Experience
+  experience?: Experience,
+  options: GymAdaptationOptions = {}
 ): GymSessionAdaptation {
   const [filtered] = applyEquipmentFilterToWorkouts(
     [day],
     gymProfile.equipment,
     injuries,
     experience,
-    undefined,
+    options.loadContext,
     gymProfile.barbellAtHome,
     gymProfile.pullUpBar
   );
 
-  const adaptedDay = filtered ?? day;
+  const unit = options.loadUnit ?? options.loadContext?.unit ?? "kg";
+  const [represcribed] = filtered
+    ? represcribeSwapped(
+        [day],
+        [filtered],
+        options.primaryGoal ?? "general",
+        experience,
+        unit,
+        injuries,
+        options.smallPlates === true
+      )
+    : [day];
+
+  const adaptedDay = represcribed ?? filtered ?? day;
   const swaps: GymAdaptationSwap[] = [];
   for (let i = 0; i < day.exercises.length; i++) {
     const orig = day.exercises[i];

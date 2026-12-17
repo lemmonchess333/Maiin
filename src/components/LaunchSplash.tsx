@@ -1,7 +1,7 @@
 import { EASE_OUT_CSS } from "@/lib/motion";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { useAuth } from "@/lib/auth";
+import { useAuthIdentity, useProfileSelector } from "@/lib/auth";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { MARK_BAR, MARK_STEM, MARK_VIEWBOX } from "@/lib/brandMark";
 import {
@@ -19,11 +19,11 @@ import { hideNativeLaunchImage } from "@/lib/nativeLaunchImage";
  *  a sharp one, so the climb is seen and not only the arrival; it is
  *  solid before it slows into place. */
 const RISE_FROM = "translateY(11%)";
-const RISE_MS = 560;
+const RISE_MS = 280;
 const RISE_EASE = "cubic-bezier(0.33, 1, 0.68, 1)";
-const RISE_SOLID_MS = 260;
+const RISE_SOLID_MS = 140;
 /** Reduce Motion: the stem fades in where it will stay. */
-const APPEAR_MS = 200;
+const APPEAR_MS = 150;
 /** Still loading once the mark is whole, it breathes, so a slow start
  *  looks like work rather than a hang. It waits a beat first, so a quick
  *  start never sees it, and eases back to rest as the mark leaves. */
@@ -31,16 +31,16 @@ const BREATHE_AFTER_MS = 500;
 const BREATH_MS = 1100;
 const BREATH_SCALE = 0.95;
 const BREATH_EASE = "cubic-bezier(0.37, 0, 0.63, 1)";
-const SETTLE_MS = 240;
+const SETTLE_MS = 180;
 /** The mark's flight into Home's header. Its timing is in its keyframes
  *  (flightFrames' spring), played linearly. The ground starts to clear a
  *  couple of frames after the mark moves, so the mark leaves solid ground
  *  first. */
-const FLIGHT_MS = 500;
-const GROUND_AFTER_MS = 40;
-const GROUND_MS = 300;
+const FLIGHT_MS = 260;
+const GROUND_AFTER_MS = 24;
+const GROUND_MS = 180;
 /** Leaving anywhere else, the mark lifts a little as it fades. */
-const FADE_MS = 280;
+const FADE_MS = 180;
 const LIFT_TO = "translateY(-5%)";
 const EASE_OUT = EASE_OUT_CSS;
 /** Once the app is ready, how long the landing waits for Home to say its
@@ -49,14 +49,14 @@ const EASE_OUT = EASE_OUT_CSS;
  *  is half a second (Home2's render timing), so this only binds on a
  *  slow network, where the page's outline is worth more than a longer
  *  hold: past it, the mark lands on whatever Home has drawn. */
-const CONTENT_WAIT_MS = 1000;
+const CONTENT_WAIT_MS = 900;
 /** How long to look for Home's header mark at all; past it the overlay
  *  fades instead. */
-const TARGET_WAIT_MS = 1500;
+const TARGET_WAIT_MS = 1400;
 /** Frames the header mark must hold still before the mark lands on it:
  *  the header eases into place, and its last frames move by fractions
  *  of a pixel, so one quiet frame is not proof it has stopped. */
-const SETTLED_FRAMES = 3;
+const SETTLED_FRAMES = 2;
 /** Past this the overlay leaves whatever the app is doing; the spinner
  *  beneath it says the app is still loading. */
 const HOLD_MAX_MS = 10_000;
@@ -119,7 +119,8 @@ export default function LaunchSplash() {
     isAutomated(typeof navigator === "undefined" ? undefined : navigator)
   );
   const reduce = useReducedMotion();
-  const { user, profile, loading } = useAuth();
+  const { user, loading } = useAuthIdentity();
+  const onboardingComplete = useProfileSelector((p) => !!p?.onboardingComplete);
   const { pathname } = useLocation();
   const groundRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
@@ -199,7 +200,7 @@ export default function LaunchSplash() {
   // loading placeholders (or fades, under Reduce Motion). Anywhere else,
   // or past the hold, it fades once the app is ready.
   const waitForHome =
-    !!user && !!profile?.onboardingComplete && pathname === "/" && !overdue;
+    !!user && onboardingComplete && pathname === "/" && !overdue;
 
   // A slow start: after a beat, the whole mark breathes until it leaves.
   useEffect(() => {

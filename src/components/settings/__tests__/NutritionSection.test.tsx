@@ -1045,3 +1045,39 @@ describe("NutritionSection — the age field", () => {
     }
   );
 });
+
+describe("NutritionSection — BMI 18.5 calorie-deficit guard (legal audit 6.4)", () => {
+  it("shows the maintenance notice and Beat link when deficitBlockedByBmi is true", () => {
+    const blockedPlan: GoalWeightPlan = {
+      direction: "maintain",
+      fitnessGoal: "recomp",
+      dailyOffset: 0,
+      effectiveRateKgPerWeek: 0,
+      deficitBlockedByBmi: true,
+    };
+    render(
+      <NutritionSection
+        profile={{ uid: "u-1", age: 30, heightCm: 175 } as UserProfile}
+        age={30}
+        setAge={vi.fn()}
+        activityLevel={"moderate" as ActivityLevel}
+        setActivityLevel={vi.fn()}
+        currentKg={54}
+        goalWeightKg={50}
+        setGoalWeightKg={vi.fn()}
+        weeklyRateKg={0.5}
+        setWeeklyRateKg={vi.fn()}
+        goalPlan={blockedPlan}
+        tdee={DEFAULT_TDEE}
+        updateProfile={vi.fn(async () => ({ ok: true }) as UpdateProfileResult)}
+        inline
+      />
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /calorie deficit below a BMI of 18\.5/i
+    );
+    expect(
+      screen.getByRole("link", { name: /Support from Beat/i })
+    ).toHaveAttribute("href", "https://www.beateatingdisorders.org.uk/");
+  });
+});

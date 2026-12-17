@@ -294,6 +294,29 @@ describe("the readiness gates at their boundaries", () => {
     expect(r.trustedDays).toBe(minTrustedDays);
     expect(r.ready).toBe(true);
   });
+
+  it("clamps learnedTDEE to physiological bounds [1000, 6500] on corrupted weigh-in swings", () => {
+    const ds = days(START, 21);
+    const extremeDrop = estimateAdaptiveTDEE({
+      intakeByDay: ds.map((d) => ({ dateKey: d, kcal: 2500 })),
+      weighIns: ds.map((d, i) => ({
+        dateKey: d,
+        weightKg: i < 10 ? 90 : 70, // massive fake 20 kg drop → >6500 raw TDEE
+      })),
+    });
+    expect(extremeDrop.ready).toBe(true);
+    expect(extremeDrop.learnedTDEE).toBeLessThanOrEqual(6500);
+
+    const extremeGain = estimateAdaptiveTDEE({
+      intakeByDay: ds.map((d) => ({ dateKey: d, kcal: 1500 })),
+      weighIns: ds.map((d, i) => ({
+        dateKey: d,
+        weightKg: i < 10 ? 70 : 90, // massive fake 20 kg gain → negative raw TDEE
+      })),
+    });
+    expect(extremeGain.ready).toBe(true);
+    expect(extremeGain.learnedTDEE).toBeGreaterThanOrEqual(1000);
+  });
 });
 
 describe("computeWarmupProgress", () => {

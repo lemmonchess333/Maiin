@@ -387,7 +387,7 @@ describe("FeedView — before the visit's source is chosen", () => {
 
     it("draws the line itself in the same paragraph once the count is read", () => {
       const { container, rerender } = pending({ expectedFollowingCount: 2 });
-      const heldClasses = container.querySelector("p.mt-1")!.className;
+      const heldClasses = container.querySelector("p.mt-2")!.className;
       rerender({
         sourcePending: false,
         feedSubTab: "following",
@@ -398,8 +398,8 @@ describe("FeedView — before the visit's source is chosen", () => {
       expect(
         screen.getByRole("button", { name: "Find people" })
       ).toBeInTheDocument();
-      expect(container.querySelector("p.mt-1")!.className).toBe(heldClasses);
-      expect(container.querySelector("p.mt-1 .invisible")).toBeNull();
+      expect(container.querySelector("p.mt-2")!.className).toBe(heldClasses);
+      expect(container.querySelector("p.mt-2 .invisible")).toBeNull();
     });
 
     it("holds Explore's line for someone who followed nobody", () => {
@@ -886,7 +886,9 @@ describe("FeedView — following from the feed (2026-10-01)", () => {
   });
 
   it("never splices a People-to-follow carousel into the feed stream", () => {
-    social.people = [{ uid: "priya", displayName: "Priya", reason: "recent_post" }];
+    social.people = [
+      { uid: "priya", displayName: "Priya", reason: "recent_post" },
+    ];
     feedItems = ["a", "b", "c"].map(post);
     setup({
       feedSubTab: "explore",

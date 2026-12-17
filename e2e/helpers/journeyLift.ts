@@ -22,8 +22,49 @@ import type { WorkoutDay } from "../../src/features/program/programTypes";
 import type { WorkoutExercise } from "../../src/lib/savedWorkouts";
 import { openTab, programme, type JourneyAccount } from "./journey";
 import { journeyLiftTotals, journeyWorkoutExercises } from "./journeyLiftDoc";
-import { TABS, WORKOUT, trainRowText } from "../../src/test/journeyScreens";
+import { liftWeekDayNames } from "../../src/lib/liftDayLabel";
+import {
+  TABS,
+  TRAIN,
+  WORKOUT,
+  trainRowText,
+} from "../../src/test/journeyScreens";
 import { emulatorAdmin } from "./realCallables";
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Open Train and select `dayIndex`'s lift on the unified week strip (or its
+ *  "Also this week" overflow chip when today is a run/rest day). */
+async function selectLiftOnTrain(
+  page: Page,
+  state: ProgramState,
+  dayIndex: number
+): Promise<void> {
+  await openTab(page, TABS.train);
+  const week = page.getByRole("tablist", { name: TRAIN.trainingWeek });
+  await expect(week).toBeVisible({ timeout: 20_000 });
+  const title = liftWeekDayNames(state.workouts.map((w) => w.dayName))[
+    dayIndex
+  ];
+  if (!title) return;
+  const tab = week
+    .getByRole("tab", { name: new RegExp(`\\b${escapeRegex(title)}\\b`) })
+    .first();
+  if (await tab.isVisible()) {
+    if ((await tab.getAttribute("aria-selected")) !== "true") {
+      await tab.click();
+    }
+    return;
+  }
+  const overflow = page
+    .getByRole("button", { name: title, exact: true })
+    .first();
+  if (await overflow.isVisible()) {
+    await overflow.click();
+  }
+}
 
 /** Train shows `day`'s session as the plan holds it: each exercise's name,
  *  and its sets, reps and weight (`trainRowText`). Only text on screen
@@ -31,9 +72,15 @@ import { emulatorAdmin } from "./realCallables";
  *  closed Read more. */
 export async function expectTrainShowsSession(
   page: Page,
-  day: WorkoutDay
+  day: WorkoutDay,
+  state?: ProgramState,
+  dayIndex?: number
 ): Promise<void> {
-  await openTab(page, TABS.train);
+  if (state && dayIndex !== undefined && dayIndex >= 0) {
+    await selectLiftOnTrain(page, state, dayIndex);
+  } else {
+    await openTab(page, TABS.train);
+  }
   for (const exercise of day.exercises) {
     await expect(
       page
@@ -85,9 +132,14 @@ export async function finishLiftViaUi(
     interruptOnce?: boolean;
   } = {}
 ): Promise<number> {
-  const dayIndex = nextUpIndex(await programme(account.uid));
+  const state = await programme(account.uid);
+  const dayIndex = nextUpIndex(state);
   expect(dayIndex, "no session left to do this week").toBeGreaterThanOrEqual(0);
-  await openTab(page, startFromHome ? TABS.home : TABS.train);
+  if (startFromHome) {
+    await openTab(page, TABS.home);
+  } else {
+    await selectLiftOnTrain(page, state, dayIndex);
+  }
   await page
     .getByRole("button", { name: WORKOUT.start, exact: true })
     .first()
@@ -106,10 +158,24 @@ export async function finishLiftViaUi(
     await page.getByRole("button", { name: WORKOUT.logSet }).click();
     await close.click();
     await openTab(page, TABS.home);
+    const resume = page.getByRole("button", { name: /^Resume / }).first();
     await expect(
-      page.getByRole("button", { name: /Finish your first workout/ }),
-      "a draft has not completed the first-week task"
-    ).toBeVisible();
+      resume,
+      "Home offers Resume for the interrupted workout draft"
+    ).toBeVisible({ timeout: 20_000 });
+    // Multi-sport accounts keep the "Your first week" checklist card; a draft
+    // must not mark its lift task done. Single-sport accounts omit the card (#3864).
+    if (
+      await page
+        .getByRole("heading", { name: "Your first week" })
+        .isVisible()
+        .catch(() => false)
+    ) {
+      await expect(
+        page.getByRole("button", { name: /Finish your first workout/ }),
+        "a draft has not completed the first-week task"
+      ).toBeVisible();
+    }
     expect(
       (
         await emulatorAdmin()
@@ -118,8 +184,6 @@ export async function finishLiftViaUi(
       ).size,
       "a draft has not persisted a workout"
     ).toBe(0);
-    const resume = page.getByRole("button", { name: /^Resume / }).first();
-    await expect(resume).toBeVisible({ timeout: 20_000 });
     await resume.click();
     await expect(close).toBeVisible({ timeout: 20_000 });
   }

@@ -46,10 +46,10 @@ export default function ActiveSessionMiniBar({
   const activeRun = !hidden ? inFlight.run : null;
   const runIsTicking = Boolean(
     activeRun &&
-      activeRun.phase === "active" &&
-      activeRun.isRunning &&
-      typeof activeRun.lastWriteAt === "number" &&
-      Number.isFinite(activeRun.lastWriteAt)
+    activeRun.phase === "active" &&
+    activeRun.isRunning &&
+    typeof activeRun.lastWriteAt === "number" &&
+    Number.isFinite(activeRun.lastWriteAt)
   );
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -170,7 +170,7 @@ export default function ActiveSessionMiniBar({
   useEffect(() => {
     if (typeof document === "undefined") return;
     if (visible) {
-      document.documentElement.style.setProperty("--mini-bar-height", "60px");
+      document.documentElement.style.setProperty("--mini-bar-height", "68px");
     } else {
       document.documentElement.style.removeProperty("--mini-bar-height");
     }
@@ -185,7 +185,7 @@ export default function ActiveSessionMiniBar({
     <div
       className="fixed left-0 right-0 z-30 lg:left-56 px-4 pointer-events-none"
       style={{
-        bottom: "calc(var(--tab-bar-height) + var(--safe-bottom) + 8px)",
+        bottom: "calc(var(--tab-bar-height) + var(--safe-bottom) + 12px)",
       }}
     >
       <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto">

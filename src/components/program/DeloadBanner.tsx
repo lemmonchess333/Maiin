@@ -1,8 +1,7 @@
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useEffect, useRef, useState } from "react";
 import { m, AnimatePresence } from "framer-motion";
-import { Flame, X } from "lucide-react";
-import { THEME } from "@/lib/theme";
+import { Feather, X } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
@@ -69,6 +68,9 @@ interface DeloadBannerProps {
    *  draw is then drawn open, in the place it held last visit, and does
    *  not open again. The week's first one still opens. */
   drawnBefore?: boolean;
+  /** Sport-coded accent for the banner: lifting purple by default (lift &
+   *  hybrid weeks), running coral for run-only athletes in taper/recovery. */
+  sport?: "lift" | "run";
 }
 
 /**
@@ -110,6 +112,7 @@ export default function DeloadBanner({
   dismissed: dismissedProp,
   onDismiss,
   drawnBefore = false,
+  sport = "lift",
 }: DeloadBannerProps) {
   const own = useDismissOnce(deloadDismissKey(weekKey));
   const dismissed = dismissedProp ?? own.dismissed;
@@ -121,32 +124,61 @@ export default function DeloadBanner({
       ? ` ${runsEased === 1 ? "One run is" : `${runsEased} runs are`} a step shorter too.`
       : "";
   /* The race's final weeks say what each is for (Lift4 (10)), and its rest
-     days why nothing is left to lift. */
+     days why nothing is left to lift. Run-only athletes get running copy
+     rather than "half the sets at the same weights". */
   const active =
-    raceRest && (raceWeek === "taper" || raceWeek === "race")
-      ? {
-          title: raceWeek === "race" ? "Race week" : "Taper",
-          body: "No lifting in the two days before your race, or on the day, so your legs are fresh for it.",
-        }
-      : raceWeek === "taper"
+    sport === "run"
+      ? raceRest && (raceWeek === "taper" || raceWeek === "race")
         ? {
-            title: "Taper",
-            body: "Half the sets this week, at the same weights, so you reach the race fresh.",
+            title: raceWeek === "race" ? "Race week" : "Taper",
+            body: "Rest before your race so your legs are fresh for the start line.",
           }
-        : raceWeek === "race"
+        : raceWeek === "taper"
           ? {
-              title: "Race week",
-              body: "One short session this week, with nothing heavy for your legs, at least three days before the race.",
+              title: "Taper",
+              body: "Lower mileage and easier efforts this week so you reach the race fresh.",
             }
-          : raceWeek === "after"
+          : raceWeek === "race"
             ? {
-                title: "Recovery",
-                body: "Half the sets this week, at the same weights, while you recover from the race. The full plan is back next week.",
+                title: "Race week",
+                body: "Short, easy runs this week so your legs stay sharp for race day.",
               }
-            : {
-                title: "Lighter week",
-                body: `Half the sets this week, at the same weights.${runsEasedClause} The full plan is back next week.`,
-              };
+            : raceWeek === "after"
+              ? {
+                  title: "Recovery",
+                  body: "Easy recovery mileage this week after the race. The full plan is back next week.",
+                }
+              : {
+                  title: "Lighter week",
+                  body:
+                    runsEased && runsEased > 0
+                      ? `${runsEased === 1 ? "One run is" : `${runsEased} runs are`} a step shorter this week so you can recover. The full plan is back next week.`
+                      : "Lighter running volume this week so you can recover. The full plan is back next week.",
+                }
+      : raceRest && (raceWeek === "taper" || raceWeek === "race")
+        ? {
+            title: raceWeek === "race" ? "Race week" : "Taper",
+            body: "No lifting in the two days before your race, or on the day, so your legs are fresh for it.",
+          }
+        : raceWeek === "taper"
+          ? {
+              title: "Taper",
+              body: "Half the sets this week, at the same weights, so you reach the race fresh.",
+            }
+          : raceWeek === "race"
+            ? {
+                title: "Race week",
+                body: "One short session this week, with nothing heavy for your legs, at least three days before the race.",
+              }
+            : raceWeek === "after"
+              ? {
+                  title: "Recovery",
+                  body: "Half the sets this week, at the same weights, while you recover from the race. The full plan is back next week.",
+                }
+              : {
+                  title: "Lighter week",
+                  body: `Half the sets this week, at the same weights.${runsEasedClause} The full plan is back next week.`,
+                };
   const prefersReducedMotion = useReducedMotion();
   // viewedFiredRef ensures the viewed event fires at most once per
   // mount-visible cycle. If the week changes or the flag re-trips
@@ -209,6 +241,10 @@ export default function DeloadBanner({
     dismiss();
   };
 
+  const accentBg = sport === "run" ? "bg-running/10" : "bg-lifting/10";
+  const accentText =
+    sport === "run" ? "text-running-strong" : "text-lifting-strong";
+
   return (
     <AnimatePresence onExitComplete={() => setDrawnOpen(false)}>
       {shouldRender && (
@@ -232,41 +268,20 @@ export default function DeloadBanner({
           className="overflow-hidden"
         >
           <div
-            className="@container p-4 rounded-xl relative"
-            style={{
-              background: deloadActive
-                ? THEME.chrome.tint
-                : THEME.warning + "14",
-            }}
+            className={`@container p-4 rounded-xl relative ${accentBg}`}
             role="region"
             aria-label={deloadActive ? active.title : "Lighter week suggested"}
           >
-            {/* The flame gives its room to the words under 14em of banner
+            {/* The feather gives its room to the words under 14em of banner
                 (larger text on the phone), where "Consider" no longer
                 fitted beside it. */}
             <div className="flex items-start gap-3">
-              <Flame
-                className="size-5 shrink-0 mt-0.5 @max-[14em]:hidden"
-                style={{
-                  color: deloadActive
-                    ? "hsl(var(--success-strong))"
-                    : "hsl(var(--warning-strong))",
-                }}
+              <Feather
+                className={`size-5 shrink-0 mt-0.5 @max-[14em]:hidden ${accentText}`}
                 aria-hidden="true"
               />
               <div className="flex-1 min-w-0">
-                <p
-                  className="text-sm font-semibold"
-                  /* The -strong text steps, not the fixed identities — this
-                     heading measured 2.20:1 in light on the tinted banner,
-                     the worst text reading in the whole audit. The AA warning
-                     step exists for exactly this line (DS2, 2026-08-22). */
-                  style={{
-                    color: deloadActive
-                      ? "hsl(var(--success-strong))"
-                      : "hsl(var(--warning-strong))",
-                  }}
-                >
+                <p className={`text-sm font-semibold ${accentText}`}>
                   {deloadActive ? active.title : "Consider a lighter week"}
                 </p>
                 {/* Foreground on the tinted banner, where the grey misses

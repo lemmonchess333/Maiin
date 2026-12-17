@@ -1,14 +1,15 @@
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { haptic } from "@/lib/haptic";
 import { track as trackSettingsEvent } from "@/lib/settingsAnalytics";
 import { Users, MapPin, Trash2, Plus, Shield } from "lucide-react";
 import { Toggle } from "@/components/ui/Toggle";
 import Select from "@/components/ui/Select";
 import { toast } from "@/lib/toast";
-import { doc, getDoc } from "firebase/firestore";
+import { deleteField, doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { setDocGuarded } from "@/lib/firestoreWrite";
 import { getBlockedUsers, unblockUser } from "@/lib/socialApi";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import AccordionSection from "@/components/AccordionSection";
@@ -29,6 +30,7 @@ interface PrivacySectionProps {
     | "aiAnalysisEnabled"
     | "approveFollowers"
     | "hideSharedRouteEnds"
+    | "showStreakOnProfile"
     | "shareDefaults"
   > | null;
   updateProfile: (
@@ -70,6 +72,10 @@ export default function PrivacySection({
   >([]);
   const [blockedUsersLoading, setBlockedUsersLoading] = useState(false);
   const [blockedUsersLoaded, setBlockedUsersLoaded] = useState(false);
+  const [unblockingIds, setUnblockingIds] = useState<Set<string>>(
+    () => new Set()
+  );
+  const unblockingRef = useRef<Set<string>>(new Set());
 
   return (
     <>
@@ -119,6 +125,46 @@ export default function PrivacySection({
           />
         </div>
 
+        {/* Lock S5: Streak on public profile is opt-in (off by default).
+            Turning it off immediately clears the mirrored streak fields from
+            users/{uid}/public/profile. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-3 rounded-lg bg-muted chip-edge">
+          <div className="min-w-[min(100%,8em)] flex-1">
+            <p className="text-sm font-medium text-foreground">
+              Show streak on public profile
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Off by default. When on, people who view your profile can see your
+              active streak.
+            </p>
+          </div>
+          <Toggle
+            checked={profile?.showStreakOnProfile === true}
+            label="Toggle showing streak on public profile"
+            onChange={async () => {
+              haptic("light");
+              const next = profile?.showStreakOnProfile !== true;
+              trackSettingsEvent("settings_toggle_changed", {
+                toggle: "show_streak_on_profile",
+                value: next,
+              });
+              const res = await updateProfile({ showStreakOnProfile: next });
+              if (res.ok && !next && user?.uid) {
+                void setDocGuarded(
+                  doc(db, "users", user.uid, "public", "profile"),
+                  {
+                    uid: user.uid,
+                    currentStreak: deleteField(),
+                    longestStreak: deleteField(),
+                    lastActiveDate: deleteField(),
+                  },
+                  { merge: true }
+                ).catch(() => {});
+              }
+            }}
+          />
+        </div>
+
         {/* AI food analysis — permission before food goes to Google (App
             Review 5.1.2(i); the rule is in src/lib/aiConsent.ts). On only
             once the person has said yes: undefined means not asked yet,
@@ -158,8 +204,8 @@ export default function PrivacySection({
               Hide route start &amp; end on shared runs
             </p>
             <p className="text-xs text-muted-foreground">
-              Followers don’t see the first and last 200 m. Your own map keeps
-              the whole route.
+              Followers and exported GPX/TCX files don’t include the first and
+              last 200 m. Your own map keeps the whole route.
             </p>
           </div>
           <Toggle
@@ -376,9 +422,13 @@ export default function PrivacySection({
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
+                      loading={unblockingIds.has(bu.uid)}
+                      disabled={unblockingIds.has(bu.uid)}
                       onClick={async () => {
-                        if (!user) return;
+                        if (!user || unblockingRef.current.has(bu.uid)) return;
+                        unblockingRef.current.add(bu.uid);
+                        haptic("light");
+                        setUnblockingIds((prev) => new Set(prev).add(bu.uid));
                         try {
                           await unblockUser(user.uid, bu.uid);
                           /* The shared blocked Set too, not just this list.
@@ -400,9 +450,16 @@ export default function PrivacySection({
                           );
                         } catch {
                           toast.error("Couldn’t unblock. Try again.");
+                        } finally {
+                          unblockingRef.current.delete(bu.uid);
+                          setUnblockingIds((prev) => {
+                            const next = new Set(prev);
+                            next.delete(bu.uid);
+                            return next;
+                          });
                         }
                       }}
-                      className="min-h-[44px] hover:bg-destructive/10 hover:text-destructive-strong"
+                      className="hover:bg-destructive/10 hover:text-destructive-strong"
                     >
                       Unblock
                     </Button>

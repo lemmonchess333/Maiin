@@ -57,9 +57,10 @@ interface ChoiceSheetProps {
 }
 
 const VARIANT_CLASSES: Record<ChoiceVariant, string> = {
-  primary: "bg-primary-strong text-primary-foreground text-sm font-semibold",
+  primary:
+    "bg-primary-strong text-primary-foreground hover:bg-primary-strong/90 text-sm font-semibold",
   secondary:
-    "bg-card border border-border text-foreground text-sm font-semibold",
+    "bg-muted border border-muted-foreground/80 dark:border-0 chip-edge text-foreground hover:bg-muted/80 text-sm font-semibold",
   ghost: "text-muted-foreground hover:text-foreground text-sm font-medium",
   /* The running CTA, added when a second consumer surfaced it exactly as
      this file's header anticipated: FellBehindSheet is a run surface,
@@ -69,7 +70,8 @@ const VARIANT_CLASSES: Record<ChoiceVariant, string> = {
      3.58:1. These two maps are separate by design (this sheet sizes its
      own rows), so `choiceSheetSportParity` holds the fill token to the
      one the Button primitive uses. */
-  sport: "bg-running-fill text-white text-sm font-semibold",
+  sport:
+    "bg-running-fill text-white hover:bg-running-fill/90 text-sm font-semibold",
 };
 
 export function ChoiceSheet({
@@ -114,13 +116,13 @@ export function ChoiceSheet({
       description={description}
       hideHeader={hideHeader}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-4 space-y-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4 space-y-4">
         {/* The drag handle, ONLY when the sheet's own header (which draws
             one) is hidden. With a title the two stacked — a pill under the
             description on the session chooser and the goal-reached ask,
             reading as a second sheet nested in the first. */}
         {hideHeader && (
-          <div className="w-9 h-1 rounded-full sheet-handle mx-auto" />
+          <div className="w-10 h-1 rounded-full sheet-handle mx-auto" />
         )}
 
         {children}
@@ -144,7 +146,8 @@ export function ChoiceSheet({
                      row, so it wrapped flush against both rounded
                      corners. */
                   "w-full min-h-[44px] px-[16px] py-2.5 rounded-xl",
-                  "active:scale-[0.97] transition-transform",
+                  "active:scale-[0.97] transition-[transform,background-color] duration-150",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                   VARIANT_CLASSES[choice.variant],
                   otherPending && "opacity-40"
                 )}
@@ -158,7 +161,9 @@ export function ChoiceSheet({
                       "block text-xs font-normal mt-0.5",
                       choice.variant === "primary"
                         ? "text-primary-foreground/80"
-                        : "text-muted-foreground"
+                        : choice.variant === "sport"
+                          ? "text-white/90"
+                          : "text-muted-foreground"
                     )}
                   >
                     {choice.sublabel}

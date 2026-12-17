@@ -43,6 +43,7 @@ import ChallengeSportTag from "./ChallengeSportTag";
 import ChallengeMedalBand from "./ChallengeMedalBand";
 import ChallengePeople from "./ChallengePeople";
 import { PEOPLE_COUNT_MIN_VISIBLE, roomPeople } from "@/lib/fillingUp";
+import { haptic } from "@/lib/haptic";
 import { challengeHasMedal } from "./rowMedal";
 import { collectiveTotal as goalTotal } from "./collectiveGoal";
 import { OUT_OF_REACH_SHEET_LINE } from "./challengeReach";
@@ -194,6 +195,7 @@ export function ChallengeCard({
   const [busy, setBusy] = useState<"joining" | "leaving" | null>(null);
   const handleJoin = async () => {
     if (busy) return;
+    haptic("light");
     setBusy("joining");
     try {
       await onJoin();
@@ -203,6 +205,7 @@ export function ChallengeCard({
   };
   const handleLeave = async () => {
     if (busy) return;
+    haptic("light");
     setBusy("leaving");
     try {
       await onLeave();
@@ -381,7 +384,7 @@ export function ChallengeCard({
                   key={p.uid || i}
                   className="flex items-center gap-2 text-xs"
                 >
-                  <span className="w-4 text-right font-medium text-muted-foreground">
+                  <span className="w-4 text-right font-mono tabular-nums font-medium text-muted-foreground">
                     {p.rank ?? i + 1}
                   </span>
                   <BlockAwareAvatar
@@ -453,7 +456,7 @@ export function ChallengeCard({
                       transition={{ duration: 0.6, ease: EASE_OUT }}
                       /* The sport's colour, reached or not: a full bar says
                          it, and gold is kept for a new best. */
-                      className={`h-full w-full rounded-full ${barFill}`}
+                      className={`h-full w-full rounded-full progress-fill-sheen ${barFill}`}
                     />
                   </div>
                 </div>
@@ -546,7 +549,7 @@ export function ChallengeCard({
                   /* The sport's colour at every tier. The tier shows on its
                      marker below and on the badge, never as the fill: a
                      bronze bar beside purple and coral read as food. */
-                  className={`h-full w-full rounded-full ${barFill}`}
+                  className={`h-full w-full rounded-full progress-fill-sheen ${barFill}`}
                 />
               </div>
               {/* Tier markers — `isTierAchieved` encapsulates the
@@ -675,7 +678,10 @@ export function ChallengeCard({
         {joined && leaderboard.length > 3 && (
           <button
             type="button"
-            onClick={() => setExpanded(!expanded)}
+            onClick={() => {
+              haptic("light");
+              setExpanded(!expanded);
+            }}
             className="flex items-center gap-1 min-h-[44px] text-xs text-muted-foreground mx-auto hover:text-foreground transition-colors"
           >
             {expanded ? "Hide" : "Full"} leaderboard
@@ -710,7 +716,7 @@ export function ChallengeCard({
                     key={p.uid || i}
                     className="flex items-center gap-2 text-xs min-h-[44px]"
                   >
-                    <span className="w-5 text-right font-medium text-muted-foreground">
+                    <span className="w-5 text-right font-mono tabular-nums font-medium text-muted-foreground">
                       {p.rank ?? i + 1}
                     </span>
                     <ProfileLink

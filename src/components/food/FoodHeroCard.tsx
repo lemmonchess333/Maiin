@@ -1,5 +1,4 @@
-import { Suspense, useEffect, useRef, useState } from "react";
-import { lazyRetry } from "@/lib/lazyRetry";
+import { useEffect, useRef, useState } from "react";
 import { readString, writeString } from "@/lib/localStore";
 import {
   useCalorieRingMode,
@@ -17,9 +16,7 @@ import {
   didJustCompleteAll,
   todayIsoDate,
 } from "@/lib/foodCelebration";
-const ShareCardSheet = lazyRetry(
-  () => import("@/components/share/ShareCardSheet")
-);
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
 import { buildGlanceLine } from "@/lib/foodDailySummary";
 import CalorieRing from "./CalorieRing";
 import { LOG_MOMENT_MS, WHEEL_GROW_MS } from "./logMoment";
@@ -27,6 +24,7 @@ import { macroInfeasibilityMessage } from "@/lib/macroInfeasibility";
 import AdaptiveWarmupBar from "./AdaptiveWarmupBar";
 import { StepActivityOffer } from "./StepActivityOfferCard";
 import { beforeStart, startDayKey } from "@/lib/startDay";
+import { parseLocalDate } from "@/lib/dateHelpers";
 
 interface DailyTotals {
   calories: number;
@@ -278,13 +276,13 @@ export default function FoodHeroCard({
                 animate={{ opacity: 1, y: 0 }}
                 exit={motionSafe({ opacity: 0, y: -4 })}
                 transition={{ duration: DURATION_BASE, ease: EASE_OUT }}
-                className="inline-flex items-center gap-1 text-micro font-semibold"
-                style={{
-                  color: "hsl(var(--success-strong))",
-                }}
+                className="inline-flex items-center gap-1 text-micro font-semibold text-foreground"
               >
                 <span>{celebrationCaptionText}</span>
-                <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                <Check
+                  className="size-3.5 shrink-0 text-success-strong"
+                  aria-hidden="true"
+                />
               </m.p>
             ) : null}
           </AnimatePresence>
@@ -346,15 +344,15 @@ export default function FoodHeroCard({
             under it says why the grams move. Home's food card says the
             same line (`TodayEnergy`). */}
         {isToday && !beforeJoined && dailyTargets.fuelLabel && (
-          <p className="relative mt-1 px-2 text-center text-xs font-medium text-nutrition-strong">
+          <p className="relative z-10 -mt-5 px-2 text-center text-xs font-medium text-nutrition-strong">
             {dailyTargets.fuelLabel}
           </p>
         )}
 
-        {/* Food6 a2: the drill-down, under the wheel. "Details" and a
-            chevron open the breakdown sheet. Its own 44px target, clear
-            of the wheel's mode toggle. It sat in the card's bottom right
-            corner at 12px. */}
+        {/* Food6 a2: the drill-down, nestled cleanly into the 270° gauge's
+            open bottom doorway (reclaiming ~36px so the composer and diary
+            sit higher above the fold) while staying in normal DOM flow with
+            its own 44px touch target, clear of the ring toggle. */}
         {onTapDrillDown && !beforeJoined && (
           <button
             type="button"
@@ -362,7 +360,9 @@ export default function FoodHeroCard({
               haptic("light");
               onTapDrillDown();
             }}
-            className="relative flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-foreground hover:bg-muted/60 active:scale-95 transition"
+            className={`relative z-10 flex min-h-[44px] items-center gap-1 rounded-full px-3 text-sm font-medium text-foreground hover:bg-muted/60 active:scale-95 transition ${
+              isToday && dailyTargets.fuelLabel ? "mt-0" : "-mt-9"
+            }`}
           >
             {/* Named "Details", the word on it, then what it opens, unseen
                 (WCAG 2.5.3, Label in Name). */}
@@ -416,26 +416,24 @@ export default function FoodHeroCard({
 
       {/* S2: goal-hit macro-day share card (nutrition template) */}
       {shareOpen && (
-        <Suspense fallback={null}>
-          <ShareCardSheet
-            open={shareOpen}
-            onOpenChange={setShareOpen}
-            data={{
-              template: "nutrition",
-              handle: profile?.displayName || "Athlete",
-              date: new Date().toLocaleDateString("en-GB", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              }),
-              calories: dailyTotals.calories,
-              calorieTarget: dailyTargets.finalTarget,
-              protein: dailyTotals.protein,
-              carbs: dailyTotals.carbs,
-              fat: dailyTotals.fat,
-            }}
-          />
-        </Suspense>
+        <ShareCardSheet
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          data={{
+            template: "nutrition",
+            handle: profile?.displayName || "Athlete",
+            date: parseLocalDate(selectedDate).toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            }),
+            calories: dailyTotals.calories,
+            calorieTarget: dailyTargets.finalTarget,
+            protein: dailyTotals.protein,
+            carbs: dailyTotals.carbs,
+            fat: dailyTotals.fat,
+          }}
+        />
       )}
     </>
   );

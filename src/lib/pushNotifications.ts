@@ -15,7 +15,8 @@
  * the installed native Firebase Messaging plugin's FCM token. Neither refresh
  * path requests notification permission.
  */
-import { getFunctions, httpsCallable } from "firebase/functions";
+import { httpsCallable } from "firebase/functions";
+import { getFirebaseFunctions } from "./firebaseFunctions";
 import { app } from "@/lib/firebaseApp";
 
 /* The web push SDK on first use, not at import. AuthProvider imports this
@@ -196,15 +197,17 @@ const DEVICE_TOKEN_STORAGE_KEY = "tropos_fcm_device_tokens:v2";
 const LEGACY_DEVICE_TOKEN_STORAGE_KEY = "tropos_fcm_device_tokens:v1";
 const skipServerReleaseForDeletedAccount = new Set<string>();
 
-const claimPushDeviceToken = httpsCallable<
-  PushTokenCallableInput,
-  { claimed: boolean }
->(getFunctions(), "claimPushDeviceToken");
+const claimPushDeviceToken = (input: PushTokenCallableInput) =>
+  httpsCallable<PushTokenCallableInput, { claimed: boolean }>(
+    getFirebaseFunctions(),
+    "claimPushDeviceToken"
+  )(input);
 
-const releasePushDeviceToken = httpsCallable<
-  PushTokenCallableInput,
-  { released: boolean }
->(getFunctions(), "releasePushDeviceToken");
+const releasePushDeviceToken = (input: PushTokenCallableInput) =>
+  httpsCallable<PushTokenCallableInput, { released: boolean }>(
+    getFirebaseFunctions(),
+    "releasePushDeviceToken"
+  )(input);
 
 function isStoredDeviceBinding(value: unknown): value is StoredDeviceBinding {
   return (

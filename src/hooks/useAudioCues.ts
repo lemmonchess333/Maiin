@@ -21,6 +21,10 @@ import {
 } from "@/lib/hrZones";
 import { lapMetresFor, finalStretchM } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import {
+  markTroposRunAudioMissing,
+  troposRunAudio,
+} from "@/lib/troposRunAudioPlugin";
 
 type CueFrequency = "every_500m" | "every_km" | "every_5min" | "off";
 
@@ -84,7 +88,11 @@ export function useAudioCues(
     };
     load();
     speechSynthesis.addEventListener("voiceschanged", load);
-    return () => speechSynthesis.removeEventListener("voiceschanged", load);
+    return () => {
+      if ("speechSynthesis" in window) {
+        speechSynthesis.removeEventListener("voiceschanged", load);
+      }
+    };
   }, []);
   const halfwayAnnounced = useRef(false);
   const final500Announced = useRef(false);
@@ -99,15 +107,15 @@ export function useAudioCues(
     return cueVariant.current;
   }, []);
 
-  const prime = useCallback(() => {
-    if (primed.current) return;
-    primed.current = unlockSpeech();
-  }, []);
-
-  const speak = useCallback(
-    (text: string) => {
-      if (!enabled || !("speechSynthesis" in window)) return;
-      speechSynthesis.cancel();
+  const speakWeb = useCallback(
+    (text: string, options?: { interrupt?: boolean }) => {
+      if (!("speechSynthesis" in window)) return;
+      // Only cancel an in-flight utterance when explicitly interrupting (e.g.,
+      // urgent override). Letting SpeechSynthesis queue simultaneous split +
+      // halfway + interval cues prevents cutting announcements off mid-sentence.
+      if (options?.interrupt) {
+        speechSynthesis.cancel();
+      }
       const u = new SpeechSynthesisUtterance(text);
       u.rate = cueConfig.voiceRate;
       u.pitch = 1;
@@ -124,7 +132,44 @@ export function useAudioCues(
       if (preferred) u.voice = preferred;
       speechSynthesis.speak(u);
     },
-    [enabled, cueConfig.voiceRate]
+    [cueConfig.voiceRate]
+  );
+
+  const prime = useCallback(() => {
+    if (primed.current) return;
+    const native = troposRunAudio();
+    if (native) {
+      primed.current = true;
+      void native.prime().catch(() => {
+        markTroposRunAudioMissing();
+        unlockSpeech();
+      });
+      return;
+    }
+    primed.current = unlockSpeech();
+  }, []);
+
+  const speak = useCallback(
+    (text: string, options?: { interrupt?: boolean }) => {
+      if (!enabled) return;
+      const native = troposRunAudio();
+      if (native) {
+        void native
+          .speak({
+            text,
+            rate: cueConfig.voiceRate,
+            lang: "en-GB",
+            interrupt: options?.interrupt ?? false,
+          })
+          .catch(() => {
+            markTroposRunAudioMissing();
+            speakWeb(text, options);
+          });
+        return;
+      }
+      speakWeb(text, options);
+    },
+    [enabled, cueConfig.voiceRate, speakWeb]
   );
 
   const checkDistanceCue = useCallback(
@@ -428,6 +473,9 @@ export function useAudioCues(
     hrOverSince.current = null;
     hrLastAt.current = null;
     cueVariant.current = cueConfig.variantSeed;
+    void troposRunAudio()
+      ?.stop()
+      .catch(() => {});
   }, [cueConfig.variantSeed]);
 
   return {

@@ -28,8 +28,8 @@ const fixtures: Array<[string, string, string[]]> = [
   ],
   [
     "amsterdam-marathon",
-    '<title>TCS Amsterdam Marathon</title><div class="faq-item">The next edition is on 18 October 2026</div>',
-    ["2026-10-18"],
+    "<title>Programme – TCS Amsterdam Marathon</title><p>30 &amp; 31 Oct 2027</p>",
+    ["2027-10-30", "2027-10-31"],
   ],
   [
     "houston-marathon",

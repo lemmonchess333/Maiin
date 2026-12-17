@@ -31,7 +31,7 @@ two font families, and one clear hero per screen.
 | `src/styles/tokens.css`                                                     | `--ds-*` shadows (light + dark), spacing/type vars, transition tokens                                                                                               |
 | `src/lib/theme.ts`                                                          | `THEME` JS constants (charts, SVG, inline styles); theme-aware macros via `src/hooks/useMacroPalette.ts`                                                            |
 | `src/lib/motion.ts`                                                         | Curves (`EASE_*`), springs (`SPRING_*`), and durations (`DURATION_*`)                                                                                               |
-| `src/styles/components.css`                                                 | `.ds-card`, `.ds-card-interactive`, `.ds-input`, `.bottom-nav-frost`, `.pressable`                                                                                  |
+| `src/styles/components.css`                                                 | `.ds-card-interactive`, `.ds-input`, `.bottom-nav-frost`, `.pressable`                                                                                              |
 | `src/styles/animations.css`                                                 | Skeleton shimmer/pulse, live ring pulse, global reduced-motion reset                                                                                                |
 | `src/components/ui/`                                                        | Shared React primitives (inspected live at `/dev/ui`)                                                                                                               |
 | `src/lib/__tests__/designSystemInvariants.test.ts` & `motionCurves.test.ts` | Automated design-system & motion guardrails                                                                                                                         |
@@ -68,10 +68,14 @@ or coloured `rgba()` into components.
   `text-white` (dark-mode primary is near-white). Small domain text (< 24 px)
   uses `-strong` tokens (`text-lifting-strong`, `text-running-strong`,
   `text-nutrition-strong`) to clear 4.5:1 AA.
-- **Macros swap per theme via `useMacroPalette()`** (`accent` for fills,
-  `text` for labels): Protein `#D1A1D5` / `#825686`, Carbs `#F0D496` /
-  `#EAB308`, Fat `#348F7C` / `#007058`. Macro icons beside labels stay neutral
-  grey; colour sits on the bar/donut/swatch.
+- **Macros use one unified warm Nutrition hue via `useMacroPalette()`**
+  (`accent`: `#D9884E` dark / `#B45309` light for all labelled individual
+  protein, carbs, and fat progress bars, sparklines, and swatches; `text`:
+  neutral foreground; `icon`: neutral `muted-foreground` grey). Multi-part
+  stacked/donut charts without inline segment labels (`MealMacroBar`,
+  `MacroDistribution`) take `split` — a 3-step monochrome luminance ramp
+  inside the same warm Nutrition hue (`#D9884E` / `#F5D2B0` / `#A85924` dark;
+  `#A34B08` / `#D47E3E` / `#5A2406` light).
 - **Data scales:** Live run pace uses `THEME.pace` (fast `#F9D86A`, target
   `#D97706`, slow `#2975E0`). Finished run route/splits use `THEME.routePace`
   within coral (`#A8344F`, `#D4637A`, `#EDA8B7`). HR Zone 5 uses
@@ -219,7 +223,7 @@ Use `src/components/ui/` primitives instead of hand-rolled markup (live visual
 reference at `/dev/ui`):
 
 - **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px), `IconButton` (44 px square, requires `aria-label`), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
-- **Surfaces & headings:** `PageShell` (route title at `text-h1`), `Card` (`hero` / `flat` / `compact`), `.ds-card` / `.ds-card-interactive` (on real `<button>`/`<a>` only), `SectionHeading` (`page` 20 px / `compact` 16 px), `SectionLabel` (12 px caption).
+- **Surfaces & headings:** `PageShell` (route title at `text-h1`), `Card` (`hero` / `flat` / `compact`), `.ds-card-interactive` (on real `<button>`/`<a>` only), `SectionHeading` (`page` 20 px / `compact` 16 px), `SectionLabel` (12 px caption).
 - **Inputs & navigation:** `.ds-input`, `Select`, `Toggle`, `RangeInput`, `SegmentedControl` (pill track default, `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
 - **Overlays & feedback:** `BottomSheet` (editing), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
 - **Data & states:** `ProgressRing`, `AnimatedNumber`, `RollingNumber`, `StatFigure`, `MetaLine`, `Spinner`, `EmptyState` (brand hexagon — for no-results/errors only, never Day 1), `ErrorState`.

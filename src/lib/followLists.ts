@@ -20,7 +20,8 @@ import {
   type QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
-import { db, functions } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 
 export type FollowListKind = "followers" | "following";
 
@@ -83,5 +84,8 @@ export async function getFollowListPage(
 
 /** Takes `followerUid`'s follow of the signed-in person away. */
 export async function removeFollower(followerUid: string): Promise<void> {
-  await httpsCallable(functions, "removeFollower")({ followerUid });
+  await httpsCallable(
+    getFirebaseFunctions(),
+    "removeFollower"
+  )({ followerUid });
 }

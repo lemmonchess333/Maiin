@@ -45,7 +45,13 @@
  *   first session, which has no best to compare against.
  */
 
-import { formatLoad, liftUnitLabel, loadIn, type LiftUnit } from "./liftLoad";
+import {
+  formatLoad,
+  liftUnitLabel,
+  loadIn,
+  loadToKg,
+  type LiftUnit,
+} from "./liftLoad";
 
 export type SetValidationResult =
   | { ok: true; normalized: { reps: number; weight: number }; warn?: undefined }
@@ -242,9 +248,15 @@ export function validateSet(input: SetValidationInput): SetValidationResult {
   }
   const currentBest = input.currentBestForBucket;
   const jumpRatio = input.jumpWarnRatio ?? DEFAULT_JUMP_WARN_RATIO;
+  const minDefaultJumpKg =
+    input.jumpWarnRatio === undefined
+      ? unit === "lbs"
+        ? loadToKg(5, "lbs")
+        : 2.5
+      : 0;
   if (typeof currentBest === "number" && currentBest > 0 && weight > 0) {
     const ratio = weight / currentBest;
-    if (ratio > jumpRatio)
+    if (ratio > jumpRatio && weight - currentBest > minDefaultJumpKg + 1e-6)
       return {
         ok: true,
         normalized: { reps, weight },

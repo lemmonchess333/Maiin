@@ -83,23 +83,7 @@ describe("needsAnterior", () => {
   });
 });
 
-describe("getExerciseDemo — image merge (D-LIFT-18)", () => {
-  /**
-   * `exerciseDemo.ts` caches the fetched catalogue in a module-level
-   * `demoCache`, deliberately — one fetch per session is the point. That
-   * makes these two tests share it, so whichever runs SECOND gets the
-   * first one's stubbed response and its own `stubGlobal("fetch", …)` is
-   * never consulted.
-   *
-   * Found by running the suite with `--sequence.shuffle`: this file
-   * passed on 3 of 5 seeds. The test also passes when run alone, so the
-   * dependency is "must not run after its neighbour" — a position, not
-   * a missing setup, which is exactly the kind that survives review.
-   *
-   * Importing fresh per test is the fix rather than exporting a reset
-   * from the module: the cache is production behaviour and does not need
-   * a test-only seam.
-   */
+describe("getExerciseDemo — local-only resolution (legal audit 2.2)", () => {
   beforeEach(() => {
     vi.resetModules();
   });
@@ -108,99 +92,31 @@ describe("getExerciseDemo — image merge (D-LIFT-18)", () => {
     vi.unstubAllGlobals();
   });
 
-  /** One catalogue entry, as free-exercise-db writes it. */
-  const CATALOGUE_ENTRY = {
-    name: "Bench Press",
-    category: "strength",
-    equipment: "barbell",
-    primaryMuscles: ["chest"],
-    secondaryMuscles: ["triceps"],
-    instructions: ["remote step"],
-    images: ["Bench_Press/0.jpg", "Bench_Press/1.jpg"],
-  };
-
-  /** The module with an empty cache, whatever ran before. */
   async function freshDemo() {
     return (await import("../exerciseDemo")).getExerciseDemo;
   }
 
-  it("keeps authored instructions/tip but borrows free-exercise-db images (prefixed)", async () => {
-    const fetchMock = vi.fn().mockResolvedValue({
-      json: async () => [
-        {
-          name: "Bench Press",
-          category: "strength",
-          equipment: "barbell",
-          primaryMuscles: ["chest"],
-          secondaryMuscles: ["triceps"],
-          instructions: ["remote step"],
-          images: ["Bench_Press/0.jpg", "Bench_Press/1.jpg"],
-        },
-      ],
-    });
+  it("resolves authored instructions, tip, and commonMistakes locally without network fetches", async () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
     const demo = await (await freshDemo())("Bench Press");
     expect(demo).toBeTruthy();
-    // Authored local content wins for text (Bench Press has multi-step
-    // instructions + a tip), so it is NOT the single remote step.
     expect(demo!.instructions.length).toBeGreaterThanOrEqual(2);
     expect(demo!.tip).toBeTruthy();
-    // …but the images are borrowed from free-exercise-db and prefixed to full
-    // URLs (previously the authored path returned images: []).
-    expect(demo!.images).toHaveLength(2);
-    expect(demo!.images[0]).toMatch(
-      /^https:\/\/raw\.githubusercontent\.com\/.*\/exercises\/Bench_Press\/0\.jpg$/
-    );
+    expect(demo!.commonMistakes?.length).toBeGreaterThan(0);
+    expect(demo!.images).toEqual([]);
+    expect(demo!.mediaKind).toBe("none");
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("reads the catalogue from a fixed commit, not a branch", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue({ json: async () => [CATALOGUE_ENTRY] });
+  it("returns null for an unknown exercise without borrowing third-party photos", async () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const demo = await (await freshDemo())("Bench Press");
 
-    const commitPath =
-      /^https:\/\/raw\.githubusercontent\.com\/yuhonas\/free-exercise-db\/[0-9a-f]{40}\//;
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(commitPath));
-    expect(String(fetchMock.mock.calls[0][0])).toMatch(
-      /\/dist\/exercises\.json$/
-    );
-    for (const image of demo!.images) expect(image).toMatch(commitPath);
-  });
-
-  it("loads only images inside the catalogue's own folder", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        json: async () => [
-          {
-            ...CATALOGUE_ENTRY,
-            images: [
-              "Bench_Press/0.jpg",
-              "https://storage.googleapis.com/tracker/pixel.jpg",
-              "//evil.example/0.jpg",
-              "/yuhonas/other-repo/main/0.jpg",
-              "../../other-commit/exercises/0.jpg",
-              "Bench_Press/../../../x.jpg",
-              "Bench_Press/%2e%2e/x.jpg",
-              "data:image/png;base64,AAAA",
-            ],
-          },
-        ],
-      })
-    );
-    const demo = await (await freshDemo())("Bench Press");
-    expect(demo!.images).toHaveLength(1);
-    expect(demo!.images[0]).toMatch(/\/exercises\/Bench_Press\/0\.jpg$/);
-  });
-
-  it("carries commonMistakes from the authored exercise (D-LIFT-19/20)", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ json: async () => [] }));
-    // Bench Press was backfilled with commonMistakes in D-LIFT-19.
-    const demo = await (await freshDemo())("Bench Press");
-    expect(demo?.commonMistakes?.length).toBeGreaterThan(0);
+    const demo = await (await freshDemo())("Completely Unknown Exercise");
+    expect(demo).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

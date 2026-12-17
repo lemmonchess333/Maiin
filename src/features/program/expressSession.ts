@@ -197,7 +197,8 @@ export function estimateSessionSeconds(
     const first =
       i > 0 && pairedWithNext(exercises, i - 1) ? exercises[i - 1] : null;
     const rounds = first ? Math.max(first.sets, ex.sets) : ex.sets;
-    return rounds * restOf(ex);
+    const roundRest = first ? Math.max(restOf(first), restOf(ex)) : restOf(ex);
+    return rounds * roundRest;
   }
 }
 

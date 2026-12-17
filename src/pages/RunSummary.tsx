@@ -1,4 +1,5 @@
 import CompletionExtras from "@/components/workout/CompletionExtras";
+import SessionBadge from "@/components/workout/SessionBadge";
 import RecoveryFoodButton from "@/components/workout/RecoveryFoodButton";
 import OptionalSummaryBoundary from "@/components/OptionalSummaryBoundary";
 import { recoveryFoodPath } from "@/lib/recoveryFood";
@@ -73,8 +74,7 @@ import {
 } from "@/lib/runPlacings";
 import { holdPlacedRun } from "@/lib/runPlacingHistory";
 import ElevationProfile from "../components/analytics/ElevationProfile";
-import ShareCardSheet from "@/components/share/ShareCardSheet";
-import CircleShareSheet from "@/components/social/CircleShareSheet";
+import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { THEME } from "../lib/theme";
@@ -217,9 +217,9 @@ const PRIVACY_ZONES_UNCHECKED =
   "Privacy zones are cut from the route before it’s saved, and they couldn’t be checked. Try again when you’re online.";
 
 /* Reusable retry banner. Shown above the action row on a save
- * failure. Coral-tinted to read as in-flow rather than modal-alert.
- * Used by both the valid-summary action stack and the InvalidRunReview
- * card when its "Save anyway" attempt fails. */
+ * failure. Uses the semantic warning Banner primitive rather than
+ * running coral so error states don't cross sport-coding or drop
+ * secondary text contrast on a tinted wash. */
 function RetryBanner({
   error,
   onRetry,
@@ -228,27 +228,17 @@ function RetryBanner({
   onRetry: () => void;
 }) {
   return (
-    <div
-      className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl bg-running/10 border border-running/25"
-      role="alert"
-    >
-      <AlertCircle
-        size={18}
-        className="mt-0.5 shrink-0 text-running"
-        aria-hidden="true"
-      />
-      <div className="flex-1 text-xs text-foreground/80">
-        <p className="font-medium text-running-strong">
-          Couldn’t save your run
-        </p>
-        <p className="mt-0.5 text-muted-foreground">
-          {error || "Couldn’t save this run."}
-        </p>
-      </div>
-      <Button variant="sport" className="shrink-0" onClick={onRetry}>
-        Retry
-      </Button>
-    </div>
+    <Banner
+      variant="warning"
+      icon={<AlertCircle className="size-[18px]" aria-hidden="true" />}
+      title="Couldn’t save your run"
+      description={error || "Couldn’t save this run."}
+      action={
+        <Button variant="primary" className="shrink-0" onClick={onRetry}>
+          Retry
+        </Button>
+      }
+    />
   );
 }
 
@@ -284,6 +274,8 @@ const RunFlyoverModal = lazyRetry(
   () => import("@/components/run/RunFlyoverModal"),
   { reloadOnChunkError: false }
 );
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
+import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
 
 interface InvalidRunReviewProps {
   unit: DistanceUnit;
@@ -383,14 +375,14 @@ function InvalidRunReview({
                 : "Saved on this phone. Syncs when you’re back online."}
             </p>
           )}
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            fullWidth
             onClick={onDone}
-            className="w-full py-3 rounded-xl font-medium text-sm transition active:scale-[0.97] flex items-center justify-center gap-2 bg-muted text-foreground chip-edge"
+            leftIcon={<CheckCircle size={16} aria-hidden="true" />}
           >
-            <CheckCircle size={16} aria-hidden="true" />
             Done
-          </button>
+          </Button>
         </div>
       )}
 
@@ -613,6 +605,8 @@ export default function RunSummary() {
     "pending" | "completed" | "skipped" | "dismissed"
   >("pending");
   const [reconciliationBusy, setReconciliationBusy] = useState(false);
+  const reconciliationBusyRef = useRef(false);
+  const updatingRef = useRef(false);
   const [savedRunId, setSavedRunId] = useState<string | null>(
     receipt?.id ?? null
   );
@@ -990,6 +984,17 @@ export default function RunSummary() {
     everyAccount: true,
   });
 
+  const bestEfforts = useMemo(
+    () =>
+      state
+        ? detectBestEfforts(
+            state.points,
+            editedDistanceMeters ?? state.distance
+          )
+        : [],
+    [state, editedDistanceMeters]
+  );
+
   // A redirect is an element, not a call made while rendering: React Router
   // warns on navigate() in render, and a re-render before the navigation
   // commits would fire it twice.
@@ -1066,7 +1071,6 @@ export default function RunSummary() {
   const calories = estimateRunCalories(distance, profile?.weightKg || 70);
   const avgPaceSeconds =
     elapsed > 0 && distance > 0 ? (elapsed / distance) * 1000 : 0;
-  const bestEfforts = detectBestEfforts(state.points, distance);
   /* Elapsed time (Run28 call 2): from the clock's start to the finish.
      `elapsed` is the moving time. A race, the goal race or a Race effort,
      is timed on elapsed time (call 4 and its STATUS), as Strava times a
@@ -1127,8 +1131,17 @@ export default function RunSummary() {
     relativeEffort,
   });
 
-  const handleUpdateFields = async () => {
-    if (!savedRunId || !user?.uid || !notesDirty || updating) return;
+  const handleUpdateFields = async (opts?: { leaving?: boolean }) => {
+    if (
+      !savedRunId ||
+      !user?.uid ||
+      !notesDirty ||
+      updating ||
+      updatingRef.current
+    ) {
+      return true;
+    }
+    updatingRef.current = true;
     setUpdating(true);
     const next = { notes: notes.trim(), relativeEffort };
     try {
@@ -1148,18 +1161,28 @@ export default function RunSummary() {
         );
       }
       setSavedFields(next);
-      navigate(".", {
-        replace: true,
-        state: {
-          ...state,
-          savedRun: { uid: user.uid, id: savedRunId, ...next },
-        },
-      });
-      toast.success("Changes saved");
+      if (!opts?.leaving) {
+        navigate(".", {
+          replace: true,
+          state: {
+            ...state,
+            savedRun: {
+              ...state?.savedRun,
+              uid: user.uid,
+              id: savedRunId,
+              ...next,
+            },
+          },
+        });
+        toast.success("Changes saved");
+      }
+      return true;
     } catch (err) {
       logger.error("[RunSummary] field update failed", err);
       toast.error("Couldn’t save your changes. Try again.");
+      return false;
     } finally {
+      updatingRef.current = false;
       setUpdating(false);
     }
   };
@@ -1727,8 +1750,9 @@ export default function RunSummary() {
       setShareAction(completion.share);
 
       // Update shoe mileage against whichever shoe was resolved above —
-      // once per run (see mileageAppliedRef).
-      if (effectiveShoeId && !mileageAppliedRef.current) {
+      // once per valid run (see mileageAppliedRef). A run saved anyway
+      // (e.g. a car ride or GPS glitch) never inflates shoe wear.
+      if (!isInvalid && effectiveShoeId && !mileageAppliedRef.current) {
         mileageAppliedRef.current = true;
         // Shoe bookkeeping must not hold an accepted run's confirmation open.
         void updateMileage(effectiveShoeId, distance / 1000)
@@ -1855,8 +1879,19 @@ export default function RunSummary() {
   };
 
   const handleExportGPX = () => {
+    haptic("light");
     if (privacyZonesLoading || privacyZonesError) {
       toast.error("Couldn’t check your privacy settings. Try again");
+      return;
+    }
+    const rawPoints = state?.points ?? [];
+    const exportedPoints = exportTrace(rawPoints, privacyZones, {
+      hideEnds: profile?.hideSharedRouteEnds !== false,
+    });
+    if (rawPoints.length >= 2 && exportedPoints.length < 2) {
+      toast.error(
+        "That route is inside a privacy zone, so there’s nothing to export"
+      );
       return;
     }
     const hrSamples =
@@ -1869,7 +1904,7 @@ export default function RunSummary() {
     // "22 Aug 2026", not whatever the device locale renders.
     // The raw fixes, cut by the privacy zones on those coordinates.
     const gpx = toGPX(
-      exportTrace(state?.points ?? [], privacyZones),
+      exportedPoints,
       `Tropos Run ${formatDayMonthYear(runDate)}`,
       hrSamples && hrSamples.length > 0
         ? { heartRateSamples: hrSamples }
@@ -2041,7 +2076,10 @@ export default function RunSummary() {
           canEditDistance={typedDistance}
           onSave={handleSave}
           onDiscard={handleDiscard}
-          onDone={() => navigate("/")}
+          onDone={() => {
+            haptic("light");
+            navigate("/");
+          }}
           onEditDistance={(newDistanceMeters) =>
             setEditedDistanceMeters(newDistanceMeters)
           }
@@ -2199,22 +2237,17 @@ export default function RunSummary() {
               </div>
             )}
 
+          {/* The badge this run earned sits directly below the hero and results
+              (same placement as lift's SessionCompleteScreen), instead of
+              buried at the bottom below splits, elevation, shoes and notes. */}
+          {saved && <SessionBadge className="mx-4 pb-4" />}
+
           {/* Offline notice */}
           {!isOnline && !saved && (
-            <div
-              className="mx-4 mb-4 px-4 py-3 rounded-xl flex items-center gap-2.5 text-sm"
-              /* The label below is text-warning-strong, which flips
-                 with the theme; this tint was frozen amber-500 (the
-                 DARK --warning value), so in light mode a theme-aware
-                 label sat on a dark-mode ground. Same token now. */
-              style={{
-                background: "hsl(var(--warning) / 0.12)",
-                border: "1px solid hsl(var(--warning) / 0.25)",
-              }}
-            >
-              <WifiOff size={20} className="text-warning-strong" />
+            <div className="mx-4 mb-4 px-4 py-3 rounded-xl border border-border bg-muted flex items-center gap-2.5 text-sm">
+              <WifiOff size={20} className="shrink-0 text-warning-strong" />
               <div>
-                <p className="font-medium text-warning-strong text-xs">
+                <p className="font-medium text-foreground text-xs">
                   You’re offline
                 </p>
                 <p className="text-xs text-muted-foreground mt-0.5">
@@ -2282,17 +2315,7 @@ export default function RunSummary() {
               const plannedTypeLabel = m.plannedTemplateType ?? "planned run";
 
               return (
-                <div
-                  className="mx-4 mb-4 p-4 rounded-2xl space-y-3"
-                  /* The orange here is D19's collision in the other
-                     direction: #D9884E is semantic.nutrition, the FOOD
-                     identity, on a run-reconciliation prompt. The
-                     meaning is "this needs your attention" — warning. */
-                  style={{
-                    background: "hsl(var(--warning) / 0.10)",
-                    border: "1px solid hsl(var(--warning) / 0.30)",
-                  }}
-                >
+                <div className="mx-4 mb-4 p-4 rounded-2xl border border-border bg-muted space-y-3">
                   <div>
                     <p className="text-sm font-semibold text-foreground">
                       Off-plan save
@@ -2307,7 +2330,10 @@ export default function RunSummary() {
                       fullWidth
                       disabled={reconciliationBusy}
                       onClick={async () => {
+                        if (reconciliationBusyRef.current) return;
+                        reconciliationBusyRef.current = true;
                         setReconciliationBusy(true);
+                        haptic("light");
                         try {
                           // PR-J Q2 chunk B2: reconciliation now writes
                           // to manualCompletions (Q2 P11) instead of
@@ -2331,7 +2357,9 @@ export default function RunSummary() {
                             "[RunSummary] reconciliation: markManualComplete failed:",
                             err
                           );
+                          toast.error("Couldn’t update your plan. Try again.");
                         } finally {
+                          reconciliationBusyRef.current = false;
                           setReconciliationBusy(false);
                         }
                       }}
@@ -2343,7 +2371,10 @@ export default function RunSummary() {
                       fullWidth
                       disabled={reconciliationBusy}
                       onClick={async () => {
+                        if (reconciliationBusyRef.current) return;
+                        reconciliationBusyRef.current = true;
                         setReconciliationBusy(true);
+                        haptic("light");
                         try {
                           const outcome = await skipRunDay(refKey);
                           if (changeStands(outcome))
@@ -2353,7 +2384,9 @@ export default function RunSummary() {
                             "[RunSummary] reconciliation: skipRunDay failed:",
                             err
                           );
+                          toast.error("Couldn’t update your plan. Try again.");
                         } finally {
+                          reconciliationBusyRef.current = false;
                           setReconciliationBusy(false);
                         }
                       }}
@@ -2365,6 +2398,7 @@ export default function RunSummary() {
                       fullWidth
                       disabled={reconciliationBusy}
                       onClick={() => {
+                        haptic("light");
                         setReconciliation("dismissed");
                         // Persist so re-mounts of this same saved run
                         // don't re-prompt. Same key the dismissal read
@@ -2415,7 +2449,7 @@ export default function RunSummary() {
               other run goes from the headline to the stats card. */}
           {primaryStat && (
             <div className="mx-4 mb-3 p-4 rounded-2xl text-center surface-flat bg-running/8">
-              <p className="text-3xl font-extrabold font-figure tabular-nums leading-tight text-running">
+              <p className="text-3xl font-extrabold font-figure tabular-nums leading-tight text-running-strong">
                 {primaryStat.value}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
@@ -2764,7 +2798,9 @@ export default function RunSummary() {
                   </p>
                 );
               })()}
-            {saved && <CompletionExtras share={shareAction} kind="run" />}
+            {saved && (
+              <CompletionExtras share={shareAction} badge={false} kind="run" />
+            )}
 
             {/* The save action the post-save fields never had. It appears
                 only once they differ from what was written, so a user who
@@ -2775,7 +2811,7 @@ export default function RunSummary() {
               <Button
                 variant="secondary"
                 fullWidth
-                onClick={handleUpdateFields}
+                onClick={() => void handleUpdateFields()}
                 loading={updating}
               >
                 Save changes
@@ -2787,8 +2823,12 @@ export default function RunSummary() {
                  finish has (App1 Q30). Only rendered in the valid-run path
                  (this whole stack is), post-save. */
               <RecoveryFoodButton
-                onClick={() => {
+                onClick={async () => {
                   haptic("light");
+                  if (notesDirty) {
+                    const ok = await handleUpdateFields({ leaving: true });
+                    if (!ok) return;
+                  }
                   navigate(recoveryFoodPath("run"));
                 }}
               />
@@ -2844,8 +2884,15 @@ export default function RunSummary() {
                       ref={doneRef}
                       variant="neutral"
                       className="flex-[1.4]"
-                      onClick={() => {
+                      loading={updating}
+                      onClick={async () => {
                         haptic("light");
+                        if (notesDirty) {
+                          const ok = await handleUpdateFields({
+                            leaving: true,
+                          });
+                          if (!ok) return;
+                        }
                         navigate("/program?tab=run");
                       }}
                     >
@@ -2924,37 +2971,39 @@ export default function RunSummary() {
       )}
 
       {/* S1 share-card system — customization sheet + new renderer */}
-      <ShareCardSheet
-        open={shareOpen}
-        onOpenChange={setShareOpen}
-        extras={shareExtras}
-        data={{
-          template: "run",
-          handle: profile?.displayName || "Athlete",
-          // Posted to the feed: the card links to the post while public.
-          postId: postedActivityId(shareAction),
-          // Saved: any other card's page goes with the run (Soc17).
-          runId: savedRunId ?? undefined,
-          // The finish screen's words and colour, on the card (DS4).
-          headline: heroCopy,
-          line: finishCardLine,
-          tone: finishReward?.tone,
-          date: runDate.toLocaleDateString("en-GB", {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          }),
-          points: privacyZonesLoading || privacyZonesError ? [] : points,
-          distanceKm: distance / 1000,
-          durationSec: elapsed,
-          paceSecPerKm: avgPaceSeconds,
-          elevationM: elevationGain ?? undefined,
-          splits: displaySplits.map((s) => ({
-            lap: s.km,
-            paceSecPerKm: s.paceSeconds,
-          })),
-        }}
-      />
+      {shareOpen && (
+        <ShareCardSheet
+          open={shareOpen}
+          onOpenChange={setShareOpen}
+          extras={shareExtras}
+          data={{
+            template: "run",
+            handle: profile?.displayName || "Athlete",
+            // Posted to the feed: the card links to the post while public.
+            postId: postedActivityId(shareAction),
+            // Saved: any other card's page goes with the run (Soc17).
+            runId: savedRunId ?? undefined,
+            // The finish screen's words and colour, on the card (DS4).
+            headline: heroCopy,
+            line: finishCardLine,
+            tone: finishReward?.tone,
+            date: runDate.toLocaleDateString("en-GB", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            }),
+            points: privacyZonesLoading || privacyZonesError ? [] : points,
+            distanceKm: distance / 1000,
+            durationSec: elapsed,
+            paceSecPerKm: avgPaceSeconds,
+            elevationM: elevationGain ?? undefined,
+            splits: displaySplits.map((s) => ({
+              lap: s.km,
+              paceSecPerKm: s.paceSeconds,
+            })),
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={showDiscardConfirm}

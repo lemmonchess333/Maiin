@@ -446,12 +446,40 @@ const LB_DESCRIPTIONS: Readonly<Record<string, string>> = {
   three_plate: "Lift 315 lb on any compound",
 };
 
-/** What a badge asks for, in the reader's lifting unit. */
+/** Distance and pace badges for mile runners. Thresholds match or slightly
+ *  clear the server's metric cutoffs (21097 m, 42195 m, <300 s/km = 8:03/mi,
+ *  100000 m = 62.14 mi) so the mile copy never asks for less than the badge. */
+const MI_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  half_marathon: "Complete 13.1 mi",
+  marathon: "Complete 26.2 mi",
+  speed_demon: "Run a sub-8:00 /mi pace",
+  century_km: "Run 62.2 mi lifetime",
+};
+
+const MI_NAMES: Readonly<Record<string, string>> = {
+  speed_demon: "Under 8:00 /mi",
+  century_km: "62.2 mi run",
+};
+
+/** What a badge is called, in the reader's distance unit. */
+export function badgeName(
+  badge: { id: string; name: string },
+  distanceUnit: "km" | "mi" = "km"
+): string {
+  return (distanceUnit === "mi" && MI_NAMES[badge.id]) || badge.name;
+}
+
+/** What a badge asks for, in the reader's lifting and distance units. */
 export function badgeDescription(
   badge: { id: string; description: string },
-  unit: LiftUnit
+  unit: LiftUnit,
+  distanceUnit: "km" | "mi" = "km"
 ): string {
-  return (unit === "lbs" && LB_DESCRIPTIONS[badge.id]) || badge.description;
+  return (
+    (unit === "lbs" && LB_DESCRIPTIONS[badge.id]) ||
+    (distanceUnit === "mi" && MI_DESCRIPTIONS[badge.id]) ||
+    badge.description
+  );
 }
 
 export function initBadges(): EarnedBadge[] {

@@ -592,7 +592,7 @@ export interface VolumeDay {
   >[];
 }
 
-function judgementCreditsFor(
+export function judgementCreditsFor(
   ex: Pick<ProgramExercise, "exerciseId" | "movementCategory">
 ): Map<JudgementMuscle, number> | null {
   const credits = new Map<JudgementMuscle, number>();

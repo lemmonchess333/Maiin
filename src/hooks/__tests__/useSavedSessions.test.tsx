@@ -16,7 +16,10 @@ vi.mock("@/lib/firebase", () => ({ db: {} }));
 vi.mock("@/lib/auth", () => ({ useUid: () => "runner" }));
 
 import { useSavedRuns } from "../useSavedRuns";
-import { useSavedSessions } from "../useSavedSessions";
+import {
+  activeSharedSessionStreamCount,
+  useSavedSessions,
+} from "../useSavedSessions";
 import { SAVED_WORKOUTS } from "@/lib/savedWorkouts";
 import { queueDurableWrite } from "@/lib/offlineQueue";
 import {
@@ -199,5 +202,54 @@ describe("the same engine for workouts", () => {
     const underB = seen.filter((render) => render.uid === "b");
     expect(underB.length).toBeGreaterThan(0);
     for (const render of underB) expect(render.ids).toEqual([]);
+  });
+});
+
+describe("shared ref-counted live session pool", () => {
+  it("deduplicates concurrent subscribers with the same window and tears down when the last unmounts", async () => {
+    const first = renderHook(() => useSavedRuns(WINDOW));
+    const second = renderHook(() => useSavedRuns(WINDOW));
+    await waitFor(() => expect(first.result.current.answered).toBe(true));
+    expect(second.result.current.answered).toBe(true);
+    expect(activeSharedSessionStreamCount()).toBe(1);
+
+    // Late joiner gets the already-answered snapshot synchronously on render 1.
+    const third = renderHook(() => useSavedRuns(WINDOW));
+    expect(third.result.current.answered).toBe(true);
+    expect(third.result.current.runs.map((r) => r.id)).toEqual(["old"]);
+    expect(activeSharedSessionStreamCount()).toBe(1);
+
+    first.unmount();
+    second.unmount();
+    expect(activeSharedSessionStreamCount()).toBe(1);
+    third.unmount();
+    expect(activeSharedSessionStreamCount()).toBe(0);
+  });
+
+  it("borrows an active covering superset stream and transparently rebinds when the host unmounts", async () => {
+    seedFirestore({
+      "users/runner/runs/aug": savedRunDoc("2026-08-15", { distance: 6000 }),
+      "users/runner/runs/sep": savedRunDoc("2026-09-10", { distance: 10000 }),
+    });
+    const wide = renderHook(() => useSavedRuns({ all: true }));
+    await waitFor(() => expect(wide.result.current.answered).toBe(true));
+    expect(activeSharedSessionStreamCount()).toBe(1);
+
+    const narrow = renderHook(() =>
+      useSavedRuns({ since: "2026-09-01", until: "2026-09-30" })
+    );
+    // Reuses the active `{ all: true }` stream without opening a second listener.
+    expect(activeSharedSessionStreamCount()).toBe(1);
+    expect(narrow.result.current.answered).toBe(true);
+    expect(narrow.result.current.runs.map((r) => r.id)).toEqual(["sep", "old"]);
+
+    // When the heavyweight `{ all: true }` host unmounts, narrow cleanly rebinds to its own stream.
+    wide.unmount();
+    await waitFor(() => expect(narrow.result.current.answered).toBe(true));
+    expect(activeSharedSessionStreamCount()).toBe(1);
+    expect(narrow.result.current.runs.map((r) => r.id)).toEqual(["sep", "old"]);
+
+    narrow.unmount();
+    expect(activeSharedSessionStreamCount()).toBe(0);
   });
 });

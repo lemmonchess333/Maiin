@@ -92,14 +92,26 @@ describe("RecipeBuilderSheet", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add ingredient" }));
 
     // Live totals: pot = 540 kcal, 2 servings => 270 kcal/serving; 500 g pot => 108 kcal/100g
-    expect(screen.getByText(/270 kcal/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "SPAN" &&
+          /^270\s+kcal$/.test(el.textContent?.trim() ?? "")
+      )
+    ).toBeInTheDocument();
     expect(screen.getByText(/Per 100 g: 108 kcal/)).toBeInTheDocument();
 
     // Bump Jumbo oats from 1× to 1.5× (+150 kcal => pot 690 kcal => 345 kcal/serving)
     fireEvent.click(
       screen.getByRole("button", { name: "Increase Jumbo oats" })
     );
-    expect(screen.getByText(/345 kcal/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        (_, el) =>
+          el?.tagName === "SPAN" &&
+          /^345\s+kcal$/.test(el.textContent?.trim() ?? "")
+      )
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Save recipe" }));
 

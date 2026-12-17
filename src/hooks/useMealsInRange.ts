@@ -15,7 +15,7 @@
  * Meals are filtered to ACTIVE here, matching `useMeals().meals` — a
  * soft-deleted meal is not part of what you ate.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   collection,
   onSnapshot,
@@ -31,25 +31,159 @@ import {
   rollingWindowStart,
 } from "@/lib/dateHelpers";
 import { activeMealDocs } from "@/lib/mealTotals";
+import { registerSharedStreamReset } from "@/lib/sharedStreamRegistry";
 import { parseMealDoc, type Meal } from "@/hooks/useMeals";
 import { useLocalDateKey } from "./useLocalDateKey";
 
 /** Stable identity so a signed-out render does not churn consumers. */
 const EMPTY: Meal[] = [];
+const NOOP = () => {};
+
+interface MealsRangeSnapshot {
+  answered: boolean;
+  meals: Meal[];
+  failed: boolean;
+}
+
+const PENDING_RANGE: MealsRangeSnapshot = {
+  answered: false,
+  meals: EMPTY,
+  failed: false,
+};
+
+const SIGNED_OUT_RANGE: MealsRangeSnapshot = {
+  answered: true,
+  meals: EMPTY,
+  failed: false,
+};
+
+interface SharedMealsRangeStream {
+  key: string;
+  uid: string;
+  sinceKey: string;
+  gen: number;
+  snapshot: MealsRangeSnapshot;
+  listeners: Set<() => void>;
+  unsubscribe: (() => void) | null;
+}
+
+const sharedMealsRangeStreams = new Map<string, SharedMealsRangeStream>();
+
+registerSharedStreamReset(() => {
+  for (const stream of sharedMealsRangeStreams.values()) {
+    stream.gen += 1;
+    stream.unsubscribe?.();
+    stream.unsubscribe = null;
+    stream.listeners.clear();
+  }
+  sharedMealsRangeStreams.clear();
+});
+
+function emitMealsRange(stream: SharedMealsRangeStream) {
+  for (const listener of stream.listeners) listener();
+}
+
+function attachMealsRange(
+  stream: SharedMealsRangeStream,
+  resetLoading: boolean
+) {
+  stream.unsubscribe?.();
+  stream.unsubscribe = null;
+  const myGen = ++stream.gen;
+  if (resetLoading) {
+    stream.snapshot = PENDING_RANGE;
+    emitMealsRange(stream);
+  }
+  const q = query(
+    collection(db, "users", stream.uid, "meals"),
+    where("date", ">=", stream.sinceKey),
+    orderBy("date", "desc")
+  );
+  stream.unsubscribe = onSnapshot(
+    q,
+    (snapshot) => {
+      if (stream.gen !== myGen) return;
+      stream.snapshot = {
+        answered: true,
+        meals: activeMealDocs(
+          snapshot.docs.map((d) =>
+            parseMealDoc(d.id, d.data() as Record<string, unknown>)
+          )
+        ) as Meal[],
+        failed: false,
+      };
+      emitMealsRange(stream);
+    },
+    (err) => {
+      if (stream.gen !== myGen) return;
+      // Settle EMPTY with failed: true so Progress shows an explicit error
+      // + Retry rather than spinning forever or faking zero logged meals.
+      logger.error("[useMealsInRange] subscription failed", err);
+      stream.snapshot = { answered: true, meals: EMPTY, failed: true };
+      emitMealsRange(stream);
+    }
+  );
+}
+
+function subscribeMealsRange(
+  uid: string | null | undefined,
+  sinceKey: string,
+  listener: () => void
+): () => void {
+  if (!uid) return () => {};
+  const key = `${uid}:${sinceKey}`;
+  let stream = sharedMealsRangeStreams.get(key);
+  if (!stream) {
+    stream = {
+      key,
+      uid,
+      sinceKey,
+      gen: 0,
+      snapshot: PENDING_RANGE,
+      listeners: new Set(),
+      unsubscribe: null,
+    };
+    sharedMealsRangeStreams.set(key, stream);
+  }
+  const bound = stream;
+  bound.listeners.add(listener);
+  if (!bound.unsubscribe) {
+    attachMealsRange(bound, false);
+  }
+  return () => {
+    bound.listeners.delete(listener);
+    if (bound.listeners.size === 0) {
+      bound.gen += 1;
+      bound.unsubscribe?.();
+      bound.unsubscribe = null;
+      if (sharedMealsRangeStreams.get(key) === bound) {
+        sharedMealsRangeStreams.delete(key);
+      }
+    }
+  };
+}
+
+function getMealsRangeSnapshot(
+  uid: string | null | undefined,
+  sinceKey: string
+): MealsRangeSnapshot {
+  if (!uid) return SIGNED_OUT_RANGE;
+  return (
+    sharedMealsRangeStreams.get(`${uid}:${sinceKey}`)?.snapshot ?? PENDING_RANGE
+  );
+}
+
+function retryMealsRange(uid: string | null | undefined, sinceKey: string) {
+  if (!uid) return;
+  const stream = sharedMealsRangeStreams.get(`${uid}:${sinceKey}`);
+  if (!stream) return;
+  attachMealsRange(stream, true);
+}
 
 export function useMealsInRange(
   uid: string | null | undefined,
   days: number
-): { meals: Meal[]; loading: boolean } {
-  /* The loaded meals tagged with the account and boundary they were fetched for. When
-     the range changes, the previous result stops matching and the hook
-     reports `loading` again — so a 1Y label can never be drawn over 1M's
-     numbers, even for a frame. Storing a bare `loading` flag and flipping
-     it at the top of the effect left exactly that window open. */
-  const [settled, setSettled] = useState<{ key: string; meals: Meal[] } | null>(
-    null
-  );
-
+): { meals: Meal[]; loading: boolean; failed: boolean; retry: () => void } {
   const todayKey = useLocalDateKey();
   /* `rollingWindowStart` matches `useRunningStats` and `historyFigures` across
      DST transitions and midnight rollovers without off-by-one millisecond drift. */
@@ -58,49 +192,24 @@ export function useMealsInRange(
     [todayKey, days]
   );
 
-  const key = `${uid ?? ""}:${sinceKey}`;
-
-  useEffect(() => {
-    if (!uid) return;
-    let active = true;
-    const q = query(
-      collection(db, "users", uid, "meals"),
-      where("date", ">=", sinceKey),
-      orderBy("date", "desc")
-    );
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        if (!active) return;
-        setSettled({
-          key: `${uid}:${sinceKey}`,
-          meals: activeMealDocs(
-            snapshot.docs.map((d) =>
-              parseMealDoc(d.id, d.data() as Record<string, unknown>)
-            )
-          ) as Meal[],
-        });
-      },
-      (err) => {
-        if (!active) return;
-        // Settle EMPTY rather than leave the caller spinning: a chart that
-        // never resolves reads as a hang, and the error is logged here.
-        logger.error("[useMealsInRange] subscription failed", err);
-        setSettled({ key: `${uid}:${sinceKey}`, meals: [] });
-      }
-    );
-    return () => {
-      active = false;
-      unsubscribe();
-    };
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeMealsRange(uid, sinceKey, listener),
+    [uid, sinceKey]
+  );
+  const getSnapshot = useCallback(
+    () => getMealsRangeSnapshot(uid, sinceKey),
+    [uid, sinceKey]
+  );
+  const retry = useCallback(() => {
+    retryMealsRange(uid, sinceKey);
   }, [uid, sinceKey]);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
-  /* Derived, not stored. A signed-out caller is a fact about the argument,
-     so answering it here avoids a setState in the effect body and the
-     frame of stale state that comes with one. */
-  const fresh = settled?.key === key;
-  if (!uid) return { meals: EMPTY, loading: false };
-  return fresh
-    ? { meals: settled.meals, loading: false }
-    : { meals: EMPTY, loading: true };
+  if (!uid) return { meals: EMPTY, loading: false, failed: false, retry: NOOP };
+  return {
+    meals: snapshot.meals,
+    loading: !snapshot.answered,
+    failed: snapshot.failed,
+    retry,
+  };
 }

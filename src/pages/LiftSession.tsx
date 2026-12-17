@@ -13,7 +13,7 @@ import { useLiftSession } from "@/features/program/useLiftSession";
 import { useSessionsInFlight } from "@/hooks/useSessionsInFlight";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useBackOnce } from "@/hooks/useBackOnce";
-import { useAuth } from "@/lib/auth";
+import { useUid } from "@/lib/auth";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import { liftSessionPath } from "@/lib/sessionPages";
 
@@ -52,8 +52,8 @@ function LiftSessionPage({ dayIndex }: { dayIndex: number | null }) {
   const navigate = useNavigate();
   const program = useProgramEngine();
   const { programState, loading, completeWorkoutDay } = program;
-  const { profile } = useAuth();
-  const inFlight = useSessionsInFlight(profile?.uid);
+  const uid = useUid();
+  const inFlight = useSessionsInFlight(uid);
   const { workouts: recentWorkouts, loading: workoutsLoading } = useWorkouts();
   const session = useLiftSession({
     programState,

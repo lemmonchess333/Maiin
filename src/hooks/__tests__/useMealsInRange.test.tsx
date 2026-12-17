@@ -116,32 +116,66 @@ describe("useMealsInRange", () => {
     const { result } = renderHook(() => useMealsInRange(null, 60));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.meals).toEqual([]);
+    expect(result.current.failed).toBe(false);
+  });
+
+  it("reports failed on subscription error and recovers via retry()", async () => {
+    const { failNextFirestore } = await import("@/test/firestoreHarness");
+    seedFirestore({
+      "users/u1/meals/m1": meal(dayKey(1), { foodName: "Porridge" }),
+    });
+    failNextFirestore("onSnapshot", { code: "unavailable" });
+    const { result } = renderHook(() => useMealsInRange("u1", 30));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.failed).toBe(true);
+    expect(result.current.meals).toEqual([]);
+
+    const { act } = await import("@testing-library/react");
+    act(() => {
+      result.current.retry();
+    });
+    await waitFor(() => expect(result.current.failed).toBe(false));
+    expect(result.current.meals.map((m) => m.foodName)).toEqual(["Porridge"]);
   });
 });
 
-
 describe("useMealsInRange account ownership", () => {
-  it.each([false, true])("hides prior meals on account switch (signed out first: %s)", async (signedOutFirst) => {
-    seedFirestore({
-      "users/u1/meals/private": meal(dayKey(1), { foodName: "Private meal" }),
-      "users/u2/meals/own": meal(dayKey(1), { foodName: "Own meal" }),
-    });
-    const renders: { ids: string[]; loading: boolean }[] = [];
-    const { result, rerender } = renderHook(({ uid }: { uid: string | null }) => {
-      const value = useMealsInRange(uid, 60);
-      renders.push({ ids: value.meals.map((item) => item.id), loading: value.loading });
-      return value;
-    }, { initialProps: { uid: "u1" as string | null } });
-    await waitFor(() => expect(result.current.meals.map((item) => item.id)).toEqual(["private"]));
-    if (signedOutFirst) {
-      rerender({ uid: null });
-      expect(result.current.meals).toEqual([]);
-      expect(result.current.loading).toBe(false);
+  it.each([false, true])(
+    "hides prior meals on account switch (signed out first: %s)",
+    async (signedOutFirst) => {
+      seedFirestore({
+        "users/u1/meals/private": meal(dayKey(1), { foodName: "Private meal" }),
+        "users/u2/meals/own": meal(dayKey(1), { foodName: "Own meal" }),
+      });
+      const renders: { ids: string[]; loading: boolean }[] = [];
+      const { result, rerender } = renderHook(
+        ({ uid }: { uid: string | null }) => {
+          const value = useMealsInRange(uid, 60);
+          renders.push({
+            ids: value.meals.map((item) => item.id),
+            loading: value.loading,
+          });
+          return value;
+        },
+        { initialProps: { uid: "u1" as string | null } }
+      );
+      await waitFor(() =>
+        expect(result.current.meals.map((item) => item.id)).toEqual(["private"])
+      );
+      if (signedOutFirst) {
+        rerender({ uid: null });
+        expect(result.current.meals).toEqual([]);
+        expect(result.current.loading).toBe(false);
+      }
+      renders.length = 0;
+      rerender({ uid: "u2" });
+      await waitFor(() =>
+        expect(result.current.meals.map((item) => item.id)).toEqual(["own"])
+      );
+      expect(renders[0]).toEqual({ ids: [], loading: true });
+      expect(renders.every((value) => !value.ids.includes("private"))).toBe(
+        true
+      );
     }
-    renders.length = 0;
-    rerender({ uid: "u2" });
-    await waitFor(() => expect(result.current.meals.map((item) => item.id)).toEqual(["own"]));
-    expect(renders[0]).toEqual({ ids: [], loading: true });
-    expect(renders.every((value) => !value.ids.includes("private"))).toBe(true);
-  });
+  );
 });

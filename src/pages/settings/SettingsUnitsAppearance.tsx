@@ -1,5 +1,5 @@
 /** SettingsUnitsAppearance — Units & appearance nested page (Set1.2). */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAuth } from "@/lib/auth";
 import {
   readThemePreference,
@@ -15,6 +15,7 @@ export default function SettingsUnitsAppearance() {
   const [themeMode, setThemeMode] = useState<ThemePreference>(() =>
     readThemePreference(profile?.darkMode ?? true)
   );
+  const latestThemeRef = useRef(0);
 
   async function toggleUnit(
     key:
@@ -60,6 +61,7 @@ export default function SettingsUnitsAppearance() {
   }
 
   async function selectTheme(next: ThemePreference): Promise<void> {
+    const mine = ++latestThemeRef.current;
     const prevMode = themeMode;
     const prevDark = !!profile?.darkMode;
     const nextDark = next === "system" ? systemPrefersDark() : next === "dark";
@@ -70,7 +72,7 @@ export default function SettingsUnitsAppearance() {
       next === "system" ? "system" : String(nextDark)
     );
     const result = await updateProfile({ darkMode: nextDark });
-    if (!result.ok) {
+    if (!result.ok && latestThemeRef.current === mine) {
       const rollbackDark =
         prevMode === "system" ? systemPrefersDark() : prevDark;
       setThemeMode(prevMode);

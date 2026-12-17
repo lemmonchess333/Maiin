@@ -25,16 +25,20 @@ const h = vi.hoisted(() => ({
   /** Whether the last back press was taken by the page. */
   backTaken: false,
 }));
+const MOCK_PROFILE = {
+  equipment: "minimal" as const,
+  weightKg: 70,
+  injuries: [] as string[],
+  displayName: "Sam Lee",
+};
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     user: { uid: "lifter" },
-    profile: {
-      equipment: "minimal",
-      weightKg: 70,
-      injuries: [],
-      displayName: "Sam Lee",
-    },
+    profile: MOCK_PROFILE,
   }),
+  useUid: () => "lifter",
+  useProfileSelector: <T,>(sel: (p: typeof MOCK_PROFILE | null) => T) =>
+    sel(MOCK_PROFILE),
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/confetti", () => ({ throwConfetti: () => () => {} }));
@@ -173,6 +177,7 @@ const timer = () => screen.getByRole("timer").textContent;
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
 
 beforeEach(() => {
+  localStorage.clear();
   h.completeCircuit.mockReset().mockResolvedValue({
     workoutId: "free-c1",
     syncStatus: "synced",
@@ -740,5 +745,31 @@ describe("the finish (Circ1 (11), (A))", () => {
     const fills = Array.from(strip.querySelectorAll("span > span"));
     expect(fills[0]).toHaveStyle({ width: "100%" });
     expect(fills[1]).toHaveStyle({ width: "0%" });
+  });
+
+  it("ignores a second Save tap while saving is already in flight", async () => {
+    let resolveSave!: (value: unknown) => void;
+    h.completeCircuit.mockReset().mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        })
+    );
+    await startTenMinute();
+    await seconds(12);
+    await onTheClock(478);
+    await endCircuit();
+    const saveBtn = screen.getByRole("button", { name: "Save circuit" });
+    fireEvent.click(saveBtn);
+    fireEvent.click(saveBtn);
+    expect(h.completeCircuit).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      resolveSave({
+        id: "c1",
+        date: "2026-10-01",
+        share: { type: "workout", source: { id: "c1" } },
+      });
+    });
   });
 });

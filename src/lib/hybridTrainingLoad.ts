@@ -19,9 +19,15 @@ import {
   crossTrainingLoadAU,
   type CrossTrainingSession,
 } from "./crossTraining";
+import { RUN_TEMPLATES, type RunTemplate } from "./workoutTemplates";
+import type { ScheduleDay } from "./scheduleUtils";
 import type { Workout } from "./savedWorkouts";
 import type { SavedRun } from "./savedRuns";
 import type { ProgramState } from "@/features/program/programTypes";
+
+const RUN_TEMPLATE_BY_ID: ReadonlyMap<string, RunTemplate> = new Map(
+  RUN_TEMPLATES.map((tpl) => [tpl.id, tpl])
+);
 
 const CTL_TIME_CONSTANT_DAYS = 42;
 const ATL_TIME_CONSTANT_DAYS = 7;
@@ -89,6 +95,8 @@ export interface ComputeHybridTrainingLoadInput {
   todayKey: string;
   /** Optional active programme state for projecting upcoming Fitness/Fatigue/Form. */
   programState?: ProgramState | null;
+  /** Optional weekly schedule so projected lift load lands on the athlete's actual lift days. */
+  weekSchedule?: readonly ScheduleDay[] | null;
 }
 
 const EMPTY_RESULT: HybridTrainingLoadResult = {
@@ -116,22 +124,46 @@ function classifyForm(form: number): Exclude<HybridFormStatus, "insufficient"> {
 }
 
 function estimatePlannedRunAU(typeRaw: string, templateId?: string): number {
-  const type = typeRaw.trim().toLowerCase();
+  const tpl = templateId ? RUN_TEMPLATE_BY_ID.get(templateId) : undefined;
+  const type = (tpl?.type ?? typeRaw).trim().toLowerCase();
   if (type === "race") return 0; // Race day morning readiness precedes the race itself.
-  const id = (templateId ?? "").toLowerCase();
-  const minMatch = id.match(/(\d+)\s*min/);
-  const kmMatch = id.match(/(\d+(?:\.\d+)?)\s*k/);
-  const estMinutes = minMatch
-    ? Number(minMatch[1])
-    : kmMatch
-      ? Number(kmMatch[1]) * 6
-      : type === "long"
-        ? 70
-        : type === "recovery"
-          ? 25
-          : type === "tempo" || type === "intervals" || type === "threshold"
-            ? 42
-            : 35;
+
+  let estMinutes: number;
+  if (
+    tpl &&
+    Number.isFinite(tpl.estimatedDuration) &&
+    tpl.estimatedDuration > 0
+  ) {
+    estMinutes = tpl.estimatedDuration;
+  } else {
+    const id = (templateId ?? "").toLowerCase();
+    const minMatch = id.match(/(\d+)\s*min/);
+    const repKmMatch = id.match(/(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*k\b/);
+    const kmMatch = !repKmMatch
+      ? id.match(/(?:^|[_-])(\d+(?:\.\d+)?)\s*k\b/)
+      : null;
+    const trailingMinMatch = id.match(
+      /^(?:easy|recovery|tempo|long|steady)_(\d{2,3})$/
+    );
+    estMinutes = minMatch
+      ? Number(minMatch[1])
+      : repKmMatch
+        ? Number(repKmMatch[1]) * Number(repKmMatch[2]) * 6 + 15
+        : kmMatch
+          ? Number(kmMatch[1]) * 6
+          : trailingMinMatch
+            ? Number(trailingMinMatch[1])
+            : type === "long"
+              ? 70
+              : type === "recovery"
+                ? 25
+                : type === "tempo" ||
+                    type === "intervals" ||
+                    type === "threshold"
+                  ? 42
+                  : 35;
+  }
+
   const intensity =
     type === "tempo" ||
     type === "intervals" ||
@@ -167,7 +199,8 @@ function taperFactorForDaysOut(daysUntilRace: number | null): number {
 function buildUpcomingPlanLoads(
   programState: ProgramState | null | undefined,
   anchor: Date,
-  todayKey: string
+  todayKey: string,
+  weekSchedule?: readonly ScheduleDay[] | null
 ): {
   days: { date: string; liftLoad: number; runLoad: number }[];
   raceDateKey: string | null;
@@ -225,7 +258,8 @@ function buildUpcomingPlanLoads(
     }
   }
 
-  // Spread weekly lifting load evenly across typical non-overlapping days.
+  // Prefer the athlete's actual lift weekdays from weekSchedule when provided;
+  // fall back to balanced default slots only when schedule isn't available.
   const avgLiftAU =
     workouts.length > 0
       ? workouts.reduce((sum, w) => sum + estimatePlannedLiftAU(w), 0) /
@@ -234,16 +268,24 @@ function buildUpcomingPlanLoads(
   const liftsPerWeek = Math.min(6, workouts.length);
   const liftWeekdays = new Set<number>();
   if (liftsPerWeek > 0) {
-    const templates: Record<number, number[]> = {
-      1: [1],
-      2: [1, 4],
-      3: [1, 3, 5],
-      4: [1, 2, 4, 5],
-      5: [1, 2, 3, 5, 6],
-      6: [1, 2, 3, 4, 5, 6],
-    };
-    for (const d of templates[liftsPerWeek] ?? [1, 3, 5]) {
-      liftWeekdays.add(d);
+    const scheduledLiftDays = (weekSchedule ?? [])
+      .filter((s) => s.type === "lift" || s.type === "both")
+      .map((s) => s.day)
+      .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+    if (scheduledLiftDays.length > 0) {
+      for (const d of scheduledLiftDays) liftWeekdays.add(d);
+    } else {
+      const templates: Record<number, number[]> = {
+        1: [1],
+        2: [1, 4],
+        3: [1, 3, 5],
+        4: [1, 2, 4, 5],
+        5: [1, 2, 3, 5, 6],
+        6: [1, 2, 3, 4, 5, 6],
+      };
+      for (const d of templates[liftsPerWeek] ?? [1, 3, 5]) {
+        liftWeekdays.add(d);
+      }
     }
   }
 
@@ -254,14 +296,17 @@ function buildUpcomingPlanLoads(
     const weekday = dt.getDay();
     const untilRace = daysToRace !== null ? daysToRace - offset : null;
     const taper = taperFactorForDaysOut(untilRace);
-    const rawRun = runByExactDate.has(key)
+    const hasExactRun = runByExactDate.has(key);
+    // Exact dated sessions from runScheduler are already taper-scheduled;
+    // only apply the synthetic taper factor to extrapolated weekday fallbacks.
+    const projectedRun = hasExactRun
       ? (runByExactDate.get(key) ?? 0)
-      : (runByWeekday.get(weekday) ?? 0);
+      : (runByWeekday.get(weekday) ?? 0) * taper;
     const rawLift = liftWeekdays.has(weekday) ? avgLiftAU : 0;
     days.push({
       date: key,
       liftLoad: round1(rawLift * taper),
-      runLoad: round1(rawRun * taper),
+      runLoad: round1(projectedRun),
     });
   }
 
@@ -274,6 +319,7 @@ export function computeHybridTrainingLoad({
   crossTraining = [],
   todayKey,
   programState,
+  weekSchedule,
 }: ComputeHybridTrainingLoadInput): HybridTrainingLoadResult {
   const anchor = parseLocalDate(todayKey);
   if (!anchor || Number.isNaN(anchor.getTime())) return EMPTY_RESULT;
@@ -400,7 +446,12 @@ export function computeHybridTrainingLoad({
   const status = classifyForm(form);
 
   // Project planned workouts & runs (including race taper) forward from today.
-  const upcoming = buildUpcomingPlanLoads(programState, anchor, todayKey);
+  const upcoming = buildUpcomingPlanLoads(
+    programState,
+    anchor,
+    todayKey,
+    weekSchedule
+  );
   const projectedSeries: HybridLoadPoint[] = [];
   let projRawCtl = rawCtl;
   let projRawAtl = rawAtl;

@@ -365,6 +365,9 @@ export function persistentLocalCache(): Record<string, never> {
 export function persistentMultipleTabManager(): Record<string, never> {
   return {};
 }
+export function persistentSingleTabManager(): Record<string, never> {
+  return {};
+}
 export function memoryLocalCache(): Record<string, never> {
   return {};
 }

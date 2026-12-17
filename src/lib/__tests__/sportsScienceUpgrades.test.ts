@@ -204,6 +204,25 @@ describe("mileage-based marathon durability range", () => {
     };
     expect(marathonDurabilityRange(elite, null)).toBeNull();
   });
+
+  it("returns null for a confirmed marathon benchmark and preserves durability warning for slower low-mileage runners", () => {
+    const confirmedMarathon = {
+      benchmark: { distanceM: 42195, timeS: 14400 }, // 4:00:00 marathon
+      vdot: null,
+      source: "race" as const,
+    };
+    expect(marathonDurabilityRange(confirmedMarathon, 30)).toBeNull();
+
+    // 55:00 5K runner on 20 km/wk — Vickers linear intercept alone predicted faster than Riegel.
+    const slowerBeginner = {
+      benchmark: { distanceM: 5000, timeS: 3300 },
+      vdot: null,
+      source: "manual" as const,
+    };
+    const range = marathonDurabilityRange(slowerBeginner, 20);
+    expect(range).not.toBeNull();
+    expect(range!.slowS).toBeGreaterThan(range!.fastS);
+  });
 });
 
 describe("hill-protected VDOT benchmarks", () => {

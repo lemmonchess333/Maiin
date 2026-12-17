@@ -16,6 +16,11 @@ import type { LiftUnit } from "@/lib/liftLoad";
 import { normalizeExercise, type ProgramExercise } from "./programTypes";
 import { repUnitForExerciseId } from "./repUnits";
 import { scaleLoadForReps } from "./represcribe";
+import {
+  MIN_BODYWEIGHT_REPS,
+  isFloorDeadlift,
+  takesBodyweightFloor,
+} from "./roleTable";
 import { followedWeight, sameWeight } from "./sessionSets";
 import {
   weightAfterExerciseSwap,
@@ -32,9 +37,11 @@ export interface SessionSwap {
 /**
  * The exercise done in `planned`'s place today: the planned sets and reps
  * (a hold's 30 seconds or 10 reps where the unit changes, as Train's swap
- * gives), the weight the new movement was last lifted at, or else a start
- * for it from the planned lift's (`weightAfterExerciseSwap`), and none of
- * the planned lift's history.
+ * gives, while honouring the lift's safety floors: 8 reps on unloaded easy
+ * bodyweight and 3 sets max on floor deadlifts, matching `replaceExercise`),
+ * the weight the new movement was last lifted at, or else a start for it
+ * from the planned lift's (`weightAfterExerciseSwap`), and none of the
+ * planned lift's history.
  */
 export function swappedForToday(
   planned: ProgramExercise,
@@ -60,13 +67,49 @@ export function swappedForToday(
   const unit = from.unit ?? from.loadContext?.unit ?? "kg";
   const unitChanged =
     (planned.repUnit === "seconds") !== (repUnit === "seconds");
-  const reps = unitChanged ? (repUnit === "seconds" ? 30 : 10) : planned.reps;
   const seeded = weightAfterExerciseSwap(
     planned,
     replacementId,
     from.loadContext,
     unit
   );
+  const preliminaryWeight =
+    from.lastWeight !== undefined && from.lastWeight > 0
+      ? from.lastWeight
+      : seeded.weight;
+
+  let reps = unitChanged ? (repUnit === "seconds" ? 30 : 10) : planned.reps;
+  if (
+    repUnit !== "seconds" &&
+    takesBodyweightFloor({
+      exerciseId: replacementId,
+      weight: preliminaryWeight,
+      repUnit,
+    }) &&
+    reps < MIN_BODYWEIGHT_REPS
+  ) {
+    reps = MIN_BODYWEIGHT_REPS;
+  }
+  const repShift = unitChanged ? 0 : Math.max(0, reps - planned.reps);
+  const baseReps = unitChanged
+    ? reps
+    : planned.baseReps !== undefined
+      ? Math.max(planned.baseReps, reps)
+      : undefined;
+  const repRangeMax =
+    !unitChanged && planned.repRangeMax !== undefined
+      ? planned.repRangeMax + repShift
+      : undefined;
+  const sets = isFloorDeadlift(replacementId)
+    ? Math.min(planned.sets, 3)
+    : planned.sets;
+  const baseSets =
+    planned.baseSets !== undefined
+      ? isFloorDeadlift(replacementId)
+        ? Math.min(planned.baseSets, 3)
+        : planned.baseSets
+      : undefined;
+
   // At the slot's reps, from the fewest reps done at the weight followed,
   // as `lastLoadFor` reads it; never more load; on the new lift's own kit
   // and never under the bar, as every other load moved to new reps is
@@ -87,7 +130,7 @@ export function swappedForToday(
               .lastSets!.filter((set) => sameWeight(set.weight, followed))
               .map((set) => set.reps)
           ),
-          unitChanged ? reps : (planned.baseReps ?? reps),
+          unitChanged ? reps : (baseReps ?? reps),
           unit,
           { exerciseId: replacementId, smallPlates: from.smallPlates }
         )
@@ -96,7 +139,7 @@ export function swappedForToday(
     name: getExerciseById(replacementId)?.name ?? replacementId,
     exerciseId: replacementId,
     instanceId: planned.instanceId,
-    sets: planned.sets,
+    sets,
     reps,
     weight:
       (moved !== null && moved > 0 ? moved : null) ??
@@ -104,13 +147,11 @@ export function swappedForToday(
         ? from.lastWeight
         : seeded.weight),
     movementCategory: seeded.movementCategory,
-    baseReps: unitChanged ? reps : planned.baseReps,
+    baseReps,
     progressionType: planned.progressionType,
-    ...(!unitChanged && planned.repRangeMax !== undefined
-      ? { repRangeMax: planned.repRangeMax }
-      : {}),
+    ...(repRangeMax !== undefined ? { repRangeMax } : {}),
     ...(repUnit !== undefined ? { repUnit } : {}),
-    ...(planned.baseSets !== undefined ? { baseSets: planned.baseSets } : {}),
+    ...(baseSets !== undefined ? { baseSets } : {}),
     ...(planned.restSeconds !== undefined
       ? { restSeconds: planned.restSeconds }
       : {}),
@@ -123,17 +164,25 @@ export function swappedForToday(
 /**
  * The lift a kept swap leaves in the plan, before today's sets move it: the
  * exercise done today, in the planned lift's slot and at the plan's sets
- * (a shortened session's are the session's alone).
+ * (a shortened session's are the session's alone, and a floor deadlift
+ * never takes more than three sets).
  */
 export function keptSwap(
   planned: ProgramExercise,
   ranToday: ProgramExercise
 ): ProgramExercise {
+  const floorDeadlift = isFloorDeadlift(ranToday.exerciseId);
   return normalizeExercise({
     ...ranToday,
     instanceId: planned.instanceId,
-    sets: planned.sets,
-    ...(planned.baseSets !== undefined ? { baseSets: planned.baseSets } : {}),
+    sets: floorDeadlift ? Math.min(planned.sets, 3) : planned.sets,
+    ...(planned.baseSets !== undefined
+      ? {
+          baseSets: floorDeadlift
+            ? Math.min(planned.baseSets, 3)
+            : planned.baseSets,
+        }
+      : {}),
     lastSuccessfulWeight: ranToday.weight,
     lastAttemptedWeight: ranToday.weight,
     consecutiveFailures: 0,

@@ -20,8 +20,11 @@
  *     app reads its `period`, `willRenew` and `periodType` to know when a
  *     yearly subscription renews (App1 Q56's "your year", src/lib/proReport.ts).
  *
- * A sandbox purchase grants Pro only to the uids in REVENUECAT_SANDBOX_UIDS
- * (see getSandboxUidAllowlist); for anyone else it counts as no entitlement.
+ * App Store sandbox purchases (`app_store`, `mac_app_store`) grant Pro for any
+ * account so App Review and TestFlight testers can test purchases on fresh
+ * sign-ups; sandbox purchases from web (`rc_billing`, `stripe`, `paddle`) and
+ * Play (`play_store`) still require the uid to be in REVENUECAT_SANDBOX_UIDS
+ * (see OPEN_SANDBOX_STORES / getSandboxUidAllowlist).
  *
  * Pinned by functions/__tests__/revenueCatEntitlement.test.js.
  */
@@ -55,14 +58,23 @@ const STORE_SOURCES = Object.freeze({
   paddle: SOURCE_STRIPE,
 });
 
+/**
+ * Stores whose sandbox purchases grant Pro for any account without requiring
+ * REVENUECAT_SANDBOX_UIDS (owner call, 14 December 2026). Only binaries signed
+ * by Tropos's own Apple Developer team (App Review, TestFlight, Xcode) can
+ * produce an Apple-verified sandbox receipt — production App Store downloads
+ * cannot — and Apple auto-expires sandbox subscriptions after a few accelerated
+ * renewals. Web sandbox links (`rc_billing`, `stripe`, `paddle`) and Play
+ * (`play_store`) stay behind `REVENUECAT_SANDBOX_UIDS`.
+ */
+const OPEN_SANDBOX_STORES = Object.freeze(new Set(["app_store", "mac_app_store"]));
+
 class RevenueCatResponseError extends Error {}
 
 /**
- * The uids whose sandbox purchases grant Pro: the owner's account and App
- * Review's demo login. A sandbox purchase (TestFlight, StoreKit testing, a
- * Play licence tester) costs nothing, and anyone with a test build can attach
- * one to any App User ID through the public SDK key, so it must never be Pro
- * by default.
+ * The uids whose non-App-Store sandbox purchases (web sandbox checkout links,
+ * Play licence testers) grant Pro. A web sandbox checkout link uses test cards
+ * and costs nothing, so it must never unlock Pro for unlisted accounts.
  *
  * Provisioned like ADMIN_UIDS (functions/adminAuth.js): a plain environment
  * variable, not a secret, so no Secret Manager binding. Comma-separated,
@@ -73,7 +85,7 @@ class RevenueCatResponseError extends Error {}
  *
  * Both revenueCatWebhook and syncRevenueCatEntitlement read it, so both
  * functions need it. Read on every call, never at module load. Unset or
- * empty means no sandbox purchase grants Pro to anyone.
+ * empty means no non-App-Store sandbox purchase grants Pro to anyone.
  */
 function getSandboxUidAllowlist() {
   const raw = process.env.REVENUECAT_SANDBOX_UIDS || "";
@@ -84,8 +96,8 @@ function getSandboxUidAllowlist() {
   return new Set(list);
 }
 
-/** Whether this uid's sandbox purchases grant Pro. False for an empty list
- *  and for anything that is not a non-empty string. */
+/** Whether this uid's allow-listed sandbox purchases grant Pro. False for an
+ *  empty list and for anything that is not a non-empty string. */
 function isSandboxAllowedUid(uid) {
   if (typeof uid !== "string" || !uid) return false;
   return getSandboxUidAllowlist().has(uid);
@@ -305,12 +317,21 @@ function planEntitlementBase(userData, entitlement, { sandboxAllowed }) {
   if (stored && Number(stored.syncedAtMs) > entitlement.syncedAtMs) {
     return { write: null, result: "stale" };
   }
-  // A refused sandbox purchase counts as no entitlement. It grants nothing,
-  // and like a lapse it takes away only Pro that RevenueCat granted, so a
-  // tester taken off the list loses the Pro a sandbox purchase gave them,
-  // while Pro from Stripe, a lifetime purchase or the legacy Apple path stays.
+  // App Store sandbox purchases (OPEN_SANDBOX_STORES) count for any account so
+  // App Review and TestFlight testers work on fresh sign-ups. Non-App-Store
+  // sandbox purchases (web sandbox checkout links, Play) require the uid to be
+  // on REVENUECAT_SANDBOX_UIDS. A refused sandbox purchase counts as no
+  // entitlement: it grants nothing, and like a lapse it takes away only Pro
+  // that RevenueCat granted, so Pro from Stripe, a lifetime purchase or the
+  // legacy Apple path stays.
+  const sandboxStoreOpen =
+    typeof entitlement.store === "string" &&
+    OPEN_SANDBOX_STORES.has(entitlement.store);
   const sandboxRefused =
-    entitlement.active && entitlement.sandbox && sandboxAllowed !== true;
+    entitlement.active &&
+    entitlement.sandbox &&
+    !sandboxStoreOpen &&
+    sandboxAllowed !== true;
   const active = entitlement.active && !sandboxRefused;
   const refused = sandboxRefused ? { sandboxRefused: true } : {};
   const expiresAt =
@@ -438,6 +459,7 @@ function isAuthorized(header, secret) {
 module.exports = {
   ENTITLEMENT_ID,
   STORE_SOURCES,
+  OPEN_SANDBOX_STORES,
   RevenueCatResponseError,
   getSandboxUidAllowlist,
   isSandboxAllowedUid,

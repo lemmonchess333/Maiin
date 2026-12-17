@@ -1188,4 +1188,70 @@ describe("WeekStrip — the day it is given", () => {
       vi.useRealTimers();
     }
   });
+
+  it("draws split lifting and running borders on a planned double day and marks a remaining sport when half done", () => {
+    const MONDAY = "2026-09-28";
+    const TUESDAY = "2026-09-29";
+    const runMon = makeRunDay({
+      id: "rd-mon",
+      dayIndex: 1,
+      date: MONDAY,
+      weekKey: MONDAY,
+      status: "planned",
+    });
+    const runTue = makeRunDay({
+      id: "rd-tue",
+      dayIndex: 2,
+      date: TUESDAY,
+      weekKey: MONDAY,
+      status: "planned",
+    });
+    const schedule = makeSchedule([
+      "rest",
+      "both",
+      "both",
+      "rest",
+      "rest",
+      "rest",
+      "rest",
+    ]);
+    const { container } = render(
+      <WeekStrip
+        todayKey={MONDAY}
+        dayMap={new Map()}
+        week={stripWeek({
+          todayKey: MONDAY,
+          profile: makeProfile(schedule),
+          programState: makeProgramState(
+            [runMon, runTue],
+            [makeLift("Upper A"), makeLift("Lower A")]
+          ),
+          workouts: [{ id: "w-mon", date: MONDAY }],
+          claimMap: emptyClaimMap,
+        })}
+        selectedDate={null}
+        onDayTap={vi.fn()}
+      />
+    );
+
+    const mondaySeg = [...container.querySelectorAll("button")]
+      .find((b) =>
+        b.getAttribute("aria-label")?.startsWith("Monday 28 September")
+      )
+      ?.querySelector("[data-state]");
+    expect(mondaySeg?.getAttribute("data-state")).toBe("lift-done");
+    expect(mondaySeg?.getAttribute("data-pending-sport")).toBe("run");
+    expect(mondaySeg?.querySelector(".bg-lifting")).not.toBeNull();
+    expect(mondaySeg?.querySelector(".border-running")).not.toBeNull();
+
+    const tuesdaySeg = [...container.querySelectorAll("button")]
+      .find((b) =>
+        b.getAttribute("aria-label")?.startsWith("Tuesday 29 September")
+      )
+      ?.querySelector("[data-state]");
+    expect(tuesdaySeg?.getAttribute("data-state")).toBe("planned");
+    expect(tuesdaySeg?.getAttribute("data-sport")).toBe("both");
+    expect(tuesdaySeg?.querySelector(".border-lifting\\/45")).not.toBeNull();
+    expect(tuesdaySeg?.querySelector(".border-running\\/45")).not.toBeNull();
+  });
 });

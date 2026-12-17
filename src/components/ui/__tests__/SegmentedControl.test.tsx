@@ -515,4 +515,47 @@ describe("SegmentedControl — the 36pt track (size sm, §14m rule 18)", () => {
     const a = screen.getByRole("radio", { name: "A" });
     expect(a.firstElementChild).toBeNull();
   });
+
+  it("supports horizontal thumb drag-to-scrub across filled tracks without firing trailing reselect", () => {
+    const onChange = vi.fn();
+    const onReselect = vi.fn();
+    render(
+      <SegmentedControl
+        ariaLabel="Range"
+        value={3}
+        onChange={onChange}
+        onReselect={onReselect}
+        options={DAYS}
+      />
+    );
+    const group = screen.getByRole("radiogroup", { name: "Range" });
+    vi.spyOn(group, "getBoundingClientRect").mockReturnValue({
+      x: 0,
+      y: 0,
+      left: 0,
+      top: 0,
+      right: 300,
+      bottom: 44,
+      width: 300,
+      height: 44,
+      toJSON: () => ({}),
+    });
+
+    fireEvent.pointerDown(group, {
+      pointerId: 1,
+      button: 0,
+      clientX: 40,
+      clientY: 22,
+    });
+    fireEvent.pointerMove(group, { pointerId: 1, clientX: 150, clientY: 22 });
+    expect(onChange).toHaveBeenCalledWith(4);
+
+    fireEvent.pointerMove(group, { pointerId: 1, clientX: 250, clientY: 22 });
+    expect(onChange).toHaveBeenLastCalledWith(5);
+
+    fireEvent.pointerUp(group, { pointerId: 1, clientX: 250, clientY: 22 });
+    // Trailing synthetic click after drag does not trigger onReselect
+    fireEvent.click(screen.getByRole("radio", { name: "3" }));
+    expect(onReselect).not.toHaveBeenCalled();
+  });
 });

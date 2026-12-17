@@ -1,5 +1,5 @@
 import { createContext, use, type ReactNode } from "react";
-import { useAuth } from "@/lib/auth";
+import { useProfileSelector } from "@/lib/auth";
 import { resolveLiftUnit, type LiftUnit } from "@/lib/liftLoad";
 
 /**
@@ -12,12 +12,10 @@ export const LiftUnitContext = createContext<LiftUnit>("kg");
 
 /** Mounted once, at the authenticated root, from the profile. */
 export function LiftUnitProvider({ children }: { children: ReactNode }) {
-  const { profile } = useAuth();
-  return (
-    <LiftUnitContext value={resolveLiftUnit(profile?.liftingWeightUnit)}>
-      {children}
-    </LiftUnitContext>
+  const unit = useProfileSelector((profile) =>
+    resolveLiftUnit(profile?.liftingWeightUnit)
   );
+  return <LiftUnitContext value={unit}>{children}</LiftUnitContext>;
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

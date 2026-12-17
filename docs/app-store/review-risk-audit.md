@@ -29,6 +29,12 @@ alone:
    any other account the purchase goes through, Apple charges nothing, and
    the account stays free. This is a deliberate guard, so it is an owner
    decision; the options are under [2.1](#21-app-completeness).
+   **STATUS 2026-12-14:** Resolved (owner call). `OPEN_SANDBOX_STORES` in
+   `functions/lib/revenueCatEntitlement.js` now lets `app_store` and
+   `mac_app_store` sandbox purchases grant Pro for any account (including fresh
+   App Review and TestFlight accounts), while web (`rc_billing`, `stripe`,
+   `paddle`) and Play (`play_store`) sandbox purchases stay behind
+   `REVENUECAT_SANDBOX_UIDS`.
 2. **Deleting an account that signed in with Apple can dead-end** (5.1.1(v),
    Risk, high, unverified). Deletion waits on revoking the Apple token
    (`src/lib/reauth.ts:47`, `src/lib/nativeAuth.ts:86-131`), and that call

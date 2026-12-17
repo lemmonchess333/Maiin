@@ -263,6 +263,13 @@
   @apply shadow-[var(--ds-shadow-flat)];
 }
 
+/* Floating surface elevation (dropdowns, popovers, floating map controls).
+   Backed by --ds-shadow-elevated through Tailwind's shadow variable so focus
+   rings compose alongside it. */
+@utility elevated-shadow {
+  @apply shadow-[var(--ds-shadow-elevated)];
+}
+
 /* A chip's or a pill button's lit edge, and a progress track cut into its
    card (DESIGN_GUIDE §14o). Both go through Tailwind's shadow variable
    rather than writing `box-shadow` themselves, so a focus ring or a
@@ -421,10 +428,9 @@
   --glass-bg: rgba(255, 255, 255, 0.97);
   --glass-border: rgba(0, 0, 0, 0.08);
   --surface-solid: #ffffff;
-  /* Bright specular hairline along the nav's top edge — the cue that makes
-     the frosted bar read as GLASS rather than a flat translucent strip. */
-  --nav-frost-highlight: rgba(255, 255, 255, 0.85);
-  --nav-surface-opacity: 82%;
+  /* Bright specular catchlight + translucent optical body for Apple Liquid Glass. */
+  --nav-frost-highlight: rgba(255, 255, 255, 0.96);
+  --nav-surface-opacity: 52%;
   /* The open tab's label and icon: the text colour (DS10 call 1). */
   --nav-active-foreground: hsl(var(--foreground));
   /* Semantic status colours — light mode.
@@ -541,10 +547,10 @@
      against the page in a capture (1.39:1 over the solid fill), where a
      card's lit edge is about 1.55:1; at 8% and 14% it measured 1.55:1
      (1.60:1 over the solid fill). */
-  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.14);
   --surface-solid: #151519;
-  --nav-frost-highlight: rgba(255, 255, 255, 0.14);
-  --nav-surface-opacity: 88%;
+  --nav-frost-highlight: rgba(255, 255, 255, 0.28);
+  --nav-surface-opacity: 58%;
   --nav-active-foreground: hsl(var(--foreground));
   /* Semantic status colours — dark mode.
      Destructive/success/warning are brighter than in :root because
@@ -558,21 +564,17 @@
   --destructive-bg: 0 45% 16%;
   --teal: 197 40% 58%; /* #69A6BF — 6.08:1 on the dark card (AA) */
   --teal-foreground: 240 4% 10%;
-  --success: 142 69% 58%;
+  --success: 142 40% 56%; /* #62BC83 — calm athletic sage-emerald */
   --success-foreground: 240 10% 3.9%;
-  --success-bg: 142 38% 14%;
-  /* The three -strong text steps below are IDENTICAL to their identities
-     here, and that is the honest answer rather than a copy-paste slip: a
-     bright accent on a near-black card already clears AA comfortably
-     (success 6.64:1, warning 5.58:1, achievement 6.23:1 at their worst
-     tint). The token still exists in both themes so call sites can name
-     the text step once instead of branching on the theme — which is
-     exactly what `useMacroPalette` does in JS (`text = accent` in dark). */
-  --success-strong: 142 69% 58%; /* #4ADE80 */
-  --warning: 38 92% 50%;
+  --success-bg: 142 22% 14%;
+  /* Stepped -strong text tokens clear 4.5:1 AA even on 25% tint washes over
+     dark muted (#28282E) while staying low-chroma (OKLCH ~0.10) instead of
+     neon Tailwind defaults. */
+  --success-strong: 142 42% 64%; /* #7DCA99 */
+  --warning: 36 65% 58%; /* #DAA24E — calm warm ochre */
   --warning-foreground: 240 10% 3.9%;
-  --warning-bg: 38 45% 15%;
-  --warning-strong: 38 92% 50%;
+  --warning-bg: 36 24% 15%;
+  --warning-strong: 36 65% 66%; /* #E1B470 */
   /* Achievement accent — dark mode. Brighter gold for luminance on dark
      cards. */
   --achievement: 45 92% 58%;
@@ -628,7 +630,9 @@
    iPhone safe-area envs are set; desktop falls back to 0. */
 :root {
   --tab-bar-gap: 8px;
-  --tab-bar-size: calc(64px + var(--tab-bar-gap)); /* capsule + floating gap */
+  --tab-bar-size: calc(
+    66px + var(--tab-bar-gap)
+  ); /* capsule (54+10+2) + floating gap */
   /* What the tab bar takes from the foot of the screen: the bar, or
      nothing while the keyboard is up and Layout hides it
      (`useOnScreenKeyboard`). A bar docked above it (a page's save bar, a
@@ -642,6 +646,10 @@
      display and on the inner one open on its side (DESIGN_DECISIONS §14y). */
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+  /* Native iOS keyboard overlap pushed by TroposBridgeViewController (and
+     mirrored by useKeyboardInset on web/Android) so pinned inputs and dialogs
+     lift cleanly above the soft keyboard. */
+  --keyboard-inset: 0px;
   /* Enough room below scroll content that the bottom tab bar never
      hides the final row. Bottom nav height + home-indicator inset +
      breathing room. */
@@ -661,6 +669,15 @@
 
 :root[data-keyboard-up] {
   --tab-bar-height: 0px;
+}
+
+@media (max-width: 1023px) {
+  :root[data-mobile-nav-hidden] {
+    --tab-bar-height: 0px;
+    --page-bottom-pad: calc(
+      var(--mini-bar-height, 0px) + var(--safe-bottom) + 1rem
+    );
+  }
 }
 
 /* Mobile Safari exposes a transparent status-bar area when the app is opened
@@ -1085,7 +1102,19 @@ input[type="range"]::-webkit-slider-thumb {
      own fill — without it the two are the same colour and the thumb
      disappears at the right-hand end of the travel. */
   border: 2px solid hsl(var(--card));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition:
+    transform var(--ds-transition-fast),
+    box-shadow var(--ds-transition-fast);
+}
+
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.24, 0.92);
+  box-shadow:
+    0 4px 12px rgb(0 0 0 / 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 input[type="range"]::-moz-range-track {
@@ -1106,7 +1135,30 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 999px;
   background: hsl(var(--primary));
   border: 2px solid hsl(var(--card));
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  box-shadow:
+    0 2px 6px rgb(0 0 0 / 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition:
+    transform var(--ds-transition-fast),
+    box-shadow var(--ds-transition-fast);
+}
+
+input[type="range"]:active::-moz-range-thumb {
+  transform: scale(1.24, 0.92);
+  box-shadow:
+    0 4px 12px rgb(0 0 0 / 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  input[type="range"]::-webkit-slider-thumb,
+  input[type="range"]::-moz-range-thumb {
+    transition: none;
+  }
+  input[type="range"]:active::-webkit-slider-thumb,
+  input[type="range"]:active::-moz-range-thumb {
+    transform: none;
+  }
 }
 
 input[type="range"]:focus-visible {

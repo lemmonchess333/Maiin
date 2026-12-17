@@ -10,7 +10,11 @@
  */
 import { useState, useMemo, useRef, useEffect } from "react";
 import { doc, getDoc } from "firebase/firestore";
-import { useAuth } from "@/lib/auth";
+import {
+  useAuth,
+  type UpdateProfileResult,
+  type UserProfile,
+} from "@/lib/auth";
 import { useSubscription } from "@/lib/subscription";
 import { db } from "@/lib/firebase";
 import { setDocGuarded } from "@/lib/firestoreWrite";
@@ -30,7 +34,6 @@ import { Refrigerator } from "lucide-react";
 export default function SettingsNutrition() {
   const { user, profile, updateProfile } = useAuth();
   const { isPro } = useSubscription();
-  const navigate = useNavigate();
   const location = useLocation();
   const navState = location.state as {
     backTo?: string;
@@ -38,32 +41,75 @@ export default function SettingsNutrition() {
   } | null;
   const backTo = navState?.backTo === "/food" ? navState.backTo : undefined;
   const backLabel = backTo ? (navState?.backLabel ?? "Food") : undefined;
+
+  if (!profile) {
+    return (
+      <SettingsSection
+        title="Nutrition"
+        backTo={backTo}
+        backLabel={backLabel}
+      />
+    );
+  }
+
+  return (
+    <SettingsNutritionForm
+      key={profile.uid ?? user?.uid ?? "profile"}
+      uid={user?.uid ?? null}
+      profile={profile}
+      updateProfile={updateProfile}
+      isPro={isPro}
+      backTo={backTo}
+      backLabel={backLabel}
+    />
+  );
+}
+
+function SettingsNutritionForm({
+  uid,
+  profile,
+  updateProfile,
+  isPro,
+  backTo,
+  backLabel,
+}: {
+  uid: string | null;
+  profile: UserProfile;
+  updateProfile: (
+    data: Partial<UserProfile>,
+    opts?: { allowProtected?: boolean }
+  ) => Promise<UpdateProfileResult>;
+  isPro: boolean;
+  backTo?: string;
+  backLabel?: string;
+}) {
+  const navigate = useNavigate();
   // `|| 70`, not `?? 70`: a legacy weightKg of 0 must read as the same
   // fallback every other consumer uses (phaseNutrition's `|| 70`), or the
   // pipeline splits — TDEE computes protein from 0 kg while the daily
   // targets rebase to 70, and goal direction reads "gain" against any
   // real goal weight. The input guards now block NEW zeros; this keeps
   // stored ones from disagreeing across surfaces.
-  const currentKg = profile?.weightKg || 70;
+  const currentKg = profile.weightKg || 70;
   // The programme Home's targets read (one shared listener), so the protein
   // shown here is the training block's, as on Home.
-  const { program } = useTrainingFuelData(user?.uid ?? null, localDateString());
+  const { program } = useTrainingFuelData(uid, localDateString());
 
   // From the year of birth, else an older account's age (App1, Q57). Only
   // an account with no year of birth edits it here.
   const [age, setAge] = useState(profileAge(profile) ?? 25);
   const [activityLevel, setActivityLevel] = useState<ActivityLevel>(
-    (profile?.activityLevel as ActivityLevel) ?? "moderate"
+    (profile.activityLevel as ActivityLevel) ?? "moderate"
   );
   // Goal weight owns nutrition direction. Seed from the stored goal weight
   // (falls back to current → "maintain"); rate magnitude seeds from the stored
   // signed rate, defaulting to 0.5 kg/wk so a freshly-set target has a sensible
   // pace.
   const [goalWeightKg, setGoalWeightKg] = useState<number>(
-    profile?.goalWeightKg ?? currentKg
+    profile.goalWeightKg ?? currentKg
   );
   const [weeklyRateKg, setWeeklyRateKg] = useState<number>(
-    Math.abs(profile?.weeklyRateKg ?? 0) || 0.5
+    Math.abs(profile.weeklyRateKg ?? 0) || 0.5
   );
 
   // Target weight + rate → direction → fitnessGoal + calorie targets +
@@ -130,9 +176,9 @@ export default function SettingsNutrition() {
       // untouched (Pgm5: no silent restructure). Read-then-merge so we only write
       // when a plan already exists and the phase actually changed; fire-and-forget
       // with the same error discipline as the profile write.
-      if (!user) return;
+      if (!uid) return;
       const derivedPhase = goalPlan.fitnessGoal;
-      const programRef = doc(db, "users", user.uid, "programState", "current");
+      const programRef = doc(db, "users", uid, "programState", "current");
       void (async () => {
         try {
           const snap = await getDoc(programRef);
@@ -158,17 +204,8 @@ export default function SettingsNutrition() {
       pendingPersistRef.current = null;
       persistNow();
     }, 400);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on the inputs the persisted plan derives from; `user`, `updateProfile` and the derived payload/goalPlan follow them, and re-running on their identities would rewrite the profile on every render
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fires on the inputs the persisted plan derives from; `uid`, `updateProfile` and the derived payload/goalPlan follow them, and re-running on their identities would rewrite the profile on every render
   }, [goalWeightKg, weeklyRateKg, tdee.targetCalories, age, activityLevel]);
-
-  if (!profile)
-    return (
-      <SettingsSection
-        title="Nutrition"
-        backTo={backTo}
-        backLabel={backLabel}
-      />
-    );
 
   return (
     <SettingsSection

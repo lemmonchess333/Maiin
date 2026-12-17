@@ -46,12 +46,15 @@
  *   - 44px touch-target floor, focus ring, reduced-motion-aware
  */
 import { SPRING_SNAP } from "@/lib/motion";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { m } from "framer-motion";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
+
+/** Horizontal drag threshold (px) before a track press enters thumb-scrub mode. */
+const SCRUB_THRESHOLD_PX = 6;
 
 export interface SegmentedOption<T extends string | number> {
   value: T;
@@ -118,8 +121,33 @@ function SegmentedControl<T extends string | number>({
   ref,
 }: SegmentedControlProps<T>) {
   const slim = size === "sm" && emphasis === "track" && layout === "fill";
+  const scrubbable =
+    !disabled &&
+    emphasis === "track" &&
+    layout === "fill" &&
+    options.length > 1;
+  const containerRef = useRef<HTMLDivElement | null>(null);
   const btnRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    rect: DOMRect;
+    active: boolean;
+    lastIndex: number;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+  const suppressTimerRef = useRef<number | null>(null);
   const reducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    return () => {
+      if (suppressTimerRef.current !== null) {
+        window.clearTimeout(suppressTimerRef.current);
+      }
+    };
+  }, []);
+
   /* Where the pill was, from the option it now fills, measured as the
      tap lands: the new option's pill starts there and slides home. A
      transform, so it runs on the features every screen loads (a shared
@@ -168,6 +196,66 @@ function SegmentedControl<T extends string | number>({
       );
       onChange(opt.value);
     } else if (activate) onReselect?.(opt.value);
+  }
+
+  function handleTrackPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (!scrubbable || e.button !== 0) return;
+    const node = containerRef.current;
+    if (!node) return;
+    const rect = node.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    dragRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      rect,
+      active: false,
+      lastIndex: selectedIndex,
+    };
+  }
+
+  function handleTrackPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    if (!drag.active) {
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > SCRUB_THRESHOLD_PX) {
+        dragRef.current = null;
+        return;
+      }
+      if (Math.abs(dx) < SCRUB_THRESHOLD_PX) return;
+      drag.active = true;
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    }
+    const cellW = drag.rect.width / options.length;
+    const idx = Math.max(
+      0,
+      Math.min(
+        options.length - 1,
+        Math.floor((e.clientX - drag.rect.left) / cellW)
+      )
+    );
+    if (idx !== drag.lastIndex && isOptionEnabled(idx)) {
+      drag.lastIndex = idx;
+      focusAndSelect(idx, false);
+    }
+  }
+
+  function finishTrackScrub(e: React.PointerEvent<HTMLDivElement>) {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    if (!drag.active) return;
+    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    suppressClickRef.current = true;
+    if (suppressTimerRef.current !== null) {
+      window.clearTimeout(suppressTimerRef.current);
+    }
+    suppressTimerRef.current = window.setTimeout(() => {
+      suppressClickRef.current = false;
+      suppressTimerRef.current = null;
+    }, 120);
   }
 
   function step(direction: 1 | -1, fromIndex: number) {
@@ -228,13 +316,26 @@ function SegmentedControl<T extends string | number>({
       ? { x: slide.x, y: slide.y, scaleX: slide.scaleX }
       : false;
 
+  const setGroupRef = (node: HTMLDivElement | null) => {
+    containerRef.current = node;
+    if (typeof ref === "function") ref(node);
+    else if (ref && "current" in ref) {
+      (ref as { current: HTMLDivElement | null }).current = node;
+    }
+  };
+
   return (
     <div
-      ref={ref}
+      ref={setGroupRef}
       role="radiogroup"
       aria-label={ariaLabel}
+      onPointerDown={handleTrackPointerDown}
+      onPointerMove={handleTrackPointerMove}
+      onPointerUp={finishTrackScrub}
+      onPointerCancel={finishTrackScrub}
       className={cn(
         "flex",
+        scrubbable && "select-none touch-pan-y",
         // Track look for the equal-width row; wrap mode can't share a
         // single contiguous track, so it drops the track and lets each
         // pill carry its own background below.
@@ -267,7 +368,13 @@ function SegmentedControl<T extends string | number>({
             aria-checked={selected}
             disabled={!isOptionEnabled(i)}
             tabIndex={i === tabbableIndex ? 0 : -1}
-            onClick={() => focusAndSelect(i, true)}
+            onClick={() => {
+              if (suppressClickRef.current) {
+                suppressClickRef.current = false;
+                return;
+              }
+              focusAndSelect(i, true);
+            }}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
               OPTION_BASE,
@@ -306,7 +413,8 @@ function SegmentedControl<T extends string | number>({
                   : selected
                     ? cn(
                         "text-segment-selected-foreground",
-                        !animateSlide && "bg-segment-selected"
+                        !animateSlide &&
+                          "bg-segment-selected segment-pill-surface"
                       )
                     : // Unselected: transparent on the shared track (fill), or
                       // an individual muted pill when wrapped (no track behind).
@@ -321,7 +429,9 @@ function SegmentedControl<T extends string | number>({
               <span
                 className={cn(
                   "relative flex h-8 w-full min-w-0 items-center justify-center truncate rounded-[10px] px-[4px]",
-                  selected && !animateSlide && "bg-segment-selected"
+                  selected &&
+                    !animateSlide &&
+                    "bg-segment-selected segment-pill-surface"
                 )}
               >
                 {selected && animateSlide && MotionSpan && (
@@ -330,7 +440,7 @@ function SegmentedControl<T extends string | number>({
                     animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
-                    className="absolute inset-0 z-0 rounded-[10px] bg-segment-selected"
+                    className="absolute inset-0 z-0 rounded-[10px] bg-segment-selected segment-pill-surface"
                   />
                 )}
                 {animateSlide ? (
@@ -349,7 +459,7 @@ function SegmentedControl<T extends string | number>({
                     animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
-                    className="absolute inset-0 z-0 rounded-lg bg-segment-selected"
+                    className="absolute inset-0 z-0 rounded-lg bg-segment-selected segment-pill-surface"
                   />
                 )}
                 <span

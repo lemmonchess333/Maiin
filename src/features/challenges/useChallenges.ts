@@ -314,8 +314,9 @@ export function useChallenges() {
   const [rawBoards, setRawBoards] = useState<
     Record<string, { metric: string; entries: ChallengeParticipant[] }>
   >({});
-  const { blocked } = useBlockedUsers();
+  const { blocked, ready: blockedReady = true } = useBlockedUsers();
   const leaderboards = useMemo(() => {
+    if (!blockedReady) return {};
     const boards: Record<string, ChallengeParticipant[]> = {};
     for (const [id, { metric, entries }] of Object.entries(rawBoards)) {
       boards[id] = rankLeaderboard(
@@ -324,7 +325,7 @@ export function useChallenges() {
       );
     }
     return boards;
-  }, [rawBoards, blocked]);
+  }, [rawBoards, blocked, blockedReady]);
   /* True until the listener below has answered once, with challenges or
      an error. Only an answer ends it, never a timer: on a slow connection
      a timer runs out before the first answer, Together then says "No
@@ -706,7 +707,8 @@ export function useChallenges() {
     listUnconfirmed: !listLoading && listUnconfirmed,
     /** The boards have not been read yet for this account: a board that
      *  is missing then is still on its way, not one that failed. */
-    boardsLoading: tracked.length > 0 && boardsReadFor !== uid,
+    boardsLoading:
+      tracked.length > 0 && (boardsReadFor !== uid || !blockedReady),
     joinChallenge,
     leaveChallenge,
     /** SOC-P1d: on-demand progress refetch, preserving newer live participation

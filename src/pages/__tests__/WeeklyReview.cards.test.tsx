@@ -15,6 +15,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { UserProfile } from "@/lib/auth";
+import { DistanceUnitContext } from "@/hooks/useDistanceUnit";
 
 let mockProfile: Partial<UserProfile> | null = null;
 let mockReview: unknown = null;
@@ -428,14 +429,13 @@ describe("WeeklyReview — sharing the week", () => {
   /* "Share your week" lived at the top of the Social feed as a "Build
      recap" card until 2026-10-01, where it pushed every post down. It
      moved here, onto the week it describes. */
-  it("shares the week it reviews, in its own numbers", () => {
+  it("shares the week it reviews, in its own numbers", async () => {
     mockProfile = { displayName: "Sam" };
     mockReview = normal();
     renderRecap();
     fireEvent.click(screen.getByRole("button", { name: "Share your week" }));
-    expect(
-      JSON.parse(screen.getByTestId("share-sheet").textContent ?? "{}")
-    ).toEqual({
+    const sheet = await screen.findByTestId("share-sheet");
+    expect(JSON.parse(sheet.textContent ?? "{}")).toEqual({
       template: "recap",
       handle: "Sam",
       date: "29 Jun – 5 Jul",
@@ -584,5 +584,62 @@ describe("WeeklyReview — the week's seven days lead", () => {
     expect(
       screen.getByText("sessions, 2 of 3 lifts and 2 runs")
     ).toBeInTheDocument();
+  });
+
+  it("renders a fastest 5K running PB on the Best moment slide", () => {
+    mockReview = normal({
+      training: {
+        ...normal().training,
+        prsHit: 2,
+        best: {
+          kind: "run",
+          metric: "fastestEffort",
+          meters: 5000,
+          seconds: 1380,
+          date: "2026-07-04",
+          previous: { meters: 5000, seconds: 1500, date: "2026-06-15" },
+        },
+      },
+    });
+    renderRecap();
+    const bestSlide = screen.getByRole("group", { name: /^Best moment,/ });
+    expect(within(bestSlide).getByText("Fastest 5K")).toBeInTheDocument();
+    expect(within(bestSlide).getByText("23:00")).toBeInTheDocument();
+    expect(within(bestSlide).getByText(/Previous best/)).toHaveTextContent(
+      "Previous best 25:00, 15 Jun"
+    );
+    expect(bestSlide).toHaveTextContent("And 1 more new best this week");
+  });
+
+  it("renders a longest run PB in the runner's preferred distance unit", () => {
+    mockReview = normal({
+      training: {
+        ...normal().training,
+        prsHit: 1,
+        best: {
+          kind: "run",
+          metric: "longestRun",
+          meters: 16093,
+          date: "2026-07-05",
+          previous: { meters: 12875, date: "2026-06-20" },
+        },
+      },
+    });
+    render(
+      <DistanceUnitContext.Provider value="mi">
+        <MemoryRouter initialEntries={["/review"]}>
+          <Routes>
+            <Route path="/review" element={<WeeklyReview />} />
+            <Route path="/" element={<p>Home page</p>} />
+          </Routes>
+        </MemoryRouter>
+      </DistanceUnitContext.Provider>
+    );
+    const bestSlide = screen.getByRole("group", { name: /^Best moment,/ });
+    expect(within(bestSlide).getByText("Longest run")).toBeInTheDocument();
+    expect(within(bestSlide).getByText("10.0")).toBeInTheDocument();
+    expect(within(bestSlide).getByText(/Previous best/)).toHaveTextContent(
+      /8\.0 mi/
+    );
   });
 });

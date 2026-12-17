@@ -61,22 +61,22 @@ env:
 
 - tapOn: "Train"
 - extendedWaitUntil:
-    visible: "Lift"
+    visible: "Your plan"
     timeout: 30000
     optional: true
 - runFlow: subflows/close-hint.yaml
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 12-train-lift
+- takeScreenshot: 12-train
 - runFlow:
     when:
-      visible: "Run"
+      visible: "Your plan"
     commands:
-      - tapOn: "Run"
+      - tapOn: "Your plan"
       - runFlow: subflows/close-hint.yaml
       - waitForAnimationToEnd:
           timeout: 3000
-      - takeScreenshot: 13-train-run
+      - takeScreenshot: 13-train-plan
 
 - tapOn: "Food"
 - runFlow: subflows/close-hint.yaml

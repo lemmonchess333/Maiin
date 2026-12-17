@@ -1,6 +1,6 @@
 /**
- * Exercise demo data — fetches from free-exercise-db and maps to react-body-highlighter muscle IDs.
- * Falls back to local exercise data when external DB has no match.
+ * Local exercise demo metadata and muscle mapping to react-body-highlighter IDs.
+ * Resolves exclusively from Tropos's authored exercises and vetted local media.
  */
 
 import { EXERCISES } from "@/lib/exercises";
@@ -220,99 +220,7 @@ export function needsAnterior(muscles: string[]): boolean {
   return muscles.some((m) => anterior.has(m));
 }
 
-// Module-level cache
-let demoCache: Map<string, ExerciseDemo> | null = null;
-let fetchPromise: Promise<void> | null = null;
-
-/** The free-exercise-db commit the app reads, not a branch: a commit's
- *  files cannot change, so whoever controls that repository cannot change
- *  the instructions and images the app shows. Moving it is a deliberate
- *  update, made after reading the new catalogue. */
-const CATALOGUE_COMMIT = "f00c92c7dcf1216a928a52c3706c7ce8e2f71ed5";
-
-const CATALOGUE_ROOT = `https://raw.githubusercontent.com/yuhonas/free-exercise-db/${CATALOGUE_COMMIT}/`;
-
-const DEMO_URL = `${CATALOGUE_ROOT}dist/exercises.json`;
-
-// free-exercise-db `images` are repo-relative paths (e.g. "Bench_Press/0.jpg");
-// the renderable URL is this base + the path. Prefixed at load so consumers get
-// full URLs.
-const IMAGE_BASE = `${CATALOGUE_ROOT}exercises/`;
-
-/**
- * The address of one catalogue image, or null for a path the app will not
- * load. Only a path relative to the catalogue's own image folder is
- * accepted: an absolute URL could point anywhere and log who looked, and a
- * `..` could climb out of the pinned folder.
- */
-function catalogueImageUrl(path: unknown): string | null {
-  if (typeof path !== "string" || path === "") return null;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(path) || /^[/\\]/.test(path)) return null;
-  if (/[\\?#%]/.test(path)) return null;
-  if (
-    path.split("/").some((part) => part === "" || part === "." || part === "..")
-  )
-    return null;
-  try {
-    const url = new URL(path, IMAGE_BASE).href;
-    return url.startsWith(IMAGE_BASE) ? url : null;
-  } catch {
-    return null;
-  }
-}
-
-async function loadDemos(): Promise<Map<string, ExerciseDemo>> {
-  if (demoCache) return demoCache;
-  if (fetchPromise) {
-    await fetchPromise;
-    return demoCache!;
-  }
-
-  fetchPromise = (async () => {
-    try {
-      const res = await fetch(DEMO_URL);
-      const data: {
-        name: string;
-        category?: string;
-        equipment?: string;
-        primaryMuscles?: string[];
-        secondaryMuscles?: string[];
-        instructions?: string[];
-        images?: string[];
-      }[] = await res.json();
-      const map = new Map<string, ExerciseDemo>();
-      for (const ex of data) {
-        const images = (ex.images ?? [])
-          .map(catalogueImageUrl)
-          .filter((url): url is string => url !== null);
-        map.set(normaliseKey(ex.name), {
-          name: ex.name,
-          category: ex.category ?? "",
-          equipment: ex.equipment ?? "",
-          primaryMuscles: ex.primaryMuscles ?? [],
-          secondaryMuscles: ex.secondaryMuscles ?? [],
-          instructions: ex.instructions ?? [],
-          images,
-          // Everything from free-exercise-db is borrowed reference imagery,
-          // never a vetted motion sequence (Demo1).
-          mediaKind: images.length > 0 ? "reference-photos" : "none",
-        });
-      }
-      demoCache = map;
-    } catch {
-      demoCache = new Map();
-    }
-  })();
-
-  await fetchPromise;
-  return demoCache!;
-}
-
-function normaliseKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
-}
-
-// Build a fallback ExerciseDemo from local exercises.ts data
+// Build an ExerciseDemo from local authored exercises.ts data
 function buildLocalFallback(name: string): ExerciseDemo | null {
   const key = name.toLowerCase().trim();
   const match = EXERCISES.find(
@@ -329,9 +237,9 @@ function buildLocalFallback(name: string): ExerciseDemo | null {
     primaryMuscles: mapLocal(match.muscleGroup),
     secondaryMuscles: (match.secondaryMuscles ?? []).flatMap(mapLocal),
     instructions: match.instructions ?? [],
-    // D-LIFT-20: reviewed coach-demo assets (Exercise.media) take precedence
-    // over the free-exercise-db photos; left empty here when none so the
-    // resolver can borrow the remote photos (D-LIFT-18).
+    // Reviewed local coach-demo assets (Exercise.media, D-LIFT-20). Remote
+    // free-exercise-db photo borrowing was removed (legal audit finding 2.2):
+    // every catalogue exercise ships with Tropos's own drawn form guide.
     images: (match.media ?? []).map(resolveMediaUrl),
     // Exercise.media is the human-reviewed pipeline output — the only
     // provenance allowed to auto-animate (Demo1).
@@ -342,69 +250,14 @@ function buildLocalFallback(name: string): ExerciseDemo | null {
   };
 }
 
-// Best free-exercise-db match for a name (exact → partial → word-overlap), or
-// null. Pulled out so both the remote-preferred path AND the local-preferred
-// path can reach it — the latter borrows the remote's demo IMAGES (D-LIFT-18).
-function matchRemote(
-  demos: Map<string, ExerciseDemo>,
-  name: string
-): ExerciseDemo | null {
-  const key = normaliseKey(name);
-  if (demos.has(key)) return demos.get(key)!;
-  for (const [k, v] of demos) {
-    if (k.includes(key) || key.includes(k)) return v;
-  }
-  const words = name
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((w) => w.length >= 3);
-  if (words.length >= 2) {
-    let bestMatch: ExerciseDemo | null = null;
-    let bestScore = 0;
-    for (const [k, v] of demos) {
-      const score = words.filter((w) => k.includes(w)).length;
-      if (score > bestScore) {
-        bestScore = score;
-        bestMatch = v;
-      }
-    }
-    if (bestScore >= 2) return bestMatch;
-  }
-  return null;
-}
-
-// Resolution order:
-// 1. If the local EXERCISES entry has been upgraded to our coach-voice format
-//    (multi-step instructions or a tip), prefer it for text/tip — but borrow
-//    the free-exercise-db start/end IMAGES when a match exists (D-LIFT-18: the
-//    images were fetched but never surfaced; the local fallback set images:[]).
-// 2. Otherwise use the free-exercise-db match (it carries instructions+images).
-// 3. Fall back to the raw local entry so at-least-something renders for
-//    exercises free-exercise-db doesn't cover.
+/**
+ * Resolve local authored exercise demo metadata (instructions, cues, muscle
+ * mapping, and any vetted local media). Never fetches third-party photos.
+ */
 export async function getExerciseDemo(
   name: string,
-  options: { preferLocal?: boolean } = {}
+  _options: { preferLocal?: boolean } = {}
 ): Promise<ExerciseDemo | null> {
-  const local = buildLocalFallback(name);
-  // A caller with a rig/placard already owns its visual. Reviewed local
-  // media also needs no borrowed photos. Neither should wait for the
-  // optional external database (which may stall on a gym connection).
-  if (local && (options.preferLocal || local.images.length > 0)) return local;
-  const demos = await loadDemos();
-  const remote = matchRemote(demos, name);
-
-  if (local && (local.tip || local.instructions.length >= 2)) {
-    // Authored text wins. Prefer the reviewed coach-demo media (already on
-    // local.images via Exercise.media, D-LIFT-20); otherwise borrow the
-    // free-exercise-db photos (D-LIFT-18) so the demo is still visual.
-    if (local.images.length > 0) return local;
-    return remote && remote.images.length > 0
-      ? // Borrowed free-exercise-db photos keep their reference-only
-        // provenance even when the text is ours (Demo1).
-        { ...local, images: remote.images, mediaKind: "reference-photos" }
-      : local;
-  }
-
-  if (remote) return remote;
-  return local;
+  void _options;
+  return buildLocalFallback(name);
 }

@@ -95,7 +95,6 @@ export default function RunFlyoverModal({
 }: RunFlyoverModalProps) {
   const reducedMotion = useReducedMotion();
   const dialogRef = useFocusTrap<HTMLDivElement>(true);
-  useBackDismiss(true, onClose);
 
   const track = useMemo(
     () => buildFlyoverTrack(points, durationSec, avgPaceSecPerKm),
@@ -133,6 +132,7 @@ export default function RunFlyoverModal({
   const exportRafRef = useRef<number>(0);
   const activeSplitRef = useRef<number | null>(null);
   const exportCancelledRef = useRef(false);
+  const exportingRef = useRef(false);
 
   useEffect(() => {
     playingRef.current = playing;
@@ -152,6 +152,7 @@ export default function RunFlyoverModal({
 
   const cancelExport = useCallback(() => {
     exportCancelledRef.current = true;
+    exportingRef.current = false;
     if (exportRafRef.current) {
       cancelAnimationFrame(exportRafRef.current);
       exportRafRef.current = 0;
@@ -167,6 +168,8 @@ export default function RunFlyoverModal({
     onClose();
   }, [cancelExport, onClose]);
 
+  useBackDismiss(true, handleClose);
+
   // Escape key closes cleanly (cancelling any in-flight video export).
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
@@ -181,6 +184,8 @@ export default function RunFlyoverModal({
 
   useEffect(
     () => () => {
+      exportCancelledRef.current = true;
+      exportingRef.current = false;
       if (splitTimerRef.current) clearTimeout(splitTimerRef.current);
       if (exportRafRef.current) cancelAnimationFrame(exportRafRef.current);
       recorderRef.current?.cancel();
@@ -490,7 +495,9 @@ export default function RunFlyoverModal({
 
   const startExport = async () => {
     const map = mapRef.current;
-    if (!map || recording || recorderRef.current) return;
+    if (!map || recording || recorderRef.current || exportingRef.current)
+      return;
+    exportingRef.current = true;
     haptic("select");
     exportCancelledRef.current = false;
     setRecordedFile(null);
@@ -510,6 +517,7 @@ export default function RunFlyoverModal({
     }
 
     if (exportCancelledRef.current || !recorder || mapRef.current !== map) {
+      exportingRef.current = false;
       recorder?.cancel();
       setRecording(false);
       if (!exportCancelledRef.current && mapRef.current === map) {
@@ -552,8 +560,13 @@ export default function RunFlyoverModal({
       exportRafRef.current = 0;
       const active = recorderRef.current;
       recorderRef.current = null;
-      if (!active) return;
+      if (!active) {
+        exportingRef.current = false;
+        return;
+      }
       const file = await active.stop();
+      exportingRef.current = false;
+      if (exportCancelledRef.current) return;
       setRecording(false);
       setExportPercent(0);
       if (!file) {

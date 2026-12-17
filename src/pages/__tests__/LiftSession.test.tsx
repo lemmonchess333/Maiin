@@ -43,6 +43,7 @@ vi.mock("@/lib/auth", () => ({
     profile: { uid: "u1", experience: "intermediate" },
     refreshProfile: vi.fn(),
   }),
+  useUid: () => "u1",
 }));
 vi.mock("@/lib/firebase", () => ({
   db: {},
@@ -154,11 +155,12 @@ describe("a lift's own page", () => {
     expect(
       screen.getByRole("button", { name: "Add exercise" })
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
     expect(
-      screen.getByRole("button", { name: "Short on time?" })
+      screen.getByRole("button", { name: /Short on time\?/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Skip session" })
+      screen.getByRole("button", { name: /Skip session/i })
     ).toBeInTheDocument();
   });
 
@@ -210,7 +212,8 @@ describe("a lift's own page", () => {
 
   it("skips the session and moves on to the one up next, in its place", async () => {
     open("/program/lift/0");
-    fireEvent.click(screen.getByRole("button", { name: "Skip session" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    fireEvent.click(screen.getByRole("button", { name: /Skip session/i }));
     fireEvent.click(await screen.findByRole("button", { name: "Skip" }));
     await waitFor(() =>
       expect(screen.getByTestId("address")).toHaveTextContent(
@@ -246,7 +249,8 @@ describe("a lift's own page", () => {
     open("/program/lift/0");
     const storedIds = state.workouts[0].exercises.map((e) => e.exerciseId);
 
-    fireEvent.click(screen.getByRole("button", { name: "Switch gym" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    fireEvent.click(screen.getByRole("button", { name: /Switch gym/i }));
     const travelBtn = await screen.findByRole("button", {
       name: /Travel \/ bodyweight/i,
     });

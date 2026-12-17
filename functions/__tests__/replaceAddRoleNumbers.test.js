@@ -133,6 +133,33 @@ describe("Replace (Lift5)", () => {
       progressionType: "double",
     });
   });
+
+  it("caps a same-role replacement to a floor deadlift at 3 sets and floors unloaded easy bodyweight at 8 reps", () => {
+    const [dl] = run({
+      kind: "replaceExercise",
+      oldInstanceId: "inst-bench",
+      replacementExerciseId: "deadlift",
+      replacementWeight: 120,
+    });
+    expect(dl).toMatchObject({
+      exerciseId: "deadlift",
+      sets: 3,
+      reps: 5,
+    });
+
+    const [pushUps] = run({
+      kind: "replaceExercise",
+      oldInstanceId: "inst-bench",
+      replacementExerciseId: "push-ups",
+      replacementWeight: 0,
+    });
+    expect(pushUps).toMatchObject({
+      exerciseId: "push-ups",
+      sets: 4,
+      reps: 8,
+      baseReps: 8,
+    });
+  });
 });
 
 describe("Add (Lift5)", () => {

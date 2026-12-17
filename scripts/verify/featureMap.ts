@@ -55,7 +55,8 @@ export type Target =
         | "list"
         | "navigation"
         | "radio"
-        | "region";
+        | "region"
+        | "tablist";
       name?: Name;
       exact?: boolean;
       level?: number;
@@ -365,21 +366,18 @@ export const FEATURES: Feature[] = [
       "src/lib/runProgrammeViewModel.ts",
     ],
     route: "/program",
-    /* The Run radio is drawn on both halves, so it is the CHECKED one that
-       proves ?tab=run was honoured, and "Run training" (the run half's
-       own section, ProgrammeRunSection) that it drew: a freeform hero for
-       the seeded lifter, the run week for a plan. */
+    /* Unified Train has no Lift | Run radio switch; ?tab=run opens on the
+       unified week strip and mounts "Run training" (ProgrammeRunSection):
+       a freeform hero for the seeded lifter, the run session for a plan. */
     steps: [
       { goto: "program?tab=run" },
       { see: { role: "heading", name: "Train", level: 1 } },
-      {
-        see: { role: "radio", name: TRAIN.run, exact: true, checked: true },
-      },
+      { see: { role: "tablist", name: TRAIN.trainingWeek, exact: true } },
       { see: { role: "region", name: "Run training", exact: true } },
     ],
     expected:
-      "Train on its Run half: the run week's days, today's run (or rest) " +
-      "and the plan's line in the header.",
+      "Train opened via ?tab=run: the unified training week strip and the " +
+      "Run training section (freeform hero or scheduled run).",
   },
   {
     id: "lift-session",

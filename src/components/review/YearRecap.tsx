@@ -13,7 +13,8 @@ import { formatDayMonthLong, formatDayMonthYear } from "@/utils/formatters";
 import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
 import StatRow from "@/components/review/StatRow";
 import { ProLines } from "@/components/review/ProMonthCard";
-import ShareCardSheet from "@/components/share/ShareCardSheet";
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
+import { haptic } from "@/lib/haptic";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -91,7 +92,14 @@ function YourYear({
         )}
       </div>
       <div className="mt-auto pt-8">
-        <Button variant="secondary" fullWidth onClick={next}>
+        <Button
+          variant="secondary"
+          fullWidth
+          onClick={() => {
+            haptic("light");
+            next();
+          }}
+        >
           Pro this year
         </Button>
       </div>
@@ -200,7 +208,14 @@ export default function YearRecap({
           <YourYear
             training={data.training}
             next={next}
-            onShare={sessions > 0 ? () => setShareOpen(true) : null}
+            onShare={
+              sessions > 0
+                ? () => {
+                    haptic("light");
+                    setShareOpen(true);
+                  }
+                : null
+            }
           />
         ),
       },
@@ -222,7 +237,14 @@ export default function YearRecap({
                 </p>
                 <ManageLink store={due.store} />
               </div>
-              <Button variant="neutral" fullWidth onClick={onClose}>
+              <Button
+                variant="neutral"
+                fullWidth
+                onClick={() => {
+                  haptic("light");
+                  onClose();
+                }}
+              >
                 Done
               </Button>
             </div>
@@ -241,7 +263,7 @@ export default function YearRecap({
         title="Your year"
         label="Your year"
       />
-      {data && (
+      {data && shareOpen && (
         <ShareCardSheet
           open={shareOpen}
           onOpenChange={setShareOpen}

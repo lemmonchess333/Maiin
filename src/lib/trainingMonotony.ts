@@ -36,6 +36,8 @@ const ISOLATION_SET_FACTOR = 0.65;
 const HR_LOAD_COVERAGE_MIN = 0.5;
 /** Zone intensity weights normalized so Zone 2 easy aerobic running = 1.0 AU/min. */
 const HR_ZONE_WEIGHTS = [0.65, 1.0, 1.25, 1.55, 1.95] as const;
+/** Weight for time recorded below Zone 1 (easy warmup/cooldown/walk under 50% HRmax). */
+const HR_BELOW_ZONE_WEIGHT = 0.45;
 
 const ISOLATION_EXERCISE_PATTERN =
   /\b(curl|curls|extension|extensions|fly|flye|flyes|pec\s*deck|crossover|raise|raises|pushdown|pushdowns|kickback|kickbacks|calf|calves|shrug|shrugs|face\s*pull|face\s*pulls|straight[- ]arm\s*pulldown|pullover|pullovers|abduction|adduction|wrist|forearm|crunch|crunches|sit[- ]up|plank|dead\s*bug|pallof|woodchop)\b/i;
@@ -86,30 +88,6 @@ export function runLoadAU(
         : 0;
   if (minutes <= 0) return 0;
 
-  // Prefer HR zone-weighted TRIMP when heart-rate coverage is >= 50%.
-  const hr = run.heartRate;
-  if (
-    hr &&
-    Number.isFinite(hr.coverage) &&
-    hr.coverage >= HR_LOAD_COVERAGE_MIN &&
-    Array.isArray(hr.zoneSeconds) &&
-    hr.zoneSeconds.length === 5
-  ) {
-    let totalZoneSec = 0;
-    let weightedSec = 0;
-    for (let z = 0; z < 5; z += 1) {
-      const sec = hr.zoneSeconds[z];
-      if (Number.isFinite(sec) && sec > 0) {
-        totalZoneSec += sec;
-        weightedSec += sec * HR_ZONE_WEIGHTS[z];
-      }
-    }
-    if (totalZoneSec > 0) {
-      const meanIntensity = weightedSec / totalZoneSec;
-      return minutes * meanIntensity;
-    }
-  }
-
   const rawType = (run.activityType ?? run.type ?? "").trim().toLowerCase();
   const baseFactor = HIGH_INTENSITY_RUN_TYPES.has(rawType) ? 1.35 : 1.0;
   const effortFactor =
@@ -118,7 +96,47 @@ export function runLoadAU(
       : run.relativeEffort === "easier"
         ? 0.85
         : 1.0;
-  return minutes * baseFactor * effortFactor;
+  const fallbackFactor = baseFactor * effortFactor;
+
+  // Prefer HR zone-weighted TRIMP when heart-rate coverage is >= 50%.
+  // Score only the HR-covered duration (including below-Z1 time) with HR weights
+  // and score any uncovered remainder at the run's baseline intensity so a strap
+  // drop during easy miles never extrapolates Z5 intervals to 100% of the run.
+  const hr = run.heartRate;
+  if (
+    hr &&
+    Number.isFinite(hr.coverage) &&
+    hr.coverage >= HR_LOAD_COVERAGE_MIN &&
+    Array.isArray(hr.zoneSeconds) &&
+    hr.zoneSeconds.length === 5
+  ) {
+    let totalCoveredSec = 0;
+    let weightedSec = 0;
+    for (let z = 0; z < 5; z += 1) {
+      const sec = hr.zoneSeconds[z];
+      if (Number.isFinite(sec) && sec > 0) {
+        totalCoveredSec += sec;
+        weightedSec += sec * HR_ZONE_WEIGHTS[z];
+      }
+    }
+    const belowSec = hr.belowZoneSeconds;
+    if (
+      typeof belowSec === "number" &&
+      Number.isFinite(belowSec) &&
+      belowSec > 0
+    ) {
+      totalCoveredSec += belowSec;
+      weightedSec += belowSec * HR_BELOW_ZONE_WEIGHT;
+    }
+    if (totalCoveredSec > 0) {
+      const coveredMinutes = Math.min(minutes, totalCoveredSec / 60);
+      const meanIntensity = weightedSec / totalCoveredSec;
+      const uncoveredMinutes = Math.max(0, minutes - coveredMinutes);
+      return coveredMinutes * meanIntensity + uncoveredMinutes * fallbackFactor;
+    }
+  }
+
+  return minutes * fallbackFactor;
 }
 
 export function workoutLoadAU(workout: Pick<Workout, "exercises">): number {
@@ -137,6 +155,14 @@ export function workoutLoadAU(workout: Pick<Workout, "exercises">): number {
     const mechanicFactor = isIsolationExercise(ex) ? ISOLATION_SET_FACTOR : 1.0;
     for (const set of ex.sets) {
       if (set.type === "warmup") continue;
+      if ((set as { completed?: boolean }).completed === false) continue;
+      if (!(
+        typeof set.reps === "number" &&
+        Number.isFinite(set.reps) &&
+        set.reps > 0
+      )) {
+        continue;
+      }
       const rpeFactor =
         typeof set.rpe === "number" && Number.isFinite(set.rpe)
           ? set.rpe >= 9

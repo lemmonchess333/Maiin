@@ -60,8 +60,14 @@ test.describe("easier today screenshots", () => {
     // in ExpressSessionSheet.tsx). Nobody noticed because the whole
     // capture job was aborting earlier, at the seed step.
     await page
-      .getByRole("button", { name: /short on time/i })
+      .getByRole("button", { name: "Manage session" })
       .waitFor({ state: "visible", timeout: 15000 });
+    await page
+      .getByRole("button", { name: "Manage session" })
+      .click({ timeout: 4000 });
+    await page
+      .getByRole("button", { name: /short on time/i })
+      .waitFor({ state: "visible", timeout: 8000 });
     await page
       .getByRole("button", { name: /short on time/i })
       .click({ timeout: 4000 });

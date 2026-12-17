@@ -71,7 +71,7 @@ describe("ChallengeFinaleCard's medal", () => {
       </MemoryRouter>
     );
 
-  it("opens the medal, with its dates and a way to the trophy case", async () => {
+  it("opens the medal with its dates and without a dead profile trophy-case link", async () => {
     card({ tierAchieved: "silver", currentValue: 31.2 });
     fireEvent.click(screen.getByRole("button", { name: "See your medal" }));
     const sheet = await screen.findByRole("dialog");
@@ -80,8 +80,8 @@ describe("ChallengeFinaleCard's medal", () => {
     ).toBeInTheDocument();
     expect(within(sheet).getByText("1–31 October 2026")).toBeInTheDocument();
     expect(
-      within(sheet).getByRole("link", { name: "See all your medals" })
-    ).toHaveAttribute("href", "/user/me");
+      within(sheet).queryByRole("link", { name: "See all your medals" })
+    ).toBeNull();
   });
 
   it("offers no medal below bronze", () => {

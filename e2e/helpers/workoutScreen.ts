@@ -1,30 +1,44 @@
 import type { Locator, Page } from "@playwright/test";
 import { WORKOUT } from "../../src/test/journeyScreens";
 
-/** The chips of the sets still to do on the exercise in hand. Folded
- *  warm-ups are done, so they are not among them. */
+/** The completion check buttons of the sets still to do on the current
+ *  exercise. Folded warm-ups are done, so they are not among them. */
 export function setsToDo(page: Page): Locator {
   return page
-    .getByRole("list", { name: "Sets" })
-    .locator('[data-chip]:not([aria-label^="Edit completed"])');
+    .locator("[data-set-row]")
+    .getByRole("button", { name: "Mark set complete", exact: true });
 }
 
-/** The screen's one button while a set is in hand: "Log set 2 · 60 kg ×
- *  8", "Log warm-up 1 · 20 kg × 5". */
+/** The screen's bottom action button while a set is active: "Log set 2 ·
+ *  60 kg × 8", "Log warm-up 1 · 20 kg × 5". */
 export function logSetButton(page: Page): Locator {
   return page.getByRole("button", { name: WORKOUT.logSet });
 }
 
-/** Chooses the set named ("Set 2", "Warm-up 1") by its chip, so its
- *  figures, fields and Last time are the ones on screen. */
+/** Focuses the set named ("Set 2", "Warm-up 1") so it becomes the active row. */
 export async function chooseSet(page: Page, name: string): Promise<void> {
+  const weight = page.getByRole("spinbutton", {
+    name: `${name} weight`,
+    exact: true,
+  });
+  if ((await weight.count()) > 0) {
+    await weight.focus();
+    return;
+  }
+  const reps = page.getByRole("spinbutton", {
+    name: `${name} reps`,
+    exact: true,
+  });
+  if ((await reps.count()) > 0) {
+    await reps.focus();
+    return;
+  }
   await page
-    .getByRole("list", { name: "Sets" })
-    .locator(`[data-chip][aria-label^="${name}, "]`)
-    .click();
+    .getByRole("spinbutton", { name: `${name} seconds`, exact: true })
+    .focus();
 }
 
-/** The chip of a set already done: "Edit completed set 1". */
+/** The done check button of a set already completed: "Edit completed set 1". */
 export function doneChip(page: Page, name: string): Locator {
   return page.getByRole("button", {
     name: `Edit completed ${name.charAt(0).toLowerCase()}${name.slice(1)}`,

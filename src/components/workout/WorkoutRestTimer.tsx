@@ -11,32 +11,8 @@ import {
 } from "@/lib/restTimerNotification";
 import { formatClock } from "@/utils/formatters";
 import { showRestOutside } from "@/lib/restOutside";
-import RestRing, { type RestNextSet } from "./RestRing";
-
-function playChime() {
-  try {
-    const ctx = new AudioContext();
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc1.frequency.value = 523;
-    osc2.frequency.value = 659;
-    gain.gain.value = 0.15;
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8);
-    osc1.connect(gain);
-    osc2.connect(gain);
-    gain.connect(ctx.destination);
-    osc2.onended = () => {
-      void ctx.close().catch(() => {});
-    };
-    osc1.start(ctx.currentTime);
-    osc2.start(ctx.currentTime + 0.15);
-    osc1.stop(ctx.currentTime + 0.6);
-    osc2.stop(ctx.currentTime + 0.8);
-  } catch {
-    // AudioContext may not be available.
-  }
-}
+import { playRestChime, unlockRestAudio } from "@/lib/restAudio";
+import CompactRestTimer, { type RestNextSet } from "./CompactRestTimer";
 
 /** One mounted instance per rest. Timer ticks and extensions stay inside
  * this row; only starting/ending a rest updates the workout editor.
@@ -137,12 +113,13 @@ export default function WorkoutRestTimer({
     if (seconds >= target && !chimeFired.current) {
       chimeFired.current = true;
       haptic("restOver");
-      playChime();
+      playRestChime();
       announce("Rest over");
     }
   }, [seconds, target]);
 
   const extend = (extra: number) => {
+    unlockRestAudio();
     const elapsed = elapsedSecondsSince(startedAt);
     // Re-arm an expired rest, without carrying its extension to the next.
     if (extra > 0 && elapsed >= target) chimeFired.current = false;
@@ -152,7 +129,7 @@ export default function WorkoutRestTimer({
     onTargetChange?.(nextTarget);
   };
   return (
-    <RestRing
+    <CompactRestTimer
       seconds={seconds}
       target={target}
       next={next}

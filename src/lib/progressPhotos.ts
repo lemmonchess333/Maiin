@@ -38,7 +38,8 @@ import {
   type StorageReference,
 } from "firebase/storage";
 import { addDocGuarded, deleteDocGuarded } from "@/lib/firestoreWrite";
-import { db, storage } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
+import { getFirebaseStorage } from "@/lib/firebaseStorage";
 import {
   decryptProgressPhoto,
   encryptProgressPhoto,
@@ -355,7 +356,7 @@ export async function uploadProgressPhoto(
     );
   }
 
-  const fileRef = ref(storage, storagePath);
+  const fileRef = ref(getFirebaseStorage(), storagePath);
   await uploadWithTimeout(fileRef, new Uint8Array(encrypted));
 
   const addedAt = Date.now();
@@ -400,7 +401,7 @@ export async function deleteProgressPhoto(
     throw new Error("Photo does not belong to this account");
   }
   try {
-    await deleteObject(ref(storage, photo.storagePath));
+    await deleteObject(ref(getFirebaseStorage(), photo.storagePath));
   } catch (err) {
     if (!isMissingObject(err)) throw err;
   }
@@ -430,7 +431,9 @@ export async function readProgressPhoto(
   uid: string,
   photo: ProgressPhoto
 ): Promise<Blob> {
-  const url = await getDownloadURL(ref(storage, photo.storagePath));
+  const url = await getDownloadURL(
+    ref(getFirebaseStorage(), photo.storagePath)
+  );
   const response = await fetch(url);
   const decrypted = await decryptProgressPhoto(
     await response.arrayBuffer(),

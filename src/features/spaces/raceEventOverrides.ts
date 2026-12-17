@@ -234,7 +234,9 @@ export function __resetRaceEventOverridesForTests(): void {
  * lands (bundled config renders meanwhile), then all subscribed
  * surfaces re-render together.
  */
-export function useRaceEventOverrides(): RaceEventOverrides {
-  useEffect(ensureRaceEventOverridesFetched, []);
+export function useRaceEventOverrides(enabled = true): RaceEventOverrides {
+  useEffect(() => {
+    if (enabled) ensureRaceEventOverridesFetched();
+  }, [enabled]);
   return useSyncExternalStore(subscribe, getSnapshot);
 }

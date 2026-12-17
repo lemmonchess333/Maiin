@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   platesPerSide,
   platesInKit,
+  nearestPlatesInKit,
   plateKitDenominations,
   addPlatePerSide,
   removePlatePerSide,
@@ -112,6 +113,33 @@ describe("platesInKit with smallPlates and light bars", () => {
       loadable: 125,
     });
   });
+
+  it("picks the strictly closer loadable plate weight (floor or ceil) in nearestPlatesInKit", () => {
+    // 61 kg is 1 kg from 60 vs 1.5 kg from 62.5 -> 60 kg
+    expect(nearestPlatesInKit(61, "kg")).toMatchObject({
+      loadable: 60,
+      delta: 1,
+      roundedUp: false,
+    });
+    // 62 kg is 0.5 kg from 62.5 vs 2 kg from 60 -> 62.5 kg
+    expect(nearestPlatesInKit(62, "kg")).toMatchObject({
+      loadable: 62.5,
+      delta: 0.5,
+      roundedUp: true,
+    });
+    // 139 lb is 1 lb from 140 lb vs 4 lb from 135 lb -> 140 lb
+    expect(nearestPlatesInKit(lbToKg(139), "lbs")).toMatchObject({
+      loadable: 140,
+      delta: 1,
+      roundedUp: true,
+    });
+    // Exact load -> delta 0
+    expect(nearestPlatesInKit(100, "kg")).toMatchObject({
+      loadable: 100,
+      delta: 0,
+      roundedUp: false,
+    });
+  });
 });
 
 describe("reverse plate builder helpers", () => {
@@ -120,7 +148,9 @@ describe("reverse plate builder helpers", () => {
       25, 20, 15, 10, 5, 2.5, 1.25,
     ]);
     expect(plateKitDenominations("kg", true)).toContain(0.625);
-    expect(plateKitDenominations("lbs", false)).toEqual([45, 35, 25, 10, 5, 2.5]);
+    expect(plateKitDenominations("lbs", false)).toEqual([
+      45, 35, 25, 10, 5, 2.5,
+    ]);
     expect(plateKitDenominations("lbs", true)).toContain(1.25);
   });
 

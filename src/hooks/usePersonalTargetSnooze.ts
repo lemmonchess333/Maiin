@@ -1,4 +1,4 @@
-import { useAuth } from "@/lib/auth";
+import { useUid } from "@/lib/auth";
 import { useSnoozeDismiss } from "@/hooks/useSnoozeDismiss";
 
 /** "Not now" hides the card for this long, per account on this device. */
@@ -11,9 +11,9 @@ const PERSONAL_TARGET_SNOOZE_KEY = "tropos-personal-target-snooze";
  * place to the next offer.
  */
 export function usePersonalTargetSnooze() {
-  const { user } = useAuth();
+  const uid = useUid();
   return useSnoozeDismiss(
-    `${PERSONAL_TARGET_SNOOZE_KEY}:${user?.uid ?? "anon"}`,
+    `${PERSONAL_TARGET_SNOOZE_KEY}:${uid ?? "anon"}`,
     PERSONAL_TARGET_SNOOZE_DAYS
   );
 }

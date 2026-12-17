@@ -224,4 +224,61 @@ describe("computeTrainingMonotony", () => {
     expect(isolation).toBeCloseTo(16.25, 2);
     expect(isolation).toBeLessThan(compound);
   });
+
+  it("ignores uncompleted and zero-rep sets in workoutLoadAU", () => {
+    const load = workoutLoadAU({
+      exercises: [
+        {
+          exerciseId: "squat",
+          exerciseName: "Squat",
+          category: "Legs",
+          caloriesBurned: 100,
+          sets: [
+            { setNumber: 1, reps: 8, weightKg: 80, type: "working" },
+            {
+              setNumber: 2,
+              reps: 8,
+              weightKg: 80,
+              type: "working",
+              completed: false,
+            } as never,
+            { setNumber: 3, reps: 0, weightKg: 80, type: "working" },
+          ],
+        },
+      ],
+    });
+    expect(load).toBeCloseTo(2.5, 2);
+  });
+
+  it("weights belowZoneSeconds at 0.45 and scores uncovered partial-HR time at baseline instead of extrapolating Z5", () => {
+    // 60 min easy run where HR strap only captured 30 min of Z5 (coverage 0.50).
+    // Covered 30 min * 1.95 = 58.5 AU + uncovered 30 min * 1.0 = 30 AU => 88.5 AU (NOT 60 * 1.95 = 117 AU).
+    const partialZ5 = runLoadAU(
+      makeRun(TODAY, 60, "easy", {
+        heartRate: {
+          averageBpm: 182,
+          maxBpm: 190,
+          coverage: 0.5,
+          zoneSeconds: [0, 0, 0, 0, 1800],
+          maxHr: 190,
+        },
+      })
+    );
+    expect(partialZ5).toBeCloseTo(88.5, 1);
+
+    // 40 min run: 20 min Z2 (1.0) + 20 min below Z1 (0.45) => 29 AU (NOT 40 AU).
+    const withBelow = runLoadAU(
+      makeRun(TODAY, 40, "easy", {
+        heartRate: {
+          averageBpm: 118,
+          maxBpm: 140,
+          coverage: 1.0,
+          zoneSeconds: [0, 1200, 0, 0, 0],
+          belowZoneSeconds: 1200,
+          maxHr: 190,
+        },
+      })
+    );
+    expect(withBelow).toBeCloseTo(29, 1);
+  });
 });

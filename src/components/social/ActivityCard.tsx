@@ -195,6 +195,10 @@ function ActivityCard({
     if (feedItem.kudosCount !== undefined) setKudosCount(feedItem.kudosCount);
   }
   const [showCommentSheet, setShowCommentSheet] = useState(openComments);
+  const [commentSheetMounted, setCommentSheetMounted] = useState(openComments);
+  if (showCommentSheet && !commentSheetMounted) {
+    setCommentSheetMounted(true);
+  }
   /* Comments added or deleted from this card's sheet. The post's own
      count is written by the server and reaches the card only on the next
      feed read, so the card adds what it saw happen. */
@@ -534,12 +538,14 @@ function ActivityCard({
      room above; one without keeps the drawn route at the hero's height. */
   const renderRouteHero = (heightClass: string) =>
     hasRouteMap(activity?.routeMap) ? (
-      <div className="relative border-b border-border/50">
+      <div className="relative rounded-t-2xl overflow-hidden border-b border-border/50">
         <RouteMapHero preview={routePreview!} routeMap={activity?.routeMap} />
         {routeFooter && <div className="pt-3">{routeFooter}</div>}
       </div>
     ) : (
-      <div className={`relative ${heightClass} border-b border-border/50`}>
+      <div
+        className={`relative ${heightClass} rounded-t-2xl overflow-hidden border-b border-border/50`}
+      >
         <RouteScene preview={routePreview!} footer={routeFooter} />
       </div>
     );
@@ -1051,7 +1057,12 @@ function ActivityCard({
        card's width in em, so they follow the text size as well as the
        screen. At double text a 393px phone's card is 11em wide, and rows
        sized for 22em squeezed the author's name to nothing. */
-    <div className="relative @container bg-card rounded-2xl overflow-hidden surface-flat touch-manipulation">
+    <div
+      className={cn(
+        "relative @container bg-card rounded-2xl surface-flat touch-manipulation",
+        menu.open ? "overflow-visible z-10" : "overflow-hidden"
+      )}
+    >
       {/* Hybrid card: map on top (shorter), then divider, then workout
           content. Its height in rem, as the run card's: the numeral under
           the route grows with the text, and a fixed 120px left the route
@@ -1270,14 +1281,14 @@ function ActivityCard({
                   <span
                     aria-hidden="true"
                     data-props-halo=""
-                    className="pointer-events-none absolute inset-0 rounded-full border-2 border-nutrition-strong ds-props-halo"
+                    className="pointer-events-none absolute inset-0 rounded-full border-2 border-achievement ds-props-halo"
                   />
                 )}
                 <Flame
                   className={cn(
                     "size-5",
                     liked
-                      ? "fill-current text-nutrition-strong"
+                      ? "fill-current text-achievement-strong"
                       : "text-muted-foreground",
                     flameAnimating && "ds-props-pop"
                   )}
@@ -1433,7 +1444,7 @@ function ActivityCard({
       </div>
 
       {/* Comment bottom sheet, unless the comments are on the page. */}
-      {!onComment && (
+      {!onComment && commentSheetMounted && (
         <CommentSheet
           activityId={feedItem.activityId}
           activityAuthorId={activity?.authorId as string | undefined}

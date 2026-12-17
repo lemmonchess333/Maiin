@@ -44,19 +44,24 @@ vi.mock("@/lib/firebase", () => ({
     },
   },
 }));
-vi.mock("@/lib/auth", () => ({
-  useAuth: () => ({
-    user: h.user,
-    profile: {
-      uid: h.user.uid,
-      weight: 80,
-      experience: "beginner",
-      autoRestTimer: false,
-    },
-  }),
-  useUidForStorageKey: () => h.user.uid,
-  useUid: () => h.user.uid,
-}));
+vi.mock("@/lib/auth", () => {
+  const getProfile = () => ({
+    uid: h.user.uid,
+    weight: 80,
+    experience: "beginner",
+    autoRestTimer: false,
+  });
+  return {
+    useAuth: () => ({
+      user: h.user,
+      profile: getProfile(),
+    }),
+    useProfileSelector: (sel: (p: ReturnType<typeof getProfile>) => unknown) =>
+      sel(getProfile()),
+    useUidForStorageKey: () => h.user.uid,
+    useUid: () => h.user.uid,
+  };
+});
 vi.mock("@/features/streaks/useStreaks", () => ({
   useStreaks: () => ({}),
 }));
@@ -576,7 +581,8 @@ it("control: a corrected completed set survives real remount and reaches the act
   session.unmount();
   await open();
   fireEvent.click(screen.getByRole("button", { name: "Resume" }));
-  expect(doneChip("Set 1")).toHaveTextContent(/^6$/);
+  expect(doneChip("Set 1")).toBeInTheDocument();
+  expect(setField("Set 1", "reps")).toHaveValue(6);
   const saved = await finishRemaining();
   expect(
     saved.exercises[0].sets.map((set: { reps: number }) => set.reps)
@@ -810,6 +816,7 @@ describe("a routine's workout, resumed from the In progress strip", () => {
       sport: "lift",
       name: "Audit routine",
       sets: 1,
+      totalSets: 3,
       elapsedSeconds: expect.any(Number),
       resumeTarget: "/routine/r1?resume=1",
     });

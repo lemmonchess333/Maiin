@@ -297,9 +297,9 @@ describe("Train on a new day", () => {
     expect(plan.workouts).toHaveLength(3);
     h.profile = profile;
     h.set(plan);
-    renderTrain();
+    renderTrain("/program?day=0");
 
-    // Wednesday: the week's first lift is up next, on the Lift tab.
+    // Wednesday: Lift 0 is up next when opened via ?day=0.
     await screen.findByRole("button", { name: WORKOUT.start });
     expect(dayCardSays("today")).toBeInTheDocument();
 
@@ -329,7 +329,7 @@ describe("Train on a new day", () => {
     const { profile, plan } = runnerWithLifting();
     h.profile = profile;
     h.set(plan);
-    renderTrain();
+    renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
     act(() => {
       h.set({
@@ -357,21 +357,21 @@ describe("Train's days", () => {
     const { profile, plan } = runnerWithLifting();
     h.profile = profile;
     h.set(plan);
-    renderTrain();
+    renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
-    const days = within(screen.getByRole("tablist", { name: "Lift sessions" }));
+    const days = within(screen.getByRole("tablist", { name: "Training week" }));
+    const liftTabs = days
+      .getAllByRole("tab")
+      .filter((tab) => /Full Body/i.test(tab.getAttribute("aria-label") ?? ""));
+    expect(liftTabs.length).toBeGreaterThanOrEqual(2);
     const cards = (state: "today" | "upcoming") =>
       screen.queryAllByText(new RegExp(LIFT_DAY_STATUS_LABEL[state]));
 
-    fireEvent.click(days.getAllByRole("tab")[1]);
+    fireEvent.click(liftTabs[1]);
     expect(cards("today")).toHaveLength(0);
     expect(cards("upcoming")).toHaveLength(1);
 
-    fireEvent.click(days.getAllByRole("tab")[2]);
-    expect(cards("today")).toHaveLength(0);
-    expect(cards("upcoming")).toHaveLength(1);
-
-    fireEvent.click(days.getAllByRole("tab")[0]);
+    fireEvent.click(liftTabs[0]);
     expect(cards("today")).toHaveLength(1);
     expect(cards("upcoming")).toHaveLength(0);
   });
@@ -424,13 +424,13 @@ describe("Train's lighter-week offer on a later visit", () => {
     screen.queryByRole("region", { name: "Lighter week suggested" });
 
   /** Train open on the plan's first week, the read as the test left it. */
-  async function openTrain(at?: string) {
+  async function openTrain(at = "/program?day=0") {
     const { profile, plan } = runnerWithLifting();
     expect(plan.weekNumber).toBe(1);
     h.profile = profile;
     h.set(plan);
     renderTrain(at);
-    if (!at) await screen.findByRole("button", { name: WORKOUT.start });
+    await screen.findByRole("tablist", { name: "Training week" });
   }
 
   it("draws the offer it drew earlier in the week before the figures are read", async () => {
@@ -531,7 +531,7 @@ describe("Train's lighter-week offer on a later visit", () => {
       ...plan,
       weekHistory: [...(plan.weekHistory ?? []), { lighter: true }],
     });
-    renderTrain();
+    renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
     expect(offer()).toBeNull();
   });
@@ -566,7 +566,7 @@ describe("Train — pull to refresh", () => {
     const { profile, plan } = runnerWithLifting();
     h.profile = profile;
     h.set(plan);
-    const { container } = renderTrain();
+    const { container } = renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
 
     const indicator = container.querySelector("[data-pull-indicator]");
@@ -586,7 +586,7 @@ describe("Train — pull to refresh", () => {
     const { profile, plan } = runnerWithLifting();
     h.profile = profile;
     h.set(plan);
-    const { container } = renderTrain();
+    const { container } = renderTrain("/program?day=0");
     await screen.findByRole("button", { name: WORKOUT.start });
 
     fireEvent.click(screen.getByRole("button", { name: "More options" }));
@@ -638,5 +638,110 @@ describe("Train — historical week read-only guard", () => {
     expect(
       screen.queryByRole("button", { name: /Reorder exercises/i })
     ).toBeNull();
+  });
+});
+
+describe("Train — race-prep phase subtitle and post-race recovery banner", () => {
+  function hybridRacePlan(opts: {
+    currentWeek: number;
+    totalWeeks: number;
+    phase?: "recovery";
+    raceWeek?: "taper" | "race" | "after";
+    recoveryEndDate?: string;
+    clearRuns?: boolean;
+  }): { profile: UserProfile; plan: ProgramState } {
+    const setup = buildPlan({
+      primaryGoal: "running",
+      nutritionPhase: "recomp",
+      experience: "intermediate",
+      liftDays: 3,
+      preferredSplit: "full_body",
+      runMode: "race_prep",
+      raceGoal: {
+        distance: "marathon",
+        targetDate: "2027-04-18",
+        eventName: "Spring Marathon",
+      },
+      weeklyRunDays: 4,
+      equipment: "full_gym",
+      injuries: [],
+      currentDate: WEDNESDAY,
+      preserveHistory: false,
+    });
+    const plan = JSON.parse(JSON.stringify(setup.programState)) as ProgramState;
+    plan.weekNumber = opts.currentWeek + 1;
+    plan.raceWeek = opts.raceWeek;
+    if (plan.runPlan) {
+      plan.runPlan.currentWeek = opts.currentWeek;
+      plan.runPlan.totalWeeks = opts.totalWeeks;
+      plan.runPlan.phase = opts.phase;
+      if (opts.recoveryEndDate) {
+        plan.runPlan.recoveryEndDate = opts.recoveryEndDate;
+      }
+    }
+    if (opts.clearRuns) {
+      plan.runDays = [];
+    }
+    const profile = JSON.parse(
+      JSON.stringify({
+        uid: "u1",
+        athleteType: "Hybrid",
+        weightKg: 70,
+        sex: "female",
+        ...setup.profileUpdates,
+      })
+    ) as UserProfile;
+    return { profile, plan };
+  }
+
+  it("keeps canonical Base, Build, and Race phases in the Train header during hybrid race prep", async () => {
+    const base = hybridRacePlan({
+      currentWeek: 5,
+      totalWeeks: 18,
+    });
+    h.profile = base.profile;
+    h.set(base.plan);
+    renderTrain();
+
+    await screen.findByText(/Week 6 of 18 · Base · Spring Marathon/);
+
+    cleanup();
+    const build = hybridRacePlan({
+      currentWeek: 9,
+      totalWeeks: 18,
+    });
+    h.profile = build.profile;
+    h.set(build.plan);
+    renderTrain();
+
+    await screen.findByText(/Week 10 of 18 · Build · Spring Marathon/);
+
+    cleanup();
+    const race = hybridRacePlan({
+      currentWeek: 17,
+      totalWeeks: 18,
+      raceWeek: "race",
+    });
+    h.profile = race.profile;
+    h.set(race.plan);
+    renderTrain();
+
+    await screen.findByText(/Week 18 of 18 · Race · Spring Marathon/);
+  });
+
+  it("mounts the post-race recovery banner on a lift-only day when the recovery week has no scheduled runs", async () => {
+    const { profile, plan } = hybridRacePlan({
+      currentWeek: 18,
+      totalWeeks: 18,
+      phase: "recovery",
+      raceWeek: "after",
+      recoveryEndDate: "2026-12-09",
+      clearRuns: true,
+    });
+    h.profile = profile;
+    h.set(plan);
+    renderTrain("/program?day=0");
+
+    await screen.findByText(/Recovering · \d+ days? left/i);
   });
 });

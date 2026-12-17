@@ -46,7 +46,7 @@ export default function MacroDistribution({
   fat,
   avgCalories,
 }: MacroDistributionProps) {
-  const { accent } = useMacroPalette();
+  const { split } = useMacroPalette();
   const pCal = protein * 4;
   const cCal = carbs * 4;
   const fCal = fat * 9;
@@ -64,11 +64,11 @@ export default function MacroDistribution({
     {
       name: "Protein",
       value: pCal,
-      color: accent.protein,
+      color: split.protein,
       grams: protein,
     },
-    { name: "Carbs", value: cCal, color: accent.carbs, grams: carbs },
-    { name: "Fat", value: fCal, color: accent.fat, grams: fat },
+    { name: "Carbs", value: cCal, color: split.carbs, grams: carbs },
+    { name: "Fat", value: fCal, color: split.fat, grams: fat },
   ];
 
   // Largest-remainder rounding so the three slices always total

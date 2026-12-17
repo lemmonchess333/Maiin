@@ -2,7 +2,10 @@ import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
-import { shrinkFormFrames } from "./scripts/art/shrink-form-frames.ts";
+import {
+  shrinkFormFrames,
+  shrinkHeroMotionSheets,
+} from "./scripts/art/shrink-form-frames.ts";
 import { universalLinksPlugin } from "./scripts/ios/universal-links.ts";
 import { firstPaintFontPreloads } from "./scripts/first-paint-fonts.ts";
 import { websiteEntryPlugin } from "./scripts/website/websiteEntry.ts";
@@ -50,7 +53,8 @@ function e2eMarkerPlugin(): Plugin {
 /** Re-saves the exercise pictures in the build's output as lossy WebP
  * (`scripts/art/shrink-form-frames.ts`, Ship1): 335 MB of reviewed
  * lossless frames become about 32 MB in what ships, the iPhone app
- * included. `public/form-frames` keeps the reviewed files untouched. */
+ * included; `run-form` (same 360 pt stage) and `form-art/motion` flipbook
+ * sheets are trimmed in place too. `public/` keeps the reviewed files untouched. */
 function shrinkFormFramesPlugin(): Plugin {
   let outDir = "";
   return {
@@ -60,19 +64,31 @@ function shrinkFormFramesPlugin(): Plugin {
       outDir = path.resolve(config.root, config.build.outDir);
     },
     async closeBundle() {
-      const { files, shrunk, bytesBefore, bytesAfter } = await shrinkFormFrames(
-        path.join(outDir, "form-frames"),
-        {
-          cacheDir: path.resolve(
-            import.meta.dirname,
-            "node_modules/.cache/tropos-form-frames"
-          ),
-        }
+      const cacheDir = path.resolve(
+        import.meta.dirname,
+        "node_modules/.cache/tropos-form-frames"
       );
+      const [formFrames, runForm, heroMotion] = await Promise.all([
+        shrinkFormFrames(path.join(outDir, "form-frames"), { cacheDir }),
+        shrinkFormFrames(path.join(outDir, "run-form"), { cacheDir }),
+        shrinkHeroMotionSheets(path.join(outDir, "form-art", "motion"), {
+          cacheDir,
+        }),
+      ]);
       const mb = (bytes: number) => (bytes / 1e6).toFixed(1);
       console.log(
-        `form frames: ${shrunk} of ${files} re-saved, ${mb(bytesBefore)} MB → ${mb(bytesAfter)} MB`
+        `form frames: ${formFrames.shrunk} of ${formFrames.files} re-saved, ${mb(formFrames.bytesBefore)} MB → ${mb(formFrames.bytesAfter)} MB`
       );
+      if (runForm.files > 0) {
+        console.log(
+          `run form: ${runForm.shrunk} of ${runForm.files} re-saved, ${mb(runForm.bytesBefore)} MB → ${mb(runForm.bytesAfter)} MB`
+        );
+      }
+      if (heroMotion.files > 0) {
+        console.log(
+          `hero motion: ${heroMotion.shrunk} of ${heroMotion.files} re-saved, ${mb(heroMotion.bytesBefore)} MB → ${mb(heroMotion.bytesAfter)} MB`
+        );
+      }
     },
   };
 }
@@ -115,6 +131,49 @@ function releaseDebugTokenGuard(): Plugin {
 }
 
 /**
+ * Transparently routes app imports of `firebase/firestore` and
+ * `firebase/functions` through `firestoreMeter.ts` and `functionsMeter.ts`
+ * in browser/iOS builds so every read, listener, and callable is measured
+ * from one chokepoint with zero per-file churn. Vitest uses its own
+ * `vitest.config.ts`, so existing module mocks are untouched.
+ */
+function telemetryMeterPlugin(): Plugin {
+  const firestoreMeterPath = path.resolve(
+    import.meta.dirname,
+    "src/lib/firestoreMeter.ts"
+  );
+  const functionsMeterPath = path.resolve(
+    import.meta.dirname,
+    "src/lib/functionsMeter.ts"
+  );
+  const srcRoot = path.resolve(import.meta.dirname, "src") + path.sep;
+  const testRoot = path.resolve(import.meta.dirname, "src/test") + path.sep;
+  return {
+    name: "tropos-telemetry-meter",
+    enforce: "pre",
+    resolveId(source, importer) {
+      if (!importer) return null;
+      const cleanImporter = path.resolve(importer.split("?")[0]);
+      if (!cleanImporter.startsWith(srcRoot)) return null;
+      if (cleanImporter.startsWith(testRoot)) return null;
+      if (
+        source === "firebase/firestore" &&
+        cleanImporter !== firestoreMeterPath
+      ) {
+        return firestoreMeterPath;
+      }
+      if (
+        source === "firebase/functions" &&
+        cleanImporter !== functionsMeterPath
+      ) {
+        return functionsMeterPath;
+      }
+      return null;
+    },
+  };
+}
+
+/**
  * Function form so we can read the resolved Vite mode. `--mode=test`
  * builds (driven by `npm run build:e2e` and the emulator-tests
  * workflow) install the e2eMarkerPlugin. The marker is the second
@@ -139,6 +198,7 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     releaseDebugTokenGuard(),
+    telemetryMeterPlugin(),
     universalLinksPlugin(
       process.env.IOS_APP_ID_PREFIX,
       isFirebaseHosting && !isCapacitor
@@ -195,7 +255,45 @@ export default defineConfig(({ mode }) => ({
         // pinned to firebase-analytics below, which is lazy too.
         codeSplitting: {
           includeDependenciesRecursively: false,
-          groups: [{ name: chunkFor, debugName: "pinned packages" }],
+          groups: [
+            { name: chunkFor, priority: 20, debugName: "pinned packages" },
+            // Collapse 110+ tiny ~200 B lucide-react icon files into one pure
+            // leaf chunk (~44 KB raw / ~14 KB gzip). Lucide icons import only
+            // React, so they can never create a static edge to any lazy feature.
+            {
+              name: "lucide-icons",
+              test: /node_modules\/lucide-react\//,
+              priority: 15,
+              debugName: "lucide icons",
+            },
+            // Merge the tiny runtime modules already preloaded by index.html on
+            // cold start into one chunk, eliminating a dozen sub-2 KB cold-start
+            // fetches without moving any lazy code onto the critical path.
+            {
+              name: "core-runtime",
+              test: (id) => CORE_RUNTIME_RE.test(id),
+              priority: 14,
+              debugName: "cold-start core runtime",
+            },
+            // Merge leaf shared non-entry UI primitives whose static imports
+            // stay strictly inside vendor / lucide-icons / core-runtime /
+            // ui-primitives (zero outgoing edges to feature chunks → zero cycles).
+            {
+              name: (id, ctx) => sharedAppChunkFor(id, ctx, "ui"),
+              priority: 13,
+              minShareCount: 2,
+              debugName: "leaf shared UI primitives",
+            },
+            // Merge leaf shared non-entry helpers whose entire static import
+            // closure stays inside vendor / lucide-icons / core-runtime /
+            // app-leaf (zero outgoing edges to ungrouped chunks → zero cycles).
+            {
+              name: (id, ctx) => sharedAppChunkFor(id, ctx, "app"),
+              priority: 12,
+              minShareCount: 2,
+              debugName: "leaf shared app helpers",
+            },
+          ],
         },
       },
     },
@@ -217,16 +315,16 @@ function chunkFor(id: string) {
   if (id.includes("node_modules/@zxing/")) return "barcode";
   if (id.includes("node_modules/react-body-highlighter/"))
     return "body-highlighter";
-  // firestore/storage product code + their shims → firebase-db;
-  // everything else firebase (+ idb, used by @firebase/app for
-  // IndexedDB persistence) → firebase-auth. Order matters: the
-  // db match must run before the catch-all.
+  // firestore product code + its webchannel shim → firebase-db;
+  // storage gets its own lazy chunk loaded only by photo/map upload flows.
   if (
-    /node_modules\/(@firebase\/(firestore|storage|webchannel-wrapper)|firebase\/(firestore|storage))\//.test(
+    /node_modules\/(@firebase\/(firestore|webchannel-wrapper)|firebase\/firestore)\//.test(
       id
     )
   )
     return "firebase-db";
+  if (/node_modules\/(@firebase\/|firebase\/)storage\//.test(id))
+    return "firebase-storage";
   // The web push and web analytics SDKs, and the installations SDK
   // both of them use, each get a chunk of their own: the catch-all
   // below would put them in firebase-auth, which every cold start
@@ -266,4 +364,110 @@ function chunkFor(id: string) {
   )
     return "vendor";
   return undefined;
+}
+
+const CORE_RUNTIME_RE =
+  /\/src\/(?:lib\/(?:analyticsClient|analyticsProvider|analyticsRedaction|appCheck|appCheckNative|bootTrace|firebaseApp|firebaseConfig|lifecycleAnalytics|localStore|logger|nativeAuth|platform|toast|toastDurations|usageAnalytics|utils|weightUnits)|components\/ui\/buttonClasses)\.[tj]sx?$/;
+
+const SAFE_EXTERNAL_LEAF_RE =
+  /node_modules\/(?:react|react-dom|react-router|react-router-dom|scheduler|clsx|tailwind-merge|lucide-react|sonner|react-is|tiny-invariant|use-sync-external-store)\//;
+
+const EXCLUDED_LEAF_RE =
+  /\/src\/(?:lib\/(?:bodyRig|exercises|formArtCutouts|releasedFormPlacards|foodDatabase|nlFoodParser|workoutTemplates|programEngine|spaceDefs|routeMapImage|basemap|maplibreWorker|auth|firebase)|components\/ui\/BottomSheet)\b/;
+
+interface MinimalModuleInfo {
+  isEntry?: boolean;
+  importers?: readonly string[];
+  dynamicImporters?: readonly string[];
+  importedIds?: readonly string[];
+}
+
+interface MinimalChunkingContext {
+  getModuleInfo(id: string): MinimalModuleInfo | null;
+}
+
+function isStaticEntryDep(
+  startId: string,
+  ctx: MinimalChunkingContext
+): boolean {
+  const seen = new Set<string>([startId]);
+  const stack = [startId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    const info = ctx.getModuleInfo(id);
+    if (!info) continue;
+    if (info.isEntry) return true;
+    for (const importer of info.importers ?? []) {
+      if (!seen.has(importer)) {
+        seen.add(importer);
+        stack.push(importer);
+      }
+    }
+  }
+  return false;
+}
+
+function isCandidateInBucket(
+  id: string,
+  ctx: MinimalChunkingContext,
+  kind: "ui" | "app"
+): boolean {
+  const matches =
+    kind === "ui"
+      ? /\/src\/components\/ui\/[^/]+\.[tj]sx?$/.test(id)
+      : /\/src\/(?:lib|utils|hooks)\//.test(id);
+  if (!matches) return false;
+  if (CORE_RUNTIME_RE.test(id)) return false;
+  if (EXCLUDED_LEAF_RE.test(id)) return false;
+  const info = ctx.getModuleInfo(id);
+  if ((info?.dynamicImporters?.length ?? 0) > 0) return false;
+  if (isStaticEntryDep(id, ctx)) return false;
+  return true;
+}
+
+/**
+ * Strict sink-closure check: returns true iff EVERY static transitive
+ * dependency of `startId` stays inside `{same bucket} ∪ core-runtime ∪
+ * safe external leaf packages`. Because no module in the bucket can import an
+ * ungrouped app chunk, the resulting chunk cannot participate in an ESM
+ * circular-chunk initialization cycle.
+ */
+function isClosedLeaf(
+  startId: string,
+  ctx: MinimalChunkingContext,
+  kind: "ui" | "app"
+): boolean {
+  const seen = new Set<string>([startId]);
+  const stack = [startId];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    const info = ctx.getModuleInfo(id);
+    if (!info) continue;
+    for (const dep of info.importedIds ?? []) {
+      if (dep.startsWith("\0")) continue;
+      if (SAFE_EXTERNAL_LEAF_RE.test(dep)) continue;
+      if (CORE_RUNTIME_RE.test(dep)) continue;
+      // UI primitives may also depend on closed app-leaf helpers without
+      // introducing a cycle (edges only go ui-primitives → app-leaf, never back).
+      const allowedDep =
+        isCandidateInBucket(dep, ctx, kind) ||
+        (kind === "ui" && isCandidateInBucket(dep, ctx, "app"));
+      if (!allowedDep) return false;
+      if (!seen.has(dep)) {
+        seen.add(dep);
+        stack.push(dep);
+      }
+    }
+  }
+  return true;
+}
+
+function sharedAppChunkFor(
+  id: string,
+  ctx: MinimalChunkingContext,
+  kind: "ui" | "app"
+): string | undefined {
+  if (!isCandidateInBucket(id, ctx, kind)) return undefined;
+  if (!isClosedLeaf(id, ctx, kind)) return undefined;
+  return kind === "ui" ? "ui-primitives" : "app-leaf";
 }

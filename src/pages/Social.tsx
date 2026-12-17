@@ -18,7 +18,9 @@ import PeopleView from "../components/social/views/PeopleView";
 import { X, Search, Bell } from "lucide-react";
 import IconButton from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import SectionHeading from "@/components/ui/SectionHeading";
 import { useNotifications } from "@/hooks/useNotifications";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { lazyRetry } from "@/lib/lazyRetry";
 const NotificationsSheet = lazyRetry(
   () => import("@/components/social/NotificationsSheet")
@@ -129,17 +131,6 @@ export default function Social() {
   }, []);
   const closePeople = useCallback(() => setPeopleOpen(false), []);
   useBackDismiss(peopleOpen, closePeople);
-  useEffect(() => {
-    if (!peopleOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        setPeopleOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [peopleOpen]);
 
   const setTab = useCallback(
     (next: SocialTab) => {
@@ -193,23 +184,24 @@ export default function Social() {
   // engagement loop — the server already writes these; this surfaces them.
   const [showNotifications, setShowNotifications] = useState(false);
   const notifications = useNotifications();
-  const peopleCloseRef = useRef<HTMLButtonElement>(null);
+  const peopleDialogRef = useFocusTrap<HTMLDivElement>(peopleOpen);
 
   useEffect(() => {
     if (!peopleOpen) return;
-    const prevFocused = document.activeElement as HTMLElement | null;
-    peopleCloseRef.current?.focus();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         haptic("light");
         setPeopleOpen(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
+      document.body.style.overflow = prevOverflow;
       window.removeEventListener("keydown", onKeyDown);
-      prevFocused?.focus?.();
     };
   }, [peopleOpen]);
 
@@ -282,10 +274,6 @@ export default function Social() {
           ]}
         />
       }
-      /* The canonical --page-bottom-pad token (tab-bar height + the home
-         indicator's inset + 1rem), as Food pins it, so the last card on
-         Together or the Feed scrolls clear of the floating tab bar. */
-      style={{ paddingBottom: "var(--page-bottom-pad)" }}
       actions={
         <>
           <IconButton
@@ -310,7 +298,7 @@ export default function Social() {
               }}
             />
             {notifications.unreadCount > 0 && (
-              <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-caption font-bold font-mono tabular-nums text-white pointer-events-none bg-running-fill">
+              <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-caption font-bold font-mono tabular-nums text-primary-foreground pointer-events-none bg-primary-strong">
                 {notifications.unreadCount > 9
                   ? "9+"
                   : notifications.unreadCount}
@@ -324,7 +312,7 @@ export default function Social() {
         pull={pull}
         readyAt={pullReadyAt}
         refreshing={pullRefreshing}
-        label="Refreshing feed"
+        label={tab === "feed" ? "Refreshing feed" : "Refreshing together"}
       />
 
       {showNotifications && (
@@ -384,15 +372,15 @@ export default function Social() {
           chrome only exists while open. */}
       {peopleOpen && (
         <div
+          ref={peopleDialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="People"
-          className="fixed inset-0 z-50 bg-background overflow-y-auto pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]"
+          className="fixed inset-0 z-50 bg-background overflow-y-auto overscroll-contain pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]"
         >
           <div className="max-w-lg mx-auto px-4 pt-3 pb-[calc(2rem+var(--safe-bottom))] space-y-4">
             <div className="flex items-center gap-2">
               <IconButton
-                ref={peopleCloseRef}
                 aria-label="Close people search"
                 icon={<X className="size-5" />}
                 variant="ghost"
@@ -401,7 +389,7 @@ export default function Social() {
                   setPeopleOpen(false);
                 }}
               />
-              <h2 className="text-base font-bold text-foreground">People</h2>
+              <SectionHeading as="h2">People</SectionHeading>
             </div>
             <PeopleView
               active={peopleOpen}

@@ -5,23 +5,8 @@ import fiveK from "@/assets/plan/plan-5k.webp";
 import tenK from "@/assets/plan/plan-10k.webp";
 import half from "@/assets/plan/plan-half.webp";
 import marathon from "@/assets/plan/plan-marathon.webp";
-import buildMuscle from "@/assets/plan/lift-build-muscle.webp";
-import getStronger from "@/assets/plan/lift-get-stronger.webp";
-import loseFat from "@/assets/plan/lift-lose-fat.webp";
-import generalFitness from "@/assets/plan/lift-general-fitness.webp";
-import supportRunning from "@/assets/plan/lift-support-running.webp";
-import sportLifting from "@/assets/plan/sport-lifting.webp";
-import sportRunning from "@/assets/plan/sport-running.webp";
-import sportBoth from "@/assets/plan/sport-both.webp";
 import keepFit from "@/assets/plan/goal-keep-fit.webp";
 import fasterFiveK from "@/assets/plan/goal-faster-5k.webp";
-import kitFullGym from "@/assets/plan/kit-full-gym.webp";
-import kitHomeGym from "@/assets/plan/kit-home-gym.webp";
-import kitMinimal from "@/assets/plan/kit-minimal.webp";
-import kitNoEquipment from "@/assets/plan/kit-no-equipment.webp";
-import runLevelNew from "@/assets/plan/run-level-new.webp";
-import runLevelOccasional from "@/assets/plan/run-level-occasional.webp";
-import runLevelRegular from "@/assets/plan/run-level-regular.webp";
 import noRaceCover from "@/assets/plan/plan-no-race-cover.webp";
 import starterCover from "@/assets/plan/plan-starter-cover.webp";
 import raceCover from "@/assets/plan/plan-race-cover.webp";
@@ -31,27 +16,22 @@ import halfCover from "@/assets/plan/plan-half-cover.webp";
 import marathonCover from "@/assets/plan/plan-marathon-cover.webp";
 import keepFitCover from "@/assets/plan/goal-keep-fit-cover.webp";
 import fasterFiveKCover from "@/assets/plan/goal-faster-5k-cover.webp";
-import buildMuscleCover from "@/assets/plan/lift-build-muscle-cover.webp";
-import getStrongerCover from "@/assets/plan/lift-get-stronger-cover.webp";
-import loseFatCover from "@/assets/plan/lift-lose-fat-cover.webp";
-import generalFitnessCover from "@/assets/plan/lift-general-fitness-cover.webp";
-import supportRunningCover from "@/assets/plan/lift-support-running-cover.webp";
+import liftCover from "@/assets/plan/lift-get-stronger-cover.webp";
 import type {
-  Equipment,
   PrimaryGoal,
   RaceDistance,
   RoadRaceDistance,
 } from "@/features/program/programTypes";
 import type { RollingGoal } from "@/features/program/rollingPlan";
 import type { OnboardingActivity } from "@/lib/onboardingDraft";
-import type { RunLevel } from "@/lib/sportChange";
 
 /**
- * Centralized editorial photography registry across Setup, Plan Reveal,
- * Home session covers, and Train plan headers.
+ * Centralized editorial photography registry across Run plan cards,
+ * Plan Reveal, and Run plan banners.
  *
- * Swapping any photograph later is a single import change in this file
- * (plus updating `focus` if the new crop frames its subject higher/lower).
+ * Onboarding's sport, goal, kit, and running-experience choice cards use
+ * Tropos's drawn `ChoiceArt` rather than stock photography; this module
+ * owns only the curated editorial race/run cards and full-width covers.
  * Only `import type` references cross into feature modules so signed-out
  * and eager chunks stay lightweight (`eagerGraph.test.ts`).
  */
@@ -63,11 +43,10 @@ export interface CoverPhoto {
 
 /*
  * Two cuts of each photograph. A choice card is about 176 pt wide, so its
- * photograph is cut small (640 x 356). A cover (Home's session hero, Train's
- * session card and plan bands, setup's plan reveal) is the screen's full
- * width, about 1,100 device pixels on a phone, so the resolvers below
- * return a 1200 x 667 cut of the same 1.8:1 band, and every focus here holds
- * for both cuts.
+ * photograph is cut small (640 x 356). A cover (Train's run plan bands,
+ * setup's plan reveal) is the screen's full width, about 1,100 device
+ * pixels on a phone, so the resolvers below return a 1200 x 667 cut of
+ * the same 1.8:1 band, and every focus here holds for both cuts.
  */
 
 /**
@@ -111,83 +90,6 @@ export const ROLLING_GOAL_PHOTO_FOCUS: Partial<Record<RollingGoal, string>> = {
   build_10k: "50% 28%",
 };
 
-/** The training goal's photographs: setup's first question and Lift plan's
- *  Training focus (owner, 30 November 2026), cut as the run cards are. */
-export const GOAL_PHOTOS: Record<PrimaryGoal, string> = {
-  hypertrophy: buildMuscle,
-  strength: getStronger,
-  fat_loss: loseFat,
-  general: generalFitness,
-  running: supportRunning,
-};
-
-/** Where a goal's photograph keeps its subject on a card that cuts it
- *  further (CSS object-position): Support my running is the odd card out
- *  of five, a band the whole row wide, so its jumper's head is near the
- *  top. */
-export const GOAL_PHOTO_FOCUS: Partial<Record<PrimaryGoal, string>> = {
-  hypertrophy: "50% 22%",
-  strength: "50% 24%",
-  fat_loss: "50% 30%",
-  general: "50% 32%",
-  running: "50% 8%",
-};
-
-/** Setup's Lifting, Running or Both, each a photograph (owner, 30 November
- *  2026). */
-export const ACTIVITY_PHOTOS: Record<OnboardingActivity, string> = {
-  lifting: sportLifting,
-  running: sportRunning,
-  both: sportBoth,
-};
-
-/** As `GOAL_PHOTO_FOCUS`, for setup's first question's wide cards (DS12),
- *  each a 100 px band the row wide (about 3.6:1): Strength first keeps the
- *  plate and the lifter's eyes above her name, Running first keeps the
- *  runner's head and shoulders, and Run + strength keeps the face. */
-export const ACTIVITY_PHOTO_FOCUS: Record<OnboardingActivity, string> = {
-  lifting: "50% 55%",
-  running: "50% 18%",
-  both: "50% 25%",
-};
-
-/** Setup's Equipment access (`LiftKitQuestion`), a photograph of each kit:
- *  a cable row in a gym, a dumbbell row on a bench at home, light
- *  dumbbells in a living room, and a push-up outdoors. */
-export const EQUIPMENT_PHOTOS: Record<Equipment, string> = {
-  full_gym: kitFullGym,
-  home_gym: kitHomeGym,
-  minimal: kitMinimal,
-  no_equipment: kitNoEquipment,
-};
-
-/** Each kit photograph's focus once larger text puts the cards one to a
- *  row and the band cuts it to about 2.6:1: the face and what is lifted
- *  stay in. */
-export const EQUIPMENT_PHOTO_FOCUS: Partial<Record<Equipment, string>> = {
-  full_gym: "50% 20%",
-  home_gym: "50% 15%",
-  minimal: "50% 20%",
-  no_equipment: "50% 10%",
-};
-
-/** Setup's Running level (`RunLevelQuestion`): an easy park run, a steady
- *  city run and a stride along a ridge. */
-export const RUN_LEVEL_PHOTOS: Record<RunLevel, string> = {
-  new: runLevelNew,
-  occasional: runLevelOccasional,
-  regular: runLevelRegular,
-};
-
-/** Regular runner is the odd third card, a band the row wide (about
- *  2.6:1), which can hold her stride only from the middle: her hair and
- *  her trailing shoe each lose a little. */
-export const RUN_LEVEL_PHOTO_FOCUS: Partial<Record<RunLevel, string>> = {
-  new: "50% 25%",
-  occasional: "50% 15%",
-  regular: "50% 50%",
-};
-
 /** The covers' cuts of `PLAN_GOAL_PHOTOS` (a plan with no race date takes
  *  its goal's, `ROLLING_GOAL_COVERS`). */
 export const PLAN_GOAL_COVERS = {
@@ -212,14 +114,9 @@ export const ROLLING_GOAL_COVERS: Record<RollingGoal, string> = {
   build_10k: tenKCover,
 };
 
-/** The covers' cuts of `GOAL_PHOTOS`. */
-export const GOAL_COVERS: Record<PrimaryGoal, string> = {
-  hypertrophy: buildMuscleCover,
-  strength: getStrongerCover,
-  fat_loss: loseFatCover,
-  general: generalFitnessCover,
-  running: supportRunningCover,
-};
+/** Single cohesive dark-lit barbell editorial cover for lifting plan reveals. */
+export const LIFT_COVER = liftCover;
+export const LIFT_COVER_FOCUS = "50% 24%";
 
 function isRoadRaceDistance(
   d: RaceDistance | string | null | undefined
@@ -245,12 +142,11 @@ export function resolveRaceDistancePhoto(
   return { src: PLAN_GOAL_COVERS.race_prep, focus: "50% 28%" };
 }
 
-/** Cover photo for a lifting session or lifting plan header. */
-export function resolveLiftCoverPhoto(goal?: PrimaryGoal | null): CoverPhoto {
-  const key: PrimaryGoal = goal && goal in GOAL_COVERS ? goal : "general";
+/** Cover photo for a lifting plan reveal header. */
+export function resolveLiftCoverPhoto(_goal?: PrimaryGoal | null): CoverPhoto {
   return {
-    src: GOAL_COVERS[key],
-    focus: GOAL_PHOTO_FOCUS[key] ?? "50% 25%",
+    src: LIFT_COVER,
+    focus: LIFT_COVER_FOCUS,
   };
 }
 

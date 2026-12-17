@@ -105,7 +105,7 @@ w12 2026-05-25  plan week 11 progression  4/4 sessions  57–58 min
   sets/days: Chest 15/2 · FrontDelts 15/2 · SideDelts 3/1 · RearDelts 11/2 · Triceps 15/2 · Lats 11/2 · UpperBack 13/4 · LowerBack 6/2 · Biceps 14/2 · Quads 11/2 · Hamstrings 16/2 · Glutes 17/2 · Calves 12/2 · Abs 3/1
 
 w13 2026-06-01  plan week 12 deload  3/4 sessions  36–43 min
-  squat           plan 102.5 × 6 × 2  1RM 122.8 logged -
+  squat           plan 100 × 6 × 2  1RM 122.8 logged -
   bench-press     plan 72.5 × 7 × 2  1RM 89.8 logged 89.4  72.5×[7,7] hold
   deadlift        plan 132.5 × 8 × 2  1RM 154.8 logged 167.8  132.5×[8] 112.5×[5] hold
   overhead-press  plan 42.5 × 9 × 2  1RM 52.9 logged 55.3  42.5×[9,8] hold | 37.5×[9,9] hold
@@ -120,14 +120,14 @@ w14 2026-06-08  plan week 13 progression  3/4 sessions  57–60 min
 
 w15 2026-06-15  plan week 14 progression  4/4 sessions  56–60 min
   squat           plan 102.5 × 8 × 4  1RM 123.7 logged 126.4  102.5×[7,7,7,7] reps
-  bench-press     plan 72.5 × 7 × 4  1RM 90.3 logged 89.4  72.5×[7,7,7,6] hold
+  bench-press     plan 72.5 × 8 × 4  1RM 90.3 logged 89.4  72.5×[7,7,7,7] reps
   deadlift        plan 135 × 6 × 3  1RM 155.9 logged 157.5  135×[5] 112.5×[5] 135×[5] reps
   overhead-press  plan 42.5 × 10 × 4  1RM 53.1 logged 56.7  37.5×[9,9,9,9] step | 42.5×[10,9,7,6] hold
   sets/days: Chest 15/2 · FrontDelts 15/2 · SideDelts 3/1 · RearDelts 11/2 · Triceps 15/2 · Lats 11/2 · UpperBack 13/4 · LowerBack 6/2 · Biceps 14/2 · Quads 11/2 · Hamstrings 16/2 · Glutes 17/2 · Calves 12/2 · Abs 3/1
 
 w16 2026-06-22  plan week 15 progression  4/4 sessions  56–60 min
   squat           plan 102.5 × 9 × 4  1RM 124.0 logged 129.8  102.5×[8,8,8,8] reps
-  bench-press     plan 72.5 × 8 × 4  1RM 90.5 logged 89.4  72.5×[7,7,7,7] reps
+  bench-press     plan 72.5 × 8 × 4  1RM 90.5 logged 91.8  72.5×[8,8,8,6] hold
   deadlift        plan 135 × 7 × 3  1RM 156.4 logged 162.0  135×[6] 112.5×[5] 135×[6] reps
   overhead-press  plan 45 × 6 × 4  1RM 53.3 logged 56.7  40×[9,9,9,9] step | 42.5×[10,10,10,10] step
   sets/days: Chest 15/2 · FrontDelts 15/2 · SideDelts 3/1 · RearDelts 11/2 · Triceps 15/2 · Lats 11/2 · UpperBack 13/4 · LowerBack 6/2 · Biceps 14/2 · Quads 11/2 · Hamstrings 16/2 · Glutes 17/2 · Calves 12/2 · Abs 3/1
@@ -142,7 +142,7 @@ w18 2026-07-06  plan week 16 progression  4/4 sessions  57–61 min
   squat           plan 102.5 × 10 × 4  1RM 124.2 logged 133.3  102.5×[9,9,9,9] reps
   bench-press     plan 72.5 × 8 × 4  1RM 90.7 logged 91.8  72.5×[8,8,6,5] hold
   deadlift        plan 135 × 8 × 3  1RM 156.6 logged 166.5  135×[7] 112.5×[5] 135×[7] reps
-  overhead-press  plan 45 × 6 × 4  1RM 53.4 logged 55.3  42.5×[9,9,7,5] miss | 45×[6,6,6,5] miss
+  overhead-press  plan 45 × 6 × 4  1RM 53.3 logged 55.3  42.5×[9,9,7,5] miss | 45×[6,6,6,5] miss
   sets/days: Chest 15/2 · FrontDelts 15/2 · SideDelts 3/1 · RearDelts 11/2 · Triceps 15/2 · Lats 11/2 · UpperBack 13/4 · LowerBack 6/2 · Biceps 14/2 · Quads 11/2 · Hamstrings 16/2 · Glutes 17/2 · Calves 12/2 · Abs 3/1
 
 w19 2026-07-13  plan week 17 progression  3/4 sessions  57–61 min

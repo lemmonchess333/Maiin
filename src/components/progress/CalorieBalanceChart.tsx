@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
+import { IconButton } from "@/components/ui/IconButton";
 import { chartWaitLine } from "@/lib/historyReadings";
 import UITooltip from "@/components/ui/Tooltip";
 
@@ -11,6 +12,7 @@ import { Info } from "lucide-react";
 import type { Meal } from "@/hooks/useMeals";
 import { useAuth } from "@/lib/auth";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
+import { useMacroPalette } from "@/hooks/useMacroPalette";
 import { format, subDays } from "date-fns";
 import {
   ResponsiveContainer,
@@ -113,6 +115,7 @@ export default function CalorieBalanceChart({
   timeRange?: string;
 }) {
   const { profile } = useAuth();
+  const { text: macroText } = useMacroPalette();
   const maintenance =
     learnedMaintenance ??
     calculateTDEE(
@@ -213,13 +216,12 @@ export default function CalorieBalanceChart({
         <div className="flex items-center gap-1.5">
           <SectionLabel>Calorie balance</SectionLabel>
           <UITooltip content={CALORIE_BALANCE_EXPLAINER}>
-            <button
-              type="button"
+            <IconButton
+              variant="ghost"
               aria-label="How calorie balance is measured"
-              className="p-4 -m-4 text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <Info className="size-3" aria-hidden="true" />
-            </button>
+              className="-my-2 size-[44px] text-muted-foreground hover:text-foreground"
+              icon={<Info className="size-3.5" />}
+            />
           </UITooltip>
         </div>
         <span className="text-xs text-muted-foreground">{windowLabel}</span>
@@ -305,9 +307,10 @@ export default function CalorieBalanceChart({
                         key={entry.date}
                         fill={getBalanceColor(
                           entry.balance ?? 0,
-                          profile?.program?.goal
+                          profile?.program?.goal,
+                          macroText.nutrition
                         )}
-                        opacity={0.75}
+                        opacity={0.9}
                       />
                     ))}
                   </Bar>

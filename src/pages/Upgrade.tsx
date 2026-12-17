@@ -187,6 +187,8 @@ export default function Upgrade() {
   const [beat, setBeat] = useState<Beat>("offer");
   const [selectedPlan, setSelectedPlan] = useState<PlanId>(DEFAULT_PLAN);
   const [manageLoading, setManageLoading] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const restoringRef = useRef(false);
   // The App Store's prices on the RC build, and no price until they come;
   // the pound plans on the web (IAP slice 3, #1099; Guideline 3.1.2).
   // Every price on the page is read from these plans, never looked up by
@@ -211,13 +213,23 @@ export default function Upgrade() {
   // same handler shape; `restorePurchases()` on web returns an error, so
   // the button below is gated to native rather than rendering a dead link).
   const handleRestore = async () => {
-    track("restore_purchases_clicked", { source, platform });
-    const { restorePurchases } = await import("@/lib/purchaseProvider");
-    const result = await restorePurchases(user?.uid);
-    if (result.success) {
-      toast.success("Purchases restored");
-    } else if (result.error) {
-      toast.error(result.error);
+    if (restoringRef.current) return;
+    restoringRef.current = true;
+    setRestoring(true);
+    try {
+      track("restore_purchases_clicked", { source, platform });
+      const { restorePurchases } = await import("@/lib/purchaseProvider");
+      const result = await restorePurchases(user?.uid);
+      if (result.success) {
+        toast.success("Purchases restored");
+      } else if (result.error) {
+        toast.error(result.error);
+      }
+    } catch {
+      toast.error("Couldn’t restore purchases. Try again.");
+    } finally {
+      restoringRef.current = false;
+      setRestoring(false);
     }
   };
 
@@ -378,10 +390,10 @@ export default function Upgrade() {
           <button
             type="button"
             onClick={handleRestore}
-            disabled={loading}
+            disabled={loading || restoring}
             className="inline-flex items-center min-h-[44px] px-1 underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
           >
-            Restore
+            {restoring ? "Restoring…" : "Restore"}
           </button>
         </p>
       ) : null}

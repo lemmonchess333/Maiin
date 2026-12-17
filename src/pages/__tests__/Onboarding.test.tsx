@@ -39,7 +39,6 @@ import { loadWordFilter } from "@/lib/wordFilter";
 import { EXERCISE_WARNING } from "@/lib/exerciseWarning";
 import { BIRTH_YEAR_MESSAGES } from "@/lib/age";
 import { SETUP, SETUP_OPTIONS, STARTER } from "@/test/journeyScreens";
-import { EQUIPMENT_PHOTOS } from "@/lib/planPhotos";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
   NO_EQUIPMENT_PULL_NOTE,
@@ -1756,36 +1755,44 @@ describe("choices with drawings", () => {
     };
   };
 
-  const photoOf = (group: string, name: string) =>
-    within(screen.getByRole("radiogroup", { name: group }))
-      .getByRole("radio", { name })
-      .querySelector("img")
-      ?.getAttribute("src") ?? "";
+  const radioArtOf = (group: string, name: string) => {
+    const card = within(
+      screen.getByRole("radiogroup", { name: group })
+    ).getByRole("radio", { name });
+    return {
+      img: card.querySelector("img")?.getAttribute("src") ?? "",
+      kind: card
+        .querySelector("[data-choice-art]")
+        ?.getAttribute("data-choice-art"),
+    };
+  };
 
-  it("shows each goal's photograph, which adds nothing to its name", () => {
+  it("shows each goal's drawn form art, which adds nothing to its name", () => {
     open();
     fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    const photos = [
-      ["Build muscle", /lift-build-muscle\.webp$/],
-      ["Get stronger", /lift-get-stronger\.webp$/],
-      ["Lose fat", /lift-lose-fat\.webp$/],
-      ["General fitness", /lift-general-fitness\.webp$/],
-      ["Support my running", /lift-support-running\.webp$/],
+    const art = [
+      ["Build muscle", /\/form-art\/db-curl\.webp$/],
+      ["Get stronger", /\/form-art\/squat\.webp$/],
+      ["Lose fat", /\/form-art\/kettlebell-swing\.webp$/],
+      ["General fitness", /\/form-art\/push-ups\.webp$/],
+      ["Support my running", /\/form-art\/run-easy\.webp$/],
     ] as const;
-    for (const [name, photo] of photos)
-      expect(photoOf(SETUP.goals, name)).toMatch(photo);
+    for (const [name, src] of art)
+      expect(radioArtOf(SETUP.goals, name).img).toMatch(src);
   });
 
-  it("asks the sport first, each a photograph, nothing chosen for you", () => {
+  it("asks the sport first with drawn choice art, nothing chosen for you", () => {
     open();
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
-    for (const [name, photo] of [
-      ["Running first", /sport-running\.webp$/],
-      ["Strength first", /sport-lifting\.webp$/],
-      ["Run + strength", /sport-both\.webp$/],
-    ] as const) {
-      expect(photoOf(SETUP.activities, name)).toMatch(photo);
+    expect(radioArtOf(SETUP.activities, "Run + strength").kind).toBe("hybrid");
+    expect(radioArtOf(SETUP.activities, "Running first").img).toMatch(
+      /\/form-art\/run-easy\.webp$/
+    );
+    expect(radioArtOf(SETUP.activities, "Strength first").img).toMatch(
+      /\/form-art\/bench-press\.webp$/
+    );
+    for (const name of ["Running first", "Strength first", "Run + strength"]) {
       expect(screen.getByRole("radio", { name })).toHaveAttribute(
         "aria-checked",
         "false"
@@ -1798,17 +1805,23 @@ describe("choices with drawings", () => {
     ).toHaveAccessibleDescription("Lifts only. Add runs any time");
   });
 
-  it("draws each equipment setup as a photograph card, and experience as a level", () => {
+  it("draws each equipment setup as exercise form art, and experience as a level", () => {
     open();
     fireEvent.click(screen.getByRole("radio", { name: "Strength first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    expect(artOf(/Full gym/).img).toBe(EQUIPMENT_PHOTOS.full_gym);
-    expect(artOf(/Home gym/).img).toBe(EQUIPMENT_PHOTOS.home_gym);
-    expect(artOf(/Minimal/).img).toBe(EQUIPMENT_PHOTOS.minimal);
-    expect(artOf(/No equipment/).img).toBe(EQUIPMENT_PHOTOS.no_equipment);
+    expect(artOf(/Full gym/).img).toMatch(
+      /\/form-art\/chest-press-machine\.webp$/
+    );
+    expect(artOf(/Home gym/).img).toMatch(
+      /\/form-art\/incline-db-press\.webp$/
+    );
+    expect(artOf(/Minimal/).img).toMatch(/\/form-art\/goblet-squat\.webp$/);
+    expect(artOf(/No equipment/).img).toMatch(
+      /\/form-art\/bodyweight-squat\.webp$/
+    );
     for (const [name, solid] of [
       [/New to lifting/, 1],
       [/Some experience/, 2],
@@ -2384,6 +2397,34 @@ describe("Lose fat and the goal weight", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
     await waitFor(() => expect(complete).toHaveBeenCalledOnce());
     expect(complete.mock.calls[0][0].profileData.weeklyRateKg).toBe(0);
+  });
+
+  it("holds maintenance and shows Beat support when BMI is below 18.5", async () => {
+    // 54 kg at 175 cm = BMI 17.6 (< 18.5)
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      primaryGoal: "fat_loss",
+      weightKg: 54,
+      heightCm: 175,
+      bodyAnswered: true,
+    });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit about you" }));
+    expect(
+      screen.getByText(/Tropos does not set a calorie deficit/i)
+    ).toHaveTextContent(/BMI of 18\.5/i);
+    expect(
+      screen.getByRole("link", { name: /Support from Beat/i })
+    ).toHaveAttribute("href", "https://www.beateatingdisorders.org.uk/");
+
+    // Entering a lower target still keeps maintenance and lets the user continue.
+    fireEvent.change(goalWeight(), { target: { value: "50" } });
+    expect(screen.queryByText(aimLower)).not.toBeInTheDocument();
+    fireEvent.click(backToReview());
+    fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
+    await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    expect(complete.mock.calls[0][0].profileData.weeklyRateKg).toBe(0);
+    expect(complete.mock.calls[0][0].profileData.program.goal).toBe("recomp");
   });
 });
 

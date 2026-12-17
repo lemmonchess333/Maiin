@@ -8,6 +8,7 @@ import {
   buildMaintenancePayload,
   buildActivityLevelPersistPayload,
   goalReachedOffer,
+  learnedTargetForGoal,
   MAINTAIN_DEADBAND_KG,
 } from "@/lib/goalWeightPlan";
 
@@ -106,6 +107,60 @@ describe("resolveGoalWeightPlan — target weight owns nutrition", () => {
     expect(p.direction).toBe("lose");
     expect(p.fitnessGoal).toBe("cut");
     expect(p.dailyOffset).toBeLessThan(0);
+  });
+
+  it("blocks a deficit when current or target BMI is below 18.5 (legal audit 6.4)", () => {
+    // Current BMI ~17.6 (54 kg at 175 cm) aiming lower → clamped to maintenance
+    const currentUnder = resolveGoalWeightPlan({
+      currentKg: 54,
+      targetKg: 50,
+      rateKgPerWeek: 0.5,
+      heightCm: 175,
+    });
+    expect(currentUnder).toEqual({
+      direction: "maintain",
+      fitnessGoal: "recomp",
+      dailyOffset: 0,
+      effectiveRateKgPerWeek: 0,
+      deficitBlockedByBmi: true,
+    });
+
+    // Current BMI ~19.6 (60 kg at 175 cm) aiming to target BMI ~17.0 (52 kg) → clamped
+    const targetUnder = resolveGoalWeightPlan({
+      currentKg: 60,
+      targetKg: 52,
+      rateKgPerWeek: 0.5,
+      heightCm: 175,
+    });
+    expect(targetUnder).toEqual({
+      direction: "maintain",
+      fitnessGoal: "recomp",
+      dailyOffset: 0,
+      effectiveRateKgPerWeek: 0,
+      deficitBlockedByBmi: true,
+    });
+
+    // Underweight user aiming to GAIN still gets their surplus
+    const underweightGain = resolveGoalWeightPlan({
+      currentKg: 52,
+      targetKg: 60,
+      rateKgPerWeek: 0.25,
+      heightCm: 175,
+    });
+    expect(underweightGain.direction).toBe("gain");
+    expect(underweightGain.dailyOffset).toBeGreaterThan(0);
+    expect(underweightGain.deficitBlockedByBmi).toBeUndefined();
+
+    // Healthy current and target BMI (>= 18.5) keeps the requested deficit
+    const healthyLose = resolveGoalWeightPlan({
+      currentKg: 70,
+      targetKg: 62,
+      rateKgPerWeek: 0.5,
+      heightCm: 175,
+    });
+    expect(healthyLose.direction).toBe("lose");
+    expect(healthyLose.dailyOffset).toBe(-550);
+    expect(healthyLose.deficitBlockedByBmi).toBeUndefined();
   });
 });
 
@@ -379,5 +434,28 @@ describe("buildMaintenancePayload — maintain AT today's weight", () => {
 
   it("returns null with no usable current weight", () => {
     expect(buildMaintenancePayload({ weightKg: 0 })).toBeNull();
+  });
+
+  it("learnedTargetForGoal uses stored cap.maintenance instead of inverting a floored cut target", () => {
+    // True learned TDEE = 1760 kcal; aggressive -0.75 kg/wk cut (-825 kcal) was
+    // floored to 80% of maintenance = 1408 kcal. Inverting 1408 - (-825) would
+    // hallucinate 2233 kcal maintenance (+473 kcal phantom jump).
+    const shifted = learnedTargetForGoal(
+      {
+        adaptiveCapState: {
+          lastApplied: 1408,
+          lastAppliedAt: "2026-12-01T00:00:00.000Z",
+          maintenance: 1760,
+        },
+        weeklyRateKg: -0.75,
+        program: { goal: "cut" },
+      },
+      { weeklyRateKg: 0, program: { goal: "recomp" } }
+    );
+    expect(shifted).toEqual({
+      lastApplied: 1760,
+      lastAppliedAt: "2026-12-01T00:00:00.000Z",
+      maintenance: 1760,
+    });
   });
 });

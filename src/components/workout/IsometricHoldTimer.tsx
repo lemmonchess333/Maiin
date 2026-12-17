@@ -150,7 +150,7 @@ export default function IsometricHoldTimer({
             className={cn(
               !reducedMotion &&
                 "transition-[stroke-dashoffset] duration-200 ease-out",
-              reachedTarget ? "stroke-success" : "stroke-lifting"
+              "stroke-lifting"
             )}
           />
         </svg>

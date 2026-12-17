@@ -3048,8 +3048,9 @@ export function applySessionSets(
   const { lowered: _line, ...base } = exercise;
 
   // Climbing back to where the plan lowered the lift from: a step a session
-  // that is not a miss and not redlined on RPE, at most to that weight, and
-  // the rep target as it was. At it or past it, the usual rules take over.
+  // that is not a miss, reaches at least the rep floor even at a lighter
+  // load, and is not redlined on RPE — at most to that weight, and the rep
+  // target as it was. At it or past it, the usual rules take over.
   if (
     lowering?.unit === "kg" &&
     !uncalibrated &&
@@ -3061,7 +3062,14 @@ export function applySessionSets(
       lowered: { ...lowering, shown: true as const },
     };
     if (outcome === "miss") return progressed(climbing);
-    if (!rpeOk) {
+    const repFloor = Math.min(
+      exercise.reps,
+      exercise.baseReps ?? exercise.reps
+    );
+    const totalReps = read.counted.reduce((sum, set) => sum + set.reps, 0);
+    const shortOfFloor =
+      read.counted.length === 0 || totalReps < repFloor * read.counted.length;
+    if (!rpeOk || shortOfFloor || (isBodyweight && noLoad)) {
       return {
         ...recorded(climbing, read, reps, false, date),
         weight: lifted,
@@ -3188,7 +3196,24 @@ export function applyDeload(workouts: WorkoutDay[]): WorkoutDay[] {
     ...day,
     exercises: day.exercises.map((ex) => {
       const base = ex.baseSets ?? ex.sets;
-      return { ...ex, baseSets: base, sets: Math.max(1, Math.ceil(base / 2)) };
+      const lastWeight = ex.lastPerformance?.weight;
+      const holdLastWeight =
+        ex.lastPerformance?.completed === true &&
+        typeof lastWeight === "number" &&
+        lastWeight > 0 &&
+        typeof ex.weight === "number" &&
+        lastWeight < ex.weight;
+      return {
+        ...ex,
+        baseSets: base,
+        sets: Math.max(1, Math.ceil(base / 2)),
+        ...(holdLastWeight
+          ? {
+              weight: lastWeight,
+              preDeloadWeight: Math.max(ex.weight, ex.preDeloadWeight ?? 0),
+            }
+          : {}),
+      };
     }),
   }));
 }

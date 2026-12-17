@@ -448,20 +448,29 @@ afterEach(() => {
 });
 
 describe("one first-week journey, whatever journey the account was stamped with", () => {
+  it("omits Your first week for single-sport accounts so Day 1 Home does not duplicate the hero", () => {
+    renderHome();
+    expect(
+      screen.queryByRole("heading", { name: "Your first week" })
+    ).toBeNull();
+  });
+
   it.each([
     ["version 2", 2],
     ["the comparison group's version 1", 1],
     ["no version", undefined],
   ])(
-    "an account with %s gets no walk, and only its training on the card",
+    "a hybrid account with %s gets no walk, and only its training on the card",
     async (_label, activationJourneyVersion) => {
       h.profile.activationJourneyVersion = activationJourneyVersion;
+      h.profile.runFrequency = "3x";
       // Boxes for everything, so a walk that waited for one would show.
       layOut();
       renderHome();
       const card = screen.getByRole("region", { name: "Your first week" });
       expect(card).toHaveTextContent("Day 1 of 7");
       expect(card).toHaveTextContent("Finish your first workout");
+      expect(card).toHaveTextContent("Go for your first run");
       expect(card).not.toHaveTextContent("Log your first meal");
       expect(card).not.toHaveTextContent("Weigh in on three mornings");
       expect(card).not.toHaveTextContent("weekly recap");
@@ -483,6 +492,7 @@ describe("one first-week journey, whatever journey the account was stamped with"
 
   it("counts the week from the plan's setup, not from sign-up", () => {
     accountFrom(20, 2);
+    h.profile.runFrequency = "3x";
     renderHome();
     expect(
       screen.getByRole("region", { name: "Your first week" })
@@ -493,6 +503,7 @@ describe("one first-week journey, whatever journey the account was stamped with"
     // Setup has been stamped since 12 October 2026: an account without the
     // stamp is past its first week, whenever it signed up.
     accountFrom(0, null);
+    h.profile.runFrequency = "3x";
     renderHome();
     expect(
       screen.queryByRole("heading", { name: "Your first week" })
@@ -501,6 +512,7 @@ describe("one first-week journey, whatever journey the account was stamped with"
 
   it("isn't shown past the first week", () => {
     accountFrom(30, 10);
+    h.profile.runFrequency = "3x";
     renderHome();
     expect(
       screen.queryByRole("heading", { name: "Your first week" })
@@ -508,6 +520,7 @@ describe("one first-week journey, whatever journey the account was stamped with"
   });
 
   it("records one card view per Home visit and a training row selection", async () => {
+    h.profile.runFrequency = "3x";
     const view = renderHome();
     await waitFor(() => expect(cardViews()).toHaveLength(1));
     expect(h.track).toHaveBeenCalledWith("first_week_card_viewed", {
@@ -560,6 +573,7 @@ describe("one first-week journey, whatever journey the account was stamped with"
   });
 
   it("shows the training task while meal and weight data are still loading", () => {
+    h.profile.runFrequency = "3x";
     h.mealsLoading = true;
     h.homeDataLoading = true;
     renderHome();

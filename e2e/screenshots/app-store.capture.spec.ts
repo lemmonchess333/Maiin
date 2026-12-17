@@ -153,11 +153,6 @@ const safeArea = (frame: FrameClass) => ({
   right: 0,
   rightMax: 0,
 });
-/** How far down the status bar's scrim is solid: `.ds-safe-top-occluder`
- *  (components.css) is the page colour for 58% of the inset, then fades
- *  out. Content scrolled above this line is hidden; below it, it shows
- *  through. */
-const scrimSolid = (frame: FrameClass) => Math.floor(frame.statusBar * 0.58);
 
 test.use({
   isMobile: true,
@@ -638,25 +633,6 @@ async function settled(page: Page) {
   await settleFullPageHeight(page, { timeoutMs: 10_000, stableForMs: 1_500 });
 }
 
-/** Scroll until `above` has gone under the status bar's solid scrim, so
- *  what follows it starts the frame. Instant: index.css scrolls smoothly,
- *  and a shot taken mid-glide is a different frame each run. */
-async function scrollPast(page: Page, above: Locator) {
-  const box = await above.boundingBox();
-  expect(box, "nothing to scroll past").not.toBeNull();
-  await page.evaluate(
-    (by) => window.scrollBy({ top: by, behavior: "instant" }),
-    box!.y + box!.height - scrimSolid(FRAME)
-  );
-}
-
-function pageHeader(page: Page) {
-  return page
-    .locator("header")
-    .filter({ has: page.getByRole("heading", { level: 1 }) })
-    .first();
-}
-
 async function shoot(page: Page, name: string) {
   // Nothing transient over the frame.
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, {
@@ -773,9 +749,11 @@ for (const frameClass of FRAME_CLASSES) {
       await expect(food).toContainText(/kcal (left|over)/, { timeout: 20_000 });
       await expect(food.getByText("Protein")).toBeVisible();
 
-      // The day's water, logged the way it is: the tile's plus, a glass a tap.
+      // The day's water, logged the way it is: first glass from the empty
+      // tile's preset pill, then three taps on the tile's plus disc.
+      await page.getByRole("button", { name: "Log 250 ml" }).click();
       const addGlass = page.getByRole("button", { name: /^Add \d+ ml$/ });
-      for (let glass = 0; glass < 4; glass++) await addGlass.click();
+      for (let glass = 0; glass < 3; glass++) await addGlass.click();
       await expect(page.getByText(/^Tap \+ for/)).toBeVisible({
         timeout: 15_000,
       });
@@ -802,7 +780,7 @@ for (const frameClass of FRAME_CLASSES) {
 
       await expect(
         page
-          .getByRole("tablist", { name: "Lift sessions" })
+          .getByRole("tablist", { name: "Training week" })
           .getByRole("tab")
           .first()
       ).toBeVisible({ timeout: 20_000 });
@@ -817,9 +795,12 @@ for (const frameClass of FRAME_CLASSES) {
       ).toBeAttached({ timeout: 15_000 });
       await settled(page);
 
-      // The week, the day and its exercises, with the title and the
-      // Lift / Run switch scrolled under the status bar.
-      await scrollPast(page, pageHeader(page));
+      // Shoot from the top of the page, matching 06-race-plan: the purple
+      // bleed, Train header, Lift / Run switch, rotation strip, hero card
+      // and exercises sit unclipped without triggering the sticky bar.
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" })
+      );
       await shoot(page, "02-train");
     });
 
@@ -852,23 +833,25 @@ for (const frameClass of FRAME_CLASSES) {
       });
       const done = page.getByRole("button", { name: /^Edit completed / });
       const warmups = await page
-        .getByRole("button", { name: /^Warm-up \d+, / })
+        .getByRole("button", { name: /^Warm-up \d+\. Change set type$/ })
         .count();
       for (let set = 1; set <= warmups + 2; set++) {
         await log.click();
-        // Two or more warm-ups fold into one chip once all are done and the
-        // first working set is in hand.
+        // Two or more warm-ups fold into a collapsed summary row once all are
+        // done and the first working set is active.
         const expectedVisibleDone =
           warmups >= 2 && set >= warmups ? set - warmups : set;
         await expect(done).toHaveCount(expectedVisibleDone);
         if (await endRest.isVisible()) await endRest.click();
       }
-      // The third working set in hand.
+      // The third working set active in the table.
       await expect(
-        page.getByRole("button", { name: /^Set 3\. Change set type$/ })
+        page
+          .locator('[data-set-active="true"]')
+          .getByRole("button", { name: /^Set 3\. Change set type$/ })
       ).toBeVisible();
       // A set that beats last time's best is announced on the spot for a few
-      // seconds, and Undo floats over the screen for a few more; the frame is
+      // seconds, and Undo sits beside Log set for a few more; the frame is
       // the screen once both have gone.
       await expect(page.getByTestId("new-best-moment")).toHaveCount(0, {
         timeout: 15_000,
@@ -916,9 +899,12 @@ for (const frameClass of FRAME_CLASSES) {
       await expect(targetOffer).toHaveCount(0);
       await settled(page);
 
-      // The week's rings, the day's ring and macros, and the diary, with
-      // the title scrolled under the status bar.
-      await scrollPast(page, pageHeader(page));
+      // Shoot from the top of the page so the date switcher and the full
+      // calorie ring sit clear of the status-bar scrim, with the week,
+      // macros, composer and both logged meals in view.
+      await page.evaluate(() =>
+        window.scrollTo({ top: 0, behavior: "instant" })
+      );
       await shoot(page, "04-food");
     });
 
@@ -939,7 +925,9 @@ for (const frameClass of FRAME_CLASSES) {
           .first()
       ).toBeVisible({ timeout: 30_000 });
       // No skeleton left anywhere, the Performance card's included.
-      await expect(page.locator('[class*="animate-pulse"]')).toHaveCount(0, {
+      await expect(
+        page.locator('[class*="animate-pulse"]:visible')
+      ).toHaveCount(0, {
         timeout: 30_000,
       });
       await settled(page);

@@ -223,6 +223,7 @@ export default function LeagueResultReveal({
           <Button
             variant="primary"
             fullWidth
+            className="bg-stage-foreground text-stage hover:bg-stage-foreground/90"
             onClick={() => {
               onDone();
               navigate("/league");
@@ -233,7 +234,7 @@ export default function LeagueResultReveal({
           <Button
             variant="ghost"
             fullWidth
-            className="text-stage-foreground hover:bg-stage-raised"
+            className="text-stage-foreground hover:bg-stage-raised hover:text-stage-foreground"
             onClick={onDone}
           >
             Done

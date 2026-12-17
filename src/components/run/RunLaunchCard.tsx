@@ -23,6 +23,7 @@ import RunTemplateIcon from "./RunTemplateIcon";
 import Button from "@/components/ui/Button";
 import ShoeSelector from "./ShoeSelector";
 import { paceMinSec } from "@/lib/runLabels";
+import { haptic } from "@/lib/haptic";
 import { formatDuration } from "@/utils/formatters";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
@@ -262,7 +263,14 @@ export default function RunLaunchCard({
                 {readiness.swapSummary}
               </p>
             </div>
-            <Button variant="outline" fullWidth onClick={readiness.onSwap}>
+            <Button
+              variant="outline"
+              fullWidth
+              onClick={() => {
+                haptic("light");
+                readiness.onSwap();
+              }}
+            >
               {readiness.swapLabel}
             </Button>
           </div>
@@ -280,7 +288,10 @@ export default function RunLaunchCard({
             size="lg"
             fullWidth
             leftIcon={<Play className="size-5" fill="currentColor" />}
-            onClick={onStart}
+            onClick={() => {
+              haptic("light");
+              onStart();
+            }}
             className="text-lg"
             data-guide-anchor="first-run"
           >
@@ -288,7 +299,14 @@ export default function RunLaunchCard({
               ? `Start ${name} on treadmill`
               : `Start ${name}`}
           </Button>
-          <Button variant="ghost" fullWidth onClick={onCustomize}>
+          <Button
+            variant="ghost"
+            fullWidth
+            onClick={() => {
+              haptic("light");
+              onCustomize();
+            }}
+          >
             Customise
           </Button>
         </div>

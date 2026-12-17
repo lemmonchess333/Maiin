@@ -11,6 +11,7 @@ import {
   type NonRaceGoal,
 } from "@/lib/nonRaceGoal";
 import { Held } from "@/components/LoadingSkeleton";
+import { Card } from "@/components/ui/Card";
 
 const REACHED = "Goal reached for this week.";
 const COUNTING =
@@ -68,9 +69,19 @@ function GoalProgress({
     if (reached !== null) writeString(reachedKey, reached ? weekKey : "");
   }, [reached, reachedKey, weekKey]);
 
+  const clampedValue = loading
+    ? 0
+    : Math.min(progress.current, progress.target);
+  const pct =
+    progress.target > 0
+      ? Math.min(100, Math.round((clampedValue / progress.target) * 100))
+      : 0;
+
   return (
-    <div
-      className="ds-card p-3 space-y-2"
+    <Card
+      size="compact"
+      tone="flat"
+      className="space-y-2"
       aria-label="Weekly running goal"
       aria-busy={loading || undefined}
     >
@@ -78,7 +89,7 @@ function GoalProgress({
         <p className="text-sm font-semibold">This week’s goal</p>
         <Link
           to="/settings/run-plan"
-          className="min-h-11 inline-flex items-center text-sm text-running-strong"
+          className="link-standalone min-h-11 inline-flex items-center text-sm font-semibold text-running-strong"
         >
           Edit goal
         </Link>
@@ -100,13 +111,20 @@ function GoalProgress({
               unread while the runs are read. It sits in a line of the
               card's own text, so a placeholder in a box of its own was a
               different height from the bar it stood for. */}
-          <progress
+          <div
+            role="progressbar"
             aria-label="Weekly running goal progress"
             aria-hidden={loading || undefined}
-            className="w-full h-2 accent-running"
-            max={progress.target}
-            value={loading ? 0 : Math.min(progress.current, progress.target)}
-          />
+            aria-valuemin={0}
+            aria-valuemax={progress.target}
+            aria-valuenow={clampedValue}
+            className="w-full h-2 overflow-hidden rounded-full track-cut"
+          >
+            <div
+              className="h-full rounded-full bg-running transition-[width] duration-300"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
           <p className="text-xs text-muted-foreground">
             <Held on={loading}>
               {(loading ? heldReached : progress.complete) ? REACHED : COUNTING}
@@ -114,6 +132,6 @@ function GoalProgress({
           </p>
         </>
       )}
-    </div>
+    </Card>
   );
 }

@@ -90,27 +90,28 @@ export function isFirstWeekWorkoutEligible(
 
 /**
  * The card's content, or null when it should not show: before the start
- * day is known, after the seventh day, once dismissed, or once every item
- * is done.
+ * day is known, after the seventh day, once dismissed, for single-sport
+ * accounts (where Home's hero already carries the single first-session CTA),
+ * or once every item is done.
  */
 export function firstWeek(input: FirstWeekInput): FirstWeek | null {
   if (input.dismissed || !input.startKey) return null;
+  if (!input.lifts || !input.runs) return null;
   const day = accountDay(input.startKey, input.todayKey);
   if (day < 1 || day > FIRST_WEEK_DAYS) return null;
 
-  const items: FirstWeekItem[] = [];
-  if (input.lifts)
-    items.push({
+  const items: FirstWeekItem[] = [
+    {
       key: "workout",
       label: "Finish your first workout",
       done: input.workoutCount > 0,
-    });
-  if (input.runs)
-    items.push({
+    },
+    {
       key: "run",
       label: "Go for your first run",
       done: input.runCount > 0,
-    });
+    },
+  ];
   // Incomplete work leads, then the session Home leads with
   // (`priorityTask`: one to resume, else the first card that can start,
   // which is the run for a running aim); otherwise the lift first.
@@ -120,6 +121,6 @@ export function firstWeek(input: FirstWeekInput): FirstWeek | null {
     if (b.key === input.priorityTask) return 1;
     return 0;
   });
-  if (items.length === 0 || items.every((i) => i.done)) return null;
+  if (items.every((i) => i.done)) return null;
   return { day, items };
 }

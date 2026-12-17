@@ -8,13 +8,13 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 /**
  * The badge a session earned, sealed until it is tapped, on that
  * session's finish screen (FW1 (6)). Any other badge waits on Home as a
- * `NewBadgeRow`. The workout's finish screen shows it under the session's
- * new bests (Pol1); the run's, among its extras, above Done.
+ * `NewBadgeRow`. Both the workout and run finish screens show it right
+ * under the hero and results (Pol1) instead of buried at the foot.
  *
  * Its dismissal folds it away, so the screen below closes the gap under
  * the finger rather than jumping up ~300 px in one frame.
  */
-export default function SessionBadge() {
+export default function SessionBadge({ className }: { className?: string }) {
   const { newBadge, dismissNewBadge } = useStreaks();
   const reduce = useReducedMotion();
   const fold = useRef<HTMLDivElement>(null);
@@ -23,6 +23,7 @@ export default function SessionBadge() {
       {newBadge && (
         <m.div
           key={newBadge.id}
+          className={className}
           variants={{ folded: { height: 0, opacity: 0 } }}
           exit={reduce ? undefined : "folded"}
           transition={{ duration: DURATION_BASE, ease: EASE_OUT }}

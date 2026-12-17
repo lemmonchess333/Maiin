@@ -9,6 +9,7 @@ import {
   registerDeviceToken,
   requestRemotePushPermission,
 } from "@/lib/pushNotifications";
+import { pushTurnedOn } from "@/lib/pushConsent";
 import { logger } from "@/lib/logger";
 import { useFirstSessionReturnChoice } from "@/hooks/useFirstSessionReturnChoice";
 import {
@@ -51,6 +52,7 @@ export default function ReminderOffer({ kind }: { kind: "lift" | "run" }) {
   const pushOffered = isRemotePushOffered();
   const choice = useFirstSessionReturnChoice();
   const [busy, setBusy] = useState(false);
+  const enablingRef = useRef(false);
   const [refusedUid, setRefusedUid] = useState<string | null>(null);
   // Answered on this screen: the card goes at once, and a second tap
   // while the answer saves sends nothing again.
@@ -112,7 +114,8 @@ export default function ReminderOffer({ kind }: { kind: "lift" | "run" }) {
   };
 
   const enable = async () => {
-    if (busy || !ready) return;
+    if (busy || enablingRef.current || !ready) return;
+    enablingRef.current = true;
     setBusy(true);
     try {
       if (!(await reminders.requestPermission())) {
@@ -130,6 +133,7 @@ export default function ReminderOffer({ kind }: { kind: "lift" | "run" }) {
     } catch {
       toast.error("Couldn’t turn on reminders. Try again.");
     } finally {
+      enablingRef.current = false;
       setBusy(false);
     }
   };
@@ -138,7 +142,7 @@ export default function ReminderOffer({ kind }: { kind: "lift" | "run" }) {
     if (!forUid) return;
     try {
       if (!(await requestRemotePushPermission())) return;
-      if (!(await push.update({ enabled: true }))) return;
+      if (!push.consent.enabled && !(await push.update(pushTurnedOn()))) return;
       const registered = await registerDeviceToken(forUid);
       if (!registered.ok)
         logger.warn("[ReminderOffer] push registration failed", registered);

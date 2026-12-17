@@ -79,6 +79,23 @@ describe("RunCTACard — the runner", () => {
     expect(navigate).toHaveBeenLastCalledWith("/run?resume=1");
   });
 
+  it("uses todayKey for the Train preview deep link", () => {
+    const navigate = vi.fn();
+    render(
+      <RunCTACard
+        unit="km"
+        todayKey="2026-12-16"
+        todayRun={runDay("easy_30", "easy")}
+        startTarget={runStartTarget(runDay("easy_30", "easy"))}
+        navigate={navigate}
+      />
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Open Easy 30 in Train" })
+    );
+    expect(navigate).toHaveBeenCalledWith("/program?tab=run&rday=2026-12-16");
+  });
+
   it("draws the fast stride for a tempo run", () => {
     const { container } = render(
       <RunCTACard

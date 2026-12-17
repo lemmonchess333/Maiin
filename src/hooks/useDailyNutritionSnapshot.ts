@@ -13,7 +13,7 @@
 import { useEffect, useRef } from "react";
 import { Timestamp, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useAuth } from "@/lib/auth";
+import { useAuthUser } from "@/lib/auth";
 import { useEffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { setDocGuarded } from "@/lib/firestoreWrite";
 import { useLocalDateKey } from "./useLocalDateKey";
@@ -32,7 +32,9 @@ export function useDailyNutritionSnapshot(): void {
   // string removes that trigger, so a transient failure would strand the day's
   // snapshot until the targets themselves changed. Pinned by "lets a retry
   // through after a failed write, at the SAME target".
-  const { user } = useAuth();
+  // `useAuthUser()` preserves `user` object identity while avoiding re-renders
+  // on unrelated `updateProfile()` writes.
+  const user = useAuthUser();
   const today = useLocalDateKey();
   const targets = useEffectiveTargets(); // today
   // Last signature written this session — skips redundant same-value writes.

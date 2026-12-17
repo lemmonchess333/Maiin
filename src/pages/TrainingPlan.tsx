@@ -8,17 +8,18 @@ import {
 import { goalDayName } from "@/lib/raceGoalEntry";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
-  ArrowLeft,
   CalendarRange,
   Check,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   Dumbbell,
   Footprints,
   RotateCcw,
-  Settings,
+  Route,
 } from "lucide-react";
 import PageShell from "@/components/ui/PageShell";
+import { SettingsRow } from "@/components/settings/SettingsList";
 import { Button } from "@/components/ui/Button";
 import { Banner } from "@/components/ui/Banner";
 import { Card } from "@/components/ui/Card";
@@ -343,9 +344,9 @@ export default function TrainingPlan() {
       eyebrow={
         <Link
           to={backTo}
-          className="inline-flex min-h-[44px] items-center gap-1 -ml-2 px-2"
+          className="inline-flex min-h-[44px] items-center gap-0.5 -ml-2 px-2"
         >
-          <ArrowLeft className="size-4" aria-hidden="true" />
+          <ChevronLeft className="size-4" aria-hidden="true" />
           {backTo === "/review" ? "Review" : "Train"}
         </Link>
       }
@@ -925,9 +926,10 @@ export default function TrainingPlan() {
                                   <Link
                                     key={to}
                                     to={to}
+                                    tabIndex={evidencePending ? -1 : undefined}
+                                    onClick={() => haptic("light")}
                                     className={buttonClasses({
                                       variant: "ghost",
-                                      size: "sm",
                                     })}
                                   >
                                     {label}
@@ -948,83 +950,89 @@ export default function TrainingPlan() {
             </Card>
           </section>
           <section className="space-y-2" aria-label="Programme setup">
-            <Button
-              variant="ghost"
-              fullWidth
-              className="justify-between"
-              disabled={
-                sessionBusy ||
-                readiness !== "ready" ||
-                (resetMode && !canResetLayout)
-              }
-              leftIcon={<RotateCcw className="size-4" />}
-              rightIcon={<ChevronRight className="size-4" />}
-              onClick={() => setLayout(true)}
-            >
-              Usual weekly layout
-            </Button>
+            <SectionHeading size="compact" className="px-1">
+              Plan settings
+            </SectionHeading>
+            <ul className="@container rounded-xl bg-card overflow-hidden divide-y divide-border/40 surface-flat">
+              <SettingsRow
+                icon={RotateCcw}
+                label="Usual weekly layout"
+                disabled={
+                  sessionBusy ||
+                  readiness !== "ready" ||
+                  (resetMode && !canResetLayout)
+                }
+                onClick={() => setLayout(true)}
+              />
+              <li>
+                <Link
+                  to="/settings/lift-plan"
+                  onClick={() => haptic("light")}
+                  className="w-full px-[16px] py-3 min-h-[52px] flex items-center gap-3 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-safe:transition-[transform,background-color] motion-safe:active:scale-[0.99]"
+                >
+                  <Dumbbell
+                    className="size-[18px] shrink-0 text-lifting @max-[14em]:hidden"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
+                    Lift plan
+                  </span>
+                  <ChevronRight
+                    className="size-[16px] text-muted-foreground shrink-0"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/settings/run-plan"
+                  onClick={() => haptic("light")}
+                  className="w-full px-[16px] py-3 min-h-[52px] flex items-center gap-3 text-left hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary motion-safe:transition-[transform,background-color] motion-safe:active:scale-[0.99]"
+                >
+                  <Route
+                    className="size-[18px] shrink-0 text-running @max-[14em]:hidden"
+                    aria-hidden="true"
+                  />
+                  <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
+                    Run plan
+                  </span>
+                  <ChevronRight
+                    className="size-[16px] text-muted-foreground shrink-0"
+                    aria-hidden="true"
+                  />
+                </Link>
+              </li>
+              {programState.workouts.length > 0 &&
+                typeof startTrainingBlock === "function" &&
+                (programState.trainingBlock ||
+                  !blockOfferBlockedByRace({
+                    runMode: profile?.runMode,
+                    raceDistance: profile?.raceGoal?.distance,
+                    raceTargetDate: profile?.raceGoal?.targetDate,
+                    today: todayKey,
+                  })) && (
+                  <SettingsRow
+                    icon={CalendarRange}
+                    label={
+                      programState.trainingBlock
+                        ? `Training block · ${goalLabel(programState.trainingBlock.focus)}`
+                        : "Start a training block"
+                    }
+                    disabled={readiness !== "ready"}
+                    onClick={() => {
+                      setBlockSheet(
+                        programState.trainingBlock ? "detail" : "create"
+                      );
+                    }}
+                  />
+                )}
+            </ul>
             {sessionBusy && (
-              <p className="text-xs text-muted-foreground">
+              <p className="px-1 text-xs text-muted-foreground">
                 Finish or resolve your current session before changing the usual
                 week.
               </p>
             )}
-            <Link
-              to="/settings/lift-plan"
-              className={buttonClasses({
-                variant: "ghost",
-                fullWidth: true,
-                className: "justify-between",
-              })}
-            >
-              <span className="inline-flex items-center gap-2">
-                <Settings className="size-4" aria-hidden="true" />
-                Lift plan
-              </span>
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/settings/run-plan"
-              className={buttonClasses({
-                variant: "ghost",
-                fullWidth: true,
-                className: "justify-between",
-              })}
-            >
-              <span className="inline-flex items-center gap-2">
-                <Settings className="size-4" aria-hidden="true" />
-                Run plan
-              </span>
-              <ChevronRight className="size-4" aria-hidden="true" />
-            </Link>
-            {programState.workouts.length > 0 &&
-              typeof startTrainingBlock === "function" &&
-              (programState.trainingBlock ||
-                !blockOfferBlockedByRace({
-                  runMode: profile?.runMode,
-                  raceDistance: profile?.raceGoal?.distance,
-                  raceTargetDate: profile?.raceGoal?.targetDate,
-                  today: todayKey,
-                })) && (
-                <Button
-                  variant="ghost"
-                  fullWidth
-                  className="justify-between"
-                  disabled={readiness !== "ready"}
-                  leftIcon={<CalendarRange className="size-4" />}
-                  rightIcon={<ChevronRight className="size-4" />}
-                  onClick={() => {
-                    haptic("light");
-                    setBlockSheet(
-                      programState.trainingBlock ? "detail" : "create"
-                    );
-                  }}
-                >
-                  {programState.trainingBlock
-                    ? `Training block · ${goalLabel(programState.trainingBlock.focus)}`
-                    : "Start a training block"}
-                </Button>
-              )}
           </section>
         </>
       )}

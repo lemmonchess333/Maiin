@@ -120,7 +120,11 @@ describe("the web bundle pointed at the emulators", () => {
   });
 
   it("names the addresses the emulator build connects to", () => {
-    const firebase = read("src/lib/firebase.ts");
+    const firebase = [
+      read("src/lib/firebase.ts"),
+      read("src/lib/firebaseStorage.ts"),
+      read("src/lib/firebaseFunctions.ts"),
+    ].join("\n");
     const app = read("src/lib/firebaseApp.ts");
     expect(app).toContain(
       `connectAuthEmulator(auth, "${EMULATOR_ORIGINS.auth}")`
@@ -182,8 +186,7 @@ const WORDS: Record<string, { file: string; drawn: string[] }> = {
       "`${tab.label}, ${SOCIAL_NEW_ACTIVITY}`",
     ],
   },
-  Lift: { file: "src/pages/Program.tsx", drawn: ["<span>Lift</span>"] },
-  Run: { file: "src/pages/Program.tsx", drawn: ["<span>Run</span>"] },
+  "Your plan": { file: "src/pages/Program.tsx", drawn: ["Your plan"] },
   Together: { file: "src/pages/Social.tsx", drawn: ['label: "Together"'] },
   "Got it": {
     file: "src/components/guide/GuideHint.tsx",

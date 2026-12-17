@@ -8,7 +8,7 @@
  * is the row's alone.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 
 import FoodMacroRow from "../FoodMacroRow";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
@@ -81,22 +81,74 @@ describe("FoodMacroRow — the wheel's mode, from the wheel's store", () => {
     );
   });
 
-  it("a tap on any macro flips the stored mode for all three, with a tick", () => {
+  it("a tap on any macro flips the stored mode for all three, showing each daily target with a tick", () => {
     renderRow();
     fireEvent.click(screen.getByRole("button", { name: /carbs/i }));
     expect(window.localStorage.getItem(MODE_STORAGE_KEY)).toBe("eaten");
     expect(haptic).toHaveBeenCalledWith("select");
-    // The word flips at once; the figure counts across to the new value.
-    for (const name of [/protein/i, /carbs/i, /fat/i]) {
-      expect(screen.getByRole("button", { name })).toHaveTextContent(
-        /g\s*logged$/
-      );
-    }
+    // The calorie wheel already states "kcal logged", so each macro surfaces
+    // its daily target ("of Xg") just like Home's card instead of repeating
+    // "logged" three more times.
+    expect(screen.getByRole("button", { name: /protein/i })).toHaveTextContent(
+      /50g\s*of 150g$/
+    );
+    expect(screen.getByRole("button", { name: /carbs/i })).toHaveTextContent(
+      /80g\s*of 200g$/
+    );
+    expect(screen.getByRole("button", { name: /fat/i })).toHaveTextContent(
+      /20g\s*of 60g$/
+    );
   });
 
   it("follows a mode set elsewhere, as a tap on the wheel sets it", async () => {
     renderRow();
+    act(() => setCalorieRingMode("eaten"));
+    expect(
+      await screen.findByRole("button", { name: /Protein 50g of 150g/i })
+    ).toHaveTextContent(/50g\s*of 150g$/);
+    expect(screen.getByRole("button", { name: /carbs/i })).toHaveTextContent(
+      /80g\s*of 200g$/
+    );
+    expect(screen.getByRole("button", { name: /fat/i })).toHaveTextContent(
+      /20g\s*of 60g$/
+    );
+  });
+
+  it("falls back to 'logged' when a macro carries no target (infeasible split)", () => {
     setCalorieRingMode("eaten");
-    expect(await screen.findAllByText("logged")).toHaveLength(3);
+    render(
+      <FoodMacroRow
+        dailyTargets={
+          {
+            ...dailyTargets,
+            protein: 0,
+            carbs: 0,
+            fat: 42,
+            targetInfeasible: true,
+          } as unknown as EffectiveTargets
+        }
+        dailyTotals={dailyTotals}
+        drawIn={false}
+      />
+    );
+    expect(screen.getByRole("button", { name: /protein/i })).toHaveTextContent(
+      /50g\s*logged$/
+    );
+    expect(screen.getByRole("button", { name: /carbs/i })).toHaveTextContent(
+      /80g\s*logged$/
+    );
+    expect(screen.getByRole("button", { name: /fat/i })).toHaveTextContent(
+      /20g\s*of 42g$/
+    );
+  });
+
+  it("keeps macro icons neutral grey so colour sits on the progress bars (DESIGN_GUIDE §2)", () => {
+    const { container } = renderRow();
+    const icons = Array.from(container.querySelectorAll("[data-macro] svg"));
+    expect(icons).toHaveLength(3);
+    for (const icon of icons) {
+      expect(icon).toHaveClass("text-muted-foreground");
+      expect(icon.getAttribute("style") ?? "").not.toContain("color:");
+    }
   });
 });

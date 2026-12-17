@@ -112,7 +112,7 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     expect(btn.querySelector(".ds-props-pop")).not.toBeNull();
   });
 
-  it("shows the stored count plus the optimistic delta in unified amber props tint", () => {
+  it("shows the stored count plus the optimistic delta in unified gold props tint", () => {
     render(
       <SpacePostCard
         spaceId="runners"
@@ -127,8 +127,8 @@ describe("SpacePostCard — like toggle (SOC-P2c)", () => {
     const btn = screen.getByRole("button", { name: "3 props, remove yours" });
     expect(btn).toHaveAttribute("aria-pressed", "true");
     expect(btn.textContent).toContain("3");
-    // Unified with ActivityCard's THEME.amberLight (#F59E0B), not running coral.
-    expect(btn.style.color).toBe("rgb(245, 158, 11)");
+    // Unified with ActivityCard and PropsBurstOverlay on Achievement gold.
+    expect(btn).toHaveClass("text-achievement-strong");
   });
 
   it("stays read-only without onToggleLike (no button, count still shows)", () => {
@@ -240,5 +240,29 @@ describe("SpacePostCard — an attached circuit (Circ1)", () => {
     );
     expect(screen.getByText("exercise")).toBeInTheDocument();
     expect(screen.queryByText(/^moves?$/)).toBeNull();
+  });
+});
+
+describe("SpacePostCard — overflow menu", () => {
+  it("omits Block user on an official Tropos Team post while keeping Report post", () => {
+    renderCard(
+      makePost({ official: true, authorId: "ops-uid", authorName: "Ops" })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Post options" }));
+    expect(
+      screen.getByRole("menuitem", { name: "Report post" })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Block user" })).toBeNull();
+  });
+
+  it("offers both Report post and Block user on another member's post", () => {
+    renderCard(makePost());
+    fireEvent.click(screen.getByRole("button", { name: "Post options" }));
+    expect(
+      screen.getByRole("menuitem", { name: "Report post" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Block user" })
+    ).toBeInTheDocument();
   });
 });

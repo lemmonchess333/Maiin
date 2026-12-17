@@ -1,3 +1,4 @@
+import { Dumbbell, Footprints } from "lucide-react";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { runPoseUrl, type RunPose } from "@/lib/runPoses";
 
@@ -7,6 +8,8 @@ export type ChoiceArtSpec =
   | { kind: "exercise"; id: string }
   /** A runner, as a run card draws one (`runPoses.ts`). */
   | { kind: "run"; pose: RunPose }
+  /** Both disciplines together: lifting purple + running coral. */
+  | { kind: "hybrid" }
   /** A run's route, longer for a runner who runs more. */
   | { kind: "route"; distance: 1 | 2 | 3 }
   /** A level, as one to three of the brand mark's chevrons. */
@@ -116,6 +119,24 @@ export default function ChoiceArt({ art }: { art: ChoiceArtSpec }) {
           alt=""
           draggable={false}
           className="h-[88%] w-auto"
+        />
+      </div>
+    );
+  }
+  if (art.kind === "hybrid") {
+    return (
+      <div
+        aria-hidden="true"
+        data-choice-art="hybrid"
+        className={`${TILE} relative`}
+      >
+        <Dumbbell
+          className="absolute left-2 top-2 size-4 text-lifting"
+          strokeWidth={2.2}
+        />
+        <Footprints
+          className="absolute bottom-2 right-2 size-4 text-running"
+          strokeWidth={2.2}
         />
       </div>
     );

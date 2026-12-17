@@ -32,7 +32,36 @@ import { hasAppliedLearnedTarget, type CapState } from "./adaptiveTarget";
 /** Targets within this many kg of current weight count as "maintain". */
 export const MAINTAIN_DEADBAND_KG = 1;
 
+/** Below this BMI (kg/m²), Tropos does not set a calorie deficit (CAP Code 13.3 / legal audit 6.4). */
+export const MIN_DEFICIT_BMI = 18.5;
+
 export type WeightDirection = "lose" | "gain" | "maintain";
+
+function computeBmi(weightKg: number, heightCm: number): number | null {
+  if (
+    !Number.isFinite(weightKg) ||
+    !Number.isFinite(heightCm) ||
+    weightKg <= 0 ||
+    heightCm <= 0
+  ) {
+    return null;
+  }
+  const heightM = heightCm / 100;
+  return weightKg / (heightM * heightM);
+}
+
+/** True when height is known and either current or target weight sits below MIN_DEFICIT_BMI. */
+export function isBelowDeficitBmi(args: {
+  currentKg: number;
+  targetKg: number;
+  heightCm?: number | null;
+}): boolean {
+  if (args.heightCm == null) return false;
+  const currentBmi = computeBmi(args.currentKg, args.heightCm);
+  const targetBmi = computeBmi(args.targetKg, args.heightCm);
+  if (currentBmi === null || targetBmi === null) return false;
+  return currentBmi < MIN_DEFICIT_BMI || targetBmi < MIN_DEFICIT_BMI;
+}
 
 export function directionForTarget(
   currentKg: number,
@@ -59,25 +88,46 @@ export interface GoalWeightPlan {
   dailyOffset: number;
   /** Signed weekly rate actually applied (kg/week), 0 when maintaining. */
   effectiveRateKgPerWeek: number;
+  /** True when a weight-loss deficit was clamped to maintenance because current or target BMI is below 18.5. */
+  deficitBlockedByBmi?: true;
 }
 
 /**
  * Resolve the full nutrition plan from current weight, target weight, and a
  * desired (unsigned) weekly rate. The rate's sign is taken from the
  * direction, so callers pass a positive magnitude (e.g. 0.5) regardless of
- * lose/gain. Maintain forces rate + offset to 0.
+ * lose/gain. Maintain forces rate + offset to 0. When heightCm is supplied
+ * and either current or target BMI is below MIN_DEFICIT_BMI, a deficit is
+ * clamped to maintenance.
  */
 export function resolveGoalWeightPlan(args: {
   currentKg: number;
   targetKg: number;
   rateKgPerWeek: number;
   deadbandKg?: number;
+  heightCm?: number | null;
 }): GoalWeightPlan {
   const direction = directionForTarget(
     args.currentKg,
     args.targetKg,
     args.deadbandKg
   );
+  if (
+    direction === "lose" &&
+    isBelowDeficitBmi({
+      currentKg: args.currentKg,
+      targetKg: args.targetKg,
+      heightCm: args.heightCm,
+    })
+  ) {
+    return {
+      direction: "maintain",
+      fitnessGoal: "recomp",
+      dailyOffset: 0,
+      effectiveRateKgPerWeek: 0,
+      deficitBlockedByBmi: true,
+    };
+  }
   const fitnessGoal = fitnessGoalForDirection(direction);
   if (direction === "maintain") {
     return {
@@ -200,16 +250,27 @@ export function learnedTargetForGoal(
 ): CapState | null {
   const capState = before.adaptiveCapState;
   if (!hasAppliedLearnedTarget(capState)) return null;
-  const { lastApplied, lastAppliedAt } = capState as CapState;
+  const cap = capState as CapState;
+  const { lastApplied, lastAppliedAt } = cap;
   const fromOffset = goalCalorieOffset(before);
   const toOffset = goalCalorieOffset(after);
   if (fromOffset === toOffset) return null;
-  const maintenance = lastApplied - fromOffset;
+  const maintenance =
+    typeof cap.maintenance === "number" &&
+    Number.isFinite(cap.maintenance) &&
+    cap.maintenance > 0
+      ? cap.maintenance
+      : lastApplied - fromOffset;
   return {
     lastApplied: Math.round(
       floorTargetCalories(maintenance + toOffset, maintenance)
     ),
     lastAppliedAt,
+    ...(typeof cap.maintenance === "number" &&
+    Number.isFinite(cap.maintenance) &&
+    cap.maintenance > 0
+      ? { maintenance: cap.maintenance }
+      : {}),
   };
 }
 
@@ -258,6 +319,7 @@ export function buildGoalWeightPersistPayload(args: {
     currentKg,
     targetKg,
     rateKgPerWeek,
+    heightCm: profile.heightCm,
   });
   const tdee = calculateTDEE(
     currentKg,

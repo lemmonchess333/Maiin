@@ -1,7 +1,10 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
+// @ts-expect-error Standalone Node .mjs script is outside the TS app project.
+import * as asc from "./asc-signing.mjs";
 // @ts-expect-error Standalone Node .mjs script is outside the TS app project.
 import * as tf from "./testflight-build.mjs";
 
@@ -276,6 +279,43 @@ describe("a standard TestFlight build", () => {
     await expect(
       tf.checkGroups({ ...base, request: api.request, kind: "standard", standardGroupId: "G-PILOT" })
     ).rejects.toThrow(/name the same group/);
+  });
+});
+
+describe("waiting for Apple to take a build", () => {
+  it("keeps the key's token good however long Apple takes", async () => {
+    // Build 29, 14 December 2026: Apple took over 17 minutes to list the
+    // build, and the one 15-minute token made at the start was refused.
+    const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    let clock = Date.UTC(2026, 11, 14, 14, 52);
+    const listedAt = clock + 25 * 60_000;
+    const expiresAt = (bearer: string) =>
+      JSON.parse(Buffer.from(bearer.split(".")[1], "base64url").toString()).exp * 1000;
+    const request = asc.connect({
+      token: asc.tokenSource({ keyId: "K", issuerId: "I", privateKey: pem, now: () => clock }),
+      fetch: async (_url: string, init: RequestInit) => {
+        const bearer = (init.headers as Record<string, string>).Authorization.replace("Bearer ", "");
+        if (clock >= expiresAt(bearer)) {
+          const errors = [{ status: "401", title: "Authentication credentials are missing or invalid." }];
+          return new Response(JSON.stringify({ errors }), { status: 401 });
+        }
+        const data =
+          clock >= listedAt ? [{ id: "BUILD", attributes: { version: "29", processingState: "PROCESSING" } }] : [];
+        return new Response(JSON.stringify({ data }), { status: 200 });
+      },
+    });
+    const build = await tf.waitForBuild({
+      request,
+      appId: "APP",
+      buildNumber: 29,
+      marketingVersion: "1.2.0",
+      now: () => clock,
+      sleep: async (ms: number) => {
+        clock += ms;
+      },
+    });
+    expect(build.id).toBe("BUILD");
   });
 });
 

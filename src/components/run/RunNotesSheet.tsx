@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { doc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { updateDocGuarded } from "@/lib/firestoreWrite";
+import { settleWrite } from "@/lib/settleWrite";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -52,28 +53,38 @@ export default function RunNotesSheet({
   const [notes, setNotes] = useState(initialNotes);
   const [effort, setEffort] = useState<RunRelativeEffort | null>(initialEffort);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const trimmedNotes = notes.trim();
   const initialTrimmed = initialNotes.trim();
   const changed = trimmedNotes !== initialTrimmed || effort !== initialEffort;
 
   const save = async () => {
-    if (saving || !changed) return;
+    if (saving || savingRef.current || !changed) return;
+    savingRef.current = true;
     setSaving(true);
     haptic("light");
     try {
       const nextNotes = trimmedNotes.length > 0 ? trimmedNotes : null;
-      await updateDocGuarded(doc(db, "users", uid, "runs", runId), {
-        notes: nextNotes,
-        relativeEffort: effort,
-      });
+      const outcome = await settleWrite(
+        updateDocGuarded(doc(db, "users", uid, "runs", runId), {
+          notes: nextNotes,
+          relativeEffort: effort,
+        }),
+        { label: "RunNotesSheet.save" }
+      );
       onSaved({ notes: nextNotes, relativeEffort: effort });
-      toast.success("Run notes saved");
+      toast.success(
+        outcome === "queued"
+          ? "Run notes saved on this phone"
+          : "Run notes saved"
+      );
       onOpenChange(false);
     } catch (err) {
       logger.error("RunNotesSheet save failed:", err);
       toast.error("Couldn’t save your notes. Try again.");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -84,6 +95,7 @@ export default function RunNotesSheet({
       onOpenChange={(value) => {
         if (!saving) onOpenChange(value);
       }}
+      dismissible={!saving}
       title="Run reflection"
       description="Record how the run felt and any notes for next time."
     >

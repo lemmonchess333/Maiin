@@ -61,12 +61,26 @@ export function useActivityComments({
 }) {
   const { user, profile } = useAuth();
   const gate = useEmailVerificationGate(user);
-  const { blocked } = useBlockedUsers();
+  const { blocked, ready: blockedReady = true } = useBlockedUsers();
   // A restricted account can read the thread but not add to it (S4e).
   const { isRestricted } = useRestrictedStatus(user?.uid);
   const [comments, setComments] = useState<ActivityComment[]>([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
+  const loadingMoreRef = useRef(false);
+  const reactingRef = useRef<Set<string>>(new Set());
+  const mountedRef = useRef(true);
+  const activityIdRef = useRef(activityId);
+  useEffect(() => {
+    activityIdRef.current = activityId;
+  }, [activityId]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const [hasMore, setHasMore] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   /* One comment being acted on (options, report, block, delete) shows in
@@ -80,7 +94,7 @@ export function useActivityComments({
   const [attempt, setAttempt] = useState(0);
   const loadKey = `${activityId}#${attempt}`;
   const [settled, setSettled] = useState<{ key: string; failed: boolean }>();
-  const loading = settled?.key !== loadKey;
+  const loading = settled?.key !== loadKey || !blockedReady;
   const failed = !loading && settled.failed;
 
   // The word filter loads with the comments, so Send rarely waits for it.
@@ -120,16 +134,29 @@ export function useActivityComments({
   }, [activityId, active, onUnavailable, loadKey]);
 
   const loadMore = async () => {
-    if (!lastDocRef.current) return;
+    if (!lastDocRef.current || loadingMoreRef.current) return;
+    const targetActivityId = activityId;
+    loadingMoreRef.current = true;
     try {
-      const result = await getComments(activityId, 20, lastDocRef.current);
-      setComments((prev) => [
-        ...prev,
-        ...(result.comments as ActivityComment[]),
-      ]);
+      const result = await getComments(
+        targetActivityId,
+        20,
+        lastDocRef.current
+      );
+      if (!mountedRef.current || activityIdRef.current !== targetActivityId)
+        return;
+      setComments((prev) => {
+        const seen = new Set(prev.map((c) => c.id));
+        const next = (result.comments as ActivityComment[]).filter(
+          (c) => !seen.has(c.id)
+        );
+        return [...prev, ...next];
+      });
       lastDocRef.current = result.lastDoc;
       setHasMore(result.hasMore);
     } catch (err) {
+      if (!mountedRef.current || activityIdRef.current !== targetActivityId)
+        return;
       if (isPermissionDenied(err)) {
         setComments([]);
         setHasMore(false);
@@ -138,20 +165,38 @@ export function useActivityComments({
       } else {
         logger.error("[comments] load more failed", err);
       }
+    } finally {
+      loadingMoreRef.current = false;
     }
   };
 
   const send = async () => {
+    const trimmed = text.trim();
     // Comments are public content: the callable refuses an unverified
     // email. Held here too so Enter cannot bypass the disabled button.
-    if (!user || !text.trim() || gate.needsVerification || isRestricted) return;
+    if (
+      !user ||
+      !trimmed ||
+      sending ||
+      sendingRef.current ||
+      gate.needsVerification ||
+      isRestricted
+    )
+      return;
+    const targetActivityId = activityId;
+    sendingRef.current = true;
     // Client-side profanity check — UX-only; the server is the
     // trust boundary (addCommentCallable refuses the same text with
     // the same sentence, and the onCommentCreated trigger deletes
     // anything that got past it). Catching it here saves a round-trip.
     setSending(true);
     const filter = await loadWordFilter().catch(() => null);
-    if (!filter || filter.containsProfanity(text)) {
+    if (!mountedRef.current || activityIdRef.current !== targetActivityId) {
+      sendingRef.current = false;
+      return;
+    }
+    if (!filter || filter.containsProfanity(trimmed)) {
+      sendingRef.current = false;
       setSending(false);
       toast.error(
         filter
@@ -164,20 +209,32 @@ export function useActivityComments({
     haptic("light");
     try {
       await addComment(
-        activityId,
+        targetActivityId,
         user.uid,
         profile?.displayName || "User",
-        text.trim(),
+        trimmed,
         activityAuthorId,
         profile?.photoURL || undefined
       );
-      setText("");
       onCountChange?.(1);
-      const result = await getComments(activityId);
-      setComments(result.comments as ActivityComment[]);
-      lastDocRef.current = result.lastDoc;
-      setHasMore(result.hasMore);
+      if (!mountedRef.current || activityIdRef.current !== targetActivityId)
+        return;
+      setText("");
+      // Isolate the post-add refresh so a transient read failure never
+      // falsely claims the already-posted comment failed.
+      try {
+        const result = await getComments(targetActivityId);
+        if (!mountedRef.current || activityIdRef.current !== targetActivityId)
+          return;
+        setComments(result.comments as ActivityComment[]);
+        lastDocRef.current = result.lastDoc;
+        setHasMore(result.hasMore);
+      } catch (refreshErr) {
+        logger.error("[comments] refresh after send failed", refreshErr);
+      }
     } catch (err) {
+      if (!mountedRef.current || activityIdRef.current !== targetActivityId)
+        return;
       logger.error("[comments] send failed", err);
       if (isRestrictedRefusal(err)) {
         showRestrictedToast();
@@ -191,18 +248,26 @@ export function useActivityComments({
       }
       haptic("error");
     } finally {
-      setSending(false);
+      sendingRef.current = false;
+      if (mountedRef.current && activityIdRef.current === targetActivityId) {
+        setSending(false);
+      }
     }
   };
 
   const remove = async (commentId: string) => {
+    const targetActivityId = activityId;
     setDeletingId(commentId);
     try {
-      await deleteComment(activityId, commentId);
+      await deleteComment(targetActivityId, commentId);
       onCountChange?.(-1);
       haptic("light");
+      if (!mountedRef.current || activityIdRef.current !== targetActivityId)
+        return;
       setComments((prev) => prev.filter((c) => c.id !== commentId));
     } catch (err) {
+      if (!mountedRef.current || activityIdRef.current !== targetActivityId)
+        return;
       // The callable's failed-precondition sentence is the diagnosis; a
       // swallowed error leaves the row in place with no explanation.
       logger.error("[comments] delete failed", err);
@@ -213,8 +278,11 @@ export function useActivityComments({
           : "Couldn’t delete comment. Try again."
       );
       haptic("error");
+    } finally {
+      if (mountedRef.current && activityIdRef.current === targetActivityId) {
+        setDeletingId(null);
+      }
     }
-    setDeletingId(null);
   };
 
   // Optimistic reaction toggle — flip locally, reconcile via the callable,
@@ -236,6 +304,8 @@ export function useActivityComments({
 
   const react = async (commentId: string, reaction: CommentReaction) => {
     if (!user) return;
+    const reactKey = `${activityId}:${commentId}:${reaction}`;
+    if (reactingRef.current.has(reactKey)) return;
     // A restricted account can take a reaction back, not add one (S4e).
     const adding = !(
       comments.find((c) => c.id === commentId)?.reactions?.[reaction] ?? []
@@ -245,32 +315,39 @@ export function useActivityComments({
       showRestrictedToast();
       return;
     }
+    const targetActivityId = activityId;
+    reactingRef.current.add(reactKey);
     haptic("light");
     setComments((prev) => applyReaction(prev, commentId, reaction, user.uid));
     try {
-      await toggleCommentReaction(activityId, commentId, reaction);
+      await toggleCommentReaction(targetActivityId, commentId, reaction);
     } catch (err) {
+      if (!mountedRef.current || activityIdRef.current !== targetActivityId)
+        return;
       // Revert the optimistic flip (toggle is symmetric).
       setComments((prev) => applyReaction(prev, commentId, reaction, user.uid));
       haptic("error");
       if (isRestrictedRefusal(err)) showRestrictedToast();
       // The haptic alone says nothing on the web.
       else toast.error("Couldn’t update your reaction. Try again.");
+    } finally {
+      reactingRef.current.delete(reactKey);
     }
   };
 
   /* Comments by someone you blocked, or who blocked you, drop out of the
      list, as their posts drop out of the feed (S4a: a block takes effect
      on the next render). Your own are never in the blocked set. */
-  const visible = comments.filter(
-    (c) => !c.authorId || !blocked.has(c.authorId)
-  );
+  const visible = blockedReady
+    ? comments.filter((c) => !c.authorId || !blocked.has(c.authorId))
+    : [];
 
   return {
     viewerUid: user?.uid ?? null,
     comments: visible,
-    status:
-      visible.length > 0
+    status: !blockedReady
+      ? ("loading" as const)
+      : visible.length > 0
         ? null
         : loading
           ? ("loading" as const)

@@ -28,6 +28,9 @@ vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ user: { uid: "u1" }, profile: { weightKg: 80 } }),
+  useUid: () => "u1",
+  useProfileSelector: <T,>(sel: (p: { weightKg: number } | null) => T) =>
+    sel({ weightKg: 80 }),
 }));
 vi.mock("@/components/WorkoutSession", () => ({
   default: () => <div>Routine session</div>,
@@ -88,5 +91,16 @@ describe("Routine's load states", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Routine session")).toBeInTheDocument();
     expect(readsAt(ROUTINE)).toHaveLength(1);
+  });
+
+  it("shows Routine not found immediately when routineId is missing", () => {
+    render(
+      <MemoryRouter initialEntries={["/routine"]}>
+        <Routes>
+          <Route path="/routine" element={<Routine />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(screen.getByText("Routine not found")).toBeInTheDocument();
   });
 });

@@ -17,7 +17,6 @@ import {
   useRef,
   useCallback,
   useMemo,
-  useEffectEvent,
   Suspense,
   type ReactNode,
 } from "react";
@@ -51,6 +50,7 @@ import {
   Trash2,
   Plus,
   MoreHorizontal,
+  SkipForward,
   ChevronDown,
   Pin,
   PinOff,
@@ -80,8 +80,12 @@ import {
 } from "@/features/program/superset";
 
 import { Button } from "@/components/ui/Button";
+import { cardClasses } from "@/components/ui/cardClasses";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
+import {
+  FIELD_EDGE,
+  SECONDARY_ON_CARD_EDGE,
+} from "@/components/ui/buttonClasses";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
 import ExerciseRowSummary from "@/components/program/ExerciseRowSummary";
@@ -187,19 +191,12 @@ import {
   draftLayout,
 } from "@/hooks/useWorkoutDraft";
 import { logger } from "@/lib/logger";
+import { useScrollEdges } from "@/hooks/useScrollEdges";
+import WorkoutProgress from "@/components/workout/WorkoutProgress";
 import WorkoutRestTimer from "@/components/workout/WorkoutRestTimer";
-import SessionClock from "@/components/workout/SessionClock";
-import ExerciseSegments from "@/components/workout/ExerciseSegments";
-import SetChips from "@/components/workout/SetChips";
-import LoadStepper from "@/components/workout/LoadStepper";
-import SetCountdown from "@/components/workout/SetCountdown";
-import { useStartCountdown } from "@/hooks/useStartCountdown";
-import { countsInHere } from "@/lib/setCountIn";
-import {
-  formArtCutoutUrl,
-  getFormArtCutout,
-  sessionLeadArt,
-} from "@/lib/formArtCutouts";
+import { unlockRestAudio } from "@/lib/restAudio";
+import SetCheck from "@/components/workout/SetCheck";
+import { sessionLeadArt } from "@/lib/formArtCutouts";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useScreenOverApp } from "@/hooks/useScreenOverApp";
 import NewBestMoment, {
@@ -355,26 +352,6 @@ function nextSetLoad(
   return `${added}${formatKitLoad(set.weight, unit, exercise.exerciseId)} × ${count}`;
 }
 
-/** A set as its chip shows it, compact, in the lifter's unit: "60×8",
- *  "+10×8" with load added to a bodyweight lift, "BW×12" with none, "–×8"
- *  where a loaded lift has no weight yet, "45 s" for a hold. */
-function chipFigure(
-  set: { weight: number; reps: number },
-  lift: {
-    exerciseId: string | undefined;
-    timed: boolean;
-    bodyweight: boolean;
-    loaded: boolean;
-    unit: LiftUnit;
-  }
-): string {
-  if (lift.timed) return `${set.reps} s`;
-  if (set.weight > 0)
-    return `${lift.bodyweight ? "+" : ""}${kitLoadIn(set.weight, lift.unit, lift.exerciseId)}×${set.reps}`;
-  if (lift.bodyweight) return `BW×${set.reps}`;
-  return lift.loaded ? `–×${set.reps}` : `${set.reps}`;
-}
-
 const RPE_OPTIONS = [6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
 /** What a set's weight is checked against before it logs (Lift16): today's
@@ -398,7 +375,7 @@ function weightToCheckAgainst(
 const RECENT_WORKOUTS = 50;
 
 /** How long the non-blocking top-bar PR notice stays before returning to
- *  the session clock. Full PR cards wait for the finish screen. */
+ *  the session progress figures. Full PR cards wait for the finish screen. */
 const NEW_BEST_MOMENT_MS = 3500;
 
 interface SetLog {
@@ -469,9 +446,6 @@ interface Props {
   /** Opened from a Resume tap (the In progress strip): a draft found for
    *  this session carries on without asking "Resume workout?" again. */
   resumeDraft?: boolean;
-  /** Opened from a Start tap: the first set waits on a 3-2-1 (owner,
-   *  5 December 2026), unless a draft is resumed (`countsInHere`). */
-  countIn?: boolean;
   /** Optional prefilled exercises (e.g. Repeat workout from WorkoutDetail)
    *  used only when no draft exists yet, keeping the caller's draft identity
    *  stable so resuming from SessionsInFlight continues the session cleanly. */
@@ -504,7 +478,6 @@ export default function WorkoutSession({
   firstWorkout = false,
   hardRunBefore,
   resumeDraft = false,
-  countIn = false,
   initialExercises,
   initialDayName,
   completionExtras,
@@ -763,6 +736,14 @@ export default function WorkoutSession({
   /* The set whose type sheet is open: tapping a set's badge opens it, as
      tapping the set number does in Hevy and MacroFactor. */
   const [typeSheet, setTypeSheet] = useState<number | null>(null);
+  // Exercise-rail scroller: `tabsRef` drives both the active-pill
+  // scrollIntoView and the overflow-aware edge fades (atStart/atEnd) below.
+  const {
+    ref: tabsRef,
+    atStart: railAtStart,
+    atEnd: railAtEnd,
+    measure: measureRail,
+  } = useScrollEdges<HTMLDivElement>();
   // Resuming continues the saved training time; a closed-app gap is excluded.
   const [sessionStartedAt, setSessionStartedAt] = useState(() =>
     initialDraft
@@ -771,6 +752,19 @@ export default function WorkoutSession({
         : Date.now() - initialDraft.elapsedSeconds * 1000
       : Date.now()
   );
+
+  // Auto-scroll exercise tabs when active exercise changes
+  useEffect(() => {
+    const container = tabsRef.current;
+    const activeBtn = container?.children[currentExIndex] as
+      HTMLElement | undefined;
+    activeBtn?.scrollIntoView?.({
+      block: "nearest",
+      inline: "center",
+    });
+    const t = setTimeout(measureRail, 350);
+    return () => clearTimeout(t);
+  }, [currentExIndex, measureRail, tabsRef]);
 
   // Multi-rep-range PR tracking
   const [prMap, setPrMap] = useState<PRMap>({});
@@ -1000,6 +994,37 @@ export default function WorkoutSession({
     }
   }, []);
 
+  // Rest timer: the rest fixed in Settings → Lift plan, or the
+  // plan's suggestion by role and reps, shorter in a plan built for 30
+  // minutes (`restSecondsFor`, Lift4 (5)). Restored from the draft when
+  // returning mid-rest so leaving a workout does not wipe the countdown.
+  const fixedRest =
+    typeof profile?.defaultRestSeconds === "number"
+      ? profile.defaultRestSeconds
+      : undefined;
+  const [rest, setRest] = useState<{
+    id: number;
+    startedAt: number;
+    target: number;
+  } | null>(() => {
+    if (
+      typeof initialDraft?.restStartedAt === "number" &&
+      typeof initialDraft?.restTarget === "number" &&
+      initialDraft.restTarget > 0 &&
+      Date.now() - initialDraft.restStartedAt <
+        initialDraft.restTarget * 1000 + 60_000
+    ) {
+      return {
+        id: 1,
+        startedAt: initialDraft.restStartedAt,
+        target: initialDraft.restTarget,
+      };
+    }
+    return null;
+  });
+  const isResting = rest !== null;
+  const restSequence = useRef(rest ? 1 : 0);
+
   useEffect(() => {
     const hasProgress = setLogs.some((exSets) =>
       exSets.some((s) => s.completed)
@@ -1020,7 +1045,7 @@ export default function WorkoutSession({
           `${exSets.length}:${exSets.map((s) => (s.completed ? "1" : "0")).join("")}`
       )
       .join("|");
-    const immediateSig = `${completedSig}::${currentExIndex}::${Object.keys(skippedRows).join(",")}::${prescription.exercises.length}::${prescription.supersets?.length ?? 0}::${prescription.swaps?.length ?? 0}`;
+    const immediateSig = `${completedSig}::${currentExIndex}::${Object.keys(skippedRows).join(",")}::${prescription.exercises.length}::${prescription.supersets?.length ?? 0}::${prescription.swaps?.length ?? 0}::${rest?.startedAt ?? ""}:${rest?.target ?? ""}`;
 
     if (
       !hasProgress &&
@@ -1051,6 +1076,9 @@ export default function WorkoutSession({
         prescription,
         skippedRows,
         programmeContext: sessionProgrammeContext,
+        ...(rest
+          ? { restStartedAt: rest.startedAt, restTarget: rest.target }
+          : {}),
       });
       if (stored) hasRecoveryDraft.current = true;
     };
@@ -1085,6 +1113,7 @@ export default function WorkoutSession({
     sessionProgrammeContext,
     sessionStartedAt,
     cancelPendingDraft,
+    rest,
   ]);
 
   // Flush any debounced keystroke draft before backgrounding or unmount (and
@@ -1143,41 +1172,11 @@ export default function WorkoutSession({
     };
   }, [sessionUid]);
 
-  // Rest timer: the rest fixed in Settings → Lift plan, or the
-  // plan's suggestion by role and reps, shorter in a plan built for 30
-  // minutes (`restSecondsFor`, Lift4 (5)).
-  const fixedRest =
-    typeof profile?.defaultRestSeconds === "number"
-      ? profile.defaultRestSeconds
-      : undefined;
-  const [rest, setRest] = useState<{
-    id: number;
-    startedAt: number;
-    target: number;
-  } | null>(null);
-  const restSequence = useRef(0);
   const reduceMotion = useReducedMotion();
   /* The session's own screen, once drawn: the app under it is out of
      reach (the tab bar, Train, the page's scroll) while it is up. */
   const [screenEl, setScreenEl] = useState<HTMLDivElement | null>(null);
   useScreenOverApp(screenEl);
-  /* The 3-2-1 before the first set (owner, 5 December 2026), as a run
-     starts with one: over the first exercise, a tick to feel each second
-     and a knock at Go. Nothing waits on it: the clock is already running,
-     and logging the set goes at once. Asked for on mount, so a session
-     opened on a draft never counts. */
-  const countInSeconds = useStartCountdown(() => haptic("go"));
-  const beginCountIn = useEffectEvent(() => {
-    if (
-      countsInHere({
-        asked: countIn,
-        resumed: initialDraft !== null,
-        exercises: incomingDay.exercises.length,
-      })
-    )
-      countInSeconds.begin();
-  });
-  useEffect(() => beginCountIn(), []);
   // D-LIFT-16: the Settings → "Auto-start rest timer" toggle existed but was
   // never read here — the same dead-setting class PR E fixed for
   // defaultRestSeconds. Default ON (unset/legacy profiles keep today's
@@ -1531,6 +1530,7 @@ export default function WorkoutSession({
      when set, otherwise the lift's planned rest. */
   const startRest = useCallback(
     (exercise: ProgramExercise | undefined, afterWarmup = false) => {
+      unlockRestAudio();
       const customSeconds = exercise
         ? restOverrides[exercise.exerciseId]
         : undefined;
@@ -1583,43 +1583,131 @@ export default function WorkoutSession({
     []
   );
 
-  /* Logging a set keeps the exercise's head (its drawing or rest ring, its
-     place and name) whole at the top of the list. Because Undo now sits
-     inline beside Log set and new-best notices live in the top header bar,
-     nothing floats over the steppers — so we only scroll past the head on
-     very short screens or large text when the weight/reps cards themselves
-     would otherwise fall below the fold. */
+  /* The set being logged stays on screen. Ticking a set moves the current
+     one down the table while the compact rest timer docks over the list's
+     foot, so the list keeps `--dock-h` as scroll padding and `--dock-pad`
+     at its end. The dock pulls itself up by `--dock-h` so nothing above it
+     shifts when a rest arrives or leaves, and `--dock-room` keeps it inside
+     the list box at large text sizes. */
   const contentRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
-  const figuresRef = useRef<HTMLDivElement>(null);
   const placedOnce = useRef(false);
   const shownExercise = useRef(currentExIndex);
+  const dockRef = useRef<HTMLDivElement | null>(null);
+  const dockObserver = useRef<ResizeObserver | null>(null);
+  const observedListRef = useRef<HTMLElement | null>(null);
+  const dockCacheRef = useRef({
+    dockH: -1,
+    listH: -1,
+    scrollTop: -1,
+    clientH: -1,
+    scrollH: -1,
+  });
+  const writeDock = useCallback(() => {
+    const list = contentRef.current;
+    const dock = dockRef.current;
+    if (!list || !dock) return;
+    const natural = dock.offsetHeight;
+    const listH = list.offsetHeight;
+    const scrollTop = list.scrollTop;
+    const clientH = list.clientHeight;
+    const scrollH = list.scrollHeight;
+    const cached = dockCacheRef.current;
+    if (
+      cached.dockH === natural &&
+      cached.listH === listH &&
+      cached.scrollTop === scrollTop &&
+      cached.clientH === clientH &&
+      cached.scrollH === scrollH
+    ) {
+      return;
+    }
+    const set = (el: HTMLElement, name: string, px: number): boolean => {
+      const value = `${Math.round(px)}px`;
+      if (el.style.getPropertyValue(name) !== value) {
+        el.style.setProperty(name, value);
+        return true;
+      }
+      return false;
+    };
+    const listDockHChanged = set(list, "--dock-h", natural);
+    const dockOwnHChanged = set(dock, "--dock-h", natural);
+    const dockHChanged = listDockHChanged || dockOwnHChanged;
+    const settledListH = dockHChanged ? list.offsetHeight : listH;
+    const roomChanged = set(dock, "--dock-room", settledListH);
+    const height = dockHChanged || roomChanged ? dock.offsetHeight : natural;
+    if (height !== natural) {
+      set(list, "--dock-h", height);
+      set(dock, "--dock-h", height);
+    }
+    const finalScrollH =
+      dockHChanged || height !== natural ? list.scrollHeight : scrollH;
+    const room = parseFloat(list.style.getPropertyValue("--dock-pad")) || 0;
+    const roomInView = scrollTop + clientH - (finalScrollH - room);
+    set(list, "--dock-pad", Math.max(height + 16, roomInView));
+    cached.dockH = height;
+    cached.listH = settledListH;
+    cached.scrollTop = scrollTop;
+    cached.clientH = clientH;
+    cached.scrollH = finalScrollH;
+  }, []);
+  const releaseRoom = useCallback(() => {
+    const list = contentRef.current;
+    if (!list) return;
+    const room = parseFloat(list.style.getPropertyValue("--dock-pad")) || 0;
+    const dockH = parseFloat(list.style.getPropertyValue("--dock-h")) || 0;
+    if (room > dockH + 16) writeDock();
+  }, [writeDock]);
+  const setDock = useCallback(
+    (node: HTMLDivElement | null) => {
+      dockObserver.current?.disconnect();
+      dockObserver.current = null;
+      observedListRef.current = null;
+      dockCacheRef.current = {
+        dockH: -1,
+        listH: -1,
+        scrollTop: -1,
+        clientH: -1,
+        scrollH: -1,
+      };
+      dockRef.current = node;
+      if (node && typeof ResizeObserver !== "undefined") {
+        const observer = new ResizeObserver(() => {
+          requestAnimationFrame(writeDock);
+        });
+        observer.observe(node);
+        dockObserver.current = observer;
+      }
+    },
+    [writeDock]
+  );
   useLayoutEffect(() => {
     const list = contentRef.current;
-    const head = headerRef.current;
-    if (!list || !head || typeof list.scrollTo !== "function") return;
-    const anotherExercise = shownExercise.current !== currentExIndex;
-    shownExercise.current = currentExIndex;
-    const box = list.getBoundingClientRect();
-    const inList = (y: number) => y - box.top + list.scrollTop;
-    let top = inList(head.getBoundingClientRect().top);
-    const figures = figuresRef.current?.getBoundingClientRect();
-    // Only scroll past the head if the Weight/Reps steppers themselves
-    // extend below the viewport (e.g. compact 568px screen or XXL text).
-    if (figures && list.clientHeight > 0) {
-      const bottom = inList(figures.bottom) + 8;
-      if (bottom > list.clientHeight) {
-        top = Math.max(top, bottom - list.clientHeight);
-      }
+    if (list && dockObserver.current && observedListRef.current !== list) {
+      dockObserver.current.observe(list);
+      observedListRef.current = list;
     }
-    top = Math.max(0, Math.round(top));
-    list.scrollTo(
-      placedOnce.current && !anotherExercise
-        ? { top }
-        : { top, behavior: "instant" }
+    writeDock();
+  });
+  useLayoutEffect(() => {
+    const row = contentRef.current?.querySelector<HTMLElement>(
+      `[data-set-row="${currentSetIndex}"]`
+    );
+    if (!row) return;
+    if (shownExercise.current !== currentExIndex) {
+      shownExercise.current = currentExIndex;
+      headerRef.current?.scrollIntoView?.({
+        block: "start",
+        behavior: "instant",
+      });
+    }
+    row.scrollIntoView?.(
+      placedOnce.current
+        ? { block: "nearest" }
+        : { block: "nearest", behavior: "instant" }
     );
     placedOnce.current = true;
-  }, [currentExIndex, currentSetIndex]);
+  }, [currentExIndex, currentSetIndex, isResting]);
 
   /* A set's type can change after it is done, as in Hevy: a set logged as
      working and meant as a warm-up is corrected here rather than by undoing
@@ -1935,9 +2023,30 @@ export default function WorkoutSession({
     const takeTurn = (to: NonNullable<typeof turn>) => {
       setCurrentExIndex(to.exerciseIndex);
       setCurrentSetIndex(to.setIndex);
-      if (!to.rest) stopRest();
-      else if (autoRest)
-        startRest(day.exercises[targetExIdx], set.type === "warmup");
+      if (!to.rest) {
+        stopRest();
+      } else if (autoRest) {
+        const afterWarmup = set.type === "warmup";
+        let restExercise = day.exercises[targetExIdx];
+        let longestSec = -1;
+        for (const memberIdx of members ?? [targetExIdx]) {
+          const candidate = day.exercises[memberIdx];
+          if (!candidate) continue;
+          const custom = restOverrides[candidate.exerciseId];
+          const sec = afterWarmup
+            ? custom && custom > 0
+              ? Math.min(WARMUP_REST_SECONDS, custom)
+              : warmupRestSecondsFor(candidate, { fixedRest, sessionMinutes })
+            : custom && custom > 0
+              ? custom
+              : restSecondsFor(candidate, { fixedRest, sessionMinutes });
+          if (sec > longestSec) {
+            longestSec = sec;
+            restExercise = candidate;
+          }
+        }
+        startRest(restExercise, afterWarmup);
+      }
     };
 
     if (isLastSet) {
@@ -2012,6 +2121,24 @@ export default function WorkoutSession({
   /* Apple Watch lifting companion (pure WatchConnectivity, zero HealthKit):
      mirrors the live cursor set and rest countdown to the Watch and accepts
      validated log_set / skip_rest / extend_rest wrist commands. */
+  const defaultWatchStep =
+    liftUnit === "lbs" ? (smallPlates ? 2.5 : 5) : smallPlates ? 1.25 : 2.5;
+  const watchWeightStep = (() => {
+    if (!cursorSet) return defaultWatchStep;
+    const grid = loadGridFor(
+      cursorSet.exercise.exerciseId,
+      smallPlates,
+      liftUnit
+    );
+    const currentKg = Math.max(0, cursorSet.set.weight);
+    const nextKg = grid.above(currentKg);
+    const stepDisplay = loadIn(nextKg - currentKg, liftUnit);
+    const maxStep = liftUnit === "lbs" ? 10 : 5;
+    return stepDisplay > 0 && stepDisplay <= maxStep
+      ? stepDisplay
+      : defaultWatchStep;
+  })();
+
   const { connected: watchConnected } = useWatchLiftCompanion({
     uid: user?.uid ?? null,
     state:
@@ -2028,14 +2155,7 @@ export default function WorkoutSession({
               ? loadIn(cursorSet.set.weight, liftUnit)
               : 0,
             weightUnit: liftUnitLabel(liftUnit),
-            weightStep:
-              liftUnit === "lbs"
-                ? smallPlates
-                  ? 2.5
-                  : 5
-                : smallPlates
-                  ? 1.25
-                  : 2.5,
+            weightStep: watchWeightStep,
             reps: cursorSet?.set.reps ?? 0,
             isBodyweight: cursorSet
               ? isBodyweightExerciseId(cursorSet.exercise.exerciseId)
@@ -2790,91 +2910,10 @@ export default function WorkoutSession({
   // any set is done, while nothing sits over the rows.
   const anySetDone = setLogs.some((sets) => sets.some((set) => set.completed));
 
-  /* The set in hand: the one the steppers show and the bar logs. */
   const focusSet = currentSets[currentSetIndex];
-  const focusName = focusSet ? setName(currentSets, currentSetIndex) : "";
   const focusType = asSetType(focusSet?.type ?? "working");
   const focusOpen = Boolean(focusSet && !focusSet.completed);
-  const focusEquipment = currentExercise
-    ? getExerciseById(currentExercise.exerciseId)?.equipment
-    : undefined;
-  const focusBodyweight = focusEquipment === "Bodyweight";
   const focusTimed = currentExercise?.repUnit === "seconds";
-  // An empty weight on a loaded lift is a blank to fill, not a 0 to
-  // accept: Log set asks for a weight there.
-  const emptyWeight = focusBodyweight
-    ? "BW"
-    : needsLoad(focusEquipment) && !focusTimed
-      ? "–"
-      : "0";
-  /* A step either way is the next weight the kit makes (a plate pair, the
-     next dumbbell, a pin on the stack), a rep, or five seconds of a hold. */
-  const loadGrid = loadGridFor(
-    currentExercise?.exerciseId,
-    smallPlates,
-    liftUnit
-  );
-  const repStep = focusTimed ? 5 : 1;
-  /* The same counted set last session; with no saved session yet, the
-     programme's last figure stands in for every working set. */
-  const focusPrior =
-    !focusSet || focusType === "warmup"
-      ? undefined
-      : previousSets[currentExIndex]
-        ? previousSets[currentExIndex][
-            setOrdinal(currentSets, currentSetIndex) - 1
-          ]
-        : (currentExercise?.lastPerformance ?? undefined);
-  const focusPriorLabel = previousLabel(
-    focusPrior,
-    focusTimed,
-    focusBodyweight,
-    liftUnit,
-    currentExercise?.exerciseId
-  );
-  /* The rest the set in hand is followed by, on the rest chip: the
-     exercise's own when one is set, a warm-up's shorter one. */
-  const focusRestSeconds = (() => {
-    if (!currentExercise) return DEFAULT_REST_SECONDS;
-    const custom = restOverrides[currentExercise.exerciseId];
-    const options = { fixedRest, sessionMinutes };
-    if (focusType === "warmup")
-      return custom && custom > 0
-        ? Math.min(WARMUP_REST_SECONDS, custom)
-        : warmupRestSecondsFor(currentExercise, options);
-    return custom && custom > 0
-      ? custom
-      : restSecondsFor(currentExercise, options);
-  })();
-  const bestSets = new Set(
-    currentSets
-      .map((_, setIdx) => setIdx)
-      .filter((setIdx) =>
-        [...prResults.values()].some(
-          (result) =>
-            result.kind === "best" &&
-            result.setKey === `${currentExIndex}:${setIdx}`
-        )
-      )
-  );
-  /* Two or more warm-ups, all done and passed: folded into one chip,
-     which opens them again. */
-  const warmupsFolded = (() => {
-    const warmups = currentSets.filter(
-      (set) => asSetType(set.type) === "warmup"
-    );
-    const allDone =
-      warmups.length >= 2 &&
-      warmups.every((set) => set.completed) &&
-      focusType !== "warmup";
-    return allDone ? !expandedWarmups[currentExIndex] : null;
-  })();
-  const drawing = currentExercise
-    ? getFormArtCutout(
-        findCatalogueExercise(currentExercise.exerciseId)?.id ??
-          currentExercise.exerciseId
-      )
-    : null;
   const muscleGroup = currentExercise
     ? findCatalogueExercise(currentExercise.exerciseId)?.muscleGroup
     : undefined;
@@ -2980,48 +3019,64 @@ export default function WorkoutSession({
           </Dialog>
         )}
 
-        {/* The bar: Close, the day as Train names it ("Pull B") over the
-          session's clock (which briefly yields to the non-blocking New best
-          pill without covering any controls), and Finish by Close once a
-          working set is done and while sets remain. */}
-        <div className="grid min-h-14 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 pt-1">
-          <IconButton
-            variant="ghost"
-            aria-label="Close workout"
-            onClick={() => {
-              haptic("light");
-              onClose();
-            }}
-            icon={<X className="size-5 text-muted-foreground" />}
-            className="justify-self-start"
-          />
-          <div className="relative min-w-0 text-center">
-            <div className={cn(newBest && "pointer-events-none opacity-0")}>
-              {/* The screen's heading, by role rather than an h1: the global
-                h1 rule in index.css is unlayered and would beat this line's
-                own size. */}
+        {/* Top Bar — the day named as Train names it ("Pull B"), with Finish
+          and Close beside it, and the live time / sets / volume figures under
+          it (yielding briefly to the non-blocking New best pill without
+          covering the set table). */}
+        <div className="border-b border-border/50 px-4 pb-2.5 pt-1.5 short:pb-1.5">
+          <div className="flex min-h-11 items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
               <p
                 role="heading"
                 aria-level={1}
-                className="truncate text-small font-semibold text-muted-foreground"
+                className="min-w-0 truncate text-base font-bold text-foreground"
               >
                 {dayLabel ?? liftDayLine(sessionName)}
               </p>
-              <div className="inline-flex items-center justify-center gap-1.5">
-                <SessionClock
-                  key={sessionStartedAt}
-                  startedAt={sessionStartedAt}
-                />
-                {watchConnected && (
-                  <span
-                    aria-label="Apple Watch connected"
-                    className="inline-flex items-center gap-1 rounded-full bg-primary/12 px-1.5 py-0.5 text-micro font-semibold text-primary"
-                  >
-                    <Watch className="size-3" aria-hidden="true" />
-                    Watch
-                  </span>
-                )}
-              </div>
+              {watchConnected && (
+                <span
+                  aria-label="Apple Watch connected"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/12 px-1.5 py-0.5 text-micro font-semibold text-primary"
+                >
+                  <Watch className="size-3" aria-hidden="true" />
+                  Watch
+                </span>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {finishEarlyOffered && (
+                <Button
+                  variant="secondary"
+                  className={SECONDARY_ON_CARD_EDGE}
+                  aria-label="Finish workout"
+                  onClick={() => {
+                    haptic("medium");
+                    completeSession();
+                  }}
+                >
+                  Finish
+                </Button>
+              )}
+              <IconButton
+                variant="ghost"
+                aria-label="Close workout"
+                onClick={() => {
+                  haptic("light");
+                  onClose();
+                }}
+                icon={<X className="size-5 text-muted-foreground" />}
+              />
+            </div>
+          </div>
+          <div className="relative">
+            <div className={cn(newBest && "pointer-events-none opacity-0")}>
+              <WorkoutProgress
+                key={sessionStartedAt}
+                startedAt={sessionStartedAt}
+                completed={totalSetsCompleted}
+                total={totalSetsTotal}
+                work={sessionWorkFigure}
+              />
             </div>
             <NewBestMoment
               variant="pill"
@@ -3030,156 +3085,148 @@ export default function WorkoutSession({
                 haptic("soft");
                 clearNewBest();
               }}
-              className="absolute inset-0 mx-auto"
+              className="absolute inset-x-0 top-1 mx-auto"
             />
-          </div>
-          <div className="flex justify-end">
-            {finishEarlyOffered && (
-              <Button
-                variant="secondary"
-                className={SECONDARY_ON_CARD_EDGE}
-                aria-label="Finish workout"
-                onClick={() => {
-                  haptic("medium");
-                  completeSession();
-                }}
-              >
-                Finish
-              </Button>
-            )}
           </div>
         </div>
 
-        {/* The session's exercises as one bar each (owner, 5 December
-          2026), filling as their sets are done: where the drawings' strip
-          stood, in a row a third of its height, since the exercise in hand
-          is drawn large below. */}
-        <ExerciseSegments
-          segments={day.exercises.map((ex, i) => {
-            const sets = setLogs[i] ?? [];
-            const counted = countedSets(sets);
-            const done = isExerciseDone(sets);
-            return {
-              name: ex.name,
-              share:
-                counted.length > 0
-                  ? counted.filter((set) => set.completed).length /
-                    counted.length
-                  : done
-                    ? 1
-                    : 0,
-              done,
-              skipped: skippedRows[i] !== undefined,
-            };
-          })}
-          current={currentExIndex}
-          onSelect={(i) => {
-            clearNewBest();
-            const setsForEx = setLogs[i] ?? [];
-            setCurrentExIndex(i);
-            const nextIncomplete = setsForEx.findIndex((_, si) =>
-              isSetOutstanding(setsForEx, si)
-            );
-            setCurrentSetIndex(nextIncomplete >= 0 ? nextIncomplete : 0);
-          }}
-        />
-
-        <div className="relative flex min-h-0 flex-1 flex-col">
+        {/* Thin lifting progress hairline */}
+        <div className="h-1 bg-muted">
           <div
-            ref={contentRef}
-            data-workout-list
-            className="flex-1 space-y-3 overflow-y-auto px-4 pb-4 scroll-pt-3 motion-safe:scroll-smooth short:space-y-2"
+            className="h-full bg-lifting motion-safe:transition-[width] duration-300"
+            style={{
+              width: `${totalSetsTotal > 0 ? (totalSetsCompleted / totalSetsTotal) * 100 : 0}%`,
+            }}
+          />
+        </div>
+
+        {/* Exercise navigation rail: Tropos drawn ExerciseThumbs in order,
+          with the active lift ringed and named beside its drawing and
+          overflow-aware edge fades. */}
+        <nav
+          aria-label="Exercises"
+          className="relative border-b border-border/30"
+        >
+          <div
+            ref={tabsRef}
+            data-no-page-swipe
+            className="flex items-center gap-1.5 overflow-x-auto px-4 py-1.5 short:py-1"
+            style={{ scrollbarWidth: "none" }}
           >
-            {/* The exercise in hand, one to a screen (owner, 5 December
-              2026): its drawing as large as the phone allows, the rest's
-              ring in its place while one runs, then its name. The box is
-              one height in both, so nothing under it moves when a rest
-              starts or ends, sized so the entire drawing/ring, set chips,
-              steppers, and Last time cue fit cleanly above Log set on a
-              standard phone without scrolling or clipping the top edge. */}
-            <div
-              ref={headerRef}
-              data-guide-anchor={setHelpRequest > 0 ? "first-set" : undefined}
-              tabIndex={-1}
-              className="scroll-mt-3 pt-1"
-            >
-              <div className="relative h-[clamp(140px,20dvh,208px)] short:h-[116px]">
-                <AnimatePresence initial={false}>
-                  {rest ? (
-                    <m.div
-                      key="rest"
-                      initial={
-                        reduceMotion ? false : { opacity: 0, scale: 0.97 }
-                      }
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={
-                        reduceMotion ? undefined : { opacity: 0, scale: 0.97 }
-                      }
-                      transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
-                      className="absolute inset-0"
-                    >
-                      {/* One mount a rest: a set logged during one swaps
-                        the countdown inside the ring rather than fading a
-                        ring out as another comes in. */}
-                      <WorkoutRestTimer
-                        key={rest.id}
-                        startedAt={rest.startedAt}
-                        initialTarget={rest.target}
-                        exerciseName={day.exercises[currentExIndex]?.name}
-                        next={restNext}
-                        onStop={stopRest}
-                        onTargetChange={syncRestTarget}
-                        onAnnounce={announceRest}
-                      />
-                    </m.div>
-                  ) : (
-                    <m.div
-                      key="drawing"
-                      initial={
-                        reduceMotion ? false : { opacity: 0, scale: 0.97 }
-                      }
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={
-                        reduceMotion ? undefined : { opacity: 0, scale: 0.97 }
-                      }
-                      transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
-                      aria-hidden="true"
-                      className="absolute inset-0 flex items-end justify-center"
-                    >
-                      <div
-                        key={`ex-art-${safeExIndex}`}
-                        className={cn(
-                          "relative flex size-full items-end justify-center",
-                          exEnters
-                        )}
-                      >
-                        {drawing ? (
-                          <>
-                            <span className="absolute bottom-2 h-4 w-1/2 rounded-full bg-foreground/[0.07] blur-md" />
-                            <img
-                              key={drawing.src}
-                              src={formArtCutoutUrl(drawing)}
-                              alt=""
-                              draggable={false}
-                              decoding="async"
-                              className="exercise-drawing relative max-h-full w-auto max-w-[80%] select-none object-contain"
-                            />
-                          </>
-                        ) : (
-                          currentExercise && (
-                            <ExerciseThumb
-                              exerciseId={currentExercise.exerciseId}
-                              size="lg"
-                              className="mb-4 size-24"
-                            />
-                          )
-                        )}
-                      </div>
-                    </m.div>
+            {day.exercises.map((ex, i) => {
+              const setsForEx = setLogs[i] ?? [];
+              const skipped = skippedRows[i] !== undefined;
+              const done = !skipped && isExerciseDone(setsForEx);
+              const active = i === currentExIndex;
+              return (
+                <button
+                  type="button"
+                  key={i}
+                  aria-label={
+                    skipped
+                      ? `${ex.name}, skipped`
+                      : done
+                        ? `${ex.name}, done`
+                        : ex.name
+                  }
+                  aria-current={active ? "step" : undefined}
+                  onClick={() => {
+                    clearNewBest();
+                    haptic("select");
+                    setCurrentExIndex(i);
+                    const nextIncomplete = setsForEx.findIndex((_, si) =>
+                      isSetOutstanding(setsForEx, si)
+                    );
+                    setCurrentSetIndex(
+                      nextIncomplete >= 0 ? nextIncomplete : 0
+                    );
+                  }}
+                  className={cn(
+                    "flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.97] motion-safe:transition-transform",
+                    active && "pl-0.5 pr-1"
                   )}
-                </AnimatePresence>
+                >
+                  <span
+                    className={cn(
+                      "relative rounded-lg",
+                      active &&
+                        "ring-2 ring-lifting ring-offset-2 ring-offset-background"
+                    )}
+                  >
+                    <ExerciseThumb
+                      exerciseId={ex.exerciseId}
+                      size="sm"
+                      className={cn(
+                        (done || skipped) && !active && "opacity-60"
+                      )}
+                    />
+                    {done && (
+                      <span className="absolute -bottom-1 -right-1 flex size-4 items-center justify-center rounded-full bg-lifting-fill text-white ring-2 ring-background">
+                        <Check className="size-2.5" strokeWidth={3.5} />
+                      </span>
+                    )}
+                    {skipped && (
+                      <span className="absolute -bottom-1 -right-1 flex size-4 items-center justify-center rounded-full bg-muted text-muted-foreground ring-2 ring-background">
+                        <SkipForward className="size-2.5" strokeWidth={3.5} />
+                      </span>
+                    )}
+                  </span>
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="line-clamp-2 max-w-[9rem] text-left text-xs font-bold leading-tight text-foreground break-words"
+                    >
+                      {ex.name}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute left-0 top-0 bottom-0 w-10 bg-gradient-to-r from-background to-transparent motion-safe:transition-opacity",
+              railAtStart ? "opacity-0" : "opacity-100"
+            )}
+          />
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute right-0 top-0 bottom-0 w-10 bg-gradient-to-l from-background to-transparent motion-safe:transition-opacity",
+              railAtEnd ? "opacity-0" : "opacity-100"
+            )}
+          />
+        </nav>
+
+        {/* Scrollable exercise & set table list. Keeps `--dock-h` as scroll
+          padding and `--dock-pad` at its end so the docked compact rest
+          timer never obscures the active set row. */}
+        <div
+          ref={contentRef}
+          data-workout-list
+          onScroll={releaseRoom}
+          className="flex-1 overflow-y-auto px-4 pb-[var(--dock-pad,1rem)] scroll-pt-3 scroll-pb-[var(--dock-h,0px)] space-y-4 motion-safe:scroll-smooth short:space-y-3"
+        >
+          {/* Exercise head: title, form guide, exercise menu, set count,
+            per-exercise rest chip, and effort cue. */}
+          <div
+            ref={headerRef}
+            key={`ex-head-${safeExIndex}`}
+            data-guide-anchor={setHelpRequest > 0 ? "first-set" : undefined}
+            tabIndex={-1}
+            className={cn(
+              "@container scroll-mt-3 flex items-start gap-3 pt-3 short:pt-2",
+              exEnters
+            )}
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1 @max-[16em]:flex-wrap">
+                <h2 className="min-w-0 text-h3 font-bold leading-tight tracking-tight text-foreground text-balance">
+                  {currentExercise?.name}
+                </h2>
                 {currentExercise?.name && (
-                  <>
+                  <div className="flex shrink-0 items-center gap-1">
                     <IconButton
                       aria-label={`How to do ${currentExercise.name}`}
                       variant="ghost"
@@ -3188,7 +3235,6 @@ export default function WorkoutSession({
                         haptic("light");
                         setShowFormGuide(true);
                       }}
-                      className="absolute -left-2 top-0"
                     />
                     <IconButton
                       aria-label={`More for ${currentExercise.name}`}
@@ -3200,673 +3246,878 @@ export default function WorkoutSession({
                         haptic("light");
                         setMenuFor(safeExIndex);
                       }}
-                      className="absolute -right-2 top-0"
-                    />
-                  </>
-                )}
-              </div>
-              <div
-                key={`ex-head-${safeExIndex}`}
-                className={cn("mt-2 text-center", exEnters)}
-              >
-                <p className="text-small font-semibold text-muted-foreground">
-                  <span className="font-mono tabular-nums">
-                    {safeExIndex + 1}
-                  </span>{" "}
-                  of{" "}
-                  <span className="font-mono tabular-nums">
-                    {day.exercises.length}
-                  </span>
-                  {muscleGroup && (
-                    <>
-                      <span aria-hidden="true" className="mx-1.5">
-                        ·
-                      </span>
-                      {muscleGroup}
-                    </>
-                  )}
-                </p>
-                <h2 className="mt-0.5 text-h2 font-extrabold leading-tight tracking-tight text-foreground text-balance">
-                  {currentExercise?.name}
-                </h2>
-                {supersetLine && (
-                  <p className="mt-0.5 text-sm font-medium text-lifting-strong">
-                    {supersetLine}
-                  </p>
-                )}
-                {skippedRows[safeExIndex] !== undefined && (
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    Skipped today
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* The sets as chips: done, this one, to come. A done one opens
-              to correct it, one to come is chosen, and the row ends with
-              Add set. */}
-            <SetChips
-              key={rowKey(currentExercise ?? {}, safeExIndex)}
-              sets={currentSets}
-              current={currentSetIndex}
-              names={currentSets.map((_, i) => setName(currentSets, i))}
-              labels={currentSets.map((set) =>
-                chipFigure(set, {
-                  exerciseId: currentExercise?.exerciseId,
-                  timed: focusTimed,
-                  bodyweight: focusBodyweight,
-                  loaded: needsLoad(focusEquipment),
-                  unit: liftUnit,
-                })
-              )}
-              bests={bestSets}
-              warmupsFolded={warmupsFolded}
-              onToggleWarmups={() =>
-                setExpandedWarmups((prev) => ({
-                  ...prev,
-                  [currentExIndex]: !prev[currentExIndex],
-                }))
-              }
-              onSelect={setCurrentSetIndex}
-              onEdit={(setIdx) =>
-                setEditingSet({ exIdx: currentExIndex, setIdx })
-              }
-              onAdd={() => addSet(currentExIndex)}
-            />
-
-            {focusSet && (
-              <div
-                key={`ex-set-${safeExIndex}`}
-                data-set-row={currentSetIndex}
-                className={cn("scroll-my-4 space-y-3", exEnters)}
-              >
-                {/* The set in hand, its type and its rest. Counted within
-                  its kind: "Warm-up 2 of 3" during the ramp, then "Set 1
-                  of 3", not "Set 4 of 6". */}
-                <div className="flex flex-wrap items-center justify-between gap-x-2">
-                  <button
-                    type="button"
-                    aria-label={`${focusName}${
-                      focusType === "dropset" || focusType === "failure"
-                        ? `, ${lowerFirst(SET_TYPE_COPY[focusType].name)}`
-                        : ""
-                    }. Change set type`}
-                    aria-haspopup="dialog"
-                    onClick={() => {
-                      haptic("light");
-                      setTypeSheet(currentSetIndex);
-                    }}
-                    className="-ml-1 flex min-h-11 items-center gap-2 rounded-xl px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition-transform"
-                  >
-                    <SetTypeChip
-                      type={focusType}
-                      label={setBadge(currentSets, currentSetIndex)}
-                      className="h-7 w-auto min-w-7 px-1"
-                    />
-                    <span className="text-sm font-semibold text-foreground">
-                      {focusType === "warmup" ? "Warm-up" : "Set"}{" "}
-                      <span className="font-mono tabular-nums">
-                        {setOrdinal(currentSets, currentSetIndex)}
-                      </span>{" "}
-                      of{" "}
-                      <span className="font-mono tabular-nums">
-                        {setCounts(currentSets, currentSetIndex).total}
-                      </span>
-                    </span>
-                    <ChevronDown
-                      className="size-4 text-muted-foreground"
-                      aria-hidden="true"
-                    />
-                  </button>
-                  {currentExercise && (
-                    <Button
-                      variant="ghost"
-                      size="md"
-                      aria-label={`Rest timer for ${currentExercise.name}: ${formatRestChipLabel(focusRestSeconds)}`}
-                      onClick={() => {
-                        haptic("light");
-                        setRestSheetOpen(true);
-                      }}
-                      className="-mr-1 min-h-11 gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground"
-                    >
-                      <Timer className="size-3.5" aria-hidden="true" />
-                      <span className="font-mono tabular-nums">
-                        {formatRestChipLabel(focusRestSeconds)}
-                      </span>
-                    </Button>
-                  )}
-                </div>
-
-                {/* Weight and reps as the screen's largest figures, each
-                  typed into or stepped a plate or a rep at a time. A done
-                  set's figures stay at full strength: they are its record. */}
-                <div className="@container">
-                  <div
-                    ref={figuresRef}
-                    data-set-figures
-                    className="grid grid-cols-2 @max-[16em]:grid-cols-1 gap-3"
-                  >
-                    <LoadStepper
-                      caption="Weight"
-                      unit={
-                        focusBodyweight
-                          ? `${liftUnitLabel(liftUnit)} added`
-                          : liftUnitLabel(liftUnit)
-                      }
-                      value={kitLoadIn(
-                        focusSet.weight,
-                        liftUnit,
-                        currentExercise.exerciseId
-                      )}
-                      placeholder={focusSet.weight === 0 ? emptyWeight : ""}
-                      inputLabel={`${focusName} weight`}
-                      inputMode="decimal"
-                      lessLabel="Less weight"
-                      moreLabel="More weight"
-                      disabled={!focusOpen}
-                      canLess={focusSet.weight > 0}
-                      onChange={(value) =>
-                        updateSetLog(
-                          currentExIndex,
-                          currentSetIndex,
-                          "weight",
-                          kitLoadToKg(
-                            value,
-                            liftUnit,
-                            currentExercise.exerciseId
-                          )
-                        )
-                      }
-                      onLess={() =>
-                        updateSetLog(
-                          currentExIndex,
-                          currentSetIndex,
-                          "weight",
-                          loadGrid.below(focusSet.weight)
-                        )
-                      }
-                      onMore={() =>
-                        updateSetLog(
-                          currentExIndex,
-                          currentSetIndex,
-                          "weight",
-                          loadGrid.above(focusSet.weight)
-                        )
-                      }
-                      accessory={
-                        isBarbell ? (
-                          <IconButton
-                            variant="ghost"
-                            aria-label="Plate calculator"
-                            icon={<Disc className="size-[16px]" />}
-                            onClick={() => {
-                              haptic("light");
-                              setShowPlates(true);
-                            }}
-                            className="rounded-lg text-muted-foreground hover:text-foreground"
-                          />
-                        ) : undefined
-                      }
-                    />
-                    <LoadStepper
-                      caption={focusTimed ? "Time" : "Reps"}
-                      unit={focusTimed ? "seconds" : "reps"}
-                      value={focusSet.reps}
-                      placeholder="0"
-                      inputLabel={`${focusName} ${focusTimed ? "seconds" : "reps"}`}
-                      inputMode="numeric"
-                      lessLabel={focusTimed ? "Fewer seconds" : "Fewer reps"}
-                      moreLabel={focusTimed ? "More seconds" : "More reps"}
-                      disabled={!focusOpen}
-                      canLess={focusSet.reps > 0}
-                      onChange={(value) =>
-                        updateSetLog(
-                          currentExIndex,
-                          currentSetIndex,
-                          "reps",
-                          value
-                        )
-                      }
-                      onLess={() =>
-                        updateSetLog(
-                          currentExIndex,
-                          currentSetIndex,
-                          "reps",
-                          Math.max(0, focusSet.reps - repStep)
-                        )
-                      }
-                      onMore={() =>
-                        updateSetLog(
-                          currentExIndex,
-                          currentSetIndex,
-                          "reps",
-                          focusSet.reps + repStep
-                        )
-                      }
                     />
                   </div>
-                </div>
-
-                {/* Live threshold preview: acknowledges a record attempt the
-                  moment weight or reps cross the lifter's all-time best,
-                  reusing checkSetPR verbatim so it never over-promises. */}
-                <LivePRPreviewPill
-                  setKey={`${currentExIndex}:${currentSetIndex}`}
-                  exerciseId={currentExercise.exerciseId}
-                  preview={liveSetPRPreview({
-                    exerciseName: currentExercise.name,
-                    setType: focusSet.type,
-                    repUnit: currentExercise.repUnit,
-                    weight: focusSet.weight,
-                    reps: focusSet.reps,
-                    completed: focusSet.completed,
-                    prMap,
-                    sessionCounts,
-                  })}
-                />
-
-                {/* The same set last time, a tap to fill this one. A
-                  warm-up has none: captioned with a working set, each ramp
-                  row invited loading the top set as the first warm-up. */}
-                {focusPriorLabel !== null && (
-                  <button
-                    type="button"
-                    data-set-cue
-                    aria-label={`Last time ${focusPriorLabel}. Use it for ${lowerFirst(focusName)}`}
-                    disabled={!focusOpen || !focusPrior}
-                    onClick={() => {
-                      if (!focusPrior) return;
-                      haptic("select");
-                      if (!focusTimed && focusPrior.weight > 0)
-                        updateSetLog(
-                          currentExIndex,
-                          currentSetIndex,
-                          "weight",
-                          focusPrior.weight
-                        );
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "reps",
-                        focusPrior.reps
-                      );
-                    }}
-                    className="mx-auto flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-3 text-small text-muted-foreground enabled:active:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                  >
-                    Last time{" "}
-                    <span className="font-mono tabular-nums text-foreground">
-                      {focusPriorLabel}
-                    </span>
-                  </button>
                 )}
-
-                {/* Backlog #4: the effort cue as words, before the set,
-                  never as a verdict after it (voice doc: never shame). */}
-                {(() => {
-                  if (!currentExercise) return null;
-                  const lastCounted = currentSets.reduce(
-                    (last, set, i) => (set.type !== "warmup" ? i : last),
-                    -1
-                  );
-                  const cue = effortCueFor(currentExercise, {
-                    isLastSet: currentSetIndex >= lastCounted,
-                    deloadWeek,
-                  });
-                  if (!cue) return null;
-                  if (cue.tooltip) {
-                    return (
-                      <div className="flex justify-center">
-                        <Tooltip content={<p>{cue.tooltip}</p>}>
-                          <button
-                            type="button"
-                            className="min-h-11 rounded-md px-1 text-xs text-muted-foreground underline decoration-dotted underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                          >
-                            {cue.text}
-                          </button>
-                        </Tooltip>
-                      </div>
-                    );
-                  }
+              </div>
+              {supersetLine && (
+                <p className="text-sm font-medium text-lifting-strong">
+                  {supersetLine}
+                </p>
+              )}
+              {skippedRows[safeExIndex] !== undefined && (
+                <p className="text-sm text-muted-foreground">Skipped today</p>
+              )}
+              {currentSets[currentSetIndex] &&
+                (() => {
+                  const counts = setCounts(currentSets, currentSetIndex);
+                  const warm = currentSets[currentSetIndex].type === "warmup";
+                  const customRestSec = currentExercise
+                    ? restOverrides[currentExercise.exerciseId]
+                    : undefined;
+                  const defaultRestSec = currentExercise
+                    ? restSecondsFor(currentExercise, {
+                        fixedRest,
+                        sessionMinutes,
+                      })
+                    : DEFAULT_REST_SECONDS;
+                  const activeRestSec =
+                    customRestSec && customRestSec > 0
+                      ? customRestSec
+                      : defaultRestSec;
+                  const warmupRestSec = currentExercise
+                    ? customRestSec && customRestSec > 0
+                      ? Math.min(WARMUP_REST_SECONDS, customRestSec)
+                      : warmupRestSecondsFor(currentExercise, {
+                          fixedRest,
+                          sessionMinutes,
+                        })
+                    : WARMUP_REST_SECONDS;
+                  const displayedRestSec = warm ? warmupRestSec : activeRestSec;
                   return (
-                    <p className="text-center text-xs text-muted-foreground">
-                      {cue.text}
-                    </p>
-                  );
-                })()}
-
-                {/* Effort, picked before the set is logged so it reaches
-                  the progression call made when the last set is. */}
-                {showRPE && focusOpen && focusType !== "warmup" && (
-                  <div data-rpe-row className="@container space-y-1">
-                    <SegmentedControl
-                      ariaLabel={`RPE for ${lowerFirst(focusName)}`}
-                      value={focusSet.rpe ?? null}
-                      layout="wrap"
-                      options={RPE_OPTIONS.map((rpe) => ({
-                        value: rpe,
-                        label: rpe,
-                      }))}
-                      onChange={(rpe) => {
-                        haptic("select");
-                        updateSetRPE(currentExIndex, currentSetIndex, rpe);
-                      }}
-                      className="grid grid-cols-5 gap-1 @max-[14rem]:grid-cols-3 [&_button]:min-w-[44px] [&_button]:px-1 [&_button]:text-xs [&_button]:font-mono [&_button]:tabular-nums"
-                    />
-                    {typeof focusSet.rpe === "number" && (
-                      <div className="flex flex-wrap items-center justify-between gap-x-2">
-                        <span className="pl-1 text-xs text-muted-foreground">
-                          <span className="font-mono tabular-nums">
-                            {focusSet.rpe}
-                          </span>{" "}
-                          · {rpeReserveWords(focusSet.rpe)}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm text-muted-foreground">
+                        {warm ? "Warm-up" : "Set"}{" "}
+                        <span className="font-mono tabular-nums">
+                          {setOrdinal(currentSets, currentSetIndex)}
                         </span>{" "}
+                        of{" "}
+                        <span className="font-mono tabular-nums">
+                          {counts.total}
+                        </span>{" "}
+                        ·{" "}
+                        <span className="font-mono tabular-nums">
+                          {counts.done}
+                        </span>{" "}
+                        done
+                        {muscleGroup && (
+                          <>
+                            <span aria-hidden="true" className="mx-1.5">
+                              ·
+                            </span>
+                            {muscleGroup}
+                          </>
+                        )}
+                      </p>
+                      {currentExercise && (
                         <Button
                           variant="ghost"
-                          className="px-2 text-xs text-muted-foreground"
-                          aria-label={`Clear RPE for ${lowerFirst(focusName)}`}
-                          onClick={(event) => {
-                            haptic("soft");
-                            event.currentTarget
-                              .closest("[data-rpe-row]")
-                              ?.querySelector<HTMLButtonElement>(
-                                '[role="radio"]'
-                              )
-                              ?.focus();
-                            updateSetRPE(
-                              currentExIndex,
-                              currentSetIndex,
-                              undefined
-                            );
+                          size="md"
+                          aria-label={`Rest timer for ${currentExercise.name}: ${formatRestChipLabel(displayedRestSec)}`}
+                          onClick={() => {
+                            haptic("light");
+                            setRestSheetOpen(true);
                           }}
+                          className="-my-2 -mr-1 min-h-11 gap-1 rounded-full px-2.5 text-xs font-medium text-muted-foreground"
                         >
-                          Clear
+                          <Timer className="size-3.5" aria-hidden="true" />
+                          <span className="font-mono tabular-nums">
+                            {formatRestChipLabel(displayedRestSec)}
+                          </span>
                         </Button>
-                      </div>
+                      )}
+                    </div>
+                  );
+                })()}
+              {(() => {
+                if (!currentExercise) return null;
+                const lastCounted = currentSets.reduce(
+                  (last, set, i) => (set.type !== "warmup" ? i : last),
+                  -1
+                );
+                const cue = effortCueFor(currentExercise, {
+                  isLastSet: currentSetIndex >= lastCounted,
+                  deloadWeek,
+                });
+                if (!cue) return null;
+                if (cue.tooltip) {
+                  return (
+                    <Tooltip content={<p>{cue.tooltip}</p>}>
+                      <button
+                        type="button"
+                        className="min-h-11 -mb-2 rounded-md text-xs text-muted-foreground underline decoration-dotted underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary short:-mt-2.5 short:-mb-2.5"
+                      >
+                        {cue.text}
+                      </button>
+                    </Tooltip>
+                  );
+                }
+                return (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {cue.text}
+                  </p>
+                );
+              })()}
+            </div>
+          </div>
+
+          {/* Live stopwatch for timed holds (planks, dead hangs, wall sits):
+            loaded only when the exercise is timed and the focused set is
+            still open so completed sets cannot be silently mutated. */}
+          {focusTimed && focusOpen && focusSet && (
+            <RevealBoundary onError={() => {}}>
+              <Suspense fallback={null}>
+                <IsometricHoldTimer
+                  key={`${safeExIndex}-${currentSetIndex}`}
+                  targetSeconds={focusSet.reps || currentExercise.reps}
+                  onApplySeconds={(seconds) =>
+                    updateSetLog(
+                      currentExIndex,
+                      currentSetIndex,
+                      "reps",
+                      seconds
+                    )
+                  }
+                />
+              </Suspense>
+            </RevealBoundary>
+          )}
+
+          {/* Pinned setup cue (seat height, pin slot, grip width) sits above
+            the set table so the lifter reads it before loading the lift. */}
+          {currentExercise && pinnedCues[currentExercise.exerciseId] && (
+            <div className="flex items-center gap-2 rounded-xl bg-muted/60 py-1 pl-3 pr-1 text-xs text-foreground">
+              <Pin
+                className="size-3.5 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <p className="min-w-0 flex-1 break-words py-2">
+                {pinnedCues[currentExercise.exerciseId]}
+              </p>
+              <IconButton
+                variant="ghost"
+                aria-label="Unpin setup cue"
+                icon={<PinOff className="size-3.5" aria-hidden="true" />}
+                onClick={() => {
+                  haptic("light");
+                  savePinnedCue(currentExercise.exerciseId, "");
+                  toast.success("Setup cue removed", {
+                    id: "pinned-cue-removed",
+                  });
+                }}
+              />
+            </div>
+          )}
+
+          {/* Last session's note stays above the sets so settings ("Level 8,
+            6.0 incline") are visible before lifting. */}
+          {previousNotes[currentExIndex] && (
+            <div className="text-sm text-muted-foreground">
+              <p className="text-xs">
+                Last note ·{" "}
+                <InlineNumerals>
+                  {formatDayMonthYear(
+                    new Date(`${previousNotes[currentExIndex].date}T12:00:00`)
+                  )}
+                </InlineNumerals>
+              </p>
+              <p className="mt-1 whitespace-pre-wrap break-words">
+                {previousNotes[currentExIndex].text}
+              </p>
+              {!exerciseNotes[currentExIndex]?.trim() && (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    haptic("light");
+                    hasEnteredValues.current = true;
+                    setExerciseNotes((prev) => ({
+                      ...prev,
+                      [currentExIndex]: previousNotes[currentExIndex].text,
+                    }));
+                    notesInputRef.current?.focus();
+                  }}
+                >
+                  Use and edit note
+                </Button>
+              )}
+            </div>
+          )}
+
+          {/* Hevy-style Set Table — the screen's one primary card. Every set
+            is visible at once (Set | Previous | kg/lb | Reps | ✓), active
+            row softly tinted, completed sets calm with green check & inline
+            Best badge, plus live PR threshold preview right under the active
+            row when dialed past all-time best. */}
+          <Card
+            key={`ex-table-${safeExIndex}`}
+            padded={false}
+            className={cn("@container overflow-hidden", exEnters)}
+          >
+            {(() => {
+              const lastSets = previousSets[currentExIndex];
+              const lastPerformance = currentExercise?.lastPerformance;
+              const equipment = currentExercise
+                ? getExerciseById(currentExercise.exerciseId)?.equipment
+                : undefined;
+              const isBWExercise = equipment === "Bodyweight";
+              const isTimedExercise = currentExercise?.repUnit === "seconds";
+              const emptyWeight = isBWExercise
+                ? "BW"
+                : needsLoad(equipment) && !isTimedExercise
+                  ? "–"
+                  : "0";
+              const columns =
+                "grid grid-cols-[44px_minmax(0,1.1fr)_minmax(0,1.25fr)_minmax(0,1fr)_44px] @max-[19em]:grid-cols-[44px_minmax(0,1.25fr)_minmax(0,1fr)_44px] items-center gap-x-[8px]";
+
+              return (
+                <>
+                  {/* Table column headers keep capitals (DESIGN_GUIDE §4). */}
+                  <div
+                    className={cn(
+                      columns,
+                      "px-3 pt-3 pb-1 text-micro font-semibold uppercase tracking-wide text-muted-foreground short:pt-2"
                     )}
+                  >
+                    <div className="w-max justify-self-center text-center">
+                      Set
+                    </div>
+                    <div className="min-w-0 text-center @max-[19em]:hidden">
+                      Previous
+                    </div>
+                    <div className="flex items-center justify-center">
+                      {liftUnitLabel(liftUnit)}
+                      {isBarbell && (
+                        <IconButton
+                          variant="ghost"
+                          aria-label="Plate calculator"
+                          icon={<Disc className="size-3.5" />}
+                          onClick={() => {
+                            haptic("light");
+                            setShowPlates(true);
+                          }}
+                          className="-my-3 text-muted-foreground hover:text-foreground"
+                        />
+                      )}
+                    </div>
+                    <div className="text-center">
+                      {isTimedExercise ? "Seconds" : "Reps"}
+                    </div>
+                    <div className="sr-only">Done</div>
                   </div>
-                )}
-              </div>
-            )}
-
-            {/* Live stopwatch for timed holds (planks, dead hangs, wall
-              sits): loaded only when the exercise is timed and the focused
-              set is still open so completed sets cannot be silently mutated. */}
-            {focusTimed && focusOpen && focusSet && (
-              <RevealBoundary onError={() => {}}>
-                <Suspense fallback={null}>
-                  <IsometricHoldTimer
-                    key={`${safeExIndex}-${currentSetIndex}`}
-                    targetSeconds={focusSet.reps || currentExercise.reps}
-                    onApplySeconds={(seconds) =>
-                      updateSetLog(
-                        currentExIndex,
-                        currentSetIndex,
-                        "reps",
-                        seconds
+                  {(() => {
+                    const warmupIndices = currentSets
+                      .map((s, idx) =>
+                        asSetType(s.type) === "warmup" ? idx : -1
                       )
-                    }
-                  />
-                </Suspense>
-              </RevealBoundary>
-            )}
+                      .filter((idx) => idx >= 0);
+                    const allWarmupsDone =
+                      warmupIndices.length >= 2 &&
+                      warmupIndices.every(
+                        (idx) => currentSets[idx]?.completed
+                      ) &&
+                      currentSets[currentSetIndex]?.type !== "warmup";
+                    const warmupsCollapsed =
+                      allWarmupsDone && !expandedWarmups[currentExIndex];
+                    return (
+                      <>
+                        {allWarmupsDone && (
+                          <div className="border-t border-border/40 px-3 py-0.5">
+                            <Button
+                              variant="ghost"
+                              fullWidth
+                              aria-expanded={!warmupsCollapsed}
+                              onClick={() => {
+                                haptic("light");
+                                setExpandedWarmups((prev) => ({
+                                  ...prev,
+                                  [currentExIndex]: !prev[currentExIndex],
+                                }));
+                              }}
+                              className="justify-between px-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+                            >
+                              <span className="inline-flex items-center gap-1.5">
+                                <Check
+                                  className="size-3.5 text-muted-foreground"
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  <span className="font-mono tabular-nums">
+                                    {warmupIndices.length}
+                                  </span>{" "}
+                                  warm-ups done
+                                </span>
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                {warmupsCollapsed ? "Show" : "Hide"}
+                                <ChevronDown
+                                  className={cn(
+                                    "size-3.5 motion-safe:transition-transform duration-150",
+                                    !warmupsCollapsed && "rotate-180"
+                                  )}
+                                  aria-hidden="true"
+                                />
+                              </span>
+                            </Button>
+                          </div>
+                        )}
+                        {currentSets.map((set, setIdx) => {
+                          const type = asSetType(set.type);
+                          if (warmupsCollapsed && type === "warmup") {
+                            return null;
+                          }
+                          const name = setName(currentSets, setIdx);
+                          const isActive =
+                            !set.completed && setIdx === currentSetIndex;
+                          const prior =
+                            type === "warmup"
+                              ? undefined
+                              : lastSets
+                                ? lastSets[setOrdinal(currentSets, setIdx) - 1]
+                                : (lastPerformance ?? undefined);
+                          const priorLabel = previousLabel(
+                            prior,
+                            isTimedExercise,
+                            isBWExercise,
+                            liftUnit,
+                            currentExercise?.exerciseId
+                          );
+                          const canFill = prior != null && priorLabel != null;
+                          const isBest = [...prResults.values()].some(
+                            (result) =>
+                              result.kind === "best" &&
+                              result.setKey === `${currentExIndex}:${setIdx}`
+                          );
+                          const rowPreview =
+                            isActive && currentExercise
+                              ? liveSetPRPreview({
+                                  exerciseName: currentExercise.name,
+                                  setType: set.type,
+                                  repUnit: currentExercise.repUnit,
+                                  weight: set.weight,
+                                  reps: set.reps,
+                                  completed: set.completed,
+                                  prMap,
+                                  sessionCounts,
+                                })
+                              : null;
+                          return (
+                            <div
+                              key={setIdx}
+                              data-set-row={setIdx}
+                              data-set-active={isActive ? "true" : undefined}
+                              className={
+                                setIdx === 0
+                                  ? "scroll-mt-12 scroll-mb-4"
+                                  : "scroll-my-4"
+                              }
+                            >
+                              <div
+                                className={cn(
+                                  columns,
+                                  "border-t border-border/40 px-3 py-1.5 transition-colors short:py-0.5",
+                                  isActive && "bg-lifting/10"
+                                )}
+                              >
+                                <button
+                                  type="button"
+                                  aria-label={`${name}${
+                                    type === "dropset" || type === "failure"
+                                      ? `, ${lowerFirst(SET_TYPE_COPY[type].name)}`
+                                      : ""
+                                  }. Change set type`}
+                                  aria-haspopup="dialog"
+                                  onClick={() => {
+                                    haptic("light");
+                                    setTypeSheet(setIdx);
+                                  }}
+                                  className="mx-auto flex size-[44px] items-center justify-center rounded-xl transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95"
+                                >
+                                  <SetTypeChip
+                                    type={type}
+                                    label={setBadge(currentSets, setIdx)}
+                                    className="h-[32px] w-auto min-w-[32px] px-1"
+                                  />
+                                </button>
+                                {priorLabel === null ? (
+                                  <span
+                                    className="block text-center text-small text-muted-foreground @max-[19em]:hidden"
+                                    aria-hidden="true"
+                                  >
+                                    —
+                                  </span>
+                                ) : set.completed || !canFill ? (
+                                  <span
+                                    className={cn(
+                                      "flex min-h-[44px] w-full items-center justify-center truncate text-center text-small font-mono tabular-nums text-muted-foreground",
+                                      "@max-[19em]:col-span-2 @max-[19em]:col-start-2 @max-[19em]:row-start-2 @max-[19em]:min-h-[32px] @max-[19em]:justify-start @max-[19em]:text-left"
+                                    )}
+                                  >
+                                    <span className="hidden @max-[19em]:inline font-sans">
+                                      Last{" "}
+                                    </span>
+                                    {priorLabel}
+                                  </span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    aria-label={`Last time ${priorLabel}. Use it for ${lowerFirst(name)}`}
+                                    onClick={() => {
+                                      if (!prior) return;
+                                      haptic("select");
+                                      if (currentSetIndex !== setIdx) {
+                                        setCurrentSetIndex(setIdx);
+                                      }
+                                      if (
+                                        !isTimedExercise &&
+                                        (prior.weight > 0 ||
+                                          (prior.weight === 0 &&
+                                            currentExercise &&
+                                            isBodyweightExerciseId(
+                                              currentExercise.exerciseId
+                                            )))
+                                      ) {
+                                        updateSetLog(
+                                          currentExIndex,
+                                          setIdx,
+                                          "weight",
+                                          prior.weight
+                                        );
+                                      }
+                                      updateSetLog(
+                                        currentExIndex,
+                                        setIdx,
+                                        "reps",
+                                        prior.reps
+                                      );
+                                    }}
+                                    className={cn(
+                                      "min-h-[44px] w-full truncate rounded-lg text-center text-small font-mono tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:opacity-70",
+                                      "@max-[19em]:col-span-2 @max-[19em]:col-start-2 @max-[19em]:row-start-2 @max-[19em]:min-h-[32px] @max-[19em]:text-left",
+                                      "text-muted-foreground"
+                                    )}
+                                  >
+                                    <span className="hidden @max-[19em]:inline font-sans">
+                                      Last{" "}
+                                    </span>
+                                    {priorLabel}
+                                  </button>
+                                )}
+                                <input
+                                  type="number"
+                                  inputMode="decimal"
+                                  value={
+                                    kitLoadIn(
+                                      set.weight,
+                                      liftUnit,
+                                      currentExercise.exerciseId
+                                    ) || ""
+                                  }
+                                  placeholder={
+                                    set.weight === 0 ? emptyWeight : ""
+                                  }
+                                  aria-label={`${name} weight`}
+                                  onFocus={() => {
+                                    if (
+                                      !set.completed &&
+                                      currentSetIndex !== setIdx
+                                    )
+                                      setCurrentSetIndex(setIdx);
+                                  }}
+                                  onChange={(e) => {
+                                    if (
+                                      !set.completed &&
+                                      currentSetIndex !== setIdx
+                                    )
+                                      setCurrentSetIndex(setIdx);
+                                    updateSetLog(
+                                      currentExIndex,
+                                      setIdx,
+                                      "weight",
+                                      kitLoadToKg(
+                                        Number(e.target.value) || 0,
+                                        liftUnit,
+                                        currentExercise.exerciseId
+                                      )
+                                    );
+                                  }}
+                                  disabled={set.completed}
+                                  className={cn(
+                                    FIELD_EDGE,
+                                    "min-h-[44px] w-full rounded-lg bg-muted px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                  )}
+                                />
+                                <input
+                                  type="number"
+                                  inputMode="numeric"
+                                  value={set.reps || ""}
+                                  aria-label={`${name} ${
+                                    isTimedExercise ? "seconds" : "reps"
+                                  }`}
+                                  onFocus={() => {
+                                    if (
+                                      !set.completed &&
+                                      currentSetIndex !== setIdx
+                                    )
+                                      setCurrentSetIndex(setIdx);
+                                  }}
+                                  onChange={(e) => {
+                                    if (
+                                      !set.completed &&
+                                      currentSetIndex !== setIdx
+                                    )
+                                      setCurrentSetIndex(setIdx);
+                                    updateSetLog(
+                                      currentExIndex,
+                                      setIdx,
+                                      "reps",
+                                      Number(e.target.value) || 0
+                                    );
+                                  }}
+                                  disabled={set.completed}
+                                  className={cn(
+                                    FIELD_EDGE,
+                                    "min-h-[44px] w-full rounded-lg bg-muted px-1 text-center text-lg font-semibold font-figure tabular-nums text-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                  )}
+                                />
+                                <SetCheck
+                                  key={`${currentExIndex}:${setIdx}`}
+                                  completed={set.completed}
+                                  editLabel={`Edit completed ${lowerFirst(name)}`}
+                                  best={isBest}
+                                  guideAnchor={
+                                    setHelpRequest === 0 &&
+                                    firstWorkout &&
+                                    currentExIndex === 0 &&
+                                    setIdx === currentSetIndex
+                                      ? "first-set"
+                                      : undefined
+                                  }
+                                  onComplete={() => {
+                                    stopRest();
+                                    void completeSet(setIdx);
+                                  }}
+                                  onEdit={() => {
+                                    haptic("light");
+                                    setEditingSet({
+                                      exIdx: currentExIndex,
+                                      setIdx,
+                                    });
+                                  }}
+                                />
+                              </div>
+                              {isActive && currentExercise && (
+                                <div
+                                  className={cn(
+                                    rowPreview && "bg-lifting/10 px-3 pb-2"
+                                  )}
+                                >
+                                  <LivePRPreviewPill
+                                    setKey={`${currentExIndex}:${setIdx}`}
+                                    exerciseId={currentExercise.exerciseId}
+                                    preview={rowPreview}
+                                  />
+                                </div>
+                              )}
+                              {showRPE &&
+                                !set.completed &&
+                                set.type !== "warmup" && (
+                                  <div
+                                    data-rpe-row
+                                    className="space-y-1 border-t border-border/30 bg-muted/30 px-3 py-1.5"
+                                  >
+                                    <SegmentedControl
+                                      ariaLabel={`RPE for ${lowerFirst(name)}`}
+                                      value={set.rpe ?? null}
+                                      layout="wrap"
+                                      options={RPE_OPTIONS.map((rpe) => ({
+                                        value: rpe,
+                                        label: rpe,
+                                      }))}
+                                      onChange={(rpe) => {
+                                        haptic("select");
+                                        updateSetRPE(
+                                          currentExIndex,
+                                          setIdx,
+                                          rpe
+                                        );
+                                      }}
+                                      className="grid grid-cols-5 gap-1 @max-[14rem]:grid-cols-3 [&_button]:min-w-[44px] [&_button]:px-1 [&_button]:text-xs [&_button]:font-mono [&_button]:tabular-nums"
+                                    />
+                                    {typeof set.rpe === "number" && (
+                                      <div className="flex flex-wrap items-center justify-between gap-x-2">
+                                        <span className="pl-1 text-xs text-muted-foreground">
+                                          <span className="font-mono tabular-nums">
+                                            {set.rpe}
+                                          </span>{" "}
+                                          · {rpeReserveWords(set.rpe)}
+                                        </span>{" "}
+                                        <Button
+                                          variant="ghost"
+                                          className="px-2 text-xs text-muted-foreground"
+                                          aria-label={`Clear RPE for ${lowerFirst(name)}`}
+                                          onClick={(event) => {
+                                            haptic("soft");
+                                            event.currentTarget
+                                              .closest("[data-rpe-row]")
+                                              ?.querySelector<HTMLButtonElement>(
+                                                '[role="radio"]'
+                                              )
+                                              ?.focus();
+                                            updateSetRPE(
+                                              currentExIndex,
+                                              setIdx,
+                                              undefined
+                                            );
+                                          }}
+                                        >
+                                          Clear
+                                        </Button>
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                            </div>
+                          );
+                        })}
+                      </>
+                    );
+                  })()}
+                </>
+              );
+            })()}
 
-            {/* Below the set: the last note on this exercise (usually a
-              setting, "Level 8, 6.0 incline"), what the plan asks of it,
-              today's note, the next exercise and Add exercise. */}
-            {previousNotes[currentExIndex] && (
-              <div className="text-sm text-muted-foreground">
-                <p className="text-xs">
-                  Last note ·{" "}
-                  <InlineNumerals>
-                    {formatDayMonthYear(
-                      new Date(`${previousNotes[currentExIndex].date}T12:00:00`)
-                    )}
-                  </InlineNumerals>
+            <div className="flex flex-wrap gap-2 border-t border-border/40 p-3">
+              <Button
+                variant="secondary"
+                size="md"
+                className={cn("min-w-fit flex-1", SECONDARY_ON_CARD_EDGE)}
+                leftIcon={<Plus className="size-4" aria-hidden="true" />}
+                onClick={() => {
+                  haptic("light");
+                  addSet(currentExIndex);
+                }}
+              >
+                Add set
+              </Button>
+              <Button
+                variant="ghost"
+                size="md"
+                className="ml-auto text-muted-foreground"
+                onClick={() => {
+                  haptic("select");
+                  setShowRPE(!showRPE);
+                }}
+              >
+                {showRPE ? "Hide RPE" : "Show RPE"}
+              </Button>
+            </div>
+          </Card>
+
+          {/* Target load, progression context, and live per-side plate math. */}
+          {currentExercise && (
+            <div className="-mt-2 space-y-1 px-1 text-xs text-muted-foreground">
+              <p>
+                Target: {currentExercise.sets}&times;
+                {formatRepTarget(currentExercise)}
+                {targetLoad(currentExercise, liftUnit, smallPlates)}
+              </p>
+              <LoweredLine exercise={currentExercise} />
+              <StretchedLine exercise={currentExercise} />
+              {plateLoad && plateLoad.perSide.length > 0 && (
+                <p className="font-mono tabular-nums">
+                  {plateLoad.perSide
+                    .flatMap(({ plate, count }) =>
+                      Array<number>(count).fill(plate)
+                    )
+                    .join(" + ")}{" "}
+                  {liftUnitLabel(liftUnit)} a side
+                  {plateLoad.remainder > 0 &&
+                    ` · ${plateLoad.remainder} ${liftUnitLabel(liftUnit)} short`}
                 </p>
-                <p className="mt-1 whitespace-pre-wrap break-words">
-                  {previousNotes[currentExIndex].text}
-                </p>
-                {!exerciseNotes[currentExIndex]?.trim() && (
+              )}
+            </div>
+          )}
+
+          {/* Today's note, with one-tap pin as permanent setup cue. */}
+          <div className="flex items-center gap-2">
+            <input
+              ref={notesInputRef}
+              type="text"
+              placeholder="Add a note for next time"
+              aria-label="Exercise notes"
+              value={exerciseNotes[currentExIndex] || ""}
+              onChange={(e) => {
+                hasEnteredValues.current = true;
+                setExerciseNotes((prev) => ({
+                  ...prev,
+                  [currentExIndex]: e.target.value,
+                }));
+              }}
+              className="ds-input min-h-11 min-w-0 flex-1 text-sm"
+            />
+            {currentExercise && exerciseNotes[currentExIndex]?.trim() && (
+              <IconButton
+                variant="ghost"
+                aria-label="Pin note as permanent setup cue"
+                title="Pin as permanent setup cue"
+                icon={<Pin className="size-4" aria-hidden="true" />}
+                onClick={() => {
+                  const text = (exerciseNotes[currentExIndex] || "").trim();
+                  if (!text) return;
+                  haptic("light");
+                  savePinnedCue(currentExercise.exerciseId, text);
+                  setExerciseNotes((prev) => {
+                    const next = { ...prev };
+                    delete next[currentExIndex];
+                    return next;
+                  });
+                  toast.success("Setup cue pinned for future sessions", {
+                    id: "pinned-cue-saved",
+                  });
+                }}
+              />
+            )}
+          </div>
+
+          {/* Set type sheet: tap any row's badge to pick W / Working / Drop /
+            Failure (or remove a removable extra set). */}
+          {typeSheet !== null && currentSets[typeSheet] && (
+            <BottomSheet
+              open
+              onOpenChange={(open) => {
+                if (!open) setTypeSheet(null);
+              }}
+              title="Set type"
+              description={setName(currentSets, typeSheet)}
+              className="z-[70]"
+              overlayClassName="z-[60]"
+            >
+              <div className="space-y-1 px-2 pb-4">
+                {SET_TYPE_ORDER.map((type) => {
+                  const selected =
+                    asSetType(currentSets[typeSheet].type) === type;
+                  const preview = currentSets.map((entry, i) =>
+                    i === typeSheet ? { ...entry, type } : entry
+                  );
+                  return (
+                    <button
+                      type="button"
+                      key={type}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        changeSetType(currentExIndex, typeSheet, type);
+                        setTypeSheet(null);
+                        haptic("select");
+                      }}
+                      className={cn(
+                        "flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                        selected &&
+                          "bg-primary/5 ring-1 ring-inset ring-primary/40"
+                      )}
+                    >
+                      <SetTypeChip
+                        type={type}
+                        label={setBadge(preview, typeSheet)}
+                        className="mt-0.5"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-base font-semibold text-foreground">
+                          {SET_TYPE_COPY[type].name}
+                        </span>
+                        <span className="block text-sm text-muted-foreground">
+                          {SET_TYPE_COPY[type].detail}
+                        </span>
+                      </span>
+                      {selected && (
+                        <Check
+                          className="mt-1.5 size-5 shrink-0 text-primary-strong"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+                {extraSetIndex(currentExIndex) === typeSheet && (
                   <Button
                     variant="ghost"
+                    fullWidth
+                    leftIcon={<Trash2 className="size-5" />}
                     onClick={() => {
-                      haptic("light");
-                      hasEnteredValues.current = true;
-                      setExerciseNotes((prev) => ({
-                        ...prev,
-                        [currentExIndex]: previousNotes[currentExIndex].text,
-                      }));
-                      notesInputRef.current?.focus();
+                      removeSet(currentExIndex, typeSheet);
+                      setTypeSheet(null);
+                      haptic("medium");
                     }}
+                    className="justify-start gap-3 px-3 py-2.5 text-base font-semibold text-destructive-strong hover:bg-muted"
                   >
-                    Use and edit note
+                    Remove set
                   </Button>
                 )}
               </div>
-            )}
-
-            {currentExercise && (
-              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                <div className="min-w-0 flex-1 space-y-1 text-xs text-muted-foreground">
-                  <p>
-                    Target: {currentExercise.sets}&times;
-                    {formatRepTarget(currentExercise)}
-                    {targetLoad(currentExercise, liftUnit, smallPlates)}
-                  </p>
-                  <LoweredLine exercise={currentExercise} />
-                  <StretchedLine exercise={currentExercise} />
-                  {/* The plates for each side of the bar, in the lifter's
-                    unit. */}
-                  {plateLoad && plateLoad.perSide.length > 0 && (
-                    <p className="font-mono tabular-nums">
-                      {plateLoad.perSide
-                        .flatMap(({ plate, count }) =>
-                          Array<number>(count).fill(plate)
-                        )
-                        .join(" + ")}{" "}
-                      {liftUnitLabel(liftUnit)} a side
-                      {plateLoad.remainder > 0 &&
-                        ` · ${plateLoad.remainder} ${liftUnitLabel(liftUnit)} short`}
-                    </p>
-                  )}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="md"
-                  className="-mr-2 -mt-2 min-h-11 text-xs text-muted-foreground"
-                  onClick={() => {
-                    haptic("select");
-                    setShowRPE(!showRPE);
-                  }}
-                >
-                  {showRPE ? "Hide RPE" : "Show RPE"}
-                </Button>
-              </div>
-            )}
-
-            {currentExercise && pinnedCues[currentExercise.exerciseId] && (
-              <div className="flex items-center gap-2 rounded-xl bg-muted/60 pl-3 pr-1 py-1 text-xs text-foreground">
-                <Pin
-                  className="size-3.5 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <p className="min-w-0 flex-1 break-words py-2">
-                  {pinnedCues[currentExercise.exerciseId]}
-                </p>
-                <IconButton
-                  variant="ghost"
-                  aria-label="Unpin setup cue"
-                  icon={<PinOff className="size-3.5" aria-hidden="true" />}
-                  onClick={() => {
-                    haptic("light");
-                    savePinnedCue(currentExercise.exerciseId, "");
-                    toast.success("Setup cue removed", {
-                      id: "pinned-cue-removed",
-                    });
-                  }}
-                />
-              </div>
-            )}
-
-            <div className="flex items-center gap-2">
-              <input
-                ref={notesInputRef}
-                type="text"
-                placeholder="Add a note for next time"
-                aria-label="Exercise notes"
-                value={exerciseNotes[currentExIndex] || ""}
-                onChange={(e) => {
-                  hasEnteredValues.current = true;
-                  setExerciseNotes((prev) => ({
-                    ...prev,
-                    [currentExIndex]: e.target.value,
-                  }));
-                }}
-                className="ds-input min-h-11 min-w-0 flex-1 text-sm"
-              />
-              {currentExercise && exerciseNotes[currentExIndex]?.trim() && (
-                <IconButton
-                  variant="ghost"
-                  aria-label="Pin note as permanent setup cue"
-                  title="Pin as permanent setup cue"
-                  icon={<Pin className="size-4" aria-hidden="true" />}
-                  onClick={() => {
-                    const text = (exerciseNotes[currentExIndex] || "").trim();
-                    if (!text) return;
-                    haptic("light");
-                    savePinnedCue(currentExercise.exerciseId, text);
-                    setExerciseNotes((prev) => {
-                      const next = { ...prev };
-                      delete next[currentExIndex];
-                      return next;
-                    });
-                    toast.success("Setup cue pinned for future sessions", {
-                      id: "pinned-cue-saved",
-                    });
-                  }}
-                />
-              )}
-            </div>
-
-            {/* A set's type, as Hevy and MacroFactor ask it: tap the set's
-              badge and pick. Each type says what it does here, because the
-              letters alone told nobody why a W row was there. */}
-            {typeSheet !== null && currentSets[typeSheet] && (
-              <BottomSheet
-                open
-                onOpenChange={(open) => {
-                  if (!open) setTypeSheet(null);
-                }}
-                title="Set type"
-                description={setName(currentSets, typeSheet)}
-                className="z-[70]"
-                overlayClassName="z-[60]"
-              >
-                <div className="space-y-1 px-2 pb-4">
-                  {SET_TYPE_ORDER.map((type) => {
-                    const selected =
-                      asSetType(currentSets[typeSheet].type) === type;
-                    const preview = currentSets.map((entry, i) =>
-                      i === typeSheet ? { ...entry, type } : entry
-                    );
-                    return (
-                      <button
-                        type="button"
-                        key={type}
-                        aria-pressed={selected}
-                        onClick={() => {
-                          changeSetType(currentExIndex, typeSheet, type);
-                          setTypeSheet(null);
-                          haptic("select");
-                        }}
-                        className={cn(
-                          "flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                          // An outline, not a fill: the working set's chip
-                          // is the muted fill, and vanished into a muted row.
-                          selected &&
-                            "bg-primary/5 ring-1 ring-inset ring-primary/40"
-                        )}
-                      >
-                        <SetTypeChip
-                          type={type}
-                          label={setBadge(preview, typeSheet)}
-                          className="mt-0.5"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-base font-semibold text-foreground">
-                            {SET_TYPE_COPY[type].name}
-                          </span>
-                          <span className="block text-sm text-muted-foreground">
-                            {SET_TYPE_COPY[type].detail}
-                          </span>
-                        </span>
-                        {selected && (
-                          <Check
-                            className="mt-1.5 size-5 shrink-0 text-primary-strong"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </button>
-                    );
-                  })}
-                  {/* The inverse of "Add set", in the sheet that set
-                    already has. Offered only for a removable extra, so the
-                    normal case gains no control. */}
-                  {extraSetIndex(currentExIndex) === typeSheet && (
-                    <Button
-                      variant="ghost"
-                      fullWidth
-                      leftIcon={<Trash2 className="size-5" />}
-                      onClick={() => {
-                        removeSet(currentExIndex, typeSheet);
-                        setTypeSheet(null);
-                        haptic("medium");
-                      }}
-                      className="justify-start gap-3 px-3 py-2.5 text-base font-semibold text-destructive-strong hover:bg-muted"
-                    >
-                      Remove set
-                    </Button>
-                  )}
-                </div>
-              </BottomSheet>
-            )}
-
-            {/* What comes after this exercise (DS3): the next one with
-              sets left, in session order from here, so the lifter can set
-              up for it during the last rest. */}
-            {upNext && (
-              <Card size="compact" tone="muted" className="space-y-2">
-                <SectionLabel>Up next</SectionLabel>
-                <ExerciseRowSummary exercise={upNext} thumbSize="sm" />
-              </Card>
-            )}
-
-            {/* Another exercise, for today only (Mob1 call 1): it joins
-              the end of the session and leaves the plan as it is. */}
-            <Button
-              variant="secondary"
-              fullWidth
-              leftIcon={<Plus className="size-4" aria-hidden="true" />}
-              onClick={openAddPicker}
-            >
-              Add exercise
-            </Button>
-          </div>
-
-          {countInSeconds.seconds !== null && (
-            <SetCountdown
-              seconds={countInSeconds.seconds}
-              exerciseName={currentExercise?.name}
-              onSkip={countInSeconds.skip}
-            />
+            </BottomSheet>
           )}
+
+          {/* Up next preview card */}
+          {upNext && (
+            <Card size="compact" tone="muted" className="space-y-2">
+              <SectionLabel>Up next</SectionLabel>
+              <ExerciseRowSummary exercise={upNext} thumbSize="sm" />
+            </Card>
+          )}
+
+          {/* Add exercise for today */}
+          <Button
+            variant="secondary"
+            fullWidth
+            leftIcon={<Plus className="size-4" aria-hidden="true" />}
+            onClick={openAddPicker}
+          >
+            Add exercise
+          </Button>
+        </div>
+
+        {/* Frosted rest dock floating cleanly over the foot of the list. Only
+          the compact rest timer docks here; New best notices live non-blockingly
+          in the top header bar so the set table stays clear. */}
+        <div
+          ref={setDock}
+          data-workout-dock
+          className="pointer-events-none relative z-10 -mt-[var(--dock-h,0px)] flex max-h-[var(--dock-room,100%)] shrink-0 flex-col overflow-y-auto pt-2"
+        >
+          <AnimatePresence initial={false}>
+            {rest && (
+              <m.div
+                key="rest"
+                initial={reduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={reduceMotion ? undefined : { opacity: 0 }}
+                transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
+                className={cardClasses({
+                  size: "compact",
+                  padded: false,
+                  className:
+                    "pointer-events-auto mx-4 mb-3 shrink-0 dock-glass",
+                })}
+              >
+                <WorkoutRestTimer
+                  key={rest.id}
+                  startedAt={rest.startedAt}
+                  initialTarget={rest.target}
+                  exerciseName={day.exercises[currentExIndex]?.name}
+                  next={restNext}
+                  onStop={stopRest}
+                  onTargetChange={syncRestTarget}
+                  onAnnounce={announceRest}
+                />
+              </m.div>
+            )}
+          </AnimatePresence>
         </div>
 
         <p role="status" className="sr-only">
           <span key={restWords.line}>{restWords.words}</span>
         </p>
-        {/* With auto-start off (D-LIFT-16) the manual start waits over the
-          bar. Starting a rest moves nothing above it. */}
+
+        {/* Manual rest trigger when Auto-start rest timer is off. */}
         {!rest && !autoRest && currentSets.some((st) => st.completed) && (
           <div className="mx-4 mb-3 mt-3 flex justify-center">
             <Button
@@ -3874,7 +4125,6 @@ export default function WorkoutSession({
               leftIcon={<Timer className="size-4" aria-hidden="true" />}
               onClick={() => {
                 haptic("light");
-                // The rest after the set just done: the last logged one.
                 const lastDone = [...currentSets]
                   .reverse()
                   .find((st) => st.completed);
@@ -3889,23 +4139,20 @@ export default function WorkoutSession({
           </div>
         )}
 
-        {/* The primary action bar: logs the set in hand (or advances /
-          finishes). Right after a set is logged, Undo sits inline beside it
-          for 4 s with zero layout shift and zero overlap over the Weight
-          and Reps steppers. Under it, the session so far. */}
+        {/* Primary thumb action bar: logs the active row (or advances /
+          finishes), with inline Undo beside it for 4 s after logging. */}
         <div
           data-workout-bar
-          className="border-t border-border/50 bg-background px-4 pb-2 pt-3 short:pt-2"
+          className="border-t border-border/50 bg-background px-4 py-3 short:py-2"
         >
           <div className="flex items-stretch gap-2">
             {lastCompleted && (
               <Button
                 variant="secondary"
-                size="lg"
                 aria-label="Undo last set"
                 onClick={handleUndo}
                 leftIcon={<RotateCcw className="size-4" aria-hidden="true" />}
-                className="min-h-16 shrink-0 rounded-2xl px-4 text-sm font-semibold"
+                className="shrink-0 px-3.5 text-sm font-semibold"
               >
                 Undo
               </Button>
@@ -3913,15 +4160,12 @@ export default function WorkoutSession({
             {(() => {
               const allSetsComplete = isExerciseDone(currentSets);
               const next = nextIncompleteSet(setLogs, currentExIndex);
-              const big =
-                "min-h-16 w-full min-w-0 flex-1 rounded-2xl text-lg font-bold";
               if (allSetsComplete && !next) {
                 return (
                   <Button
                     variant="neutral"
-                    size="lg"
-                    className={big}
-                    // Everything skipped with nothing done leaves nothing to save.
+                    className="flex-1 text-base"
+                    fullWidth
                     disabled={
                       !setLogs.some((sets) =>
                         sets.some(
@@ -3933,7 +4177,7 @@ export default function WorkoutSession({
                       haptic("medium");
                       completeSession();
                     }}
-                    leftIcon={<Trophy className="size-5" aria-hidden="true" />}
+                    leftIcon={<Trophy className="size-4" aria-hidden="true" />}
                   >
                     Finish workout
                   </Button>
@@ -3943,8 +4187,8 @@ export default function WorkoutSession({
                 return (
                   <Button
                     variant="neutral"
-                    size="lg"
-                    className={big}
+                    className="flex-1 text-base"
+                    fullWidth
                     onClick={() => {
                       if (next) {
                         clearNewBest();
@@ -3954,7 +4198,7 @@ export default function WorkoutSession({
                       }
                     }}
                     rightIcon={
-                      <ArrowRight className="size-5" aria-hidden="true" />
+                      <ArrowRight className="size-4" aria-hidden="true" />
                     }
                   >
                     Next exercise
@@ -3964,30 +4208,22 @@ export default function WorkoutSession({
               return (
                 <Button
                   variant="neutral"
-                  size="lg"
-                  className={cn(big, "h-auto py-2")}
-                  data-guide-anchor={
-                    setHelpRequest === 0 && firstWorkout && currentExIndex === 0
-                      ? "first-set"
-                      : undefined
-                  }
+                  className="h-auto flex-1 py-2 text-base"
+                  fullWidth
                   onClick={() => {
-                    if (countInSeconds.seconds !== null) countInSeconds.skip();
                     stopRest();
                     void completeSet();
                   }}
                   disabled={!focusOpen}
+                  leftIcon={<Check className="size-4" aria-hidden="true" />}
                 >
-                  {/* One span, so the Button's gap cannot open between the
-                    words and the figures; the figures go under the words
-                    when the text is large. */}
                   {focusSet ? (
                     <span className="text-balance">
                       Log {focusType === "warmup" ? "warm-up" : "set"}{" "}
                       <span className="font-mono tabular-nums">
                         {setOrdinal(currentSets, currentSetIndex)}
                       </span>{" "}
-                      <span className="text-base font-semibold opacity-70">
+                      <span className="text-sm font-semibold opacity-75">
                         ·{" "}
                         <span className="font-mono tabular-nums">
                           {nextSetLoad(focusSet, currentExercise, liftUnit)}
@@ -4001,15 +4237,6 @@ export default function WorkoutSession({
               );
             })()}
           </div>
-          <p className="mt-1.5 text-center text-micro text-muted-foreground">
-            <span className="font-mono tabular-nums">{totalSetsCompleted}</span>{" "}
-            of <span className="font-mono tabular-nums">{totalSetsTotal}</span>{" "}
-            sets ·{" "}
-            <span className="font-mono tabular-nums">
-              {sessionWorkFigure.format(sessionWorkFigure.to)}
-            </span>{" "}
-            {sessionWorkFigure.unit}
-          </p>
         </div>
 
         <ConfirmDialog

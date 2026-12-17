@@ -200,11 +200,11 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
           </Button>
 
           {hasPhoto && (
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              fullWidth
               onClick={handleRemove}
               disabled={!!busy}
-              className="w-full py-3 rounded-xl bg-muted chip-edge text-foreground text-sm font-medium flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-60 transition-transform"
             >
               {busy === "removing" ? (
                 <>
@@ -217,7 +217,7 @@ export default function SettingsAvatar({ profile }: { profile: UserProfile }) {
                   Remove photo
                 </>
               )}
-            </button>
+            </Button>
           )}
         </div>
       </BottomSheet>

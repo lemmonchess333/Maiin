@@ -240,60 +240,63 @@ export default function FoodTimeline({
   // row of several is one meal with more servings, and its + adds one now.
   // With the newest time, a second bowl of breakfast oats added at night
   // read "Breakfast · 23:00" and jumped to the top of the day.
-  const grouped = new Map<
-    string,
-    {
-      id: string;
-      foodName: string;
-      slot: ReturnType<typeof mealSlotFor>;
-      meals: Meal[];
-      firstMs: number;
-      totalCal: number;
-      totalPro: number;
-      totalCarb: number;
-      totalFat: number;
+  const { entries, nameCounts } = useMemo(() => {
+    const grouped = new Map<
+      string,
+      {
+        id: string;
+        foodName: string;
+        slot: ReturnType<typeof mealSlotFor>;
+        meals: Meal[];
+        firstMs: number;
+        totalCal: number;
+        totalPro: number;
+        totalCarb: number;
+        totalFat: number;
+      }
+    >();
+    for (const m of meals) {
+      const slot = mealSlotFor(m);
+      const nameKey = (m.foodName || "Meal").toLowerCase().trim();
+      const key = `${slot}-${nameKey}-${portionIdentity(m)}`;
+      const loggedMs = mealLoggedAt(m.createdAt)?.getTime() ?? 0;
+      const existing = grouped.get(key);
+      if (existing) {
+        existing.meals.push(m);
+        if (
+          loggedMs > 0 &&
+          (existing.firstMs === 0 || loggedMs < existing.firstMs)
+        )
+          existing.firstMs = loggedMs;
+        existing.totalCal += safeNum(m.totalCalories);
+        existing.totalPro += safeNum(m.totalProtein);
+        existing.totalCarb += safeNum(m.totalCarbs);
+        existing.totalFat += safeNum(m.totalFat);
+      } else {
+        grouped.set(key, {
+          id: key,
+          foodName: m.foodName || "Meal",
+          slot,
+          meals: [m],
+          firstMs: loggedMs,
+          totalCal: safeNum(m.totalCalories),
+          totalPro: safeNum(m.totalProtein),
+          totalCarb: safeNum(m.totalCarbs),
+          totalFat: safeNum(m.totalFat),
+        });
+      }
     }
-  >();
-  for (const m of meals) {
-    const slot = mealSlotFor(m);
-    const nameKey = (m.foodName || "Meal").toLowerCase().trim();
-    const key = `${slot}-${nameKey}-${portionIdentity(m)}`;
-    const loggedMs = mealLoggedAt(m.createdAt)?.getTime() ?? 0;
-    const existing = grouped.get(key);
-    if (existing) {
-      existing.meals.push(m);
-      if (
-        loggedMs > 0 &&
-        (existing.firstMs === 0 || loggedMs < existing.firstMs)
-      )
-        existing.firstMs = loggedMs;
-      existing.totalCal += safeNum(m.totalCalories);
-      existing.totalPro += safeNum(m.totalProtein);
-      existing.totalCarb += safeNum(m.totalCarbs);
-      existing.totalFat += safeNum(m.totalFat);
-    } else {
-      grouped.set(key, {
-        id: key,
-        foodName: m.foodName || "Meal",
-        slot,
-        meals: [m],
-        firstMs: loggedMs,
-        totalCal: safeNum(m.totalCalories),
-        totalPro: safeNum(m.totalProtein),
-        totalCarb: safeNum(m.totalCarbs),
-        totalFat: safeNum(m.totalFat),
-      });
+    // Newest first; entries with no readable timestamp sink to the bottom.
+    const sorted = Array.from(grouped.values()).sort(
+      (a, b) => b.firstMs - a.firstMs
+    );
+    const counts = new Map<string, number>();
+    for (const group of sorted) {
+      const name = group.foodName.toLowerCase().trim();
+      counts.set(name, (counts.get(name) ?? 0) + 1);
     }
-  }
-  // Newest first; entries with no readable timestamp sink to the bottom.
-  const entries = Array.from(grouped.values()).sort(
-    (a, b) => b.firstMs - a.firstMs
-  );
-  const nameCounts = new Map<string, number>();
-  for (const group of entries) {
-    const name = group.foodName.toLowerCase().trim();
-    nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
-  }
+    return { entries: sorted, nameCounts: counts };
+  }, [meals]);
 
   /* Identical portions can mix text logs and scanned meals. Resolve every
      member so the row can use the first portion that actually has a local

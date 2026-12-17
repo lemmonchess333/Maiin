@@ -36,6 +36,11 @@ import { modelNumber } from "@/lib/foodParseHelpers";
 import { toast } from "@/lib/toast";
 import { logger } from "@/lib/logger";
 import { appErrorMessage } from "@/lib/callableErrors";
+import {
+  classifyCallableError,
+  classifyHttpStatus,
+  recordCallableLatency,
+} from "@/lib/perfTelemetry";
 import { haptic } from "@/lib/haptic";
 import { isPhotoShareSupported, sharePhotoToLibrary } from "@/lib/sharePhoto";
 import FoodCameraModal, {
@@ -163,7 +168,30 @@ async function fetchOpenFoodFacts(barcode: string): Promise<MealResult> {
     `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json` +
     `?fields=product_name,brands,nutriments,serving_size,image_url`;
 
-  const res = await fetch(url);
+  const startedAt =
+    typeof performance !== "undefined" ? performance.now() : Date.now();
+  let res: Response;
+  try {
+    res = await fetch(url);
+  } catch (err) {
+    recordCallableLatency({
+      endpoint: "barcodeLookup",
+      callMs:
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+        startedAt,
+      ok: false,
+      status: classifyCallableError(err),
+    });
+    throw err;
+  }
+  recordCallableLatency({
+    endpoint: "barcodeLookup",
+    callMs:
+      (typeof performance !== "undefined" ? performance.now() : Date.now()) -
+      startedAt,
+    ok: res.ok || res.status === 404,
+    status: res.status === 404 ? "ok" : classifyHttpStatus(res.status),
+  });
   /* An unknown code can come back as a 404 as well as with `status: 0`.
      Either way the database has no such product, which is not a failure
      to reach it. */
@@ -639,35 +667,88 @@ export default function FoodAnalyzer({
        converge on the same persisted shape. */
       const s = isBarcode ? servings : 1;
 
+      const scaleOpt = (
+        val: unknown,
+        factor: number,
+        decimals = 1
+      ): number | undefined => {
+        const n = Number(val);
+        if (!Number.isFinite(n) || n <= 0) return undefined;
+        const mult = decimals === 0 ? 1 : 10 ** decimals;
+        return Math.round(n * factor * mult) / mult;
+      };
+      const scaleMicros = (
+        bag: import("@/hooks/useMeals").MealMicros | undefined,
+        factor: number
+      ): import("@/hooks/useMeals").MealMicros | undefined => {
+        if (!bag) return undefined;
+        const out: import("@/hooks/useMeals").MealMicros = {};
+        for (const [k, v] of Object.entries(bag)) {
+          if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+            out[k as keyof typeof out] = Math.round(v * factor * 10) / 10;
+          }
+        }
+        return Object.keys(out).length > 0 ? out : undefined;
+      };
+
       const persistedItems = isMultiItem
-        ? activeItems.map((item) => ({
-            name: item.name,
-            /* Annotate the portionSize with the multiplier when it isn't
-             1× so the saved entry reads accurately in the diary
-             ("1.5x 1 cup pasta"). Mirrors the existing barcode treatment. */
-            portionSize:
-              item.multiplier !== 1
-                ? `${item.multiplier}x ${item.portionSize}`
-                : item.portionSize,
-            calories: Math.round(modelNumber(item.calories) * item.multiplier),
-            protein: Math.round(modelNumber(item.protein) * item.multiplier),
-            carbs: Math.round(modelNumber(item.carbs) * item.multiplier),
-            fat: Math.round(modelNumber(item.fat) * item.multiplier),
-          }))
-        : meal.items.map((item) => ({
-            ...item,
-            portionSize:
-              s !== 1 ? `${s}x ${item.portionSize}` : item.portionSize,
-            /* safeNum here matches the multi-item branch above: a 200
-               body whose item carries "~30g" or omits a field would
-               otherwise persist NaN into the diary doc (setDocGuarded
-               strips undefined, not NaN) and poison every downstream
-               consumer that sums item macros. */
-            calories: Math.round(modelNumber(item.calories) * s),
-            protein: Math.round(modelNumber(item.protein) * s),
-            carbs: Math.round(modelNumber(item.carbs) * s),
-            fat: Math.round(modelNumber(item.fat) * s),
-          }));
+        ? activeItems.map((item) => {
+            const fiber = scaleOpt(item.fiber, item.multiplier, 1);
+            const sugar = scaleOpt(item.sugar, item.multiplier, 1);
+            const sodium = scaleOpt(item.sodium, item.multiplier, 0);
+            const micros = scaleMicros(item.micros, item.multiplier);
+            return {
+              name: item.name,
+              /* Annotate the portionSize with the multiplier when it isn't
+               1× so the saved entry reads accurately in the diary
+               ("1.5x 1 cup pasta"). Mirrors the existing barcode treatment. */
+              portionSize:
+                item.multiplier !== 1
+                  ? `${item.multiplier}x ${item.portionSize}`
+                  : item.portionSize,
+              calories: Math.round(
+                modelNumber(item.calories) * item.multiplier
+              ),
+              protein: Math.round(modelNumber(item.protein) * item.multiplier),
+              carbs: Math.round(modelNumber(item.carbs) * item.multiplier),
+              fat: Math.round(modelNumber(item.fat) * item.multiplier),
+              ...(fiber !== undefined ? { fiber } : {}),
+              ...(sugar !== undefined ? { sugar } : {}),
+              ...(sodium !== undefined ? { sodium } : {}),
+              ...(micros ? { micros } : {}),
+            };
+          })
+        : meal.items.map((item) => {
+            const {
+              fiber: rawFiber,
+              sugar: rawSugar,
+              sodium: rawSodium,
+              micros: rawMicros,
+              ...rest
+            } = item;
+            const fiber = scaleOpt(rawFiber, s, 1);
+            const sugar = scaleOpt(rawSugar, s, 1);
+            const sodium = scaleOpt(rawSodium, s, 0);
+            const micros = scaleMicros(rawMicros, s);
+            return {
+              ...rest,
+              portionSize:
+                s !== 1 ? `${s}x ${item.portionSize}` : item.portionSize,
+              /* safeNum here matches the multi-item branch above: a 200
+                 body whose item carries "~30g" or omits a field would
+                 otherwise persist NaN into the diary doc (setDocGuarded
+                 strips undefined, not NaN) and poison every downstream
+                 consumer that sums item macros. */
+              calories: Math.round(modelNumber(item.calories) * s),
+              protein: Math.round(modelNumber(item.protein) * s),
+              carbs: Math.round(modelNumber(item.carbs) * s),
+              fat: Math.round(modelNumber(item.fat) * s),
+              ...(fiber !== undefined ? { fiber } : {}),
+              ...(sugar !== undefined ? { sugar } : {}),
+              ...(sodium !== undefined ? { sodium } : {}),
+              ...(micros ? { micros } : {}),
+            };
+          });
 
       /* Diary row name derived from items, not from the AI's
        generated container title. F4 audit found that the model
@@ -688,34 +769,75 @@ export default function FoodAnalyzer({
         ? meal.foodName
         : buildFoodNameFromItems(persistedItems, meal.foodName);
 
-      const scaleMicros = (
-        bag: import("@/hooks/useMeals").MealMicros | undefined,
-        factor: number
-      ): import("@/hooks/useMeals").MealMicros | undefined => {
-        if (!bag) return undefined;
-        const out: import("@/hooks/useMeals").MealMicros = {};
-        for (const [k, v] of Object.entries(bag)) {
+      const sumOptional = (
+        values: (number | undefined)[],
+        decimals = 1
+      ): number | undefined => {
+        let sum = 0;
+        let any = false;
+        for (const v of values) {
           if (typeof v === "number" && Number.isFinite(v) && v > 0) {
-            out[k as keyof typeof out] = Math.round(v * factor * 10) / 10;
+            sum += v;
+            any = true;
+          }
+        }
+        if (!any) return undefined;
+        const mult = decimals === 0 ? 1 : 10 ** decimals;
+        return Math.round(sum * mult) / mult;
+      };
+      const sumMicroBags = (
+        bags: (import("@/hooks/useMeals").MealMicros | undefined)[]
+      ): import("@/hooks/useMeals").MealMicros | undefined => {
+        const out: import("@/hooks/useMeals").MealMicros = {};
+        for (const bag of bags) {
+          if (!bag) continue;
+          for (const [k, v] of Object.entries(bag)) {
+            if (typeof v === "number" && Number.isFinite(v) && v > 0) {
+              const key = k as keyof typeof out;
+              out[key] = Math.round(((out[key] ?? 0) + v) * 10) / 10;
+            }
           }
         }
         return Object.keys(out).length > 0 ? out : undefined;
       };
-      const scaledFiber =
-        !isMultiItem && meal.totalFiber != null
-          ? Math.round(meal.totalFiber * s * 10) / 10
-          : undefined;
-      const scaledSugar =
-        !isMultiItem && meal.totalSugar != null
-          ? Math.round(meal.totalSugar * s * 10) / 10
-          : undefined;
-      const scaledSodium =
-        !isMultiItem && meal.totalSodium != null
-          ? Math.round(meal.totalSodium * s)
-          : undefined;
-      const scaledMicros = !isMultiItem
-        ? scaleMicros(meal.totalMicros, s)
-        : undefined;
+
+      const scaledFiber = isMultiItem
+        ? sumOptional(
+            persistedItems.map((i) => i.fiber),
+            1
+          )
+        : meal.totalFiber != null
+          ? scaleOpt(meal.totalFiber, s, 1)
+          : sumOptional(
+              persistedItems.map((i) => i.fiber),
+              1
+            );
+      const scaledSugar = isMultiItem
+        ? sumOptional(
+            persistedItems.map((i) => i.sugar),
+            1
+          )
+        : meal.totalSugar != null
+          ? scaleOpt(meal.totalSugar, s, 1)
+          : sumOptional(
+              persistedItems.map((i) => i.sugar),
+              1
+            );
+      const scaledSodium = isMultiItem
+        ? sumOptional(
+            persistedItems.map((i) => i.sodium),
+            0
+          )
+        : meal.totalSodium != null
+          ? scaleOpt(meal.totalSodium, s, 0)
+          : sumOptional(
+              persistedItems.map((i) => i.sodium),
+              0
+            );
+      const scaledMicros = isMultiItem
+        ? sumMicroBags(persistedItems.map((i) => i.micros))
+        : (scaleMicros(meal.totalMicros, s) ??
+          sumMicroBags(persistedItems.map((i) => i.micros)));
 
       const mealRef = await createMealEntry(uid, {
         date,
@@ -783,6 +905,10 @@ export default function FoodAnalyzer({
         protein: Math.round(displayTotals.protein),
         carbs: Math.round(displayTotals.carbs),
         fat: Math.round(displayTotals.fat),
+        ...(scaledFiber !== undefined ? { fiber: scaledFiber } : {}),
+        ...(scaledSugar !== undefined ? { sugar: scaledSugar } : {}),
+        ...(scaledSodium !== undefined ? { sodium: scaledSodium } : {}),
+        ...(scaledMicros ? { micros: scaledMicros } : {}),
         servingSize: persistedItems[0]?.portionSize ?? "1 serving",
         source: meal.barcode ? "barcode" : "photo",
       });
@@ -878,6 +1004,18 @@ export default function FoodAnalyzer({
       totalProtein: modelNumber(activeResult.totalProtein),
       totalCarbs: modelNumber(activeResult.totalCarbs),
       totalFat: modelNumber(activeResult.totalFat),
+      ...(activeResult.totalFiber != null
+        ? { totalFiber: activeResult.totalFiber }
+        : {}),
+      ...(activeResult.totalSugar != null
+        ? { totalSugar: activeResult.totalSugar }
+        : {}),
+      ...(activeResult.totalSodium != null
+        ? { totalSodium: activeResult.totalSodium }
+        : {}),
+      ...(activeResult.totalMicros
+        ? { totalMicros: activeResult.totalMicros }
+        : {}),
       confidence: activeResult.confidence ?? "low",
       barcode: activeResult.barcode,
       brand: activeResult.brand,
@@ -1244,18 +1382,18 @@ export default function FoodAnalyzer({
                   informs, it doesn't block. */}
               {activeResult.confidence === "low" && (
                 <div
-                  className="sticky top-0 z-10 px-3 py-2.5 rounded-xl border border-warning/30 bg-warning-bg text-warning-strong flex items-start gap-2"
+                  className="sticky top-0 z-10 px-3 py-2.5 rounded-xl border border-border bg-muted text-foreground flex items-start gap-2"
                   role="status"
                 >
                   <AlertTriangle
-                    className="size-4 shrink-0 mt-0.5"
+                    className="size-4 shrink-0 mt-0.5 text-warning-strong"
                     aria-hidden="true"
                   />
                   <div className="text-xs leading-relaxed">
                     <span className="font-semibold">
                       AI estimate. Review carefully.
                     </span>
-                    <span className="ml-1 opacity-80">
+                    <span className="ml-1 text-muted-foreground">
                       Some items may need correcting before you save.
                     </span>
                   </div>

@@ -116,6 +116,7 @@ export default function NotificationsSection({
     loading: pushLoading,
   } = usePushSettings();
   const [pushBusy, setPushBusy] = useState(false);
+  const pushBusyRef = useRef(false);
   // Old native binaries without FirebaseMessaging keep every reminder on
   // the phone; push is set up only where the delivery channel exists.
   const pushOffered = isRemotePushOffered();
@@ -250,7 +251,7 @@ export default function NotificationsSection({
       {permission === "denied" && anyReminderOn && (
         <div
           role="alert"
-          className="flex items-start gap-3 p-3 rounded-lg border border-warning/15 bg-warning-bg"
+          className="flex items-start gap-3 p-3 rounded-lg border border-border bg-muted"
         >
           <AlertTriangle className="size-4 mt-[2px] shrink-0 text-warning-strong" />
           <div className="space-y-1">
@@ -559,7 +560,8 @@ export default function NotificationsSection({
                 label={`Toggle ${label} push`}
                 disabled={pushLoading || pushBusy || remindersLoading}
                 onChange={async () => {
-                  if (pushBusy || pushLoading) return;
+                  if (pushBusyRef.current || pushBusy || pushLoading) return;
+                  pushBusyRef.current = true;
                   haptic("light");
                   setPushBusy(true);
                   const next = !(pushConsent.enabled && pushConsent[type]);
@@ -583,6 +585,7 @@ export default function NotificationsSection({
                       "Couldn’t save notification settings. Try again when you’re online."
                     );
                   } finally {
+                    pushBusyRef.current = false;
                     setPushBusy(false);
                   }
                 }}
@@ -650,12 +653,7 @@ export function ReminderDiagnostics({
           </span>
         )}
       </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={onTest}
-        className="ml-auto shrink-0"
-      >
+      <Button variant="ghost" onClick={onTest} className="ml-auto shrink-0">
         Send test
       </Button>
     </div>

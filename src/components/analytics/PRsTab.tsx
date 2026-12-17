@@ -152,7 +152,8 @@ function LiftPRRow({ pr }: { pr: LiftPR }) {
     <Link
       key={pr.name}
       to={`/history/exercise/${encodeURIComponent(pr.name)}`}
-      className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 active:bg-muted transition-colors"
+      onClick={() => haptic("light")}
+      className="flex min-h-[44px] items-center gap-3 px-4 py-3 hover:bg-muted/40 active:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
     >
       {/* The exercise's drawing, as Train's rows and the finish screen's
           new bests show it (DS3). A faded orange bolt stood here on every

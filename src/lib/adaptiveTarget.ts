@@ -100,6 +100,10 @@ export interface CapState {
   lastApplied: number;
   /** ISO timestamp of the last application. */
   lastAppliedAt: string;
+  /** Learned maintenance at the time of application so goal switches and
+   *  stale/frozen holds never invert a safety-floored lastApplied back into
+   *  an inflated phantom maintenance. */
+  maintenance?: number;
 }
 
 export interface ApplyWeeklyCapInput {
@@ -372,7 +376,12 @@ export function resolveAdaptiveTarget(
         showWarmup: false,
         warmupFraction: Math.max(latched, 1),
         stalled: false,
-        maintenance: capPrev.lastApplied - goalOffset,
+        maintenance:
+          typeof capPrev.maintenance === "number" &&
+          Number.isFinite(capPrev.maintenance) &&
+          capPrev.maintenance > 0
+            ? capPrev.maintenance
+            : capPrev.lastApplied - goalOffset,
         // No estimate runs during the freeze.
         personalTarget: null,
       },
@@ -422,7 +431,12 @@ export function resolveAdaptiveTarget(
         showWarmup: loaded,
         warmupFraction: Math.max(latched, liveFraction),
         stalled: loaded && liveFraction + 0.001 < latched,
-        maintenance: capPrev.lastApplied - goalOffset,
+        maintenance:
+          typeof capPrev.maintenance === "number" &&
+          Number.isFinite(capPrev.maintenance) &&
+          capPrev.maintenance > 0
+            ? capPrev.maintenance
+            : capPrev.lastApplied - goalOffset,
         // The gate is down: no fresh estimate to point at.
         personalTarget: null,
       },
@@ -464,6 +478,20 @@ export function resolveAdaptiveTarget(
   const warmupFraction = Math.max(latched, liveFraction);
   const stalled = loaded && !result.ready && liveFraction + 0.001 < latched;
 
+  const roundedMaintenance =
+    result.learnedTDEE != null ? Math.round(result.learnedTDEE) : undefined;
+  const nextCapState =
+    cap == null
+      ? null
+      : cap.capState === capPrev
+        ? cap.capState
+        : {
+            ...cap.capState,
+            ...(roundedMaintenance !== undefined
+              ? { maintenance: roundedMaintenance }
+              : {}),
+          };
+
   return {
     view: {
       active: true,
@@ -476,12 +504,12 @@ export function resolveAdaptiveTarget(
       maintenance:
         resolved.source !== "learned"
           ? null
-          : result.learnedTDEE != null
-            ? Math.round(result.learnedTDEE)
+          : roundedMaintenance !== undefined
+            ? roundedMaintenance
             : resolved.value - goalOffset,
       personalTarget,
     },
-    capState: cap?.capState ?? null,
+    capState: nextCapState,
     capChanged: cap?.changed ?? false,
   };
 }

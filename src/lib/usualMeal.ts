@@ -89,6 +89,12 @@ export function usualMeal(
     pro: chosen.totalProtein,
     carb: chosen.totalCarbs,
     fat: chosen.totalFat,
+    ...(chosen.totalFiber != null ? { fiber: chosen.totalFiber } : {}),
+    ...(chosen.totalSugar != null ? { sugar: chosen.totalSugar } : {}),
+    ...(chosen.totalSodium != null ? { sodium: chosen.totalSodium } : {}),
+    ...(chosen.totalMicros && Object.keys(chosen.totalMicros).length > 0
+      ? { micros: chosen.totalMicros }
+      : {}),
     portionSize:
       chosen.items.length === 1
         ? chosen.items[0].portionSize || "1 serving"

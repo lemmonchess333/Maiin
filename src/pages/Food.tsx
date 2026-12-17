@@ -46,7 +46,11 @@ import { copySelectedMeals, type MealCopySelection } from "@/lib/mealCopy";
 import { buildCopyPreviousDay } from "@/lib/copyYesterday";
 import { usualMeal, usualMealHeading, usualMealPortion } from "@/lib/usualMeal";
 import { duplicatedServingPayload } from "@/lib/servingEdit";
-import { parseFoodText, getFoodSuggestions } from "@/lib/nlFoodParser";
+import {
+  applyFoodSuggestionToInput,
+  parseFoodText,
+  getFoodSuggestions,
+} from "@/lib/nlFoodParser";
 import type { ParsedFood, FoodSuggestion } from "@/lib/nlFoodParser";
 import { modelNumber, parseModelNumber, safeNum } from "@/lib/foodParseHelpers";
 import { BookOpen, Pencil, X } from "lucide-react";
@@ -399,6 +403,8 @@ export default function Food() {
     touchFavourite,
     getTimeRelevant,
     favourites,
+    error: favouritesError,
+    retry: retryFavourites,
     removeFavourite,
     restoreFavourite,
     updateFavourite,
@@ -1082,12 +1088,7 @@ export default function Food() {
   }, [offSearchQuery, offRetryNonce]);
 
   const handleSuggestionSelect = (suggestion: FoodSuggestion) => {
-    const parts = nlInput.split(/,/);
-    const lastPart = (parts[parts.length - 1] || "").trim();
-    const qtyMatch = lastPart.match(/^(\d+(?:\.\d+)?)\s*/);
-    const prefix = qtyMatch ? qtyMatch[1] + " " : "";
-    parts[parts.length - 1] = " " + prefix + suggestion.name.toLowerCase();
-    setNlInput(parts.join(",").trim());
+    setNlInput(applyFoodSuggestionToInput(nlInput, suggestion.name));
     setSuggestionsActive(false);
   };
 
@@ -1791,6 +1792,12 @@ export default function Food() {
         pro: f.protein,
         carb: f.carbs,
         fat: f.fat,
+        ...(f.fiber != null ? { fiber: f.fiber } : {}),
+        ...(f.sugar != null ? { sugar: f.sugar } : {}),
+        ...(f.sodium != null ? { sodium: f.sodium } : {}),
+        ...(f.micros && Object.keys(f.micros).length > 0
+          ? { micros: f.micros }
+          : {}),
         portionSize: f.servingSize || "1 serving",
         /* favouriteId enables the long-press → remove flow on
            chips that came from the user's pantry. Recents /
@@ -1885,6 +1892,19 @@ export default function Food() {
         pro: entry.meal.totalProtein || 0,
         carb: entry.meal.totalCarbs || 0,
         fat: entry.meal.totalFat || 0,
+        ...(entry.meal.totalFiber != null
+          ? { fiber: entry.meal.totalFiber }
+          : {}),
+        ...(entry.meal.totalSugar != null
+          ? { sugar: entry.meal.totalSugar }
+          : {}),
+        ...(entry.meal.totalSodium != null
+          ? { sodium: entry.meal.totalSodium }
+          : {}),
+        ...(entry.meal.totalMicros &&
+        Object.keys(entry.meal.totalMicros).length > 0
+          ? { micros: entry.meal.totalMicros }
+          : {}),
         portionSize:
           items.length === 1 ? items[0].portionSize || "1 serving" : "1 meal",
         /* FOOD-01: multi-item historical meals repeat as a BUNDLE — the
@@ -1904,6 +1924,12 @@ export default function Food() {
                   protein: safeNum(it.protein),
                   carbs: safeNum(it.carbs),
                   fat: safeNum(it.fat),
+                  ...(it.fiber != null ? { fiber: it.fiber } : {}),
+                  ...(it.sugar != null ? { sugar: it.sugar } : {}),
+                  ...(it.sodium != null ? { sodium: it.sodium } : {}),
+                  ...(it.micros && Object.keys(it.micros).length > 0
+                    ? { micros: it.micros }
+                    : {}),
                 })),
               }
             : undefined,
@@ -2377,9 +2403,10 @@ export default function Food() {
     />
   );
   const readError = mealsError ? (
-    <div
+    <Card
+      tone="flat"
       role="alert"
-      className="ds-card flex items-center justify-between gap-3 p-4"
+      className="flex items-center justify-between gap-3"
     >
       <p className="text-sm">Couldn’t load your food diary.</p>
       <Button
@@ -2392,7 +2419,7 @@ export default function Food() {
       >
         {mealsLoading ? "Retrying…" : "Retry"}
       </Button>
-    </div>
+    </Card>
   ) : null;
   // Keep date navigation available during a cold read or failure. A failed
   // read is never painted as a successful day with zero calories.
@@ -2409,7 +2436,6 @@ export default function Food() {
         lead={dateBar}
         actions={<FoodTargetsLink />}
         banner={<FoodOfflineBanner />}
-        style={{ paddingBottom: "var(--page-bottom-pad)" }}
       >
         {mealsError ? readError : <FoodSkeleton />}
       </PageShell>
@@ -2428,11 +2454,6 @@ export default function Food() {
       lead={dateBar}
       actions={<FoodTargetsLink />}
       banner={<FoodOfflineBanner />}
-      /* Bottom padding hooks into the canonical --page-bottom-pad token
-         (tab-bar height + env(safe-area-inset-bottom) + 1rem) so the last
-         meal section clears the home indicator on
-         notched iPhones. A hardcoded pb ignores the inset. */
-      style={{ paddingBottom: "var(--page-bottom-pad)" }}
     >
       <PullToRefreshIndicator
         pull={pull}
@@ -3062,6 +3083,8 @@ export default function Food() {
           <MyFoodsSheet
             open
             favourites={visibleFavourites}
+            error={favouritesError}
+            onRetry={retryFavourites}
             onClose={() => setMyFoodsOpen(false)}
             onLog={handleLogMyFood}
             onChoosePortion={(food) => {

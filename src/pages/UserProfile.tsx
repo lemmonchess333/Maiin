@@ -396,7 +396,7 @@ function ProfileContent({
 
       {/* Editorial Athlete Hero Card */}
       <Card tone="flat" className="space-y-3" data-testid="profile-hero-card">
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           {/* No photo or sport ring for someone you blocked. */}
           <div
             data-testid="profile-avatar-ring"
@@ -416,7 +416,7 @@ function ProfileContent({
               />
             </div>
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[min(100%,10rem)] flex-1">
             {/* Two lines, then an ellipsis: the name is how a reader knows
                 whose profile this is, and one line cut a long one to
                 "Christopher Ale…" at 320px. */}
@@ -540,7 +540,7 @@ function ProfileContent({
                     />
                     <div
                       {...menuProps}
-                      className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-border/50 bg-card shadow-xl transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
+                      className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-border/50 bg-card elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                     >
                       <button
                         type="button"
@@ -900,7 +900,9 @@ function ProfileContent({
               />
             ) : filteredPosts.length > 0 ? (
               filteredPosts.map((item) => (
-                <ActivityCard key={item.id} feedItem={item} onDeleted={retry} />
+                <div key={item.id} className="ds-cv-feed-item">
+                  <ActivityCard feedItem={item} onDeleted={retry} />
+                </div>
               ))
             ) : isOwnProfile ? (
               <EmptyState

@@ -80,6 +80,21 @@ describe("renameRun", () => {
       });
     }
   });
+
+  it("settles immediately when renaming a previously synced run offline", async () => {
+    Object.defineProperty(navigator, "onLine", {
+      configurable: true,
+      value: false,
+    });
+    try {
+      expect(await renameRun("u1", "r-1", "Trail loop")).toBe("Trail loop");
+    } finally {
+      Object.defineProperty(navigator, "onLine", {
+        configurable: true,
+        value: true,
+      });
+    }
+  });
 });
 
 describe("runRenameValue", () => {

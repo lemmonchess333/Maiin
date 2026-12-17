@@ -68,6 +68,7 @@ export default function HeartRateSensorSection() {
   const [found, setFound] = useState<PairedSensor[]>([]);
   const [noneFound, setNoneFound] = useState(false);
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [bpm, setBpm] = useState<number | null>(null);
   const stopSearchRef = useRef<(() => void) | null>(null);
@@ -157,50 +158,79 @@ export default function HeartRateSensorSection() {
   }
 
   async function startSearch() {
+    if (busyRef.current) return;
     haptic("light");
     setError(null);
     setFound([]);
     setNoneFound(false);
     setSearching(true);
     const id = ++searchIdRef.current;
-    const stop = await scanForHeartRateSensors((sensor) =>
-      setFound((list) =>
-        list.some((known) => known.id === sensor.id) ? list : [...list, sensor]
-      )
-    );
-    // Ended while the scan was starting (the page left, the radio read
-    // off, Bluetooth refused): it stops now.
-    if (!mountedRef.current || id !== searchIdRef.current) {
-      stop();
-      return;
+    try {
+      const stop = await scanForHeartRateSensors((sensor) =>
+        setFound((list) =>
+          list.some((known) => known.id === sensor.id)
+            ? list
+            : [...list, sensor]
+        )
+      );
+      // Ended while the scan was starting (the page left, the radio read
+      // off, Bluetooth refused): it stops now.
+      if (!mountedRef.current || id !== searchIdRef.current) {
+        stop();
+        return;
+      }
+      stopSearchRef.current = stop;
+    } catch {
+      if (!mountedRef.current) return;
+      setSearching(false);
+      setError("Couldn’t start searching for sensors. Try again.");
     }
-    stopSearchRef.current = stop;
   }
 
   async function pair(sensor: PairedSensor) {
+    if (busyRef.current) return;
+    busyRef.current = true;
     endSearch();
     setBusy(true);
     setError(null);
-    const next = await pairHeartRateSensor(sensor.id);
-    if (!mountedRef.current) return;
-    setBusy(false);
-    if (next?.paired) {
-      setStatus(next);
-      haptic("success");
-    } else {
-      setError("Couldn’t pair that sensor. Try again.");
+    try {
+      const next = await pairHeartRateSensor(sensor.id);
+      if (!mountedRef.current) return;
+      if (next?.paired) {
+        setStatus(next);
+        haptic("success");
+      } else {
+        setError("Couldn’t pair that sensor. Try again.");
+      }
+    } catch {
+      if (mountedRef.current) {
+        setError("Couldn’t pair that sensor. Try again.");
+      }
+    } finally {
+      busyRef.current = false;
+      if (mountedRef.current) setBusy(false);
     }
   }
 
   async function forget() {
+    if (busyRef.current) return;
+    busyRef.current = true;
     haptic("light");
     setBusy(true);
     setError(null);
-    const next = await forgetHeartRateSensor();
-    if (!mountedRef.current) return;
-    setBusy(false);
-    if (next) setStatus(next);
-    else setError("Couldn’t forget the sensor. Try again.");
+    try {
+      const next = await forgetHeartRateSensor();
+      if (!mountedRef.current) return;
+      if (next) setStatus(next);
+      else setError("Couldn’t forget the sensor. Try again.");
+    } catch {
+      if (mountedRef.current) {
+        setError("Couldn’t forget the sensor. Try again.");
+      }
+    } finally {
+      busyRef.current = false;
+      if (mountedRef.current) setBusy(false);
+    }
   }
 
   const blocked = status.available ? blockedReason(status) : null;
@@ -337,7 +367,11 @@ export default function HeartRateSensorSection() {
             )}
           </div>
         )}
-        {error && <p className="text-xs text-destructive-strong">{error}</p>}
+        {error && (
+          <p role="alert" className="text-xs text-destructive-strong">
+            {error}
+          </p>
+        )}
       </div>
     </div>
   );

@@ -10,9 +10,10 @@
  *     finish out of order cannot resurrect or revoke Pro.
  *   - Billing grace keeps Pro until the grace period ends; a refund or
  *     revocation (an expiry in the past) reads as inactive.
- *   - A sandbox purchase is free, so it grants Pro only to a uid on
- *     REVENUECAT_SANDBOX_UIDS. For anyone else it counts as no entitlement,
- *     and an unset or empty list grants it to nobody.
+ *   - App Store sandbox purchases (`app_store`, `mac_app_store`) grant Pro
+ *     for any account (App Review / TestFlight); non-App-Store sandbox
+ *     purchases (web checkout links, Play) grant Pro only to a uid on
+ *     REVENUECAT_SANDBOX_UIDS, and an unset or empty list grants them to nobody.
  *   - The webhook secret check fails closed: no secret, no entry.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
@@ -392,51 +393,90 @@ describe("planEntitlementWrite", () => {
   });
 
   describe("sandbox purchases", () => {
-    const sandbox = (options) => snapshot({ sandbox: true, ...options });
+    const appStoreSandbox = (options) =>
+      snapshot({ store: "app_store", sandbox: true, ...options });
+    const webSandbox = (options) =>
+      snapshot({ store: "rc_billing", sandbox: true, ...options });
     const LISTED = { sandboxAllowed: true };
 
-    it("grant Pro when the uid is on the list", () => {
-      const plan = rc.planEntitlementWrite(FREE, sandbox(), LISTED);
+    it("grant Pro for App Store and Mac App Store sandbox purchases on any account", () => {
+      for (const store of ["app_store", "mac_app_store"]) {
+        for (const options of [
+          undefined,
+          {},
+          { sandboxAllowed: false },
+          LISTED,
+        ]) {
+          const name = `${store} / ${JSON.stringify(options)}`;
+          const plan = rc.planEntitlementWrite(
+            FREE,
+            appStoreSandbox({ store }),
+            options
+          );
+          expect(plan.result, name).toBe("granted");
+          expect(plan.sandboxRefused, name).toBeUndefined();
+          expect(plan.write, name).toMatchObject({
+            subscriptionTier: "pro",
+            subscriptionSource: "ios_iap",
+            subscriptionExpiresAt: iso(NOW + 30 * DAY),
+            revenueCat: { entitlementActive: true, sandbox: true, store },
+          });
+        }
+      }
+    });
+
+    it("grant Pro for non-App-Store sandbox purchases when the uid is on the list", () => {
+      const plan = rc.planEntitlementWrite(FREE, webSandbox(), LISTED);
       expect(plan.result).toBe("granted");
       expect(plan.sandboxRefused).toBeUndefined();
       expect(plan.write).toMatchObject({
         subscriptionTier: "pro",
-        subscriptionSource: "ios_iap",
+        subscriptionSource: "stripe",
         subscriptionExpiresAt: iso(NOW + 30 * DAY),
-        revenueCat: { entitlementActive: true, sandbox: true },
+        revenueCat: {
+          entitlementActive: true,
+          sandbox: true,
+          store: "rc_billing",
+        },
       });
     });
 
-    it("grant nothing to anyone else, and say they were refused", () => {
+    it("refuse non-App-Store sandbox purchases for unlisted uids across web and Play", () => {
       // Only `true` lets one through: a missing option fails closed.
-      for (const options of [
-        undefined,
-        {},
-        { sandboxAllowed: false },
-        { sandboxAllowed: "true" },
-        { sandboxAllowed: 1 },
-      ]) {
-        const name = JSON.stringify(options);
-        const plan = rc.planEntitlementWrite(FREE, sandbox(), options);
-        expect(plan.result, name).toBe("not-ours");
-        expect(plan.sandboxRefused, name).toBe(true);
-        expect(plan.write, name).toEqual({
-          revenueCat: {
-            entitlementActive: false,
-            productId: MONTHLY,
-            store: "app_store",
-            expiresAt: iso(NOW + 30 * DAY),
-            sandbox: true,
-            syncedAtMs: NOW,
-            period: "month",
-            willRenew: true,
-            periodType: "normal",
-          },
-        });
+      for (const store of ["rc_billing", "stripe", "paddle", "play_store"]) {
+        for (const options of [
+          undefined,
+          {},
+          { sandboxAllowed: false },
+          { sandboxAllowed: "true" },
+          { sandboxAllowed: 1 },
+        ]) {
+          const name = `${store} / ${JSON.stringify(options)}`;
+          const plan = rc.planEntitlementWrite(
+            FREE,
+            webSandbox({ store }),
+            options
+          );
+          expect(plan.result, name).toBe("not-ours");
+          expect(plan.sandboxRefused, name).toBe(true);
+          expect(plan.write, name).toEqual({
+            revenueCat: {
+              entitlementActive: false,
+              productId: MONTHLY,
+              store,
+              expiresAt: iso(NOW + 30 * DAY),
+              sandbox: true,
+              syncedAtMs: NOW,
+              period: "month",
+              willRenew: true,
+              periodType: "normal",
+            },
+          });
+        }
       }
     });
 
-    it("leave Pro from another source alone", () => {
+    it("leave Pro from another source alone when a non-App-Store sandbox purchase is refused", () => {
       const cases = {
         stripe: { subscriptionTier: "pro", subscriptionSource: "stripe" },
         "legacy Apple path": {
@@ -447,7 +487,7 @@ describe("planEntitlementWrite", () => {
         lifetime: rcPro({ planKind: "lifetime" }),
       };
       for (const [name, userData] of Object.entries(cases)) {
-        const plan = rc.planEntitlementWrite(userData, sandbox());
+        const plan = rc.planEntitlementWrite(userData, webSandbox());
         expect(plan.sandboxRefused, name).toBe(true);
         expect(Object.keys(plan.write), name).toEqual(["revenueCat"]);
         expect(plan.write.revenueCat.entitlementActive, name).toBe(false);
@@ -455,41 +495,52 @@ describe("planEntitlementWrite", () => {
     });
 
     it("do not make RevenueCat the owner of Pro it never granted", () => {
-      // Legacy Apple Pro, then a refused sandbox purchase, then that
+      // Legacy Apple Pro, then a refused web sandbox purchase, then that
       // purchase lapsing. Had the refusal been recorded as an active
       // entitlement, the lapse would take the Apple Pro away.
       const legacyApple = {
         subscriptionTier: "pro",
         subscriptionSource: "ios_iap",
       };
-      const refusal = rc.planEntitlementWrite(legacyApple, sandbox());
+      const refusal = rc.planEntitlementWrite(legacyApple, webSandbox());
       const lapse = rc.planEntitlementWrite(
         { ...legacyApple, ...refusal.write },
-        sandbox({ expires: NOW + DAY, requestMs: NOW + 2 * DAY })
+        webSandbox({ expires: NOW + DAY, requestMs: NOW + 2 * DAY })
       );
       expect(lapse.result).toBe("not-ours");
       expect(Object.keys(lapse.write)).toEqual(["revenueCat"]);
     });
 
-    it("take back the Pro a sandbox purchase gave once the uid is off the list", () => {
-      const tester = rcPro({
-        revenueCat: { ...rcPro().revenueCat, sandbox: true },
-      });
-      const plan = rc.planEntitlementWrite(tester, sandbox());
+    it("take back the Pro a web sandbox purchase gave once the uid is off the list", () => {
+      const tester = {
+        subscriptionTier: "pro",
+        subscriptionSource: "stripe",
+        subscriptionExpiresAt: iso(NOW + 2 * DAY),
+        revenueCat: {
+          ...rcPro().revenueCat,
+          store: "rc_billing",
+          sandbox: true,
+        },
+      };
+      const plan = rc.planEntitlementWrite(tester, webSandbox());
       expect(plan.result).toBe("revoked");
       expect(plan.sandboxRefused).toBe(true);
       expect(plan.write).toMatchObject({
         subscriptionTier: "free",
         subscriptionSource: null,
         subscriptionExpiresAt: null,
-        revenueCat: { entitlementActive: false, sandbox: true },
+        revenueCat: {
+          entitlementActive: false,
+          sandbox: true,
+          store: "rc_billing",
+        },
       });
     });
 
     it("are not refused once they have lapsed anyway", () => {
       const plan = rc.planEntitlementWrite(
         FREE,
-        sandbox({ expires: NOW - DAY })
+        webSandbox({ expires: NOW - DAY })
       );
       expect(plan.result).toBe("not-ours");
       expect(plan.sandboxRefused).toBeUndefined();
@@ -809,19 +860,29 @@ describe("trials", () => {
   });
 
   it("records a sandbox trial only where the sandbox purchase counts", () => {
-    const allowed = rc.planEntitlementWrite(
+    const appStore = rc.planEntitlementWrite(
       LONDON,
-      trialSnapshot({ sandbox: true }),
+      trialSnapshot({ store: "app_store", sandbox: true })
+    );
+    expect(appStore.write.subscriptionTrial).toMatchObject({ willRenew: true });
+    expect(appStore.write.hasUsedTrial).toBe(true);
+
+    const listedWeb = rc.planEntitlementWrite(
+      LONDON,
+      trialSnapshot({ store: "rc_billing", sandbox: true }),
       { sandboxAllowed: true }
     );
-    expect(allowed.write.subscriptionTrial).toMatchObject({ willRenew: true });
-    expect(allowed.write.hasUsedTrial).toBe(true);
-    const refused = rc.planEntitlementWrite(
+    expect(listedWeb.write.subscriptionTrial).toMatchObject({
+      willRenew: true,
+    });
+    expect(listedWeb.write.hasUsedTrial).toBe(true);
+
+    const refusedWeb = rc.planEntitlementWrite(
       LONDON,
-      trialSnapshot({ sandbox: true })
+      trialSnapshot({ store: "rc_billing", sandbox: true })
     );
-    expect(refused.write).not.toHaveProperty("subscriptionTrial");
-    expect(refused.write).not.toHaveProperty("hasUsedTrial");
+    expect(refusedWeb.write).not.toHaveProperty("subscriptionTrial");
+    expect(refusedWeb.write).not.toHaveProperty("hasUsedTrial");
   });
 
   it("stamps hasUsedTrial once a real RevenueCat trial is observed, including on lapse", () => {

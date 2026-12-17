@@ -21,11 +21,11 @@ import {
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
+import { useMenuButton } from "@/hooks/useMenuButton";
 import { blockUser } from "@/lib/socialApi";
 import { getTimeAgo } from "@/lib/timeAgo";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
-import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
 import ProfileLink from "@/components/social/ProfileLink";
@@ -79,7 +79,7 @@ export default function SpacePostCard({
   const liftUnit = useLiftUnit();
   const uid = useUid();
   const { addBlocked } = useBlockedUsers();
-  const [showMenu, setShowMenu] = useState(false);
+  const menu = useMenuButton();
   const [showReport, setShowReport] = useState(false);
   const [showBlockConfirm, setShowBlockConfirm] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -137,7 +137,12 @@ export default function SpacePostCard({
   };
 
   return (
-    <article className="relative rounded-2xl bg-card surface-flat overflow-hidden touch-manipulation">
+    <article
+      className={cn(
+        "relative rounded-2xl bg-card surface-flat touch-manipulation",
+        menu.open ? "overflow-visible z-10" : "overflow-hidden"
+      )}
+    >
       {/* Attached-session art: a full-bleed top panel on the card's own
           flat surface, ActivityCard's hero grammar. */}
       {isRunAttach &&
@@ -334,37 +339,35 @@ export default function SpacePostCard({
           {uid && (
             <div className="relative">
               <IconButton
-                onClick={() => setShowMenu(!showMenu)}
+                {...menu.buttonProps}
+                onClick={() => {
+                  haptic("light");
+                  menu.buttonProps.onClick();
+                }}
                 aria-label="Post options"
-                aria-expanded={showMenu}
                 icon={<MoreHorizontal />}
               />
-              {showMenu && (
+              {menu.open && (
                 <>
                   <div
                     className="fixed inset-0 z-10"
                     role="presentation"
                     aria-hidden="true"
-                    onClick={() => setShowMenu(false)}
+                    onClick={menu.close}
                   />
                   <div
-                    className="absolute right-0 top-8 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 shadow-lg transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
-                    role="menu"
-                    tabIndex={-1}
-                    ref={(el) => el?.focus()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Escape") setShowMenu(false);
-                    }}
+                    {...menu.menuProps}
+                    className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                   >
                     {isAuthor ? (
                       <button
                         type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setShowMenu(false);
+                        {...menu.itemProps}
+                        onClick={menu.choose(() => {
+                          haptic("warning");
                           setShowDeleteConfirm(true);
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted transition-colors"
+                        })}
+                        className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
                       >
                         <Trash2 className="size-4" />
                         Delete post
@@ -373,28 +376,30 @@ export default function SpacePostCard({
                       <>
                         <button
                           type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setShowMenu(false);
+                          {...menu.itemProps}
+                          onClick={menu.choose(() => {
+                            haptic("light");
                             setShowReport(true);
-                          }}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted transition-colors"
+                          })}
+                          className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
                         >
                           <Flag className="size-4 text-muted-foreground" />
                           Report post
                         </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setShowMenu(false);
-                            setShowBlockConfirm(true);
-                          }}
-                          className="w-full flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted transition-colors"
-                        >
-                          <Ban className="size-4" />
-                          Block user
-                        </button>
+                        {!post.official && (
+                          <button
+                            type="button"
+                            {...menu.itemProps}
+                            onClick={menu.choose(() => {
+                              haptic("warning");
+                              setShowBlockConfirm(true);
+                            })}
+                            className="w-full min-h-[44px] flex items-center gap-2 px-3 py-2 text-sm text-destructive-strong hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors"
+                          >
+                            <Ban className="size-4" />
+                            Block user
+                          </button>
+                        )}
                       </>
                     )}
                   </div>
@@ -451,20 +456,24 @@ export default function SpacePostCard({
                         : "Give props"
                   }
                   aria-pressed={liked}
-                  className="flex items-center gap-1 text-xs font-medium font-mono tabular-nums p-3.5 -m-3.5 active:scale-90 transition-transform"
-                  style={liked ? { color: THEME.amberLight } : undefined}
+                  className={cn(
+                    "flex items-center gap-1 text-xs font-medium font-mono tabular-nums p-3.5 -m-3.5 active:scale-90 transition-transform",
+                    liked && "text-achievement-strong"
+                  )}
                 >
                   <span className="relative inline-flex items-center justify-center">
                     {propsCelebrating && (
                       <span
                         aria-hidden="true"
                         data-props-halo=""
-                        className="pointer-events-none absolute inset-0 rounded-full border-2 ds-props-halo"
-                        style={{ borderColor: THEME.amberLight }}
+                        className="pointer-events-none absolute inset-0 rounded-full border-2 border-achievement ds-props-halo"
                       />
                     )}
                     <Flame
-                      className={cn("size-4", propsCelebrating && "ds-props-pop")}
+                      className={cn(
+                        "size-4",
+                        propsCelebrating && "ds-props-pop"
+                      )}
                       aria-hidden
                       fill={liked ? "currentColor" : "none"}
                     />

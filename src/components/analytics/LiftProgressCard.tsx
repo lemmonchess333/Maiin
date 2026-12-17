@@ -16,6 +16,7 @@ import { THEME } from "@/lib/theme";
 import { T1_SPARKLINE_MIN_POINTS } from "@/lib/dataConfidence";
 import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
 /* Each fact stays whole when the line wraps: "26 Aug", "17 sessions",
@@ -79,7 +80,8 @@ export default function LiftProgressCard({
     <li key={row.exerciseId || row.name}>
       <Link
         to={`/history/exercise/${encodeURIComponent(row.name)}`}
-        className="flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2 active:bg-muted/40 motion-safe:transition-colors"
+        onClick={() => haptic("light")}
+        className="flex min-h-[56px] flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2 py-2 active:bg-muted/40 motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         <ExerciseThumb
           exerciseId={row.exerciseId || row.name}
@@ -175,7 +177,10 @@ export default function LiftProgressCard({
               )}
             />
           }
-          onClick={() => setShowAll((v) => !v)}
+          onClick={() => {
+            haptic("light");
+            setShowAll((v) => !v);
+          }}
         >
           {showAll ? "Show fewer" : `Show all ${rows.length} lifts`}
         </Button>

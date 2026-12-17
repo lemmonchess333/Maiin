@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAuth } from "@/lib/auth";
+import { useUid } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { toast } from "@/lib/toast";
 import {
@@ -32,8 +32,7 @@ interface RouteList {
 const NO_ROUTES: SavedRoute[] = [];
 
 export function useSavedRoutes() {
-  const { profile } = useAuth();
-  const uid = profile?.uid ?? null;
+  const uid = useUid();
   const [list, setList] = useState<RouteList>({
     uid: null,
     routes: NO_ROUTES,

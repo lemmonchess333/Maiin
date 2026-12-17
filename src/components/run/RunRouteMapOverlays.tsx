@@ -88,7 +88,7 @@ export default function RunRouteMapOverlays({
                 haptic("light");
                 onOpenFlyover();
               }}
-              className="px-3 text-xs shadow-md"
+              className="px-3 text-xs elevated-shadow"
             >
               3D Flyover
             </Button>

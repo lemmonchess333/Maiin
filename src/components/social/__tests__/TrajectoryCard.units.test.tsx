@@ -8,7 +8,9 @@ const reader = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({ useAuth: () => ({ profile: reader.profile }) }));
 
 import TrajectoryCard from "../TrajectoryCard";
+import { DistanceUnitContext } from "@/hooks/useDistanceUnit";
 import { LiftUnitContext } from "@/hooks/useLiftUnit";
+import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { LiftUnit } from "@/lib/liftLoad";
 import type { PersonalTrajectory } from "@/lib/personalTrajectory";
 import { groupText } from "@/test/localeGrouping";
@@ -30,9 +32,13 @@ const data: PersonalTrajectory = {
 
 const renderIn = (unit: LiftUnit, trajectory: PersonalTrajectory = data) =>
   render(
-    <LiftUnitContext value={unit}>
-      <TrajectoryCard data={trajectory} loading={false} />
-    </LiftUnitContext>
+    <DistanceUnitContext
+      value={reader.profile.preferredDistanceUnit as DistanceUnit}
+    >
+      <LiftUnitContext value={unit}>
+        <TrajectoryCard data={trajectory} loading={false} />
+      </LiftUnitContext>
+    </DistanceUnitContext>
   );
 
 /* Polish2 call 5: the slot reads in sessions, as the friends board does,

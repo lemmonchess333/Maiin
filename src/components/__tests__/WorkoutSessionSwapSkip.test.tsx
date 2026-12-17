@@ -192,11 +192,7 @@ const inHand = () =>
 /** Every set the current exercise has left. */
 function completeCurrent() {
   for (;;) {
-    const open = screen.queryByRole("list", { name: "Sets" })
-      ? outstandingChips()
-      : [];
-    if (open.length === 0) return;
-    fireEvent.click(open[0]);
+    if (outstandingChips().length === 0) return;
     const before = inHand();
     fireEvent.click(logButton());
     // A set the validator refuses stays in hand: fail rather than spin.
@@ -280,12 +276,11 @@ describe("Swap for today", () => {
   async function finish(complete: ReturnType<typeof openSession>) {
     // This profile has no bodyweight to seed the swapped-in lift from, so
     // it starts with no weight, and a loaded lift needs one to be logged.
-    for (const chip of outstandingChips()) {
-      fireEvent.click(chip);
-      const field = screen.getByRole("spinbutton", {
-        name: /weight$/,
-      }) as HTMLInputElement;
-      if (!field.value) fireEvent.change(field, { target: { value: "20" } });
+    for (const field of screen.getAllByRole("spinbutton", {
+      name: /weight$/,
+    }) as HTMLInputElement[]) {
+      if (!field.value && !field.disabled)
+        fireEvent.change(field, { target: { value: "20" } });
     }
     completeCurrent();
     completeCurrent();
@@ -451,15 +446,31 @@ describe("Swap for today", () => {
       });
       openSession(60);
     }
-    /** The set in hand's line, counted within its kind: "Warm-up 1 of 2". */
-    const setLine = () =>
-      within(
-        screen.getByRole("button", { name: /\. Change set type$/ })
-      ).getByText(
-        (_, el) =>
-          el?.tagName === "SPAN" &&
-          /^(Warm-up|Set) \d/.test(el.textContent ?? "")
-      ).textContent;
+    /** The active set row's line, counted within its kind: "Warm-up 1 of 2". */
+    const setLine = () => {
+      const rows = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-set-row]")
+      );
+      const active = rows.find(
+        (row) => row.getAttribute("data-set-active") === "true"
+      );
+      if (!active) return null;
+      const label = within(active)
+        .getByRole("button", { name: /\. Change set type$/ })
+        .getAttribute("aria-label")
+        ?.split(".")[0]
+        ?.split(",")[0];
+      if (!label) return null;
+      const kind = label.slice(0, label.indexOf(" "));
+      const ofKind = rows.filter((row) =>
+        (
+          within(row)
+            .getByRole("button", { name: /\. Change set type$/ })
+            .getAttribute("aria-label") ?? ""
+        ).startsWith(`${kind} `)
+      );
+      return `${label} of ${ofKind.length}`;
+    };
     async function swap(name: string) {
       await vi.waitFor(() =>
         expect(readsAt("users/warm-user/workouts").length).toBeGreaterThan(0)

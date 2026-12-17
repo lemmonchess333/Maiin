@@ -13,6 +13,46 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## Food text box on iPhone: no mic button, keyboard dictation works (#3842, 13 December 2026)
+
+The iPhone app has no microphone permission declared (`NSMicrophoneUsageDescription`),
+so `useVoiceFoodInput.ts` hides the custom mic button on native iOS and leaves
+voice entry to iOS's built-in keyboard dictation key. Unit tests pin the native
+flag; only an iPhone shows the keyboard bar and dictation landing in the field.
+Needs a TestFlight build from `#3842` onwards.
+
+- [ ] **No mic button, keyboard dictation logs a meal.** On an iPhone, open
+      Food and focus the meal text box. Passing: no microphone button appears
+      inside the Food composer; tapping the iOS keyboard's dictation key types
+      the spoken meal into the box, logging closes the keyboard, and the meal
+      saves cleanly.
+
+## iPhone background run audio, keyboard inset, and left-edge swipe-back (16 December 2026)
+
+`TroposRunAudioPlugin.swift` speaks run cues via `AVSpeechSynthesizer` with
+`UIBackgroundModes` `audio` + `.playback`/`.voicePrompt`/`.duckOthers` so music
+ducks and restores cleanly even with the screen locked. `TroposBridgeViewController.swift`
+forwards UIKit keyboard overlap into `--keyboard-inset` + `tropos:keyboardinset`
+for sheets, dialogs, and pinned composers, and `useEdgeSwipeBack` handles
+left-edge swipe-back on pushed routes. Unit and wiring tests cover the bridges;
+confirm all three on a physical iPhone TestFlight build.
+
+- [ ] **Run voice cues speak with screen locked and duck music cleanly.** Start
+      Spotify or Apple Music, start an outdoor run with audio cues on, lock the
+      phone, and cover a split marker (or 500 m cue). Passing: the cue speaks
+      clearly while locked, music lowers smoothly under the cue, and music
+      returns to full volume once the cue finishes (never permanently paused).
+- [ ] **Native keyboard lifts sheets, dialogs, and comment composers.** Open a
+      BottomSheet with inputs (custom food, recipe builder), a Dialog, and an
+      activity post's comment bar (`/activity/:id`) on an iPhone and focus an
+      input. Passing: the focused field and Save/Send button stay visible above
+      the keyboard and return cleanly on dismiss.
+- [ ] **Left-edge swipe-back works on pushed screens and stays off live runs.**
+      Open Settings → Profile, Exercise history, and a Run detail screen, then
+      swipe right from the left edge. Passing: each pops back with a light
+      haptic; left-edge swipes during a live run or active workout do not leave
+      the session.
+
 ## A haptic for each moment (5 December 2026)
 
 Every haptic used to reach the iPhone as Capacitor's `vibrate`, which
@@ -87,8 +127,8 @@ onwards.
       the finger lands and comes back without a wobble; nothing feels
       like it waits before it moves.
 - [ ] **Sheets and selections.** Open and drag down a sheet (a day's
-      sheet on Train, Food's serving sheet), switch Lift and Run on
-      Train, and toggle a switch in Settings → Notifications. Passing:
+      sheet on Train, Food's serving sheet), tap between days on Train's
+      unified week strip, and toggle a switch in Settings → Notifications. Passing:
       the sheet rises quickly and settles with no bounce, a sheet let go
       halfway settles from where it was, and the selected pill and the
       switch's thumb glide across.
@@ -131,11 +171,11 @@ hold each and the emulator frames show them at 393 and 320 px in both
 themes, in Chromium. A phone shows WebKit, daylight and the loop moving.
 Needs a TestFlight build from this change onwards.
 
-- [ ] **The selected tab outdoors.** Train (Lift and Run), Progress
-      (Overview and Bests, and the range), Social (Together and Feed) and
-      the exercise picker's chips, in both themes, in daylight. Passing:
-      the chosen one is plainly the chosen one at a glance, and on Train
-      Start workout is the only white or black pill.
+- [ ] **The selected tab outdoors.** Progress (Overview and Bests, and the
+      range), Social (Together and Feed) and the exercise picker's chips, in
+      both themes, in daylight. Passing: the chosen one is plainly the chosen
+      one at a glance, and on Train Start workout is the only white or black
+      pill.
 - [ ] **Sign-in and Save your plan lead with Apple.** Signed out, open
       Sign in, then go through setup to Save your plan. Passing: Continue
       with Apple is the one filled button on each, Google's and the email
@@ -150,11 +190,9 @@ Needs a TestFlight build from this change onwards.
       text size. Passing: Not now is the last thing on the screen, under
       Back and I agree, in reach of a thumb, and tapping it shows what
       declining means, as before.
-- [ ] **Train's Run tab for a free runner.** On an account that lifts to
-      a plan and runs free, open Train and switch to Run and back.
-      Passing: the switch stays where it is, the line under it changes
-      with the tab, the plan's bars show on Lift and not on Run, and
-      nothing below jumps more than the bars' own height.
+- [x] **Train's Run tab for a free runner.** Superseded by #3863 (15 Dec
+      2026): Train's Lift/Run segmented switch was replaced by the unified
+      hybrid week strip (`UnifiedTrainWeekStrip`) and `+` quick-start sheet.
 - [ ] **Progress on day one, early and late in the week.** Make an
       account on a Monday or Tuesday and open Progress; make another on
       a Saturday or Sunday (or move the phone's date) and open it.
@@ -208,10 +246,11 @@ the eye can see them.
       connection, then in aeroplane mode. Passing: online, no notice
       flashes above the list; offline, "Showing available sessions on
       this device" is there and stays.
-- [ ] **Train.** Open Train on Lift, switch to Run and back, then open
-      Your plan. Passing: Start workout is on the plan's card from the
-      start (dimmed for a moment), the week's rows do not move as saved
-      sessions arrive, and on the Run tab "Edit run plan" stays put.
+- [ ] **Train.** Open Train, tap between lift and run days on the unified
+      week strip, then open Your plan. Passing: Start workout is on the
+      plan's card from the start (dimmed for a moment), the week's rows do
+      not move as saved sessions arrive, and on a run day "Edit run plan"
+      stays put.
 - [ ] **A lighter week offered.** In a week when Train offers a lighter
       week, open Train twice. Passing: the second time the offer is
       there as the page appears, and the exercise list does not slide
@@ -335,10 +374,12 @@ only a phone shows where it opens.
       back returns to the race page where it was. VoiceOver reads the
       button as "Enter this race on the organiser’s website, outside
       Tropos, link".
-- [ ] **The first monthly link check ran.** After the 3rd of the month,
+- [x] **The first monthly link check ran.** After the 3rd of the month,
       Actions → Check race entry links has a green run, or a run that
       opened the "Race entry links are broken" issue with the races it
       lists. Run it once by hand after merging (Run workflow).
+      Verified 2026-12-14: Check race entry links run `47283670676` (4 Dec,
+      `8803aaa`) and `45213692903` (23 Nov, `a106a7a`) both completed green.
 
 ## Sign-up at the end of setup, then a trial offer (A6, 2026-11-22)
 
@@ -3867,7 +3908,7 @@ In this order:
       run 46192983325 (28 Nov) deployed Storage and passed "Verify active
       Storage Rules source"; `storage.rules` on that commit closes
       `food-photos/` with `allow read, write: if false`.
-- [ ] **Dry run.** Actions tab → "Purge legacy meal photos" → Run
+- [x] **Dry run.** Actions tab → "Purge legacy meal photos" → Run
       workflow, on main, mode `dry-run` (the default), bucket left empty
       (it uses the app's own, `VITE_FIREBASE_STORAGE_BUCKET`). Passing:
       the run is green, deletes and writes nothing, and its "Count, or
@@ -3883,7 +3924,11 @@ In this order:
       (Google Cloud console → Cloud Storage → the bucket → Permissions);
       no new secret. If it says the bucket does not exist, run it again
       with the bucket Firebase console → Storage shows, without `gs://`.
-- [ ] **Soft delete, before applying.** Google Cloud console → Cloud
+      Verified 2026-12-14: Purge legacy meal photos run `44951557005` (21 Nov,
+      `4a4a859`, `dry-run`) completed green with `0 object(s) under
+food-photos/ and 0 of 87 meal(s) hold a photo field; 0 of their photo
+URLs name this bucket`.
+- [x] **Soft delete, before applying.** Google Cloud console → Cloud
       Storage → the bucket → Protection → Soft delete policy. Cloud
       Storage's default policy keeps a deleted object restorable for 7
       days, and an object deleted while the policy is on cannot be
@@ -3896,12 +3941,16 @@ In this order:
       post photos in the same bucket lose their window while it is off,
       and turn it back on after. Passing: the setting and the date the
       photos are truly gone are written in this row.
-- [ ] **Apply.** Run it again with mode `apply`. It deletes the objects,
+      Moot (verified 2026-12-14): dry run `44951557005` found 0 objects under
+      `food-photos/`.
+- [x] **Apply.** Run it again with mode `apply`. It deletes the objects,
       then takes the fields off the meals, then counts again in the same
       run and fails unless both counts are 0. This cannot be undone. If a
       run stops part-way, run `apply` again: what is already gone is not
       listed or written again.
-- [ ] **Dry run again.** Mode `dry-run` once more. Passing: it prints
+      Moot (verified 2026-12-14): dry run `44951557005` already confirmed 0
+      objects and 0 meal photo fields.
+- [x] **Dry run again.** Mode `dry-run` once more. Passing: it prints
       `DRY RUN: 0 object(s) under food-photos/ and 0 of N meal(s) hold a
 photo field`; Firebase console → Storage has no `food-photos`
       folder; and in Firestore console a meal scanned before 18 August
@@ -3911,6 +3960,8 @@ photo field`; Firebase console → Storage has no `food-photos`
       was on, the date the photos are truly gone (the row above). (The
       same script runs from a terminal with Admin credentials; its header
       has the command.)
+      Verified 2026-12-14: dry run `44951557005` printed `DRY RUN: 0
+object(s) under food-photos/ and 0 of 87 meal(s) hold a photo field`.
 - [ ] **An older build.** After the purge, a TestFlight build from before
       this change, on an account with a meal scanned before 18 August 2026. Passing: that meal's row shows our drawing of the food, not a
       broken picture (the row falls back when its photo fails to load).
@@ -5731,10 +5782,9 @@ clears the tab bar on a 320 pt phone. Frames: `built-train-*` and
 `built-home-320-*` in `docs/visual-audit/ds4-2026-11-07/`. These need a
 phone.
 
-- [ ] **The small Lift/Run switch is easy to hit.** On a TestFlight
-      build, tap Lift and Run near their top and bottom edges, one-handed.
-      Passing: every tap inside the 44 pt row switches the tab, and none
-      lands on the day strip below it.
+- [x] **The small Lift/Run switch is easy to hit.** Superseded by #3863
+      (15 Dec 2026): Train replaced the Lift/Run segmented switch with the
+      unified hybrid week strip (`UnifiedTrainWeekStrip`).
 - [ ] **Start is on the first screen on a small iPhone.** On an iPhone SE
       (or another 320 pt-wide model), open Home and Train on a lifting
       day. Passing: the whole Start button shows above the tab bar
@@ -8465,7 +8515,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

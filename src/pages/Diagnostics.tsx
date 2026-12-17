@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "react-router-dom";
 import { getAppCheckToken, isAppCheckActive } from "@/lib/appCheck";
 import {
@@ -13,6 +13,9 @@ import {
 } from "@/lib/notifications";
 import { getQueueLength } from "@/lib/offlineQueue";
 import { crashReportingStatus, sendTestCrash } from "@/lib/crashReporting";
+import { formatPerfReport, getPerfSnapshot } from "@/lib/perfReport";
+import { subscribePerfSnapshot } from "@/lib/perfTelemetry";
+import { toast } from "@/lib/toast";
 import Button from "@/components/ui/Button";
 import { useUid } from "@/lib/auth";
 import { collection, query, orderBy, limit, getDocs } from "firebase/firestore";
@@ -143,7 +146,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-3 py-2 border-b border-border/40 last:border-0">
       <p className="text-xs text-muted-foreground shrink-0">{label}</p>
-      <p className="text-xs font-mono text-foreground text-right break-all">
+      <p className="text-xs font-mono tabular-nums text-foreground text-right break-all">
         {value}
       </p>
     </div>
@@ -152,6 +155,7 @@ function Row({ label, value }: { label: string; value: string }) {
 
 export default function Diagnostics() {
   const uid = useUid();
+  const perf = useSyncExternalStore(subscribePerfSnapshot, getPerfSnapshot);
   const [swState, setSwState] = useState<SwState | null>(null);
   const [appCheckToken, setAppCheckToken] = useState<string | null | "loading">(
     () => (isAppCheckActive() ? "loading" : null)
@@ -166,19 +170,51 @@ export default function Diagnostics() {
   );
 
   useEffect(() => {
-    readSwState().then(setSwState);
-    getNotificationPermissionState().then(setPermission);
-    getPendingNotifications().then(setPending);
-    if (uid) readRecentCrashes(uid).then(setCrashes);
-    if (isAppCheckActive()) {
-      getAppCheckToken().then((result) => {
-        if (!result) {
-          setAppCheckToken(null);
-          return;
-        }
-        setAppCheckToken(result.token);
-      });
+    let cancelled = false;
+    void readSwState()
+      .then((state) => {
+        if (!cancelled) setSwState(state);
+      })
+      .catch(() => {});
+    void getNotificationPermissionState()
+      .then((perm) => {
+        if (!cancelled) setPermission(perm);
+      })
+      .catch(() => {});
+    void getPendingNotifications()
+      .then((list) => {
+        if (!cancelled) setPending(list);
+      })
+      .catch(() => {});
+    if (uid) {
+      void readRecentCrashes(uid)
+        .then((rows) => {
+          if (!cancelled) setCrashes(rows);
+        })
+        .catch(() => {
+          if (!cancelled) setCrashes([]);
+        });
+    } else {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear prior account's crash list on sign-out
+      setCrashes(null);
     }
+    if (isAppCheckActive()) {
+      void getAppCheckToken()
+        .then((result) => {
+          if (cancelled) return;
+          if (!result) {
+            setAppCheckToken(null);
+            return;
+          }
+          setAppCheckToken(result.token);
+        })
+        .catch(() => {
+          if (!cancelled) setAppCheckToken(null);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
   }, [uid]);
 
   // Analytics init resolves asynchronously (dynamic import + isSupported());
@@ -217,6 +253,56 @@ export default function Diagnostics() {
   const pendingSummary =
     pending === null ? "checking…" : `${pending.length} scheduled`;
 
+  const coldStartSummary =
+    perf.coldStart.homeReadyMs !== null
+      ? `${perf.coldStart.homeReadyMs} ms`
+      : perf.coldStart.eligible
+        ? "waiting for Home…"
+        : "not a Home launch";
+  const bootBreakdown = [
+    perf.coldStart.authMs !== null ? `auth ${perf.coldStart.authMs} ms` : null,
+    perf.coldStart.profileMs !== null
+      ? `profile ${perf.coldStart.profileMs} ms (${perf.coldStart.profileSource ?? "?"})`
+      : null,
+    perf.coldStart.profileReconcileMs !== null
+      ? `reconcile ${perf.coldStart.profileReconcileMs} ms`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const tabSwitchSummary =
+    perf.tabSwitches.count === 0
+      ? "none yet"
+      : `${perf.tabSwitches.count} · p50 ${perf.tabSwitches.medianMs ?? 0} ms · p95 ${perf.tabSwitches.p95Ms ?? 0} ms`;
+  const jankPct =
+    perf.frames.totalFrames > 0
+      ? ((perf.frames.jankFrames / perf.frames.totalFrames) * 100).toFixed(1)
+      : "0.0";
+  const framesSummary =
+    perf.frames.totalFrames === 0
+      ? "interact to sample"
+      : `${perf.frames.jankFrames}/${perf.frames.totalFrames} >50 ms (${jankPct}%) · ${perf.frames.severeFrames} >100 ms`;
+  const worstFrameSummary =
+    perf.frames.maxFrameMs > 0
+      ? `${perf.frames.maxFrameMs} ms${perf.frames.worstRoute ? ` (${perf.frames.worstRoute})` : ""}`
+      : "none";
+  const firestoreSummary = `${perf.firestore.serverDocs} server · ${perf.firestore.cacheDocs} cache · ${perf.firestore.readOps} reads`;
+  const listenerSummary = `${perf.firestore.activeListeners} active · peak ${perf.firestore.listenerPeak} · ${perf.firestore.listenerMounts} mounts`;
+  const callablesSummary =
+    perf.callables.totalCalls === 0
+      ? "none yet"
+      : `${perf.callables.totalCalls} calls${perf.callables.totalErrors > 0 ? ` · ${perf.callables.totalErrors} err` : ""}`;
+
+  const copySpeedReport = async () => {
+    const text = formatPerfReport(__APP_VERSION__);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Speed report copied");
+    } catch {
+      toast.error("Couldn’t copy speed report");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background pl-[calc(var(--safe-left)+1rem)] pr-[calc(var(--safe-right)+1rem)] pt-[calc(var(--safe-top)+3rem)] pb-24">
       <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto space-y-4">
@@ -226,7 +312,7 @@ export default function Diagnostics() {
           </h1>
           <Link
             to="/"
-            className="text-xs text-muted-foreground hover:text-foreground"
+            className="inline-flex min-h-[44px] items-center px-2 text-xs text-muted-foreground hover:text-foreground rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             ← Home
           </Link>
@@ -238,7 +324,47 @@ export default function Diagnostics() {
           </p>
           <Row label="Version" value={`v${__APP_VERSION__}`} />
           <Row label="Build" value={buildMode} />
+          <Row label="Platform" value={perf.platform} />
           <Row label="UID" value={uid ?? "<not signed in>"} />
+        </section>
+
+        <section className="bg-card rounded-2xl p-4 space-y-1">
+          <p className="text-xs font-semibold text-muted-foreground mb-1">
+            Speed (this session)
+          </p>
+          <Row label="Launch → Home" value={coldStartSummary} />
+          {bootBreakdown && <Row label="Boot steps" value={bootBreakdown} />}
+          <Row label="Tab switches" value={tabSwitchSummary} />
+          <Row label="Long frames" value={framesSummary} />
+          <Row label="Worst frame" value={worstFrameSummary} />
+          <Row label="Firestore docs" value={firestoreSummary} />
+          <Row label="Live listeners" value={listenerSummary} />
+          <Row label="Callables" value={callablesSummary} />
+          {perf.callables.byEndpoint.length > 0 && (
+            <div className="pt-2 space-y-1">
+              {perf.callables.byEndpoint.slice(0, 6).map((ep) => (
+                <div
+                  key={ep.endpoint}
+                  className="flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-1.5 text-xs font-mono tabular-nums"
+                >
+                  <span className="text-foreground truncate">
+                    {ep.endpoint}
+                  </span>
+                  <span className="text-muted-foreground shrink-0">
+                    {ep.calls}× · p50 {ep.medianMs} ms · p95 {ep.p95Ms} ms
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-2"
+            onClick={() => void copySpeedReport()}
+          >
+            Copy speed report
+          </Button>
         </section>
 
         <section className="bg-card rounded-2xl p-4 space-y-1">

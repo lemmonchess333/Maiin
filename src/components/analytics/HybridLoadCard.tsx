@@ -13,6 +13,7 @@ import {
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
+import { haptic } from "@/lib/haptic";
 import { THEME } from "@/lib/theme";
 import { formatDayMonth } from "@/utils/formatters";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -120,7 +121,7 @@ function PmcTooltip({
   const row = payload[0]?.payload;
   if (!row) return null;
   return (
-    <div style={CHART_TOOLTIP_STYLE} className="space-y-1 shadow-lg">
+    <div style={CHART_TOOLTIP_STYLE} className="space-y-1">
       <p className="font-medium text-foreground">
         {shortDateTick(row.date)}
         {row.projected ? " · Projected" : ""}
@@ -144,9 +145,11 @@ export default function HybridLoadCard({
   crossTraining,
   todayKey,
   programState,
+  weekSchedule,
 }: ComputeHybridTrainingLoadInput) {
   const storageUid = useUidForStorageKey();
-  const { sessions: storedCrossTraining } = useCrossTrainingSessions(storageUid);
+  const { sessions: storedCrossTraining } =
+    useCrossTrainingSessions(storageUid);
   const activeCrossTraining = crossTraining ?? storedCrossTraining;
   const [showProjection, setShowProjection] = useState(true);
   const load = useMemo(
@@ -157,8 +160,9 @@ export default function HybridLoadCard({
         crossTraining: activeCrossTraining,
         todayKey,
         programState,
+        weekSchedule,
       }),
-    [workouts, runs, activeCrossTraining, todayKey, programState]
+    [workouts, runs, activeCrossTraining, todayKey, programState, weekSchedule]
   );
   /* The days' loads rise, then fitness and fatigue draw across them; the
      forecast's dashed lines fade in as they draw. Recharts' own entrance
@@ -206,7 +210,10 @@ export default function HybridLoadCard({
               type="button"
               variant="ghost"
               size="md"
-              onClick={() => setShowProjection((v) => !v)}
+              onClick={() => {
+                haptic("light");
+                setShowProjection((v) => !v);
+              }}
               aria-pressed={showProjection}
               className="-my-2 min-h-11 px-2 text-xs text-muted-foreground hover:text-foreground"
             >

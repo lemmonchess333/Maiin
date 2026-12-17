@@ -43,9 +43,10 @@ import type { ReactNode } from "react";
 import { AnimatePresence, m } from "framer-motion";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
-import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
+import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 export type DialogSize = "sm" | "md" | "lg";
@@ -101,14 +102,14 @@ const SIZE_CLASSES: Record<DialogSize, string> = {
 const POSITION_CLASSES: Record<"center" | "bottom", string> = {
   center: "left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2",
   bottom:
-    "left-1/2 -translate-x-1/2 bottom-4 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2",
+    "left-1/2 -translate-x-1/2 bottom-[calc(1rem+var(--safe-bottom))] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2",
 };
 
 /* "dark" is a raised panel on the media stage — fixed in both themes, like
    the stage itself — for dialogs that sit over the always-dark run HUD. */
 const TONE_PANEL: Record<"light" | "dark", string> = {
-  light: "bg-card",
-  dark: "bg-stage-raised",
+  light: "bg-card dark:border dark:border-border",
+  dark: "bg-stage-raised border border-white/10",
 };
 
 export function Dialog({
@@ -133,6 +134,7 @@ export function Dialog({
   const titleId = title ? generatedTitleId : labelledBy;
   const descId = description ? generatedDescId : undefined;
   const reducedMotion = useReducedMotion();
+  const keyboardInset = useKeyboardInset(open);
 
   // Device/browser BACK closes the dialog when Escape would (back ≈ escape);
   // a forced-choice dialog (closeOnEscape=false) traps back instead of letting
@@ -176,7 +178,7 @@ export function Dialog({
         <>
           <m.div
             className={cn(
-              "fixed inset-0 bg-black/50 z-50 pointer-events-auto",
+              "fixed inset-0 z-50 pointer-events-auto bg-black/45 backdrop-blur-[6px] transparency-reduce:backdrop-blur-none transparency-reduce:bg-black/60",
               overlayClassName
             )}
             role="presentation"
@@ -199,18 +201,31 @@ export function Dialog({
             className={cn(
               "fixed z-50 pointer-events-auto",
               POSITION_CLASSES[position],
-              "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 shadow-xl",
+              "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-3xl p-5 dialog-surface",
               TONE_PANEL[tone],
               SIZE_CLASSES[size],
               className
             )}
-            initial={reducedMotion ? false : { opacity: 0, scale: 0.96 }}
+            style={
+              keyboardInset > 0
+                ? {
+                    maxHeight: `calc(100dvh - ${keyboardInset}px - 2rem)`,
+                    ...(position === "bottom"
+                      ? { bottom: `${keyboardInset + 16}px` }
+                      : { top: `calc((100dvh - ${keyboardInset}px) / 2)` }),
+                  }
+                : undefined
+            }
+            initial={reducedMotion ? false : { opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0, scale: 0.96 }}
             transition={
               reducedMotion
                 ? { duration: 0 }
-                : { duration: DURATION_BASE, ease: EASE_OUT }
+                : {
+                    ...SPRING_SNAP,
+                    opacity: { duration: DURATION_FAST, ease: EASE_OUT },
+                  }
             }
           >
             {closeButton ? (
@@ -218,7 +233,12 @@ export function Dialog({
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="absolute top-3 right-3 size-11 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className={cn(
+                  "absolute top-3 right-3 size-11 rounded-full flex items-center justify-center active:scale-[0.97] transition-[color,background-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+                  tone === "dark"
+                    ? "text-stage-muted hover:text-stage-foreground hover:bg-white/10 focus-visible:ring-stage-foreground focus-visible:ring-offset-stage"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted focus-visible:ring-primary focus-visible:ring-offset-background"
+                )}
               >
                 <X className="size-4" aria-hidden="true" />
               </button>
@@ -227,8 +247,9 @@ export function Dialog({
               <p
                 id={titleId}
                 className={cn(
-                  "text-base font-semibold pr-6",
-                  tone === "dark" ? "text-white" : "text-foreground"
+                  "text-base font-semibold",
+                  closeButton && "pr-11",
+                  tone === "dark" ? "text-stage-foreground" : "text-foreground"
                 )}
               >
                 {title}
@@ -239,7 +260,7 @@ export function Dialog({
                 id={descId}
                 className={cn(
                   "text-sm mt-2",
-                  tone === "dark" ? "text-white/60" : "text-muted-foreground"
+                  tone === "dark" ? "text-stage-muted" : "text-muted-foreground"
                 )}
               >
                 {description}

@@ -688,7 +688,7 @@ test.describe("large text", () => {
       );
       await expect(
         page.locator(
-          'main [class*="animate-pulse"], main [aria-label="Loading trajectory"]'
+          'main [class*="animate-pulse"]:visible, main [aria-label="Loading trajectory"]:visible'
         )
       ).toHaveCount(0, { timeout: 20_000 });
       await measure(page, "social-feed-following", width, found, wholeSources);
@@ -1215,8 +1215,10 @@ test.describe("large text", () => {
         // A routine saved from someone's post carries no loads, and a
         // loaded lift can't be logged at 0 kg: give its empty sets one.
         for (let i = 0; i < 4; i++) {
-          // The set in hand: give an empty loaded set a weight first.
-          const weight = page.getByRole("spinbutton", { name: /weight$/ });
+          // The active set row: give an empty loaded set a weight first.
+          const weight = page
+            .locator('[data-set-active="true"]')
+            .getByRole("spinbutton", { name: /weight$/ });
           await weight.waitFor({ timeout: 20_000 });
           if ((await weight.getAttribute("placeholder")) === "–")
             await weight.fill("20");

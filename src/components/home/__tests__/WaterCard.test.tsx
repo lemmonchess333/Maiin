@@ -135,14 +135,25 @@ describe("WaterCard compact tile — one plus, and the ways back", () => {
   });
 
   it("keeps one match for each selector the capture specs anchor on", () => {
-    /* Five capture specs plus a transition spec select the card body by
-       /add water/i (home:92 + :339, nutrition-card:75,
-       designer-onboarding:168, transition.capture:172), and
-       water-sizes:63 uses /^Add \d+ ml$/. The body's accessible name
-       also carries the READING, so this pins that the substring those
-       specs match on survived — and that the disc did not add a second
-       match for either. */
-    render(<WaterCard compact ml={0} targetMl={2000} onLog={vi.fn()} />);
+    /* Capture and transition specs select the card body by /add water/i
+       (home, nutrition-card, designer-onboarding, transition.capture) and
+       /choose a container size/i (water-sizes), and app-store taps
+       /^Add \d+ ml$/ once water is logged. Pin that each selector resolves
+       to a single unambiguous button in both the empty and logged states. */
+    const { rerender } = render(
+      <WaterCard compact ml={0} targetMl={2000} onLog={vi.fn()} />
+    );
+    expect(
+      screen.queryAllByRole("button", { name: /^Add \d+ ml$/ })
+    ).toHaveLength(0);
+    expect(screen.getAllByRole("button", { name: /add water/i })).toHaveLength(
+      1
+    );
+    expect(
+      screen.getAllByRole("button", { name: /choose a container size/i })
+    ).toHaveLength(1);
+
+    rerender(<WaterCard compact ml={500} targetMl={2000} onLog={vi.fn()} />);
     expect(
       screen.getAllByRole("button", { name: /^Add \d+ ml$/ })
     ).toHaveLength(1);
@@ -530,9 +541,9 @@ describe("WaterCard — an empty day's tile", () => {
     expect(screen.queryByRole("button", { name: "Log 250 ml" })).toBeNull();
   });
 
-  it("does not show the plus's serving while the size buttons name it", () => {
-    /* "Tap + for 500 ml" sat beside a + and two buttons reading 250 ml
-       and 500 ml: the same amounts said three times. */
+  it("hides the duplicate top-right plus and its serving line while the size buttons are shown", () => {
+    /* On an empty tile, the 250 ml and 500 ml pills already own quick-add;
+       rendering a top-right + beside them duplicated +250 ml on a 170px tile. */
     render(
       <WaterCard
         compact
@@ -542,9 +553,7 @@ describe("WaterCard — an empty day's tile", () => {
         onLog={vi.fn()}
       />
     );
-    expect(
-      screen.getByRole("button", { name: "Add 500 ml" })
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add 500 ml" })).toBeNull();
     /* The line keeps its place, unseen and unread, wrapped as it would
        be, so the tile is exactly as tall as before at every text size.
        On a narrow phone the two buttons stack and this tile sets the
@@ -554,7 +563,7 @@ describe("WaterCard — an empty day's tile", () => {
     expect(line).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("shows the serving again from the first drink, when the size buttons go", () => {
+  it("shows the plus and serving again from the first drink, when the size buttons go", () => {
     const { rerender } = render(
       <WaterCard
         compact
@@ -565,6 +574,7 @@ describe("WaterCard — an empty day's tile", () => {
       />
     );
     expect(screen.getByText("Tap + for 500 ml")).toHaveClass("invisible");
+    expect(screen.queryByRole("button", { name: "Add 500 ml" })).toBeNull();
     rerender(
       <WaterCard
         compact
@@ -578,14 +588,16 @@ describe("WaterCard — an empty day's tile", () => {
     expect(line).not.toHaveClass("invisible");
     expect(line).not.toHaveAttribute("aria-hidden");
     expect(screen.queryByRole("button", { name: "Log 500 ml" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Add 500 ml" })
+    ).toBeInTheDocument();
   });
 });
 
-/* Under 9em of tile the plus drops to the foot, where an empty day's size
-   buttons sit. On an empty day it gives way there rather than cover them;
-   once there is water the buttons are gone and the plus stays. */
-describe("WaterCard tile — the plus on a narrow empty day", () => {
-  it("gives way to the size buttons only while the day is empty", () => {
+/* Once there is water the size buttons give way to the wave and the top-right
+   plus stays available at every width. */
+describe("WaterCard tile — the plus on an empty vs logged day", () => {
+  it("omits the plus on an empty day and restores it once water is logged", () => {
     const { unmount } = render(
       <WaterCard
         compact
@@ -595,9 +607,7 @@ describe("WaterCard tile — the plus on a narrow empty day", () => {
         onLog={vi.fn()}
       />
     );
-    expect(screen.getByRole("button", { name: "Add 500 ml" })).toHaveClass(
-      "@max-[9em]:hidden"
-    );
+    expect(screen.queryByRole("button", { name: "Add 500 ml" })).toBeNull();
     unmount();
     render(
       <WaterCard

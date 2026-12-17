@@ -8,7 +8,7 @@
  */
 
 import { httpsCallable } from "firebase/functions";
-import { functions } from "@/lib/firebase";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import {
   describeRejection,
   isRateLimitedRejection,
@@ -47,7 +47,7 @@ export async function configureLiftPlan(
   if (plan.profileUpdates.raceGoal && profile.raceGoal) {
     plan.profileUpdates.raceGoal = profile.raceGoal;
   }
-  const configurePlan = httpsCallable(functions, "configurePlan");
+  const configurePlan = httpsCallable(getFirebaseFunctions(), "configurePlan");
   await configurePlan({
     baseProgramState: programState ?? null,
     baseProfile: Object.fromEntries(

@@ -93,7 +93,8 @@ export default function ReportForm({
   const subReasonRequired =
     !!activeCategory && activeCategory.subReasons.length > 0 && doReport;
   const subReasonMissing = subReasonRequired && !subReason;
-  const nothingChecked = !doReport && !doHide && !doBlock;
+  const effectiveHide = targetType === "activity" && doHide;
+  const nothingChecked = !doReport && !effectiveHide && !doBlock;
   const canSubmit = !!category && !subReasonMissing && !nothingChecked;
   // Block requires knowing the author uid. Hide that checkbox if we
   // don't know who to block (e.g. legacy callsite that hasn't passed
@@ -123,11 +124,11 @@ export default function ReportForm({
           category,
           subReason: subReason ?? undefined,
           freeformNote: freeform.trim() || undefined,
-          hideFromFeed: doHide,
+          hideFromFeed: effectiveHide,
           blockAuthor: doBlock && blockAvailable,
         });
       }
-      if (doHide && targetType === "activity") {
+      if (effectiveHide) {
         // Kept in the account, so it stays hidden on every device and
         // Settings → Social & privacy → Hidden posts can show it again.
         hide(targetId, targetAuthorUid);
@@ -136,8 +137,7 @@ export default function ReportForm({
       const parts: string[] = [];
       if (doReport) parts.push("Report submitted");
       if (doBlock && blockAvailable) parts.push("user blocked");
-      if (doHide && targetType === "activity")
-        parts.push("hidden from your feed");
+      if (effectiveHide) parts.push("hidden from your feed");
       haptic("success");
       toast.success(parts.length > 0 ? parts.join(" · ") + "." : "Done.");
       onClose();

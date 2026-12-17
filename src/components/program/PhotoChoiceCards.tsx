@@ -169,10 +169,8 @@ export default function PhotoChoiceCards<T extends string>({
                 a percentage of the band's width, so no container query
                 or aspect ratio is needed; the name shares its cell, so a
                 name longer than the band makes it taller rather than
-                running off it. The large card's band is 100 px, so setup's
-                first question keeps all three cards above Continue on a
-                393 x 852 phone now that each fact sits under its photo;
-                its crops are set in ACTIVITY_PHOTO_FOCUS. */}
+                running off it. The large card's band is 100 px, keeping
+                stacked cards compact above a footer action. */}
             <span
               className={cn(
                 "relative isolate grid w-full items-end",

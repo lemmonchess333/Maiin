@@ -70,9 +70,36 @@ function offMicroPer100g(
 ): number {
   const raw = safeNum(nutr[`${baseKey}_100g`]);
   if (raw <= 0) return 0;
-  // OFF standardises *_100g to grams; convert grams → targetUnit.
-  if (targetUnit === "mg") return raw * 1000;
-  if (targetUnit === "mcg") return raw * 1_000_000;
+  // OFF standardises *_100g to grams, but crowd-sourced rows occasionally
+  // store *_100g already in the label's mg/mcg unit while declaring *_unit.
+  // Detect impossible gram magnitudes when *_unit matches targetUnit so a
+  // label like vitamin-d_100g: 5 with vitamin-d_unit: "µg" doesn't become
+  // 5,000,000 mcg.
+  const rawUnit = String(nutr[`${baseKey}_unit`] ?? "")
+    .trim()
+    .toLowerCase();
+  if (targetUnit === "mcg") {
+    if (
+      (rawUnit === "µg" || rawUnit === "ug" || rawUnit === "mcg") &&
+      raw >= 0.01
+    ) {
+      return raw;
+    }
+    return raw * 1_000_000;
+  }
+  if (targetUnit === "mg") {
+    const gramCap =
+      baseKey === "sodium" ||
+      baseKey === "salt" ||
+      baseKey === "potassium" ||
+      baseKey === "calcium"
+        ? 10
+        : 0.5;
+    if (rawUnit === "mg" && raw > gramCap) {
+      return raw;
+    }
+    return raw * 1000;
+  }
   return raw;
 }
 

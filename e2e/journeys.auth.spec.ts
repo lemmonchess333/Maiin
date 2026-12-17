@@ -66,6 +66,14 @@ test.describe("core user journeys", () => {
   );
 
   test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() =>
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.textContent =
+          ".firebase-emulator-warning{display:none!important}";
+        document.head.append(style);
+      })
+    );
     await signInAsTestUser(page);
   });
 
@@ -181,8 +189,9 @@ test.describe("core user journeys", () => {
       timeout: 15_000,
     });
     // The set in hand: the first warm-up when the lift ramps, else set 1.
-    const weight = page.getByLabel(/^(Set|Warm-up) 1 weight$/);
-    const reps = page.getByLabel(/^(Set|Warm-up) 1 reps$/);
+    const activeRow = page.locator('[data-set-active="true"]');
+    const weight = activeRow.getByLabel(/^(Set|Warm-up) 1 weight$/);
+    const reps = activeRow.getByLabel(/^(Set|Warm-up) 1 reps$/);
     await expect(weight).toBeVisible();
     await expect(reps).toBeVisible();
 

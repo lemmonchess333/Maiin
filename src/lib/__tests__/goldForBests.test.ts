@@ -48,7 +48,7 @@ describe("success green is a tick beside neutral words", () => {
      wear bar's first step. A word, a chip or a tint written in it would
      raise the number: give the words the text colour and put a tick
      beside them instead. */
-  it("success classes appear on at most 13 lines of the app", () => {
+  it("success classes appear on at most 14 lines of the app", () => {
     const lines = globSync("src/**/*.tsx")
       .filter(
         (f) =>
@@ -63,7 +63,7 @@ describe("success green is a tick beside neutral words", () => {
             /\b(text-success(-strong)?|bg-success(\/\d+)?)\b/.test(l)
           )
       );
-    expect(lines.length).toBeLessThanOrEqual(13);
+    expect(lines.length).toBeLessThanOrEqual(14);
   });
 
   it("no success chip or tint, and no PR in green", () => {

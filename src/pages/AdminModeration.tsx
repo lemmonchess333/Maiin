@@ -36,7 +36,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useUid } from "@/lib/auth";
 import { isAdminUid } from "@/lib/adminAuth";
-import { functions } from "@/lib/firebase";
+import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { httpsCallable } from "firebase/functions";
 import { toast } from "@/lib/toast";
 import type { ReportCategory, ReportTargetType } from "@/lib/socialApi";
@@ -44,6 +44,7 @@ import { REPORT_CATEGORY_OPTIONS } from "@/lib/reportCategories";
 import { formatDayMonthYear } from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import SectionHeading from "@/components/ui/SectionHeading";
 import { Loader2, ShieldAlert, EyeOff, Check, UserX } from "lucide-react";
 
 interface ReportTarget {
@@ -147,7 +148,7 @@ interface RestrictedAccount {
 /** One read of the restricted accounts through the admin-gated callable. */
 async function readRestrictedAccounts(): Promise<RestrictedAccount[]> {
   const callable = httpsCallable<unknown, { restricted: RestrictedAccount[] }>(
-    functions,
+    getFirebaseFunctions(),
     "listRestrictedUsers"
   );
   const result = await callable({});
@@ -157,7 +158,7 @@ async function readRestrictedAccounts(): Promise<RestrictedAccount[]> {
 /** One read of the pending queue through the admin-gated callable. */
 async function readPendingReports(): Promise<Report[]> {
   const callable = httpsCallable<unknown, { reports: Report[] }>(
-    functions,
+    getFirebaseFunctions(),
     "listPendingReports"
   );
   const result = await callable({});
@@ -275,7 +276,7 @@ export default function AdminModeration() {
       const callable = httpsCallable<
         { uid: string },
         { ok: boolean; lifted: boolean }
-      >(functions, "liftRestriction");
+      >(getFirebaseFunctions(), "liftRestriction");
       await callable({ uid: account.uid });
       toast.success("Restriction lifted.");
       setRestricted((prev) =>
@@ -305,7 +306,7 @@ export default function AdminModeration() {
       const callable = httpsCallable<
         { reportId: string; hideActivity: boolean; restrictUser?: boolean },
         { ok: boolean }
-      >(functions, "resolveReport");
+      >(getFirebaseFunctions(), "resolveReport");
       await callable({ reportId, hideActivity, restrictUser });
       const msg = restrictUser
         ? hideActivity
@@ -362,13 +363,9 @@ export default function AdminModeration() {
         <h1 className="text-h1 leading-tight tracking-tight font-extrabold">
           Moderation queue
         </h1>
-        <button
-          type="button"
-          onClick={refreshReports}
-          className="text-xs px-3 py-1.5 rounded-lg bg-muted text-foreground font-semibold active:scale-95 transition-transform"
-        >
+        <Button variant="secondary" onClick={refreshReports}>
           Refresh
-        </button>
+        </Button>
       </header>
 
       {error && (
@@ -492,14 +489,14 @@ export default function AdminModeration() {
                 )}
 
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
                     disabled={busy}
                     onClick={() => void resolveReport(report, false)}
-                    className="flex-1 min-w-[6rem] text-sm font-semibold px-3 py-2 rounded-lg bg-muted text-foreground active:scale-95 transition-transform disabled:opacity-50"
+                    className="flex-1 min-w-[6rem]"
                   >
                     Dismiss
-                  </button>
+                  </Button>
                   {!report.targetActionable && (
                     <p className="text-micro text-muted-foreground mt-1.5 basis-full">
                       Target could not be revalidated. Dismiss only; no content
@@ -507,32 +504,36 @@ export default function AdminModeration() {
                     </p>
                   )}
                   {canHide(report) && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="destructive"
                       disabled={busy}
                       onClick={() => void resolveReport(report, true)}
-                      className="flex-1 min-w-[6rem] text-sm font-semibold px-3 py-2 rounded-lg bg-destructive text-destructive-foreground active:scale-95 transition-transform disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                      leftIcon={
+                        <EyeOff className="size-3.5" aria-hidden="true" />
+                      }
+                      className="flex-1 min-w-[6rem]"
                     >
-                      <EyeOff className="size-3.5" aria-hidden="true" />
                       {report.targetType === "segment"
                         ? "Remove segment"
                         : "Hide content"}
-                    </button>
+                    </Button>
                   )}
                   {/* Restrict user — writes globalRestrictedUids/{targetUid}
                       atomically with resolution. Gated on targetActionable so
                       a non-revalidated report can never restrict a user. */}
                   {report.targetActionable && report.targetUid && (
-                    <button
-                      type="button"
+                    <Button
+                      variant="destructive-tinted"
                       disabled={busy}
                       onClick={() => void resolveReport(report, false, true)}
                       aria-label="Restrict user. They can’t post, comment or follow anyone until the restriction is lifted."
-                      className="flex-1 min-w-[6rem] text-sm font-semibold px-3 py-2 rounded-lg bg-destructive/80 text-destructive-foreground active:scale-95 transition-transform disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                      leftIcon={
+                        <UserX className="size-3.5" aria-hidden="true" />
+                      }
+                      className="flex-1 min-w-[6rem]"
                     >
-                      <UserX className="size-3.5" aria-hidden="true" />
                       Restrict user
-                    </button>
+                    </Button>
                   )}
                   {canHide(report) && report.targetType === "segment" && (
                     <p className="text-micro text-muted-foreground basis-full">
@@ -548,9 +549,9 @@ export default function AdminModeration() {
       )}
 
       <section aria-labelledby="restricted-heading" className="space-y-3 pt-4">
-        <h2 id="restricted-heading" className="text-lg font-bold">
+        <SectionHeading id="restricted-heading">
           Restricted accounts
-        </h2>
+        </SectionHeading>
         {restrictedError && (
           <div
             role="alert"

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import Layout from "../Layout";
@@ -32,8 +32,9 @@ vi.mock("@/lib/offlineQueue", () => ({
 // The pending-sync badge counts THIS account's queued work (uid-scoped).
 /* The route's placeholder reads the profile for its shape
    (`RoutePlaceholder`); this account has none to read. */
+const authState = vi.hoisted(() => ({ uid: "u-test" as string | null }));
 vi.mock("@/lib/auth", () => ({
-  useUid: () => "u-test",
+  useUid: () => authState.uid,
   useAuth: () => ({ profile: null }),
 }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
@@ -235,6 +236,47 @@ describe("Layout — where the tab bar is not", () => {
 
     renderAt("/settings");
     expect(nav()).toBeInTheDocument();
+    expect(nav()).not.toHaveAttribute("data-mobile-hidden");
+    expect(
+      document.documentElement.hasAttribute("data-mobile-nav-hidden")
+    ).toBe(false);
+  });
+
+  it("hides the mobile floating tab bar on pushed 2-deep routes while keeping desktop sidebar", () => {
+    const view = render(
+      <MemoryRouter initialEntries={["/settings/lift-plan"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/settings/:slug" element={<div>sub-settings</div>} />
+            <Route path="/workout/:id" element={<div>workout</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const nav = screen.getByRole("navigation", { name: /main navigation/i });
+    expect(nav).toHaveAttribute("data-mobile-hidden", "true");
+    expect(nav).toHaveClass("hidden", "lg:block");
+    expect(
+      document.documentElement.hasAttribute("data-mobile-nav-hidden")
+    ).toBe(true);
+    view.unmount();
+    expect(
+      document.documentElement.hasAttribute("data-mobile-nav-hidden")
+    ).toBe(false);
+
+    const exView = render(
+      <MemoryRouter initialEntries={["/program/exercise/Bench%20Press"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/program/exercise/:name" element={<div>ex</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    expect(
+      screen.getByRole("navigation", { name: /main navigation/i })
+    ).toHaveAttribute("data-mobile-hidden", "true");
+    exView.unmount();
   });
 
   it("takes the tab bar away while the phone's keyboard is up, and puts it back", () => {
@@ -288,6 +330,75 @@ describe("Layout — the Social tab's dot (App1 Q34)", () => {
     expect(tray.markAllSeen).not.toHaveBeenCalled();
     expect(
       screen.getByRole("link", { name: "Social, new activity" })
+    ).toBeInTheDocument();
+  });
+});
+
+describe("Layout — primary tab keep-alive", () => {
+  beforeEach(() => {
+    authState.uid = "u-test";
+    window.scrollTo = vi.fn() as unknown as typeof window.scrollTo;
+  });
+  afterEach(() => {
+    authState.uid = "u-test";
+    vi.clearAllMocks();
+  });
+
+  function StatefulHome() {
+    const [count, setCount] = useState(0);
+    return (
+      <button type="button" onClick={() => setCount((c) => c + 1)}>
+        Home count: {count}
+      </button>
+    );
+  }
+
+  it("preserves primary tab state when switching tabs and returning", () => {
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/" element={<StatefulHome />} />
+            <Route path="/food" element={<div>food tab</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Home count: 0" }));
+    expect(
+      screen.getByRole("button", { name: "Home count: 1" })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Food" }));
+    expect(screen.getByText("food tab")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Home" }));
+    expect(
+      screen.getByRole("button", { name: "Home count: 1" })
+    ).toBeInTheDocument();
+  });
+
+  it("drops kept-alive primary tabs immediately when the signed-in uid changes", () => {
+    const tree = () => (
+      <MemoryRouter initialEntries={["/"]}>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route path="/" element={<StatefulHome />} />
+            <Route path="/food" element={<div>food tab</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = render(tree());
+    fireEvent.click(screen.getByRole("button", { name: "Home count: 0" }));
+    expect(
+      screen.getByRole("button", { name: "Home count: 1" })
+    ).toBeInTheDocument();
+
+    authState.uid = "u-other";
+    rerender(tree());
+    expect(
+      screen.getByRole("button", { name: "Home count: 0" })
     ).toBeInTheDocument();
   });
 });

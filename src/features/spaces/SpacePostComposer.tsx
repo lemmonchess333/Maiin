@@ -417,7 +417,7 @@ export default function SpacePostComposer({
           )
         )}
       </div>
-      <div className="shrink-0 border-t border-border/40 px-4 pt-3 pb-5 bg-card">
+      <div className="shrink-0 border-t border-border/40 px-4 pt-3 pb-5 bg-background">
         <Button
           variant="primary"
           fullWidth

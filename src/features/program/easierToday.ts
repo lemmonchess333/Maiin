@@ -36,7 +36,7 @@
  * social posts, notifications or analytics events.
  */
 
-import { getExerciseById } from "@/lib/exercises";
+import { getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
 import type { ProgramExercise, WorkoutDay } from "./programTypes";
 import { estimateSessionMinutes, type ExpressPlan } from "./expressSession";
 import { loadGridFor } from "./loadSteps";
@@ -57,8 +57,9 @@ export const EASIER_LOAD_SHARE = 0.85;
  * lift's equipment comes in (`loadGridFor`: the rack's dumbbells, the next
  * bell, a barbell's plates, small ones for someone who has them), and a
  * barbell lift never under the bar, unless the plan's own weight already
- * is. Zero stays zero. A lighter week keeps its weights (`applyDeload`), so
- * this is the easier session's alone.
+ * is. Zero stays zero, and a loaded non-bodyweight lift never drops to zero.
+ * A lighter week keeps its weights (`applyDeload`), so this is the easier
+ * session's alone.
  */
 export function easierWeight(
   ex: Pick<ProgramExercise, "exerciseId" | "weight">,
@@ -67,12 +68,17 @@ export function easierWeight(
   unit: LiftUnit = "kg"
 ): number {
   if (!(ex.weight > 0)) return ex.weight;
-  const easier = loadGridFor(ex.exerciseId, smallPlates, unit).nearest(
-    ex.weight * EASIER_LOAD_SHARE
-  );
-  return getExerciseById(ex.exerciseId)?.equipment === "Barbell"
-    ? Math.max(easier, Math.min(ex.weight, barWeight(unit)))
-    : easier;
+  const grid = loadGridFor(ex.exerciseId, smallPlates, unit);
+  const easier = grid.nearest(ex.weight * EASIER_LOAD_SHARE);
+  if (getExerciseById(ex.exerciseId)?.equipment === "Barbell") {
+    return Math.max(easier, Math.min(ex.weight, barWeight(unit)));
+  }
+  if (easier <= 1e-6) {
+    return isBodyweightExerciseId(ex.exerciseId)
+      ? 0
+      : Math.min(ex.weight, grid.above(0));
+  }
+  return easier;
 }
 
 export interface EasierAdjustments {

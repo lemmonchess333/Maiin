@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/Button";
 import { m } from "framer-motion";
 import { Trophy, X } from "lucide-react";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
+import { useMotionSafe } from "@/hooks/useMotionSafe";
+import { haptic } from "@/lib/haptic";
 import { THEME } from "@/lib/theme";
 import {
   TIER_COLORS,
@@ -32,8 +34,7 @@ const TIER_LABELS: Record<ChallengeTier, string> = {
  * challenge id. Calm by design — the celebration register belongs to the
  * badge seal and the medal reveal; this is the results sheet.
  *
- * A tier reached is a medal (Soc15): "See your medal" opens it, with a
- * way to the person's trophy case, where it stays after this card goes.
+ * A tier reached is a medal (Soc15): "See your medal" opens it.
  */
 export function ChallengeFinaleCard({
   challenge,
@@ -48,6 +49,7 @@ export function ChallengeFinaleCard({
 }) {
   const liftUnit = useLiftUnit();
   const distanceUnit = useDistanceUnit();
+  const motionSafe = useMotionSafe();
   const { dismissed, dismiss } = useDismissOnce(
     `challenge-finale-${challenge.id}`
   );
@@ -63,9 +65,9 @@ export function ChallengeFinaleCard({
 
   return (
     <m.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={motionSafe({ opacity: 0, y: 8 })}
       animate={{ opacity: 1, y: 0 }}
-      className="relative rounded-2xl bg-card border overflow-hidden p-4"
+      className="relative rounded-2xl bg-card border overflow-hidden p-4 surface-flat"
       style={{
         borderColor: `${accent}40`,
       }}
@@ -141,7 +143,10 @@ export function ChallengeFinaleCard({
               variant="ghost"
               size="sm"
               className="-ml-3 mt-1 min-h-[44px] text-primary-strong"
-              onClick={() => setMedalOpen(true)}
+              onClick={() => {
+                haptic("light");
+                setMedalOpen(true);
+              }}
             >
               See your medal
             </Button>
@@ -149,9 +154,12 @@ export function ChallengeFinaleCard({
         </div>
         <button
           type="button"
-          onClick={dismiss}
+          onClick={() => {
+            haptic("light");
+            dismiss();
+          }}
           aria-label="Dismiss challenge result"
-          className="size-11 -m-2 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform shrink-0"
+          className="size-11 -m-2 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0"
         >
           <X className="size-4" />
         </button>
@@ -159,7 +167,6 @@ export function ChallengeFinaleCard({
       <MedalSheet
         medal={medalOpen ? medal : null}
         onClose={() => setMedalOpen(false)}
-        trophyCaseHref={selfUid ? "/user/" + selfUid : undefined}
       />
     </m.div>
   );

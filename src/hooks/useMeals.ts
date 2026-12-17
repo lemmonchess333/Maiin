@@ -1,11 +1,4 @@
-import {
-  useState,
-  useEffect,
-  useCallback,
-  useMemo,
-  useSyncExternalStore,
-  useRef,
-} from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   collection,
   query,
@@ -18,6 +11,7 @@ import {
   getDocs,
   serverTimestamp,
   runTransaction,
+  Timestamp,
   QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { noteActivitySnapshot } from "@/lib/activationTracker";
@@ -26,7 +20,9 @@ import { useUid } from "@/lib/auth";
 import { activeMealDocs, sumMealTotals } from "@/lib/mealTotals";
 import { validateFoodEntry } from "@/lib/foodValidation";
 import {
+  flushQueue,
   pendingDocumentWrites,
+  queueDurableWrite,
   queuedWritesVersion,
   subscribeQueuedWrites,
 } from "@/lib/offlineQueue";
@@ -38,6 +34,7 @@ import {
   hardDeleteMealWithPhoto,
 } from "@/lib/mealEntry";
 import { ATHLETE_MICRO_KEYS, type AthleteMicroKey } from "@/lib/microTargets";
+import { registerSharedStreamReset } from "@/lib/sharedStreamRegistry";
 
 export type MealMicros = Partial<Record<AthleteMicroKey, number>>;
 
@@ -228,105 +225,222 @@ export function parseMealDoc(id: string, raw: Record<string, unknown>): Meal {
   };
 }
 
+const MEALS_PAGE_SIZE = 400;
+
+interface MealsStreamSnapshot {
+  answered: boolean;
+  meals: Meal[];
+  lastDoc: QueryDocumentSnapshot | null;
+  hasMore: boolean;
+  error: string | null;
+  serverConfirmed: boolean;
+}
+
+const EMPTY_MEALS_SNAPSHOT: MealsStreamSnapshot = {
+  answered: false,
+  meals: [],
+  lastDoc: null,
+  hasMore: false,
+  error: null,
+  serverConfirmed: false,
+};
+
+interface SharedMealsStream {
+  scope: string;
+  uid: string;
+  from: string | undefined;
+  to: string | undefined;
+  gen: number;
+  snapshot: MealsStreamSnapshot;
+  listeners: Set<() => void>;
+  waiters: Array<() => void>;
+  unsubscribe: (() => void) | null;
+}
+
+const sharedMealsStreams = new Map<string, SharedMealsStream>();
+
+registerSharedStreamReset(() => {
+  for (const stream of sharedMealsStreams.values()) {
+    stream.gen += 1;
+    stream.unsubscribe?.();
+    stream.unsubscribe = null;
+    resolveMealsWaiters(stream);
+    stream.listeners.clear();
+  }
+  sharedMealsStreams.clear();
+});
+
+/** Diagnostic/test helper: count of live shared meals streams currently open. */
+export function activeSharedMealsStreamCount(): number {
+  return sharedMealsStreams.size;
+}
+
+function emitMealsStream(stream: SharedMealsStream) {
+  for (const listener of stream.listeners) listener();
+}
+
+function resolveMealsWaiters(stream: SharedMealsStream) {
+  const waiters = stream.waiters.splice(0);
+  for (const resolve of waiters) resolve();
+}
+
+function attachMealsStream(stream: SharedMealsStream, resetAnswered: boolean) {
+  stream.unsubscribe?.();
+  stream.unsubscribe = null;
+  const myGen = ++stream.gen;
+  if (resetAnswered) {
+    stream.snapshot = { ...stream.snapshot, answered: false };
+    emitMealsStream(stream);
+  }
+  let firstSnapshot = true;
+  const mealsRef = collection(db, "users", stream.uid, "meals");
+  const q =
+    stream.from && stream.to
+      ? query(
+          mealsRef,
+          where("date", ">=", stream.from),
+          where("date", "<=", stream.to),
+          orderBy("date", "desc")
+        )
+      : query(mealsRef, orderBy("createdAt", "desc"), limit(MEALS_PAGE_SIZE));
+  stream.unsubscribe = onSnapshot(
+    q,
+    { includeMetadataChanges: true },
+    (result) => {
+      if (stream.gen !== myGen) return;
+      stream.snapshot = {
+        answered: true,
+        meals: result.docs.map((d) =>
+          parseMealDoc(d.id, d.data() as Record<string, unknown>)
+        ),
+        lastDoc: result.docs.at(-1) ?? null,
+        hasMore: !stream.from && result.docs.length >= MEALS_PAGE_SIZE,
+        error: null,
+        serverConfirmed:
+          !result.metadata.fromCache && !result.metadata.hasPendingWrites,
+      };
+      noteActivitySnapshot(
+        "food",
+        stream.uid,
+        result.docs.map((d) => d.id),
+        { baseline: !!stream.from && firstSnapshot }
+      );
+      firstSnapshot = false;
+      emitMealsStream(stream);
+      resolveMealsWaiters(stream);
+    },
+    (err) => {
+      if (stream.gen !== myGen) return;
+      logger.error("[useMeals] snapshot subscription failed", err);
+      stream.snapshot = {
+        answered: true,
+        meals: stream.snapshot.meals,
+        lastDoc: null,
+        hasMore: false,
+        error: "Couldn’t load your food diary.",
+        serverConfirmed: false,
+      };
+      emitMealsStream(stream);
+      resolveMealsWaiters(stream);
+    }
+  );
+}
+
+function subscribeMealsStream(
+  uid: string | null,
+  from: string | undefined,
+  to: string | undefined,
+  listener: () => void
+): () => void {
+  if (!uid) return () => {};
+  const scope = `${uid}:${from ?? ""}:${to ?? ""}`;
+  let stream = sharedMealsStreams.get(scope);
+  if (!stream) {
+    stream = {
+      scope,
+      uid,
+      from,
+      to,
+      gen: 0,
+      snapshot: EMPTY_MEALS_SNAPSHOT,
+      listeners: new Set(),
+      waiters: [],
+      unsubscribe: null,
+    };
+    sharedMealsStreams.set(scope, stream);
+  }
+  const bound = stream;
+  bound.listeners.add(listener);
+  if (!bound.unsubscribe) {
+    attachMealsStream(bound, false);
+  }
+  return () => {
+    bound.listeners.delete(listener);
+    if (bound.listeners.size === 0) {
+      bound.gen += 1;
+      bound.unsubscribe?.();
+      bound.unsubscribe = null;
+      resolveMealsWaiters(bound);
+      if (sharedMealsStreams.get(scope) === bound) {
+        sharedMealsStreams.delete(scope);
+      }
+    }
+  };
+}
+
+function getMealsStreamSnapshot(
+  uid: string | null,
+  from: string | undefined,
+  to: string | undefined
+): MealsStreamSnapshot {
+  if (!uid) return EMPTY_MEALS_SNAPSHOT;
+  const scope = `${uid}:${from ?? ""}:${to ?? ""}`;
+  return sharedMealsStreams.get(scope)?.snapshot ?? EMPTY_MEALS_SNAPSHOT;
+}
+
 /** Food supplies the window needed by the selected day, its week and
- * recent suggestions. History callers can keep the existing paged query. */
+ * recent suggestions. History callers can keep the existing paged query.
+ * Concurrent consumers for the same `(uid, from, to)` share one ref-counted
+ * Firestore listener. */
 export function useMeals(dateWindow?: { from: string; to: string }) {
   const uid = useUid();
   const from = dateWindow?.from;
   const to = dateWindow?.to;
   const scope = `${uid ?? ""}:${from ?? ""}:${to ?? ""}`;
-  const [revision, setRevision] = useState(0);
-  const [snapshot, setSnapshot] = useState<{
-    scope: string;
-    revision: number;
-    meals: Meal[];
-    lastDoc: QueryDocumentSnapshot | null;
-    hasMore: boolean;
-    error: string | null;
-    serverConfirmed: boolean;
-  } | null>(null);
-  const refreshWaiters = useRef<Array<() => void>>([]);
+
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeMealsStream(uid, from, to, listener),
+    [uid, from, to]
+  );
+  const getSnapshot = useCallback(
+    () => getMealsStreamSnapshot(uid, from, to),
+    [uid, from, to]
+  );
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+
   const refresh = useCallback(
     () =>
       new Promise<void>((resolve) => {
-        refreshWaiters.current.push(resolve);
-        setRevision((n) => n + 1);
+        if (!uid) {
+          resolve();
+          return;
+        }
+        const stream = sharedMealsStreams.get(scope);
+        if (!stream) {
+          resolve();
+          return;
+        }
+        stream.waiters.push(resolve);
+        attachMealsStream(stream, true);
       }),
-    []
+    [uid, scope]
   );
+
   const queueVersion = useSyncExternalStore(
     subscribeQueuedWrites,
     queuedWritesVersion,
     queuedWritesVersion
   );
-  const PAGE_SIZE = 400;
-
-  useEffect(() => {
-    const waiters = refreshWaiters.current.splice(0);
-    const finish = () => waiters.forEach((resolve) => resolve());
-    if (!uid) {
-      finish();
-      return;
-    }
-    let active = true;
-    let firstSnapshot = true;
-    const mealsRef = collection(db, "users", uid, "meals");
-    const q =
-      from && to
-        ? query(
-            mealsRef,
-            where("date", ">=", from),
-            where("date", "<=", to),
-            orderBy("date", "desc")
-          )
-        : query(mealsRef, orderBy("createdAt", "desc"), limit(PAGE_SIZE));
-    const unsubscribe = onSnapshot(
-      q,
-      { includeMetadataChanges: true },
-      (result) => {
-        if (!active) return;
-        setSnapshot({
-          scope,
-          revision,
-          meals: result.docs.map((d) =>
-            parseMealDoc(d.id, d.data() as Record<string, unknown>)
-          ),
-          lastDoc: result.docs.at(-1) ?? null,
-          hasMore: !from && result.docs.length >= PAGE_SIZE,
-          error: null,
-          serverConfirmed:
-            !result.metadata.fromCache && !result.metadata.hasPendingWrites,
-        });
-        noteActivitySnapshot(
-          "food",
-          uid,
-          result.docs.map((d) => d.id),
-          { baseline: !!from && firstSnapshot }
-        );
-        firstSnapshot = false;
-        finish();
-      },
-      (err) => {
-        if (!active) return;
-        logger.error("[useMeals] snapshot subscription failed", err);
-        setSnapshot((prev) => ({
-          scope,
-          revision,
-          meals: prev?.scope === scope ? prev.meals : [],
-          lastDoc: null,
-          hasMore: false,
-          error: "Couldn’t load your food diary.",
-          serverConfirmed: false,
-        }));
-        finish();
-      }
-    );
-    return () => {
-      active = false;
-      unsubscribe();
-      finish();
-    };
-  }, [uid, from, to, scope, revision]);
 
   const pendingMeals = useMemo(() => {
     void queueVersion;
@@ -335,10 +449,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
 
   const allMeals = useMemo(() => {
     const byId = new Map(
-      (snapshot?.scope === scope ? snapshot.meals : []).map((meal) => [
-        meal.id,
-        meal,
-      ])
+      (uid ? snapshot.meals : []).map((meal) => [meal.id, meal])
     );
     for (const pending of pendingMeals) {
       byId.set(
@@ -352,15 +463,14 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
     return [...byId.values()].filter(
       (meal) => (!from || meal.date >= from) && (!to || meal.date <= to)
     );
-  }, [snapshot, scope, from, to, pendingMeals]);
+  }, [uid, snapshot.meals, from, to, pendingMeals]);
   const meals = useMemo(() => activeMealDocs(allMeals), [allMeals]);
   const deletedMeals = useMemo(
     () => allMeals.filter((meal) => !!meal.deletedAt),
     [allMeals]
   );
-  const loading =
-    !!uid && (snapshot?.scope !== scope || snapshot.revision !== revision);
-  const error = snapshot?.scope === scope ? snapshot.error : null;
+  const loading = !!uid && !snapshot.answered;
+  const error = uid ? snapshot.error : null;
   // Empty cached results and optimistic durable deletes are useful to draw,
   // but cannot erase a previously saved daily count. Confirmation belongs to
   // the current account/window/retry and waits for both write queues to settle.
@@ -368,34 +478,36 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
     !!uid &&
     !loading &&
     !error &&
-    snapshot?.serverConfirmed === true &&
+    snapshot.serverConfirmed === true &&
     pendingMeals.length === 0;
-  const hasMore = snapshot?.scope === scope && snapshot.hasMore;
-  const lastDoc = snapshot?.scope === scope ? snapshot.lastDoc : null;
+  const hasMore = !!uid && snapshot.hasMore;
+  const lastDoc = uid ? snapshot.lastDoc : null;
   const loadMore = useCallback(async () => {
     if (!uid || from || !lastDoc || !hasMore) return;
+    const stream = sharedMealsStreams.get(scope);
+    const startGen = stream?.gen;
     const result = await getDocs(
       query(
         collection(db, "users", uid, "meals"),
         orderBy("createdAt", "desc"),
         startAfter(lastDoc),
-        limit(PAGE_SIZE)
+        limit(MEALS_PAGE_SIZE)
       )
     );
     const data = result.docs.map((d) =>
       parseMealDoc(d.id, d.data() as Record<string, unknown>)
     );
-    setSnapshot((prev) =>
-      prev?.scope === scope && prev.revision === revision
-        ? {
-            ...prev,
-            meals: [...prev.meals, ...data],
-            lastDoc: result.docs.at(-1) ?? null,
-            hasMore: result.docs.length >= PAGE_SIZE,
-          }
-        : prev
-    );
-  }, [uid, from, lastDoc, hasMore, scope, revision]);
+    const current = sharedMealsStreams.get(scope);
+    if (current && current.gen === startGen) {
+      current.snapshot = {
+        ...current.snapshot,
+        meals: [...current.snapshot.meals, ...data],
+        lastDoc: result.docs.at(-1) ?? null,
+        hasMore: result.docs.length >= MEALS_PAGE_SIZE,
+      };
+      emitMealsStream(current);
+    }
+  }, [uid, from, lastDoc, hasMore, scope]);
 
   // F5c — soft-delete: queues `deletedAt: Timestamp.now()` instead
   // of removing the doc. Restoration clears `deletedAt`.
@@ -464,40 +576,109 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
         throw new Error(validation.reason);
       }
 
-      const ref = doc(db, "users", uid, "meals", mealId);
-      await runTransaction(db, async (tx) => {
-        const snap = await tx.get(ref);
-        if (!snap.exists()) throw new Error("Meal not found");
-        const current = snap.data() as Record<string, unknown>;
+      const sanitizedUpdates: EditMealUpdates = {
+        ...updates,
+        ...(typeof updates.foodName === "string"
+          ? { foodName: clampFoodName(updates.foodName) }
+          : {}),
+      };
+
+      const collectionPath = `users/${uid}/meals`;
+      const isPendingInQueue = pendingDocumentWrites(uid, collectionPath).some(
+        (entry) => entry.id === mealId
+      );
+      const isOffline =
+        typeof navigator !== "undefined" && navigator.onLine === false;
+
+      const queueOfflineEdit = () => {
+        const existing = allMeals.find((m) => m.id === mealId);
+        if (!existing) throw new Error("Meal not found");
         const currentRevision =
-          typeof current.revisionCount === "number" ? current.revisionCount : 0;
+          typeof existing.revisionCount === "number"
+            ? existing.revisionCount
+            : 0;
         const currentUserEdit =
-          typeof current.userEditCount === "number" ? current.userEditCount : 0;
-        // F1d: union of existing locks + the keys of THIS update.
-        // Deduped via Set. Defensive on the existing value: anything
-        // not an array of strings is treated as empty so a corrupted
-        // doc doesn't propagate junk.
-        const currentLocks = Array.isArray(current.userEditedFields)
-          ? (current.userEditedFields as unknown[]).filter(
+          typeof existing.userEditCount === "number"
+            ? existing.userEditCount
+            : 0;
+        const currentLocks = Array.isArray(existing.userEditedFields)
+          ? existing.userEditedFields.filter(
               (k): k is string => typeof k === "string"
             )
           : [];
         const nextLocks = Array.from(
           new Set<string>([...currentLocks, ...Object.keys(updates)])
         );
-        tx.update(ref, {
-          ...updates,
-          ...(typeof updates.foodName === "string"
-            ? { foodName: clampFoodName(updates.foodName) }
-            : {}),
-          updatedAt: serverTimestamp(),
-          revisionCount: currentRevision + 1,
-          userEditCount: currentUserEdit + 1,
-          userEditedFields: nextLocks,
+        queueDurableWrite(
+          uid,
+          collectionPath,
+          mealId,
+          {
+            ...sanitizedUpdates,
+            updatedAt: Timestamp.now(),
+            revisionCount: currentRevision + 1,
+            userEditCount: currentUserEdit + 1,
+            userEditedFields: nextLocks,
+          },
+          true
+        );
+        if (typeof navigator !== "undefined" && navigator.onLine) {
+          void flushQueue(db, uid).catch(() => {});
+        }
+      };
+
+      if (isPendingInQueue || isOffline) {
+        queueOfflineEdit();
+        return;
+      }
+
+      const ref = doc(db, "users", uid, "meals", mealId);
+      try {
+        await runTransaction(db, async (tx) => {
+          const snap = await tx.get(ref);
+          if (!snap.exists()) throw new Error("Meal not found");
+          const current = snap.data() as Record<string, unknown>;
+          const currentRevision =
+            typeof current.revisionCount === "number"
+              ? current.revisionCount
+              : 0;
+          const currentUserEdit =
+            typeof current.userEditCount === "number"
+              ? current.userEditCount
+              : 0;
+          // F1d: union of existing locks + the keys of THIS update.
+          // Deduped via Set. Defensive on the existing value: anything
+          // not an array of strings is treated as empty so a corrupted
+          // doc doesn't propagate junk.
+          const currentLocks = Array.isArray(current.userEditedFields)
+            ? (current.userEditedFields as unknown[]).filter(
+                (k): k is string => typeof k === "string"
+              )
+            : [];
+          const nextLocks = Array.from(
+            new Set<string>([...currentLocks, ...Object.keys(updates)])
+          );
+          tx.update(ref, {
+            ...sanitizedUpdates,
+            updatedAt: serverTimestamp(),
+            revisionCount: currentRevision + 1,
+            userEditCount: currentUserEdit + 1,
+            userEditedFields: nextLocks,
+          });
         });
-      });
+      } catch (err) {
+        const code = (err as { code?: string })?.code;
+        if (
+          code === "unavailable" ||
+          (typeof navigator !== "undefined" && navigator.onLine === false)
+        ) {
+          queueOfflineEdit();
+          return;
+        }
+        throw err;
+      }
     },
-    [uid]
+    [uid, allMeals]
   );
 
   /** Hard-delete — ends the 30-day soft-delete window now. Reserved for

@@ -16,28 +16,32 @@ import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  persistentSingleTabManager,
   memoryLocalCache,
   connectFirestoreEmulator,
   clearIndexedDbPersistence,
 } from "firebase/firestore";
-import { connectStorageEmulator, getStorage } from "firebase/storage";
-import { connectFunctionsEmulator, getFunctions } from "firebase/functions";
 import { logger } from "@/lib/logger";
+import { isNativePlatform } from "@/lib/platform";
 import { takeFirestoreCacheClearMark } from "./firestoreCacheClear";
-import { app, firebaseConfig } from "./firebaseApp";
+import { app } from "./firebaseApp";
 
 // Re-exported so existing call sites are untouched by the split. App Check
 // is installed by firebaseApp's module body, which runs before this one.
 export { app, auth, firebaseConfig } from "./firebaseApp";
 
 // Try persistent cache first; fall back to memory cache if IndexedDB is unavailable
-// (e.g. Safari private browsing, restricted environments)
+// (e.g. Safari private browsing, restricted environments).
+// Native Capacitor shells (iOS WKWebView) always run a single instance, so
+// skip multi-tab BroadcastChannel/IndexedDB lease coordination there.
 let db_: ReturnType<typeof initializeFirestore>;
 let persistent = false;
 try {
   db_ = initializeFirestore(app, {
     localCache: persistentLocalCache({
-      tabManager: persistentMultipleTabManager(),
+      tabManager: isNativePlatform()
+        ? persistentSingleTabManager({})
+        : persistentMultipleTabManager(),
     }),
   });
   persistent = true;
@@ -49,26 +53,10 @@ try {
 }
 export const db = db_;
 
-export const storage = getStorage(app);
-if (!firebaseConfig.storageBucket) {
-  logger.warn(
-    "[Firebase] VITE_FIREBASE_STORAGE_BUCKET is not set — file uploads will fail."
-  );
-}
-export const functions = getFunctions(app);
-
-// Emulator wiring for the data services. Auth connects in firebaseApp.ts.
-// Each handle is wired at its own module scope, so it is always connected
-// before anything can use it.
+// Emulator wiring for Firestore. Auth connects in firebaseApp.ts; Storage and
+// Functions connect lazily on first access in firebaseStorage.ts / firebaseFunctions.ts.
 if (import.meta.env.VITE_USE_EMULATORS === "true") {
   connectFirestoreEmulator(db, "127.0.0.1", 8080);
-  // Storage too (Spc1 PR4) — photo uploads (space posts, food, profile)
-  // were previously unverifiable in the emulator rig because the app
-  // only wired auth + firestore.
-  connectStorageEmulator(storage, "127.0.0.1", 9199);
-  // getFunctions() callers share this default-app instance. Emulator builds
-  // must never fall through to cloud callables when a local service is absent.
-  connectFunctionsEmulator(functions, "127.0.0.1", 5001);
 }
 
 // The last sign-out asked for the device's copy to go

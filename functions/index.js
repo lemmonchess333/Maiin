@@ -25,39 +25,44 @@ if (!admin.apps.length) {
   admin.initializeApp();
 }
 
+// Defer handler-only helper modules until a specific Cloud Function invokes
+// them, trimming cold-start parse/init cost across all 136 Gen-1 exports.
+const { lazyRequire } = require("./lib/lazyRequire");
+const lazyMod = (id) => lazyRequire(require, id);
+
 // R1A-Deletion Chunk 2 — lock helpers. The actor lock fires at
 // callable entry; the system-writer guard fires immediately before
 // each per-uid write commit in webhooks / scheduled / triggered
 // functions.
-const accountDeletionAuth = require("./lib/accountDeletionAuth");
-const accountDeletionLocks = require("./lib/accountDeletionLocks");
-const healthWorkoutLedger = require("./lib/healthWorkoutLedger");
-const weeklyRecap = require("./lib/weeklyRecap");
-const reminderChoices = require("./lib/reminderChoices");
-const activationBilling = require("./lib/activationBilling");
-const emailConsent = require("./lib/emailConsent");
+const accountDeletionAuth = lazyMod("./lib/accountDeletionAuth");
+const accountDeletionLocks = lazyMod("./lib/accountDeletionLocks");
+const healthWorkoutLedger = lazyMod("./lib/healthWorkoutLedger");
+const weeklyRecap = lazyMod("./lib/weeklyRecap");
+const reminderChoices = lazyMod("./lib/reminderChoices");
+const activationBilling = lazyMod("./lib/activationBilling");
+const emailConsent = lazyMod("./lib/emailConsent");
 const { activationSport } = require("./lib/firstWeekActivation");
 // App1 Q17: the first session and week-4 return, kept once per account.
-const launchMilestones = require("./lib/launchMilestones");
+const launchMilestones = lazyMod("./lib/launchMilestones");
 // Packet 18 — programState command boundary (applyProgramCommand callable).
-const programCommands = require("./lib/programCommands");
+const programCommands = lazyMod("./lib/programCommands");
 const { reconcileWorkoutMetrics } = require("./lib/workoutCorrections");
-const runRename = require("./lib/runRename");
-const runCorrections = require("./lib/runCorrections");
-const followRemoval = require("./lib/followRemoval");
-const followBackfill = require("./lib/followBackfill");
-const discoveryHidden = require("./lib/discoveryHidden");
-const challengeParticipation = require("./lib/challengeParticipationProgress");
+const runRename = lazyMod("./lib/runRename");
+const runCorrections = lazyMod("./lib/runCorrections");
+const followRemoval = lazyMod("./lib/followRemoval");
+const followBackfill = lazyMod("./lib/followBackfill");
+const discoveryHidden = lazyMod("./lib/discoveryHidden");
+const challengeParticipation = lazyMod("./lib/challengeParticipationProgress");
 // Soc15 call 3: weekly leagues, scored against each person's own plan.
-const leagues = require("./lib/leagues");
-const leagueRules = require("./lib/leagueRules");
+const leagues = lazyMod("./lib/leagues");
+const leagueRules = lazyMod("./lib/leagueRules");
 // Soc15: a medal per challenge edition, and the public trophy case.
-const medals = require("./lib/medals");
+const medals = lazyMod("./lib/medals");
 // Soc15: plan groups, how many people are training for each race.
-const raceCohorts = require("./lib/raceCohorts");
-const spaceFeed = require("./lib/spaceFeed");
-const spaceWeeks = require("./lib/spaceWeeks");
-const restrictedIdentities = require("./lib/restrictedIdentities");
+const raceCohorts = lazyMod("./lib/raceCohorts");
+const spaceFeed = lazyMod("./lib/spaceFeed");
+const spaceWeeks = lazyMod("./lib/spaceWeeks");
+const restrictedIdentities = lazyMod("./lib/restrictedIdentities");
 const {
   mergeChangedFields,
   ProgrammeConflictError,
@@ -67,36 +72,35 @@ const {
   wholeStarterGoal,
   raceIdentityIsStale,
 } = require("./lib/raceGoalWrite");
-const {
-  runProgramCommandTransaction,
-} = require("./lib/programCommandTransaction");
+const programCommandTransaction = lazyMod("./lib/programCommandTransaction");
 const { utcDateString, parseUtcDate } = require("./lib/dateUtils");
 const { isVolumeEligibleRun } = require("./lib/runEligibility");
-const blockGuard = require("./lib/blockGuard");
-const blockMirror = require("./lib/blockMirror");
-const followCounts = require("./lib/followCounts");
-const identityResync = require("./lib/identityResync");
+const blockGuard = lazyMod("./lib/blockGuard");
+const blockMirror = lazyMod("./lib/blockMirror");
+const followCounts = lazyMod("./lib/followCounts");
+const identityResync = lazyMod("./lib/identityResync");
 // S4e: a restricted account is refused anything that reaches another person.
-const restriction = require("./lib/restriction");
+const restriction = lazyMod("./lib/restriction");
 const { lifetimeMilestoneBadges } = require("./lib/badgeRules");
 // App1 Q33: every badge is awarded here, from the triggers that see its
 // facts (lib/badgeAwards.js has which trigger decides which badge).
-const badgeAwards = require("./lib/badgeAwards");
-const checkoutTrial = require("./lib/checkoutTrial");
-const subscriptionReconciliation = require("./lib/subscriptionReconciliation");
+const badgeAwards = lazyMod("./lib/badgeAwards");
+const checkoutTrial = lazyMod("./lib/checkoutTrial");
+const subscriptionReconciliation = lazyMod("./lib/subscriptionReconciliation");
 const {
   shouldIgnoreSubscriptionDeleted,
   shouldIgnoreSubscriptionUpdated,
 } = require("./lib/stripeSubscriptionDeleted");
-const aiScanQuota = require("./lib/aiScanQuota");
-const socialCounters = require("./lib/socialCounters");
-const commentReactions = require("./lib/commentReactions");
-const reportTargets = require("./lib/reportTargets");
-const photoScreen = require("./lib/photoScreen");
-const socialFanout = require("./lib/socialFanout");
+const aiScanQuota = lazyMod("./lib/aiScanQuota");
+const socialCounters = lazyMod("./lib/socialCounters");
+const commentReactions = lazyMod("./lib/commentReactions");
+const reportTargets = lazyMod("./lib/reportTargets");
+const photoScreen = lazyMod("./lib/photoScreen");
+const socialFanout = lazyMod("./lib/socialFanout");
 // Push (FCM) — epic #961. Pure decision helpers; the cron below is the I/O shell.
 const {
   savableStreak,
+  keptToday,
   shouldSendStreakNudge,
   shouldSendFirstWeekNudge,
   localDateKeyInTz,
@@ -119,13 +123,13 @@ const {
   buildFellBehindRecapMessage,
 } = require("./lib/pushSend");
 // Packet 19 — server-owned FCM token ownership (claim/release + send leases).
-const pushTokenOwnership = require("./lib/pushTokenOwnership");
-const challengeAnnouncements = require("./lib/challengeAnnouncements");
+const pushTokenOwnership = lazyMod("./lib/pushTokenOwnership");
+const challengeAnnouncements = lazyMod("./lib/challengeAnnouncements");
 const { pushableBadgeIds } = require("./lib/badgeNudge");
 // App1 Q60: one budget for every push not from a person.
-const pushBudget = require("./lib/pushBudget");
+const pushBudget = lazyMod("./lib/pushBudget");
 // App1 Q18: pushes from people, and props once a day.
-const socialPush = require("./lib/socialPush");
+const socialPush = lazyMod("./lib/socialPush");
 const { wantsNotification } = require("./lib/notificationPreferences");
 
 // RevenueCat (ADR-0006): the entitlement source for in-app purchases.
@@ -149,25 +153,25 @@ const helpers = require("./helpers");
 // Rate limiter + quota live in their own module so integration
 // tests can drive them against the emulator with a test-controlled
 // firestore handle (see functions/__tests__/integration/).
-const rateLimiter = require("./rateLimiter");
+const rateLimiter = lazyMod("./rateLimiter");
 // Audit-log writes for successful Stripe Checkout creations. Pulled
 // out for test isolation — buildCheckoutAuditEntry is unit-testable
 // pure shape-builder, recordCheckoutAuditEntry runs against the
 // emulator in the integration suite.
-const auditLog = require("./auditLog");
+const auditLog = lazyMod("./auditLog");
 // Profile-field allow-list sanitiser for completeOnboarding. Closes
 // the stored-data surface where a malicious client could write
 // arbitrary extra fields (photoURL pixel trackers, etc.) via the
 // {merge: true} write. See functions/profileSanitizer.js for the
 // allow-list and per-field validators.
-const profileSanitizer = require("./profileSanitizer");
+const profileSanitizer = lazyMod("./profileSanitizer");
 // Challenge tier resolution — shared with the client
 // (src/features/challenges/challengeTiers.ts), pinned by challengeTiers.cross.test.ts.
-const challengeTiers = require("./lib/challengeTiers");
+const challengeTiers = lazyMod("./lib/challengeTiers");
 // Global challenge definitions — SERVER-OWNED. The pure rolling-period
 // definition layer consumed by the rolloverChallenges scheduled function;
 // the client no longer seeds /challenges (create is denied by rules).
-const challengeDefs = require("./lib/challengeDefs");
+const challengeDefs = lazyMod("./lib/challengeDefs");
 // Challenge activity-window predicate — a session credits a challenge only
 // when the SOURCE ACTIVITY DAY is inside the challenge's [start, end) range,
 // never function-execution/delivery time.
@@ -181,58 +185,58 @@ const {
 // triggers and the join-time backfill so the crediting VALUES have one
 // source of truth (the backfill replays history through the same apply
 // path the triggers use).
-const challengeBackfill = require("./lib/challengeBackfill");
-const challengeMarkers = require("./lib/challengeMarkers");
-const lifetimeAccrual = require("./lib/lifetimeAccrual");
-const workoutVolume = require("./lib/workoutVolume");
-const activityReversal = require("./lib/activityReversal");
+const challengeBackfill = lazyMod("./lib/challengeBackfill");
+const challengeMarkers = lazyMod("./lib/challengeMarkers");
+const lifetimeAccrual = lazyMod("./lib/lifetimeAccrual");
+const workoutVolume = lazyMod("./lib/workoutVolume");
+const activityReversal = lazyMod("./lib/activityReversal");
 // The community goal: a total every saved run adds to, joined or not.
-const communityGoal = require("./lib/communityGoal");
+const communityGoal = lazyMod("./lib/communityGoal");
 // The live pulse: each day's count of sessions across Tropos (Soc15).
-const pulse = require("./lib/pulse");
+const pulse = lazyMod("./lib/pulse");
 // Run26 call 3: segments, their efforts and the boards of who you follow.
-const segments = require("./lib/segments");
+const segments = lazyMod("./lib/segments");
 // Run30 call 3: each barbell lift's board of the people you follow.
-const liftBoards = require("./lib/liftBoards");
-const spacePostPhoto = require("./lib/spacePostPhoto");
+const liftBoards = lazyMod("./lib/liftBoards");
+const spacePostPhoto = lazyMod("./lib/spacePostPhoto");
 // A run post's map images, deleted with the post (Soc15 call 5).
-const routeMapFiles = require("./lib/routeMapFiles");
+const routeMapFiles = lazyMod("./lib/routeMapFiles");
 // A shared session's photos, deleted with the post (Soc15 call 2).
-const postPhotos = require("./lib/postPhotos");
+const postPhotos = lazyMod("./lib/postPhotos");
 // A shared card's stored copy, deleted with the post or session it shows
 // (Soc17 call 1).
-const sharedCards = require("./lib/sharedCards");
+const sharedCards = lazyMod("./lib/sharedCards");
 // Account deletion logic. Extracted so the call-ordering invariant
 // (Firestore + Storage before Auth-user delete; pre-W1f had the
 // inverse, leaving orphans) is unit-testable with stub handles —
 // see functions/__tests__/accountDeletion.test.js.
-const accountDeletion = require("./accountDeletion");
+const accountDeletion = lazyMod("./accountDeletion");
 // UGC profanity gate. Used by the onActivityCreated /
 // onCommentCreated triggers below to auto-flag or auto-delete
 // objectionable content (App Store Guideline 1.2 requirement).
-const profanityFilter = require("./profanityFilter");
+const profanityFilter = lazyMod("./profanityFilter");
 // The same filter's decisions for the callables that write public text
 // (comments, display names) and the sentences a refused person reads.
-const objectionableText = require("./lib/objectionableText");
+const objectionableText = lazyMod("./lib/objectionableText");
 const { commentRejection } = require("./lib/commentRejection");
 const { engagementRejection } = require("./lib/engagementRejection");
 const { isDocumentId } = require("./lib/documentId");
 // The same filter over Community Space posts (onSpacePostWritten).
-const spacePostModeration = require("./lib/spacePostModeration");
+const spacePostModeration = lazyMod("./lib/spacePostModeration");
 // The same filter over every text a feed post shows (onActivityCreated).
-const activityModeration = require("./lib/activityModeration");
+const activityModeration = lazyMod("./lib/activityModeration");
 // The email that tells the owner a report has come in (createReport).
-const reportAlert = require("./lib/reportAlert");
+const reportAlert = lazyMod("./lib/reportAlert");
 // Retried triggers: the window an event is retried in, and the side
 // effects run as steps that throw together (the session and social
 // triggers).
 const { pastRetryWindow, triggerSteps } = require("./lib/triggerRetry");
 // Each scheduled job's last run, in jobRuns/{name} (lib/jobRuns.js).
-const jobRuns = require("./lib/jobRuns");
+const jobRuns = lazyMod("./lib/jobRuns");
 const { sendViaResend } = require("./email/accountEmails");
 // Admin-uid allowlist for moderation callables. Trust boundary for
 // the listPendingReports / resolveReport / hideActivity surfaces.
-const adminAuth = require("./adminAuth");
+const adminAuth = lazyMod("./adminAuth");
 
 // Payment endpoints use a tighter cors config keyed off the same
 // origin allowlist as Stripe return URLs. See helpers.getAppCorsOptions
@@ -721,7 +725,7 @@ async function verifyAuth(authHeader, options = {}) {
  * @param {string} key
  * @returns {Promise<boolean>}
  */
-const flagPolicies = require("./lib/flagPolicies");
+const flagPolicies = lazyMod("./lib/flagPolicies");
 
 const _flagCache = { value: null, at: 0 };
 const FLAG_CACHE_MS = 60_000;
@@ -756,7 +760,7 @@ const {
   sanitizeProgramState,
   programStateTooLarge,
 } = require("./lib/programStateSanitizer");
-const healthConsent = require("./lib/healthConsent");
+const healthConsent = lazyMod("./lib/healthConsent");
 
 /* A display name that trips the word filter is refused, as
    failed-precondition so the client can show the sentence
@@ -776,7 +780,7 @@ function assertDisplayNameAllowed(displayName) {
 const ONE_ACTIVATION_JOURNEY_VERSION = 2;
 
 // Share usage analytics carried from setup (lib/setupAnalyticsChoice.js).
-const setupAnalyticsChoice = require("./lib/setupAnalyticsChoice");
+const setupAnalyticsChoice = lazyMod("./lib/setupAnalyticsChoice");
 exports.completeOnboarding = functions
   .runWith(DEFAULT_HTTP_CAP)
   .https.onCall(async (data, context) => {
@@ -1556,7 +1560,12 @@ exports.applyProgramCommand = functions
       // date-derived workout field are identical across retries.
       const now = Date.now();
       const { duplicate, committedUpdatedAt } =
-        await runProgramCommandTransaction({ firestore, uid, command, now });
+        await programCommandTransaction.runProgramCommandTransaction({
+          firestore,
+          uid,
+          command,
+          now,
+        });
 
       return {
         commandId: command.commandId,
@@ -1591,9 +1600,9 @@ exports.applyProgramCommand = functions
 
 // Permission before food goes to AI — shared by analyzeFood and
 // analyzeFoodText. See lib/aiConsent.js.
-const aiConsent = require("./lib/aiConsent");
+const aiConsent = lazyMod("./lib/aiConsent");
 // The optional detail typed on a photo's result (Mob2, call 3).
-const foodPhotoDetail = require("./lib/foodPhotoDetail");
+const foodPhotoDetail = lazyMod("./lib/foodPhotoDetail");
 
 exports.analyzeFood = functions
   .runWith({ ...DEFAULT_HTTP_CAP, memory: "512MB", timeoutSeconds: 60 })
@@ -3577,6 +3586,7 @@ async function eveningReminderArmed(uid, now, timezone) {
   if (pushState.lastStreakNudgeDateKey === todayKey) return false;
   const streak = streakSnap.data() || {};
   if (streak.lastActiveDate === todayKey) return false;
+  if (keptToday({ ...streak, timezone }, now)) return false;
   if (savableStreak({ ...streak, timezone }, now) >= STREAK_NUDGE_MIN_STREAK)
     return true;
   const yesterdayKey = localDateKeyInTz(
@@ -4635,7 +4645,7 @@ exports.sendTestPush = functions
 // rule that ACTUALLY RUNS is importable and pinned by golden fixtures. It is
 // a deliberate NON-mirror of the client's claim-map rule (different question,
 // different data shape); see that module's header.
-const raceDayCompletion = require("./lib/raceDayCompletion");
+const raceDayCompletion = lazyMod("./lib/raceDayCompletion");
 
 // Date helpers — `utcDateString` (YYYY-MM-DD in UTC) and
 // `parseUtcDate` (YYYY-MM-DD → UTC 00:00 Date) live in
@@ -4660,7 +4670,7 @@ const _hasStrictRaceMatch = raceDayCompletion.hasStrictRaceMatch;
 // onRunCreated further down) live in ./lib/raceReconciliation.js, pure, so
 // the rules that run can be required without firebase-admin. The `_`
 // aliases keep every call site and test export in this file unchanged.
-const raceReconciliation = require("./lib/raceReconciliation");
+const raceReconciliation = lazyMod("./lib/raceReconciliation");
 const _needsRaceNoShowEvaluation = raceReconciliation.needsRaceNoShowEvaluation;
 const _decideReconciliationActions =
   raceReconciliation.decideReconciliationActions;
@@ -6333,7 +6343,7 @@ exports.onMealWritten = functions
 // rule, the caps and the account-deletion check; its collection-group index
 // is in firestore.indexes.json. Each meal it deletes fires onMealWritten
 // above, which does nothing for a delete, as for Delete permanently.
-const mealPurge = require("./lib/mealPurge");
+const mealPurge = lazyMod("./lib/mealPurge");
 
 exports.purgeSoftDeletedMeals = functions
   .runWith(SCHEDULED_CAP)
@@ -8924,7 +8934,7 @@ exports.toggleKudosCallable = functions
 // rate-limited. spaceId is validated against the known-space allowlist so
 // junk paths never reach Firestore. SOC-P2g added the space_post_like
 // notification on the add edge (self + the retired coach author excluded).
-const spacePostEngagement = require("./lib/spacePostEngagement");
+const spacePostEngagement = lazyMod("./lib/spacePostEngagement");
 const { SPACE_IDS: KNOWN_SPACE_IDS } = require("./lib/spaceIds");
 
 exports.toggleSpacePostLikeCallable = functions
@@ -9565,7 +9575,7 @@ exports.countSetupStep = functions
 // Admin SDK and hands out only what the card draws, and only for a public
 // post by a live, unrestricted account. No secrets and no sign-in: anyone
 // with the address may ask, as anyone may open the page.
-const publicPost = require("./lib/publicPost");
+const publicPost = lazyMod("./lib/publicPost");
 const loadPublicPostShell = publicPost.shellLoader();
 exports.publicPostPage = functions
   .runWith(DEFAULT_HTTP_CAP)
@@ -9588,8 +9598,8 @@ exports.publicPostPage = functions
 // with the website's page and the card, read with the Admin SDK. The rules
 // refuse every client read and write of `sharedCards`. lib/sharedCards.js
 // holds what a copy may carry and when it goes.
-const sharedCardPage = require("./lib/sharedCardPage");
-const sharedCardInvites = require("./lib/inviteCodes");
+const sharedCardPage = lazyMod("./lib/sharedCardPage");
+const sharedCardInvites = lazyMod("./lib/inviteCodes");
 
 exports.sharedCardPage = functions
   .runWith(DEFAULT_HTTP_CAP)
@@ -9756,7 +9766,7 @@ exports.sharedCard = functions
    (audit batch 6, extraction 2a; pure, unit-testable without Firestore).
    Local `_` aliases keep every internal call site + the historical
    test-surface exports identical. */
-const fellBehindWeek = require("./lib/fellBehindWeek");
+const fellBehindWeek = lazyMod("./lib/fellBehindWeek");
 const _priorWeekUtcRange = fellBehindWeek.priorWeekUtcRange;
 const _fellBehindRatio = fellBehindWeek.fellBehindRatio;
 const _decideFellBehindFlag = fellBehindWeek.decideFellBehindFlag;
@@ -9891,8 +9901,8 @@ exports._runWeeklyFellBehindCheckForUser = _runWeeklyFellBehindCheckForUser;
 // limits and HttpsError mapping. GsPb1 lock: invite-only, max 8,
 // free at launch (no entitlement gate).
 // ═══════════════════════════════════════════════════════════════
-const goalSpaceMembership = require("./lib/goalSpaceMembership");
-const circleHandOn = require("./lib/circleHandOn");
+const goalSpaceMembership = lazyMod("./lib/goalSpaceMembership");
+const circleHandOn = lazyMod("./lib/circleHandOn");
 const { randomUUID: goalSpaceRandomId, randomInt } = require("crypto");
 
 // Short, human-shareable invite code: 8 chars from an unambiguous
@@ -10098,7 +10108,7 @@ exports.removeGoalSpaceMember = functions
 // kinds: these callables are the ONLY check-in writers, which is what
 // makes the deterministic ${uid}_${weekKey} event ID (one check-in
 // per member per week; focus changes update in place) enforceable.
-const goalSpaceCheckIn = require("./lib/goalSpaceCheckIn");
+const goalSpaceCheckIn = lazyMod("./lib/goalSpaceCheckIn");
 
 exports.goalSpaceWeeklyCheckIn = functions
   .runWith(DEFAULT_HTTP_CAP)
@@ -10169,7 +10179,7 @@ exports.backGoalSpaceCheckIn = functions
 // it already loads). continue = new future targetDate; wrap =
 // active:false + endedAt. Space doc is server-only-writable, so this
 // callable is the only lifecycle-transition path.
-const goalSpaceLifecycle = require("./lib/goalSpaceLifecycle");
+const goalSpaceLifecycle = lazyMod("./lib/goalSpaceLifecycle");
 
 exports.resolveGoalSpaceTarget = functions
   .runWith(DEFAULT_HTTP_CAP)
@@ -10217,7 +10227,7 @@ exports.resolveGoalSpaceTarget = functions
 // callable is the writer (lib/circleMeetups). Planning and saying you're
 // in reach the other members, so a restricted account is refused them;
 // saying you can't make it and calling one off stay open (S4e).
-const circleMeetups = require("./lib/circleMeetups");
+const circleMeetups = lazyMod("./lib/circleMeetups");
 
 /** The member's copy of their name, as the Circle event fan-out reads it. */
 async function circleMemberName(spaceId, uid) {
@@ -10874,7 +10884,7 @@ exports.removeFollower = functions
 // client read and write of `inviteCodes`, and no client writes an edge
 // carrying `fromInvite`: these callables are the only writers.
 // ═══════════════════════════════════════════════════════════════
-const inviteCodes = require("./lib/inviteCodes");
+const inviteCodes = lazyMod("./lib/inviteCodes");
 
 /** A refusal from lib/inviteCodes as the callable's error, its reason in
  *  `details.reason` for the app to word (src/lib/invites.ts). */

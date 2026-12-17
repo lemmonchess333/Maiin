@@ -7,7 +7,7 @@ import { newAccountAtSetup } from "../helpers/auth";
  * prompts that REPLACED the feed for anyone following nobody. The owner
  * retired it: a new person lands on Explore and sees what people share
  * publicly, under one line on how Following fills, with Follow beside
- * each author and a People to follow row after the second post.
+ * each author and suggested people under Find people.
  * Following, with nobody followed, says so.
  *
  * Fixture: brand-new signup-form account + onboardingComplete patched
@@ -152,17 +152,27 @@ test.describe("new person's feed screenshots", () => {
     await shootBoth(page, "new-user-feed");
   });
 
-  test("People to follow loads, and following from a post shows at once", async ({
+  test("Find people suggestions load, and following from a post shows at once", async ({
     page,
   }) => {
     test.setTimeout(180_000);
     await freshAccountOnFeed(page, "newfeed2");
 
-    // The row reads suggestions; before 2026-10-01 they never finished
-    // loading (a read loop), so its heading appearing is the check.
-    const row = page.getByRole("heading", { name: "People to follow" });
-    await row.scrollIntoViewIfNeeded({ timeout: 30_000 });
-    await expect(row).toBeVisible();
+    // Open Find people and verify suggested accounts resolve cleanly (before
+    // 2026-10-01 useSuggestedPeople spun in a read loop; PR #3821 moved
+    // suggestions out of the inline feed row into the People overlay).
+    await page.getByRole("button", { name: "Find people" }).first().click();
+    const peopleDialog = page.getByRole("dialog", { name: "People" });
+    await expect(
+      peopleDialog.getByRole("heading", { name: "Suggested people" })
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(peopleDialog.getByText("Maya Chen").first()).toBeVisible({
+      timeout: 15_000,
+    });
+    await peopleDialog
+      .getByRole("button", { name: "Close people search" })
+      .click();
+    await expect(peopleDialog).toHaveCount(0);
 
     const follow = page.getByRole("button", { name: "Follow Maya Chen" });
     await follow.first().scrollIntoViewIfNeeded({ timeout: 15_000 });

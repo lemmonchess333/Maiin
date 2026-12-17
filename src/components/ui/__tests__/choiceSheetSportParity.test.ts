@@ -22,8 +22,8 @@ const button = read("../buttonClasses.ts");
 
 describe("sport CTA — sheet ↔ button parity", () => {
   it("both fill with --running-fill, not the bare identity", () => {
-    expect(sheet).toMatch(/sport:\s*"bg-running-fill text-white/);
-    expect(button).toMatch(/sport:\s*"bg-running-fill text-white"/);
+    expect(sheet).toMatch(/sport:\s*(?:\n\s*)?"bg-running-fill text-white/);
+    expect(button).toMatch(/sport:\s*"bg-running-fill text-white(?:\s|")/);
   });
 
   it("neither fills with the bare identity under white text", () => {

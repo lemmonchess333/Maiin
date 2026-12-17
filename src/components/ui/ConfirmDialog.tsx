@@ -1,4 +1,5 @@
 import { Button } from "./Button";
+import { SECONDARY_ON_CARD_EDGE } from "./buttonClasses";
 import { Dialog } from "./Dialog";
 import { haptic } from "@/lib/haptic";
 import type { Ref } from "react";
@@ -14,6 +15,8 @@ interface ConfirmDialogProps {
   onCancel: () => void;
   /** Lift the dialog above a bottom sheet (z-50) it is confirming for. */
   overSheet?: boolean;
+  /** Surface tone — pass "dark" on always-dark stages (run HUD, treadmill). */
+  tone?: "light" | "dark";
 }
 
 /**
@@ -37,6 +40,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   overSheet = false,
+  tone = "light",
 }: ConfirmDialogProps) {
   return (
     <Dialog
@@ -46,6 +50,7 @@ export function ConfirmDialog({
       description={description}
       size="sm"
       role="alertdialog"
+      tone={tone}
       overlayClassName={overSheet ? "z-[60]" : undefined}
       className={overSheet ? "z-[60]" : undefined}
     >
@@ -55,6 +60,7 @@ export function ConfirmDialog({
         cancelLabel={cancelLabel}
         confirmLabel={confirmLabel}
         destructive={destructive}
+        tone={tone}
       />
     </Dialog>
   );
@@ -67,10 +73,16 @@ export function ConfirmDialogActions({
   cancelLabel = "Cancel",
   confirmLabel = "Confirm",
   destructive = false,
+  tone = "light",
   cancelRef,
 }: Pick<
   ConfirmDialogProps,
-  "onCancel" | "onConfirm" | "cancelLabel" | "confirmLabel" | "destructive"
+  | "onCancel"
+  | "onConfirm"
+  | "cancelLabel"
+  | "confirmLabel"
+  | "destructive"
+  | "tone"
 > & {
   cancelRef?: Ref<HTMLButtonElement>;
 }) {
@@ -80,6 +92,14 @@ export function ConfirmDialogActions({
      three lines in half a 393 px dialog; `min-w-fit` makes the floor
      the label's one-line width, or the dialog's when even that is
      wider, and `flex-wrap` gives the second button its own row. */
+  const cancelClass =
+    tone === "dark"
+      ? "min-w-fit flex-1 bg-white/10 text-stage-foreground border border-white/15 hover:bg-white/15 hover:text-stage-foreground"
+      : `min-w-fit flex-1 ${SECONDARY_ON_CARD_EDGE}`;
+  const confirmClass =
+    tone === "dark" && !destructive
+      ? "min-w-fit flex-1 bg-stage-foreground text-stage hover:bg-stage-foreground/90"
+      : "min-w-fit flex-1";
   return (
     <div className="flex flex-wrap gap-2 pt-1">
       <Button
@@ -89,7 +109,7 @@ export function ConfirmDialogActions({
           onCancel();
         }}
         variant="secondary"
-        className="min-w-fit flex-1"
+        className={cancelClass}
       >
         {cancelLabel}
       </Button>
@@ -99,7 +119,7 @@ export function ConfirmDialogActions({
           onConfirm();
         }}
         variant={destructive ? "destructive" : "primary"}
-        className="min-w-fit flex-1"
+        className={confirmClass}
       >
         {confirmLabel}
       </Button>

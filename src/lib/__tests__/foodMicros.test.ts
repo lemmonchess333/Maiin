@@ -86,6 +86,39 @@ describe("estimateFoodMicros and summarizeDayAthleteMicros", () => {
     expect(summary.totals.magnesium).toBe(60 + 85 + 32);
     expect(summary.totals.caffeine).toBe(0);
   });
+
+  it("distinguishes plant milks from dairy and excludes non-potato chips", () => {
+    const oatMilk = estimateFoodMicros("Oat milk", 100);
+    const dairyMilk = estimateFoodMicros("Whole milk", 120);
+    const coconutMilk = estimateFoodMicros("Coconut milk", 150);
+
+    expect(oatMilk?.saturatedFat).toBe(0.3);
+    expect(dairyMilk?.saturatedFat).toBe(2.4);
+    expect(coconutMilk?.saturatedFat).toBe(12);
+
+    expect(estimateFoodMicros("Chocolate chips", 150)).toBeUndefined();
+    expect(estimateFoodMicros("Corn chips", 150)).toBeUndefined();
+    expect(
+      estimateFoodMicros("Tortilla chips", 150)?.potassium ?? 0
+    ).toBeLessThan(200);
+    expect(estimateFoodMicros("Potato chips", 200)?.potassium).toBe(760);
+  });
+
+  it("supplements saturatedFat-only UK/EU labels with whole-food mineral estimates", () => {
+    const summary = summarizeDayAthleteMicros([
+      {
+        foodName: "Grilled salmon fillet",
+        totalCalories: 280,
+        totalMicros: { saturatedFat: 2.8 },
+      },
+    ]);
+
+    expect(summary.totals.saturatedFat).toBe(2.8);
+    expect(summary.totals.vitaminD).toBe(12);
+    expect(summary.totals.potassium).toBe(560);
+    expect(summary.labelledCount).toBe(1);
+    expect(summary.estimatedCount).toBe(1);
+  });
 });
 
 describe("offProductToPortion micronutrient extraction", () => {

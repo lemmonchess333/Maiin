@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -27,11 +27,10 @@ import { SHOE_ROLES, SHOE_ROLE_SHORT, useShoeRoles } from "@/lib/shoeRotation";
 function MileageBar({ shoe }: { shoe: Shoe }) {
   const unit = useDistanceUnit();
   const pct = Math.min((shoe.totalKm / shoe.maxKm) * 100, 100);
-  // Wear sentiment: fresh → success, mid-life → warning, overdue →
-  // destructive. Tokenised so the bar tracks the theme's AA-tuned
-  // status colours instead of fixed Tailwind palette hexes.
+  // Domain-coded running wear bar: coral through normal life, escalating
+  // only once the shoe nears (85%) or passes (100%) retirement.
   const wearClass =
-    pct < 60 ? "bg-success" : pct < 85 ? "bg-warning" : "bg-destructive";
+    pct < 85 ? "bg-running" : pct < 100 ? "bg-warning" : "bg-destructive";
 
   return (
     <div className="space-y-1">
@@ -78,6 +77,9 @@ export default function ShoesManager() {
   const [recalculating, setRecalculating] = useState(false);
   const [adding, setAdding] = useState(false);
   const [pendingRetire, setPendingRetire] = useState<Shoe | null>(null);
+  const addingRef = useRef(false);
+  const defaultBusyRef = useRef(false);
+  const retiringIdsRef = useRef<Set<string>>(new Set());
 
   // Only show suggestions when the user is actively typing into the name
   // field and hasn't yet picked an exact match (substring match against
@@ -104,11 +106,16 @@ export default function ShoesManager() {
   };
 
   const handleSetDefault = async (shoeId: string) => {
+    if (defaultBusyRef.current) return;
+    defaultBusyRef.current = true;
+    haptic("light");
     try {
       await setDefault(shoeId);
     } catch (err) {
       logger.error("[ShoesManager] setDefault failed", err);
       toast.error("Couldn’t change your default shoe. Try again.");
+    } finally {
+      defaultBusyRef.current = false;
     }
   };
 
@@ -158,16 +165,20 @@ export default function ShoesManager() {
   );
 
   const handleRetire = async (shoeId: string) => {
+    if (retiringIdsRef.current.has(shoeId)) return;
+    retiringIdsRef.current.add(shoeId);
     try {
       await retireShoe(shoeId);
     } catch (err) {
       logger.error("[ShoesManager] retireShoe failed", err);
       toast.error("Couldn’t retire the shoe. Try again.");
+    } finally {
+      retiringIdsRef.current.delete(shoeId);
     }
   };
 
   const handleAdd = async () => {
-    if (!newName.trim() || adding) return;
+    if (!newName.trim() || adding || addingRef.current) return;
     /* `maxKm` is stored in kilometres, so a value typed in miles has to
        convert on the way IN — the one place in this component where the
        conversion runs toward storage. Left empty, it is the default. The
@@ -189,6 +200,7 @@ export default function ShoesManager() {
       typed === ""
         ? SHOE_MAX_DEFAULT_KM
         : Math.max(SHOE_MAX_MIN_KM, distanceToMetres(typedNumber, unit) / 1000);
+    addingRef.current = true;
     setAdding(true);
     try {
       await addShoe(newName.trim(), newBrand.trim(), maxKm);
@@ -197,6 +209,7 @@ export default function ShoesManager() {
       toast.error("Couldn’t add the shoe. Try again.");
       return;
     } finally {
+      addingRef.current = false;
       setAdding(false);
     }
     setNewName("");
@@ -275,7 +288,7 @@ export default function ShoesManager() {
               <div
                 role="listbox"
                 aria-label="Shoe suggestions"
-                className="absolute left-0 right-0 top-full mt-1 z-10 rounded-xl bg-card border border-border shadow-lg overflow-hidden"
+                className="absolute left-0 right-0 top-full mt-1 z-10 rounded-xl bg-card border border-border elevated-shadow overflow-hidden"
               >
                 {suggestions.map((s) => (
                   <button
@@ -285,7 +298,7 @@ export default function ShoesManager() {
                     aria-selected={false}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => handleSelectSuggestion(s)}
-                    className="w-full min-h-11 text-left px-3 py-2 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none transition-colors flex items-center justify-between gap-2 border-b border-border/40 last:border-0"
+                    className="w-full min-h-11 text-left px-3 py-2 hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary transition-colors flex items-center justify-between gap-2 border-b border-border/40 last:border-0"
                   >
                     <span className="text-sm text-foreground">{s.name}</span>
                     <span className="text-xs text-muted-foreground shrink-0">
@@ -444,11 +457,13 @@ export default function ShoesManager() {
             {retired.map((shoe) => (
               <div
                 key={shoe.id}
-                className="flex items-center justify-between py-2 px-3 rounded-lg bg-muted/30 opacity-60"
+                className="flex items-center justify-between py-2 px-3 rounded-lg bg-muted/30"
               >
                 <div>
-                  <p className="text-xs text-foreground">{shoe.name}</p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {shoe.name}
+                  </p>
+                  <p className="text-xs font-mono tabular-nums text-muted-foreground">
                     {storedKmLabel(shoe.totalKm, unit)} logged
                   </p>
                 </div>

@@ -12,6 +12,7 @@ import IconButton from "@/components/ui/IconButton";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import RunMapLazy from "./RunMapLazy";
 import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
+import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import type { GPSPoint } from "@/lib/gps";
 
@@ -83,7 +84,10 @@ export default function RunLaunchShell({
               aria-label="Back"
               variant="ghost"
               icon={<ArrowLeft className="size-5" />}
-              onClick={onBack}
+              onClick={() => {
+                haptic("light");
+                onBack();
+              }}
               className={floatingIconClass}
             />
 
@@ -99,7 +103,10 @@ export default function RunLaunchShell({
                   ariaLabel="Run location"
                   size="sm"
                   value={place}
-                  onChange={onPlaceChange}
+                  onChange={(next) => {
+                    haptic("light");
+                    onPlaceChange(next);
+                  }}
                   options={[
                     { value: "outdoor", label: "Outdoor" },
                     { value: "treadmill", label: "Treadmill" },
@@ -113,7 +120,10 @@ export default function RunLaunchShell({
                 aria-label="How runs work"
                 variant="ghost"
                 icon={<HelpCircle className="size-5" />}
-                onClick={onHelp}
+                onClick={() => {
+                  haptic("light");
+                  onHelp();
+                }}
                 className={floatingIconClass}
               />
             ) : (
@@ -207,9 +217,11 @@ export default function RunLaunchShell({
               {onPlaceChange && (
                 <Button
                   variant="neutral"
-                  size="sm"
                   fullWidth
-                  onClick={() => onPlaceChange("treadmill")}
+                  onClick={() => {
+                    haptic("light");
+                    onPlaceChange("treadmill");
+                  }}
                 >
                   Use treadmill
                 </Button>
@@ -223,7 +235,7 @@ export default function RunLaunchShell({
       <div className="relative z-20 shrink-0 max-h-[74%] overflow-y-auto rounded-t-3xl border-t border-border/50 bg-background px-4 pt-2.5 pb-[calc(1rem+var(--safe-bottom))] shadow-[var(--ds-shadow-nav)] dark:border-white/[0.08]">
         <div
           aria-hidden="true"
-          className="mx-auto mb-3 h-1 w-9 rounded-full bg-border"
+          className="mx-auto mb-3 h-1 w-10 rounded-full bg-border"
         />
         {children}
       </div>

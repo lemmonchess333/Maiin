@@ -31,7 +31,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { API, AppStoreConnectError, connect, makeToken } from "./asc-signing.mjs";
+import { API, AppStoreConnectError, connect, tokenSource } from "./asc-signing.mjs";
 
 export const PILOT_WHATS_NEW =
   "Connected training pilot. Not for App Store release. This build turns on Apple Watch runs and saving runs to Apple Health, for the paired iPhone and Watch checks.";
@@ -266,7 +266,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       throw new Error(`Unknown command "${command}": check or distribute.`);
     }
     const request = connect({
-      token: makeToken({
+      token: tokenSource({
         keyId: env.ASC_API_KEY_ID.trim(),
         issuerId: env.ASC_API_ISSUER_ID.trim(),
         privateKey: readFileSync(env.ASC_API_KEY_PATH, "utf8"),

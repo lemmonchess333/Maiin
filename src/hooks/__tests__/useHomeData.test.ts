@@ -496,5 +496,49 @@ describe("useHomeData", { timeout: 5000 }, () => {
       await waitFor(() => expect(result.current.loading).toBe(false));
       expect(result.current.postWorkoutNudge).toBeNull();
     });
+
+    it("reuses supplied savedRuns for the post-workout nudge without reading users/{uid}/runs", async () => {
+      // Fail any query against the runs collection — if useHomeData still
+      // fires fetchSavedRuns when savedRuns is passed, this test fails.
+      failNextFirestore("getDocs", { path: RUNS });
+      seedRows(WEIGHT, []);
+
+      const externalRuns = [
+        {
+          id: "run-external-1",
+          distance: 5000,
+          duration: 1800,
+          avgPace: 360,
+          elevationGain: 0,
+          calories: 350,
+          relativeEffort: null,
+          activityType: "easy",
+          completedAt: new Date(NOW.getTime() - 25 * 60_000),
+        },
+      ];
+
+      const noWorkouts: Parameters<typeof useHomeData>[2] = [];
+      const userRef = { uid: "u1" };
+      const profileRef = makeProfile();
+      const { result } = renderHook(() =>
+        useHomeData(
+          userRef,
+          profileRef,
+          noWorkouts,
+          "kg",
+          160,
+          { key: TODAY_KEY, protein: 40 },
+          externalRuns
+        )
+      );
+
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      expect(result.current.postWorkoutNudge).toEqual({
+        type: "run",
+        proteinRemaining: 120,
+      });
+      // The injected runs failure must remain unfired — proving zero reads hit RUNS.
+      expect(unfiredFailures()).toHaveLength(1);
+    });
   });
 });

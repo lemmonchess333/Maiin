@@ -74,20 +74,31 @@ test.describe("food delight", () => {
       // rows on a 320px phone to fit it.
       const field = page.getByRole("textbox", { name: "What did you eat" });
       await field.evaluate((element) =>
-        element.scrollIntoView({ block: "center" })
+        element.scrollIntoView({ block: "center", behavior: "instant" })
       );
       await expect(
         page.getByRole("button", { name: /change meal$/i })
       ).toHaveCount(0);
       await expect(page.getByRole("menu")).toHaveCount(0);
       const oneRow = async (width: number) => {
-        const text = (await field.boundingBox())!;
-        const pencil = (await page
-          .getByRole("button", { name: "Enter manually" })
-          .boundingBox())!;
-        const camera = (await page
-          .getByRole("button", { name: "Scan a meal" })
-          .boundingBox())!;
+        // Measure all three elements in one synchronous frame so an async
+        // banner or smooth scroll cannot shift y between separate IPC calls.
+        const [fieldEl, pencilEl, cameraEl] = await Promise.all([
+          field.elementHandle(),
+          page.getByRole("button", { name: "Enter manually" }).elementHandle(),
+          page.getByRole("button", { name: "Scan a meal" }).elementHandle(),
+        ]);
+        expect(fieldEl && pencilEl && cameraEl).toBeTruthy();
+        const { text, pencil, camera } = await page.evaluate(
+          ([f, p, c]) => {
+            const rect = (el: Element) => {
+              const r = el.getBoundingClientRect();
+              return { x: r.x, y: r.y, width: r.width, height: r.height };
+            };
+            return { text: rect(f), pencil: rect(p), camera: rect(c) };
+          },
+          [fieldEl!, pencilEl!, cameraEl!] as const
+        );
         for (const box of [pencil, camera]) {
           expect(box.y).toBeGreaterThanOrEqual(text.y - 1);
           expect(box.y + box.height).toBeLessThanOrEqual(
