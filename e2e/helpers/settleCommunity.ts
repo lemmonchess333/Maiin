@@ -7,10 +7,10 @@ import { expect, type Page } from "@playwright/test";
  * block while they read, and those blocks are height-stable for as long
  * as the reads take, so a fixed wait shot them as blank cards: the
  * Circles frames and the races directory's two top cards. This waits on
- * the data instead: until nothing in the Community section pulses.
+ * the data instead: until nothing in the Together section pulses.
  */
 export async function settleCommunity(page: Page): Promise<void> {
-  const community = page.getByRole("region", { name: "Community" });
+  const community = page.getByRole("region", { name: "Together" });
   await community.waitFor({ state: "visible", timeout: 20_000 });
   await expect(
     community.locator('[class*="animate-pulse"]:visible')
