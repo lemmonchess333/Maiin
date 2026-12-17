@@ -144,7 +144,9 @@ test.describe("analytics — a season of training", () => {
     for (const { name, path, anchor } of PAGES) {
       await page.goto(path);
       await expect(anchor(page)).toBeVisible({ timeout: 30_000 });
-      await expect(page.locator('[class*="animate-pulse"]')).toHaveCount(0, {
+      await expect(
+        page.locator('[class*="animate-pulse"]:visible')
+      ).toHaveCount(0, {
         timeout: 30_000,
       });
       await settleImages(page);

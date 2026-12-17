@@ -676,7 +676,7 @@ test.describe("large text", () => {
       );
       await expect(
         page.locator(
-          'main [class*="animate-pulse"], main [aria-label="Loading trajectory"]'
+          'main [class*="animate-pulse"]:visible, main [aria-label="Loading trajectory"]:visible'
         )
       ).toHaveCount(0, { timeout: 20_000 });
       await measure(page, "social-feed-following", width, found, wholeSources);

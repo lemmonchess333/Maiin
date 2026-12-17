@@ -75,7 +75,38 @@ describe("TrialEndedDialog", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
-  it("Home sends Keep Pro to the offer page, tagged as the trial-end entry", () => {
+  it("names a locked race plan honestly instead of claiming the whole programme works as before", () => {
+    render(
+      <TrialEndedDialog
+        targetAdapted={false}
+        racePlanLocked
+        onDismiss={vi.fn()}
+        onKeep={vi.fn()}
+      />
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(
+      "Photo logging and your race plan are paused. Typing, search, lifting and free runs work as before."
+    );
+    expect(dialog.textContent).not.toMatch(/programme work as before/i);
+  });
+
+  it("names all three paused items when both racePlanLocked and targetAdapted are true", () => {
+    render(
+      <TrialEndedDialog
+        targetAdapted
+        racePlanLocked
+        onDismiss={vi.fn()}
+        onKeep={vi.fn()}
+      />
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent(
+      "Photo logging, your race plan and adaptive calorie targets are paused. Typing, search, lifting and free runs work as before."
+    );
+  });
+
+  it("Home sends Keep Pro to the offer page, tagged as the trial-end entry, and passes racePlanLocked", () => {
     // Home owns the wiring (the surface slot, the one-time flag, the
     // navigate), and no Home suite stages the trial surface — so pin the
     // destination at source. `/upgrade` alone would land on the plans
@@ -87,6 +118,7 @@ describe("TrialEndedDialog", () => {
     const start = home.indexOf("<TrialEndedDialog");
     const block = home.slice(start, home.indexOf("</AnimatePresence>", start));
     expect(start).toBeGreaterThan(0);
+    expect(block).toMatch(/racePlanLocked=\{runPlanLocked\}/);
     expect(block).toMatch(/navigate\("\/upgrade\?from=trial_end"\)/);
     expect(block).not.toMatch(/navigate\("\/upgrade"\)/);
   });

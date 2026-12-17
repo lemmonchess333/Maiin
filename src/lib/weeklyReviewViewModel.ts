@@ -101,8 +101,9 @@ export interface ReviewPerfWeek {
   trainedMore?: boolean;
 }
 
-/** One new best: the set, and the best it beat. */
-export interface WeekBest {
+/** One new lifting best: the set, and the best it beat. */
+export interface LiftWeekBest {
+  kind?: "lift";
   /** The library id, for the drawing; null for a custom exercise. */
   exerciseId: string | null;
   exerciseName: string;
@@ -112,6 +113,26 @@ export interface WeekBest {
   date: string;
   previous: { weight: number; reps: number; date: string } | null;
 }
+
+/** One new running best: a fastest 1K/5K/10K effort or a longest run, and the best it beat. */
+export interface RunWeekBest {
+  kind: "run";
+  metric: "fastestEffort" | "longestRun";
+  /** Standard effort distance (1000 / 5000 / 10000) or run distance, in metres. */
+  meters: number;
+  /** Effort time in seconds (set for fastestEffort; omitted for longestRun). */
+  seconds?: number;
+  /** Local "YYYY-MM-DD" of the run that set it. */
+  date: string;
+  previous: {
+    meters: number;
+    seconds?: number;
+    date: string;
+  } | null;
+}
+
+/** One new best for the recap's Best moment slide: a lift PR or a run PB. */
+export type WeekBest = LiftWeekBest | RunWeekBest;
 
 export interface WeeklyReviewData {
   /** Monday key of the REVIEWED (last completed) week. */

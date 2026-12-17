@@ -29,7 +29,11 @@ vi.mock("@/lib/logger", () => ({
 }));
 vi.mock("firebase/firestore");
 
-import { parseMealDoc, useMeals } from "../useMeals";
+import {
+  activeSharedMealsStreamCount,
+  parseMealDoc,
+  useMeals,
+} from "../useMeals";
 import {
   seedFirestore,
   resetFirestore,
@@ -370,5 +374,23 @@ describe("useMeals: the server photo older builds stored", () => {
     await waitFor(() => expect(result.current.meals).toHaveLength(1));
     expect(result.current.meals[0].foodName).toBe("Salmon bowl");
     expect(result.current.meals[0]).not.toHaveProperty("photoUrl");
+  });
+
+  it("shares one live Firestore listener across concurrent consumers of the same window", async () => {
+    const window = { from: "2026-08-01", to: "2026-08-31" };
+    const first = renderHook(() => useMeals(window));
+    const second = renderHook(() => useMeals(window));
+    await act(async () => {
+      seedMeals([{ id: "m-shared", data: legacy }]);
+      await flushSnapshots();
+    });
+    await waitFor(() => expect(first.result.current.loading).toBe(false));
+    expect(second.result.current.meals).toHaveLength(1);
+    expect(activeSharedMealsStreamCount()).toBe(1);
+
+    first.unmount();
+    expect(activeSharedMealsStreamCount()).toBe(1);
+    second.unmount();
+    expect(activeSharedMealsStreamCount()).toBe(0);
   });
 });

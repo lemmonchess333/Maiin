@@ -136,7 +136,11 @@ function invariantOffences(
         });
     }
 
-    const h1s = document.querySelectorAll("h1").length;
+    // Rendered h1s only: primary tabs stay mounted (display:none) inside
+    // <Activity> once visited, and their headings are not on this page.
+    const h1s = [...document.querySelectorAll("h1")].filter(
+      (h) => h.getClientRects().length > 0
+    ).length;
     if (h1s !== 1)
       out.push({ kind: "heading contract", detail: `${h1s} h1 elements` });
 
@@ -167,7 +171,15 @@ test.describe("authenticated a11y invariants", () => {
     for (const route of ROUTES) {
       await page.goto(route || "./");
       // Deliberately not `networkidle`: Firestore holds a long-poll open,
-      // so it never fires and the whole sweep times out.
+      // so it never fires and the whole sweep times out. Wait for the
+      // page's heading first (a lazy route on a cold CI runner can take
+      // longer than the settle), then let the rest land. A page that never
+      // draws one still fails the heading contract below.
+      await page
+        .locator("h1")
+        .first()
+        .waitFor({ state: "visible", timeout: 15_000 })
+        .catch(() => {});
       await page.waitForTimeout(1500);
 
       const found = await invariantOffences(page);
