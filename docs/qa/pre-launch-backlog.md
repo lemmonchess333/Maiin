@@ -7616,6 +7616,22 @@ Apple Health.
       stays on the day it started; the Health workout keeps its actual
       start and end.
 
+**The screens on the smallest watch** (found on the Watch simulator, 18 December 2026):
+
+- [ ] **K23. Nothing off the screen on a 40 or 41 mm watch.** At the
+      Watch's default text size. With a lift open: the exercise's name,
+      both steppers and Log set show without scrolling, and a rest shows
+      its time, +15s and Skip rest. With a run open: the four figures and
+      Pause (Resume when paused) show without scrolling, "152 bpm" on one
+      line, End run one scroll below. Passing: all of that, the screen's
+      round corners clip no button, and the − and + (35 pt tall on a 40 mm
+      watch, shorter than Apple's own) are easy to hit mid-set. The
+      simulator's frames (`ios-screens.yml`'s `watch` job, the
+      `watch-screens` branch: a 40 mm SE and a 46 mm Series 10) are the
+      reference; they cannot show the corners or a finger. Note the Watch
+      model. On an interval run the step fills the screen and Pause is a
+      scroll below it on every size: say if that got in the way.
+
 **Packaging, from the run that built the pilot** (G6):
 
 - [ ] **K22. Both apps signed.** The pilot run's logs show the Watch app
@@ -8609,7 +8625,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

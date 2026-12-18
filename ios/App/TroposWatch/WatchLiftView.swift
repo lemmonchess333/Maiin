@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 
 /// Live lifting companion view on Apple Watch: sentence-case labels, lifting
 /// purple accent (`Color("Lifting")`), live 1-second rest countdown with
@@ -8,6 +9,17 @@ struct WatchLiftView: View {
     @ObservedObject var model: WatchLiftModel
 
     private var liftingColor: Color { Color("Lifting") }
+
+    /// How tall a stepper's − and + are, from the watch's own height: 35 pt
+    /// on a 40 mm watch, 44 pt on a 46 mm one. Log set is 6 pt taller.
+    /// Apple's bordered button will not go under about 45 pt (52 pt on the
+    /// large watch), and the exercise's name over three of those is taller
+    /// than every watch's screen: the first simulator frames showed Log set
+    /// cut in half on the 40 mm watch and clipped on the 46 mm one.
+    private var stepperHeight: CGFloat {
+        let screen = WKInterfaceDevice.current().screenBounds.height
+        return min(46, max(34, (screen * 0.178).rounded()))
+    }
 
     var body: some View {
         NavigationStack {
@@ -110,10 +122,14 @@ struct WatchLiftView: View {
 
     private var activeSetView: some View {
         VStack(alignment: .leading, spacing: 4) {
+            // One line, shrunk before it is cut: a second line of name
+            // costs the small watch Log set, the one thing this screen is
+            // for. Shrunk, a 40 mm watch holds about 25 letters, and five
+            // of the exercise list's 152 names are longer.
             Text(model.exerciseName.isEmpty ? model.workoutName : model.exerciseName)
                 .font(.headline)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
 
             stepperRow(
                 label: "Weight",
@@ -138,10 +154,9 @@ struct WatchLiftView: View {
             } label: {
                 Text(model.pendingAction == "log_set" ? "Logging…" : "Log set")
                     .font(.headline)
-                    .frame(maxWidth: .infinity)
+                    .foregroundStyle(.white)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(liftingColor)
+            .buttonStyle(WatchBlockButtonStyle(height: stepperHeight + 6, fill: liftingColor))
             .disabled(!model.canControl)
         }
     }
@@ -161,9 +176,8 @@ struct WatchLiftView: View {
             Button(action: onDecrement) {
                 Image(systemName: "minus")
                     .font(.body.weight(.bold))
-                    .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(WatchBlockButtonStyle(height: stepperHeight, fill: stepperFill))
             .accessibilityLabel(decrementLabel)
 
             Text(value)
@@ -177,15 +191,50 @@ struct WatchLiftView: View {
             Button(action: onIncrement) {
                 Image(systemName: "plus")
                     .font(.body.weight(.bold))
-                    .frame(maxWidth: .infinity, minHeight: 32)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(WatchBlockButtonStyle(height: stepperHeight, fill: stepperFill))
             .accessibilityLabel(incrementLabel)
         }
     }
 
+    /// The grey Apple's bordered button draws on the Watch's black, so the
+    /// steppers sit beside the rest screen's +15s as the same kind of thing.
+    private var stepperFill: Color { Color(white: 0.28) }
+
     private func formatRest(_ totalSeconds: Int) -> String {
         let clamped = max(0, totalSeconds)
         return String(format: "%d:%02d", clamped / 60, clamped % 60)
+    }
+}
+
+/// A filled button at a height the page chooses, for the set screen, where
+/// Apple's own are too tall for three rows to fit (see `stepperHeight`).
+/// It keeps what a system button does: the press shows, and a button that
+/// cannot be used yet is dimmed.
+private struct WatchBlockButtonStyle: ButtonStyle {
+    let height: CGFloat
+    let fill: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        WatchBlockButtonBody(configuration: configuration, height: height, fill: fill)
+    }
+}
+
+/// The style's drawing, as a view so it can read whether the button is
+/// enabled.
+private struct WatchBlockButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    let height: CGFloat
+    let fill: Color
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        configuration.label
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+            .background(fill, in: Capsule())
+            .contentShape(Capsule())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
