@@ -462,6 +462,11 @@ describe("the Watch screens", () => {
       / {2}screens:\n {4}if: \$\{\{ inputs\.flows != 'watch' \}\}/
     );
     expect(job).toContain("-scheme TroposWatch");
+    // The package file reaches two plugins through links only `cap` makes.
+    expect(job.indexOf("npx cap update ios")).toBeGreaterThan(-1);
+    expect(job.indexOf("npx cap update ios")).toBeLessThan(
+      job.indexOf("-scheme TroposWatch")
+    );
     expect(job).toContain("WATCH_RUN_RELEASE_ENABLED=YES");
     expect(job).toContain("CODE_SIGNING_ALLOWED=NO");
     expect(job).toContain(
