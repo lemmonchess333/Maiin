@@ -516,14 +516,21 @@ jobs:
       # The project's Swift packages are Capacitor's plugins, which live in
       # node_modules, and xcodebuild resolves them whichever target it builds.
       # `cap update` links the two of them the package file reaches through
-      # CapApp-SPM/symlinks, as `cap sync` does for an iPhone build; it needs
-      # no web bundle.
+      # CapApp-SPM/symlinks, as `cap sync` does for an iPhone build. It
+      # refuses to run without a web folder holding an index.html, which it
+      # copies into the iPhone app. The Watch app holds no web page and this
+      # job builds none, so the folder gets one empty page.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx cap update ios
+      - name: Link Capacitor's plugins
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          printf '<!doctype html><title>Tropos</title>\n' > dist/index.html
+          npx cap update ios
 
       - name: Build the Watch app for the Simulator
         run: |
