@@ -85,14 +85,14 @@ Calorie + macro target for a given date. The single source of truth is `useEffec
   kept 30 days for restore, then purged by `purgeSoftDeletedMeals`, F5c), so a
   deleted meal is still a document any raw read returns; `deletedAt` truthy =
   deleted, `null` (the post-restore value) or absent = active. The rule is HOME-MEALS-01 and its one owner is
-    `isActiveMealDoc` / `activeMealDocs` (`src/lib/mealTotals.ts`), mirrored for
-    the server as `functions/lib/mealDocs.js` — the same consolidation, for the
-    same reason, as `isVolumeEligibleRun` next door. Seven surfaces read the
-    meals collection; before 2026-08-22 only the two that materialised `Meal[]`
-    could reach the rule, so a corrected meal still counted toward the learned
-    TDEE, nutrition streaks, badge eligibility, the weekly commitment and the
-    server's PI adherence. Pinned by `mealActiveSingleSource.test.ts`, which
-    bans hand-written copies and cross-tests the server mirror.
+  `isActiveMealDoc` / `activeMealDocs` (`src/lib/mealTotals.ts`), mirrored for
+  the server as `functions/lib/mealDocs.js` — the same consolidation, for the
+  same reason, as `isVolumeEligibleRun` next door. Seven surfaces read the
+  meals collection; before 2026-08-22 only the two that materialised `Meal[]`
+  could reach the rule, so a corrected meal still counted toward the learned
+  TDEE, nutrition streaks, badge eligibility, the weekly commitment and the
+  server's PI adherence. Pinned by `mealActiveSingleSource.test.ts`, which
+  bans hand-written copies and cross-tests the server mirror.
 - **actualBurn / actualLiftBurn / actualRunBurn** — sum of `totalCalories` from completed workouts + `calories` from completed runs on the date (runs filtered through `isVolumeEligible`). **DISPLAY ONLY** — the Today's Energy "burned today" tiles and the Food drill-down show them for context ("already in your target"); they do NOT move the target.
 - **retired:** `strategicBonus`, `effectiveBonus`, the `max(strategicBonus, actualBurn)` rule, `effectiveDayType`, the `src/lib/effectiveTargets.ts` helper, the FoodHeroCard training-burn toast + fuel explainer, and the `adjustCaloriesForTraining` Settings toggle (field left vestigial in `UserProfile`, no migration). Prerequisite for the adaptive TDEE engine (#982), which drives `finalTarget` from MEASURED maintenance — any eat-back would double-count there.
 
@@ -113,6 +113,35 @@ Two axes, from the food-logging reference set:
 - **Eat-back (add completed-exercise calories to the goal?):** MacroFactor (Tropos's adaptive twin) and Cronometer's goal-setting default do **NOT** eat back — expenditure is measured, activity is already in it. MyFitnessPal / Lose It! **do** ("you've earned X exercise calories") and are the cautionary double-count example. → The modern/sophisticated end has converged on _not_ eating back; Tropos follows it.
 - **Daily target — flat vs cycled by training day:** MacroFactor, MyFitnessPal, Cronometer, Lose It! all keep a **flat daily calorie target** (none auto-cycle calories by day; weekly adjustment absorbs activity). The only apps that vary by day — RP (Renaissance Periodization), Carbon by Layne Norton — do it via **carb periodization within a budget**, which is exactly Tropos's net-neutral fat→carb shift. → Flat calories + carb periodization = MacroFactor's flat base + RP/Carbon's carb-cycling lever.
 - **Rejected for Tropos:** a net-additive planned training-day calorie bump (no mainstream food app does this) and net-neutral _calorie_ cycling as a default (a coaching-app power feature that couples to the weekly schedule).
+
+#### What fits (owner, 18 December 2026)
+
+Food's answer to "what can I still have today?": up to three of the
+person's own foods, each at a portion that fits the calories today has
+left and closes as much of the protein as it can. One row on Food under
+the composer ("What fits the rest of today"), which opens a short list
+with a Log on each food. The rules are `src/lib/finishMyDay.ts`, pure
+arithmetic on the diary Food already holds: no model, nothing sent.
+
+- **A week first.** Nothing shows until 7 food days (`foodDay.ts`) sit in
+  the 28 days before today, so what is offered is a habit and not the
+  first week's one-offs. The owner chose a week over two.
+- **Only a real remainder.** The row shows when 150 kcal or more is left
+  and no more than 60% of the target: not on a day hardly begun, not on
+  one all but done or over.
+- **Only their own food, and not today's.** A food logged on two or more
+  days, never one already logged today, never a quick-add or a deleted
+  meal. Portions tried are 0.5, 1, 1.5 and 2, and none may take the day
+  over its target.
+- **Quiet.** No notification and no card. It takes the place "Your usual"
+  has, and the two never show together; "Your usual" wins, since it is
+  one tap.
+- **Reference apps.** Cronometer's paid Suggest Food is the nearest thing
+  in the food set (read 18 December 2026, not re-checked since); it draws
+  on a general list of foods. MyFitnessPal, MacroFactor and Lose It! offer
+  recent and frequent foods and leave the arithmetic to the person. Tropos
+  does the arithmetic and keeps to the person's own diary, because a food
+  they have never eaten is a guess, and the house rule is not to guess.
 
 ### Community Spaces (Spc1)
 

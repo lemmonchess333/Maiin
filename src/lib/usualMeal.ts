@@ -4,6 +4,7 @@ import type { MealKey } from "@/components/food/mealConstants";
 import type { QuickAddItem } from "@/lib/quickAddOrder";
 import { mealLoggedAt, mealSlotFor } from "@/lib/mealSlots";
 import { isQuickAddName } from "@/lib/quickAddName";
+import { foodKey, mealAsQuickAdd } from "@/lib/mealAsQuickAdd";
 import {
   addLocalDays,
   localDateString,
@@ -58,7 +59,7 @@ export function usualMeal(
       continue;
     slotDays.add(meal.date);
     if (!meal.foodName.trim() || isQuickAddName(meal.foodName)) continue;
-    const key = meal.foodName.toLowerCase().trim();
+    const key = foodKey(meal.foodName);
     const group = groups.get(key);
     if (!group) groups.set(key, { days: new Set([meal.date]), latest: meal });
     else {
@@ -81,29 +82,7 @@ export function usualMeal(
     top.days.size < slotDays.size * USUAL_MIN_SHARE
   )
     return null;
-  const chosen = top.latest;
-  return {
-    key: chosen.foodName.toLowerCase().trim(),
-    name: chosen.foodName,
-    cal: chosen.totalCalories,
-    pro: chosen.totalProtein,
-    carb: chosen.totalCarbs,
-    fat: chosen.totalFat,
-    ...(chosen.totalFiber != null ? { fiber: chosen.totalFiber } : {}),
-    ...(chosen.totalSugar != null ? { sugar: chosen.totalSugar } : {}),
-    ...(chosen.totalSodium != null ? { sodium: chosen.totalSodium } : {}),
-    ...(chosen.totalMicros && Object.keys(chosen.totalMicros).length > 0
-      ? { micros: chosen.totalMicros }
-      : {}),
-    portionSize:
-      chosen.items.length === 1
-        ? chosen.items[0].portionSize || "1 serving"
-        : "1 meal",
-    bundle:
-      chosen.items.length > 1
-        ? { foodName: chosen.foodName, items: chosen.items }
-        : undefined,
-  };
+  return mealAsQuickAdd(top.latest);
 }
 
 /* "at snacks" is not English; the slot KEY is not copy. */

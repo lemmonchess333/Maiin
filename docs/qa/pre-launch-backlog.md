@@ -13,6 +13,25 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## What fits the rest of today (18 December 2026)
+
+Food offers up to three of the person's own foods at portions that fit
+what today has left (`src/lib/finishMyDay.ts`; GLOSSARY "What fits").
+Unit tests pin the rules and the page, and the emulator rig showed the
+row and the list in both themes and at 320 px with double-size text. What
+only a real diary shows is whether the foods offered are ones a person
+would want.
+
+- [ ] **A real week's suggestions make sense.** On an account with seven
+      or more days of food logged, open Food late in a day with 150 kcal
+      or more left. Passing: "What fits the rest of today" is under the
+      composer (or "Your usual" is, never both), its list holds foods you
+      really eat at portions you would really have, none already logged
+      today, and Log adds the food at that portion with an Undo toast.
+- [ ] **It stays out of the way.** Passing: no row on a morning with
+      most of the day still to eat, none once under 150 kcal is left or
+      the day is over its target, and no notification at any point.
+
 ## Barcode on iPhone: Apple's scanner only, never the old screen under it (17 December 2026)
 
 On an iPhone with Apple's scanner (VisionKit), Barcode is Apple's full-screen
@@ -8590,7 +8609,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
