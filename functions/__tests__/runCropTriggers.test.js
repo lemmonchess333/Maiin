@@ -279,4 +279,15 @@ describe("runTrackMayHaveChanged", () => {
     ).toBe(true);
     expect(runTrackMayHaveChanged({}, {})).toBe(false);
   });
+
+  it("is true when a run from Apple Health starts or stops counting for other people (Run31)", () => {
+    const run = savedRun(ROUTE, { date: DAY });
+    const added = (recordedByDevice) => ({
+      ...run,
+      healthImport: { workoutId: "A1", sourceId: "x", recordedByDevice },
+    });
+    expect(runTrackMayHaveChanged(added(false), added(true))).toBe(true);
+    expect(runTrackMayHaveChanged(added(true), added(false))).toBe(true);
+    expect(runTrackMayHaveChanged(added(true), added(true))).toBe(false);
+  });
 });

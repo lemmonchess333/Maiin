@@ -74,7 +74,10 @@ const {
 } = require("./lib/raceGoalWrite");
 const programCommandTransaction = lazyMod("./lib/programCommandTransaction");
 const { utcDateString, parseUtcDate } = require("./lib/dateUtils");
-const { isVolumeEligibleRun } = require("./lib/runEligibility");
+const {
+  isVolumeEligibleRun,
+  isSharedEligibleRun,
+} = require("./lib/runEligibility");
 const blockGuard = lazyMod("./lib/blockGuard");
 const blockMirror = lazyMod("./lib/blockMirror");
 const followCounts = lazyMod("./lib/followCounts");
@@ -5534,7 +5537,7 @@ async function applyFastestEffortToChallenge(
  *     replay is a transactional no-op (no double count).
  *   • Trigger redelivery (at-least-once) replays the whole backfill; every
  *     apply is marker-guarded, so it converges.
- *   • Runs pass the SAME isVolumeEligibleRun gate as the live trigger —
+ *   • Runs pass the SAME isSharedEligibleRun gate as the live trigger —
  *     isInvalid / savedAnyway / sub-threshold runs never credit.
  *   • The window predicate is re-checked per source by the apply helpers
  *     (fail closed); the query range is only a bound. Legacy docs with no
@@ -5619,7 +5622,7 @@ async function backfillChallengeProgressForParticipant(
         .get();
       for (const d of runsSnap.docs) {
         const data = d.data() || {};
-        if (!isVolumeEligibleRun(data)) continue;
+        if (!isSharedEligibleRun(data)) continue;
         const dayKey = sourceActivityDateKey(data);
         if (!dayKey) continue;
         for (const inc of challengeBackfill.runChallengeIncrements(data)) {
@@ -6182,7 +6185,16 @@ exports.onRunCreated = functions
       // lib/challengeBackfill so the join-time backfill credits history
       // with the SAME values — all gated by isCountable (the enclosing
       // block), idempotent on runId.
-      for (const inc of challengeBackfill.runChallengeIncrements(data)) {
+      //
+      // Run31: a challenge is a figure other people see, so a run added
+      // from Apple Health that no device recorded adds to none
+      // (isSharedEligibleRun). The badges and the lifetime distance above
+      // are the person's own record and take it. The community goal and
+      // the pulse below apply the same rule inside their own helpers.
+      const challengeIncrements = isSharedEligibleRun(data)
+        ? challengeBackfill.runChallengeIncrements(data)
+        : [];
+      for (const inc of challengeIncrements) {
         await steps.run(`challenge ${inc.metric}`, () =>
           inc.metric === "fastest_effort"
             ? syncFastestEffortProgress(

@@ -95,3 +95,65 @@ describe("tallyWeek", () => {
     expect(tally.sessions).toBe(2);
   });
 });
+
+describe("tallySharedWeek, the week other people see (Run31)", () => {
+  /** A run added from Apple Health: `recordedByDevice` as HealthKit says. */
+  const added = (date, recordedByDevice, extra = {}) =>
+    run(date, {
+      healthImport: {
+        workoutId: "A1B2",
+        sourceName: "Health",
+        sourceId: "com.apple.Health",
+        recordedByDevice,
+      },
+      ...extra,
+    });
+
+  it("is the person's own week when nothing came from Health", () => {
+    const workouts = [lift("2026-10-19")];
+    const runs = [run("2026-10-19"), run("2026-10-20", { savedAnyway: true })];
+    expect(board.tallySharedWeek(workouts, runs)).toEqual(
+      board.tallyWeek(workouts, runs)
+    );
+  });
+
+  it("takes a run from Health that a watch or phone recorded", () => {
+    const runs = [added("2026-10-19", true)];
+    expect(board.tallySharedWeek([], runs)).toMatchObject({
+      runs: 1,
+      distanceM: 5000,
+    });
+  });
+
+  it("leaves out a run typed into Health by hand, which the person's own week keeps", () => {
+    const runs = [run("2026-10-19"), added("2026-10-20", false)];
+    expect(board.tallyWeek([], runs)).toMatchObject({
+      runs: 2,
+      distanceM: 10000,
+    });
+    expect(board.tallySharedWeek([], runs)).toMatchObject({
+      runs: 1,
+      distanceM: 5000,
+    });
+  });
+
+  it("reads a source it cannot tell as typed by hand", () => {
+    const untold = [
+      run("2026-10-19", { healthImport: {} }),
+      run("2026-10-19", { healthImport: { recordedByDevice: "true" } }),
+      run("2026-10-19", { healthImport: "com.apple.health" }),
+      run("2026-10-19", { healthImport: true }),
+    ];
+    expect(board.tallySharedWeek([], untold).runs).toBe(0);
+    expect(board.tallyWeek([], untold).runs).toBe(4);
+  });
+
+  it("a run from Health is still held to the floors and the shared bounds", () => {
+    const runs = [
+      added("2026-10-19", true, { distance: 30, duration: 20 }),
+      added("2026-10-19", true, { distance: 600000, duration: 3600 }),
+      added("2026-10-19", true, { isInvalid: true }),
+    ];
+    expect(board.tallySharedWeek([], runs).runs).toBe(0);
+  });
+});

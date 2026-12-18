@@ -357,7 +357,7 @@ it, and what it must never show. Its contracts, in its order:
 - **Sessions and rooms:** a circuit saved as a workout; the community
   goal; medals; badges; leagues; rooms shown small with "Filling up";
   plan groups; the live pulse; a Space's sessions and week; segments;
-  lift boards.
+  lift boards; runs added from Apple Health.
 - **People:** blocks; health details on agreement; email verified after
   the plan; verified email for public writes; restricted accounts;
   followers you accept; shared cards; follow counts.

@@ -2,15 +2,19 @@ import type { ActivityType, RunPlace } from "@/types/run";
 import { isOutdoorGpsRun, requiresManualDistance } from "./runGuards";
 
 /**
- * Stat eligibility predicates for run records. Four sibling policies
+ * Stat eligibility predicates for run records. Five sibling policies
  * — the matrix lives here so the differences are visible side-by-side.
  *
  *  - {@link isVolumeEligible} — does this run count toward total runs,
- *    total distance, weekly km, lifetime totals, streak days, crew
- *    leaderboards? Includes treadmill + manual.
+ *    total distance, weekly km, lifetime totals, streak days? Includes
+ *    treadmill + manual.
  *    (A treadmill run is one by its `place`, or, saved before Pgm8, by its
  *    `activityType: "treadmill"`; `isTreadmillRun` in runGuards.ts reads
  *    both, so every policy below treats old and new treadmill runs alike.)
+ *  - {@link isSharedEligible} — does this run count in a figure other
+ *    people see: a league standing, a challenge, the community goal, a
+ *    Space's week, the pulse? Volume's runs, without one added from Apple
+ *    Health that no device recorded (Run31).
  *  - {@link isPaceEligible} — does this run count toward Best Pace,
  *    the best-pace and Longest Run records, outdoor-style PRs?
  *    Outdoor GPS only. Strict policy.
@@ -57,6 +61,10 @@ export interface RunRecord {
    *  consumer of it must tolerate the field being missing. */
   date?: string;
   id?: string;
+  /** On a run added from Apple Health (Run31), what the app stored about
+   *  the Health workout. `unknown` because {@link isSharedEligible} is the
+   *  reader that checks its shape. */
+  healthImport?: unknown;
 }
 
 /** Narrower input for {@link isPaceTrendEligible} — caller-side shapes
@@ -84,6 +92,26 @@ export function isVolumeEligible(run: RunRecord): boolean {
   const distance = run.distance ?? 0;
   const duration = run.duration ?? 0;
   return distance >= 50 && duration >= 30;
+}
+
+/** Does this run count in a figure other people see (Run31 call 3)?
+ *  Every run that counts for its owner does, except a run added from
+ *  Apple Health that no device recorded: `healthImport.recordedByDevice`
+ *  is true only when HealthKit's own record says a watch or a phone
+ *  recorded the workout. A run typed into Health by hand, and one whose
+ *  source cannot be told, stays the person's own record. The server
+ *  decides every such figure (`isSharedEligibleRun` in
+ *  functions/lib/runEligibility.js, pinned to this copy by
+ *  runEligibility.cross.test.ts); the app reads this to say so on the
+ *  run's page. */
+export function isSharedEligible(run: RunRecord): boolean {
+  if (!isVolumeEligible(run)) return false;
+  const added = run.healthImport;
+  if (added === undefined || added === null) return true;
+  return (
+    typeof added === "object" &&
+    (added as { recordedByDevice?: unknown }).recordedByDevice === true
+  );
 }
 
 /** Pace / outdoor-PR eligibility (STRICT). Layered on top of volume

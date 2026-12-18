@@ -1,6 +1,6 @@
 /**
  * Cross-test: the league's done count (functions/lib/weekTally.js
- * `tallyWeek`, which lib/leagues.js scores a standing with) against the
+ * `tallySharedWeek`, which lib/leagues.js scores a standing with) against the
  * app's count of a week's sessions (`weekDone`, src/lib/trainingWeek.ts),
  * which Home's "This week", the finish screens, the weekly review and the
  * Following feed's week card read. ADR-0008: the server file required here
@@ -10,13 +10,17 @@
  * import it, so this pins the copy to it for what both count: a week's
  * recorded sessions, every saved workout and every run that counts.
  *
- * Two differences are the league's own, on purpose, and are pinned as such:
+ * Three differences are the league's own, on purpose, and are pinned as such:
  *   - a planned run marked done by hand is a session on Home and none in
  *     the league, which scores recorded sessions only: a tick is not
  *     evidence another member can be ranked against;
  *   - a run past the shared credit bounds (sharedCreditBounds.js: farther
  *     than 500 km, or faster than 12 m/s) is credited to no shared total,
- *     the league's among them. The person's own week still counts it.
+ *     the league's among them. The person's own week still counts it;
+ *   - a run added from Apple Health that no device recorded (typed into
+ *     Health by hand, or a source that cannot be told) is the person's own
+ *     record and nothing another member is ranked against (Run31 call 3).
+ *     One a watch or a phone recorded counts in both.
  */
 import { describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
@@ -24,11 +28,16 @@ import { weekDone, type WeekRun } from "../trainingWeek";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 
 const require_ = createRequire(import.meta.url);
+type Tally = (
+  workouts: readonly object[],
+  runs: readonly object[]
+) => { sessions: number; lifts: number; runs: number };
+/** `tallySharedWeek` is the tally the standings call (ADR-0008: pin the
+ *  running copy); `tallyWeek` is the person's own, which their weekly
+ *  review email reads. */
 const server = require_("../../../functions/lib/weekTally") as {
-  tallyWeek: (
-    workouts: readonly object[],
-    runs: readonly object[]
-  ) => { sessions: number; lifts: number; runs: number };
+  tallySharedWeek: Tally;
+  tallyWeek: Tally;
 };
 
 /** A Monday, and the week's days: the league tallies one week's docs. */
@@ -82,7 +91,7 @@ const FIXTURES: {
 describe("the league's done count is the app's, for recorded sessions", () => {
   it.each(FIXTURES)("$name", ({ workouts, runs }) => {
     const app = weekDone({ weekKey: WEEK, workouts, runs });
-    const league = server.tallyWeek(workouts, runs);
+    const league = server.tallySharedWeek(workouts, runs);
     expect(league.lifts).toBe(app.lifts);
     expect(league.runs).toBe(app.runs);
     expect(league.sessions).toBe(app.lifts + app.runs);
@@ -109,7 +118,7 @@ describe("the league's own differences", () => {
       now: new Date(2026, 8, 23, 12),
     });
     expect(app.runs).toBe(1);
-    expect(server.tallyWeek([], []).runs).toBe(0);
+    expect(server.tallySharedWeek([], []).runs).toBe(0);
   });
 
   it("a run past the shared credit bounds counts in the week, not the league", () => {
@@ -119,6 +128,19 @@ describe("the league's own differences", () => {
       run(2, { distance: 5000, duration: 60 }),
     ];
     expect(weekDone({ weekKey: WEEK, workouts: [], runs }).runs).toBe(2);
-    expect(server.tallyWeek([], runs).runs).toBe(0);
+    expect(server.tallySharedWeek([], runs).runs).toBe(0);
+  });
+
+  it("a run typed into Apple Health counts in the week, not the league", () => {
+    const added = (i: number, recordedByDevice: boolean) => ({
+      ...run(i),
+      healthImport: { workoutId: `A${i}`, sourceId: "x", recordedByDevice },
+    });
+    const runs = [run(0), added(1, true), added(2, false)];
+    expect(weekDone({ weekKey: WEEK, workouts: [], runs }).runs).toBe(3);
+    expect(server.tallySharedWeek([], runs).runs).toBe(2);
+    // The person's own tally on the server (their weekly review email)
+    // is the app's.
+    expect(server.tallyWeek([], runs).runs).toBe(3);
   });
 });

@@ -63,9 +63,20 @@ describe("participation projections", () => {
     { duration: 0 },
     { distance: Infinity },
     { distance: "5000" },
+    // Run31: typed into Apple Health by hand, or a source that cannot be told.
+    { healthImport: { workoutId: "A1", recordedByDevice: false } },
+    { healthImport: {} },
   ])("rejects an ineligible or malformed run %j", (extra) => {
     expect(participationValue(JAN, [], [run(1800, DAY, extra)])).toBe(0);
     expect(participationValue(MINUTES, [], [run(1800, DAY, extra)])).toBe(0);
+  });
+
+  it("counts a run from Apple Health that a device recorded (Run31)", () => {
+    const added = run(1800, DAY, {
+      healthImport: { workoutId: "A1", recordedByDevice: true },
+    });
+    expect(participationValue(JAN, [], [added])).toBe(1);
+    expect(participationValue(MINUTES, [], [added])).toBe(30);
   });
 
   it("credits the start date and excludes the end date and missing activity days", () => {

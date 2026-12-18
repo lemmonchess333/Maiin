@@ -11,8 +11,8 @@
  *       { uid, spaceId, weekKey, spaceWeek, sessions, meters, updatedAt }:
  *       one member's week in one Space, counted from their own saved
  *       sessions as the league and the challenges count them
- *       (weekTally.tallyWeek: every saved workout, every run the challenges
- *       would credit). `spaceWeek` is `${spaceId}_${weekKey}`, the one field
+ *       (weekTally.tallySharedWeek: every saved workout, every run the
+ *       challenges would credit). `spaceWeek` is `${spaceId}_${weekKey}`, the one field
  *       the Space's count filters on. Present only while the member is in
  *       the Space, is not restricted and saved at least one counted session
  *       that week.
@@ -54,7 +54,7 @@
 const admin = require("./adminSdk");
 const { SPACE_IDS } = require("./spaceIds");
 const { joinedSpaceIds } = require("./spaceFeed");
-const { tallyWeek, weekKeyOf, currentWeek } = require("./weekTally");
+const { tallySharedWeek, weekKeyOf, currentWeek } = require("./weekTally");
 const { isValidDateKey } = require("./challengeActivityWindow");
 const { transactionAccountsLive } = require("./deletionTransactionGuard");
 const { millisOf, shouldStoreCount } = require("./raceCohorts");
@@ -165,7 +165,7 @@ async function writeCredits(
         Promise.all(members.map((ref) => tx.get(ref))),
         Promise.all(credits.map((ref) => tx.get(ref))),
       ]);
-    const tally = tallyWeek(
+    const tally = tallySharedWeek(
       workouts.docs.map((d) => d.data()),
       runs.docs.map((d) => d.data())
     );

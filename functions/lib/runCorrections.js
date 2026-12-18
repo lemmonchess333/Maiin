@@ -29,7 +29,10 @@ const {
   sourceActivityDateKey,
   challengeContainsActivityDate,
 } = require("./challengeActivityWindow");
-const { isVolumeEligibleRun } = require("./runEligibility");
+const {
+  isVolumeEligibleRun,
+  isSharedEligibleRun,
+} = require("./runEligibility");
 const fastestEffortRebuild = require("./fastestEffortRebuild");
 
 const finiteOrNull = (value) => {
@@ -56,7 +59,8 @@ function runTrackMayHaveChanged(before = {}, after = {}) {
     JSON.stringify(b.bestEfforts ?? null) !==
       JSON.stringify(a.bestEfforts ?? null) ||
     traceKey(b.points) !== traceKey(a.points) ||
-    isVolumeEligibleRun(b) !== isVolumeEligibleRun(a)
+    isVolumeEligibleRun(b) !== isVolumeEligibleRun(a) ||
+    isSharedEligibleRun(b) !== isSharedEligibleRun(a)
   );
 }
 
@@ -140,7 +144,10 @@ async function reconcileRunChallenges(
   const source = await sourceRef.get();
   if (!source.exists) return;
   const data = source.data() || {};
-  const increments = isVolumeEligibleRun(data)
+  // What a challenge takes from a run is what other people see of it, so
+  // a run added from Apple Health that no device recorded adds nothing
+  // (Run31), here as when it was created.
+  const increments = isSharedEligibleRun(data)
     ? runChallengeIncrements(data)
     : [];
   const activityDateKey = sourceActivityDateKey(data);

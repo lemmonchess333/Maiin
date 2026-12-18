@@ -48,7 +48,8 @@
  * incremented: whatever was saved before the group existed counts.
  *
  * A STANDING. `done` counts sessions as the friends board does (every saved
- * workout, every run the challenges would credit: weekTally.tallyWeek).
+ * workout, every run the challenges would credit:
+ * weekTally.tallySharedWeek).
  * `planned` is read from the plan while the week is the member's current
  * one; once it is over the stored figure stands, because the plan's run
  * days are regenerated each Monday and no longer hold last week's.
@@ -60,7 +61,7 @@
 
 const rules = require("./leagueRules");
 const { leaguePlanned } = require("./leaguePlanned");
-const { tallyWeek, weekKeyOf, currentWeek } = require("./weekTally");
+const { tallySharedWeek, weekKeyOf, currentWeek } = require("./weekTally");
 const { isValidDateKey } = require("./challengeActivityWindow");
 const { utcDateString, parseUtcDate } = require("./dateUtils");
 const { transactionAccountsLive } = require("./deletionTransactionGuard");
@@ -148,7 +149,7 @@ function standingFigures({
   weekIsCurrent,
   now,
 }) {
-  const done = tallyWeek(workouts, runs).sessions;
+  const done = tallySharedWeek(workouts, runs).sessions;
   const keepPlanned =
     !weekIsCurrent && stored && Number.isInteger(stored.planned) && stored.planned > 0;
   // Read on the member's own day, so race week leaves out the lifts the

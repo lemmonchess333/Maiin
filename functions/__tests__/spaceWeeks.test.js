@@ -82,6 +82,23 @@ describe("a member's credit", () => {
     ).toBe(2);
   });
 
+  it("leaves out a run typed into Apple Health, and takes one a device recorded (Run31)", async () => {
+    const added = (recordedByDevice, distance) => ({
+      ...run(TODAY, distance),
+      healthImport: { workoutId: "A1", sourceId: "x", recordedByDevice },
+    });
+    const db = memoryFirestore({
+      [`spaces/${RUNNERS}/members/ana`]: { uid: "ana" },
+      "users/ana/runs/r1": run(TODAY, 8000),
+      "users/ana/runs/health-a1": added(true, 3000),
+      "users/ana/runs/health-a2": added(false, 21000),
+    });
+    await weeks.refreshMemberWeeks(db, "ana", [TODAY], { now: NOW });
+    expect(
+      db.data.get(`users/ana/spaceWeeks/${RUNNERS}_${WEEK}`)
+    ).toMatchObject({ sessions: 2, meters: 11000 });
+  });
+
   it("is none for someone restricted, someone being deleted, or someone with no session that week", async () => {
     const db = memoryFirestore({
       [`spaces/${RUNNERS}/members/res`]: { uid: "res" },

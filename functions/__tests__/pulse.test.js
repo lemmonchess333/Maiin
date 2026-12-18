@@ -23,7 +23,7 @@ const {
   creditSessionToPulse,
   reverseSessionFromPulse,
 } = require("../lib/pulse");
-const { tallyWeek } = require("../lib/weekTally");
+const { tallySharedWeek } = require("../lib/weekTally");
 const { USER_SUBCOLLECTIONS } = require("../accountDeletion");
 
 const fieldValue = { increment, serverTimestamp: () => "now" };
@@ -88,6 +88,16 @@ describe("what counts", () => {
     expect(sessionCounts("workout", null)).toBe(false);
   });
 
+  it("takes a run added from Apple Health only when a device recorded it (Run31)", () => {
+    const added = (recordedByDevice) => ({
+      ...run(),
+      healthImport: { workoutId: "A1", sourceId: "x", recordedByDevice },
+    });
+    expect(sessionCounts("run", added(true))).toBe(true);
+    expect(sessionCounts("run", added(false))).toBe(false);
+    expect(sessionCounts("run", { ...run(), healthImport: {} })).toBe(false);
+  });
+
   it("agrees with the friends board on every run", () => {
     const runs = [
       run(),
@@ -98,13 +108,15 @@ describe("what counts", () => {
       { ...run(), savedAnyway: true },
       { date: TODAY, distanceKm: 5, duration: 1500 },
       { date: TODAY, distance: 5000 },
+      { ...run(), healthImport: { recordedByDevice: true } },
+      { ...run(), healthImport: { recordedByDevice: false } },
     ];
     for (const r of runs) {
       expect(sessionCounts("run", r), JSON.stringify(r)).toBe(
-        tallyWeek([], [r]).runs === 1
+        tallySharedWeek([], [r]).runs === 1
       );
     }
-    expect(tallyWeek([workout()], []).sessions).toBe(1);
+    expect(tallySharedWeek([workout()], []).sessions).toBe(1);
   });
 });
 
@@ -259,6 +271,19 @@ describe("a deleted session", () => {
     await save("ana", "workout", "w1", workout());
     await save("ben", "run", "r1", { ...run(), savedAnyway: true });
     await expect(remove("ben", "run", "r1")).resolves.toBe(false);
+    expect(pulse().sessions).toBe(1);
+  });
+
+  it("a run typed into Apple Health adds nothing, and removing it takes nothing off (Run31)", async () => {
+    await save("ana", "workout", "w1", workout());
+    await expect(
+      save("ben", "run", "health-a1", {
+        ...run(),
+        healthImport: { workoutId: "A1", recordedByDevice: false },
+      })
+    ).resolves.toBe(false);
+    expect(credit("ben", "run_health-a1")).toBeUndefined();
+    await expect(remove("ben", "run", "health-a1")).resolves.toBe(false);
     expect(pulse().sessions).toBe(1);
   });
 
