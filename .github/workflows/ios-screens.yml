@@ -23,6 +23,16 @@ name: iOS screens
 # Run it from the Actions tab, or for a branch:
 #   gh api repos/lemmonchess333/Maiin/actions/workflows/ios-screens.yml/dispatches -f ref=<branch>
 #
+# `flows: watch` takes the Watch app's screens instead, on Apple's Watch
+# simulator, and publishes them to the `watch-screens` branch the same way.
+# The Watch app draws what the iPhone sends it and the simulator has no
+# iPhone app beside it, so each screen is reached with a sample session
+# compiled for the simulator alone (scripts/ios/watch_screens.py). Those
+# frames show how the screens look, for someone with no watch to hand. They
+# prove nothing about the heart rate sensor, the phone's link or a run in
+# the background, which stay device checks (docs/qa/pre-launch-backlog.md).
+#   gh api repos/lemmonchess333/Maiin/actions/workflows/ios-screens.yml/dispatches -f ref=<branch> -f 'inputs[flows]=watch'
+#
 # Tropos decision (29 November 2026): dispatch only, not on pull requests.
 # A pull_request trigger on src/ would start a macOS job of 20 minutes or
 # more for every push to such a pull request, and auto-update-pr-branches
@@ -47,6 +57,7 @@ on:
           - all
           - signed-out
           - signed-in
+          - watch
         default: all
 
 concurrency:
@@ -59,6 +70,7 @@ permissions:
 
 jobs:
   screens:
+    if: ${{ inputs.flows != 'watch' }}
     runs-on: xcode-27
     # Runners vary: the native build took 7.5 minutes on one and 24.5 on
     # another (29 Nov 2026), so a run that must build it on a slow one
@@ -460,5 +472,146 @@ jobs:
         with:
           name: ios-screens
           path: ${{ runner.temp }}/ios-screens/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  # The Watch app alone, built as the pilot build has it (Release, with the
+  # release gate on) for the Watch simulator. No web bundle, no emulators
+  # and no iPhone: about ten minutes where the job above takes thirty.
+  watch:
+    if: ${{ inputs.flows == 'watch' }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      # Device types by name, comma separated. Empty: the largest everyday
+      # watch and the smallest the runtime has, where a tight layout shows
+      # first.
+      WATCH_DEVICES: ""
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Name the output folders
+        run: |
+          {
+            echo "OUT=$RUNNER_TEMP/watch-screens"
+            echo "WATCH_APP=$RUNNER_TEMP/tropos-watch-build/Build/Products/Release-watchsimulator/TroposWatch.app"
+          } >> "$GITHUB_ENV"
+
+      # As the job above: Xcode 27.1 and its watchOS platform.
+      - name: Select Xcode 27.1
+        run: |
+          set -euo pipefail
+          XCODE=$(python3 scripts/verify_ios_xcode.py --want 27.1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+          if xcrun simctl list runtimes | grep -q "^watchOS 27\.1"; then
+            echo "watchOS 27.1 platform present"
+          else
+            echo "Downloading the watchOS platform for $(basename "$XCODE")"
+            xcodebuild -downloadPlatform watchOS
+          fi
+          echo "XCODE_NAME=$(basename "$XCODE") ($(xcodebuild -version | tr '\n' ' '))" >> "$GITHUB_ENV"
+
+      # The project's Swift packages are Capacitor's plugins, which live in
+      # node_modules, and xcodebuild resolves them whichever target it builds.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Build the Watch app for the Simulator
+        run: |
+          set -euo pipefail
+          xcodebuild -list -project ios/App/App.xcodeproj
+          xcodebuild -project ios/App/App.xcodeproj \
+            -scheme TroposWatch \
+            -configuration Release \
+            -destination 'generic/platform=watchOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/tropos-watch-build" \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            WATCH_RUN_RELEASE_ENABLED=YES \
+            build
+          test -d "$WATCH_APP"
+
+      - name: Take the screens
+        id: frames
+        timeout-minutes: 25
+        run: python3 scripts/ios/watch_screens.py --app "$WATCH_APP" --out "$OUT/frames"
+
+      - name: Contact sheet
+        if: ${{ always() }}
+        run: |
+          if [ -n "$(find "$OUT/frames" -name '*.png' 2>/dev/null)" ]; then
+            npx tsx scripts/ios/contact-sheet.ts "$OUT/frames" "$OUT/contact-sheet.png"
+          fi
+
+      # One commit holding this run's output alone, force-pushed, as the
+      # ios-screens branch is kept.
+      - name: Publish to the watch-screens branch
+        id: publish
+        if: ${{ always() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [ -n "$(find "$OUT/frames" -name '*.png' 2>/dev/null)" ] || { echo "nothing to publish"; exit 0; }
+          PUB="$RUNNER_TEMP/watch-screens-branch"
+          rm -rf "$PUB"
+          cp -R "$OUT" "$PUB"
+          RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          {
+            echo "# Watch screens"
+            echo
+            echo "Run $RUN_URL, of \`$GITHUB_REF_NAME\` at \`$GITHUB_SHA\`."
+            echo "$XCODE_NAME; Release build with the release gate on, on the Watch simulator."
+            echo
+            echo "Each screen is a sample session the simulator build plays in the phone's place."
+            echo "They show how the screens look, not that a watch on a wrist works."
+            echo
+            echo "- \`frames/\`: the simulator's screenshots, named size, order and sample"
+            echo "- \`contact-sheet.png\`: all of them on one page"
+            echo "- \`watch.json\`: the runtime, the watches and what was taken"
+          } > "$PUB/README.md"
+          cd "$PUB"
+          git init -q -b watch-screens
+          git config user.name "tropos-screenshot-bot"
+          git config user.email "bot@tropos.local"
+          git add -A
+          git commit -q -m "Watch screens: run $GITHUB_RUN_ID of $GITHUB_REF_NAME at ${GITHUB_SHA::8} [skip ci]"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/watch-screens
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Summary
+        if: ${{ always() }}
+        env:
+          PUBLISHED: ${{ steps.publish.outputs.sha }}
+          FRAMES: ${{ steps.frames.outcome }}
+        run: |
+          {
+            echo "### Watch screens"
+            echo
+            echo "$XCODE_NAME. Release build of \`${GITHUB_SHA::8}\` on the Watch simulator, each screen from a sample session. Frames: ${FRAMES:-not run}."
+            echo
+            if [ -n "$PUBLISHED" ]; then
+              echo "On the \`watch-screens\` branch at \`$PUBLISHED\` (\`git fetch origin watch-screens\`), and the \`watch-screens\` artifact."
+              echo
+              if [ -f "$OUT/contact-sheet.png" ]; then
+                echo "![Contact sheet](https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$PUBLISHED/contact-sheet.png)"
+                echo
+              fi
+            fi
+            find "$OUT/frames" -name '*.png' 2>/dev/null | sort | while read -r f; do echo "- $(basename "$f")"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the screens
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: watch-screens
+          path: ${{ runner.temp }}/watch-screens/
           retention-days: 14
           if-no-files-found: ignore
