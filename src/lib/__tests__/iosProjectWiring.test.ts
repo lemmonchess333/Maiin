@@ -212,10 +212,11 @@ describe("iOS project wiring — what the TestFlight workflow would build", () =
     }
   });
 
-  it("asks Health for steps and readiness's sleep and heart in a standard build, and for Watch heart rate and workout export only in the pilot", () => {
-    // A standard build reads steps, and sleep and heart for readiness once
-    // a Pro account adds them (whole-app grill Q39-Q43), so its Health
-    // prompt says that and nothing more. The pilot's expanded text names
+  it("asks Health for steps, readiness's sleep and heart and running workouts in a standard build, and for Watch heart rate and workout export only in the pilot", () => {
+    // A standard build reads steps, sleep and heart for readiness once a
+    // Pro account adds them (whole-app grill Q39-Q43), and running workouts
+    // once the person says yes to adding them as runs (Run31), so its
+    // Health prompt says that and nothing more. The pilot's expanded text names
     // the Watch's heart rate and the workout export it adds. One switch,
     // WATCH_RUN_RELEASE_ENABLED, picks the text, the Watch app and the
     // native gate together.
@@ -231,7 +232,7 @@ describe("iOS project wiring — what the TestFlight workflow would build", () =
         configuration
       );
       expect(standardShare).toBe(
-        "Tropos reads your daily step count from Health to check the activity level your calorie target assumes, and, if you add them, your sleep, resting heart rate and heart rate variability to say how ready you are for today's session."
+        "Tropos reads your daily step count from Health to check the activity level your calorie target assumes, and, if you add them, your sleep, resting heart rate and heart rate variability to say how ready you are for today's session. If you say yes, it reads your running workouts to add them to Tropos as runs."
       );
       expect(standardUpdate).toBe(
         "Tropos does not add workouts or any other data to Health."

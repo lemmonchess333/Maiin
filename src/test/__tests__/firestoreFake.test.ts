@@ -27,6 +27,7 @@ import {
   serverTimestamp,
   increment,
   arrayUnion,
+  deleteField,
   Timestamp,
 } from "firebase/firestore";
 import {
@@ -138,6 +139,48 @@ describe("writes", () => {
 
     await setDoc(doc(db, "users", "u1"), { c: 3 });
     expect(readDoc("users/u1")).toEqual({ c: 3 });
+  });
+
+  it("setDoc merge merges a map at the leaf, and resolves a sentinel inside one", async () => {
+    // The SDK's field mask for a merge is the patch's LEAF paths, so a map
+    // in the patch names only the keys it carries.
+    seedFirestore({
+      "users/u1": { removed: { a: 1, b: 2 }, tags: ["x"], n: 1 },
+    });
+    await setDoc(
+      doc(db, "users", "u1"),
+      { removed: { c: 3 } },
+      { merge: true }
+    );
+    expect(readDoc("users/u1")).toEqual({
+      removed: { a: 1, b: 2, c: 3 },
+      tags: ["x"],
+      n: 1,
+    });
+
+    await setDoc(
+      doc(db, "users", "u1"),
+      { removed: { a: deleteField(), b: increment(5) }, tags: ["y"] },
+      { merge: true }
+    );
+    // An array is a value, replaced whole.
+    expect(readDoc("users/u1")).toEqual({
+      removed: { b: 7, c: 3 },
+      tags: ["y"],
+      n: 1,
+    });
+
+    // An empty map is a leaf: it replaces the field.
+    await setDoc(doc(db, "users", "u1"), { removed: {} }, { merge: true });
+    expect(readDoc("users/u1")).toEqual({ removed: {}, tags: ["y"], n: 1 });
+
+    // A map over a field that was not one starts from nothing.
+    await setDoc(doc(db, "users", "u1"), { n: { deep: 1 } }, { merge: true });
+    expect(readDoc("users/u1")?.n).toEqual({ deep: 1 });
+
+    // Without merge the document is what was written.
+    await setDoc(doc(db, "users", "u1"), { removed: { z: 1 } });
+    expect(readDoc("users/u1")).toEqual({ removed: { z: 1 } });
   });
 
   it("updateDoc on a missing document throws, like real Firestore", async () => {

@@ -32,6 +32,7 @@ import {
   readHealthWorkoutDeletionPage,
   reserveHealthWorkoutExport,
 } from "./healthWorkoutLedger";
+import { isHealthRunId } from "./healthRunRecord";
 
 const STORAGE_PREFIX = "tropos:health-workout-export:v1:";
 const MAX_RECORDS = 2_000;
@@ -154,6 +155,10 @@ export function queueHealthWorkoutDeletion(
   runId: string
 ): boolean {
   if (!isNativePlatform()) return true;
+  // Run31: a run added from Apple Health has no workout of Tropos's to
+  // delete. The one in Health is the person's, and removing the run from
+  // Tropos leaves it there.
+  if (isHealthRunId(runId)) return true;
   if (!isCurrentUser(uid) || !runId) return false;
   const durable = updateRecord(uid, runId, (prior) =>
     prior?.state === "native-deleted"
@@ -205,6 +210,9 @@ function workoutFromRun(data: Record<string, unknown>) {
   const durationSeconds = data.duration;
   const distanceMeters = data.distance;
   if (
+    // Run31: a run added FROM Apple Health is already there. Writing it
+    // back would put a second workout in Health for one run.
+    (data.healthImport !== undefined && data.healthImport !== null) ||
     startMs == null ||
     endMs == null ||
     endMs <= startMs ||

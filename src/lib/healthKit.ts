@@ -1,8 +1,9 @@
 /**
  * HealthKit bridges: `@capgo/capacitor-health` reads daily steps for the
  * activity level offer on Food (whole-app grill Q31) and Settings → Apple
- * Health, while the app's WatchRun plugin writes opted-in, server-confirmed run
- * workouts and opens the app's page in Settings.
+ * Health, and the running workouts the app adds as runs once the person has
+ * said yes (Run31), while the app's WatchRun plugin writes opted-in,
+ * server-confirmed run workouts and opens the app's page in Settings.
  *
  * Web never reads steps or writes workouts: every native call guards on
  * `isNativePlatform()` and returns unavailable on web. The plugins load via
@@ -366,6 +367,94 @@ export async function getTodayStepTotal(): Promise<number | null> {
       0
     );
     return Math.round(total);
+  } catch {
+    return null;
+  }
+}
+
+/** One running workout as Health holds it: the fields the app reads when
+ *  it adds runs from Apple Health (Run31, `healthRunImport.ts`). The plugin
+ *  gives no route and no device. */
+export interface HealthRunningWorkout {
+  /** The workout's HealthKit id. */
+  platformId?: string;
+  startDate: string;
+  endDate: string;
+  /** Seconds, with pauses taken out, as HealthKit keeps a workout's. */
+  duration: number;
+  /** Metres. Absent when the workout has no distance. */
+  totalDistance?: number;
+  sourceName?: string;
+  /** The bundle id of the app or device that wrote it. */
+  sourceId?: string;
+  /** HealthKit's metadata, strings and numbers only, as strings. */
+  metadata?: Record<string, string>;
+}
+
+/**
+ * Ask to read workouts. As with steps, iOS never says whether a read was
+ * refused: a request that completes is "granted", and a refused read
+ * returns no workouts.
+ */
+export async function requestWorkoutsReadPermission(): Promise<
+  "granted" | "denied"
+> {
+  if (!isNativePlatform()) return "denied";
+  try {
+    await (
+      await getPlugin()
+    ).plugin.requestAuthorization({ read: ["workouts"] });
+    return "granted";
+  } catch {
+    return "denied";
+  }
+}
+
+/** The most pages one read walks: 500 runs between two instants is more
+ *  than a month holds, and a loop on a repeated anchor must end. */
+const WORKOUT_PAGES = 5;
+const WORKOUT_PAGE_SIZE = 100;
+
+/**
+ * Every running workout that starts between two instants, oldest first.
+ * Null on the web, and when the read fails (which includes a phone that
+ * has not been asked for the permission yet): the caller adds nothing on
+ * a null, since "could not read" is not "there are none".
+ */
+export async function readRunningWorkouts(
+  start: Date,
+  end: Date
+): Promise<HealthRunningWorkout[] | null> {
+  if (!isNativePlatform()) return null;
+  try {
+    const { plugin } = await getPlugin();
+    const workouts: HealthRunningWorkout[] = [];
+    let anchor: string | undefined;
+    for (let page = 0; page < WORKOUT_PAGES; page++) {
+      const result = await plugin.queryWorkouts({
+        workoutType: "running",
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
+        limit: WORKOUT_PAGE_SIZE,
+        ascending: true,
+        ...(anchor ? { anchor } : {}),
+      });
+      for (const w of result.workouts ?? []) {
+        workouts.push({
+          platformId: w.platformId,
+          startDate: w.startDate,
+          endDate: w.endDate,
+          duration: w.duration,
+          totalDistance: w.totalDistance,
+          sourceName: w.sourceName,
+          sourceId: w.sourceId,
+          metadata: w.metadata,
+        });
+      }
+      if (!result.anchor || result.anchor === anchor) break;
+      anchor = result.anchor;
+    }
+    return workouts;
   } catch {
     return null;
   }

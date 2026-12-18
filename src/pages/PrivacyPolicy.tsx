@@ -85,7 +85,7 @@ export default function PrivacyPolicy() {
             Privacy Policy
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
-            Last updated: November 2026
+            Last updated: December 2026
           </p>
         </div>
 
@@ -217,7 +217,8 @@ export default function PrivacyPolicy() {
                 </strong>{" "}
                 if you connect it, your daily step count, which Pro compares
                 with your activity level. With Pro, if you add them, your sleep,
-                resting heart rate and heart rate variability for readiness.
+                resting heart rate and heart rate variability for readiness. If
+                you say yes, your running workouts, which Tropos adds as runs.
                 When available, Apple Watch runs also read heart rate during a
                 run, and saving a completed Tropos run as a workout in Apple
                 Health is a separate choice. See section 8.
@@ -883,12 +884,12 @@ export default function PrivacyPolicy() {
               <li>
                 <strong className="text-foreground">Apple:</strong> Sign in with
                 Apple (if you use it), Apple Health (optional steps, sleep and
-                heart for readiness and, when available, run heart rate and
-                workout export; section 8), In-App Purchase (Pro bought in the
-                app; Apple handles the payment), the Apple Push Notification
-                service (notifications on your iPhone, through Firebase Cloud
-                Messaging) and App Attest (which confirms that requests come
-                from the real app on your iPhone).
+                heart for readiness, running workouts added as runs and, when
+                available, run heart rate and workout export; section 8), In-App
+                Purchase (Pro bought in the app; Apple handles the payment), the
+                Apple Push Notification service (notifications on your iPhone,
+                through Firebase Cloud Messaging) and App Attest (which confirms
+                that requests come from the real app on your iPhone).
               </li>
               <li>
                 <strong className="text-foreground">RevenueCat:</strong> manages
@@ -1012,6 +1013,17 @@ export default function PrivacyPolicy() {
               sleep, resting heart rate and heart rate variability for the last
               four weeks to say how ready you are for today’s session. They are
               read on your phone each time and are not stored or sent to Tropos.
+              If you say yes to adding runs from Apple Health, Tropos reads the
+              running workouts of the last 30 days on your phone and saves each
+              one to your account as a run: when it started and ended, its
+              distance and time, whether it was indoors, its Health identifier,
+              and the name of the app or device that recorded it. Tropos keeps
+              no route, heart rate or energy figure from the workout; a run’s
+              calories are Tropos’s own estimate. New running workouts are added
+              as they arrive until you turn this off in Settings &gt; Apple
+              Health. Adding a run posts nothing to your feed, and removing one
+              from Tropos leaves it in Health. Your account keeps your answer
+              and which added runs you removed, so they are not added again.
               Apple Watch runs and workout export are not yet in the App Store
               version of Tropos; this is how they work when they are available.
               If you use Apple Watch runs, Tropos reads heart rate during that
@@ -1025,9 +1037,9 @@ export default function PrivacyPolicy() {
               If you separately turn on workout export, Tropos writes a
               completed run to Apple Health after it is saved to your account.
               The exported workout contains its time, distance and estimated
-              energy, without a GPS route. Tropos does not import Apple Health
-              workouts into your training plan. You can change either choice in
-              Tropos settings and remove Apple Health access in the Health app.
+              energy, without a GPS route. You can change any of these choices
+              in Tropos settings and remove Apple Health access in the Health
+              app.
             </p>
             <p>
               <strong className="text-foreground">Heart rate sensor.</strong> If
