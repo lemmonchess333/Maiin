@@ -200,8 +200,50 @@ describe("FoodCameraModal — native iOS VisionKit barcode scanner", () => {
     expect(
       screen.queryByRole("group", { name: "Scan mode" })
     ).not.toBeInTheDocument();
-    // The way out stays.
-    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
+    // Nor the stage itself. Apple's screen has its own close; this
+    // sheet's dark stage and X showed for a moment as Apple's slid away
+    // (TestFlight build 33), so it opens over Food and closes back to it.
+    expect(
+      document.querySelector('[role="dialog"][aria-label="Food camera"]')
+    ).not.toBeVisible();
+  });
+
+  it("stays out of sight while a code is looked up, and comes forward with an answer", async () => {
+    isSupportedMock.mockResolvedValue(true);
+    scanNativeMock
+      .mockResolvedValueOnce({ status: "scanned", barcode: "5000159459228" })
+      .mockImplementation(() => new Promise(() => {}));
+    let answerLookup: (v: "unreachable" | undefined) => void = () => {};
+    const p = baseProps();
+    p.onBarcodeDetected.mockImplementation(
+      () => new Promise((r) => (answerLookup = r))
+    );
+    const { rerender } = render(
+      <FoodCameraModal {...p} initialTab="barcode" />
+    );
+
+    // The Food page says "Fetching nutrition…" under it meanwhile.
+    await waitFor(() => expect(p.onBarcodeDetected).toHaveBeenCalledTimes(1));
+    const stage = () =>
+      document.querySelector('[role="dialog"][aria-label="Food camera"]');
+    rerender(<FoodCameraModal {...p} initialTab="barcode" loading />);
+    expect(stage()).not.toBeVisible();
+
+    // No such product: the choice of Describe it or Type details.
+    rerender(
+      <FoodCameraModal
+        {...p}
+        initialTab="barcode"
+        failure="barcode-not-found"
+      />
+    );
+    expect(stage()).toBeVisible();
+
+    // Can't reach the database: Scan again.
+    rerender(<FoodCameraModal {...p} initialTab="barcode" />);
+    expect(stage()).not.toBeVisible();
+    await act(async () => answerLookup("unreachable"));
+    expect(await screen.findByTestId("native-barcode-retry")).toBeVisible();
   });
 
   it("acts on Apple's answer once, however often the sheet re-renders under it", async () => {

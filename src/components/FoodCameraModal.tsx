@@ -974,6 +974,15 @@ export default function FoodCameraModal({
      person met whenever Apple's closed. Still deciding ("unknown") counts
      as Apple's, so a supported phone never flashes it either. */
   const nativeBarcode = tab === "barcode" && nativeLiveState !== "fallback";
+  /* Nor is the stage itself drawn under Apple's scanner until it has
+     something to say: a code with no product (Describe it or Type
+     details), a lookup that couldn't connect (Scan again), or the Pro
+     lock. Apple's screen has its own close and answers only once it is
+     off the screen, so the stage and its X were what it slid away to
+     (TestFlight build 33). Unseen, Apple's screen opens over Food and
+     closes back to it, and a scanned code's lookup is Food's "Fetching
+     nutrition…" line. */
+  const stageUnseen = nativeBarcode && !locked && !failure && !nativeRetryReady;
 
   /* The one instruction above the frame. In Barcode mode it carries the
      reader's state ("Found it", "No barcode found in that photo"). */
@@ -1600,7 +1609,8 @@ export default function FoodCameraModal({
       role="dialog"
       aria-modal="true"
       aria-label="Food camera"
-      className="fixed inset-0 z-[60] bg-black"
+      className={cn("fixed inset-0 z-[60]", !stageUnseen && "bg-black")}
+      style={stageUnseen ? { visibility: "hidden" } : undefined}
     >
       {/* top bar — z-30 rides ABOVE the z-20 analysis overlay: the X
           must stay tappable during a slow scan. Pre-fix it sat at

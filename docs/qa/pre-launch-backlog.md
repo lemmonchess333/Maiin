@@ -63,6 +63,24 @@ path (VisionKit needs a real camera), so only a phone shows any of it.
 - [ ] **Large text.** With the largest text size in Settings, open the
       scanner. Passing: the hint, the switch and Type the number all fit, none
       under the box.
+- [ ] **Closing goes straight back to Food.** Open the scanner from Food's
+      camera and tap its X. Passing: Apple's screen slides away onto Food, with
+      no black screen and second X on the way (build 33 showed both for a
+      moment). Scan a packet: Food says "Fetching nutrition…" and the product
+      opens.
+
+### Train's scrolled header stays on Train (18 December 2026)
+
+Since #3874 keeps the five tabs mounted, a scrolled Train left its "Train"
+pill, Start and the fade under them over Home, Food, Social and Progress,
+cutting off their tops (TestFlight build 33). The bar is portalled out of the
+tab, and React hides a kept tab without reaching it; `PageShell` now hides it
+with its tab. The rig and `PageShell.test.tsx` show it; a phone confirms.
+
+- [ ] **Tops stay whole.** On Train, scroll down until the "Train" pill shows,
+      then tap Home, Food, Social and Progress. Passing: each page's own top
+      (Home's date, Food's Today, Social's Together / Feed, Progress's title)
+      shows, with no "Train" or Start pill over it.
 
 ## Food text box on iPhone: no mic button, keyboard dictation works (#3842, 13 December 2026)
 
@@ -8572,7 +8590,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
