@@ -532,9 +532,25 @@ jobs:
           printf '<!doctype html><title>Tropos</title>\n' > dist/index.html
           npx cap update ios
 
+      # The Watch app's scheme builds the iPhone app that carries it as well,
+      # and that app copies in a Firebase plist the repository does not hold.
+      # It gets the compile check's placeholder, as the job above does: the
+      # iPhone app is built here and never started.
       - name: Build the Watch app for the Simulator
         run: |
           set -euo pipefail
+          cat > ios/App/App/GoogleService-Info.plist <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>API_KEY</key><string>compile-only</string>
+            <key>GCM_SENDER_ID</key><string>123456789</string>
+            <key>GOOGLE_APP_ID</key><string>1:123456789:ios:compileonly</string>
+            <key>PROJECT_ID</key><string>compile-only</string>
+            <key>BUNDLE_ID</key><string>com.tropos.app</string>
+          </dict></plist>
+          PLIST
+          plutil -lint ios/App/App/GoogleService-Info.plist
           xcodebuild -list -project ios/App/App.xcodeproj
           xcodebuild -project ios/App/App.xcodeproj \
             -scheme TroposWatch \

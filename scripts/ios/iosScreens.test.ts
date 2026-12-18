@@ -472,6 +472,14 @@ describe("the Watch screens", () => {
     expect(job.indexOf("npx cap update ios")).toBeLessThan(
       job.indexOf("-scheme TroposWatch")
     );
+    // The scheme builds the iPhone app too, which copies in a Firebase
+    // plist the repository does not hold.
+    expect(job.indexOf("ios/App/App/GoogleService-Info.plist")).toBeGreaterThan(
+      -1
+    );
+    expect(job.indexOf("ios/App/App/GoogleService-Info.plist")).toBeLessThan(
+      job.indexOf("-scheme TroposWatch")
+    );
     expect(job).toContain("WATCH_RUN_RELEASE_ENABLED=YES");
     expect(job).toContain("CODE_SIGNING_ALLOWED=NO");
     expect(job).toContain(
