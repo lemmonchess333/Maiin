@@ -1,0 +1,28 @@
+{
+  "runtime": "watchOS 27.2",
+  "devices": [
+    "Apple Watch Series 10 (46mm)",
+    "Apple Watch SE 3 (40mm)"
+  ],
+  "frames": [
+    "46mm-1-idle.png",
+    "46mm-2-lift-set.png",
+    "46mm-3-lift-rest.png",
+    "46mm-4-lift-done.png",
+    "46mm-5-run.png",
+    "46mm-6-run-step.png",
+    "46mm-7-run-paused.png",
+    "46mm-8-run-finished.png",
+    "46mm-9-run-saved.png",
+    "40mm-1-idle.png",
+    "40mm-2-lift-set.png",
+    "40mm-3-lift-rest.png",
+    "40mm-4-lift-done.png",
+    "40mm-5-run.png",
+    "40mm-6-run-step.png",
+    "40mm-7-run-paused.png",
+    "40mm-8-run-finished.png",
+    "40mm-9-run-saved.png"
+  ],
+  "missed": []
+}
