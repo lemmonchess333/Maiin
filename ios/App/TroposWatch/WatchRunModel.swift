@@ -340,6 +340,9 @@ final class WatchRunModel: NSObject, ObservableObject, HKWorkoutSessionDelegate 
     // request sharing workouts as well as the types it reads, so both are
     // asked for together; the Watch's usage text says it saves none.
     private func startHeartRate() {
+        #if targetEnvironment(simulator)
+        if usesSampleHeartRate { return }
+        #endif
         guard HKHealthStore.isHealthDataAvailable(),
               let heartRateType = HKObjectType.quantityType(forIdentifier: .heartRate) else {
             message = "Heart rate unavailable"
@@ -434,6 +437,19 @@ final class WatchRunModel: NSObject, ObservableObject, HKWorkoutSessionDelegate 
         lastStepHaptic = now
         WKInterfaceDevice.current().play(type)
     }
+
+    #if targetEnvironment(simulator)
+    /// The simulator has no heart-rate sensor, and asking Health for one puts
+    /// its permission sheet over the screen being pictured. A sample session
+    /// (`WatchSample`) shows a figure in its place.
+    var usesSampleHeartRate = false
+
+    func showSampleHeartRate(_ bpm: Int) {
+        guard sessionId != nil, phase != "review" else { return }
+        heartRateBpm = bpm
+        lastHeartRate = Date()
+    }
+    #endif
 
     private func stopHeartRate() {
         if let query = heartRateQuery { healthStore.stop(query) }

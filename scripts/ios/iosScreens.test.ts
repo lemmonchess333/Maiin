@@ -334,23 +334,30 @@ describe("the workflow", () => {
     expect(workflow).toContain("CODE_SIGNING_ALLOWED=NO");
   });
 
-  it("keeps its token off the disk until it pushes the ios-screens branch", () => {
+  it("keeps its token off the disk until it pushes a screens branch", () => {
     /* The token can write the repository. npm's install scripts, Maestro
-       and the app's own build all run first, so the checkout must not
-       leave it in .git/config, and only the step that pushes reads it. */
+       and the app's own build all run first, so no checkout may leave it
+       in .git/config, and only the steps that push read it. */
     expect(workflow).toContain("permissions:\n  contents: write");
-    expect(workflow).toMatch(
-      /uses: actions\/checkout@\S+ # v\S+\n\s+with:\n\s+persist-credentials: false/
+    const checkouts = workflow.match(/uses: actions\/checkout@/g) ?? [];
+    const kept = workflow.match(
+      /uses: actions\/checkout@\S+ # v\S+\n\s+with:\n\s+persist-credentials: false/g
     );
+    expect(checkouts).toHaveLength(2);
+    expect(kept).toHaveLength(checkouts.length);
     const uses = workflow.match(/\$\{\{ github\.token \}\}/g) ?? [];
-    expect(uses).toHaveLength(1);
-    const step = workflow.slice(
-      workflow.indexOf("- name: Publish to the ios-screens branch"),
-      workflow.indexOf("- name: Summary")
-    );
-    expect(step).toContain("GH_TOKEN: ${{ github.token }}");
-    expect(step).toContain("HEAD:refs/heads/ios-screens");
-    expect(step).toContain("git init");
+    expect(uses).toHaveLength(2);
+    for (const branch of ["ios-screens", "watch-screens"]) {
+      const start = workflow.indexOf(`- name: Publish to the ${branch} branch`);
+      expect(start, branch).toBeGreaterThan(-1);
+      const step = workflow.slice(
+        start,
+        workflow.indexOf("- name: Summary", start)
+      );
+      expect(step).toContain("GH_TOKEN: ${{ github.token }}");
+      expect(step).toContain(`HEAD:refs/heads/${branch}`);
+      expect(step).toContain("git init");
+    }
   });
 
   it("builds the native app only when something it reads changed", () => {
@@ -363,6 +370,123 @@ describe("the workflow", () => {
       "GoogleService-Info.plist <<",
     ])
       expect(workflow.indexOf(writer)).toBeGreaterThan(restore);
+  });
+});
+
+describe("the Watch screens", () => {
+  /* The Watch simulator has no iPhone app beside it, so the `watch` job
+     reaches each screen by launching the Watch app with a sample session
+     that only a simulator build carries. A name changed on one side would
+     leave the job taking nine pictures of the idle screen. */
+  const script = read("scripts/ios/watch_screens.py");
+  const router = read("ios/App/TroposWatch/WatchSessionRouter.swift");
+  const samples = [
+    ...script
+      .slice(script.indexOf("SAMPLES = ["), script.indexOf("]", script.indexOf("SAMPLES = [")))
+      .matchAll(/"([a-z-]+)"/g),
+  ].map((m) => m[1]);
+  /** A Swift file with everything compiled for the simulator alone cut out. */
+  const onAWatch = (swift: string) =>
+    swift.replace(/^ *#if targetEnvironment\(simulator\)\n[\s\S]*?^ *#endif\n/gm, "");
+
+  it("launches the samples the simulator build plays, and all of them", () => {
+    const played = [
+      ...router
+        .slice(router.indexOf("enum WatchSample"))
+        .matchAll(/^ {8}case "([a-z-]+)":$/gm),
+    ].map((m) => m[1]);
+    expect(samples[0]).toBe("idle");
+    expect(samples.slice(1)).toEqual(played);
+    expect(played.length).toBeGreaterThanOrEqual(8);
+  });
+
+  it("passes the argument the Watch app reads, to the app the project builds", () => {
+    const argument = router.match(/static let launchArgument = "(\w+)"/)?.[1];
+    expect(script).toContain(`LAUNCH_ARGUMENT = "-${argument}"`);
+    const bundle = script.match(/BUNDLE_ID = "([\w.]+)"/)?.[1];
+    expect(read("ios/App/App.xcodeproj/project.pbxproj")).toContain(
+      `PRODUCT_BUNDLE_IDENTIFIER = ${bundle};`
+    );
+  });
+
+  it("leaves no sample in a build for a watch", () => {
+    for (const file of readdirSync(resolve(root, "ios/App/TroposWatch")).filter(
+      (f) => f.endsWith(".swift")
+    )) {
+      const swift = read(`ios/App/TroposWatch/${file}`);
+      // HealthKit's own heart rate samples are not these.
+      expect(onAWatch(swift), file).not.toMatch(
+        /WatchSample|SampleHeartRate|playSample|sampleHeartbeat/
+      );
+    }
+    // The cut is real: the router does hold samples, for the simulator.
+    expect(router).toMatch(/enum WatchSample/);
+    expect(onAWatch(router)).not.toBe(router);
+  });
+
+  it("sends a sample the shapes the phone sends", () => {
+    /* The Watch reads a figure only as a Double and a count only as an
+       Int, and drops a snapshot missing a field it needs, so a sample is
+       held to the phone's own field names. */
+    const lift = read("src/lib/watchLiftBridge.ts");
+    const run = read("src/lib/watchRunBridge.ts");
+    for (const field of [
+      "workoutName",
+      "exerciseName",
+      "setNumber",
+      "totalSets",
+      "weightDisplay",
+      "weightStep",
+      "restEndsAtMs",
+      "setsDone",
+    ]) {
+      expect(router, field).toContain(`"${field}"`);
+      expect(lift, field).toContain(field);
+    }
+    for (const field of [
+      "elapsedSeconds",
+      "distanceMeters",
+      "paceSecondsPerKm",
+      "distanceLabel",
+      "paceLabel",
+    ]) {
+      expect(router, field).toContain(`"${field}"`);
+      expect(run, field).toContain(field);
+    }
+  });
+
+  it("is its own job, built with the release gate on and published to its own branch", () => {
+    const job = workflow.slice(workflow.indexOf("\n  watch:\n"));
+    expect(job).toContain("if: ${{ inputs.flows == 'watch' }}");
+    expect(workflow).toMatch(
+      / {2}screens:\n {4}if: \$\{\{ inputs\.flows != 'watch' \}\}/
+    );
+    expect(job).toContain("-scheme TroposWatch");
+    // The package file reaches two plugins through links only `cap` makes,
+    // and `cap` stops before making them without a web page to copy.
+    expect(job.indexOf("dist/index.html")).toBeGreaterThan(-1);
+    expect(job.indexOf("dist/index.html")).toBeLessThan(
+      job.indexOf("npx cap update ios")
+    );
+    expect(job.indexOf("npx cap update ios")).toBeGreaterThan(-1);
+    expect(job.indexOf("npx cap update ios")).toBeLessThan(
+      job.indexOf("-scheme TroposWatch")
+    );
+    // The scheme builds the iPhone app too, which copies in a Firebase
+    // plist the repository does not hold.
+    expect(job.indexOf("ios/App/App/GoogleService-Info.plist")).toBeGreaterThan(
+      -1
+    );
+    expect(job.indexOf("ios/App/App/GoogleService-Info.plist")).toBeLessThan(
+      job.indexOf("-scheme TroposWatch")
+    );
+    expect(job).toContain("WATCH_RUN_RELEASE_ENABLED=YES");
+    expect(job).toContain("CODE_SIGNING_ALLOWED=NO");
+    expect(job).toContain(
+      'python3 scripts/ios/watch_screens.py --app "$WATCH_APP" --out "$OUT/frames"'
+    );
+    expect(job).toContain("HEAD:refs/heads/watch-screens");
+    expect(job).not.toContain("refs/heads/ios-screens");
   });
 });
 

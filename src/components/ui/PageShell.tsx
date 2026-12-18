@@ -36,7 +36,13 @@
  * else.
  */
 import { AnimatePresence, m, type HTMLMotionProps } from "framer-motion";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -153,6 +159,23 @@ export default function PageShell({
 
   const showCompactHeader = !titleHidden && scrolledPastTitle;
 
+  /* The compact bar is portalled to the body, to stay fixed to the screen.
+     Layout keeps the five tabs mounted in <Activity>, which hides a tab by
+     display: none on its own element and does not reach a portal inside
+     it: a scrolled Train left its pill, Start and veil over every other
+     tab (TestFlight build 33). A hidden tab's layout effects are cleaned
+     up in the commit that hides it and set up again in the one that shows
+     it, so the bar's layer goes and comes back with its tab. */
+  const compactLayerRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const layer = compactLayerRef.current;
+    if (!layer) return;
+    layer.style.display = "";
+    return () => {
+      layer.style.display = "none";
+    };
+  }, []);
+
   const scrollToTop = () => {
     haptic("light");
     window.scrollTo({ top: 0 });
@@ -189,52 +212,54 @@ export default function PageShell({
   const compactBar =
     typeof document !== "undefined"
       ? createPortal(
-          <AnimatePresence>
-            {showCompactHeader && (
-              <m.div
-                key="compact-page-header"
-                data-testid="compact-page-header"
-                initial={
-                  prefersReducedMotion
-                    ? false
-                    : { opacity: 0, y: -10, scale: 0.94 }
-                }
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={
-                  prefersReducedMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, y: -8, scale: 0.96 }
-                }
-                transition={
-                  prefersReducedMotion
-                    ? { duration: 0 }
-                    : {
-                        ...SPRING_SNAP,
-                        opacity: { duration: DURATION_FAST, ease: EASE_OUT },
-                      }
-                }
-                className="pointer-events-none fixed top-0 left-0 right-0 z-40 lg:left-56 compact-header-veil pb-6"
-                style={{ paddingTop: "calc(var(--safe-top) + 6px)" }}
-              >
-                <div className="mx-auto flex max-w-md items-center justify-center gap-2 px-[16px] md:max-w-lg lg:max-w-2xl">
-                  <Button
-                    variant="ghost"
-                    size="md"
-                    onClick={scrollToTop}
-                    aria-label="Scroll to top"
-                    className="liquid-glass-pill pointer-events-auto max-w-[60%] truncate rounded-full px-5 text-sm font-bold text-foreground hover:bg-transparent"
-                  >
-                    {title}
-                  </Button>
-                  {compactAction && (
-                    <div className="pointer-events-auto shrink-0">
-                      {compactAction}
-                    </div>
-                  )}
-                </div>
-              </m.div>
-            )}
-          </AnimatePresence>,
+          <div ref={compactLayerRef} data-compact-header-layer="">
+            <AnimatePresence>
+              {showCompactHeader && (
+                <m.div
+                  key="compact-page-header"
+                  data-testid="compact-page-header"
+                  initial={
+                    prefersReducedMotion
+                      ? false
+                      : { opacity: 0, y: -10, scale: 0.94 }
+                  }
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={
+                    prefersReducedMotion
+                      ? { opacity: 0 }
+                      : { opacity: 0, y: -8, scale: 0.96 }
+                  }
+                  transition={
+                    prefersReducedMotion
+                      ? { duration: 0 }
+                      : {
+                          ...SPRING_SNAP,
+                          opacity: { duration: DURATION_FAST, ease: EASE_OUT },
+                        }
+                  }
+                  className="pointer-events-none fixed top-0 left-0 right-0 z-40 lg:left-56 compact-header-veil pb-6"
+                  style={{ paddingTop: "calc(var(--safe-top) + 6px)" }}
+                >
+                  <div className="mx-auto flex max-w-md items-center justify-center gap-2 px-[16px] md:max-w-lg lg:max-w-2xl">
+                    <Button
+                      variant="ghost"
+                      size="md"
+                      onClick={scrollToTop}
+                      aria-label="Scroll to top"
+                      className="liquid-glass-pill pointer-events-auto max-w-[60%] truncate rounded-full px-5 text-sm font-bold text-foreground hover:bg-transparent"
+                    >
+                      {title}
+                    </Button>
+                    {compactAction && (
+                      <div className="pointer-events-auto shrink-0">
+                        {compactAction}
+                      </div>
+                    )}
+                  </div>
+                </m.div>
+              )}
+            </AnimatePresence>
+          </div>,
           document.body
         )
       : null;

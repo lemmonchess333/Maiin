@@ -233,3 +233,33 @@ that way) can be seen before it reaches a phone.
   the file that draws it, so a rename fails the unit suite rather than
   the next dispatch. A new screen is a step in a flow and its words in
   that test's `WORDS`.
+
+### The Watch app on the Watch simulator (`flows: watch`)
+
+The same workflow run with `inputs[flows]=watch` skips the iPhone and
+takes the Watch app's screens on Apple's Watch simulator, for looking at
+them with no watch to hand.
+
+- **How a screen is reached**: the Watch app draws what the iPhone sends
+  it, and a Watch simulator on a runner has no iPhone app beside it. So a
+  simulator build carries a sample session (`WatchSample`, in
+  `ios/App/TroposWatch/WatchSessionRouter.swift`, inside
+  `#if targetEnvironment(simulator)`): launched with
+  `-TroposWatchSample <name>` it plays the phone's part, through the same
+  `route(_:)` a real snapshot takes, every five seconds as the phone's
+  heartbeat does. `scripts/ios/watch_screens.py` launches each name and
+  takes a picture: `idle`, a lift's set, rest and all done, a run, a
+  structured run's step, paused, finished and saved.
+- **Where the frames land**: the `watch-screens` branch
+  (`git fetch origin watch-screens`), as the iPhone's land on
+  `ios-screens`, and the run's `watch-screens` artifact:
+  `frames/<size>-<n>-<sample>.png` for the largest everyday watch and the
+  smallest the runtime has, `contact-sheet.png` and `watch.json`.
+- **What they do not show**: that anything works on a wrist. The heart
+  rate is a sample figure, the phone's link is never opened and no run is
+  in the background. Those stay the device checks in
+  `docs/qa/pre-launch-backlog.md`'s Watch kit, and a frame from here
+  ticks none of them.
+- **A new sample** is a `case` in `WatchSample.payload` and its name in
+  the script's `SAMPLES`; `iosScreens.test.ts` holds the two lists
+  together and fails if any of it could reach a build for a watch.

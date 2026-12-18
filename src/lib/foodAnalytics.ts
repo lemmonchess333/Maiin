@@ -36,7 +36,11 @@ export type FoodEvent =
   | "food_log_undo"
   | "meal_deleted"
   | "food_custom_saved"
-  | "food_recipe_saved";
+  | "food_recipe_saved"
+  // "What fits" (`finishMyDay.ts`): the list opened, and a food logged
+  // from it. Counts only: which food is never sent.
+  | "food_fits_opened"
+  | "food_fits_logged";
 
 /**
  * How a meal reached the diary. `usual` is the standing row, `copy` is
@@ -60,7 +64,7 @@ export interface FoodEventMetadata {
   /** food_meal_slot_perf (retired with the slot sections) +
    *  food_timeline_perf: number of grouped diary rows at render
    *  time. Drives the Food6e re-evaluation trigger T1 (P95
-   *  itemCount). */
+   *  itemCount). food_fits_opened: how many foods the list offered. */
   itemCount?: number;
   /** food_meal_slot_perf (retired) + food_timeline_perf: ms to
    *  render the diary list, measured via performance.now() captured

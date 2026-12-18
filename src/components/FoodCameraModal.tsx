@@ -25,6 +25,7 @@ import Button from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Spinner";
 import ScanProButton from "@/components/food/ScanProButton";
+import BarcodeNumberEntry from "@/components/food/BarcodeNumberEntry";
 import StepDetails from "@/components/StepDetails";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -388,11 +389,15 @@ export default function FoodCameraModal({
      reader's effect. */
   const [readerTab, setReaderTab] = useState(tab);
   const [nativeRetryReady, setNativeRetryReady] = useState(false);
+  /* Type the number's box is up (the web reader's Barcode mode; Apple's
+     screen has its own). The reader pauses under it. */
+  const [typingNumber, setTypingNumber] = useState(false);
   if (readerTab !== tab) {
     setReaderTab(tab);
     setBarcodeHint(BARCODE_HINT);
     setBarcodeFound(false);
     setNativeRetryReady(false);
+    setTypingNumber(false);
   }
   /* Bumped to restart the live barcode reader after it was stopped for a
      picked photo that turned out to hold no code. */
@@ -454,17 +459,21 @@ export default function FoodCameraModal({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCloseRef.current();
+      if (e.key !== "Escape") return;
+      /* Escape in Type the number's box closes the box, not the camera. */
+      if (typingNumber) setTypingNumber(false);
+      else onCloseRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, typingNumber]);
 
   // Reset UI state whenever the modal opens. A locked account starts on
   // Barcode, the one scan its tier includes.
   useEffect(() => {
     if (!open) return;
     setTab(photoLockedRef.current ? "barcode" : initialTabRef.current);
+    setTypingNumber(false);
     setFacing("environment");
     setTorchSupported(false);
     setTorchOn(false);
@@ -600,7 +609,7 @@ export default function FoodCameraModal({
       return;
     }
 
-    if (barcodeOverlayBlocked || cameraState === "denied") {
+    if (barcodeOverlayBlocked || cameraState === "denied" || typingNumber) {
       stopZXingRef.current?.();
       stopZXingRef.current = null;
       return;
@@ -639,8 +648,18 @@ export default function FoodCameraModal({
       };
       const runNative = async () => {
         setBarcodeFound(false);
-        const res = await scanBarcodeNative();
+        /* Apple's screen carries the camera's mode switch, as this sheet's
+           tabs do, unless Barcode is all a locked account has. */
+        const res = await scanBarcodeNative(
+          photoLockedRef.current
+            ? {}
+            : { modes: MODE_TABS.map(({ key }) => key) }
+        );
         if (!stillHere()) return;
+        if (res.status === "switch") {
+          setTab(res.mode);
+          return;
+        }
         if (res.status === "scanned") {
           setBarcodeFound(true);
           setBarcodeHint("Found it");
@@ -804,10 +823,27 @@ export default function FoodCameraModal({
     cameraState,
     nativeLiveState,
     nativeRetryReady,
+    typingNumber,
   ]);
 
   const pickFromLibrary = () => {
     fileInputRef.current?.click();
+  };
+
+  /* A number typed in Type the number's box, looked up as a read code is.
+     Found, the scanner closes; not found, the page offers Describe it or
+     Type details as for a scan; unreachable, the reader scans on. */
+  const lookUpTypedNumber = async (code: string) => {
+    setTypingNumber(false);
+    setBusy(true);
+    try {
+      const result = await onBarcodeDetectedRef.current(code);
+      if (result) haptic("error");
+    } catch (err) {
+      logger.error(err);
+    } finally {
+      setBusy(false);
+    }
   };
 
   const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -938,6 +974,15 @@ export default function FoodCameraModal({
      person met whenever Apple's closed. Still deciding ("unknown") counts
      as Apple's, so a supported phone never flashes it either. */
   const nativeBarcode = tab === "barcode" && nativeLiveState !== "fallback";
+  /* Nor is the stage itself drawn under Apple's scanner until it has
+     something to say: a code with no product (Describe it or Type
+     details), a lookup that couldn't connect (Scan again), or the Pro
+     lock. Apple's screen has its own close and answers only once it is
+     off the screen, so the stage and its X were what it slid away to
+     (TestFlight build 33). Unseen, Apple's screen opens over Food and
+     closes back to it, and a scanned code's lookup is Food's "Fetching
+     nutrition…" line. */
+  const stageUnseen = nativeBarcode && !locked && !failure && !nativeRetryReady;
 
   /* The one instruction above the frame. In Barcode mode it carries the
      reader's state ("Found it", "No barcode found in that photo"). */
@@ -1564,7 +1609,8 @@ export default function FoodCameraModal({
       role="dialog"
       aria-modal="true"
       aria-label="Food camera"
-      className="fixed inset-0 z-[60] bg-black"
+      className={cn("fixed inset-0 z-[60]", !stageUnseen && "bg-black")}
+      style={stageUnseen ? { visibility: "hidden" } : undefined}
     >
       {/* top bar — z-30 rides ABOVE the z-20 analysis overlay: the X
           must stay tappable during a slow scan. Pre-fix it sat at
@@ -1946,7 +1992,29 @@ export default function FoodCameraModal({
                   <div className="size-[60px] rounded-full bg-white" />
                 </button>
               ) : (
-                <div className="size-[72px]" aria-hidden="true" />
+                /* Barcode reads by itself, so the shutter's place holds
+                   Type the number: the way in for a code the camera cannot
+                   read (MyFitnessPal, Yazio and MacroFactor offer it on
+                   their scanners too). Where its words would crowd the
+                   buttons beside it (large text on a narrow phone) it is
+                   the keyboard alone, as MacroFactor's is, and keeps its
+                   name for a screen reader. */
+                <div className="@container flex min-h-[72px] min-w-0 flex-1 items-center justify-center px-2">
+                  <Button
+                    variant="ghost"
+                    leftIcon={<Keyboard className="size-4 shrink-0" />}
+                    onClick={() => {
+                      haptic("light");
+                      setTypingNumber(true);
+                    }}
+                    disabled={loading || busy}
+                    className="min-h-11 min-w-11 whitespace-nowrap rounded-full bg-white/15 px-4 text-white hover:bg-white/20 hover:text-white focus-visible:ring-white focus-visible:ring-offset-black @max-[10.5em]:size-[44px] @max-[10.5em]:min-h-[44px] @max-[10.5em]:min-w-[44px] @max-[10.5em]:gap-0 @max-[10.5em]:px-0"
+                  >
+                    <span className="@max-[10.5em]:sr-only">
+                      Type the number
+                    </span>
+                  </Button>
+                </div>
               )}
 
               {/* Flip camera — balances the library icon on the left */}
@@ -1967,6 +2035,13 @@ export default function FoodCameraModal({
           )}
         </div>
       </div>
+
+      {typingNumber && tab === "barcode" && !overlayUp && (
+        <BarcodeNumberEntry
+          onLookUp={(code) => void lookUpTypedNumber(code)}
+          onCancel={() => setTypingNumber(false)}
+        />
+      )}
 
       {/* hidden file input */}
       <input

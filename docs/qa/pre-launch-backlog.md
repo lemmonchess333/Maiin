@@ -13,6 +13,25 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## What fits the rest of today (18 December 2026)
+
+Food offers up to three of the person's own foods at portions that fit
+what today has left (`src/lib/finishMyDay.ts`; GLOSSARY "What fits").
+Unit tests pin the rules and the page, and the emulator rig showed the
+row and the list in both themes and at 320 px with double-size text. What
+only a real diary shows is whether the foods offered are ones a person
+would want.
+
+- [ ] **A real week's suggestions make sense.** On an account with seven
+      or more days of food logged, open Food late in a day with 150 kcal
+      or more left. Passing: "What fits the rest of today" is under the
+      composer (or "Your usual" is, never both), its list holds foods you
+      really eat at portions you would really have, none already logged
+      today, and Log adds the food at that portion with an Undo toast.
+- [ ] **It stays out of the way.** Passing: no row on a morning with
+      most of the day still to eat, none once under 150 kcal is left or
+      the day is over its target, and no notification at any point.
+
 ## Barcode on iPhone: Apple's scanner only, never the old screen under it (17 December 2026)
 
 On an iPhone with Apple's scanner (VisionKit), Barcode is Apple's full-screen
@@ -38,6 +57,49 @@ camera restarts after leaving the app) only a phone shows.
 - [ ] **Pro: back to the mode you left.** On a Pro account, open the scanner
       on Meal, switch to Label, then Barcode, and close Apple's scanner.
       Passing: the scanner is on Label with its live camera.
+
+### Apple's scanner screen: the box, Type the number, the mode switch (17 December 2026)
+
+Apple's screen now has what the reference food apps draw around their
+scanners (MyFitnessPal, Yazio, Lifesum, MacroFactor, Cal AI): a box with "Line
+up the barcode in the box" under it, read only there; Type the number at the
+foot, with the same check as `src/lib/barcodeNumber.ts`; and, for Pro, the
+camera's Meal / Barcode / Label switch above it. The Swift has no simulator
+path (VisionKit needs a real camera), so only a phone shows any of it.
+
+- [ ] **The box.** Open the scanner. Passing: a rounded box with dimming
+      around it and "Line up the barcode in the box" under it; a barcode held
+      in the box scans, and one held at the screen's edge, outside it, does
+      not.
+- [ ] **Type the number.** Tap Type the number and type the digits under a
+      packet's barcode. Passing: the product opens as from a scan. Type one
+      digit wrong first: the box stays, saying "That number doesn’t match a
+      barcode. Check the digits." Cancel goes back to scanning.
+- [ ] **Pro: the switch.** On a Pro account, open the scanner on Meal and tap
+      Barcode. Passing: Apple's screen shows Meal / Barcode / Label with
+      Barcode chosen; tapping Label goes to the Label camera. On a free
+      account the switch is not there.
+- [ ] **Large text.** With the largest text size in Settings, open the
+      scanner. Passing: the hint, the switch and Type the number all fit, none
+      under the box.
+- [ ] **Closing goes straight back to Food.** Open the scanner from Food's
+      camera and tap its X. Passing: Apple's screen slides away onto Food, with
+      no black screen and second X on the way (build 33 showed both for a
+      moment). Scan a packet: Food says "Fetching nutrition…" and the product
+      opens.
+
+### Train's scrolled header stays on Train (18 December 2026)
+
+Since #3874 keeps the five tabs mounted, a scrolled Train left its "Train"
+pill, Start and the fade under them over Home, Food, Social and Progress,
+cutting off their tops (TestFlight build 33). The bar is portalled out of the
+tab, and React hides a kept tab without reaching it; `PageShell` now hides it
+with its tab. The rig and `PageShell.test.tsx` show it; a phone confirms.
+
+- [ ] **Tops stay whole.** On Train, scroll down until the "Train" pill shows,
+      then tap Home, Food, Social and Progress. Passing: each page's own top
+      (Home's date, Food's Today, Social's Together / Feed, Progress's title)
+      shows, with no "Train" or Start pill over it.
 
 ## Food text box on iPhone: no mic button, keyboard dictation works (#3842, 13 December 2026)
 
@@ -7554,6 +7616,22 @@ Apple Health.
       stays on the day it started; the Health workout keeps its actual
       start and end.
 
+**The screens on the smallest watch** (found on the Watch simulator, 18 December 2026):
+
+- [ ] **K23. Nothing off the screen on a 40 or 41 mm watch.** At the
+      Watch's default text size. With a lift open: the exercise's name,
+      both steppers and Log set show without scrolling, and a rest shows
+      its time, +15s and Skip rest. With a run open: the four figures and
+      Pause (Resume when paused) show without scrolling, "152 bpm" on one
+      line, End run one scroll below. Passing: all of that, the screen's
+      round corners clip no button, and the − and + (35 pt tall on a 40 mm
+      watch, shorter than Apple's own) are easy to hit mid-set. The
+      simulator's frames (`ios-screens.yml`'s `watch` job, the
+      `watch-screens` branch: a 40 mm SE and a 46 mm Series 10) are the
+      reference; they cannot show the corners or a finger. Note the Watch
+      model. On an interval run the step fills the screen and Pause is a
+      scroll below it on every size: say if that got in the way.
+
 **Packaging, from the run that built the pilot** (G6):
 
 - [ ] **K22. Both apps signed.** The pilot run's logs show the Watch app
@@ -8547,7 +8625,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

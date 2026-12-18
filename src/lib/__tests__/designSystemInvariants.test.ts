@@ -434,7 +434,10 @@ describe("DS ratchets — surface-level drift", () => {
   // actions (×2) onto Button/IconButton primitives.
   // 232 → 221: migrated RunSummary Done, Routine Back (×2), SettingsAvatar
   // Remove photo, and earlier session/progress/social controls onto Button.
-  const RAW_BUTTON_BASELINE = 216;
+  // 216 → 217: Food's "What fits the rest of today" row (18 December
+  // 2026). The whole row is the control, a pressable card with a chevron
+  // as Home's badge and recap rows are, and those stay bare.
+  const RAW_BUTTON_BASELINE = 217;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length
@@ -1404,6 +1407,10 @@ describe("form controls share the field primitive", () => {
     "src/components/WorkoutSession.tsx": {
       count: 2,
       why: "the set row's weight and reps: compact 44px cells on FIELD_EDGE",
+    },
+    "src/components/food/BarcodeNumberEntry.tsx": {
+      count: 1,
+      why: "the camera's dark stage, as the run screen's: white on translucent black",
     },
     "src/components/food/EditServingsSheet.tsx": {
       count: 2,
