@@ -2802,13 +2802,13 @@ export default function Run() {
     return (
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- keyboard and assistive technology unlock through the focused Unlock run controls button inside
       <div
-        className="fixed inset-0 z-50 flex flex-col items-center justify-center touch-manipulation select-none"
+        className="fixed inset-0 z-50 flex flex-col items-center justify-center touch-manipulation select-none pl-[var(--safe-left)] pr-[var(--safe-right)]"
         style={{ backgroundColor: THEME.bg }}
         onClick={handleLockSurfaceClick}
         onDoubleClick={unlockScreen}
       >
         {(snapshotWriteFailed || continuedWithoutCoaching) && (
-          <div className="absolute inset-x-0 top-[calc(var(--safe-top)+0.75rem)] space-y-2 px-4">
+          <div className="absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] space-y-2 px-4">
             {recoveryNotice}
           </div>
         )}
@@ -2912,7 +2912,7 @@ export default function Run() {
        beneath it (the setup screens follow the theme, the run is always
        dark). fullScreenSafeArea.test.ts holds the padding. */
     <div
-      className={`fixed inset-0 z-50 flex flex-col pt-[var(--safe-top)]${phase === "waiting" ? " bg-background" : ""}`}
+      className={`fixed inset-0 z-50 flex flex-col pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]${phase === "waiting" ? " bg-background" : ""}`}
       style={phase === "waiting" ? undefined : { backgroundColor: THEME.bg }}
     >
       <div className="flex-1 flex flex-col min-h-0 max-w-lg mx-auto w-full">
@@ -3373,8 +3373,11 @@ export default function Run() {
                 {
                   backgroundColor: THEME.bg,
                   // The map runs under the status bar; the controls, the
-                  // banners and RunMap's own note start below it.
+                  // banners and RunMap's own note start below it, and keep
+                  // clear of the iPhone Duo's side column (0 on a portrait
+                  // iPhone), which the map runs under too.
                   "--map-overlay-top": "calc(var(--safe-top) + 0.5rem)",
+                  "--map-overlay-right": "var(--safe-right)",
                   // MapLibre handles its own pan/pinch via pointer events (it
                   // works fine under touch-action:none), and the sheet owns its
                   // own drag. Locking touch-action + overscroll here stops iOS
@@ -3385,7 +3388,7 @@ export default function Run() {
                 } as CSSProperties
               }
             >
-              <div className="absolute top-[calc(var(--safe-top)+0.75rem)] left-4 z-30">
+              <div className="absolute top-[calc(var(--safe-top)+0.75rem)] left-[calc(var(--safe-left)+1rem)] z-30">
                 <GpsSignalChip
                   accuracy={gps.gpsAccuracy}
                   isTracking={gps.isTracking}
@@ -3438,7 +3441,7 @@ export default function Run() {
                 Clear of the left GPS indicator + the tempo/interval
                 PaceZoneBar at top-10. When following a route the route
                 guidance supersedes the generic back-to-start aid. */}
-              <div className="pointer-events-none absolute inset-x-0 top-[calc(var(--safe-top)+0.75rem)] z-30 flex flex-col items-center gap-1.5 px-4 [&>*]:pointer-events-auto">
+              <div className="pointer-events-none absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] z-30 flex flex-col items-center gap-1.5 px-4 [&>*]:pointer-events-auto">
                 {recoveryNotice}
                 {targetRoute ? (
                   <>

@@ -144,7 +144,7 @@ export default function LaunchDotsLab() {
   }, [run, reduce, still]);
 
   return (
-    <main className="fixed inset-0 bg-background pt-[var(--safe-top)]">
+    <main className="fixed inset-0 bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]">
       <canvas
         ref={canvasRef}
         aria-hidden="true"

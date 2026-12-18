@@ -115,7 +115,7 @@ export default function LeagueResultReveal({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.25, ease: EASE_OUT }}
-      className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-stage text-stage-foreground"
+      className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-stage text-stage-foreground pl-[var(--safe-left)] pr-[var(--safe-right)]"
       data-testid="league-result-reveal"
       data-outcome={result.outcome}
     >

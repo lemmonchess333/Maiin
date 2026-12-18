@@ -20,7 +20,7 @@ export default function Support() {
   )}`;
 
   return (
-    <main className="min-h-screen bg-background pt-[var(--safe-top)]">
+    <main className="min-h-screen bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]">
       <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-4 py-6 space-y-6">
         <LegalBack />
 

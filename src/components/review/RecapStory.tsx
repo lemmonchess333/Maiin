@@ -89,7 +89,7 @@ export default function RecapStory({
 
   return (
     <div
-      className="fixed inset-0 flex flex-col bg-background"
+      className="fixed inset-0 flex flex-col bg-background pl-[var(--safe-left)] pr-[var(--safe-right)]"
       style={{
         paddingTop: "var(--safe-top)",
         paddingBottom: "var(--safe-bottom)",

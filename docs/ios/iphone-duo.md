@@ -28,13 +28,15 @@ the shell's safe areas, or a screen's layout on wide screens.
    screenshots [SHOTS]. The owner approved it on 18 November 2026 (owner
    decision A below): `claude/duo-sdk-27-1` moves both iOS workflows to
    Xcode 27.1.
-4. **The web layout is ready for the Duo's sizes.** On the inner display
-   open on its side, Home, a workout and a run are drawn in two panes with
-   the gap on the fold; the outer display stays a phone; folding mid-workout
-   or mid-run keeps everything. Draft PR `claude/duo-layouts`, and Food and
-   Progress's overview after it in `claude/duo-more-panes` (Tropos decision
-   7). It shows in the web preview (a touch screen 800 px wide or more) and
-   in the capture rig now, and reaches a real Duo after steps 2 and 3.
+4. **The web layout is ready for the Duo's sizes.** Every screen keeps
+   clear of the side column, Home is drawn in two panes on the inner
+   display open on its side with the gap on the fold, the outer display
+   stays a phone, and folding mid-workout or mid-run keeps everything
+   (#3830, `claude/duo-shell`). The workout, the run, Food and Progress get
+   their two-pane forms once each has been designed and shown to the owner
+   (Tropos decision 7). It shows in the web preview (a touch screen 800 px
+   wide or more) and in the capture rig, and reaches a real Duo with the
+   first build from Xcode 27.1.
 
 ## The screens
 
@@ -83,8 +85,11 @@ the shell's safe areas, or a screen's layout on wide screens.
 
 **What Tropos does.** The page reads `--safe-left` and `--safe-right`
 (index.css) beside `--safe-top` and `--safe-bottom`: 0 on every portrait
-iPhone, the side column on the Duo. The shell, the tab bar's frame, the
-workout and the run pad by them. On a wide screen the larger of the two goes
+iPhone, the side column on the Duo. The shell, the tab bar's frame, every
+full-screen layer, every route outside Layout, a phone-width sheet and the
+live run's controls pad by them; a map or a photograph may run under the
+column. `fullScreenSafeArea.test.ts` holds the list. On a wide screen the
+larger of the two goes
 on both sides (Tropos decision 2), so two panes stay centred on the fold. The
 44 pt top fallback for WebKit phones no longer applies where a side inset is
 reported, since there the status bar is not on top. A WKWebView cannot read
@@ -119,19 +124,17 @@ reserved regions: two-pane layouts put their gap at the centre instead
 page, so React state survives as long as a layout change never remounts a
 component. The wide layouts are CSS custom variants in `src/index.css`:
 
-- `wide`: a touch screen at least 640 px wide. The inner display, either way
-  up. The outer display (466) and half of Split View (about 475) stay phones.
-- `split`: at least 800. The inner display open on its side.
+- `split`: a touch screen at least 800 px wide, the inner display open on
+  its side. The outer display (466), half of Split View (about 475) and the
+  inner display standing up (669) stay one column, as a split arrangement
+  stacks when taller than wide.
 
-Under `split`: Home in two columns (training | food, water, weight and
-anything to answer), a workout's exercises listed down one half beside the
-current exercise's sets, and a run's map in one half beside its figures,
-docked and no longer dragged. Standing up (669), each keeps one column, as a
-split arrangement stacks when taller than wide. `src/lib/wideScreen.ts`
-holds the same queries for the two places script must know (the workout
-list naming every exercise, the run panel's drag), pinned to the CSS by
-`wideScreen.test.ts`. Sheets keep a phone's width on wide screens; other
-pages keep the phone's column, centred.
+Under `split` a page in `ui/TwoPanes` is drawn in two columns, and its
+`data-two-panes` marker widens Layout's column: Home (training | anything
+to answer, food, water, weight). The workout, the run, Food and Progress
+keep one centred column until their wide forms are designed (decision 7).
+Sheets keep a phone's width from 640 px; other pages keep the phone's
+column, centred. Nothing reads a width in script.
 
 ## Scenes and the app life cycle
 
@@ -180,8 +183,8 @@ reads `UIScreen.main`, `keyWindow` or the interface orientation.
   controls on the left" [HIG]; "Vertically laid-out content can appear on
   either side of your app" [T61].
 
-**What Tropos does.** Half of the inner display is about 475 wide, under the
-`wide` threshold, so Tropos in Split View is the phone layout with its side
+**What Tropos does.** Half of the inner display is about 475 wide, under
+`split`'s 800, so Tropos in Split View is the phone layout with its side
 insets honoured.
 
 ## Bars on the side
@@ -356,6 +359,13 @@ with evidence from a device):
    wide form is a list beside the item opened from it, which is a second
    navigation level rather than two halves of one page, and is not built.
    That is known debt; partly folded, their column sits across the crease.
+   **STATUS 9 December 2026.** `claude/duo-layouts` and
+   `claude/duo-more-panes` were never merged, and main then redesigned the
+   workout (DESIGN_GUIDE §14u), the run's sheet (§14x) and Progress (§14r),
+   so their two-pane layouts no longer applied. The owner chose to rebuild
+   in steps: first the side insets, the `split` variant and Home in two
+   panes (#3830), then mockups of the workout, the run, Food and Progress
+   in two panes, built once he has seen them.
 
 Owner decisions:
 

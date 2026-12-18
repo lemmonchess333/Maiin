@@ -323,10 +323,11 @@ function PageLoader() {
   // route turns the lone-spinner "loading…" into a placeholder that mirrors
   // the page about to mount (no full-screen spinner, no layout jump). The
   // in-Layout <Suspense> handles the nav-persistent case; this covers the
-  // first paint of an un-cached chunk. Padding matches Layout's <main>.
+  // first paint of an un-cached chunk. Padding matches Layout's <main>,
+  // and so does the width a placeholder in two panes is given (§14y).
   const { pathname } = useLocation();
   return (
-    <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] py-6 sm:py-7">
+    <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] py-6 sm:py-7 split:has-[[data-two-panes]]:max-w-[60rem]">
       <RoutePlaceholder pathname={pathname} />
     </div>
   );
@@ -607,7 +608,12 @@ function SignedInRoutes({
       <Suspense fallback={<PageLoader />}>
         <main
           className="min-h-dvh bg-background text-foreground px-4 py-6 max-w-lg mx-auto"
-          style={{ paddingTop: "max(1.5rem, env(safe-area-inset-top))" }}
+          style={{
+            paddingTop: "max(1.5rem, env(safe-area-inset-top))",
+            // Clear of the iPhone Duo's side column (0 on a portrait iPhone).
+            paddingLeft: "calc(var(--safe-left) + 1rem)",
+            paddingRight: "calc(var(--safe-right) + 1rem)",
+          }}
         >
           <SettingsAccount duringSetup />
         </main>
@@ -640,6 +646,10 @@ function SignedInRoutes({
                   style={{
                     paddingTop: "max(1.5rem, env(safe-area-inset-top))",
                     paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+                    // Clear of the iPhone Duo's side column (0 on a
+                    // portrait iPhone).
+                    paddingLeft: "calc(var(--safe-left) + 1rem)",
+                    paddingRight: "calc(var(--safe-right) + 1rem)",
                   }}
                 >
                   <SettingsAccount duringSetup />

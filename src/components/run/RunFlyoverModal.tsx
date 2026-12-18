@@ -734,7 +734,7 @@ export default function RunFlyoverModal({
       aria-modal="true"
       aria-label={`${title} 3D flyover`}
       data-testid="run-flyover-modal"
-      className="fixed inset-0 z-50 flex flex-col bg-stage text-stage-foreground"
+      className="fixed inset-0 z-50 flex flex-col bg-stage text-stage-foreground pl-[var(--safe-left)] pr-[var(--safe-right)]"
     >
       {/* Full-bleed MapLibre 3D stage */}
       <div

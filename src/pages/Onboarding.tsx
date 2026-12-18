@@ -1893,6 +1893,10 @@ export default function Onboarding() {
       className="h-dvh flex flex-col bg-background text-foreground px-[16px] max-w-lg mx-auto"
       style={{
         paddingTop: "max(1rem, env(safe-area-inset-top))",
+        // The 16px gutter, clear of the iPhone Duo's side column (0 on a
+        // portrait iPhone).
+        paddingLeft: "calc(var(--safe-left) + 16px)",
+        paddingRight: "calc(var(--safe-right) + 16px)",
         paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
       }}
     >

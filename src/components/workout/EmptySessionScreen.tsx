@@ -23,7 +23,7 @@ export default function EmptySessionScreen({
   children?: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 z-50 bg-background flex flex-col pt-[var(--safe-top)] safe-area-pb">
+    <div className="fixed inset-0 z-50 bg-background flex flex-col pt-[var(--safe-top)] safe-area-pb pl-[var(--safe-left)] pr-[var(--safe-right)]">
       <div className="flex items-center justify-between gap-3 px-4 py-2 border-b border-border/50">
         <p
           role="heading"

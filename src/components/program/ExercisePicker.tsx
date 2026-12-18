@@ -432,7 +432,7 @@ export default function ExercisePicker({
             animate={{ y: 0 }}
             exit={motionSafe({ y: "100%" })}
             transition={{ duration: DURATION_SLOW, ease: EASE_DRAWER }}
-            className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-background"
+            className="pointer-events-auto fixed inset-0 z-[70] flex flex-col bg-background pl-[var(--safe-left)] pr-[var(--safe-right)]"
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 pt-[calc(0.75rem+var(--safe-top))] pb-2">

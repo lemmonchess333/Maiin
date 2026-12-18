@@ -27,7 +27,8 @@
 [data-map-theme]
   .maplibregl-ctrl-top-right
   > .maplibregl-ctrl-attrib.maplibregl-compact {
-  margin: calc(var(--map-overlay-top, 0.25rem) + 0.375rem) 0.75rem 0 0;
+  margin: calc(var(--map-overlay-top, 0.25rem) + 0.375rem)
+    calc(var(--map-overlay-right, 0px) + 0.75rem) 0 0;
 }
 
 /* Open, the credit is a caption. MapLibre's 20px lines spread its two

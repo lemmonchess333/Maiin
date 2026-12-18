@@ -244,6 +244,12 @@ reference at `/dev/ui`):
   `SessionCompleteScreen`.
 - **Moments that matter:** Firsts, new bests, streak milestones, and finished
   plans get a full-screen reward; routine saves get a calm summary with art.
+- **Wide screens (iPhone Duo):** a touch screen 800 px or wider (`split:`)
+  lays a page out in `ui/TwoPanes`, equal halves with the gap on the fold;
+  every other page keeps the phone's column, centred. Full-screen layers and
+  routes outside Layout clear the side status-bar column with `--safe-left`
+  / `--safe-right`. A fold changes classes, never which components are
+  mounted. Full rules: `docs/DESIGN_DECISIONS.md` §14y.
 - **Every surface owes six states:**
   1. **First use (Day 1 full):** Lead with the first action and full-size zero
      metrics, not a blank `EmptyState`.
