@@ -26,6 +26,8 @@ const mapMock = vi.hoisted(() => ({
   fitBounds: vi.fn(),
   setData: vi.fn(),
   markerSetLngLat: vi.fn(),
+  markersMade: vi.fn(),
+  addLayer: vi.fn(),
   remove: vi.fn(),
   getCanvas: vi.fn(() => ({ width: 720, height: 1280 })),
 }));
@@ -74,6 +76,9 @@ vi.mock("@/lib/backDismiss", () => ({
 }));
 vi.mock("maplibre-gl", () => {
   class MockMarker {
+    constructor() {
+      mapMock.markersMade();
+    }
     setLngLat = (...args: unknown[]) => {
       mapMock.markerSetLngLat(...args);
       return this;
@@ -86,7 +91,7 @@ vi.mock("maplibre-gl", () => {
     on = vi.fn();
     off = vi.fn();
     addSource = vi.fn();
-    addLayer = vi.fn();
+    addLayer = (...args: unknown[]) => mapMock.addLayer(...args);
     getSource = () => ({ setData: mapMock.setData });
     getCanvas = mapMock.getCanvas;
     jumpTo = mapMock.jumpTo;
@@ -191,6 +196,25 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     // Escape closes modal
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws the runner once, in the map, so the 3D ground shows one dot", () => {
+    render(
+      <RunFlyoverModal
+        points={sampleRoute()}
+        title="Morning 10K"
+        durationSec={330}
+        avgPaceSecPerKm={300}
+        unit="km"
+        darkMode
+        onClose={vi.fn()}
+      />
+    );
+    const layerIds = mapMock.addLayer.mock.calls.map(
+      ([layer]) => (layer as { id: string }).id
+    );
+    expect(layerIds).toContain("flyover-runner-dot");
+    expect(mapMock.markersMade).not.toHaveBeenCalled();
   });
 
   it("opens in calm Overview at full route under Reduce Motion", () => {

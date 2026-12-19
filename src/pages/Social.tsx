@@ -5,6 +5,7 @@ import PullToRefreshIndicator from "@/components/ui/PullToRefreshIndicator";
 import { useState, useRef, useCallback, useEffect, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useUid } from "@/lib/auth";
+import { SOCIAL_TAB_RETAP_EVENT } from "@/lib/tabRetap";
 import { useFollowingCount } from "@/hooks/useFollowingCount";
 /* SOCIAL-HOME-01 Stage A: the three tab sections are extracted into
    view components (mechanical decomposition, zero behaviour change).
@@ -237,16 +238,16 @@ export default function Social() {
   } = usePullToRefresh({ onRefresh: performRefresh });
 
   /* Soc5 cross-cutting pin (3): listen for the bottom-nav retap event
-     dispatched by Layout.tsx when the user taps the already-active
-     Social tab. Reuses the hook's triggerRefresh so behaviour stays
-     consistent across the two entry points (gesture + retap). The
-     actual scroll-to-top happens in Layout.tsx before the dispatch. */
+     dispatched by either tab bar (`retapTab`) when the user taps the
+     already-active Social tab. Reuses the hook's triggerRefresh so
+     behaviour stays consistent across the two entry points (gesture +
+     retap). The scroll-to-top happens in `retapTab` before the dispatch. */
   useEffect(() => {
     const onRetap = () => {
       void triggerRefresh();
     };
-    window.addEventListener("tropos:social-tab-retap", onRetap);
-    return () => window.removeEventListener("tropos:social-tab-retap", onRetap);
+    window.addEventListener(SOCIAL_TAB_RETAP_EVENT, onRetap);
+    return () => window.removeEventListener(SOCIAL_TAB_RETAP_EVENT, onRetap);
   }, [triggerRefresh]);
 
   return (

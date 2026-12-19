@@ -38,6 +38,7 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import ProgressRing from "@/components/ui/ProgressRing";
 import { Spinner } from "@/components/ui/Spinner";
 import Tooltip from "@/components/ui/Tooltip";
+import ScanDemo from "@/components/paywall/ScanDemo";
 import BrandMark from "@/components/ui/BrandMark";
 import { FOOD_ART, type FoodArtKind } from "@/lib/foodArt.data";
 import { foodArtUrl } from "@/lib/foodArt";
@@ -727,6 +728,23 @@ export default function DesignSystemLab() {
               ))}
             </div>
           </Card>
+        </section>
+
+        {/* 8. The Pro offer's demo, with each tab bar it can draw: the
+            web's, and the iPhone's (UIKit's, drawn), which a browser
+            never shows on its own. */}
+        <section className="space-y-3" aria-labelledby="ds-pro-demo">
+          <SectionHeading id="ds-pro-demo">Pro offer demo</SectionHeading>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div data-pro-demo-look="web" className="space-y-2">
+              <SectionLabel>Web tab bar</SectionLabel>
+              <ScanDemo tabBar="web" />
+            </div>
+            <div data-pro-demo-look="iphone" className="space-y-2">
+              <SectionLabel>iPhone tab bar</SectionLabel>
+              <ScanDemo tabBar="iphone" />
+            </div>
+          </div>
         </section>
 
         {/* Secondary heading/label preview */}
