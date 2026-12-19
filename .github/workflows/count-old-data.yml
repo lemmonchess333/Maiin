@@ -1,0 +1,61 @@
+name: Count old data shapes
+
+# Compat1 (owner, 19 December 2026): until the App Store launch the code
+# keeps nothing for data saved in an older shape. Each old shape is counted
+# in production first: one nothing holds loses its reader at once, and one
+# something holds is converted once, then its reader goes.
+#
+# This counts them (functions/scripts/countOldDataShapes.js, its predicates
+# in functions/lib/oldDataShapes.js, each the reader's own test with the
+# file and line it was copied from). It is READ-ONLY: it writes nothing to
+# production, and it prints counts only (documents, accounts and items per
+# shape), never an account's id, name or any stored value. It fails only
+# when it could not read every account.
+#
+# Run it from the Actions tab, or add a dated line to
+# .github/count-old-data.request on main: a change to that file runs it
+# too, which is the way to start it from a session whose GitHub app cannot
+# dispatch a workflow. Nothing else runs it.
+#
+# Delete this workflow, its request file, the script, its predicates and
+# their test together once the readers they count are gone (Compat1 call 2).
+
+on:
+  workflow_dispatch:
+  # A new line in the request file on main. Only main, which is also the
+  # only branch the production environment lets this job read its
+  # credentials on.
+  push:
+    branches: [main]
+    paths:
+      - .github/count-old-data.request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: count-old-data
+  cancel-in-progress: false
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install function dependencies
+        run: npm ci --prefix functions
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Count the old data shapes (read-only, counts only)
+        run: node functions/scripts/countOldDataShapes.js adaptive-fitness-af8bb

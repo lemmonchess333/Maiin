@@ -1,0 +1,6 @@
+# Each line added to this file on main runs the "Count old data shapes"
+# workflow (.github/workflows/count-old-data.yml) once, as Actions → Run
+# workflow does. It only reads, and prints counts only. Add a dated line
+# saying why; the workflow's run on that commit is its record. Deleted with
+# the workflow once the readers it counts are gone (Compat1).
+2026-12-19 first count: every old stored shape a reader still handles (Compat1 call 2)
