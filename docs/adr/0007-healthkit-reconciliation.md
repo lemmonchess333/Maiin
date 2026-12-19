@@ -400,3 +400,36 @@ said "display count only"; the rest of it holds.
 - **State.** "Keep" stores only its time, in
   `users/{uid}/settings/stepActivityOffer`, like the steps connection's
   flag beside it; no step count is stored or sent.
+
+## Status addendum — 2026-12-18: runs are read from Apple Health and added (Run31)
+
+The owner's Run31 calls (`.claude/plans/programme-run-followups.md`) take
+the Workouts row past writing: Tropos now also reads running workouts and
+saves them as the person's runs. The rest of the table holds, the energy
+rule included.
+
+- **Asked once, when it is needed.** Home offers it to a person whose plan
+  has running, and Settings › Apple Health holds the switch for anyone.
+  iOS is asked for workouts then, not before. With runs to show, the
+  question names them ("Found 3 runs. Add them?"): yes adds them and turns
+  adding on, no adds none and is never asked again.
+- **Then added as they arrive.** Each time the app opens or comes back,
+  runs from the last 30 days that Tropos does not hold are added, and Home
+  says so in one line with Remove for each. Nothing is added without that
+  line. A pass that is offline or cannot read everything adds nothing.
+- **Calories stay Tropos's.** An added run's calories are Tropos's own
+  estimate for any run, never Health's energy figure.
+- **What it counts toward.** For the person, as any run. Against other
+  people (a league, a Space's week, a challenge, the community goal, the
+  pulse) only when a device recorded it: HealthKit does not mark it as
+  entered by hand, and its source is Apple's own (`com.apple.health.`, an
+  Apple Watch or an iPhone). `isSharedEligibleRun` decides it;
+  `docs/data-model.md` holds the contract.
+- **Never twice.** Tropos's own exported workouts are not read back; one
+  that overlaps a saved run by more than half the shorter is that run; one
+  the person removed stays removed.
+- **Per phone.** iOS grants the read on each device, so the account's yes
+  is acted on only once this phone has asked. An account that said yes on
+  another phone is offered it again on a new one.
+- **The web** shows the offer, the question and Home's line with a sample
+  of three runs, held in memory and saving nothing, and reads nothing.

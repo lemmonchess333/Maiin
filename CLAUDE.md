@@ -193,6 +193,8 @@ Support & legal.
 | `circuitPost.ts`        | A circuit's feed post: rounds, interval, moves; and its reader |
 | `postMoments.ts`        | A post's moments (Soc15): the pure rules and the stored shape  |
 | `runCompletion.ts`      | Finishing a run: the saved run, the save resumed by id, a post |
+| `healthRunImport.ts`    | Runs from Apple Health: which to add, saved as the person's    |
+| `healthRunFlow.ts`      | Runs from Apple Health: the offer, the question, Home's line   |
 | `subscription.ts`       | Pro subscription handling                                      |
 | `setupSave.ts`          | Save your plan's mark: answers taken, or an existing plan kept |
 | `trialOffer.ts`         | The trial offer that ends setup: who meets it, its words       |
@@ -653,7 +655,9 @@ Read `DESIGN_GUIDE.md` before UI work (living reference; historical DS1–DS11 o
   FirstWeekCard (a new account's first seven days from setup; one or two
   rows, the first workout and the first run) → NewBadgeRow (a
   waiting badge, opened on tap; badges never open over Home by
-  themselves) → YearRecapRow (the week before a yearly Pro renewal, the
+  themselves) → HealthRunsRow (runs from Apple Health: the one offer to
+  a plan with running, the question, then a line for runs added since;
+  Run31) → YearRecapRow (the week before a yearly Pro renewal, the
   year and what Pro did, opened on tap; App1 Q56) → VerifyEmailBanner (until the address is verified) →
   TodayEnergy → WaterCard → WeightTile →
   HomeProOffer (the page's one Pro offer, under everything else: owner,
