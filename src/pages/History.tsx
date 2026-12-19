@@ -45,7 +45,6 @@ import {
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useEffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useTrainingFuelData } from "@/hooks/useTrainingFuelData";
-import { THEME } from "@/lib/theme";
 import { adherenceTone } from "@/lib/adherenceTone";
 import { buildDelta } from "@/lib/deltaFormat";
 import { resolveBodyWeightUnit } from "@/lib/weightUnits";
@@ -75,8 +74,8 @@ import {
 const LiftProgressCard = lazyRetry(
   () => import("@/components/analytics/LiftProgressCard")
 );
-const MuscleVolumeCard = lazyRetry(
-  () => import("@/components/analytics/MuscleVolumeCard")
+const MuscleWeekCard = lazyRetry(
+  () => import("@/components/analytics/MuscleWeekCard")
 );
 import { volumeTargetsFor } from "@/features/program/volumeTargets";
 const RunPaceCard = lazyRetry(
@@ -195,16 +194,13 @@ import { useDayMoment } from "@/hooks/useDayMoment";
 import {
   computeMuscleRecovery,
   hitsFromWorkoutDocs,
-  recoveryForHeatMapGroups,
+  recoveryByJudgementMuscle,
   RECOVERY_LOOKBACK_DAYS,
 } from "@/lib/muscleRecovery";
 
 import { runIntensitySplit } from "@/lib/runIntensitySplit";
 import WeeklyReviewRow from "@/components/analytics/WeeklyReviewRow";
 
-const MuscleHeatMap = lazyRetry(
-  () => import("@/components/analytics/MuscleHeatMap")
-);
 const HybridLoadCard = lazyRetry(
   () => import("@/components/analytics/HybridLoadCard")
 );
@@ -950,16 +946,17 @@ export default function History() {
     [lifetimeRuns.runs, range, unit]
   );
 
-  // Per-group recovery chips for the muscle heat map (Tier-2 #6 second
-  // half). NOW-state — always computed over the last RECOVERY_LOOKBACK_DAYS
-  // regardless of the page's TimeRange (the card labels the carve-out).
+  // Each muscle's recovery chip on the Lifting page's muscle card (Tier-2
+  // #6 second half; Hist7 moved them from the map's legend onto its rows).
+  // NOW-state — always computed over the last RECOVERY_LOOKBACK_DAYS
+  // regardless of the page's TimeRange.
   const muscleRecovery = useMemo(() => {
     const lookbackKey = localDateString(
       addLocalDays(parseLocalDate(range.todayKey), -RECOVERY_LOOKBACK_DAYS)
     );
     const recent = workouts.filter((w) => w.date >= lookbackKey);
     const hits = hitsFromWorkoutDocs(recent);
-    return recoveryForHeatMapGroups(
+    return recoveryByJudgementMuscle(
       computeMuscleRecovery(hits, range.todayKey)
     );
   }, [workouts, range.todayKey]);
@@ -1766,7 +1763,10 @@ export default function History() {
                     <div data-section-cards="" className="space-y-3">
                       <SectionErrorBoundary sectionName="muscles">
                         <AnalyticsMuscles
-                          data={liftingData.muscleData}
+                          rows={liftingInsight.muscles}
+                          weeks={liftingInsight.muscleWeeks}
+                          firstWeek={liftingInsight.muscleFirstWeek}
+                          soFar={liftingInsight.musclesSoFar}
                           onOpen={() => setView("lifting")}
                         />
                       </SectionErrorBoundary>
@@ -2035,17 +2035,13 @@ export default function History() {
                         }
                       />
                     </SectionErrorBoundary>
-                    <SectionErrorBoundary sectionName="muscle-volume">
-                      <MuscleVolumeCard
+                    <SectionErrorBoundary sectionName="muscle-week">
+                      <MuscleWeekCard
                         rows={liftingInsight.muscles}
                         weeks={liftingInsight.muscleWeeks}
+                        firstWeek={liftingInsight.muscleFirstWeek}
+                        soFar={liftingInsight.musclesSoFar}
                         focus={focusLabel(liftGoal ?? "general")}
-                      />
-                    </SectionErrorBoundary>
-                    <SectionErrorBoundary sectionName="muscle-heatmap">
-                      <MuscleHeatMap
-                        data={liftingData.muscleData}
-                        accentColor={THEME.lifting}
                         recovery={muscleRecovery}
                       />
                     </SectionErrorBoundary>

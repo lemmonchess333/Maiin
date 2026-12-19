@@ -11,11 +11,13 @@
  */
 import {
   JUDGEMENT_MUSCLE_LABEL,
+  JUDGEMENT_MUSCLE_ORDER,
   classifyVolume,
   type JudgementMuscle,
   type VolumeLandmark,
   type VolumeStatus,
 } from "@/features/program/volumeModel";
+import type { MuscleWeekVolume } from "./performedVolume";
 
 /** One decimal only when there is one: "12", "7.5". */
 export function setsText(n: number): string {
@@ -184,4 +186,98 @@ export function belowRangeNote(
     return weeks === 1 ? "No sets last week" : `No sets in ${weeks} weeks`;
   const short = landmark.low - setsPerWeek;
   return `${setsCount(short)}${weeks === 1 ? "" : " a week"} short`;
+}
+
+/**
+ * Progress's muscle card's title, and the overview's (Hist7 call 3). The
+ * lock's mockup said "Muscles this week", but the card judges whole weeks
+ * (`performedVolume.ts`: the part-done week is left out, and a longer
+ * range is a weekly average), so a title naming this week would name a
+ * week its numbers are not from.
+ */
+export const MUSCLE_WEEK_TITLE = "Muscles each week";
+
+/** The first full week's line: the ranges settle before anything is
+ *  called below them. */
+export const MUSCLE_SETTLING_LINE =
+  "First full week. Volume ranges settle after 2 weeks.";
+
+/** What the weeks the card reads are: "Your last full week. Your focus:
+ *  Build muscle." */
+export function muscleWeekSubtitle(weeks: number, focus: string): string {
+  const span =
+    weeks === 0
+      ? "Ranges after your first full week"
+      : weeks === 1
+        ? "Your last full week"
+        : `Weekly average, ${weeks} weeks`;
+  return `${span}. Your focus: ${focus}.`;
+}
+
+/** What Progress's muscle card draws (Hist7 call 3). */
+export type MuscleWeekView =
+  /** Nothing to judge or show. */
+  | { state: "none" }
+  /** No full week yet and no muscle trained: the card waits for one. */
+  | { state: "waiting" }
+  /** No full week yet: the muscles trained so far, with no ranges. */
+  | {
+      state: "soFar";
+      line: string;
+      trained: readonly { muscle: JudgementMuscle; sets: number }[];
+    }
+  /** The person's first full week: its sets against the ranges, with
+   *  nothing called below them. */
+  | { state: "settling"; line: string; rows: readonly MuscleWeekVolume[] }
+  /** Whole weeks judged: the line, the muscles below their range, and
+   *  every muscle behind "All N muscles". */
+  | {
+      state: "judged";
+      line: string;
+      rows: readonly MuscleWeekVolume[];
+      below: readonly MuscleWeekVolume[];
+    };
+
+/**
+ * Which of its states Progress's muscle card is in, and its line. The
+ * judgement is `performedWeeklyVolume`'s, unchanged; this only chooses
+ * what to say of it.
+ */
+export function muscleWeekView({
+  rows,
+  weeks,
+  firstWeek,
+  soFar,
+}: {
+  rows: readonly MuscleWeekVolume[];
+  /** The whole weeks the rows average; 0 before the first. */
+  weeks: number;
+  /** The weeks hold only the person's first full week. */
+  firstWeek: boolean;
+  /** Each muscle's sets so far, before the first full week. */
+  soFar: readonly { muscle: JudgementMuscle; sets: number }[];
+}): MuscleWeekView {
+  if (weeks === 0) {
+    const trained = soFar
+      .filter((m) => m.sets > 0)
+      .sort((a, b) => b.sets - a.sets);
+    return trained.length === 0
+      ? { state: "waiting" }
+      : {
+          state: "soFar",
+          line: musclesSoFarReading(
+            trained.length,
+            JUDGEMENT_MUSCLE_ORDER.length
+          ),
+          trained,
+        };
+  }
+  if (rows.length === 0) return { state: "none" };
+  if (firstWeek) return { state: "settling", line: MUSCLE_SETTLING_LINE, rows };
+  return {
+    state: "judged",
+    line: muscleWeekReading(rows) ?? "",
+    rows,
+    below: rows.filter((r) => r.status === "low"),
+  };
 }

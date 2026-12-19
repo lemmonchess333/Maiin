@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   andList,
   belowRangeNote,
+  muscleWeekSubtitle,
+  muscleWeekView,
   muscleWeekReading,
   musclesSoFarReading,
   rangeText,
@@ -137,5 +139,68 @@ describe("Progress's line", () => {
     expect(belowRangeNote(0, RANGE, 1)).toBe("No sets last week");
     expect(belowRangeNote(0, RANGE, 4)).toBe("No sets in 4 weeks");
     expect(andList(["a", "b", "c"])).toBe("a, b and c");
+  });
+});
+
+describe("Progress's card states", () => {
+  const judged = (setsPerWeek: number) => ({
+    muscle: "Quads" as const,
+    setsPerWeek,
+    landmark: RANGE,
+    status: setsPerWeek < 10 ? ("low" as const) : ("optimal" as const),
+  });
+
+  it("shows the muscles so far before the first full week, or waits", () => {
+    expect(
+      muscleWeekView({ rows: [], weeks: 0, firstWeek: false, soFar: [] })
+    ).toEqual({ state: "waiting" });
+    expect(
+      muscleWeekView({
+        rows: [],
+        weeks: 0,
+        firstWeek: false,
+        soFar: [
+          { muscle: "Chest", sets: 2 },
+          { muscle: "Quads", sets: 5 },
+          { muscle: "Abs", sets: 0 },
+        ],
+      })
+    ).toEqual({
+      state: "soFar",
+      line: "You’ve trained 2 of 14 muscles so far.",
+      trained: [
+        { muscle: "Quads", sets: 5 },
+        { muscle: "Chest", sets: 2 },
+      ],
+    });
+  });
+
+  it("settles over the first full week and judges after it", () => {
+    const rows = [judged(4)];
+    expect(
+      muscleWeekView({ rows, weeks: 1, firstWeek: true, soFar: [] })
+    ).toMatchObject({ state: "settling" });
+    expect(
+      muscleWeekView({ rows, weeks: 1, firstWeek: false, soFar: [] })
+    ).toMatchObject({
+      state: "judged",
+      line: "0 of 1 muscle on target. Quads is below its range.",
+      below: rows,
+    });
+    expect(
+      muscleWeekView({ rows: [], weeks: 2, firstWeek: false, soFar: [] })
+    ).toEqual({ state: "none" });
+  });
+
+  it("names the weeks the card reads", () => {
+    expect(muscleWeekSubtitle(0, "Build muscle")).toBe(
+      "Ranges after your first full week. Your focus: Build muscle."
+    );
+    expect(muscleWeekSubtitle(1, "Get stronger")).toBe(
+      "Your last full week. Your focus: Get stronger."
+    );
+    expect(muscleWeekSubtitle(4, "Build muscle")).toBe(
+      "Weekly average, 4 weeks. Your focus: Build muscle."
+    );
   });
 });

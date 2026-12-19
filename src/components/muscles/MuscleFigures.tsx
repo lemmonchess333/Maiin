@@ -26,7 +26,9 @@ export default function MuscleFigures({
   const reduceMotion = useReducedMotion();
   if (size === "compact") {
     return (
-      <div role="img" aria-label={label} className="flex shrink-0 gap-1">
+      /* A span: the overview's card is a button, which holds phrasing
+         content only. */
+      <span role="img" aria-label={label} className="flex shrink-0 gap-1">
         {(["front", "back"] as const).map((side) => (
           <AnatomyFigure
             key={side}
@@ -39,7 +41,7 @@ export default function MuscleFigures({
             style={{ width: 60, height: 126 }}
           />
         ))}
-      </div>
+      </span>
     );
   }
   return (

@@ -1,52 +1,74 @@
-import { Suspense } from "react";
 import { ChevronRight } from "lucide-react";
-import { lazyRetry } from "@/lib/lazyRetry";
 import { cardClasses } from "@/components/ui/cardClasses";
-import { Skeleton } from "@/components/LoadingSkeleton";
+import InlineNumerals from "@/components/ui/InlineNumerals";
+import MuscleFigures from "@/components/muscles/MuscleFigures";
 import { haptic } from "@/lib/haptic";
-import { CATEGORY_DISPLAY } from "./muscleGroupTaxonomy";
-/* The body diagrams carry their own chunk (`body-highlighter`); the
-   overview should not pull it into the page's first paint. */
-const MuscleHeatMap = lazyRetry(
-  () => import("@/components/analytics/MuscleHeatMap")
-);
+import {
+  JUDGEMENT_MUSCLE_LABEL,
+  type JudgementMuscle,
+} from "@/features/program/volumeModel";
+import type { MuscleWeekVolume } from "@/lib/performedVolume";
+import { muscleWeekRegions } from "@/lib/muscleMapRegions";
+import {
+  MUSCLE_WEEK_TITLE,
+  muscleWeekView,
+  rangeText,
+  setsCount,
+  setsText,
+} from "@/lib/muscleReadings";
+
+/** Muscles listed beside the small figures. */
+const LISTED = 4;
 
 /**
- * The overview's Muscles card (DS3): the muscle map small, beside the
- * four groups trained most in the range. The whole card opens the Lifting
- * page, which holds the full map with every group and its recovery.
+ * The overview's muscles card (DS3; Hist7 call 3): Lifting's muscle card
+ * small. Its line and figures are the Lifting card's, the same weeks
+ * judged the same way, beside four muscles: the ones below their range
+ * first, then the most sets. The whole card opens the Lifting page, which
+ * holds every muscle, its bar and its recovery.
  *
  * It is the first card under the overview's "Muscles and form" heading
  * (owner, 28 November 2026), so its name is the card's own title, as
  * Fitness and form's is, and the heading on the page names the group.
  */
 export default function AnalyticsMuscles({
-  data,
+  rows,
+  weeks,
+  firstWeek,
+  soFar,
   onOpen,
 }: {
-  /** Sets per muscle group in the range, as the Lifting page's map takes. */
-  data: Record<string, number>;
+  rows: readonly MuscleWeekVolume[];
+  weeks: number;
+  firstWeek: boolean;
+  soFar: readonly { muscle: JudgementMuscle; sets: number }[];
   onOpen: () => void;
 }) {
-  if (!Object.values(data).some((sets) => sets > 0)) return null;
-  const trainedSet = new Set(
-    Object.entries(data)
-      .filter(([, sets]) => sets > 0)
-      .map(([key]) => CATEGORY_DISPLAY[key] ?? key)
-  );
-  const hasLegsAggregate = trainedSet.has("Legs");
-  const hasBackAggregate = trainedSet.has("Back");
-  const untrained = Object.values(CATEGORY_DISPLAY).filter(
-    (muscle) =>
-      !trainedSet.has(muscle) &&
-      !(
-        hasLegsAggregate &&
-        (muscle === "Quads & Glutes" || muscle === "Hamstrings & Glutes")
-      ) &&
-      !(hasBackAggregate && muscle === "Lats")
-  );
+  const view = muscleWeekView({ rows, weeks, firstWeek, soFar });
+  if (view.state === "none" || view.state === "waiting") return null;
+  /* Nothing lifted in the weeks judged: the Lifting page says so; the
+     overview leaves the card out, as it did a range with no sets. */
+  if (view.state !== "soFar" && !view.rows.some((r) => r.setsPerWeek > 0))
+    return null;
+
+  const listed: { muscle: JudgementMuscle; figure: string }[] =
+    view.state === "soFar"
+      ? view.trained.map(({ muscle, sets }) => ({
+          muscle,
+          figure: setsCount(sets),
+        }))
+      : [
+          ...(view.state === "judged" ? view.below : []),
+          ...[...view.rows]
+            .filter((r) => view.state !== "judged" || r.status !== "low")
+            .sort((a, b) => b.setsPerWeek - a.setsPerWeek),
+        ].map((r) => ({
+          muscle: r.muscle,
+          figure: `${setsText(r.setsPerWeek)} of ${rangeText(r.landmark)}`,
+        }));
+
   return (
-    <section aria-label="Muscles trained">
+    <section aria-label={MUSCLE_WEEK_TITLE}>
       <button
         type="button"
         onClick={() => {
@@ -60,21 +82,48 @@ export default function AnalyticsMuscles({
         })}
       >
         <span className="mb-2 flex items-center justify-between gap-2 text-sm font-semibold text-foreground">
-          <span>Muscles trained</span>
+          <span>{MUSCLE_WEEK_TITLE}</span>
           <ChevronRight
             className="size-4 shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
         </span>
-        <Suspense fallback={<Skeleton className="h-32 w-full" />}>
-          <MuscleHeatMap data={data} variant="compact" />
-        </Suspense>
-        {untrained.length > 0 && (
-          <p className="mt-3 pt-2.5 border-t border-border/40 text-xs text-muted-foreground">
-            Not trained in this range: {untrained.slice(0, 3).join(", ")}
-            {untrained.length > 3 ? ` +${untrained.length - 3} more` : ""}
-          </p>
-        )}
+        <span
+          className="block text-sm font-semibold text-pretty text-foreground"
+          data-testid="muscle-week-line"
+        >
+          {view.line}
+        </span>
+        {/* The figures are a fixed 124px; the list beside them keeps at
+            least 9em and moves under them when it cannot, rather than
+            cutting "Chest" to "C" at large text. */}
+        <span className="mt-3 flex flex-wrap items-center gap-4">
+          <MuscleFigures
+            regions={muscleWeekRegions(view)}
+            label={
+              view.state === "judged"
+                ? "Each muscle against its range"
+                : "The muscles trained"
+            }
+            size="compact"
+            testIdPrefix="muscle-week"
+          />
+          <span className="min-w-[min(100%,9em)] flex-1 space-y-2">
+            {listed.slice(0, LISTED).map(({ muscle, figure }) => (
+              <span
+                key={muscle}
+                className="flex items-baseline justify-between gap-2 text-sm"
+              >
+                <span className="truncate text-foreground">
+                  {JUDGEMENT_MUSCLE_LABEL[muscle]}
+                </span>
+                <span className="shrink-0 text-muted-foreground">
+                  <InlineNumerals>{figure}</InlineNumerals>
+                </span>
+              </span>
+            ))}
+          </span>
+        </span>
       </button>
     </section>
   );

@@ -21,14 +21,18 @@
  * Statuses: fraction ≥ 1 → "ready"; ≥ 0.5 → "nearly"; else "recovering".
  * Muscles with no recent hits are "ready" (lastTrained null).
  *
- * Pure — the card (MuscleRecoveryCard) does the Firestore fetch and calls
- * `hitsFromWorkoutDocs` + `computeMuscleRecovery`.
+ * Pure — Progress's muscle card (History) calls `hitsFromWorkoutDocs`,
+ * `computeMuscleRecovery` and `recoveryByJudgementMuscle` over the
+ * sessions it already holds.
  */
 
 import {
   CANONICAL_MUSCLE_ORDER,
+  JUDGEMENT_MUSCLE_ORDER,
+  JUDGEMENT_TO_CANONICAL,
   canonicalMusclesForDbExercise,
   type CanonicalMuscle,
+  type JudgementMuscle,
 } from "@/features/program/volumeModel";
 import { EXERCISES, getExerciseById } from "@/lib/exercises";
 
@@ -144,66 +148,20 @@ export interface GroupRecovery {
 }
 
 /**
- * The analytics MuscleHeatMap legend speaks TWO live vocabularies, and this
- * table has to serve both (see `analytics/muscleGroupTaxonomy.ts` for the
- * full account): the coarser EXERCISE_CATEGORIES groups History resolves by
- * exercise name, and the `CATEGORY_DISPLAY` translations of the
- * MovementCategory keys a saved workout actually stores. Map each legend
- * group to its canonical muscles so recovery chips can sit on the existing
- * rows.
- *
- * The second set is NOT legacy — this comment used to say it was. Those
- * keys are what `useProgram.onCompleteDay` writes today, and they are the
- * only route for a CUSTOM exercise, whose name the catalogue lookup misses.
- * Dropping those rows as historical would silently leave them without a
- * chip; `muscleGroupTaxonomy.test.ts` now fails if any goes missing.
- *
- * "Full Body" is deliberately absent — a single readiness state for it
- * would be dishonest.
+ * Each muscle Progress judges, with the recovery of the group it reports
+ * under (`JUDGEMENT_TO_CANONICAL`): the lats, upper back and lower back
+ * read the back's, the three delts the shoulders'. Hist7 moved the three
+ * dots from the map's legend groups onto these rows, unchanged (call 4:
+ * they stay as they are until recovery reads effort).
  */
-const HEAT_MAP_GROUP_MUSCLES: Record<string, CanonicalMuscle[]> = {
-  Chest: ["Chest"],
-  Back: ["Back"],
-  Shoulders: ["Shoulders"],
-  Biceps: ["Biceps"],
-  Triceps: ["Triceps"],
-  Legs: ["Quads", "Hamstrings", "Glutes", "Calves"],
-  Core: ["Core"],
-  // The CATEGORY_DISPLAY route — the movement keys a saved workout
-  // stores, and the only route a CUSTOM exercise takes. Not legacy, and
-  // not old documents; this line said both until the header above was
-  // written to correct exactly that, and a reader trimming dead rows
-  // reads the comment ON the table, not the paragraph over it.
-  "Quads & Glutes": ["Quads", "Glutes"],
-  "Hamstrings & Glutes": ["Hamstrings", "Glutes", "Back"],
-  Lats: ["Back"],
-  Calves: ["Calves"],
-  Traps: ["Back"],
-};
-
-/**
- * Aggregate per-muscle recovery to the heat-map's legend groups, most-binding
- * member wins (a group is only as recovered as its least-recovered muscle).
- * Groups with no mapping (e.g. "Full Body") are omitted — the legend row
- * simply gets no chip.
- */
-export function recoveryForHeatMapGroups(
-  entries: MuscleRecoveryEntry[]
-): Record<string, GroupRecovery> {
+export function recoveryByJudgementMuscle(
+  entries: readonly MuscleRecoveryEntry[]
+): Map<JudgementMuscle, GroupRecovery> {
   const byMuscle = new Map(entries.map((e) => [e.muscle, e]));
-  const result: Record<string, GroupRecovery> = {};
-  for (const [group, muscles] of Object.entries(HEAT_MAP_GROUP_MUSCLES)) {
-    let fraction = 1;
-    let readyInDays = 0;
-    for (const m of muscles) {
-      const e = byMuscle.get(m);
-      if (!e) continue;
-      fraction = Math.min(fraction, e.fraction);
-      readyInDays = Math.max(readyInDays, e.readyInDays);
-    }
-    const status: RecoveryStatus =
-      fraction >= 1 ? "ready" : fraction >= 0.5 ? "nearly" : "recovering";
-    result[group] = { status, readyInDays };
+  const result = new Map<JudgementMuscle, GroupRecovery>();
+  for (const muscle of JUDGEMENT_MUSCLE_ORDER) {
+    const e = byMuscle.get(JUDGEMENT_TO_CANONICAL[muscle]);
+    if (e) result.set(muscle, { status: e.status, readyInDays: e.readyInDays });
   }
   return result;
 }

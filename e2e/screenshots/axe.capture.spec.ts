@@ -274,9 +274,8 @@ test.describe("axe", () => {
       page,
       "history",
       page
-        .getByRole("region", { name: "Muscles trained" })
-        .getByRole("listitem")
-        .first()
+        .getByRole("region", { name: "Muscles each week" })
+        .getByTestId("muscle-week-line")
     );
     await check(page, "history", found);
 

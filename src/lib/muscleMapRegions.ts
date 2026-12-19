@@ -19,6 +19,7 @@ import {
   type JudgementMuscle,
   type VolumeStatus,
 } from "@/features/program/volumeModel";
+import type { MuscleWeekView } from "./muscleReadings";
 
 export const JUDGEMENT_REGIONS: Record<JudgementMuscle, readonly string[]> = {
   Chest: ["chest"],
@@ -117,4 +118,27 @@ export function weekLooks(
     }
   }
   return looks;
+}
+
+/** Progress's figures for a state of its card (`muscleWeekView`): judged
+ *  weeks by status, the first week and the weeks before it as trained. */
+export function muscleWeekRegions(
+  view: MuscleWeekView
+): Map<string, AnatomyMuscleState> {
+  if (view.state === "soFar") {
+    return regionStates(weekLooks(view.trained, { judged: false }));
+  }
+  if (view.state === "settling" || view.state === "judged") {
+    return regionStates(
+      weekLooks(
+        view.rows.map((r) => ({
+          muscle: r.muscle,
+          sets: r.setsPerWeek,
+          status: r.status,
+        })),
+        { judged: view.state === "judged" }
+      )
+    );
+  }
+  return new Map();
 }

@@ -160,17 +160,15 @@ test.describe("app screenshots", () => {
       // History/Analytics hydrates workouts/runs/meals subscriptions + a
       // lazy heat-map chunk after the nav appears; the fixed 1400ms settle
       // shot a full-page skeleton (2026-07-04 run). Wait for the overview's
-      // Muscles card to draw its list (rich-seeded data guarantees it, and
-      // it is the last lazy chunk to land) before shooting. The full map's
-      // "Muscle groups trained" heading moved to the Lifting page (DS3).
+      // muscles card to draw its line (rich-seeded data guarantees it)
+      // before shooting. The full card is on the Lifting page (Hist7).
       // 15s still lost the race on a slow runner (the 3a87dd8 run shot
       // skeletons again) — 40s of the test's 180s budget buys certainty,
       // and a log line makes the silent-miss visible in the CI output.
       if (name === "history") {
         await page
-          .getByRole("region", { name: "Muscles trained" })
-          .getByRole("listitem")
-          .first()
+          .getByRole("region", { name: "Muscles each week" })
+          .getByTestId("muscle-week-line")
           .waitFor({ state: "visible", timeout: 40000 })
           .catch(() =>
             console.log(
@@ -184,7 +182,7 @@ test.describe("app screenshots", () => {
         document.documentElement.classList.remove("dark")
       );
       // Symmetry with the dark shot below: a JS-read theme (useMacroPalette,
-      // MuscleHeatMap) needs a re-render before its colours change.
+      // the muscle figures) needs a re-render before its colours change.
       await page.waitForTimeout(400);
       await shoot(page, `${name}-light`);
       await page.evaluate(() => document.documentElement.classList.add("dark"));

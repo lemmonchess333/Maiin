@@ -283,13 +283,13 @@ describe("the Progress overview reads in sections", () => {
     await screen.findByText("Fitness and form");
     const group = screen.getByRole("region", { name: "Muscles and form" });
     expect(
-      within(group).getByRole("region", { name: "Muscles trained" })
+      within(group).getByRole("region", { name: "Muscles each week" })
     ).toBeInTheDocument();
     expect(within(group).getByText("Fitness and form")).toBeInTheDocument();
     expect(within(group).queryByText("Training load pattern")).toBeNull();
     // The muscles card names itself; the page's heading names the group.
     expect(
-      screen.queryByRole("heading", { name: "Muscles trained" })
+      screen.queryByRole("heading", { name: "Muscles each week" })
     ).toBeNull();
   });
 });
