@@ -263,7 +263,7 @@ export default function MuscleWeekCard({
             variant="ghost"
             aria-expanded={expanded}
             onClick={() => setExpanded((open) => !open)}
-            className="-mx-2 mt-1 px-2 text-sm font-semibold text-lifting-strong hover:bg-transparent hover:underline"
+            className="-mx-2 mt-1 px-2 text-sm font-semibold text-foreground hover:bg-transparent hover:underline"
           >
             {expanded ? "Show fewer" : `All ${view.rows.length} muscles`}
           </Button>
