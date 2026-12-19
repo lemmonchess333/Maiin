@@ -89,11 +89,16 @@ function Track({ before = false }: { before?: boolean }) {
 export function DayOneWeek({
   read,
   today,
+  compact = false,
 }: {
   read: FirstWeekRead;
   /** The local day, "yyyy-MM-dd": its week is drawn while the read is
    *  out, and its letter is marked wherever it is on screen. */
   today: string;
+  /** The trial offer's plan card (`TrialPlanCard`): the bars at half
+   *  height, and no week's name or count under them, which the card's own
+   *  words say. */
+  compact?: boolean;
 }) {
   const week = read.status === "ready" ? read.week : null;
   const next = read.status === "ready" && read.which === "next";
@@ -118,7 +123,7 @@ export function DayOneWeek({
     >
       {/* Said only of the week after this one: this week has today's
           letter marked, and needs no name. */}
-      {next && (
+      {next && !compact && (
         <p className="text-micro font-semibold text-muted-foreground">
           Next week
         </p>
@@ -141,9 +146,17 @@ export function DayOneWeek({
                   </span>
                   <span
                     aria-hidden="true"
-                    className="flex flex-col items-center gap-2"
+                    className={cn(
+                      "flex flex-col items-center",
+                      compact ? "gap-1.5" : "gap-2"
+                    )}
                   >
-                    <span className="flex h-20 w-full flex-col justify-end gap-1">
+                    <span
+                      className={cn(
+                        "flex w-full flex-col justify-end gap-1",
+                        compact ? "h-10" : "h-20"
+                      )}
+                    >
                       {sessions.length > 0 ? (
                         sessions.map((session, at) => {
                           const Icon =
@@ -154,12 +167,18 @@ export function DayOneWeek({
                               data-dayone-session={session.sport}
                               data-done={session.state === "done" || undefined}
                               className={cn(
-                                "dayone-rise flex min-h-0 w-full flex-1 items-center justify-center rounded-[10px] border-2",
+                                "dayone-rise flex min-h-0 w-full flex-1 items-center justify-center border-2",
+                                compact ? "rounded-[7px]" : "rounded-[10px]",
                                 barClasses(session, day.key === upNext)
                               )}
                               style={riseAt(index)}
                             >
-                              <Icon className="size-[16px] shrink-0" />
+                              <Icon
+                                className={cn(
+                                  "shrink-0",
+                                  compact ? "size-[12px]" : "size-[16px]"
+                                )}
+                              />
                             </span>
                           );
                         })
@@ -175,9 +194,17 @@ export function DayOneWeek({
           : weekDays(localWeekKey(monday)).map((key) => (
               <li
                 key={key}
-                className="flex min-w-0 flex-col items-center gap-2"
+                className={cn(
+                  "flex min-w-0 flex-col items-center",
+                  compact ? "gap-1.5" : "gap-2"
+                )}
               >
-                <span className="flex h-20 w-full flex-col justify-end">
+                <span
+                  className={cn(
+                    "flex w-full flex-col justify-end",
+                    compact ? "h-10" : "h-20"
+                  )}
+                >
                   <Track />
                 </span>
                 <WeekDayLetter
@@ -188,7 +215,7 @@ export function DayOneWeek({
             ))}
       </ul>
       {/* The week in Home's words, for a week with a plan to count. */}
-      {week && counted && (
+      {week && counted && !compact && (
         <div className="flex justify-center">
           <WeekSummary
             counts={{

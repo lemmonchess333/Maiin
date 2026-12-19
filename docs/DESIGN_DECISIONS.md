@@ -944,3 +944,30 @@ Benchmarked against Runna, Hevy, and Strava:
   56 px.
 
 <!-- 2026-12-07: owner, "do all" to "should 'things are bigger and there's less on screens' become a rule for every mid-session screen (run, circuit)?" -->
+
+### 14y. The trial offer opens on the plan (owner, 19 December 2026)
+
+- **Why.** Shown eleven paywalls of the apps that sell best, the owner
+  picked Calm's: the paywall at the end of setup opens on the plan the
+  person has just built, so it reads as setup's last step and not a
+  toll. Of four mockups (as it was, the plan first, a Free and Pro line
+  about the calorie target, both) the owner called the plan first. With
+  both, the plans fell below the first screen of a 393 by 852 phone.
+- **As built.** `TrialPlanCard` takes the kicker's place: "Your plan is
+  ready", what the week holds ("3 lifts and 1 run this week", or next
+  week when this one has no session left), the week drawn as Progress
+  draws it on day one (`DayOneWeek`, at half height, the same outlines
+  and icons), and the first session named as Home names it ("Full Body A
+  first, on Monday", `plannedSessionName`). The words are
+  `trialPlanCard.ts`. The lead says the plan stays free, and the macros
+  line is said of the plan: "More carbs on your training days, the same
+  calories", which is what Pro's day shift does (`dayIntensity`).
+- **States.** While the plan is read the card holds its place, the
+  words held by placeholders and the seven days bare, so the heading and
+  the price never move. A week with no session (a person who runs freely
+  and does not lift) or a read that failed keeps the plain kicker and
+  the general macros line. The card stands flat on the page; the heading
+  stays the screen's hero.
+- **Left out.** The mockup's "about 50 min": this screen reads no
+  estimate of a session's length, and a number made up for it would be
+  the kind of claim the offer must not make.

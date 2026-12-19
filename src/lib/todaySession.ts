@@ -33,6 +33,7 @@ import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { runSessionName } from "@/lib/runSessionAbout";
 import { getExerciseById } from "@/lib/exercises";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
+import { templateOfRunDay } from "@/lib/plannedSessionName";
 import {
   addLocalDays,
   localDateString,
@@ -778,13 +779,4 @@ function runNameAndPace(
 function planRunLocked(runDay: ScheduledRunDay | null): boolean {
   const template = templateOfRunDay(runDay);
   return !!template && !lockedPlanRunStarts(template.type);
-}
-
-/** The session a run day holds, its override included. */
-function templateOfRunDay(runDay: ScheduledRunDay | null) {
-  return runDay
-    ? RUN_TEMPLATES.find(
-        (t) => t.id === (runDay.userOverride ?? runDay.templateId)
-      )
-    : undefined;
 }
