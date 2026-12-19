@@ -19,9 +19,16 @@ import { describe, expect, it } from "vitest";
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import { buildPlan, type PlanBuilderInput } from "../planBuilder";
+import {
+  deloadIsThisWeeks,
+  deloadWeekKey,
+  easeIsThisWeeks,
+  easeWeekKey,
+} from "../reductionWeek";
 import { advanceWeek } from "../programEngine";
 import type {
   ManualCompletion,
@@ -170,10 +177,14 @@ describe("a plan save keeps the runs marked done by hand (M27)", () => {
 
 describe("a plan save keeps this week's easier or lighter week (M27)", () => {
   const NOW = 1_760_000_000_000;
+  // As the app sends it: the week it is for (useProgram).
   const command = (kind: string, state: ProgramState, extra = {}) => ({
     kind,
     commandId: `m27-${kind}-${state.weekNumber}-0001`,
     expectedWeekNumber: state.weekNumber,
+    expectedWeekKey:
+      (kind.endsWith("EaseWeek") ? easeWeekKey(state) : deloadWeekKey(state)) ??
+      localWeekKey(),
     ...extra,
   });
   const run = (state: ProgramState, cmd: unknown) =>
@@ -193,7 +204,7 @@ describe("a plan save keeps this week's easier or lighter week (M27)", () => {
         runSwaps: [{ runDayId: later.id, templateId: "easy_20" }],
       })
     );
-    expect(eased.easeSnapshot?.weekNumber).toBe(eased.weekNumber);
+    expect(easeIsThisWeeks(eased)).toBe(true);
 
     for (const [save, saved] of Object.entries(saves(rolling, eased))) {
       const state = saved.programState;
@@ -226,7 +237,7 @@ describe("a plan save keeps this week's easier or lighter week (M27)", () => {
   it("a lighter week taken keeps its snapshot, which the rollover counts", () => {
     const { existing } = markedOnMonday(rolling);
     const lighter = run(existing, command("applyDeloadWeek", existing));
-    expect(lighter.deloadSnapshot?.weekNumber).toBe(lighter.weekNumber);
+    expect(deloadIsThisWeeks(lighter)).toBe(true);
     for (const [save, saved] of Object.entries(saves(rolling, lighter))) {
       const state = saved.programState;
       expect(state.deloadSnapshot, save).toEqual(lighter.deloadSnapshot);

@@ -24,12 +24,13 @@ import { flushCommandOutbox, type OutboxEntry } from "./commandOutbox";
  *  it) via `isTransportFailure`. */
 export async function sendProgramCommand(
   command: OutboxEntry["command"],
-  expectedUid?: string
+  expectedUid: string
 ): Promise<void> {
   const call = httpsCallable(getFunctions(), "applyProgramCommand");
   // The SDK obtains its auth token asynchronously. The server must also
-  // check ownership in case the account switches after our local guard.
-  await call(expectedUid === undefined ? command : { command, expectedUid });
+  // check ownership in case the account switches after our local guard, so
+  // every command names its account: the server refuses one that does not.
+  await call({ command, expectedUid });
 }
 
 /** Replay this uid's queued commands. Returns how many entries were cleared. */
@@ -39,9 +40,10 @@ export function flushProgramCommands(uid: string): Promise<number> {
     // than trusting the uid from the online/auth event that began the flush.
     const auth = getAuth();
     const accountChanged = () => auth.currentUser?.uid !== uid;
-    const stopped = () => Object.assign(new Error("Programme replay account changed"), {
-      code: "functions/cancelled",
-    });
+    const stopped = () =>
+      Object.assign(new Error("Programme replay account changed"), {
+        code: "functions/cancelled",
+      });
     if (accountChanged()) throw stopped();
     try {
       await sendProgramCommand(command, uid);

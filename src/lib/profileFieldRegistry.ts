@@ -14,7 +14,6 @@
  *   • registry field set  ≡  rules `allowedUserFields()`
  *   • registry-where-sanitized  ≡  `profileSanitizer.PROFILE_ALLOWED_FIELDS`
  *   • registry  ≡  the `UserProfile*` interfaces in `src/lib/auth.tsx`
- *   • registry-where-retired  ≡  `profileSanitizer.RETIRED_PROFILE_FIELDS`
  * so drift fails CI instead of shipping a quiet bug.
  *
  * That THIRD pin was missing until 2026-07-25, and its absence is the reason
@@ -50,19 +49,12 @@
  *                      would itself be the bug (`hasUsedTrial`).
  *  - `undeclared`    — in the allow-list but not yet on the type; written via
  *                      a cast. Debt, enumerated so it can only shrink.
- *  - `retired`       — nothing reads it and nothing writes it (App1 Q24, 13
- *                      November 2026). Off the type and without a validator,
- *                      but STILL in the rules allow-list, because an older
- *                      build may still send it: sign-up's create checks every
- *                      key with hasOnly(), so dropping one from the rules
- *                      would refuse that build's sign-up outright. The
- *                      sanitiser's `RETIRED_PROFILE_FIELDS` is the same list
- *                      (it drops them without a warning), and
- *                      `functions/scripts/stripRetiredProfileFields.js` deletes
- *                      the stored copies. The rules entries go once
- *                      `config/client.minSupportedVersion` is past the release
- *                      that stopped writing them (docs/qa/pre-launch-backlog.md
- *                      has the steps), and these entries go with them.
+ *  - `legacy`        — on the type because stored profiles carry it, but
+ *                      written by nothing now: neither in the rules
+ *                      allow-list nor sanitised. Until the first App Store
+ *                      release Tropos keeps no path for an older build
+ *                      (Compat1, 19 December 2026), so a field the current
+ *                      app does not write is not writable.
  *
  * @oracle — this module's PURPOSE is to be the pinned declaration read by
  *   profileFieldRegistry.test.ts / profileFieldParity.cross.test.ts. It is
@@ -91,11 +83,10 @@ export interface ProfileFieldEntry {
    */
   undeclared?: string;
   /**
-   * Retired: no reader and no writer, kept in the rules allow-list only
-   * until no supported build sends it. The note says what it was. Never on
-   * the type, never sanitised.
+   * On the type for the copy stored profiles carry, written by nothing
+   * now. The note says what reads it. Never allow-listed, never sanitised.
    */
-  retired?: string;
+  legacy?: string;
 }
 
 export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
@@ -103,17 +94,16 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   { field: "activationJourneyVersion", sanitized: false, serverOnly: true },
   { field: "activityLevel", sanitized: true },
   { field: "adaptiveCapState", sanitized: true },
-  {
-    field: "adjustCaloriesForTraining",
-    sanitized: false,
-    retired:
-      "a switch Settings dropped (Nutr1); the target already counts training",
-  },
   // The age an account set up before `birthYear` was given, read as its
-  // fallback (`profileAge`). `ageRange` is read and written by nothing now
-  // and stays allow-listed for clients still running an older bundle.
-  { field: "age", sanitized: true },
-  { field: "ageRange", sanitized: true },
+  // fallback (`profileAge`) and changed in Settings → Nutrition until the
+  // account adds a year. Setup sends the year of birth alone (App1 Q57), so
+  // it never goes through the sanitiser.
+  { field: "age", sanitized: false },
+  {
+    field: "ageRange",
+    sanitized: false,
+    legacy: "setup's answer before the year of birth; read by nothing",
+  },
   // Settings → Privacy → "AI food analysis". Written client-side via
   // updateProfile, and it was in the UserProfile type but in NEITHER the
   // rules allow-list nor here — so every toggle hit permission-denied. Same
@@ -121,20 +111,9 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // type↔registry parity test is what stops the third repeat.
   { field: "aiAnalysisEnabled", sanitized: false },
   {
-    field: "aiCalorieAdjustment",
-    sanitized: false,
-    retired: "written 0 by setup, never read",
-  },
-  {
     field: "appleOriginalTransactionId",
     sanitized: false,
     serverGuarded: true,
-  },
-  {
-    field: "appleProductId",
-    sanitized: false,
-    serverGuarded: true,
-    retired: "Apple IAP product id from before RevenueCat; nothing wrote it",
   },
   // Polish2 call 4: Settings → Privacy → Approve followers. Value-gated in
   // firestore.rules (`approveFollowersValid`), which also reads it to
@@ -142,21 +121,6 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   { field: "approveFollowers", sanitized: false },
   { field: "athleteType", sanitized: true },
   { field: "audioCues", sanitized: true },
-  {
-    field: "autoPostBadges",
-    sanitized: false,
-    retired: "never written or read; `shareDefaults` decides sharing",
-  },
-  {
-    field: "autoPostRuns",
-    sanitized: false,
-    retired: "superseded by `shareDefaults` (#1416)",
-  },
-  {
-    field: "autoPostWorkouts",
-    sanitized: false,
-    retired: "superseded by `shareDefaults` (#1416)",
-  },
   { field: "autoRestTimer", sanitized: true },
   { field: "barbellAtHome", sanitized: true },
   // App1 (grill Q57): the year the person was born, which their age is
@@ -165,37 +129,16 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // firestore.rules (`birthYearValid`).
   { field: "birthYear", sanitized: true },
   { field: "createdAt", sanitized: false, serverGuarded: true },
-  { field: "crewId", sanitized: false, retired: "crews retired 2026-07-20" },
-  {
-    field: "currentStreak",
-    sanitized: false,
-    retired: "a copy of streaks/data nothing read on this document",
-  },
   { field: "customCalorieTarget", sanitized: true },
   { field: "darkMode", sanitized: true },
   { field: "daysPerWeek", sanitized: true },
   { field: "defaultRestSeconds", sanitized: true },
-  {
-    field: "defaultVisibility",
-    sanitized: false,
-    retired: "a Settings select that changed nothing; `shareDefaults` decides",
-  },
   { field: "displayName", sanitized: true },
-  {
-    field: "email",
-    sanitized: false,
-    retired: "a copy of the Auth address nothing read",
-  },
   // App1 Q55: consent to the two emails, written only by the server
   // (completeOnboarding, setEmailConsent and the unsubscribe link) with its
   // own time, so the record proves a yes the person gave. A client that
   // could write it could backdate one (functions/lib/emailConsent.js).
   { field: "emailConsent", sanitized: false, serverOnly: true },
-  {
-    field: "enableRolloverCalories",
-    sanitized: false,
-    retired: "a rollover switch that never shipped",
-  },
   { field: "equipment", sanitized: true },
   { field: "experience", sanitized: true },
   // Experience auto-detection: last dismissed suggestion, so a declined
@@ -204,11 +147,6 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // writes it via updateProfile; onboarding/configurePlan never send it.
   { field: "experienceSuggestionDismissed", sanitized: false },
   { field: "gender", sanitized: true },
-  {
-    field: "goal",
-    sanitized: false,
-    retired: "never written; the phase is the plan’s goal",
-  },
   { field: "goalWeightKg", sanitized: true },
   { field: "hasUsedTrial", sanitized: false, serverOnly: true },
   // Priv1 call 1: the agreement to store health details, `{ at, version }`.
@@ -235,11 +173,6 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
     sanitized: false,
     undeclared: "activity timestamp written by the Firestore triggers",
   },
-  {
-    field: "lastLogDate",
-    sanitized: false,
-    retired: "stored null at sign-up, never read",
-  },
   // App1 Q17: an account's first session and week-4 return, kept by the
   // session triggers (functions/lib/launchMilestones.js). A client that
   // could write it could send its launch numbers again.
@@ -251,17 +184,6 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   { field: "liftTimeBudgetMinutes", sanitized: true },
   // Lift18: the unit lifting loads are shown in; loads stay stored in kg.
   { field: "liftingWeightUnit", sanitized: true },
-  {
-    field: "longestStreak",
-    sanitized: false,
-    retired: "a copy of streaks/data nothing read on this document",
-  },
-  {
-    field: "macroTargets",
-    sanitized: false,
-    retired:
-      "the day-one split from setup, frozen; History reads the live targets",
-  },
   { field: "maxHeartRate", sanitized: true },
   { field: "nonRaceGoal", sanitized: true },
   // S3 activity notification switches (Settings → Notifications). Written
@@ -330,26 +252,8 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // client that could write it could move or cancel its own reminder.
   { field: "subscriptionTrial", sanitized: false, serverOnly: true },
   { field: "targetCalories", sanitized: true },
-  {
-    field: "targetCarbs",
-    sanitized: false,
-    retired: "worked out from the calorie target wherever it is shown",
-  },
-  {
-    field: "targetFat",
-    sanitized: false,
-    retired: "worked out from the calorie target wherever it is shown",
-  },
-  { field: "targetFiber", sanitized: false, retired: "never written or read" },
   { field: "targetProtein", sanitized: true },
-  { field: "targetSodium", sanitized: false, retired: "never written or read" },
-  { field: "targetSugar", sanitized: false, retired: "never written or read" },
   { field: "targetWaterGlasses", sanitized: true },
-  {
-    field: "tdeeBase",
-    sanitized: false,
-    retired: "the formula target, written and never read",
-  },
   // #962 device-timezone capture, written on boot by AuthProvider. It was
   // never allow-listed, and the capture is fire-and-forget behind
   // `.catch(logger.warn)`, so it failed silently for every user — leaving
@@ -361,11 +265,6 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   { field: "trialExpiresAt", sanitized: false, serverGuarded: true },
   { field: "trialExpiryPromptShown", sanitized: false },
   { field: "uid", sanitized: false, serverGuarded: true },
-  {
-    field: "updatedAt",
-    sanitized: false,
-    retired: "a write time only the RevenueCat sync stamped, never read",
-  },
   // Priv1 call 2: Settings → Social & privacy → Share usage analytics,
   // false when off. Value-gated in firestore.rules (`usageAnalyticsValid`).
   { field: "usageAnalytics", sanitized: false },
@@ -384,13 +283,14 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
 
 /**
  * Every field a client is permitted to write (≡ rules allowedUserFields()).
- * `serverOnly` entries are excluded BY CONSTRUCTION — they are recorded here
- * so the type↔registry pin is complete, not so they become writable.
- * `retired` entries are included: the rules still let an older build write
- * them, though this one never does.
+ * `serverOnly` and `legacy` entries are excluded BY CONSTRUCTION — they are
+ * recorded here so the type↔registry pin is complete, not so they become
+ * writable.
  */
 export const CLIENT_WRITABLE_PROFILE_FIELDS: readonly string[] =
-  PROFILE_FIELD_REGISTRY.filter((e) => !e.serverOnly).map((e) => e.field);
+  PROFILE_FIELD_REGISTRY.filter((e) => !e.serverOnly && !e.legacy).map(
+    (e) => e.field
+  );
 
 /** Fields that flow through the CF sanitiser (≡ profileSanitizer allow-list). */
 export const SANITIZED_PROFILE_FIELDS: readonly string[] =
@@ -405,14 +305,4 @@ export const SANITIZED_PROFILE_FIELDS: readonly string[] =
  * be rejected by the rules with nobody the wiser.
  */
 export const TYPED_PROFILE_FIELDS: readonly string[] =
-  PROFILE_FIELD_REGISTRY.filter((e) => !e.undeclared && !e.retired).map(
-    (e) => e.field
-  );
-
-/**
- * Retired fields (≡ profileSanitizer `RETIRED_PROFILE_FIELDS`, ⊆ the rules
- * allow-list, absent from the type). The strip script deletes exactly these
- * from stored profiles, plus `program.startWeight`, a key inside a field.
- */
-export const RETIRED_PROFILE_FIELDS: readonly string[] =
-  PROFILE_FIELD_REGISTRY.filter((e) => e.retired).map((e) => e.field);
+  PROFILE_FIELD_REGISTRY.filter((e) => !e.undeclared).map((e) => e.field);

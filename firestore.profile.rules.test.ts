@@ -38,10 +38,13 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import {
   PROFILE_FIELD_REGISTRY,
   CLIENT_WRITABLE_PROFILE_FIELDS,
 } from "./src/lib/profileFieldRegistry";
+
+const require = createRequire(import.meta.url);
 
 const EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST;
 if (process.env.REQUIRE_FIRESTORE_EMULATOR === "1" && !EMULATOR_HOST) {
@@ -104,9 +107,8 @@ function signupProfile(uid: string) {
 
 /**
  * What a build from before App1 Q24 sends at sign-up: the same document
- * with the fields that release retired. The rules keep allowing them until
- * config/client.minSupportedVersion is past that release, so an older
- * build can still make an account.
+ * with the fields that release retired. The rules allowed them so such a
+ * build could still make an account, until Compat1 (19 December 2026).
  */
 function olderBuildSignupProfile(uid: string) {
   return {
@@ -134,9 +136,9 @@ suite("users/{uid} create", () => {
     await assertSucceeds(setDoc(doc(db, "users/u1"), signupProfile("u1")));
   });
 
-  it("still accepts an older build's sign-up, retired fields and all", async () => {
+  it("refuses an older build's sign-up, which carries retired fields (Compat1)", async () => {
     const db = env.authenticatedContext("u1-old").firestore();
-    await assertSucceeds(
+    await assertFails(
       setDoc(doc(db, "users/u1-old"), olderBuildSignupProfile("u1-old"))
     );
   });
@@ -447,6 +449,35 @@ suite("users/{uid} update — retired allow-list entries", () => {
       );
     });
   }
+
+  /* The fields App1 Q24 retired, and setup's age band, stayed writable
+     for builds from before them until Compat1 (19 December 2026). The
+     list is the strip script's, which removes them from stored profiles. */
+  const Q24_RETIRED = (
+    require("./functions/scripts/stripRetiredProfileFields.js") as {
+      RETIRED_PROFILE_FIELDS: readonly string[];
+    }
+  ).RETIRED_PROFILE_FIELDS;
+
+  it("refuses every field App1 Q24 retired, and the old age band", async () => {
+    const uid = "rt-q24";
+    await seedProfile(uid);
+    const db = env.authenticatedContext(uid).firestore();
+    const admitted: string[] = [];
+    for (const field of [...Q24_RETIRED, "ageRange"]) {
+      try {
+        await setDoc(
+          doc(db, `users/${uid}`),
+          { [field]: null },
+          { merge: true }
+        );
+        admitted.push(field);
+      } catch {
+        // Refused, as it should be.
+      }
+    }
+    expect(admitted).toEqual([]);
+  }, 60_000);
 
   it("the subcollections themselves are still writable", async () => {
     // Removing the profile-field entry must not touch the real storage —

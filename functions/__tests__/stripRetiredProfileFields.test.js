@@ -6,6 +6,9 @@
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const require = createRequire(import.meta.url);
 const {
@@ -13,12 +16,28 @@ const {
   fieldDelete,
 } = require("./helpers/memoryFirestore.cjs");
 const {
+  RETIRED_PROFILE_FIELDS,
   RETIRED_PROFILE_PATHS,
   storedRetiredPaths,
   stripRetiredProfileFields,
   parseArgs,
 } = require("../scripts/stripRetiredProfileFields");
-const { RETIRED_PROFILE_FIELDS } = require("../profileSanitizer");
+const {
+  PROFILE_ALLOWED_FIELDS,
+  SERVER_MANAGED_PROFILE_FIELDS,
+} = require("../profileSanitizer");
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+/** The field names in firestore.rules' allowedUserFields(). */
+function rulesAllowList() {
+  const rules = readFileSync(resolve(repoRoot, "firestore.rules"), "utf8");
+  const body = rules.match(
+    /function allowedUserFields\(\)\s*\{\s*return\s*\[([\s\S]*?)\];/
+  );
+  if (!body) throw new Error("could not locate allowedUserFields()");
+  return [...body[1].matchAll(/'([a-zA-Z0-9_]+)'/g)].map((m) => m[1]);
+}
 
 const DELETE = fieldDelete();
 
@@ -67,12 +86,22 @@ const seeded = () =>
   });
 
 describe("stripRetiredProfileFields", () => {
-  it("strips exactly the sanitiser's retired fields and program.startWeight", () => {
-    // One list (pinned to the registry by profileFieldRegistry.test.ts).
+  it("strips exactly the retired fields and program.startWeight", () => {
     expect(RETIRED_PROFILE_PATHS).toEqual([
       ...RETIRED_PROFILE_FIELDS,
       "program.startWeight",
     ]);
+  });
+
+  it("no retired field is writable again, by a client or a callable", () => {
+    // Compat1: the rules refuse a client write of one, and the setup and
+    // plan callables drop one, so a stripped profile stays stripped.
+    const writable = new Set([
+      ...rulesAllowList(),
+      ...PROFILE_ALLOWED_FIELDS,
+      ...SERVER_MANAGED_PROFILE_FIELDS,
+    ]);
+    expect(RETIRED_PROFILE_FIELDS.filter((f) => writable.has(f))).toEqual([]);
   });
 
   it("finds a stored null, and a key inside the program map", () => {

@@ -127,7 +127,6 @@ export interface PerformanceDoc {
 
   // Plan adjustments (future use)
   planAdjustments: {
-    lift: string[];
     run: string[];
   };
 
@@ -183,7 +182,6 @@ export interface PerformanceWeekDoc {
   };
 
   planAdjustments?: {
-    lift: string[];
     run: string[];
   };
 

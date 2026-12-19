@@ -8,11 +8,11 @@
  * App1's grill, Q24: "Fields that do nothing are deleted, one PR per
  * document, with a script that strips stored copies." The profile document
  * `users/{uid}` lost the fields that nothing read, and the `startWeight`
- * key inside its `program` map. No build from that release on writes them; this
- * removes the copies already stored, and exactly those paths:
- * `RETIRED_PROFILE_FIELDS` in functions/profileSanitizer.js (pinned to the
- * registry's `retired` entries, src/lib/profileFieldRegistry.ts) and
- * `program.startWeight`. Nothing else on a profile is touched.
+ * key inside its `program` map. No build from that release on writes them,
+ * and since Compat1 (19 December 2026) firestore.rules refuses a write of
+ * any of them; this removes the copies already stored, and exactly those
+ * paths: `RETIRED_PROFILE_FIELDS` below and `program.startWeight`. Nothing
+ * else on a profile is touched.
  *
  * Every `users` document is read rather than queried for the fields:
  * several are stored as `null` (`lastLogDate` on every sign-up), and a
@@ -41,10 +41,8 @@
  * profile has nothing left to delete and is not written. The output is
  * counts and the checkpoint path, nothing else about an account.
  *
- * An older build still running writes some of these fields again (the
- * rules allow them until `config/client.minSupportedVersion` is raised past
- * this release), so a dry run after raising it shows what came back, and a
- * second `--apply` removes it.
+ * The rules refuse a client write of these fields, so once stripped they
+ * do not come back.
  *
  * Each profile written fires `onRaceGoalWritten` (the trigger on
  * `users/{uid}`) once. It returns before reading anything, because the
@@ -53,7 +51,35 @@
  */
 
 const { FieldPath } = require("firebase-admin/firestore");
-const { RETIRED_PROFILE_FIELDS } = require("../profileSanitizer");
+
+/** The profile fields nothing reads, retired (App1 Q24, 13 November 2026).
+ *  Neither firestore.rules' allowedUserFields() nor the sanitiser takes
+ *  any of them now (profileFieldParity.cross.test.ts and
+ *  stripRetiredProfileFields.test.js hold both to that). */
+const RETIRED_PROFILE_FIELDS = Object.freeze([
+  "adjustCaloriesForTraining",
+  "aiCalorieAdjustment",
+  "appleProductId",
+  "autoPostBadges",
+  "autoPostRuns",
+  "autoPostWorkouts",
+  "crewId",
+  "currentStreak",
+  "defaultVisibility",
+  "email",
+  "enableRolloverCalories",
+  "goal",
+  "lastLogDate",
+  "longestStreak",
+  "macroTargets",
+  "targetCarbs",
+  "targetFat",
+  "targetFiber",
+  "targetSodium",
+  "targetSugar",
+  "tdeeBase",
+  "updatedAt",
+]);
 
 /** One batch per page, well under Firestore's 500 writes. */
 const PAGE_SIZE = 200;
@@ -179,6 +205,7 @@ function parseArgs(args) {
 }
 
 module.exports = {
+  RETIRED_PROFILE_FIELDS,
   RETIRED_PROFILE_PATHS,
   storedRetiredPaths,
   stripRetiredProfileFields,

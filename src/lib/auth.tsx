@@ -188,8 +188,8 @@ export interface UserProfileCore {
    * XB1's comparison group (and setup while its switch was off), and an
    * account set up before v2 or from an older client has none. The app
    * reads none of it, as every account takes the one first-week journey:
-   * it stays for the activation report and for app builds from before
-   * App1, which still route on it.
+   * it stays for the activation report
+   * (`scripts/report-first-week-activation.js`).
    */
   activationJourneyVersion?: 1 | 2;
   /** First completed setup's platform, stamped by the server. */
@@ -239,7 +239,8 @@ export interface UserProfileFitness {
      a top-level `goal`: the nutrition phase is `program.goal`, read through
      `getNutritionPhase` (src/lib/nutritionPhase.ts). An older document may
      still carry `currentStreak`, `longestStreak`, `lastLogDate` or `goal`;
-     they are retired (App1 Q24, profileFieldRegistry.ts). */
+     they are retired (App1 Q24) and firestore.rules refuses a write of
+     one. */
   /**
    * The year the person was born, a whole number: the one stored fact about
    * their age (App1, grill Q57 and Q21). Never shown on the profile. Read it
@@ -593,8 +594,9 @@ export interface UserProfileRunning {
 /** Onboarding quiz answers */
 export interface UserProfileOnboarding {
   /** LEGACY: setup's and Settings' age range before the year of birth
-   *  replaced it (App1, Q57). Read by nothing and written by nothing; an
-   *  older account may carry it. */
+   *  replaced it (App1, Q57). Read by nothing and written by nothing, and
+   *  not writable (`legacy` in profileFieldRegistry.ts); an older account
+   *  may carry it. */
   ageRange?: "16-24" | "25-34" | "35-44" | "45-54" | "55+";
   primaryGoal?: "hypertrophy" | "strength" | "fat_loss" | "general" | "running";
   experience?: "beginner" | "intermediate" | "advanced";

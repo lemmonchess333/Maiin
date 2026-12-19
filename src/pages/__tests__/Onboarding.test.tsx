@@ -142,9 +142,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   // jsdom draws no layout: Start my plan scrolls to a name it still needs.
   Element.prototype.scrollIntoView = vi.fn();
-  complete.mockResolvedValue({
-    data: { success: true, activationJourneyVersion: 2 },
-  });
+  complete.mockResolvedValue({ data: { success: true } });
 });
 // A spy left on `buildOnboardingPlan` would be the real builder the next
 // test's own spy calls through, so that spy would call itself.
@@ -263,7 +261,8 @@ describe("onboarding chapters and commit", () => {
     fireEvent.click(commit);
     expect(complete).toHaveBeenCalledTimes(1);
     const payload = complete.mock.calls[0][0];
-    expect(payload.activationJourneyVersion).toBe(2);
+    // The server stamps the journey itself (App1); the app sends none.
+    expect(payload).not.toHaveProperty("activationJourneyVersion");
     expect(payload.onboardingPlatform).toBe("web");
     expect(payload.profileData).not.toHaveProperty("activationJourneyVersion");
     expect(payload.programState).toBe(preview.programState);
@@ -293,7 +292,7 @@ describe("onboarding chapters and commit", () => {
       "targetFat",
     ])
       expect(payload.profileData).not.toHaveProperty(retired);
-    resolve({ data: { success: true, activationJourneyVersion: 2 } });
+    resolve({ data: { success: true } });
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     // The public profile seed leaves the photo alone: sign-up wrote the
     // Google or Apple photo there, and a null erased it.
@@ -313,27 +312,6 @@ describe("onboarding chapters and commit", () => {
     );
     builder.mockRestore();
   });
-  /* App1 (whole-app grill Q27): the answer's journey version decides
-     nothing, even one from a server that still answered 1 or none for its
-     comparison group. Setup ends on the trial offer for an account that can
-     take one (Biz1 call 3, A6). */
-  it.each([1, null, undefined])(
-    "ends on the trial offer whatever journey version the server answers (%s)",
-    async (activationJourneyVersion) => {
-      saveOnboardingDraft("setup-test", draft);
-      complete.mockResolvedValue({
-        data: { success: true, activationJourneyVersion },
-      });
-      open();
-      fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
-      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
-      await waitFor(() =>
-        expect(screen.getByLabelText("Current route")).toHaveTextContent(
-          /^\/trial-offer$/
-        )
-      );
-    }
-  );
   it("shows a recoverable error and retains the intended answers after a failed commit", async () => {
     saveOnboardingDraft("setup-test", draft);
     complete.mockRejectedValue({ code: "functions/permission-denied" });

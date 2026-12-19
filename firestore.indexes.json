@@ -29,24 +29,6 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
-          "fieldPath": "crewId",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "visibility",
-          "order": "ASCENDING"
-        },
-        {
-          "fieldPath": "createdAt",
-          "order": "DESCENDING"
-        }
-      ]
-    },
-    {
-      "collectionGroup": "activities",
-      "queryScope": "COLLECTION",
-      "fields": [
-        {
           "fieldPath": "visibility",
           "order": "ASCENDING"
         },
