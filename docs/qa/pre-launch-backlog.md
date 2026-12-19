@@ -13,6 +13,33 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## The iPhone's own tab bar (DESIGN_DECISIONS §14z, 19 December 2026)
+
+On iPhone the five tabs are UIKit's `UITabBar` (`TroposTabBarPlugin.swift`),
+driven by the page (`NativeTabBar`). Unit tests pin what the page sends and
+what a tap does, and the iOS Simulator run on the pull request showed the
+bar; what only a phone shows is how it feels in the hand.
+
+- [ ] **It is the system's bar.** On iOS 26 or later, Passing: the bar is
+      the system's glass with the selection capsule; on iOS 18 the
+      system's frosted bar. Our five icons, outline when closed and filled
+      when open, in the label colour; no tab lit on Settings or `/upgrade`.
+- [ ] **Taps.** Passing: a tab opens at once; tapping the open tab
+      scrolls its page to the top, and on Social refreshes the feed; from
+      a page under a tab (Train's plan) its tab goes back to Train.
+- [ ] **It steps aside.** Passing: it goes on a pushed page (Settings, a
+      workout, a run's page), while the keyboard is up, on the run screen
+      and on Pro, and while any sheet, dialog, the camera or the guide's
+      card is open; it comes back when they close, with no gap or overlap
+      at the foot of the page and the mini bar of a live session just
+      above it.
+- [ ] **Social's dot.** With something unread in the tray, Passing: a
+      small dot in the label colour on Social, and VoiceOver reads
+      "Social, new activity, tab, 4 of 5".
+- [ ] **Theme and text size.** Passing: switching Light and Dark in
+      Units & appearance turns the bar with the page; at the largest
+      accessibility text size a long press on a tab shows its name large.
+
 ## What fits the rest of today (18 December 2026)
 
 Food offers up to three of the person's own foods at portions that fit
@@ -8667,7 +8694,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
