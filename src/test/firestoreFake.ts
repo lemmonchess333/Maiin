@@ -741,8 +741,12 @@ export class FirestoreFake {
     data: Record<string, unknown>,
     opts?: { merge?: boolean }
   ): void {
-    const prev = opts?.merge ? (this.docs.get(ref.path) ?? {}) : {};
-    this.docs.set(ref.path, resolveWrite(prev, data));
+    this.docs.set(
+      ref.path,
+      opts?.merge
+        ? resolveMerge(this.docs.get(ref.path) ?? {}, data)
+        : resolveWrite({}, data)
+    );
     this.writes.push({
       op: opts?.merge ? "set:merge" : "set",
       path: ref.path,
@@ -909,6 +913,41 @@ function resolveWrite(
   return next;
 }
 
+function isPlainMap(value: unknown): value is Record<string, unknown> {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    Object.getPrototypeOf(value) === Object.prototype
+  );
+}
+
+/**
+ * Apply a `setDoc(…, { merge: true })`. The SDK merges at the LEAF: a map
+ * in the patch names only the keys it carries, so `{ a: { b: 1 } }` sets
+ * `a.b` and leaves the rest of `a` alone, and a sentinel inside a map
+ * resolves there (`{ a: { b: deleteField() } }` removes `a.b`). An empty
+ * map is a leaf and replaces the field.
+ *
+ * Until 2026-12-18 this replaced the whole map, so a write that added one
+ * key to a map lost every other key here and kept them in production, and
+ * a nested `deleteField()` was stored as a value.
+ */
+function resolveMerge(
+  prev: Record<string, unknown>,
+  patch: Record<string, unknown>
+): Record<string, unknown> {
+  let next: Record<string, unknown> = { ...prev };
+  for (const [key, value] of Object.entries(patch)) {
+    if (isPlainMap(value) && Object.keys(value).length > 0) {
+      const child = prev[key];
+      next[key] = resolveMerge(isPlainMap(child) ? child : {}, value);
+    } else {
+      next = resolveWrite(next, { [key]: value });
+    }
+  }
+  return next;
+}
+
 /**
  * Apply an `updateDoc` patch. Unlike `setDoc`, where a dot is part of the
  * field name, `updateDoc` reads a dotted key as a FIELD PATH: `"a.b"` is
@@ -934,12 +973,7 @@ function setAtPath(
 ): Record<string, unknown> {
   if (rest.length === 0) return resolveWrite(data, { [field]: value });
   const child = data[field];
-  const map =
-    child !== null &&
-    typeof child === "object" &&
-    Object.getPrototypeOf(child) === Object.prototype
-      ? (child as Record<string, unknown>)
-      : {};
+  const map = isPlainMap(child) ? child : {};
   return { ...data, [field]: setAtPath(map, rest, value) };
 }
 

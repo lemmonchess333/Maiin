@@ -41,7 +41,9 @@
  * account stays in a finished race's result.
  *
  * WHAT COUNTS. The runs the per-person path counts, by the same functions:
- * eligible (`isVolumeEligibleRun`), held to the shared-credit bounds
+ * eligible where other people see it (`isSharedEligibleRun`: not a run
+ * added from Apple Health that no device recorded, Run31), held to the
+ * shared-credit bounds
  * (`runChallengeIncrements` → `runMetersFor`), dated inside the goal's
  * window (`challengeContainsActivityDate`), and still saved when the
  * transaction runs. A restricted account adds nothing: a restriction
@@ -62,7 +64,7 @@
  * and a transaction of three reads and up to three writes.
  */
 
-const { isVolumeEligibleRun } = require("./runEligibility");
+const { isSharedEligibleRun } = require("./runEligibility");
 const { runChallengeIncrements } = require("./challengeBackfill");
 const {
   challengeContainsActivityDate,
@@ -99,7 +101,7 @@ function communityGoalKm(challenge) {
  * nowhere (ineligible, or past the shared-credit bounds).
  */
 function communityGoalMeters(data) {
-  if (!isVolumeEligibleRun(data)) return 0;
+  if (!isSharedEligibleRun(data)) return 0;
   const km = runChallengeIncrements(data).find(
     (inc) => inc.metric === "total_km"
   );

@@ -8006,6 +8006,48 @@ card. Unit-tested; no phone has drawn it.
       Passing: the sheet's text says Tropos reads the daily step count to
       check the activity level the calorie target assumes.
 
+## Runs from Apple Health: asked once, then added (Run31, 2026-12-18)
+
+Affects: Home (the offer "Add your runs from Apple Health" to a plan with
+running, the question "Found 3 runs. Add them?", then a line for each run
+added since, with Remove), Settings → Apple Health (Runs, the switch), a
+run's page ("From Apple Health · Apple Watch"), and the Health permission
+text iOS shows. The web shows a sample and reads nothing. Unit-tested and
+drawn on the web with the sample; no phone has read a real workout.
+
+- [ ] **Which sources count for others.** Record a run on an Apple Watch,
+      one in another app that writes to Health (Strava or Nike Run Club),
+      and add one by hand in Health (Browse, Activity, Workouts, Add
+      Data). Then turn the switch on. Passing: the watch run shows "Apple
+      Watch" and no "Counts for you only"; the other two show "Counts for
+      you only". If a watch or iPhone run says "Counts for you only", its
+      `sourceId` (Console, filter `Health`) goes into `recordedByDevice`
+      in `healthRunImport.ts`.
+- [ ] **The question, once.** A plan with running, and runs in Health from
+      the last 30 days. Tap the offer on Home. Passing: iOS asks to read
+      workouts, its words naming running workouts; then the sheet lists
+      the runs; Add puts them in history and the week's count with a toast
+      saying how many, and the offer goes.
+- [ ] **No means no.** On a second account tap No thanks, and on a third
+      the ✕ on the offer. Passing: nothing is added, the offer does not
+      come back after a relaunch, and Settings → Apple Health shows the
+      switch off.
+- [ ] **Added as they arrive.** With it on, record a run on the watch,
+      let it reach Health on the phone, then open Tropos. Passing: Home
+      shows "Added from Apple Health" with the run within a few seconds;
+      Remove takes it out of history, it is not added at the next open,
+      and it is still in the Health app.
+- [ ] **Never twice.** With Save workouts to Apple Health on, record a run
+      in Tropos, and a phone-led watch run. Passing: neither is added a
+      second time.
+- [ ] **Counts for others.** In a league or a challenge, add the watch run
+      and the hand-entered one. Passing: the watch run moves the standing
+      and the other does not, and its page says "Counts for you, not in
+      leagues or challenges."
+- [ ] **A second phone.** Sign in to the same account on another iPhone.
+      Passing: Home offers it there, and iOS asks there before anything is
+      read.
+
 ## The weekly review ends on the week ahead (App1 Q36, 2026-11-13)
 
 Affects: the review's last card (`WeekAheadEnding`): the week's seven days
@@ -8625,7 +8667,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,

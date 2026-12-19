@@ -55,6 +55,8 @@ import { KEPT_ROUTE_POINTS } from "@/lib/routeSegments";
 import { useRunPlacings } from "@/hooks/useRunPlacings";
 import type { PlacedRun } from "@/lib/runPlacings";
 import { keptBestEfforts, parseSavedRun } from "@/lib/savedRuns";
+import { healthImportOf } from "@/lib/healthRunRecord";
+import { HEALTH_RUNS_COPY, sourceLine } from "@/lib/healthRunCopy";
 import ElevationProfile from "../components/analytics/ElevationProfile";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -445,6 +447,8 @@ function RunDetailContent() {
       year: "numeric",
     }) ?? "";
 
+  const healthSource = healthImportOf(run.healthImport);
+
   const handleShare = () => {
     haptic("light");
     setShareOpen(true);
@@ -758,6 +762,19 @@ function RunDetailContent() {
             {dateStr}
             {treadmillNote}
           </p>
+          {/* A run added from Apple Health says so, and what recorded it
+              (Run31). One no Apple Watch or iPhone recorded also says
+              what it does not count toward (call 3). */}
+          {healthSource && (
+            <p dir="auto" className="mt-1 text-sm text-muted-foreground">
+              {sourceLine(healthSource.sourceName)}
+              {!healthSource.recordedByDevice && (
+                <span className="block">
+                  {HEALTH_RUNS_COPY.sourceOwnRecord}
+                </span>
+              )}
+            </p>
+          )}
         </div>
 
         <RunStatGrid

@@ -14,16 +14,24 @@
  * one holding today in their timezone, UTC when they have none.
  * `weekEndsAt` is when it ends there.
  *
- * The league reads it (lib/leagues.js). It was written for the friends
- * board (Polish2 call 5), which kept a tally in `friendsBoard/{uid}` for
- * someone who chose Show my week. The board went on 12 November 2026
+ * Two tallies. `tallyWeek` is the person's own week, which their weekly
+ * review email reads. `tallySharedWeek` is the week other people see, which
+ * the league (lib/leagues.js) and a Space's week (lib/spaceWeeks.js) read:
+ * the same count without a run added from Apple Health that no device
+ * recorded (Run31 call 3, `isSharedEligibleRun`).
+ *
+ * It was written for the friends board (Polish2 call 5), which kept a
+ * tally in `friendsBoard/{uid}` for someone who chose Show my week. The board went on 12 November 2026
  * (Trim1 call 3(a)): its collection, its writers and its callable are
  * gone, and this file kept the counting the league shares. Account
  * deletion still deletes a `friendsBoard/{uid}` left from before, and
  * scripts/purgeFriendsBoardDocs.js deletes the ones still stored.
  */
 
-const { isVolumeEligibleRun } = require("./runEligibility");
+const {
+  isVolumeEligibleRun,
+  isSharedEligibleRun,
+} = require("./runEligibility");
 const { liftVolumeKgFor, runMetersFor } = require("./lifetimeAccrual");
 const { localDateKeyInTz } = require("./streakNudge");
 
@@ -126,9 +134,15 @@ function tallyWeek(workouts, runs) {
   };
 }
 
+/** One week's figures as other people see them (the header). */
+function tallySharedWeek(workouts, runs) {
+  return tallyWeek(workouts, runs.filter(isSharedEligibleRun));
+}
+
 module.exports = {
   weekKeyOf,
   localMidnightMs,
   currentWeek,
   tallyWeek,
+  tallySharedWeek,
 };

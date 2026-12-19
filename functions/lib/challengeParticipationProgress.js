@@ -8,7 +8,7 @@ const {
 } = require("./challengeActivityWindow");
 const { backfillQueryWindow } = require("./challengeBackfill");
 const { resolveTier } = require("./challengeTiers");
-const { isVolumeEligibleRun } = require("./runEligibility");
+const { isSharedEligibleRun } = require("./runEligibility");
 const { creditableSessionSeconds } = require("./sharedCreditBounds");
 
 function isParticipationMetric(metric) {
@@ -48,7 +48,7 @@ function participationValue(challenge, workouts, runs) {
     // The eligibility predicate also serves older, loosely shaped records.
     // These new goals accept only the finite numeric saved-run shape.
     if (
-      !isVolumeEligibleRun(data) ||
+      !isSharedEligibleRun(data) ||
       typeof data.distance !== "number" ||
       !Number.isFinite(data.distance) ||
       typeof data.duration !== "number" ||

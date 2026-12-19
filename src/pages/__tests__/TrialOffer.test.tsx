@@ -56,12 +56,31 @@ vi.mock("@/hooks/useProCheckout", () => ({
 vi.mock("@/lib/lifecycleAnalytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/paywallAnalytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+// The plan card reads the plan just built through the one Firestore fake
+// (ADR-0009).
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {} }));
 
 import TrialOffer from "../TrialOffer";
 import { track } from "@/lib/lifecycleAnalytics";
 import { toast } from "@/lib/toast";
 import { TRIAL_OFFER } from "@/test/journeyScreens";
-import { PRO_FROM_DAY_ONE } from "@/components/paywall/proIncludesCopy";
+import {
+  PRO_FROM_DAY_ONE,
+  TRAINING_MACROS,
+} from "@/components/paywall/proIncludesCopy";
+import { TRIAL_OFFER_COPY } from "@/lib/trialOffer";
+import { trialPlanCard } from "@/lib/trialPlanCard";
+import {
+  nextWeekOf,
+  pickFirstWeek,
+  thisWeekOf,
+  type FirstWeekInput,
+} from "@/lib/firstWeekPicture";
+import { localDateString } from "@/lib/dateHelpers";
+import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
+import { FREE_RUNNER, HYBRID, roll, setUpOn } from "@/test/firstWeekPlans";
+import type { OnboardingDraft } from "@/lib/onboardingDraft";
 
 function Where() {
   return <output aria-label="Current route">{useLocation().pathname}</output>;
@@ -90,8 +109,29 @@ function phone() {
   h.plans = PRO_PLANS;
 }
 
+/** An account whose plan setup has just built today, as the offer meets
+ *  it: the profile signed in, the plan stored. */
+function planBuilt(answers: Partial<OnboardingDraft> = {}): FirstWeekInput {
+  const input = setUpOn(localDateString(new Date()), answers);
+  h.profile = input.profile as unknown as Record<string, unknown>;
+  seedFirestore({
+    "users/trial-uid/programState/current": input.programState as never,
+  });
+  return input;
+}
+
+/** The card's words for that plan, as the week reads today. */
+function wordsFor(input: FirstWeekInput) {
+  const { week, which } = pickFirstWeek(
+    thisWeekOf(input),
+    nextWeekOf(input, roll)
+  );
+  return trialPlanCard({ ...input, week, which });
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
+  resetFirestore();
   localStorage.clear();
   sessionStorage.clear();
   window.scrollTo = vi.fn();
@@ -110,8 +150,14 @@ describe("the trial offer at the end of setup", () => {
     expect(
       screen.getByRole("heading", { name: "Try Pro free for 7 days" })
     ).toBeInTheDocument();
+    // While the plan is read, the macros line is said of it, as it is of
+    // most plans once read (the plan card's test below).
     for (const line of PRO_FROM_DAY_ONE)
-      expect(screen.getByText(line)).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          line === TRAINING_MACROS ? TRIAL_OFFER_COPY.planMacros : line
+        )
+      ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Start free trial" })
     ).toBeInTheDocument();
@@ -327,5 +373,55 @@ describe("the trial offer at the end of setup", () => {
       )
     );
     expect(screen.getByRole("button", { name: "Restore" })).toBeEnabled();
+  });
+});
+
+describe("the plan card that opens the offer", () => {
+  it("opens on the plan just built: its week, what it holds, the first session", async () => {
+    phone();
+    const input = planBuilt(HYBRID);
+    const words = wordsFor(input);
+    show();
+    const card = screen.getByTestId("trial-plan-card");
+    await waitFor(() =>
+      expect(card).toHaveAttribute("data-plan-card", "ready")
+    );
+    expect(words).not.toBeNull();
+    expect(card).toHaveTextContent(words!.title);
+    expect(card).toHaveTextContent(words!.first!);
+    // The kicker the journeys find the offer by is the card's.
+    expect(card).toHaveTextContent(TRIAL_OFFER.kicker);
+    // Its week, as Home and Progress draw it, at half height.
+    expect(
+      card.querySelectorAll("[data-dayone-session]").length
+    ).toBeGreaterThan(0);
+    // Pro's macros line is said of the plan above it.
+    expect(screen.getByText(TRIAL_OFFER_COPY.planMacros)).toBeInTheDocument();
+    expect(screen.queryByText(TRAINING_MACROS)).toBeNull();
+    expect(screen.getByText(TRIAL_OFFER_COPY.lead)).toBeInTheDocument();
+  });
+
+  it("holds its place while the plan is read", () => {
+    phone();
+    planBuilt();
+    show();
+    const card = screen.getByTestId("trial-plan-card");
+    expect(card).toHaveAttribute("data-plan-card", "loading");
+    expect(card).toHaveTextContent(TRIAL_OFFER.kicker);
+    // Seven bare days, no bar made up.
+    expect(card.querySelectorAll("[data-dayone-session]")).toHaveLength(0);
+    expect(card.querySelectorAll("[data-dayone-track]")).toHaveLength(7);
+  });
+
+  it("leaves the plain kicker for a person who runs freely, whose week holds no session", async () => {
+    phone();
+    planBuilt(FREE_RUNNER);
+    show();
+    await waitFor(() =>
+      expect(screen.queryByTestId("trial-plan-card")).toBeNull()
+    );
+    expect(screen.getByText(TRIAL_OFFER.kicker)).toBeInTheDocument();
+    // No plan's training days to speak of: the general line.
+    expect(screen.getByText(TRAINING_MACROS)).toBeInTheDocument();
   });
 });

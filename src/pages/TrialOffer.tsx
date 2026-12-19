@@ -2,7 +2,9 @@
  * The trial offer that ends setup (Biz1 call 3, Q72; A6 call 2).
  *
  * One screen, after `completeOnboarding` has built the plan and before
- * Home: what Pro does from the first day, beside a meal photo being read
+ * Home: the plan just built, its week as Home will draw it
+ * (`TrialPlanCard`, owner, 19 December 2026, DESIGN_DECISIONS §14y), what
+ * Pro does from the first day, beside a meal photo being read
  * (`ScanTile`), the trial with what it then costs, and a plain Not now.
  * Every way off it goes Home: Not now, a purchase, a sheet closed, a
  * purchase that failed (its toast says why) and one the store is still
@@ -45,7 +47,13 @@ import {
   meetsTrialOffer,
   TRIAL_OFFER_COPY,
 } from "@/lib/trialOffer";
-import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
+import {
+  FREE_KEEPS,
+  TRAINING_MACROS,
+} from "@/components/paywall/proIncludesCopy";
+import TrialPlanCard from "@/components/paywall/TrialPlanCard";
+import { useFirstWeek } from "@/hooks/useFirstWeek";
+import { trialPlanCard } from "@/lib/trialPlanCard";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/Button";
 import PlanPicker from "@/components/paywall/PlanPicker";
@@ -83,6 +91,18 @@ export default function TrialOffer() {
     selectedPlan
   );
   const { loading, error, startCheckout } = useProCheckout();
+  /* The plan just built, as Home will draw its week (`TrialPlanCard`). */
+  const { read: weekRead, today } = useFirstWeek();
+  const planWords =
+    weekRead.status === "ready"
+      ? trialPlanCard({
+          week: weekRead.week,
+          which: weekRead.which,
+          today,
+          profile,
+          programState: weekRead.programState,
+        })
+      : null;
 
   useEffect(() => {
     if (!meets || !uid) return;
@@ -163,9 +183,14 @@ export default function TrialOffer() {
   const raceGoalBullet = isProRaceDistance(profile?.raceGoal?.distance)
     ? `Your full ${proRaceName(profile.raceGoal.distance)} plan beyond week 1`
     : undefined;
-  const dayOneBullets = raceGoalBullet
-    ? [...TRIAL_OFFER_COPY.dayOne, raceGoalBullet]
-    : TRIAL_OFFER_COPY.dayOne;
+  /* The macros line is said of the plan on the card while it has sessions
+     in it, and while the week is read, which most plans do: a line that
+     changed when the read landed would move the list under it. */
+  const planMacros = weekRead.status === "loading" || planWords !== null;
+  const dayOne = TRIAL_OFFER_COPY.dayOne.map((line) =>
+    line === TRAINING_MACROS && planMacros ? TRIAL_OFFER_COPY.planMacros : line
+  );
+  const dayOneBullets = raceGoalBullet ? [...dayOne, raceGoalBullet] : dayOne;
 
   return (
     <div
@@ -177,9 +202,7 @@ export default function TrialOffer() {
     >
       <div className="flex-1 md:flex-none overflow-y-auto md:overflow-visible min-h-0 pt-5 pb-6 space-y-5">
         <section className="space-y-3" aria-labelledby="trial-offer-heading">
-          <p className="text-sm font-semibold text-primary">
-            {TRIAL_OFFER_COPY.kicker}
-          </p>
+          <TrialPlanCard read={weekRead} today={today} words={planWords} />
           <h1
             id="trial-offer-heading"
             className="text-h1 leading-tight tracking-tight font-extrabold text-balance"

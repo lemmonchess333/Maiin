@@ -568,3 +568,44 @@ describe("Apple Health export reconciliation", () => {
     expect(writer.exportWorkout).not.toHaveBeenCalled();
   });
 });
+
+describe("a run added from Apple Health (Run31)", () => {
+  const HEALTH_RUN = "health-5f0c2b1e-0000-4000-8000-000000000001";
+  const added = {
+    ...run,
+    healthImport: {
+      workoutId: "5f0c2b1e-0000-4000-8000-000000000001",
+      sourceName: "Apple Watch",
+      sourceId: "com.apple.health.ABC",
+      recordedByDevice: true,
+      addedAt: 1,
+    },
+  };
+
+  it("is never written back to Health, where it already is", async () => {
+    seedRun(HEALTH_RUN, added);
+    queueHealthWorkoutExport("u1", HEALTH_RUN, true);
+    await reconcilePendingHealthExports("u1");
+    expect(writer.exportWorkout).not.toHaveBeenCalled();
+    expect(
+      readDoc(`users/u1/healthWorkoutExports/${HEALTH_RUN}`)
+    ).toBeUndefined();
+    // The same run without the mark is one Tropos recorded, and is written.
+    seedRun("run-1", run);
+    queueHealthWorkoutExport("u1", "run-1", true);
+    await reconcilePendingHealthExports("u1");
+    expect(writer.exportWorkout).toHaveBeenCalledOnce();
+    expect(writer.exportWorkout.mock.calls[0][0]).toMatchObject({
+      runId: "run-1",
+    });
+  });
+
+  it("removed from Tropos, it leaves the person's workout in Health", async () => {
+    seedRun(HEALTH_RUN, added);
+    expect(queueHealthWorkoutDeletion("u1", HEALTH_RUN)).toBe(true);
+    expect(pendingHealthWorkoutExports("u1")).toEqual([]);
+    await deleteDoc(doc(db, "users", "u1", "runs", HEALTH_RUN));
+    await reconcilePendingHealthExports("u1");
+    expect(writer.deleteWorkout).not.toHaveBeenCalled();
+  });
+});

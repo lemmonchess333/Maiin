@@ -109,7 +109,9 @@ submitting".
       to the user and none is used for tracking; Crash Data is there for
       app functionality; Email Address and Other Usage Data also carry
       "Developer's Advertising or Marketing"; Photos and Health and
-      Fitness need no change for Cloud Vision or sleep and heart.
+      Fitness need no change for Cloud Vision or sleep and heart, and
+      Fitness covers the runs read from Apple Health (Run31), which are
+      stored with the account as every run is.
       From: "Privacy and consent for App Review"; "Crash reports from the
       phone"; "The emails a person chose"; "Photos other people see are
       screened for nudity"; "Readiness, and the Health plugin that reads
@@ -174,14 +176,16 @@ submitting".
       "Share usage analytics turns Google Analytics off".
 - [ ] **6. Each permission prompt, once, with its reason.** On a fresh
       install: open the food camera, save a share card's image to Photos,
-      start a first run with auto-pause on, connect Apple Health, and after
-      a first workout tap Remind me (and pair a heart rate strap if you
+      start a first run with auto-pause on, connect Apple Health, tap Add
+      your runs from Apple Health on Home, and after a first workout tap
+      Remind me (and pair a heart rate strap if you
       have one). Passing: each iOS prompt comes only at that moment, its
       words say why, and refusing it still lets the flow go on.
       From: "Privacy and consent for App Review"; "The one ask for
       notifications"; "Auto-pause reads the phone's motion as well as GPS";
       "Readiness, and the Health plugin that reads sleep and heart"; "Steps
-      offer a change to activity level".
+      offer a change to activity level"; "Runs from Apple Health: asked
+      once, then added".
 - [ ] **7. The AI question.** On a Pro or trial account that has never been
       asked, take a meal photo in Food. Passing: "Send food to Google for
       analysis?" shows over the scanner and Allow analyses that photo; on a

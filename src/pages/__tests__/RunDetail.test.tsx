@@ -413,6 +413,48 @@ describe("RunDetail — a treadmill run says so", () => {
   });
 });
 
+/* Run31: a run added from Apple Health says where it came from, and one
+   no Apple Watch or iPhone recorded says what it does not count toward. */
+describe("RunDetail — a run added from Apple Health says so", () => {
+  const fromHealth = (healthImport: Record<string, unknown>) =>
+    savedRun({ points: [], splits: [], activityType: "freerun", healthImport });
+
+  it("names the watch that recorded it", () => {
+    h.run = fromHealth({
+      workoutId: "5f0c2b1e-0000-4000-8000-000000000001",
+      sourceName: "Ana’s Apple Watch",
+      sourceId: "com.apple.health.9F1C",
+      recordedByDevice: true,
+      addedAt: 1,
+    });
+    renderDetail();
+    expect(
+      screen.getByText("From Apple Health · Ana’s Apple Watch")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/not in leagues/)).toBeNull();
+  });
+
+  it("says a typed-in run counts for its owner alone", () => {
+    h.run = fromHealth({
+      workoutId: "5f0c2b1e-0000-4000-8000-000000000002",
+      sourceName: "Health",
+      sourceId: "com.apple.Health",
+      recordedByDevice: false,
+      addedAt: 1,
+    });
+    renderDetail();
+    expect(screen.getByText(/^From Apple Health/)).toHaveTextContent(
+      "From Apple HealthCounts for you, not in leagues or challenges."
+    );
+  });
+
+  it("says nothing of Health on a run Tropos recorded", () => {
+    h.run = savedRun({});
+    renderDetail();
+    expect(screen.queryByText(/Apple Health/)).toBeNull();
+  });
+});
+
 describe("RunDetail — the route replay", () => {
   it("leaves no timer behind when the page closes as a replay ends", async () => {
     h.run = savedRun();

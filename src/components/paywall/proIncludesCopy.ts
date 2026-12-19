@@ -13,7 +13,7 @@ import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
  *  line. The server caps Pro scans (`DAILY_AI_LIMITS`), so the
  *  photo line names the cap, not "unlimited". */
 const PHOTO_LOGGING = `AI photo food logging, up to ${DAILY_AI_LIMITS.pro.image_ai} scans a day`;
-const TRAINING_MACROS = "Macros that shift with your training";
+export const TRAINING_MACROS = "Macros that shift with your training";
 const READINESS = "Readiness from your sleep and heart rate in Apple Health";
 
 export const PRO_INCLUDES: readonly string[] = [

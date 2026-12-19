@@ -39,6 +39,7 @@ import { starterGoalReached } from "@/features/program/starterProgress";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { recordHomeReady } from "@/lib/perfTelemetry";
 import NewBadgeRow from "@/components/home/NewBadgeRow";
+import HealthRunsRow from "@/components/home/HealthRunsRow";
 import YearRecapRow from "@/components/home/YearRecapRow";
 
 import { useSubscription } from "@/lib/subscription";
@@ -1662,6 +1663,14 @@ export default function Home() {
       {newBadge && !badgeOpen && (
         <NewBadgeRow name={newBadge.name} onOpen={() => setBadgeOpen(true)} />
       )}
+
+      {/* Runs from Apple Health (Run31): the offer for someone whose plan
+          has running, the question naming what was found, or the run
+          that arrived since the app was last open. Renders nothing for
+          anyone else. */}
+      <SectionErrorBoundary sectionName="health-runs">
+        <HealthRunsRow runner={planKind.runs} />
+      </SectionErrorBoundary>
 
       {/* The week before a yearly Pro plan renews: the year, opened on tap
           (App1 Q56). Renders nothing for anyone else. */}

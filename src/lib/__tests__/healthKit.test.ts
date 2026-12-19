@@ -16,6 +16,7 @@ const plugin = {
   requestAuthorization: vi.fn(),
   queryAggregated: vi.fn(),
   readSamples: vi.fn(),
+  queryWorkouts: vi.fn(),
 };
 vi.mock("@capgo/capacitor-health", () => {
   return { Health: capacitorPlugin(plugin) };
@@ -38,9 +39,11 @@ import {
   openHealthSettings,
   readDailyAverages,
   readDailyStepTotals,
+  readRunningWorkouts,
   readSleepSamples,
   requestBodySignalsReadPermission,
   requestStepsReadPermission,
+  requestWorkoutsReadPermission,
 } from "../healthKit";
 
 beforeEach(() => {
@@ -60,6 +63,8 @@ describe("on the web", () => {
       await readDailyAverages("restingHeartRate", new Date(), new Date())
     ).toBeNull();
     expect(await readDailyStepTotals(new Date(), new Date())).toBeNull();
+    expect(await requestWorkoutsReadPermission()).toBe("denied");
+    expect(await readRunningWorkouts(new Date(), new Date())).toBeNull();
     await openHealthSettings();
     for (const fn of Object.values(plugin)) expect(fn).not.toHaveBeenCalled();
     expect(watchRun.openAppSettings).not.toHaveBeenCalled();
@@ -234,7 +239,9 @@ describe("readiness's sleep and heart, in the iOS app", () => {
     );
     // A bare-day bucket from queryAggregated is that day in every timezone.
     plugin.queryAggregated.mockResolvedValueOnce({
-      samples: [{ startDate: "2026-11-12", value: 52, values: {}, unit: "bpm" }],
+      samples: [
+        { startDate: "2026-11-12", value: 52, values: {}, unit: "bpm" },
+      ],
     });
     expect(
       await readDailyAverages("restingHeartRate", day, new Date())
@@ -244,9 +251,21 @@ describe("readiness's sleep and heart, in the iOS app", () => {
     // reads raw samples and averages them by local day, dropping zeros.
     plugin.readSamples.mockResolvedValueOnce({
       samples: [
-        { startDate: new Date(2026, 10, 12, 6, 0, 0).toISOString(), value: 38, unit: "ms" },
-        { startDate: new Date(2026, 10, 12, 8, 0, 0).toISOString(), value: 44, unit: "ms" },
-        { startDate: new Date(2026, 10, 12, 9, 0, 0).toISOString(), value: 0, unit: "ms" },
+        {
+          startDate: new Date(2026, 10, 12, 6, 0, 0).toISOString(),
+          value: 38,
+          unit: "ms",
+        },
+        {
+          startDate: new Date(2026, 10, 12, 8, 0, 0).toISOString(),
+          value: 44,
+          unit: "ms",
+        },
+        {
+          startDate: new Date(2026, 10, 12, 9, 0, 0).toISOString(),
+          value: 0,
+          unit: "ms",
+        },
         { startDate: "2026-11-13", value: 51, unit: "ms" },
       ],
     });
@@ -262,5 +281,114 @@ describe("readiness's sleep and heart, in the iOS app", () => {
         ascending: true,
       })
     );
+  });
+});
+
+describe("runs from Apple Health, in the iOS app (Run31)", () => {
+  const start = new Date("2026-11-18T00:00:00Z");
+  const end = new Date("2026-12-18T00:00:00Z");
+  const workout = (n: number) => ({
+    workoutType: "running",
+    platformId: `5F0C2B1E-0000-4000-8000-00000000000${n}`,
+    startDate: `2026-12-0${n}T07:00:00.000Z`,
+    endDate: `2026-12-0${n}T07:26:00.000Z`,
+    duration: 1500,
+    totalDistance: 5000,
+    totalEnergyBurned: 410,
+    sourceName: "Apple Watch",
+    sourceId: "com.apple.health.ABC",
+    metadata: { HKIndoorWorkout: "0" },
+  });
+
+  it("asks to read workouts and nothing else, and to write nothing", async () => {
+    plugin.requestAuthorization.mockResolvedValueOnce({});
+    expect(await requestWorkoutsReadPermission()).toBe("granted");
+    expect(plugin.requestAuthorization).toHaveBeenCalledWith({
+      read: ["workouts"],
+    });
+    plugin.requestAuthorization.mockRejectedValueOnce(new Error("no"));
+    expect(await requestWorkoutsReadPermission()).toBe("denied");
+  });
+
+  it("reads running workouts alone, oldest first, and never their energy", async () => {
+    plugin.queryWorkouts.mockResolvedValueOnce({
+      workouts: [workout(1), workout(2)],
+    });
+    const read = await readRunningWorkouts(start, end);
+    expect(plugin.queryWorkouts).toHaveBeenCalledTimes(1);
+    expect(plugin.queryWorkouts).toHaveBeenCalledWith({
+      workoutType: "running",
+      startDate: start.toISOString(),
+      endDate: end.toISOString(),
+      limit: 100,
+      ascending: true,
+    });
+    expect(read).toEqual([
+      {
+        platformId: workout(1).platformId,
+        startDate: workout(1).startDate,
+        endDate: workout(1).endDate,
+        duration: 1500,
+        totalDistance: 5000,
+        sourceName: "Apple Watch",
+        sourceId: "com.apple.health.ABC",
+        metadata: { HKIndoorWorkout: "0" },
+      },
+      expect.objectContaining({ platformId: workout(2).platformId }),
+    ]);
+    // Calories are Tropos's own estimate: Health's figure is not kept.
+    expect(read?.[0]).not.toHaveProperty("totalEnergyBurned");
+  });
+
+  it("follows the anchor to the next page, and stops when it has none", async () => {
+    plugin.queryWorkouts
+      .mockResolvedValueOnce({ workouts: [workout(1)], anchor: "a1" })
+      .mockResolvedValueOnce({ workouts: [workout(2)], anchor: "a2" })
+      .mockResolvedValueOnce({ workouts: [workout(3)] });
+    const read = await readRunningWorkouts(start, end);
+    expect(read?.map((w) => w.platformId)).toEqual([
+      workout(1).platformId,
+      workout(2).platformId,
+      workout(3).platformId,
+    ]);
+    expect(plugin.queryWorkouts).toHaveBeenCalledTimes(3);
+    expect(plugin.queryWorkouts.mock.calls[1][0]).toMatchObject({
+      anchor: "a1",
+    });
+    expect(plugin.queryWorkouts.mock.calls[2][0]).toMatchObject({
+      anchor: "a2",
+    });
+  });
+
+  it("ends on an anchor that repeats, and after five pages whatever it is told", async () => {
+    plugin.queryWorkouts
+      .mockResolvedValueOnce({ workouts: [workout(1)], anchor: "same" })
+      .mockResolvedValueOnce({ workouts: [workout(2)], anchor: "same" });
+    expect(await readRunningWorkouts(start, end)).toHaveLength(2);
+    expect(plugin.queryWorkouts).toHaveBeenCalledTimes(2);
+
+    plugin.queryWorkouts.mockReset();
+    let page = 0;
+    plugin.queryWorkouts.mockImplementation(async () => ({
+      workouts: [workout(1)],
+      anchor: `page-${page++}`,
+    }));
+    expect(await readRunningWorkouts(start, end)).toHaveLength(5);
+    expect(plugin.queryWorkouts).toHaveBeenCalledTimes(5);
+    plugin.queryWorkouts.mockReset();
+  });
+
+  it("is null, never an empty list, when Health could not be read", async () => {
+    plugin.queryWorkouts.mockRejectedValueOnce(new Error("not authorised"));
+    expect(await readRunningWorkouts(start, end)).toBeNull();
+    // A page that fails part way is a failed read too: half a month is not
+    // the month.
+    plugin.queryWorkouts
+      .mockResolvedValueOnce({ workouts: [workout(1)], anchor: "a1" })
+      .mockRejectedValueOnce(new Error("bridge gone"));
+    expect(await readRunningWorkouts(start, end)).toBeNull();
+    // No workouts is an answer.
+    plugin.queryWorkouts.mockResolvedValueOnce({ workouts: [] });
+    expect(await readRunningWorkouts(start, end)).toEqual([]);
   });
 });

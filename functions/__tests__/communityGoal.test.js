@@ -109,6 +109,19 @@ describe("communityGoalMeters", () => {
     expect(communityGoalMeters(run("2026-11-03", 600000, 300000))).toBe(0);
     expect(communityGoalMeters(run("2026-11-03", 20000, 480))).toBe(0);
   });
+
+  it("takes a run added from Apple Health only when a device recorded it (Run31)", () => {
+    const added = (recordedByDevice) => ({
+      ...run("2026-11-03", 5000),
+      healthImport: { workoutId: "A1", sourceId: "x", recordedByDevice },
+    });
+    expect(communityGoalMeters(added(true))).toBe(5000);
+    expect(communityGoalMeters(added(false))).toBe(0);
+    // A source that cannot be told reads as typed by hand.
+    expect(
+      communityGoalMeters({ ...run("2026-11-03", 5000), healthImport: {} })
+    ).toBe(0);
+  });
 });
 
 describe("a saved run", () => {

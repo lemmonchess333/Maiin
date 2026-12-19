@@ -58,6 +58,7 @@ import { isTreadmillRun } from "./runGuards";
 import { elapsedSecondsOf } from "./runElapsed";
 import type { RunPlace } from "@/types/run";
 import type { RunStartWeather } from "./heatAdjustment";
+import { healthImportOf, type HealthImport } from "./healthRunRecord";
 
 export interface RunSummaryItem {
   id: string;
@@ -168,6 +169,11 @@ export interface SavedRun extends RunSummaryItem {
   /** Run28 call 4: the run was saved as the goal race, so it keeps its
    *  `racePrediction`, and its time is its elapsed time. */
   goalRace?: boolean;
+  /** Run31: the run was added from Apple Health, and what the app kept
+   *  about the workout. Absent on every other run. Such a run counts for
+   *  its owner as any run does, and in what other people see only when a
+   *  device recorded it (`isSharedEligible`). */
+  healthImport?: HealthImport;
 }
 
 /**
@@ -419,6 +425,9 @@ export function parseSavedRun(id: string, data: DocumentData): SavedRun | null {
     ...(bestEfforts.length > 0 ? { bestEfforts } : {}),
     ...(elapsedSeconds !== null ? { elapsedSeconds } : {}),
     ...(data.racePrediction?.v === 1 ? { goalRace: true } : {}),
+    ...(healthImportOf(data.healthImport)
+      ? { healthImport: healthImportOf(data.healthImport)! }
+      : {}),
     ...(heartRateSummaryOf(data.heartRate)
       ? { heartRate: heartRateSummaryOf(data.heartRate)! }
       : {}),
