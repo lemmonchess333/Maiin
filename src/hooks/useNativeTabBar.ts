@@ -31,3 +31,17 @@ export function useNativeTabBar(
   }, [status, tabs]);
   return status;
 }
+
+/** How the app's tab bar looks here: the iPhone's own (shown, or being
+ *  set up) or the web's. A drawing of the app, such as the Pro offer's
+ *  demo, draws the bar the person sees under it. */
+export type TabBarLook = "web" | "iphone";
+
+export function useTabBarLook(): TabBarLook {
+  const status = useSyncExternalStore(
+    watchNativeTabBarStatus,
+    nativeTabBarStatus,
+    () => "web" as const
+  );
+  return status === "web" ? "web" : "iphone";
+}

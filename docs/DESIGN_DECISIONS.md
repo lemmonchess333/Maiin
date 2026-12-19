@@ -1007,3 +1007,13 @@ Benchmarked against Runna, Hevy, and Strava:
   with no icon in the app keep the web's bar (`useNativeTabBar`); so do
   every Chromium capture and journey, so the rig cannot show the phone's
   bar. Its pictures come from the iOS Simulator (`ios-screens.yml`).
+- **The Pro offer's demo.** The little phone on the Pro page, the trial
+  offer and the Pro sheet (`ScanDemo`) draws the tab bar the person's
+  app draws: the phone's on iPhone, the web's elsewhere
+  (`useTabBarLook`, `DemoTabBar`, measured from build 35's
+  screenshots). `/dev/ui`'s "Pro offer demo" shows both. The demo draws
+  the Food page, the scanner and the tab bar by hand where it cannot
+  use the app's own parts, so `scripts/paywall/demoLooks.test.ts` fails
+  when a screen it draws changes how it looks (its classes, words or
+  elements, not its logic): look at the demo beside the screen, change
+  the demo where it no longer matches, then `npm run pin:pro-demo`.

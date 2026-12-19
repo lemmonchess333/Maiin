@@ -95,6 +95,7 @@ vi.mock("@/components/food/MacroColumn", () => ({
 
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { FLIGHT_MS, FLIGHT_WHEEL_HOLD_MS } from "@/lib/foodFlight";
+import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
 import ScanDemo from "../ScanDemo";
 
 /** The transition that governs one animated key. */
@@ -181,6 +182,17 @@ describe("ScanDemo's Food page", () => {
     if (!page) throw new Error("the demo draws no Food page");
     return page;
   }
+
+  it("draws the tab bar the person's app draws: the web's here, the iPhone's when asked", () => {
+    const look = (el: HTMLElement) =>
+      el
+        .querySelector("[data-tab-bar-look]")
+        ?.getAttribute("data-tab-bar-look");
+    const { container, rerender } = render(<ScanDemo />);
+    expect(look(container)).toBe("web");
+    rerender(<ScanDemo tabBar="iphone" />);
+    expect(look(container)).toBe("iphone");
+  });
 
   it("has no page title: the day leads the header row", () => {
     const page = foodPage();
@@ -295,6 +307,37 @@ describe("ScanDemo's Food page", () => {
     const wheels = [...page.querySelectorAll<HTMLElement>("[data-wheel]")];
     expect(wheels.map((w) => Number(w.dataset.consumed))).toEqual([1412]);
     expect(page.querySelector('[data-beat="logged"]')).toBeNull();
-    expect(page.querySelectorAll("img")).toHaveLength(0);
+    // No photo and no flight: the only pictures are the earlier rows'
+    // drawings of their food, as the diary draws a row with no photo.
+    const pictures = [...page.querySelectorAll("img")].map((img) =>
+      img.getAttribute("src")
+    );
+    expect(pictures).toEqual([
+      foodArtUrl(foodArtKindFor(["Greek yogurt"])),
+      foodArtUrl(foodArtKindFor(["Chicken & rice"])),
+    ]);
+  });
+
+  it("says on the result sheet what the day comes to with the meal, as the real sheet does", () => {
+    vi.mocked(useReducedMotion).mockReturnValue(true);
+    const { container } = render(<ScanDemo />);
+    // 1,412 logged + 720 of a 2,336 target; 96g + 32g of 160g protein.
+    expect(container.textContent).toContain(
+      "204 kcal and 32g protein left after this"
+    );
+  });
+
+  it("draws the diary's rows as FoodRow does: the 48pt picture, when, the macros and the calories", () => {
+    vi.mocked(useReducedMotion).mockReturnValue(true);
+    const page = foodPage();
+    const rows = [...page.querySelectorAll<HTMLElement>("[data-demo-log-row]")];
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Greek yogurtSnacks · 16:2417g P · 12g C · 7g F180 kcal",
+      "Chicken & riceLunch · 13:1747g P · 80g C · 16g F650 kcal",
+    ]);
+    for (const row of rows) {
+      expect(row.className).toContain("px-3 py-2.5");
+      expect(row.querySelector("img")?.className).toContain("size-12");
+    }
   });
 });

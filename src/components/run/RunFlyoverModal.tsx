@@ -118,7 +118,6 @@ export default function RunFlyoverModal({
   const speed: SpeedMultiplier = SPEEDS[speedIndex];
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
-  const markerRef = useRef<maplibregl.Marker | null>(null);
   const progressRef = useRef(progress);
   const cameraBearingRef = useRef(track?.points[0]?.bearing ?? 0);
   const playingRef = useRef(playing);
@@ -236,8 +235,6 @@ export default function RunFlyoverModal({
         properties: {},
       });
 
-      markerRef.current?.setLngLat([sample.lon, sample.lat]);
-
       if (moveCamera && cameraModeRef.current === "follow" && !reducedMotion) {
         cameraBearingRef.current =
           dtSec > 0
@@ -337,7 +334,9 @@ export default function RunFlyoverModal({
         },
       });
 
-      // Native WebGL runner head layers so video export captures the glowing coral dot directly.
+      // The runner, drawn once, by the map itself: on the ground with the
+      // line, and in the exported video. A second marker over the map
+      // floated apart from it on the 3D ground and showed two dots.
       map.addSource("flyover-runner", {
         type: "geojson",
         data: {
@@ -371,12 +370,6 @@ export default function RunFlyoverModal({
         },
       });
 
-      const dot = document.createElement("div");
-      dot.style.cssText = `width:16px;height:16px;border-radius:50%;background:${THEME.running};border:3px solid white;box-shadow:0 0 0 6px ${THEME.running}40;`;
-      markerRef.current = new maplibregl.Marker({ element: dot })
-        .setLngLat([initialSample.lon, initialSample.lat])
-        .addTo(map);
-
       if (terrainEnabledRef.current) {
         const applied = applyFlyoverTerrain(map, {
           enabled: true,
@@ -406,8 +399,6 @@ export default function RunFlyoverModal({
     return () => {
       map.off("error", onMapError);
       map.off("load", onLoad);
-      markerRef.current?.remove();
-      markerRef.current = null;
       removeCredit();
       map.remove();
       mapRef.current = null;

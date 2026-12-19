@@ -52,6 +52,7 @@
     "stamps": "node scripts/verify-gate/stamps.mjs",
     "review:triggers": "node scripts/review-triggers.mjs",
     "check:form-art": "node --import tsx scripts/audit-form-art.ts",
+    "pin:pro-demo": "tsx scripts/paywall/pin-demo-looks.ts",
     "art:cutouts": "node --import tsx scripts/art/cut-out-form-art.ts",
     "art:releases": "node --import tsx scripts/art/gen-form-art-releases.ts",
     "art:run-poses": "node --import tsx scripts/art/cut-out-run-poses.ts",
