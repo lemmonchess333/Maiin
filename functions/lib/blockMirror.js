@@ -90,50 +90,6 @@ async function reconcileBlockMirror({ firestore, blockerUid, blockedUid }) {
   });
 }
 
-/**
- * Bring every row into line with the blocks, both ways: a row for each
- * block, and no row without one. For blocks written before the trigger
- * existed (functions/scripts/backfill-block-mirror.js), and safe to run
- * again at any time. `listDocuments` returns parents that exist only as
- * paths, which is what `blocks/{uid}` and `blockedBy/{uid}` are.
- *
- * @returns {Promise<{ checked: number, mirrored: number, removed: number }>}
- */
-async function backfillBlockMirrors({ firestore }) {
-  const totals = { checked: 0, mirrored: 0, removed: 0 };
-  const count = (result) => {
-    totals.checked += 1;
-    if (result === "mirrored") totals.mirrored += 1;
-    if (result === "removed") totals.removed += 1;
-  };
-  for (const blocker of await firestore.collection("blocks").listDocuments()) {
-    for (const edge of await blocker.collection("users").listDocuments()) {
-      count(
-        await reconcileBlockMirror({
-          firestore,
-          blockerUid: blocker.id,
-          blockedUid: edge.id,
-        })
-      );
-    }
-  }
-  for (const blocked of await firestore
-    .collection("blockedBy")
-    .listDocuments()) {
-    for (const row of await blocked.collection("users").listDocuments()) {
-      count(
-        await reconcileBlockMirror({
-          firestore,
-          blockerUid: row.id,
-          blockedUid: blocked.id,
-        })
-      );
-    }
-  }
-  return totals;
-}
-
 module.exports = {
   reconcileBlockMirror,
-  backfillBlockMirrors,
 };

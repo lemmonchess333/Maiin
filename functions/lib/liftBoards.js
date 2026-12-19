@@ -249,15 +249,10 @@ function postMayMoveBoards(before, after) {
  * had, in one transaction that reads the account's deletion state and the
  * workout, then recomputes the lifter's entry on every lift it had or has.
  * Called by onWorkoutCreated and onWorkoutUpdated; safe to run again.
- * `refresh: false` leaves the entries to the caller (the backfill, which
- * recomputes each lift once after all of a lifter's workouts).
  *
  * @returns {Promise<{ exerciseIds: string[] }>}
  */
-async function syncWorkoutEfforts(
-  db,
-  { uid, workoutId, nowMs = Date.now(), refresh = true }
-) {
+async function syncWorkoutEfforts(db, { uid, workoutId, nowMs = Date.now() }) {
   if (!uid || !isDocumentId(workoutId)) return { exerciseIds: [] };
   const workoutRef = db
     .collection("users")
@@ -294,9 +289,8 @@ async function syncWorkoutEfforts(
       if (!written.has(doc.id)) tx.delete(doc.ref);
     return [...ids].filter(isBoardLift);
   });
-  if (refresh)
-    for (const exerciseId of touched)
-      await refreshBoardEntry(db, uid, exerciseId, { nowMs });
+  for (const exerciseId of touched)
+    await refreshBoardEntry(db, uid, exerciseId, { nowMs });
   return { exerciseIds: touched };
 }
 
@@ -584,86 +578,6 @@ async function readLiftBoard(db, { viewerUid, exerciseId }) {
   return { entries: shown.slice(0, BOARD_MAX_ROWS) };
 }
 
-/* ───────────── The one-off backfill ───────────── */
-
-const BACKFILL_PAGE = 200;
-
-/**
- * Every account's workouts saved before the triggers were deployed, put
- * through the triggers' own steps (functions/scripts/backfill-lift-boards.js).
- * With `apply`, each workout's efforts are written as onWorkoutCreated
- * writes them (`syncWorkoutEfforts`), then each lift the lifter has done is
- * recomputed once (`refreshBoardEntry`), so who reaches a board is decided
- * exactly as it is for a workout saved today. Without it nothing is
- * written, and the totals say what would be read: accounts, workouts,
- * workouts with a barbell lift, and lifters with a barbell lift in a
- * workout linked to a post (an upper bound on the entries: the post's
- * visibility is read only when writing).
- *
- * Safe to run again and beside the live triggers: every write recomputes
- * from the documents as they are, and an account being deleted is
- * skipped by the deletion read in each transaction.
- */
-async function backfillLiftBoards(
-  db,
-  {
-    apply = false,
-    nowMs = Date.now(),
-    // admin.firestore.FieldPath.documentId; the bare name works as well.
-    documentId = () => "__name__",
-    pageSize = BACKFILL_PAGE,
-  } = {}
-) {
-  const totals = {
-    dryRun: !apply,
-    accounts: 0,
-    workouts: 0,
-    liftWorkouts: 0,
-    sharedLifters: 0,
-    entriesWritten: 0,
-  };
-  const users = db.collection("users");
-  let last = null;
-  for (;;) {
-    let page = users.orderBy(documentId()).limit(pageSize);
-    if (last) page = page.startAfter(last);
-    const snap = await page.get();
-    for (const user of snap.docs) {
-      totals.accounts += 1;
-      const workouts = await users.doc(user.id).collection("workouts").get();
-      const lifts = new Set();
-      let shared = false;
-      for (const workout of workouts.docs) {
-        totals.workouts += 1;
-        if (!isDocumentId(workout.id)) continue;
-        const data = workout.data() || {};
-        const bests = workoutLiftBests(data);
-        if (bests.size === 0) continue;
-        totals.liftWorkouts += 1;
-        if (isDocumentId(data.sharedActivityId)) shared = true;
-        if (!apply) continue;
-        const { exerciseIds } = await syncWorkoutEfforts(db, {
-          uid: user.id,
-          workoutId: workout.id,
-          nowMs,
-          refresh: false,
-        });
-        for (const id of exerciseIds) lifts.add(id);
-      }
-      if (shared) totals.sharedLifters += 1;
-      for (const exerciseId of lifts) {
-        const { written } = await refreshBoardEntry(db, user.id, exerciseId, {
-          nowMs,
-        });
-        if (written) totals.entriesWritten += 1;
-      }
-    }
-    if (snap.docs.length < pageSize) break;
-    last = snap.docs[snap.docs.length - 1];
-  }
-  return totals;
-}
-
 /* ───────────── Account deletion ───────────── */
 
 const ENTRY_PATH = /^liftBoards\/[^/]+\/lifters\/[^/]+$/;
@@ -715,5 +629,4 @@ module.exports = {
   refreshBoardEntry,
   readLiftBoard,
   removeLiftBoardTracesForUser,
-  backfillLiftBoards,
 };

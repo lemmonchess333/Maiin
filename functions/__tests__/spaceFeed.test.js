@@ -284,29 +284,3 @@ describe("indexes", () => {
     }
   });
 });
-
-describe("the backfill for members who joined before the triggers", () => {
-  const { backfillSpaceMembers } = require("../lib/spaceBackfill");
-
-  it("brings each member's recent public posts into their Spaces, and a second run adds nothing", async () => {
-    const db = world({
-      "activities/recent": post(ANA, { createdAt: ago(3) }),
-      "activities/followers": post(ANA, { visibility: "followers" }),
-      "activities/bens": post(BEN, { createdAt: ago(2) }),
-    });
-    const first = await backfillSpaceMembers(db, {
-      now: NOW,
-      spaceIds: [RUNNERS, LIFTERS],
-    });
-    expect(first).toMatchObject({ spaces: 2, members: 3, rowsAdded: 3 });
-    expect(rowsOf(db, "recent")).toEqual([LIFTERS, RUNNERS]);
-    expect(rowsOf(db, "bens")).toEqual([RUNNERS]);
-    expect(rowsOf(db, "followers")).toEqual([]);
-
-    const again = await backfillSpaceMembers(db, {
-      now: NOW,
-      spaceIds: [RUNNERS, LIFTERS],
-    });
-    expect(again.rowsAdded).toBe(0);
-  });
-});

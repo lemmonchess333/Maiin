@@ -18,6 +18,7 @@ const admin = require("../lib/adminSdk");
 const rateLimiter = require("../rateLimiter");
 const accountDeletionLocks = require("../lib/accountDeletionLocks");
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const { setupPlan } = require("./helpers/setupPlan.cjs");
 const { completeOnboarding } = require("../index");
 
 const realIsRateLimited = rateLimiter.isRateLimited;
@@ -33,9 +34,10 @@ function request(answer) {
       heightCm: 175,
       birthYear: THIRTY,
       activityLevel: "moderate",
+      weekScheduleVersion: 1,
       ...answer,
     },
-    programState: {},
+    ...setupPlan(),
     // Setup's agreement to store health details (Priv1 call 1).
     healthDataConsent: { version: 1 },
   };

@@ -4,9 +4,8 @@
  * `onBlockWritten` runs on every write of `blocks/{blocker}/users/{blocked}`
  * and keeps `blockedBy/{blocked}/users/{blocker}` matching it. Driven
  * through the real trigger against the emulator, because the parts worth
- * holding meet only there: the trigger's path params, the Admin SDK
- * transaction, and `listDocuments` finding parents that exist only as
- * paths, which is all `blocks/{uid}` and `blockedBy/{uid}` ever are.
+ * holding meet only there: the trigger's path params and the Admin SDK
+ * transaction.
  *
  * Gated on FIRESTORE_EMULATOR_HOST — skips in an ordinary unit run.
  */
@@ -20,22 +19,19 @@ const suite = EMULATOR_HOST ? describe : describe.skip;
 
 let db;
 let onBlockWritten;
-let backfillBlockMirrors;
 
 const ALICE = "blockmirror-alice";
 const BOB = "blockmirror-bob";
-const CAROL = "blockmirror-carol";
 
 beforeAll(() => {
   if (!EMULATOR_HOST) return;
   ({ onBlockWritten } = require("../../index"));
-  ({ backfillBlockMirrors } = require("../../lib/blockMirror"));
   db = require("../../lib/adminSdk").firestore();
 });
 
 async function wipe() {
   for (const root of ["blocks", "blockedBy"]) {
-    for (const uid of [ALICE, BOB, CAROL]) {
+    for (const uid of [ALICE, BOB]) {
       await db.recursiveDelete(db.collection(`${root}/${uid}/users`));
     }
   }
@@ -87,33 +83,5 @@ suite("onBlockWritten keeps the copy for the person blocked", () => {
     await db.doc(`blocks/${ALICE}/users/${BOB}`).set({ blockedAt: new Date() });
     await Promise.all([deliver(ALICE, BOB), deliver(ALICE, BOB)]);
     expect(await rowsFor(BOB)).toEqual([ALICE]);
-  });
-});
-
-suite("backfillBlockMirrors brings every row into line", () => {
-  // The first Admin SDK call of a run can be slow to find its project.
-  beforeEach(wipe, 60_000);
-
-  it("writes a row for each block written before the trigger, and drops rows without one", async () => {
-    await db.doc(`blocks/${ALICE}/users/${BOB}`).set({ blockedAt: new Date() });
-    await db.doc(`blocks/${CAROL}/users/${BOB}`).set({ blockedAt: new Date() });
-    await db.doc(`blocks/${BOB}/users/${CAROL}`).set({ blockedAt: new Date() });
-    // A row left behind by a block that is gone.
-    await db.doc(`blockedBy/${ALICE}/users/${CAROL}`).set({});
-
-    // Other suites share the emulator and may leave blocks of their own,
-    // so the totals are at least these.
-    const first = await backfillBlockMirrors({ firestore: db });
-    expect(first.mirrored).toBeGreaterThanOrEqual(3);
-    expect(first.removed).toBeGreaterThanOrEqual(1);
-    expect((await rowsFor(BOB)).sort()).toEqual([ALICE, CAROL]);
-    expect(await rowsFor(CAROL)).toEqual([BOB]);
-    expect(await rowsFor(ALICE)).toEqual([]);
-
-    // A second run finds everything in line.
-    expect(await backfillBlockMirrors({ firestore: db })).toMatchObject({
-      mirrored: 0,
-      removed: 0,
-    });
   });
 });

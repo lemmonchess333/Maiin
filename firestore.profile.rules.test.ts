@@ -104,9 +104,8 @@ function signupProfile(uid: string) {
 
 /**
  * What a build from before App1 Q24 sends at sign-up: the same document
- * with the fields that release retired. The rules keep allowing them until
- * config/client.minSupportedVersion is past that release, so an older
- * build can still make an account.
+ * with the fields that release retired. The rules allowed them so such a
+ * build could still make an account, until Compat1 (19 December 2026).
  */
 function olderBuildSignupProfile(uid: string) {
   return {
@@ -134,9 +133,9 @@ suite("users/{uid} create", () => {
     await assertSucceeds(setDoc(doc(db, "users/u1"), signupProfile("u1")));
   });
 
-  it("still accepts an older build's sign-up, retired fields and all", async () => {
+  it("refuses an older build's sign-up, which carries retired fields (Compat1)", async () => {
     const db = env.authenticatedContext("u1-old").firestore();
-    await assertSucceeds(
+    await assertFails(
       setDoc(doc(db, "users/u1-old"), olderBuildSignupProfile("u1-old"))
     );
   });

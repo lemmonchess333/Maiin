@@ -34,8 +34,8 @@ export const WEBSITE_OUTPUT = "index.html";
 export const WEBSITE_PUBLIC_DIRS = ["icons", "legal"] as const;
 
 /** Where the app's service workers were registered from on this origin:
- *  the current one, and the one before it (public/firebase-messaging-sw.js),
- *  which an older registration may still name. */
+ *  the current one, and the one before it (firebase-messaging-sw.js, which
+ *  the app no longer has), which an older registration may still name. */
 export const RETIRED_WORKER_PATHS = [
   "sw.js",
   "firebase-messaging-sw.js",

@@ -39,7 +39,7 @@ describe("activeTabForPath", () => {
     expect(activeTabForPath("/run")).toBeNull();
     expect(activeTabForPath("/run-summary")).toBeNull();
     expect(activeTabForPath("/settings")).toBeNull();
-    expect(activeTabForPath("/settings/training")).toBeNull();
+    expect(activeTabForPath("/settings/lift-plan")).toBeNull();
     expect(activeTabForPath("/routine/r1")).toBeNull();
     expect(activeTabForPath("/diagnostics")).toBeNull();
     expect(activeTabForPath("/privacy")).toBeNull();
@@ -63,8 +63,12 @@ describe("activeTabForPath", () => {
   });
 
   it("keeps the tab bar neutral for own badges or a profile opened from Home", () => {
-    expect(activeTabForPath("/user/abc123", { search: "?badges=all" })).toBeNull();
+    expect(
+      activeTabForPath("/user/abc123", { search: "?badges=all" })
+    ).toBeNull();
     expect(activeTabForPath("/user/abc123", { from: "home" })).toBeNull();
-    expect(activeTabForPath("/user/abc123", { from: "social" })).toBe("/social");
+    expect(activeTabForPath("/user/abc123", { from: "social" })).toBe(
+      "/social"
+    );
   });
 });

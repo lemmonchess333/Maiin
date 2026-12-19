@@ -532,7 +532,6 @@ export const DEFAULT_ANSWERS: OnboardingDraft = {
   raceTargetDate: "",
   injuries: ["none"],
   gender: "male",
-  ageRange: "25-34",
   heightCm: 178,
   weightKg: 80,
   heightUnit: "cm",
@@ -1458,13 +1457,14 @@ export function simulateLiftSeason(
               templateId: swap.toTemplateId,
             })
           );
-          const weekKey = deloadWeekKey(state);
           send(
             date,
             {
               kind: "applyDeloadWeek",
               expectedWeekNumber: state.weekNumber,
-              ...(weekKey ? { expectedWeekKey: weekKey } : {}),
+              // As the app sends it (useProgram's sendDeloadCommand).
+              expectedWeekKey:
+                deloadWeekKey(state) ?? localWeekKey(parseLocalDate(date)),
               ...(runSwaps.length > 0 ? { runSwaps } : {}),
             },
             `took a lighter week after ${String(misses)} misses`,

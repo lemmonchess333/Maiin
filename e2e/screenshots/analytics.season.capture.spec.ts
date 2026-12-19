@@ -68,10 +68,9 @@ const PAGES: {
   },
   {
     // The overview with the score's details open: the page Performance
-    // had until Trim1 call 5. Its old address is used on purpose, so
-    // this also holds that a saved link still lands on the details.
+    // had until Trim1 call 5.
     name: "performance",
-    path: "/Maiin/history?view=performance",
+    path: "/Maiin/history?score=details",
     anchor: (page) => page.getByRole("heading", { name: "Your score by week" }),
   },
   {

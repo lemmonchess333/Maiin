@@ -19,7 +19,6 @@ const {
   creditRunToCommunityGoals,
   reverseRunFromCommunityGoals,
   reconcileRunInCommunityGoals,
-  backfillCommunityGoal,
 } = require("../lib/communityGoal");
 const { USER_SUBCOLLECTIONS } = require("../accountDeletion");
 
@@ -298,47 +297,6 @@ describe("a deleted run", () => {
     db.failures.clear();
     await expect(deleteRun("ana", "r1")).resolves.toBe(1);
     expect(goal().collectiveMeters).toBe(0);
-  });
-});
-
-describe("backfillCommunityGoal", () => {
-  it("adds the month's runs saved before the goal counted them, once", async () => {
-    // Saved before: on the store, with no credit.
-    db.data.set("users/ana/runs/r1", run("2026-11-01", 5000));
-    db.data.set("users/ana/runs/r2", run("2026-11-02", 3000));
-    db.data.set("users/ben/runs/r1", run("2026-10-30", 4000));
-    db.data.set("users/ben/runs/r2", {
-      ...run("2026-11-02", 4000),
-      savedAnyway: true,
-    });
-    db.data.set("users/ana", {});
-    db.data.set("users/ben", {});
-    // Saved after: already counted by the trigger.
-    db.data.set("users/cal", {});
-    await saveRun("cal", "r1", run("2026-11-02", 2000));
-
-    const totals = await backfillCommunityGoal(db, {
-      challengeId: GOAL,
-      fieldValue,
-    });
-    expect(totals).toEqual({ users: 3, runs: 4, credited: 2 });
-    expect(goal()).toMatchObject({
-      collectiveMeters: 10000,
-      collectiveRunners: 2,
-    });
-
-    // Run again: nothing more.
-    await backfillCommunityGoal(db, { challengeId: GOAL, fieldValue });
-    expect(goal()).toMatchObject({
-      collectiveMeters: 10000,
-      collectiveRunners: 2,
-    });
-  });
-
-  it("refuses a challenge that is not a community goal", async () => {
-    await expect(
-      backfillCommunityGoal(db, { challengeId: MILEAGE, fieldValue })
-    ).rejects.toThrow(/not a community goal/);
   });
 });
 

@@ -35,8 +35,8 @@ import { track as trackSocialEvent } from "@/lib/socialAnalytics";
 /* SOCIAL-HOME-01: the page leads with shared goals. Two top-level
    tabs — Together (Circles + Spaces + Challenges) and
    Feed. People is no longer a tab: it's a lazily-opened full-screen
-   search surface reached from the header (or the legacy ?tab=find
-   deep link). The feed sub-tab stays `explore` (public activity).
+   search surface reached from the header (or a ?tab=find link, which
+   the app builds). The feed sub-tab stays `explore` (public activity).
    The tab types live in views/socialTabs.ts so the views can import
    them without a page↔view module cycle. */
 import type {
@@ -76,12 +76,10 @@ export default function Social() {
   /* Social opens on Together on every visit (owner, 29 November 2026:
      "When you go into Social it should just be on the Together part"),
      whoever the viewer follows. Only ?tab=feed opens Feed; any other
-     value lands on Together, ?tab=together and the legacy ?tab=crews (the
-     old Community tab — Spaces/Challenges/Circles now live on Together)
-     and ?tab=find (the old People tab — now the search overlay, opened by
-     the effect below) among them. This reverses Mob2 call 6, which opened
-     on Feed once the viewer followed anyone and showed neither tab until
-     the follow count came in. */
+     value lands on Together, ?tab=together and ?tab=find (the search
+     overlay, opened by the effect below) among them. This reverses Mob2
+     call 6, which opened on Feed once the viewer followed anyone and
+     showed neither tab until the follow count came in. */
   const tabFromUrl = searchParams.get("tab");
   /* Whether the viewer followed anyone when the count first came in
      (false when it could not be read): the feed's source (below) opens
@@ -96,9 +94,9 @@ export default function Social() {
   const tab: SocialTab = tabFromUrl === "feed" ? "feed" : "together";
 
   /* People overlay — a full-screen search surface, not a tab. State-
-     driven like NotificationsSheet; the legacy ?tab=find deep link
-     opens it once on arrival and normalises the URL to Together so
-     back/refresh behave predictably. */
+     driven like NotificationsSheet; a ?tab=find link opens it once on
+     arrival and normalises the URL to Together so back/refresh behave
+     predictably. */
   /* Every URL write here sets one param in place ({replace:true}). */
   const setParam = useCallback(
     (key: "tab" | "feed", value: string) => {
@@ -114,14 +112,14 @@ export default function Social() {
     [setSearchParams]
   );
   const [peopleOpen, setPeopleOpen] = useState(false);
-  const legacyFindHandledRef = useRef(false);
+  const findHandledRef = useRef(false);
   useEffect(() => {
     if (tabFromUrl !== "find") {
-      legacyFindHandledRef.current = false;
+      findHandledRef.current = false;
       return;
     }
-    if (legacyFindHandledRef.current) return;
-    legacyFindHandledRef.current = true;
+    if (findHandledRef.current) return;
+    findHandledRef.current = true;
     setPeopleOpen(true);
     setParam("tab", "together");
   }, [tabFromUrl, setParam]);
@@ -268,8 +266,8 @@ export default function Social() {
           value={tab}
           onChange={setTab}
           options={[
-            /* Together leads (SOCIAL-HOME-01). Legacy ?tab=crews still
-               resolves to Together; ?tab=find opens the People overlay. */
+            /* Together leads (SOCIAL-HOME-01). ?tab=find opens the People
+               overlay. */
             { value: "together", label: "Together" },
             { value: "feed", label: "Feed" },
           ]}
@@ -355,9 +353,7 @@ export default function Social() {
 
       {/* ========== TOGETHER TAB ==========
           The shared-goal surface: Circles lead, then Spaces /
-          Challenges. (Formerly the Community tab — the legacy
-          ?tab=crews deep link resolves here; crews retired
-          2026-07-20, see docs/proposals/crews-retirement.md.) */}
+          Challenges. */}
       <CommunityView
         active={tab === "together"}
         uid={uid ?? undefined}
@@ -367,10 +363,9 @@ export default function Social() {
 
       {/* ========== PEOPLE OVERLAY ==========
           The old People tab as a lazily-opened full-screen search
-          surface (header Search icon, or the legacy ?tab=find deep
-          link). The view stays mounted (search state survives
-          close/reopen, same as the old tab switches); the overlay
-          chrome only exists while open. */}
+          surface (header Search icon, or a ?tab=find link). The view
+          stays mounted (search state survives close/reopen, same as the
+          old tab switches); the overlay chrome only exists while open. */}
       {peopleOpen && (
         <div
           ref={peopleDialogRef}

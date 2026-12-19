@@ -1,21 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { runInNewContext } from "node:vm";
 
 /**
- * Static contract for both public service workers (packet 17). A notification
+ * Static contract for the public service worker (packet 17). A notification
  * tap must never be dropped while Firebase Messaging loads, so the
  * `notificationclick` listener MUST be installed before the first
- * `firebase-messaging-compat.js` import in each worker. The canonical worker
- * must carry the FCM background handler; the legacy worker must remain hosted
- * during the migration window.
+ * `firebase-messaging-compat.js` import. The worker must carry the FCM
+ * background handler.
  */
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../../..");
 const swPath = resolve(repoRoot, "public/sw.js");
-const legacyPath = resolve(repoRoot, "public/firebase-messaging-sw.js");
 
 function assertClickBeforeMessagingImport(source: string, label: string) {
   const clickIdx = source.indexOf("notificationclick");
@@ -50,14 +48,6 @@ describe("service-worker file contract", () => {
 
   it("public/sw.js carries the FCM background handler", () => {
     expect(readFileSync(swPath, "utf8")).toContain("onBackgroundMessage");
-  });
-
-  it("public/firebase-messaging-sw.js is retained and correctly ordered", () => {
-    expect(existsSync(legacyPath)).toBe(true);
-    assertClickBeforeMessagingImport(
-      readFileSync(legacyPath, "utf8"),
-      "firebase-messaging-sw.js"
-    );
   });
 });
 

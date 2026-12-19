@@ -148,10 +148,7 @@ for an exercise opened from Train: under Train's engine route, so Train's
 tab stays lit and Back finds the plan on screen (owner's recording, 29
 November 2026).
 
-Four Settings routes are redirects, kept for links already saved (Trim1,
-2026-11-11): `/settings/training` and `/settings/workout-prefs` open Lift
-plan, and `/settings/subscription` and `/settings/data` open Account. The
-Settings list has ten rows: Lift plan, Run plan, Nutrition, Shoes;
+The Settings list has ten rows: Lift plan, Run plan, Nutrition, Shoes;
 Notifications, Units & appearance, Social & privacy, Apple Health; Account,
 Support & legal.
 
@@ -496,6 +493,7 @@ Tropos is pre-launch with one user. That is a temporary condition. Every UX, eng
 - **Never use "pre-launch" or "I'm the only user" as justification to defer or skip a design decision.** If a decision is hard, it's hard. Solve it now while the surface area is small, not later when migration cost rises.
 - **"Ship simple, iterate from real data" is not "ship broken, hope users tolerate it".** Ship the simplest thing that works correctly for the user base, not the simplest thing for the developer. The simplest correct answer is almost always more work than the easiest answer — that work is the actual job.
 - **Reject reasoning that appeals to single-user transience.** If a stress-test argument rests on "it's only me for now" or "it's just for a few days," that argument is invalid by construction.
+- **The past is the one exception (Compat1, owner, 19 December 2026).** Until the first App Store release, the code keeps nothing for old accounts, data saved in an older shape or older app builds. A stored shape that changes is counted read-only in production, converted once if anything holds it, and its reader goes; a rule or callable stops serving an older TestFlight build; a one-off script is deleted once it has run. What is new is still designed for the user base, and the exception ends at launch. The Compat1 row in the plan file lists what stays.
 
 ## Build for the iOS app, not just the web
 
@@ -535,12 +533,11 @@ capture is written to the device via `src/lib/foodPhotoStore.ts`
 photo field is persisted to Firestore. No meal photo is kept on a
 server either: the app neither writes nor reads one (`parseMealDoc`
 drops a meal's `photoUrl`, so the diary draws only the device's photo),
-`storage.rules` closes `food-photos/` to every client, and the photos
-builds before Food9 uploaded there are deleted, with the `photoUrl` and
-`photoPath` they left on meals, by
-`functions/scripts/purgeLegacyFoodPhotos.js` (owner, 2026-11-21). Run in
-production on: not yet (the operator puts the date here, from its row in
-`docs/qa/pre-launch-backlog.md`).
+`storage.rules` closes `food-photos/` to every client, and none of the
+photos builds before Food9 uploaded there is left (owner, 2026-11-21:
+delete them all). The purge's dry run on 21 November 2026, Actions run
+44951557005, found no photo under `food-photos/` and no meal holding
+`photoUrl` or `photoPath`, so the script was removed (Compat1).
 
 - **"Device-local" is about RETENTION, not transmission.** The photo is
   still sent to Gemini to be analysed; there is no on-device model. Copy
@@ -691,8 +688,7 @@ Read `DESIGN_GUIDE.md` before UI work (living reference; historical DS1–DS11 o
   your first run" when the person runs (`firstWeek.ts`), each opening
   that session (`firstWeekAction.ts`). `completeOnboarding` still stamps
   `activationJourneyVersion: 2` on every new account, for the activation
-  report and app builds from before App1, but the app reads no account's
-  version, so one stamped 1 or none gets
+  report, but the app reads no account's version, so one stamped 1 or none gets
   the same Home. `GuideHint` turns up once in each place it is used
   (Train's order, the first set, Food's composer, the first run), with
   nothing to meet first. The Tropos mark is the guide (no character; the
