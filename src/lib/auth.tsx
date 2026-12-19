@@ -779,9 +779,8 @@ function createDefaultProfile(
     // through Stripe `trial_period_days: 7` or Apple IAP
     // introductory offer. The legacy "auto-grant trial at signup"
     // model was the audit's finding #2 (Sub1 STATUS 2026-05-24a).
-    // Existing accounts keep their `trialExpiresAt` via the
-    // `backfillTrialFlag` migration which sets `hasUsedTrial: true`
-    // so they can't claim a second trial.
+    // An account that holds a `trialExpiresAt` has had its trial: the
+    // checkout reads it as used (`functions/lib/checkoutTrial.js`).
     trialExpiresAt: null,
     subscriptionTier: "free",
     program: {

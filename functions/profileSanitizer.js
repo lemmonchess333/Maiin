@@ -73,9 +73,9 @@ const SERVER_MANAGED_PROFILE_FIELDS = Object.freeze([
  *
  * The same list, pinned equal by profileFieldRegistry.test.ts, is the
  * registry's `retired` entries, which `firestore.rules` still allow-lists
- * until `config/client.minSupportedVersion` passes this release; and
- * `scripts/stripRetiredProfileFields.js` removes them from every stored
- * profile. When the rules entries go, this list goes with them.
+ * until `config/client.minSupportedVersion` passes this release. A one-off
+ * strip removed them from every stored profile (on 18 November 2026, 0 of
+ * 7 held one). When the rules entries go, this list goes with them.
  */
 const RETIRED_PROFILE_FIELDS = Object.freeze([
   "adjustCaloriesForTraining",

@@ -780,10 +780,13 @@ their 30 days go first and the others do not get their 30 days again.
       that edit is a write. For the same reason, a meal still at "goes
       soon" an hour after a run was written after it was deleted (the
       photo-field purge, an edit); it goes 30 days after that write.
-- [ ] **The photo-field purge runs after this job's first run.** Passing:
+- [x] **The photo-field purge runs after this job's first run.** Passing:
       `jobRuns/purgeSoftDeletedMeals` shows a finished run before the
       `apply` run of "Purge legacy meal photos" (#3465's rows under "Legacy
       meal photos in Storage"), if both are still to do.
+      Moot (2026-12-19): the purge's dry run `44951557005` (21 Nov) found 0
+      of 87 meals holding a photo field, so no `apply` ran, and the script
+      was removed with Compat1.
 
 ## A purchase the store has, before Pro is on (2026-11-10)
 
@@ -1390,7 +1393,7 @@ field. The unit suites, the functions suites and the rules suite (CI's
 emulator) cover each part; only a deploy, real accounts and a phone can
 confirm the triggers, the indexes and the share sheet.
 
-- [ ] **Deploy, then backfill once.** After Deploy production has shipped
+- [x] **Deploy, then backfill once.** After Deploy production has shipped
       (the Firestore step waits for the `sessions.activityId`,
       `sessions.authorId` and `spaceWeeks.spaceWeek` indexes and the two
       `spaceWeeks` composites to be READY), run
@@ -1400,6 +1403,12 @@ confirm the triggers, the indexes and the share sheet.
       Functions logs for `onSpaceMemberWritten` and the session triggers:
       no `FAILED_PRECONDITION` (a missing index) after the first session
       saved.
+      Done 15 Nov 2026: Backfill Space sessions run `43729535746`, green.
+      Both passes read 73 Spaces and 7 members, recounted 7 weeks (so the
+      week's count and sum queries were served) and printed `rowsAdded: 0`:
+      no member had a public session of the last four weeks to bring in.
+      Its log step read "No missing-index errors in the last two days." The
+      script and workflow were removed with Compat1 (19 Dec 2026).
 - [ ] **A public session reaches the Space; a narrower one does not.**
       Accounts A and B are both in Runners. A finishes a run shared with
       everyone. Passing: on B, Runners → Sessions shows A's run within a
@@ -1781,6 +1790,9 @@ trigger runs in production and the two apps agree.
       that made it run by itself. Both passes printed `checked: 0`,
       `mirrored: 0`, `removed: 0`: production had no blocks yet, so the
       trigger alone keeps the mirror from here.
+      STATUS 2026-12-19: every run since printed the same, the last
+      `48421611806` on 9 Dec. The script and workflow were removed with
+      Compat1.
 - [ ] **Block from one account, look from the other.** On two phones (or
       a phone and the web build), account A follows B and both have shared
       a public session; A blocks B from B's profile. Passing, on B, without
@@ -1809,7 +1821,7 @@ deploy and two real accounts can confirm the rest.
       Indexes → Single field, the exemption for `lifters.uid` (collection
       group) reads Enabled: without it an account's deletion fails on its
       sweep.
-- [ ] **The workouts saved before it, backfilled once.** After the row
+- [x] **The workouts saved before it, backfilled once.** After the row
       above passes (the functions deployed and `lifters.uid` Enabled), run
       the Backfill lift boards workflow (Actions, or a dated line in
       `.github/backfill-lift-boards.request` on main), which runs
@@ -1818,7 +1830,12 @@ deploy and two real accounts can confirm the rest.
       Passing: it ends with `"dryRun": false` and an
       `entriesWritten` count, and a second `apply` run changes nothing
       (it is safe beside the live triggers). Put the date here:
-      not yet.
+      28 Nov 2026, Backfill lift boards run `46140458954`. The dry run read
+      8 accounts, 39 workouts, 33 with a barbell lift and 0 lifters with
+      one in a shared post; the apply ended `"dryRun": false`,
+      `entriesWritten: 0`. With no shared lifter there was no entry to
+      place, so no second run was made. The script and workflow were
+      removed with Compat1 (19 Dec 2026).
 - [ ] **A board seen from two accounts.** Account B follows A (accepted).
       A logs Bench Press and shares the workout with followers. Passing, on
       B's Bench Press page, Leaderboard: A's row with A's heaviest set, in
@@ -2076,11 +2093,15 @@ shows the triggers deployed and the counts landing.
       `followers` one higher and `followCounts/{second uid}` has
       `following` one higher, and the first account's profile, opened from
       the second, shows the new number. Unfollow: both go back.
-- [ ] **Every account counted.** Run the "Backfill follow counts" workflow
+- [x] **Every account counted.** Run the "Backfill follow counts" workflow
       (Actions → Run workflow, or a dated line in
       `.github/backfill-follow-counts.request` on main) only after the
       row above passes. Passing: the first pass prints the accounts it
       counted and the second pass ends with `changed: 0`.
+      Done 10 Nov 2026: Backfill follow counts run `42910000101`. The first
+      pass counted 7 accounts and stored 14 numbers (`changed: 14`); the
+      second ended `changed: 0`. The script and workflow were removed with
+      Compat1 (19 Dec 2026).
 - [ ] **Then close the lists.** Merge the rules change that lets only the
       two people on a follow read it, and only the owner list their own
       (its pull request names this row). Not before the backfill: an
@@ -3506,6 +3527,11 @@ to every client, and `functions/scripts/purgeLegacyFoodPhotos.js` deletes
 the objects and the meal fields. The rows that run it are under "Legacy
 meal photos in Storage (uploaded before Food9)" below.
 
+STATUS 2026-12-19: the purge's dry run on 21 November (run `44951557005`)
+found no object under `food-photos/` and no meal holding a photo field, so
+no `apply` ran. The script, its workflow and the account-deletion sweep of
+the prefix were removed with Compat1.
+
 - [ ] **Public photos can be fetched, not listed (2026-10-25).** Space-post
       and profile photos grant `get`, not `read`, so nobody can list a
       person's folder; a deleted Space post's photo is now deleted with it
@@ -4056,14 +4082,18 @@ photo field`; Firebase console → Storage has no `food-photos`
       has the command.)
       Verified 2026-12-14: dry run `44951557005` printed `DRY RUN: 0
 object(s) under food-photos/ and 0 of 87 meal(s) hold a photo field`.
-- [ ] **An older build.** After the purge, a TestFlight build from before
+- [x] **An older build.** After the purge, a TestFlight build from before
       this change, on an account with a meal scanned before 18 August 2026. Passing: that meal's row shows our drawing of the food, not a
       broken picture (the row falls back when its photo fails to load).
-- [ ] **Then the account-deletion sweep can go.** Once the purge has run,
+      Moot (2026-12-19): no meal held a photo URL (dry run `44951557005`,
+      21 Nov: 0 of 87), and Compat1 serves no older build.
+- [x] **Then the account-deletion sweep can go.** Once the purge has run,
       `food-photos/__UID__/` in `STORAGE_PREFIX_TEMPLATES`
       (`functions/accountDeletion.js`) lists an empty prefix on every
       deletion. Taking it out is optional and needs its test
       (`accountDeletion.test.js` counts the prefixes) changed with it.
+      Done 2026-12-19 (Compat1): the dry run found the prefix empty, so the
+      sweep and its test entries were removed with the purge script.
 
 ## Tooltip + Coachmark primitive (`claude/tooltip-primitive`)
 
@@ -4378,11 +4408,13 @@ Affects: `functions/lib/raceDayCompletion.js`, new `functions/lib/raceTemplateId
 
 - [x] _(Proven 2026-10-17: Deploy production run 39063239262 (0b6e7b98, 2026-10-17), functions/deploy job 117489508070: scripts/verify-deployed-functions-source.py byte-compares the deployed zip with the uploaded source and logged 'Verified deployed source: dailyRaceReconciliationSweep, version 202' and 'onRunCreated, version 262'. onRunCreated's comparison includes lib/raceDayCompletion.js, which requires ./raceTemplateIds at line 43, and lib/raceTemplateIds.js lists marathon_race. Caveat: in the script's targets dict, the key dailyRaceReconciliationSweep appears twice, so its second entry (index.js, raceReconciliation.js, runModeResolution.js, dateUtils.js) replaces the first, which listed raceDayCompletion.js. raceTemplateIds.js is not compared for any function. One deploy uploads one source archive, so this is not a real risk, but it is worth a one-line fix (merge the two entries).)_ **Deployed-source spot-check (do this first).** In the Console (`console.cloud.google.com/functions/details/us-central1/dailyRaceReconciliationSweep/source`, then `…/onRunCreated/source`), confirm the bundle contains `require("./raceTemplateIds")` and the string `marathon_race`. This is a `.js` change so the bundle-hash dedup should not bite, but green CI is still not proof — re-run Deploy production (`deploy-production.yml`) via `workflow_dispatch` if absent.
 - [x] _(Proven 2026-10-17: Same evidence as line 1208. The marathon-with-lifting journey saves an app-shaped templated race run on race day, runs onRunCreated's real recovery-entry step and asserts recovery follows. The journeys job is green on main (run 39073527575).)_ **A completed race now clears the no-show.** Log a race-templated run on a race-prep user's race date at ≥95% of planned distance. `onRunCreated` logs should include `recovery-entry written for {uid}`, and `programState.runPlan.phase` should flip to `"recovery"` with the race-day runDay id appended to `completedRaces[]`. Pre-fix this never happened for any user.
-- [ ] **Past races are not retroactively repaired — and there is a 14-day point of no return.** Verified mechanism, not a guess: `_needsRaceNoShowEvaluation` bails on `raceDayRunDay.status !== "planned"`, so once a slot is `race_no_show` the sweep never re-evaluates it. The predicate fix therefore does NOT self-heal past races. Two windows:
+- [x] **Past races are not retroactively repaired — and there is a 14-day point of no return.** Verified mechanism, not a guess: `_needsRaceNoShowEvaluation` bails on `raceDayRunDay.status !== "planned"`, so once a slot is `race_no_show` the sweep never re-evaluates it. The predicate fix therefore does NOT self-heal past races. Two windows:
   - **Within 14 days of the race** the state is recoverable by the user: PR-D locked `race_no_show` as a soft-terminal status (`LEGAL_TRANSITIONS.race_no_show: ["planned"]`), surfaced as the **Restore** action on the locked day in `DayActionSheet`. Nothing automatic clears it — the lock deliberately made recovery a user action.
   - **Past 14 days** the sweep's L4 auto-exit (`NO_SHOW_EXIT_GRACE_DAYS = 14`) returns the user to `runMode: "freeform"` and nulls `raceGoal` on both the profile and the runPlan. Restoring the runDay after that does NOT bring the race goal back — the user has to re-declare the race. So any user whose race passed >14 days before the fix deployed has silently lost their race goal.
 
   Decide whether to backfill. With one pre-launch user this is likely a manual repair rather than a migration, but it is a real user-visible residue of the original bug, not a deploy failure — don't read a clean sweep log as "nobody was affected".
+
+  Closed 2026-12-19, no backfill (Compat1, owner 19 December 2026: until the first App Store release the code keeps nothing for old accounts or for data saved before a change). About three people use Tropos; anyone whose race goal was dropped declares the race again.
 
 ## Race started outside the plan — the second half of the same bug
 
@@ -4395,7 +4427,7 @@ For those users the post-#1775 behaviour was the pre-#1775 behaviour: no recover
 - [x] _(Proven 2026-10-17: Deploy production run 39063239262 (0b6e7b98, 2026-10-17), functions/deploy job 117489508070: scripts/verify-deployed-functions-source.py byte-compares the deployed zip with the uploaded source and logged 'Verified deployed source: dailyRaceReconciliationSweep, version 202' and 'onRunCreated, version 262'. Current functions/lib/raceDayCompletion.js has `typeof savedRun.distance !== "number"` at line 137, ahead of the isRaceTemplateId call at line 145 inside the `plannedDistanceMeters <= 0` branch (line 138), and onRunCreated's byte comparison includes that file. The sweep reaches it through lib/raceReconciliation.js, which is byte-verified (same caveat as line 1461).)_ **Deployed-source spot-check (do this first).** Console → `dailyRaceReconciliationSweep/source` and `onRunCreated/source`: `isStrictRaceRun` should read `typeof savedRun.distance !== "number"` BEFORE any `isRaceTemplateId` call, and the `isRaceTemplateId` call should sit inside the `plannedDistanceMeters <= 0` branch. `.js` change so the bundle-hash dedup shouldn't bite — verify anyway.
 - [x] _(Proven 2026-10-17: Pinned in functions/**tests**/recoveryEntry.test.js 'DOES write for a full-distance race started outside the plan' and in raceDayCompletion.test.js 'accepts an UNTEMPLATED run that went the distance' (actualTemplateId: null). The sweep side is in dailyRaceReconciliationSweep.test.js '\_hasStrictRaceMatch returns TRUE for a full-distance run whatever template it carries'. The deployed source matches (run 39063239262).)_ **An untemplated race clears the no-show.** On a race-prep test account, log a run on the race date at ≥95% of the planned distance WITHOUT starting it from the scheduled slot. `onRunCreated` logs should include `recovery-entry written for {uid}`; `programState.runPlan.phase` flips to `"recovery"`. Pre-fix this never happened for a freeform start.
 - [x] _(Proven 2026-10-17: Pinned in functions/**tests**/recoveryEntry.test.js 'does not write when the saved run is short of the ≥95% bar', raceDayCompletion.test.js 'still refuses an untemplated run that did NOT go the distance' and 'rejects below 95%' (9000/10000), and dailyRaceReconciliationSweep.test.js 'returns false for an untemplated run that is short of the bar'.)_ **The distance bar is still live.** Same account, a run at ~90% of planned on race date must NOT enter recovery and must still read as a no-show — the fix removed the tag gate, not the ≥95% one.
-- [ ] **Same backfill question as #1775, now wider.** That row's 14-day point of no return applies to this population too, and it is the larger one: pre-fix, only races launched from the slot were ever recognised. Any user whose race passed >14 days before this deploys has silently lost their race goal and must re-declare it. A clean sweep log is not evidence nobody was affected.
+- [x] **Same backfill question as #1775, now wider.** That row's 14-day point of no return applies to this population too, and it is the larger one: pre-fix, only races launched from the slot were ever recognised. Any user whose race passed >14 days before this deploys has silently lost their race goal and must re-declare it. A clean sweep log is not evidence nobody was affected. Closed 2026-12-19, no backfill, as the row above (Compat1).
 
 ## PR-L bugfix verification (PR #815)
 
@@ -5370,7 +5402,7 @@ or a phone.
 - [ ] **The triggers carry the goal.** After the Deploy production run that
       ships this, its deployed-source check passes, and the source of
       `onRunCreated` names `creditRunToCommunityGoals`.
-- [ ] **This month's goal is backfilled.** Only runs saved after the
+- [x] **This month's goal is backfilled.** Only runs saved after the
       deploy count by themselves. The "Backfill community goal" workflow
       adds the earlier ones: it runs by itself once merged, and Run
       workflow repeats it (for another month's goal if one is named). Its
@@ -5378,6 +5410,12 @@ or a phone.
       the live triggers. Passing: the workflow is green, the goal's
       document shows a `collectiveMeters` and `collectiveRunners` that look
       right for the month, and Together's Discover shows the goal.
+      Backfilled 2 Nov 2026: Backfill community goal run `41498222621` on
+      `group-goal-2026-11-01` read 7 accounts and credited the one run
+      saved before the deploy; its second pass credited 0. Every later run
+      credited 0, the last `48421611744` (9 Dec) on December's goal. The
+      goal's document and Discover were not looked at for this note. The
+      script and workflow were removed with Compat1 (19 Dec 2026).
 - [ ] **A run moves the goal, and its delete takes it back.** On a phone,
       save a short run: the goal's figure goes up by its distance and the
       runner count by one if it was your first this month. Delete the run:
@@ -5439,7 +5477,7 @@ dispatch or a phone.
       `onChallengeParticipantWritten` (with `lib/medals.js`) and finds its
       retries on, and the Cloud Functions console shows it on
       `challenges/{challengeId}/participants/{uid}`, document write.
-- [ ] **Backfill the medals earned before the deploy (owner step).** Only
+- [x] **Backfill the medals earned before the deploy (owner step).** Only
       tiers reached after the deploy make medals by themselves. Once the
       trigger is deployed, Actions → "Backfill medals" → Run workflow,
       with the challenge id left empty (every challenge that ended in the
@@ -5450,6 +5488,11 @@ dispatch or a phone.
       the first pass prints a `written` count, and your own profile's
       Medals section shows a medal for each challenge you reached a tier
       in. Safe to run again, or beside the trigger.
+      Done 4 Nov 2026: Backfill medals run `41811928774` read 59
+      challenges and 4 participants holding a tier, and wrote 4 medals; its
+      second pass wrote 0. The profile's Medals section was not looked at
+      for this note. The script and workflow were removed with Compat1
+      (19 Dec 2026).
 - [ ] **No client can set the summary.** After the rules deploy, the
       rules check (verify-production-rules) is green, and from a signed-in
       browser console a `setDoc` of `medalSummary` on your own public
@@ -7783,16 +7826,23 @@ functions go out before the web build; the iOS build comes later), from
 the repo root with the usual operator credentials. The script is
 `functions/scripts/stripRetiredProgramFields.js`.
 
-- [ ] **Dry run.** Run the script with `--project adaptive-fitness-af8bb`
+- [x] **Dry run.** Run the script with `--project adaptive-fitness-af8bb`
       and nothing else. Passing: a JSON report with `dryRun: true`, `plans`
       about the number of accounts with a plan, and a count for each of the
       seven fields (`fatigueScore` close to `plans`); nothing written.
-- [ ] **Strip.** The same command with `--apply` added. Passing: `stripped`
+      Done 15 Nov 2026 by the App1 data cleanup workflow, run
+      `43730653184`: "8 of 8 plan(s) carry a retired field", nothing
+      written.
+- [x] **Strip.** The same command with `--apply` added. Passing: `stripped`
       equals the dry run's `carrying`. If it stops partway (a plan deleted
       mid-run), run it again, from the start or with `--after` and the last
       printed `cursor`. A second dry run then shows `carrying: 0`, or only
       plans an older app has written `fatigueScore` back to, which the
       server deletes again on their next command. Nothing else is needed.
+      Done 15 Nov 2026, run `43730910060`: stripped 8 plans, and its
+      recount read 0 of 8. The counts on 18 Nov (runs `44219681773` and
+      `44233694983`) read 0 of 8 again. The script and workflow were
+      removed with Compat1 (19 Dec 2026).
 - [ ] **Lighter week on a stripped plan.** On a phone, on a plan the strip
       has run over, Apply lighter week, then Undo. Passing: both work and
       the week's sets come back as they were.
@@ -7917,6 +7967,10 @@ history; their line does not hold the removal back.
       Superseded: the removal merged in #3446, after #3385 moved the last test
       account off the mode, so a count before it is moot. (Triage for
       launch-list.md, 2026-11-29.)
+      STATUS 2026-12-19: the App1 data cleanup run `44233694983` (18 Nov)
+      moved the one account still on the mode to free running, and its
+      count then read "No account holds the structured run mode". The
+      script and workflow were removed with Compat1.
 
 ## One switch and one time per reminder; the app picks phone or push (App1 Q26, 2026-11-13)
 
@@ -8096,26 +8150,36 @@ In this order:
       that carries this change, then merge, let Deploy production finish,
       and put that build on TestFlight and the App Store. Passing: Settings →
       Support & legal shows the new version on the phone.
-- [ ] **Dry run.** From the repo root, with `npm ci` done in `functions/`
+- [x] **Dry run.** From the repo root, with `npm ci` done in `functions/`
       and gcloud application-default credentials for the project:
       `node functions/scripts/stripRetiredProfileFields.js --project adaptive-fitness-af8bb`.
       Passing: it writes nothing and prints how many profiles hold each
       field (`lastLogDate` should be about every account: sign-up stored
       it as null).
-- [ ] **Strip.** The same command with `--apply`. It prints a checkpoint
+      Done 15 Nov 2026 by the App1 data cleanup workflow, run
+      `43730653184`: "7 of 7 profile(s) hold a retired field", nothing
+      written.
+- [x] **Strip.** The same command with `--apply`. It prints a checkpoint
       after each page of 200; if it stops, run it again with
       `--after <the last checkpoint's cursor>`, or from the start. Passing: a
       second dry run reports `holding: 0`, and one profile in the Firestore
       console has none of the fields above (and `program` has no
       `startWeight`). Each profile written fires `onRaceGoalWritten` once,
       which returns without reading anything.
+      Done 15 Nov 2026, run `43730910060`: stripped 7 of 7 profiles, and
+      its recount read 0 of 7. The console look at one profile was not
+      recorded.
 - [ ] **Raise the minimum version.** Once the new build has been out long
       enough for people to update: Firestore console → `config/client` →
       `minSupportedVersion` = the version from the first step. Passing: an
       older build shows the update screen; the new one opens as normal.
-- [ ] **Dry run again.** An older build used before the raise may have
+- [x] **Dry run again.** An older build used before the raise may have
       written a field back. Passing: `holding: 0`, or `--apply` once more
       and then `holding: 0`.
+      Closed 2026-12-19 (Compat1): the last counts, on 18 Nov (runs
+      `44219681773` and `44233694983`), read 0 of 7, and the script and
+      workflow were removed. Nothing reads these fields, and Compat1 keeps
+      no code for older builds.
 - [ ] **Then merge the follow-up** that deletes the RETIRED block from
       `allowedUserFields()` in `firestore.rules` (and the Apple product id
       from the two billing guards), the registry's `retired` entries, and

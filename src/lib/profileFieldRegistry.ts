@@ -57,9 +57,9 @@
  *                      key with hasOnly(), so dropping one from the rules
  *                      would refuse that build's sign-up outright. The
  *                      sanitiser's `RETIRED_PROFILE_FIELDS` is the same list
- *                      (it drops them without a warning), and
- *                      `functions/scripts/stripRetiredProfileFields.js` deletes
- *                      the stored copies. The rules entries go once
+ *                      (it drops them without a warning), and a one-off
+ *                      strip deleted the stored copies (18 November 2026:
+ *                      0 of 7 profiles hold one). The rules entries go once
  *                      `config/client.minSupportedVersion` is past the release
  *                      that stopped writing them (docs/qa/pre-launch-backlog.md
  *                      has the steps), and these entries go with them.

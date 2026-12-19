@@ -331,11 +331,10 @@ describe("useMeals", () => {
 });
 
 /* Owner, 2026-11-21: every meal photo older builds stored on the server is
-   deleted (functions/scripts/purgeLegacyFoodPhotos.js), and the app reads
-   none. A document the purge has not reached yet still carries the URL and
-   the path; the meal the app builds from it has neither, so no surface can
-   draw the server photo. The device photo (foodPhotoStore) is keyed by the
-   meal's id and needs nothing from the document. */
+   deleted, and the app reads none. A document that still carried the URL
+   and the path would give a meal with neither, so no surface can draw the
+   server photo. The device photo (foodPhotoStore) is keyed by the meal's id
+   and needs nothing from the document. */
 describe("useMeals: the server photo older builds stored", () => {
   beforeEach(() => {
     resetFirestore();

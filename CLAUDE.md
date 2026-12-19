@@ -534,12 +534,11 @@ capture is written to the device via `src/lib/foodPhotoStore.ts`
 photo field is persisted to Firestore. No meal photo is kept on a
 server either: the app neither writes nor reads one (`parseMealDoc`
 drops a meal's `photoUrl`, so the diary draws only the device's photo),
-`storage.rules` closes `food-photos/` to every client, and the photos
-builds before Food9 uploaded there are deleted, with the `photoUrl` and
-`photoPath` they left on meals, by
-`functions/scripts/purgeLegacyFoodPhotos.js` (owner, 2026-11-21). Run in
-production on: not yet (the operator puts the date here, from its row in
-`docs/qa/pre-launch-backlog.md`).
+`storage.rules` closes `food-photos/` to every client, and none of the
+photos builds before Food9 uploaded there is left (owner, 2026-11-21:
+delete them all). The purge's dry run on 21 November 2026, Actions run
+44951557005, found no photo under `food-photos/` and no meal holding
+`photoUrl` or `photoPath`, so the script was removed (Compat1).
 
 - **"Device-local" is about RETENTION, not transmission.** The photo is
   still sent to Gemini to be analysed; there is no on-device model. Copy

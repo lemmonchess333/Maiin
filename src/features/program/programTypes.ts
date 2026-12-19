@@ -1173,10 +1173,10 @@ export interface ProgramState {
  * own `templateId`, never a run day's) and the retired recovery session's
  * muscles. None is on `ProgramState`.
  *
- * A stored plan carries them until the strip script has run
- * (`functions/scripts/stripRetiredProgramFields.js`), and an app from
- * before the change can write one back. The server deletes them from every
- * plan a programme command writes, and never refuses a write for one
+ * A one-off strip removed them from every stored plan (on 18 November
+ * 2026, 0 of 8 held one), and an app from before the change can write one
+ * back. The server deletes them from every plan a programme command
+ * writes, and never refuses a write for one
  * (`RETIRED_PROGRAM_STATE_KEYS` in functions/lib/programStateSanitizer.js,
  * which this list is pinned to by `retiredProgramKeys.cross.test.ts`); the
  * week's rollover drops them (`withoutRetiredProgramKeys`), so this app
