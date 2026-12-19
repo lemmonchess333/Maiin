@@ -927,6 +927,7 @@ describe("iOS project wiring — the app's own plugins", () => {
     // TroposHaptics: haptic shapes on one warm Core Haptics engine.
     // TroposBarcodeScanner: native VisionKit live barcode scanner + Vision photo decoder.
     // TroposRunAudio: native AVSpeechSynthesizer run cues with background audio + music ducking.
+    // TroposTabBar: the system's own tab bar over the page (NativeTabBar).
     expect(plugins.map((p) => p.jsName).sort()).toEqual([
       "AccessibilityPrefs",
       "HeartRateSensor",
@@ -935,6 +936,7 @@ describe("iOS project wiring — the app's own plugins", () => {
       "TroposBarcodeScanner",
       "TroposHaptics",
       "TroposRunAudio",
+      "TroposTabBar",
       "WatchRun",
     ]);
     for (const { cls, jsName } of plugins) {
@@ -943,6 +945,7 @@ describe("iOS project wiring — the app's own plugins", () => {
         "src/lib/heartRateSensorBridge.ts",
         "src/lib/homeWidgets.ts",
         "src/lib/nativeBarcodeScanner.ts",
+        "src/lib/nativeTabBar.ts",
         "src/lib/reducedTransparency.ts",
         "src/lib/runMotionSource.ts",
         "src/lib/troposHapticsPlugin.ts",
@@ -976,6 +979,32 @@ describe("iOS project wiring — the app's own plugins", () => {
     expect(plugin).toContain(".notifyOthersOnDeactivation");
     expect(read("ios/App/App/TroposBridgeViewController.swift")).toContain(
       "tropos:keyboardinset"
+    );
+  });
+
+  it("wires every TroposTabBar TS method to Swift, with the iOS 26 edge effect behind its availability guard", () => {
+    const plugin = read("ios/App/App/TroposTabBarPlugin.swift");
+    const bridge = read("src/lib/nativeTabBar.ts");
+    const iface = bridge.match(/interface TroposTabBarPlugin \{([\s\S]*?)\n\}/);
+    expect(iface).not.toBeNull();
+    const called = [...iface![1].matchAll(/^\s{2}(\w+)\(/gm)]
+      .map((m) => m[1])
+      .filter((name) => name !== "addListener");
+    expect(called.sort()).toEqual(["configure", "setState"]);
+    for (const name of called) {
+      expect(plugin).toContain(`CAPPluginMethod(name: "${name}"`);
+      expect(plugin).toMatch(
+        new RegExp(`@objc func ${name}\\(_ call: CAPPluginCall\\)`)
+      );
+    }
+    // The events the page listens for are the ones the bar sends.
+    for (const event of ["tabTap", "sizeChange"]) {
+      expect(bridge).toContain(`event: "${event}"`);
+      expect(plugin).toContain(`notifyListeners("${event}"`);
+    }
+    // The app runs from iOS 15.4: the scroll edge interaction is iOS 26's.
+    expect(plugin).toMatch(
+      /if #available\(iOS 26\.0, \*\)[^\n]*\{\s*[\s\S]*?UIScrollEdgeElementContainerInteraction\(\)/
     );
   });
 

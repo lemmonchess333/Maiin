@@ -21,18 +21,14 @@ import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { buttonClasses } from "@/components/ui/buttonClasses";
 import MealMacroBar from "@/components/food/MealMacroBar";
+import PortionLeftLine from "@/components/nutrition/PortionLeftLine";
 import CalorieRing from "@/components/food/CalorieRing";
 import FoodWeekStrip from "@/components/food/FoodWeekStrip";
 import MacroColumn from "@/components/food/MacroColumn";
+import SectionLabel from "@/components/ui/SectionLabel";
 import { Avocado } from "@/components/icons/Avocado";
-import { MEAL_SLOT_ICONS, type MealKey } from "@/components/food/mealConstants";
-import {
-  FoodTabIcon,
-  HomeTabIcon,
-  ProgressTabIcon,
-  SocialTabIcon,
-  TrainTabIcon,
-} from "@/components/icons/TabIcons";
+import { useTabBarLook, type TabBarLook } from "@/hooks/useNativeTabBar";
+import DemoTabBar from "./DemoTabBar";
 import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
 import { arcEndPoint, FLIGHT_MS, FLIGHT_WHEEL_HOLD_MS } from "@/lib/foodFlight";
 import type { FoodWeekDay } from "@/lib/foodWeek";
@@ -736,6 +732,16 @@ function ResultSheet({ live }: { live: boolean }) {
               totalCarbs={r.carbs}
               totalFat={r.fat}
             />
+            {/* What the day comes to with it, the sheet's own line. */}
+            <PortionLeftLine
+              day={{
+                calories: DAY.before.calories,
+                protein: DAY.before.protein,
+                calorieTarget: DAY.target,
+                proteinTarget: DAY.targets.protein,
+              }}
+              portion={{ calories: r.calories, protein: r.protein }}
+            />
           </div>
           <div className="space-y-2 border-t border-border/40 pt-3">
             {r.items.map((item) => (
@@ -929,43 +935,41 @@ function Macros({ totals }: { totals: typeof AFTER }) {
   );
 }
 
-/** A diary row's height with its line: a 52px picture, 10px above and
- *  below it, and the 1px line under the new row. */
-const LOG_ROW_H = 52 + 2 * 10 + 1;
+/** A diary row's height with its line, as FoodRow draws it: 10px above
+ *  and below the text, which is taller than the 48px picture (the name,
+ *  when and the macros line: 55px), and the 1px line between rows.
+ *  Measured in Chromium on /dev/ui, 19 December 2026. */
+const LOG_ROW_H = 75 + 1;
 
 function LogRow({
   name,
   meal,
-  slot,
   time,
   calories,
+  macros,
   photo,
 }: {
   name: string;
   meal: string;
-  slot: MealKey;
   time: string;
   calories: number;
+  macros: { protein: number; carbs: number; fat: number };
   photo?: boolean;
 }) {
-  /* FoodRow's row on a day with a photo (Pol1): the photo as a thumbnail
-     at the start of the row, or the slot's tile where there is none, then
-     the name, when and calories, the caption drawn as FoodTimeline draws
-     it. */
-  const SlotIcon = MEAL_SLOT_ICONS[slot];
+  /* FoodRow's row (Pol1, DS4): the meal's photo, or our drawing of what
+     the name says it is, at 48pt; then the name, when, and the macros
+     line; the calories at the end. The diary's rows are swiped, not
+     tapped for buttons, so a moving row shows none. */
   return (
-    <div className="flex items-center gap-3 py-2.5">
-      {photo ? (
-        <img
-          src={rigatoniUrl}
-          alt=""
-          className="size-[52px] shrink-0 rounded-xl object-cover"
-        />
-      ) : (
-        <span className="flex size-[52px] shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-          <SlotIcon className="size-5" strokeWidth={1.75} />
-        </span>
-      )}
+    <div data-demo-log-row="" className="flex items-center gap-3 px-3 py-2.5">
+      <img
+        src={photo ? rigatoniUrl : foodArtUrl(foodArtKindFor([name]))}
+        alt=""
+        className={cn(
+          "size-12 shrink-0 rounded-lg",
+          photo ? "object-cover" : "bg-muted object-contain p-0.5"
+        )}
+      />
       <div className="flex min-w-0 flex-1 items-center justify-between">
         <div className="mr-2 min-w-0 flex-1">
           <p className="truncate text-sm text-foreground">{name}</p>
@@ -974,23 +978,17 @@ function LogRow({
             {" · "}
             <span className="font-mono tabular-nums">{time}</span>
           </p>
+          <p className="mt-0.5 text-caption font-mono tabular-nums text-muted-foreground">
+            {`${macros.protein}g P · ${macros.carbs}g C · ${macros.fat}g F`}
+          </p>
         </div>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          <span className="font-mono tabular-nums">{calories}</span>{" "}
-          {CALORIE_UNIT}
+        <span className="shrink-0 text-xs font-mono tabular-nums text-muted-foreground">
+          {calories} {CALORIE_UNIT}
         </span>
       </div>
     </div>
   );
 }
-
-const TABS = [
-  { label: "Home", Icon: HomeTabIcon },
-  { label: "Train", Icon: TrainTabIcon },
-  { label: "Food", Icon: FoodTabIcon },
-  { label: "Social", Icon: SocialTabIcon },
-  { label: "Progress", Icon: ProgressTabIcon },
-];
 
 /** The logged food's picture on its way to the wheel, as `FoodLogFlight`
  *  draws it on the Food page: our drawing of the food, rising from the
@@ -1053,7 +1051,7 @@ function Flight() {
  *  one field holding the text and the camera. The food flies
  *  to the wheel, the wheel, the week and the macros take the meal, then
  *  the page scrolls to the new row in the food log. */
-function FoodScreen({ live }: { live: boolean }) {
+function FoodScreen({ live, tabBar }: { live: boolean; tabBar: TabBarLook }) {
   const r = SCAN_DEMO_RESULT;
   return (
     <div
@@ -1145,26 +1143,22 @@ function FoodScreen({ live }: { live: boolean }) {
             <Camera className="size-[24px]" />
           </span>
         </div>
-        <div className="rounded-2xl bg-card p-4 surface-flat">
-          <BeforeAfter
-            live={live}
-            before={
-              <p className="text-sm font-medium text-muted-foreground">
-                Food log · 3 items
-              </p>
-            }
-            after={
-              <p className="text-sm font-medium text-muted-foreground">
-                Food log · 4 items
-              </p>
-            }
-          />
+        {/* FoodTimeline's card: the caption, then the rows edge to
+            edge, a faint line between them. */}
+        <div className="overflow-hidden rounded-xl bg-card surface-flat">
+          <div className="px-3.5 pb-2 pt-3.5">
+            <BeforeAfter
+              live={live}
+              before={<SectionLabel>Food log · 3 items</SectionLabel>}
+              after={<SectionLabel>Food log · 4 items</SectionLabel>}
+            />
+          </div>
           {/* The new row, there once the meal is counted. Reduced motion
               shows the moment before Log, so the row is not there yet. */}
           {live && (
             <m.div
               data-beat="logged"
-              className="border-b border-border/40"
+              className="border-b border-border/12"
               initial={{ opacity: 0 }}
               {...from(COUNT)}
             >
@@ -1172,9 +1166,9 @@ function FoodScreen({ live }: { live: boolean }) {
                 photo
                 name={r.title}
                 meal={r.meal}
-                slot="dinner"
                 time={NOW}
                 calories={r.calories}
+                macros={r}
               />
             </m.div>
           )}
@@ -1200,17 +1194,17 @@ function FoodScreen({ live }: { live: boolean }) {
             <LogRow
               name="Greek yogurt"
               meal="Snacks"
-              slot="snacks"
               time={dayTime(16, 24)}
               calories={180}
+              macros={{ protein: 17, carbs: 12, fat: 7 }}
             />
-            <div className="border-t border-border/40">
+            <div className="border-t border-border/12">
               <LogRow
                 name="Chicken & rice"
                 meal="Lunch"
-                slot="lunch"
                 time={dayTime(13, 17)}
                 calories={650}
+                macros={{ protein: 47, carbs: 80, fat: 16 }}
               />
             </div>
           </m.div>
@@ -1222,30 +1216,7 @@ function FoodScreen({ live }: { live: boolean }) {
       {/* Fixed chrome: a strip of page colour under the status bar, and
           the floating tab bar. */}
       <div className="absolute inset-x-0 top-0 h-[54px] bg-background" />
-      <div className="absolute inset-x-3 bottom-[34px]">
-        <div
-          className="flex items-stretch rounded-full border border-border/60 dark:border-0 p-1 card-shadow"
-          style={{ background: "var(--surface-solid)" }}
-        >
-          {TABS.map(({ label, Icon }) => {
-            const active = label === "Food";
-            return (
-              <span
-                key={label}
-                className={cn(
-                  "relative flex min-h-[54px] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-full py-1.5 text-xs font-medium",
-                  active
-                    ? "bottom-nav-pill bottom-nav-link--active"
-                    : "text-foreground"
-                )}
-              >
-                <Icon active={active} className="size-6" />
-                {label}
-              </span>
-            );
-          })}
-        </div>
-      </div>
+      <DemoTabBar look={tabBar} active="Food" />
     </div>
   );
 }
@@ -1268,7 +1239,14 @@ function useStageScale(ref: React.RefObject<HTMLDivElement | null>) {
   }, [ref]);
 }
 
-export default function ScanDemo() {
+export default function ScanDemo({
+  tabBar: tabBarOverride,
+}: {
+  /** The bar to draw; by default the one the person's app draws. */
+  tabBar?: TabBarLook;
+} = {}) {
+  const appTabBar = useTabBarLook();
+  const tabBar = tabBarOverride ?? appTabBar;
   const live = !useReducedMotion();
   const r = SCAN_DEMO_RESULT;
   const stageRef = useRef<HTMLDivElement>(null);
@@ -1383,7 +1361,7 @@ export default function ScanDemo() {
             className="absolute isolate overflow-hidden rounded-[60px] bg-background"
             style={{ inset: BEZEL, transform: "translateZ(0)" }}
           >
-            <FoodScreen live={live} />
+            <FoodScreen live={live} tabBar={tabBar} />
             <ResultSheet live={live} />
             {/* iOS draws its status bar and home indicator over the app,
                 so neither dims with the page under the sheet. */}
