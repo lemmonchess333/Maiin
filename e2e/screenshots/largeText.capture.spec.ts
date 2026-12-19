@@ -1138,7 +1138,7 @@ test.describe("large text", () => {
         email: "circles-capture@tropos.test",
         password: "test-password-123",
       });
-      await page.goto("social?tab=crews");
+      await page.goto("social?tab=together");
       await page
         .getByRole("button", { name: /autumn strength crew/i })
         .click({ timeout: 20_000 });
@@ -1162,7 +1162,7 @@ test.describe("large text", () => {
         email: "circles-expired-capture@tropos.test",
         password: "test-password-123",
       });
-      await page.goto("social?tab=crews");
+      await page.goto("social?tab=together");
       await page
         .getByRole("button", { name: "Invite someone", exact: true })
         .click({ timeout: 20_000 });

@@ -2047,19 +2047,6 @@ describe("the year of birth", () => {
     expect(sent).not.toHaveProperty("age");
     expect(sent).not.toHaveProperty("ageRange");
   });
-
-  it("opens a draft saved with an age range on About you, then back to the review", () => {
-    const old: OnboardingDraft = { ...draft, ageRange: "25-34" };
-    delete old.birthYearText;
-    saveOnboardingDraft("setup-test", old);
-    open();
-    expect(yearField()).toHaveValue("");
-    enter("1995");
-    fireEvent.click(screen.getByRole("button", { name: "Back to review" }));
-    expect(
-      screen.getByRole("button", { name: "Start my plan" })
-    ).toBeInTheDocument();
-  });
 });
 
 /* The public name is shown on the profile and found by search, so it is
@@ -2437,7 +2424,6 @@ describe("body answers through interruptions", () => {
         step: 5,
         weightKg: 75,
         bodyAnswered: false,
-        ageConfirmed: true,
       });
       open();
       fireEvent.change(screen.getByRole("textbox", { name: "Weight (kg)" }), {

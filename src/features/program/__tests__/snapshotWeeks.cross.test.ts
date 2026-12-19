@@ -28,11 +28,7 @@ import { normalizeProgramState, type ProgramState } from "../programTypes";
 import { migrateProgramState } from "../migrations";
 import { advanceWeek } from "../programEngine";
 import { rollLiftWeeks, rollRunWeeks } from "../weekRollover";
-import {
-  deloadWeekKey,
-  easeIsThisWeeks,
-  easeWeekKey,
-} from "../reductionWeek";
+import { deloadWeekKey, easeIsThisWeeks, easeWeekKey } from "../reductionWeek";
 
 const require = createRequire(import.meta.url);
 const server = require("../../../../functions/lib/programCommands") as {
@@ -76,7 +72,6 @@ const draft: OnboardingDraft = {
   raceTargetDate: shift(START, 12 * 7 + 5),
   injuries: ["none"],
   gender: "male",
-  ageRange: "25-34",
   heightCm: 175,
   weightKg: 81.5,
   heightUnit: "cm",
@@ -113,11 +108,7 @@ function send(state: ProgramState, command: Record<string, unknown>) {
 
 /** "Make this week easier", as the app sends it on `day`: the week's
  *  runs still to come, each made an easy `to`. */
-function ease(
-  state: ProgramState,
-  day: string,
-  to = "easy_20"
-): ProgramState {
+function ease(state: ProgramState, day: string, to = "easy_20"): ProgramState {
   const swaps = (state.runDays ?? []).filter(
     (rd) => (rd.date ?? "") >= day && rd.templateId !== to
   );

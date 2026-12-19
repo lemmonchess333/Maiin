@@ -10,7 +10,6 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { restoreRealTimers } from "@/test/fakeTimers";
 import {
   render,
   screen,
@@ -886,62 +885,17 @@ describe("NutritionSection — body-weight units", () => {
 });
 
 /**
- * The calorie-target explanation has an address.
- *
- * Home's "How targets work" tip deep-linked here, to the Base TDEE ->
- * offset -> Daily target chain well below the fold, rather than to the
- * settings index. The tip went with the first-visit guide (FV1), whose
- * Food stop says the short version, so nothing in the app links here
- * now; the anchor stays so a link to the explanation still lands on it.
+ * The calorie-target explanation carries the id the goal-weight journey
+ * reads (`e2e/loseFatGoalWeight.auth.spec.ts`).
  */
-describe("NutritionSection — the calorie-target deep-link target", () => {
-  const ANCHOR = "calorie-targets";
-
-  it("renders the calorie chain under that anchor id", () => {
+describe("NutritionSection — the calorie-target chain", () => {
+  it("renders the calorie chain under its id", () => {
     renderSection();
-    const anchor = document.getElementById(ANCHOR);
-    expect(anchor).not.toBeNull();
+    const chain = document.getElementById("calorie-targets");
+    expect(chain).not.toBeNull();
     // It is the explanation, not just an empty div wearing the id.
-    expect(anchor!.textContent).toContain("Base TDEE");
-    expect(anchor!.textContent).toContain("Daily target");
-  });
-
-  it("scrolls the chain into view when arrived at via the hash", async () => {
-    const scrollIntoView = vi.fn();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
-    vi.useFakeTimers();
-    try {
-      window.location.hash = `#${ANCHOR}`;
-      renderSection();
-      act(() => {
-        vi.advanceTimersByTime(200);
-      });
-      expect(scrollIntoView).toHaveBeenCalledTimes(1);
-    } finally {
-      await restoreRealTimers();
-      window.location.hash = "";
-    }
-  });
-
-  it("does NOT scroll on an ordinary visit to the page", async () => {
-    /* The page is reachable from the settings list too, and hijacking
-       the scroll position of someone who came to edit their goal weight
-       would be its own bug. Anchored by the positive case above: this
-       assertion is only meaningful because the same harness DOES scroll
-       when the hash is set. */
-    const scrollIntoView = vi.fn();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
-    vi.useFakeTimers();
-    try {
-      window.location.hash = "";
-      renderSection();
-      act(() => {
-        vi.advanceTimersByTime(200);
-      });
-      expect(scrollIntoView).not.toHaveBeenCalled();
-    } finally {
-      await restoreRealTimers();
-    }
+    expect(chain!.textContent).toContain("Base TDEE");
+    expect(chain!.textContent).toContain("Daily target");
   });
 });
 

@@ -165,7 +165,7 @@ export interface CompletedSessionData {
   programmeContext?: ProgrammeCompletionContext;
   /** Stable idempotency key for packet 18's program-command receipt. Carried
    *  from the draft so a retried/replayed completeWorkoutDay dispatch reuses
-   *  the same receipt id. Defaults to `completionId` for older drafts. */
+   *  the same receipt id. */
   completionCommandId: string;
   durationMinutes: number;
   setLogs: CompletedSetLog[][];
@@ -2769,7 +2769,7 @@ export function useProgram() {
   // The pre-Run9 fell-behind sheet offered three actions (shift +7d /
   // compress / skip). The redesign collapses the two plan-changing actions
   // into ONE primary "Realign" (keep the race date, re-plan the remaining
-  // weeks from today) plus a "my race moved →" route to /settings/training
+  // weeks from today) plus a "my race moved →" route to /settings/run-plan
   // (a UI navigate, not a writer — the +7d auto-shift guess is retired). The
   // skip path stays as `dismissFellBehindPrompt` above.
 

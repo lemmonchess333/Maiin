@@ -10,11 +10,6 @@
  * never their name: the list reads the post itself for the name, so a
  * renamed author is shown by their new name, and a post nobody may read
  * any more names nobody.
- *
- * Until App1 the set lived in this device's local storage alone, so a
- * post hidden on the phone came back on the web, on a new phone, and
- * whenever iOS cleared the web view's storage. `migrateLocalHiddenPosts`
- * carries a device's old set into the account once, then forgets it.
  */
 import {
   collection,
@@ -24,7 +19,6 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { deleteDocGuarded, setDocGuarded } from "@/lib/firestoreWrite";
-import { readJson, remove } from "@/lib/localStore";
 import { createdAtMs } from "@/lib/activityFeedItem";
 import { generatedDayType } from "@/lib/liftDayLabel";
 import { liftPostExerciseCount } from "@/lib/liftPost";
@@ -90,24 +84,6 @@ export function hidePost(
 /** Show a hidden post in this account's feed again. */
 export function unhidePost(uid: string, activityId: string): Promise<void> {
   return deleteDocGuarded(doc(db, "users", uid, "hiddenPosts", activityId));
-}
-
-/**
- * Carry the posts this device hid before App1 (local storage, per
- * account) into the account, then forget the device's copy. The copy
- * goes only once every write has landed, so a write that fails, or waits
- * offline, leaves it to be carried again next time; a post written twice
- * is still one record.
- */
-export function migrateLocalHiddenPosts(uid: string): Promise<void> {
-  const stored = readJson<unknown>(`tropos.hiddenActivities.${uid}`, null);
-  if (!Array.isArray(stored)) return Promise.resolve();
-  const ids = stored.filter(
-    (id): id is string => typeof id === "string" && !!id && !id.includes("/")
-  );
-  return Promise.all(ids.map((id) => hidePost(uid, id))).then(() => {
-    remove(`tropos.hiddenActivities.${uid}`);
-  });
 }
 
 /**

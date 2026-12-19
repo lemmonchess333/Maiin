@@ -156,13 +156,6 @@ describe("the year of birth that replaced the age range", () => {
       });
     }
   });
-
-  it("resumes a draft saved with an age range and no year", () => {
-    const old = makeDraft({ ageRange: "35-44", ageConfirmed: true });
-    delete old.birthYearText;
-    saveOnboardingDraft(UID_A, old);
-    expect(loadOnboardingDraft(UID_A, MAX_STEP)).toEqual(old);
-  });
 });
 
 describe("strict validation — any bad field rejects the whole draft", () => {
@@ -178,7 +171,6 @@ describe("strict validation — any bad field rejects the whole draft", () => {
     rejects({ primaryGoal: "become-a-wizard" });
     rejects({ equipment: "spaceship" });
     rejects({ gender: 42 });
-    rejects({ ageRange: "9000+" });
     rejects({ runMode: "structured-race" });
     // The retired structured mode (App1 Q25): no setup offers it.
     rejects({ runMode: "structured" });
