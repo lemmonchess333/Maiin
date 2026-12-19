@@ -147,10 +147,7 @@ for an exercise opened from Train: under Train's engine route, so Train's
 tab stays lit and Back finds the plan on screen (owner's recording, 29
 November 2026).
 
-Four Settings routes are redirects, kept for links already saved (Trim1,
-2026-11-11): `/settings/training` and `/settings/workout-prefs` open Lift
-plan, and `/settings/subscription` and `/settings/data` open Account. The
-Settings list has ten rows: Lift plan, Run plan, Nutrition, Shoes;
+The Settings list has ten rows: Lift plan, Run plan, Nutrition, Shoes;
 Notifications, Units & appearance, Social & privacy, Apple Health; Account,
 Support & legal.
 

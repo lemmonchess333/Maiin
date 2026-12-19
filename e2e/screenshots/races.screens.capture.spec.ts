@@ -97,7 +97,7 @@ test.describe("races & events directory screenshots", () => {
 
   test("together tab — races & events row, light + dark", async ({ page }) => {
     test.setTimeout(120_000);
-    await page.goto("social?tab=crews");
+    await page.goto("social?tab=together");
     await page
       .getByRole("navigation", { name: /main navigation/i })
       .waitFor({ state: "visible", timeout: 20000 });

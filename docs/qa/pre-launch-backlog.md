@@ -6374,7 +6374,7 @@ checks; the link and tooltip rows here still apply._
       the page does not jump, the six-week line gives way to the twelve-week
       chart, and the training load's range pills change its curve. Tap it
       again: the page closes back to the card.
-- [ ] **A saved link still lands.** Open `/history#performance` and
+- [x] _(Retired 2026-12-19: Compat1 keeps no code for links from older builds before the first release, so this address now opens the overview with Score details closed; `?score=details` holds it open.)_ **A saved link still lands.** Open `/history#performance` and
       `/history?view=performance` (a bookmark, or a link from before).
       Passing: each opens the overview with Score details open.
 - [ ] **The tooltip opens on a tap.** Tap the small "i" beside
@@ -6390,7 +6390,7 @@ suites cover the fold, the links and who sees what; these need a phone.
 - [ ] **From the streak.** On Home tap the streak chip, then "See your
       badges". Passing: your profile opens with the Badges heading at the
       top of the screen and the whole collection open under it.
-- [ ] **A saved link to the tab.** Open `/history?tab=badges`. Passing: it
+- [x] _(Retired 2026-12-19: Compat1 keeps no code for links from older builds before the first release, so this address now opens Progress's overview; Home's streak sheet links to the profile's `?badges=all`.)_ **A saved link to the tab.** Open `/history?tab=badges`. Passing: it
       lands on your profile with the collection open, and Analytics shows
       two tabs, Analytics and Bests.
 - [ ] **Open and close.** On your profile tap "See all", then "Show
@@ -6427,7 +6427,7 @@ Captured in Chromium at 393 and 320 px; a phone has not drawn them.
 - [ ] **The plan on Account.** On a free account, Settings shows "Free"
       on the Account row; Account's first card opens the Pro page. On a
       trial it reads the days left.
-- [ ] **An old link.** From Safari or a note, open a saved link to
+- [x] _(Retired 2026-12-19: Compat1 keeps no code for links from older builds before the first release, so this address now opens Home; Lift plan is `/settings/lift-plan`.)_ **An old link.** From Safari or a note, open a saved link to
       `/settings/training` in the installed app. Passing: Lift plan
       opens.
 

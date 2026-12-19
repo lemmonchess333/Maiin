@@ -10,7 +10,7 @@
  *
  *   1. Realign my plan — keep the race date, re-plan remaining weeks from
  *      today (compresses, or drops to finish-safely below the taper floor)
- *   2. My race moved → — route to /settings/training to edit the race date
+ *   2. My race moved → — route to /settings/run-plan to edit the race date
  *   3. Not now — dismiss without plan change
  *
  * Realign + Not-now clear `pendingFellBehindPrompt` so the sheet won't
@@ -71,7 +71,7 @@ interface FellBehindSheetProps {
   /** Re-anchor the plan to today (keep the race date). Already wrapped by the
    *  caller to clear the flag, persist, and toast the timing result. */
   realignRacePlan: () => Promise<void>;
-  /** Route to /settings/training to edit the race date. Should also clear the
+  /** Route to /settings/run-plan to edit the race date. Should also clear the
    *  flag (the user is fixing the date directly). */
   onRaceMoved: () => void;
   /** True when the user is in race_prep mode AND has a raceGoal.
