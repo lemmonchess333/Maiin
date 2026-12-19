@@ -1,6 +1,6 @@
 {
   "tolerance": 0.05,
-  "total": 8575125,
+  "total": 8582194,
   "coldStart": [
     "bundle-mjs",
     "completionSurfaceCounter",
@@ -353,10 +353,11 @@
     "runCompletion": 6295,
     "runConfigDefaults": 3228,
     "RunCropSheet": 8078,
-    "RunDetail": 21195,
+    "RunDetail": 23704,
     "RunDetailShoeCard": 2931,
     "runDose": 627,
     "RunFlyoverModal": 18692,
+    "runGhost": 4560,
     "runHeaderLine": 2900,
     "RunIntensitySplitCard": 1483,
     "runLabels": 3096,
