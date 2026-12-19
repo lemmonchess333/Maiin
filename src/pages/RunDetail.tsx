@@ -53,6 +53,19 @@ import BestEffortsCard, {
 } from "../components/run/BestEffortsCard";
 import { KEPT_ROUTE_POINTS } from "@/lib/routeSegments";
 import { useRunPlacings } from "@/hooks/useRunPlacings";
+import { useRouteHistory } from "@/hooks/useRouteHistory";
+import {
+  canChooseGhost,
+  gapWords,
+  ghostOf,
+  ghostRace,
+  pointAtClock,
+  routeLine,
+  type GhostChoice,
+  type RouteRun,
+} from "@/lib/runGhost";
+import type { FlyoverGhost } from "@/components/run/RunFlyoverModal";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { PlacedRun } from "@/lib/runPlacings";
 import { keptBestEfforts, parseSavedRun } from "@/lib/savedRuns";
 import { healthImportOf } from "@/lib/healthRunRecord";
@@ -89,6 +102,7 @@ import { parseGoalRaceRecord } from "@/lib/racePrediction";
 import { elapsedSecondsOf, raceSeconds, runTimeStat } from "@/lib/runElapsed";
 import {
   detectBestEfforts,
+  movingClockMs,
   splitPointRange,
   splitsForDisplay,
   type GPSPoint,
@@ -284,11 +298,50 @@ function RunDetailContent() {
      read as the saved-run reader reads every run it is ranked against
      (`parseSavedRun`: its start, its type, where it was run), and the
      times ranked are the ones the card shows. */
-  const placingRun = useMemo<PlacedRun | null>(() => {
-    const parsed = run && runId ? parseSavedRun(runId, run) : null;
-    return parsed ? { ...parsed, bestEfforts } : null;
-  }, [run, runId, bestEfforts]);
+  const parsedRun = useMemo(
+    () => (run && runId ? parseSavedRun(runId, run) : null),
+    [run, runId]
+  );
+  const placingRun = useMemo<PlacedRun | null>(
+    () => (parsedRun ? { ...parsedRun, bestEfforts } : null),
+    [parsedRun, bestEfforts]
+  );
   const placings = useRunPlacings(uid ?? undefined, placingRun);
+
+  /* The ghost (Run32): the runs before this one on its route, and the one
+     its Replay and 3D flyover race, your best by default or last time.
+     Memoised, as above: the read starts again for a new run object. */
+  const routeRun = useMemo<RouteRun | null>(
+    () =>
+      parsedRun && Array.isArray(keptTrack)
+        ? { ...parsedRun, points: keptTrack }
+        : null,
+    [parsedRun, keptTrack]
+  );
+  const routeHistory = useRouteHistory(uid, routeRun);
+  const [ghostChoice, setGhostChoice] = useState<GhostChoice>("best");
+  const ghostRun = routeHistory ? ghostOf(routeHistory, ghostChoice) : null;
+  const race = useMemo(
+    () => (routeRun && ghostRun ? ghostRace(routeRun, ghostRun) : null),
+    [routeRun, ghostRun]
+  );
+  const canSwitchGhost = routeHistory ? canChooseGhost(routeHistory) : false;
+  const flyoverGhost = useMemo<FlyoverGhost | null>(
+    () =>
+      race
+        ? {
+            race,
+            choice: ghostChoice,
+            onSwitch: canSwitchGhost
+              ? () =>
+                  setGhostChoice((choice) =>
+                    choice === "best" ? "last" : "best"
+                  )
+              : undefined,
+          }
+        : null,
+    [race, ghostChoice, canSwitchGhost]
+  );
 
   const startReplay = useCallback(() => {
     if (!run?.points?.length) return;
@@ -396,6 +449,17 @@ function RunDetailContent() {
       })
     : null;
   const splitsEmptyReason = noSplitsReason(hasGpsTrace, run.distance, lapUnit);
+
+  /* The ghost while Replay plays: where it was when this run was at the
+     replayed point, and how far apart the two were there. */
+  const replayedPoint = replaying
+    ? (run.points?.[replayIndex] as GPSPoint | undefined)
+    : undefined;
+  const replayGhost =
+    race && replayedPoint ? race.at(movingClockMs(replayedPoint)) : null;
+  const replayGhostPoint = replayGhost
+    ? pointAtClock(run.points as GPSPoint[], replayGhost.ghostClockMs)
+    : null;
   const currentRelativeEffort =
     reflectionOverride?.doc === run
       ? reflectionOverride.relativeEffort
@@ -555,6 +619,7 @@ function RunDetailContent() {
             highlightTone={segmentRange ? "chrome" : "running"}
             fitHighlight={!segmentRange && !replaying}
             focusPoint={replaying ? null : scrubPoint}
+            ghostPoint={replayGhostPoint}
             onMapTap={(at) =>
               setSegmentRange((range) =>
                 range
@@ -574,6 +639,23 @@ function RunDetailContent() {
             icon={<ArrowLeft className="size-[18px]" strokeWidth={2.5} />}
             className="absolute top-4 left-4 rounded-full bg-black/45 border border-white/15 text-white hover:bg-black/60 backdrop-blur-md z-10 focus-visible:ring-white focus-visible:ring-offset-black transparency-reduce:backdrop-blur-none transparency-reduce:bg-black!"
           />
+          {/* The gap to the ghost while Replay plays (Run32). Not a live
+              region: it changes twenty times a second. The line under
+              the stats says the result. */}
+          {replayGhost && (
+            <p
+              data-testid="run-replay-ghost"
+              className="pointer-events-none absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/55 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transparency-reduce:backdrop-blur-none transparency-reduce:bg-black"
+            >
+              <span
+                aria-hidden="true"
+                className="size-2.5 shrink-0 rounded-full bg-running/50 ring-1 ring-white/60"
+              />
+              <span className="font-mono tabular-nums">
+                {gapWords(replayGhost.gapSec, ghostChoice)}
+              </span>
+            </p>
+          )}
           <RunRouteMapOverlays
             selectedSplit={splitHighlight ? selectedSplit : null}
             lapUnit={lapUnit}
@@ -803,6 +885,38 @@ function RunDetailContent() {
             },
           ]}
         />
+
+        {/* The run's place on its route (Run32): the times run, against
+            your best before it. Replay and the 3D flyover race the ghost
+            it names, or last time. */}
+        {routeHistory && routeRun && (
+          <div data-testid="run-route-line" className="space-y-2">
+            <p className="flex items-start justify-center gap-1.5 text-center text-sm text-muted-foreground">
+              <Repeat className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="font-mono tabular-nums">
+                {routeLine(routeHistory, routeRun)}
+              </span>
+            </p>
+            {canSwitchGhost && (
+              <div className="flex flex-col items-center gap-1">
+                <span className="text-sm text-muted-foreground">
+                  Replay against
+                </span>
+                <SegmentedControl<GhostChoice>
+                  ariaLabel="Replay against"
+                  size="sm"
+                  className="w-full max-w-xs"
+                  value={ghostChoice}
+                  onChange={setGhostChoice}
+                  options={[
+                    { value: "best", label: "Your best" },
+                    { value: "last", label: "Last time" },
+                  ]}
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         {/* A goal race against what Tropos predicted for it, as the
             finish screen showed it (`racePrediction` on the run). */}
@@ -1207,6 +1321,7 @@ function RunDetailContent() {
             unit={unit}
             darkMode={darkTheme}
             onClose={() => setFlyoverOpen(false)}
+            ghost={flyoverGhost}
           />
         </Suspense>
       )}
