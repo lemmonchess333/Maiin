@@ -1522,17 +1522,13 @@ export default function Onboarding() {
       // P0-5: payload now includes weekSchedule as an explicit
       // top-level field. validatePlanPayload reads either the
       // top-level field or profileData.weekSchedule; sending both
-      // keeps the contract explicit on the wire.
-      // The server stamps every new account's journey as 2 whatever is
-      // sent (App1). `activationJourneyVersion: 2` stays on the wire for a
-      // server from before App1, which records the platform only beside
-      // it.
+      // keeps the contract explicit on the wire. The server stamps the
+      // account's first-week journey itself (App1).
       const callCF = () =>
         completeOnboarding({
           profileData,
           programState,
           weekSchedule: plan.weekSchedule,
-          activationJourneyVersion: 2,
           onboardingPlatform: Capacitor.getPlatform(),
           // Priv1 call 1: the agreement given on its step, which the
           // server dates and stores, and without which it saves nothing.

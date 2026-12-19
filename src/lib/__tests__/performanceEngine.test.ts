@@ -759,7 +759,7 @@ describe("generatePlanAdjustments", () => {
       { ...base, loadBand: "high" as const },
     ];
     for (const week of weeks)
-      expect(generatePlanAdjustments(week).lift).toEqual([]);
+      expect(generatePlanAdjustments(week)).not.toHaveProperty("lift");
   });
 
   it("deload recommendation overrides everything and returns the deload advice", () => {
@@ -785,7 +785,7 @@ describe("generatePlanAdjustments", () => {
       liftLoadScore: 20,
       runLoadScore: 20,
     });
-    expect(adj.lift).toEqual([]);
+    expect(adj).not.toHaveProperty("lift");
     expect(adj.run[0]).toBe(
       "Add one easy 20-minute run to build your running back up."
     );
@@ -820,7 +820,7 @@ describe("generatePlanAdjustments", () => {
       liftLoadScore: 40,
       runLoadScore: 40,
     });
-    expect(adj).toEqual({ lift: [], run: [] });
+    expect(adj).toEqual({ run: [] });
   });
 
   it("the 'deload' band (distinct from the deload RECOMMENDATION) nudges only a weak run", () => {
@@ -831,7 +831,7 @@ describe("generatePlanAdjustments", () => {
         liftLoadScore: 10,
         runLoadScore: 50, // healthy run → no run nudge
       })
-    ).toEqual({ lift: [], run: [] });
+    ).toEqual({ run: [] });
     expect(
       generatePlanAdjustments({
         ...base,
@@ -843,11 +843,9 @@ describe("generatePlanAdjustments", () => {
 
   it("moderate/high bands with healthy scores produce no advice", () => {
     expect(generatePlanAdjustments({ ...base, loadBand: "moderate" })).toEqual({
-      lift: [],
       run: [],
     });
     expect(generatePlanAdjustments({ ...base, loadBand: "high" })).toEqual({
-      lift: [],
       run: [],
     });
   });

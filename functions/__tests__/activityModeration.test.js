@@ -44,7 +44,6 @@ describe("objectionableActivityField", () => {
     "prExercise",
     "challengeMilestone",
     "badgeEarned",
-    "avgPace",
   ])("names %s when its text trips the filter", (field) => {
     expect(objectionableActivityField({ ...CLEAN, [field]: "shit head" })).toBe(
       field
@@ -56,7 +55,6 @@ describe("objectionableActivityField", () => {
       [
         "activityTitle",
         "authorName",
-        "avgPace",
         "badgeEarned",
         "caption",
         "challengeMilestone",

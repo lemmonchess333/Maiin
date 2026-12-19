@@ -411,7 +411,12 @@ export const RUN_WEEKS_KEPT = 2;
  * tolerate absence).
  */
 export interface DeloadSnapshot {
-  weekNumber: number;
+  /**
+   * The plan's week number, on a snapshot of a plan with no week key or one
+   * stored before snapshots carried their week. One with `weekKey` has none
+   * since Compat1 (19 December 2026).
+   */
+  weekNumber?: number;
   /**
    * The lift week it was taken in (`deloadWeekKey`). Absent on a snapshot
    * taken before snapshots carried their week, which is read by
@@ -455,7 +460,8 @@ export interface DeloadSnapshot {
  * be explicitly given back.
  */
 export interface EaseSnapshot {
-  weekNumber: number;
+  /** As `DeloadSnapshot.weekNumber`: only where there is no `weekKey`. */
+  weekNumber?: number;
   /**
    * The run week it was taken in (`easeWeekKey`). Absent on a snapshot
    * taken before snapshots carried their week, which is read by

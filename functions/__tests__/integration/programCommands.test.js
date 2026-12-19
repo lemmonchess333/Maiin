@@ -220,7 +220,13 @@ suite("runProgramCommandTransaction — apply + receipt", () => {
       const res = await runProgramCommandTransaction({
         firestore: db,
         uid: UID,
-        command: validate({ kind, commandId, expectedWeekNumber: 5 }),
+        command: validate({
+          kind,
+          commandId,
+          expectedWeekNumber: 5,
+          // The seeded plan stores no week key: it is held to the number.
+          expectedWeekKey: "2026-07-13",
+        }),
         now: NOW,
       });
       expect(res.duplicate).toBe(false);

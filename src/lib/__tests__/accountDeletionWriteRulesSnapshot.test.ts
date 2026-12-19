@@ -52,7 +52,6 @@ const PROTECTED_PATHS = [
   "match /users/{uid}/workouts/{doc}",
   "match /users/{uid}/runs/{doc}",
   "match /users/{uid}/healthWorkoutExports/{doc}",
-  "match /users/{uid}/weights/{doc}",
   "match /users/{uid}/settings/{doc}",
   "match /users/{uid}/foodFavourites/{doc}",
   "match /users/{uid}/waterLog/{doc}",
@@ -89,6 +88,7 @@ const PROTECTED_PATHS = [
   "match /blocks/{uid}/users/{targetUid}",
   // Crews retirement (2026-07-20): /groups/{crewId} moved to the
   // fully-denied set below — the whole collection is client-locked.
+  // Compat1 (2026-12-19) removed both crew blocks: the default deny holds.
   // Tombstone-freeze packet (2026-07-12) — moved out of EXPLICITLY_EXEMPT.
   // activities create/update/delete now carry the actor write-freeze, and
   // challenge participant join/update/leave freeze on the participant uid.
@@ -278,13 +278,6 @@ const INFRASTRUCTURE_AND_READ_ONLY = [
   "match /deletedBillingIdentities/{identifierHash}",
   "match /restrictedIdentities/{identityHash}",
   "match /paymentEventsPostDeletion/{eventId}",
-  // Durable trial-eligibility tombstone (money-path audit F1). Admin SDK
-  // writes only (`allow read, write: if false`), written by completeOnboarding
-  // the first time a uid is granted the trial. INTENTIONALLY excluded from the
-  // deletion sweep so it survives account deletion — that durability is the
-  // whole anti-abuse point (self-delete-and-re-onboard must not re-grant the
-  // trial). uid + timestamps only, no user data on the doc.
-  "match /trialLedger/{uid}",
   // Server-only audit collection — Admin SDK writes from
   // createCheckoutSession Cloud Function; `allow read, write: if false`
   // for clients. No user-keyed data on the doc; not in scope for the
@@ -294,12 +287,6 @@ const INFRASTRUCTURE_AND_READ_ONLY = [
   // if false`): no parent doc exists in v1, member counts are client
   // aggregate queries. Vacuously frozen.
   "match /spaces/{spaceId}",
-  // Crews retirement (2026-07-20) — both crew blocks are fully
-  // client-denied (`allow read, write: if false`); legacy membership
-  // docs are swept by the executor's crewMemberships collectionGroup
-  // entry (Admin SDK, no client rules involved).
-  "match /groups/{crewId}",
-  "match /groups/{crewId}/members/{userId}",
 ];
 
 /**
@@ -412,7 +399,7 @@ describe("write-rules snapshot — drift detection", () => {
 });
 
 describe("Blocker E — path-count reconciliation", () => {
-  it("authoritative count is 39 (App1 added /users/{uid}/hiddenPosts)", () => {
+  it("authoritative count is 38 (Compat1 removed /users/{uid}/weights)", () => {
     // History: Chunk 2 prose said "22"; Chunk 2.C reconciled to 27.
     // 2026-05-26 audit PR 2 moved /groups/{crewId}/members/{userId}
     // to server-only (write `if false`), dropping the count to 26.
@@ -457,6 +444,8 @@ describe("Blocker E — path-count reconciliation", () => {
     // with the rule, → 38.
     // App1 Q38 (2026-11-13) added /users/{uid}/hiddenPosts/{activityId}
     // (owner-only, freeze via isOwnerAndNotDeleting), → 39.
-    expect(EXPECTED_PROTECTED_PATH_COUNT).toBe(39);
+    // Compat1 (2026-12-19) removed /users/{uid}/weights/{doc}: nothing
+    // in the app reads or writes it, so it falls to the default deny, → 38.
+    expect(EXPECTED_PROTECTED_PATH_COUNT).toBe(38);
   });
 });

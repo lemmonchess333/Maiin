@@ -10,6 +10,8 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { advanceWeek, generateProgram } from "../programEngine";
 import type { ProgramState } from "../programTypes";
+import { localWeekKey } from "@/lib/dateHelpers";
+import { deloadWeekKey } from "../reductionWeek";
 
 const require = createRequire(import.meta.url);
 const server = require("../../../../functions/lib/programCommands") as {
@@ -45,6 +47,7 @@ describe("a lighter week taken from Train, then the rollovers", () => {
         kind: "applyDeloadWeek",
         commandId: "cross-taken-lighter-0001",
         expectedWeekNumber: 2,
+        expectedWeekKey: deloadWeekKey(week2) ?? localWeekKey(),
       },
       now: 1_760_000_000_000,
     }).state;

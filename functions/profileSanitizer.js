@@ -64,45 +64,6 @@ const SERVER_MANAGED_PROFILE_FIELDS = Object.freeze([
 ]);
 
 /**
- * Profile fields nothing reads, retired (App1 Q24, 13 November 2026): no
- * build from then on sends them, and no validator keeps them, so a payload
- * from an older build that still carries one has it dropped QUIETLY. They
- * are listed so `findUnexpectedProfileFields` does not report them: the
- * warning exists for a field someone forgot to add here, and a retired one
- * was left out on purpose.
- *
- * The same list, pinned equal by profileFieldRegistry.test.ts, is the
- * registry's `retired` entries, which `firestore.rules` still allow-lists
- * until `config/client.minSupportedVersion` passes this release. A one-off
- * strip removed them from every stored profile (on 18 November 2026, 0 of
- * 7 held one). When the rules entries go, this list goes with them.
- */
-const RETIRED_PROFILE_FIELDS = Object.freeze([
-  "adjustCaloriesForTraining",
-  "aiCalorieAdjustment",
-  "appleProductId",
-  "autoPostBadges",
-  "autoPostRuns",
-  "autoPostWorkouts",
-  "crewId",
-  "currentStreak",
-  "defaultVisibility",
-  "email",
-  "enableRolloverCalories",
-  "goal",
-  "lastLogDate",
-  "longestStreak",
-  "macroTargets",
-  "targetCarbs",
-  "targetFat",
-  "targetFiber",
-  "targetSodium",
-  "targetSugar",
-  "tdeeBase",
-  "updatedAt",
-]);
-
-/**
  * Allow-list of profile fields the client may supply, mapped to a
  * per-field validator that returns the cleaned value or `undefined`
  * to drop the field. The validators are intentionally narrow:
@@ -259,16 +220,11 @@ const PROFILE_FIELD_VALIDATORS = Object.freeze({
   // Demographics
   // "unspecified" is what the app writes for "Prefer not to say" (onboarding,
   // Settings, the UserProfile type). Without it here, completeOnboarding
-  // dropped the answer. "other" and "prefer_not_say" stay for any document
-  // written with them.
-  gender: (v) =>
-    cleanEnum(v, ["male", "female", "unspecified", "other", "prefer_not_say"]),
-  // LEGACY: setup sent an age range and its midpoint as `age` until the
-  // year of birth replaced both (App1, Q57). Kept for clients still running
-  // an older bundle; `age` stays the fallback for an account with no year
-  // of birth.
-  ageRange: (v) => cleanString(v, 20),
-  age: (v) => cleanNumber(v, { ...AGE_YEARS, integer: true }),
+  // dropped the answer.
+  gender: (v) => cleanEnum(v, ["male", "female", "unspecified"]),
+  // The year of birth the age is worked out from (App1, Q57). Setup sends
+  // neither the age range nor an `age` beside it; an account set up before
+  // keeps its stored `age` as the fallback, which nothing writes now.
   birthYear: (v) => cleanBirthYear(v),
   sex: (v) => cleanEnum(v, ["male", "female"]),
   activityLevel: (v) =>
@@ -553,8 +509,6 @@ const PROFILE_FIELD_VALIDATORS = Object.freeze({
     return cleanNumber(v, { min: 100, max: 240 });
   },
 
-  // `startWeight` is retired (App1 Q24): an older build's is dropped here,
-  // as every key outside this list is.
   program: (v) =>
     cleanObject(v, {
       goal: (g) => cleanString(g, 30),
@@ -568,7 +522,6 @@ const PROFILE_ALLOWED_FIELDS = Object.freeze(
 
 const ALLOWED_FIELD_SET = new Set(PROFILE_ALLOWED_FIELDS);
 const SERVER_MANAGED_FIELD_SET = new Set(SERVER_MANAGED_PROFILE_FIELDS);
-const RETIRED_FIELD_SET = new Set(RETIRED_PROFILE_FIELDS);
 
 /**
  * Keys present in `input` that are neither allow-listed nor server-managed
@@ -581,7 +534,7 @@ const RETIRED_FIELD_SET = new Set(RETIRED_PROFILE_FIELDS);
  * persisted profile field added client-side but not here is silently dropped
  * by the Cloud-Function write") from a silent data-loss bug into a loud line
  * in the Cloud Function logs the first real call that sends one. Server-managed
- * and retired fields are EXPECTED drops and are excluded.
+ * fields are EXPECTED drops and are excluded.
  *
  * See docs/adr/0005 for why a structural schema-consolidation was rejected in
  * favour of this observability seam.
@@ -589,10 +542,7 @@ const RETIRED_FIELD_SET = new Set(RETIRED_PROFILE_FIELDS);
 function findUnexpectedProfileFields(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) return [];
   return Object.keys(input).filter(
-    (k) =>
-      !ALLOWED_FIELD_SET.has(k) &&
-      !SERVER_MANAGED_FIELD_SET.has(k) &&
-      !RETIRED_FIELD_SET.has(k)
+    (k) => !ALLOWED_FIELD_SET.has(k) && !SERVER_MANAGED_FIELD_SET.has(k)
   );
 }
 
@@ -627,7 +577,6 @@ module.exports = {
   AGE_YEARS,
   MAX_DISPLAY_NAME_LENGTH,
   SERVER_MANAGED_PROFILE_FIELDS,
-  RETIRED_PROFILE_FIELDS,
   PROFILE_ALLOWED_FIELDS,
   sanitizeProfileData,
   findUnexpectedProfileFields,

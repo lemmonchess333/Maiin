@@ -687,8 +687,7 @@ Read `DESIGN_GUIDE.md` before UI work (living reference; historical DS1–DS11 o
   your first run" when the person runs (`firstWeek.ts`), each opening
   that session (`firstWeekAction.ts`). `completeOnboarding` still stamps
   `activationJourneyVersion: 2` on every new account, for the activation
-  report and app builds from before App1, but the app reads no account's
-  version, so one stamped 1 or none gets
+  report, but the app reads no account's version, so one stamped 1 or none gets
   the same Home. `GuideHint` turns up once in each place it is used
   (Train's order, the first set, Food's composer, the first run), with
   nothing to meet first. The Tropos mark is the guide (no character; the

@@ -6,6 +6,7 @@
  *   - completeOnboarding rejects malformed payload (invalid status)
  *   - completeOnboarding writes profile + programState atomically
  *   - configurePlan rejects payload missing schema versions
+ *   - configurePlan refuses a save with no baseline (Compat1)
  *
  * (The unauthenticated rejection path is unit-tested in
  *  ../planWriteCallables.test.js — that runs without an emulator.)
@@ -85,6 +86,27 @@ function validProfileUpdates(overrides = {}) {
     runMode: "starter",
     primaryGoal: "hypertrophy",
     ...overrides,
+  };
+}
+
+/** A plan save as the app sends it: built on the plan and profile stored
+ *  now (`baseProgramState`, null with no plan, and `baseProfile`). Every
+ *  save carries them, and one without is refused (Compat1). */
+async function onStored(payload) {
+  const user = db.collection("users").doc(TEST_UID);
+  const [profile, plan] = await Promise.all([
+    user.get(),
+    user.collection("programState").doc("current").get(),
+  ]);
+  const stored = profile.data() || {};
+  return {
+    baseProgramState: plan.exists ? plan.data() : null,
+    baseProfile: Object.fromEntries(
+      Object.keys(payload.profileUpdates || {})
+        .filter((key) => stored[key] !== undefined)
+        .map((key) => [key, stored[key]])
+    ),
+    ...payload,
   };
 }
 
@@ -221,11 +243,11 @@ suite("configurePlan — emulator integration", () => {
     ];
     const limits = { sessionMinutes: 30, longRunMinutes: 45 };
     await configurePlan.run(
-      {
+      await onStored({
         profileUpdates: { ...validProfileUpdates(), runTimeLimits: limits },
         programState,
         weekSchedule: validWeekSchedule(),
-      },
+      }),
       { auth: { uid: TEST_UID } }
     );
     expect((await user.get()).data().runTimeLimits).toEqual(limits);
@@ -235,11 +257,11 @@ suite("configurePlan — emulator integration", () => {
     ).toEqual({ minutes: 45, originalTemplateId: "long_12k" });
     await db.collection("rateLimits").doc(`${TEST_UID}_configurePlan`).delete();
     await configurePlan.run(
-      {
+      await onStored({
         profileUpdates: { ...validProfileUpdates(), runTimeLimits: null },
         programState,
         weekSchedule: validWeekSchedule(),
-      },
+      }),
       { auth: { uid: TEST_UID } }
     );
     expect((await user.get()).data().runTimeLimits).toBeNull();
@@ -280,11 +302,11 @@ suite("configurePlan — emulator integration", () => {
       },
     ];
     await configurePlan.run(
-      {
+      await onStored({
         profileUpdates: { ...validProfileUpdates(), ...preferences },
         programState,
         weekSchedule: validWeekSchedule(),
-      },
+      }),
       { auth: { uid: TEST_UID } }
     );
     const stored = (await user.get()).data();
@@ -296,7 +318,7 @@ suite("configurePlan — emulator integration", () => {
     ).toEqual(trainingBasis);
     await db.collection("rateLimits").doc(`${TEST_UID}_configurePlan`).delete();
     await configurePlan.run(
-      {
+      await onStored({
         profileUpdates: {
           ...validProfileUpdates(),
           runningBaseline: null,
@@ -305,7 +327,7 @@ suite("configurePlan — emulator integration", () => {
         },
         programState,
         weekSchedule: validWeekSchedule(),
-      },
+      }),
       { auth: { uid: TEST_UID } }
     );
     const cleared = (await user.get()).data();
@@ -362,8 +384,9 @@ suite("configurePlan — emulator integration", () => {
 
   it("keeps the chip while the goal links to its race, and drops it with the goal", async () => {
     const { user, publicRef } = await seedLondon();
-    // The older clients' save, with no baseline.
-    await configurePlan.run(racePlan(london), { auth: { uid: TEST_UID } });
+    await configurePlan.run(await onStored(racePlan(london)), {
+      auth: { uid: TEST_UID },
+    });
     expect((await user.get()).data().raceGoal).toEqual(london);
     expect((await publicRef.get()).data().trainingForSpaceId).toBe(
       "london-marathon"
@@ -371,11 +394,11 @@ suite("configurePlan — emulator integration", () => {
 
     await db.collection("rateLimits").doc(`${TEST_UID}_configurePlan`).delete();
     await configurePlan.run(
-      {
+      await onStored({
         profileUpdates: validProfileUpdates({ raceGoal: null }),
         programState: validProgramState(),
         weekSchedule: validWeekSchedule(),
-      },
+      }),
       { auth: { uid: TEST_UID } }
     );
     expect((await user.get()).data().raceGoal).toBeNull();
@@ -391,7 +414,7 @@ suite("configurePlan — emulator integration", () => {
           ...validProfileUpdates({ runMode: "race_prep", raceGoal: own }),
           weightKg: 72,
           heightCm: 180,
-          age: 28,
+          birthYear: 1998,
           sex: "male",
           activityLevel: "active",
         },
@@ -407,16 +430,38 @@ suite("configurePlan — emulator integration", () => {
     expect((await publicRef.get()).data().trainingForSpaceId).toBeNull();
   });
 
+  it("refuses a save with no baseline, which only a client from before it sent", async () => {
+    const user = db.collection("users").doc(TEST_UID);
+    await user.set(validProfileUpdates());
+    await expect(
+      configurePlan.run(
+        {
+          profileUpdates: validProfileUpdates({ primaryGoal: "strength" }),
+          programState: validProgramState(),
+          weekSchedule: validWeekSchedule(),
+        },
+        { auth: { uid: TEST_UID } }
+      )
+    ).rejects.toMatchObject({
+      code: "invalid-argument",
+      message: "A valid plan baseline is required.",
+    });
+    expect((await user.get()).data()).toEqual(validProfileUpdates());
+    expect(
+      (await user.collection("programState").doc("current").get()).exists
+    ).toBe(false);
+  });
+
   it("rejects payload missing programSchemaVersion (invalid-argument)", async () => {
     const ps = validProgramState();
     delete ps.programSchemaVersion;
     await expect(
       configurePlan.run(
-        {
+        await onStored({
           profileUpdates: validProfileUpdates(),
           programState: ps,
           weekSchedule: validWeekSchedule(),
-        },
+        }),
         { auth: { uid: TEST_UID } }
       )
     ).rejects.toMatchObject({ code: "invalid-argument" });
@@ -427,11 +472,11 @@ suite("configurePlan — emulator integration", () => {
     delete upd.weekScheduleVersion;
     await expect(
       configurePlan.run(
-        {
+        await onStored({
           profileUpdates: upd,
           programState: validProgramState(),
           weekSchedule: validWeekSchedule(),
-        },
+        }),
         { auth: { uid: TEST_UID } }
       )
     ).rejects.toMatchObject({ code: "invalid-argument" });
@@ -440,10 +485,10 @@ suite("configurePlan — emulator integration", () => {
   it("rejects payload missing profileUpdates entirely (invalid-argument)", async () => {
     await expect(
       configurePlan.run(
-        {
+        await onStored({
           programState: validProgramState(),
           weekSchedule: validWeekSchedule(),
-        },
+        }),
         { auth: { uid: TEST_UID } }
       )
     ).rejects.toMatchObject({ code: "invalid-argument" });
@@ -453,11 +498,11 @@ suite("configurePlan — emulator integration", () => {
     await seedCompletedDeletionTombstone(TEST_UID);
     await expect(
       configurePlan.run(
-        {
+        await onStored({
           profileUpdates: validProfileUpdates(),
           programState: validProgramState(),
           weekSchedule: validWeekSchedule(),
-        },
+        }),
         { auth: { uid: TEST_UID } }
       )
     ).rejects.toMatchObject({
@@ -490,11 +535,11 @@ suite("configurePlan — emulator integration", () => {
     });
     await expect(
       configurePlan.run(
-        {
+        await onStored({
           profileUpdates: validProfileUpdates(),
           programState: validProgramState(),
           weekSchedule: validWeekSchedule(),
-        },
+        }),
         { auth: { uid: TEST_UID } }
       )
     ).rejects.toMatchObject({
@@ -521,7 +566,7 @@ suite("completeOnboarding — emulator integration", () => {
             ...validProfileUpdates(),
             weightKg: 70,
             heightCm: 175,
-            age: 30,
+            birthYear: 1996,
             sex: "male",
             activityLevel: "moderate",
           },
@@ -546,7 +591,7 @@ suite("completeOnboarding — emulator integration", () => {
           ...validProfileUpdates(),
           weightKg: 72,
           heightCm: 180,
-          age: 28,
+          birthYear: 1998,
           sex: "male",
           activityLevel: "active",
           displayName: "Integration Test User",
@@ -557,8 +602,7 @@ suite("completeOnboarding — emulator integration", () => {
       },
       { auth: { uid: TEST_UID } }
     );
-    // Every account is stamped with the one journey (App1), marker or not.
-    expect(result).toEqual({ success: true, activationJourneyVersion: 2 });
+    expect(result).toEqual({ success: true });
 
     // Profile doc — should exist with ownership-forced fields.
     const userDoc = await getDocSettled(db.collection("users").doc(TEST_UID));
@@ -605,7 +649,7 @@ suite("completeOnboarding — emulator integration", () => {
           ...validProfileUpdates(),
           weightKg: 72,
           heightCm: 180,
-          age: 28,
+          birthYear: 1998,
           sex: "male",
           activityLevel: "active",
           subscriptionTier: "free",
@@ -632,7 +676,7 @@ suite("completeOnboarding — emulator integration", () => {
             ...validProfileUpdates(),
             weightKg: 72,
             heightCm: 180,
-            age: 28,
+            birthYear: 1998,
             sex: "male",
             activityLevel: "active",
             ...profileData,
@@ -694,7 +738,7 @@ suite("completeOnboarding — emulator integration", () => {
           ...validProfileUpdates(),
           weightKg: 72,
           heightCm: 180,
-          age: 28,
+          birthYear: 1998,
           sex: "male",
           activityLevel: "active",
         },
@@ -730,12 +774,11 @@ suite("completeOnboarding — emulator integration", () => {
     const before = Date.now();
     const result = await completeOnboarding.run(
       {
-        activationJourneyVersion: 2,
         profileData: {
           ...validProfileUpdates(),
           weightKg: 72,
           heightCm: 180,
-          age: 28,
+          birthYear: 1998,
           sex: "male",
           activityLevel: "active",
           // Neither server-owned field can be injected through profileData.
@@ -748,7 +791,7 @@ suite("completeOnboarding — emulator integration", () => {
       },
       { auth: { uid: TEST_UID } }
     );
-    expect(result).toEqual({ success: true, activationJourneyVersion: 2 });
+    expect(result).toEqual({ success: true });
     const saved = (await getDocSettled(userRef)).data();
     expect(saved.createdAt.toMillis()).toBe(signedUp.toMillis());
     expect(saved.activationJourneyVersion).toBe(2);
@@ -760,15 +803,14 @@ suite("completeOnboarding — emulator integration", () => {
     ).toBeLessThan(60_000);
   });
 
-  it("refuses a second setup from a newer or older client: the first timestamp and version stay", async () => {
+  it("refuses a second setup: the first timestamp and version stay", async () => {
     const userRef = db.collection("users").doc(TEST_UID);
-    const request = (version) => ({
-      ...(version === undefined ? {} : { activationJourneyVersion: version }),
+    const request = () => ({
       profileData: {
         ...validProfileUpdates(),
         weightKg: 72,
         heightCm: 180,
-        age: 28,
+        birthYear: 1998,
         sex: "male",
         activityLevel: "active",
       },
@@ -778,11 +820,9 @@ suite("completeOnboarding — emulator integration", () => {
     });
     const actor = { auth: { uid: TEST_UID } };
 
-    // New first: an older client's second setup is refused, so it cannot
-    // erase the v2 marker or move its clock.
-    expect(await completeOnboarding.run(request(2), actor)).toEqual({
+    // A second setup is refused, so it cannot move the first one's clock.
+    expect(await completeOnboarding.run(request(), actor)).toEqual({
       success: true,
-      activationJourneyVersion: 2,
     });
     const first = (await getDocSettled(userRef)).data();
     await expect(
@@ -794,52 +834,18 @@ suite("completeOnboarding — emulator integration", () => {
     );
     expect(afterRetry.activationJourneyVersion).toBe(2);
 
-    // An older client's first commit is stamped too (App1), and an
-    // account set up before, stamped 1 for the comparison group, is
-    // refused a second setup and keeps its stamp: the app reads neither.
-    await clearTestUserState();
-    expect(await completeOnboarding.run(request(), actor)).toEqual({
-      success: true,
-      activationJourneyVersion: 2,
-    });
-    expect((await getDocSettled(userRef)).data().activationJourneyVersion).toBe(
-      2
-    );
+    // An account set up before App1, stamped 1 for the comparison group,
+    // is refused a second setup and keeps its stamp for the report.
     await userRef.set({ activationJourneyVersion: 1 }, { merge: true });
     const comparison = (await getDocSettled(userRef)).data();
     await expect(
-      completeOnboarding.run(request(2), actor)
+      completeOnboarding.run(request(), actor)
     ).rejects.toMatchObject({ code: "already-exists" });
     const comparisonAfterRetry = (await getDocSettled(userRef)).data();
     expect(comparisonAfterRetry.onboardingCompletedAt.toMillis()).toBe(
       comparison.onboardingCompletedAt.toMillis()
     );
     expect(comparisonAfterRetry.activationJourneyVersion).toBe(1);
-  });
-
-  it("rejects unsupported journey versions before writing a profile", async () => {
-    await expect(
-      completeOnboarding.run(
-        {
-          activationJourneyVersion: 1,
-          profileData: {
-            ...validProfileUpdates(),
-            weightKg: 72,
-            heightCm: 180,
-            age: 28,
-            sex: "male",
-            activityLevel: "active",
-          },
-          programState: validProgramState(),
-          weekSchedule: validWeekSchedule(),
-          healthDataConsent: { version: 1 },
-        },
-        { auth: { uid: TEST_UID } }
-      )
-    ).rejects.toMatchObject({ code: "invalid-argument" });
-    expect((await db.collection("users").doc(TEST_UID).get()).exists).toBe(
-      false
-    );
   });
 
   it("rejects a tombstoned account with account-deleted and recreates NOTHING", async () => {
@@ -851,7 +857,7 @@ suite("completeOnboarding — emulator integration", () => {
             ...validProfileUpdates(),
             weightKg: 70,
             heightCm: 175,
-            age: 30,
+            birthYear: 1996,
             sex: "male",
             activityLevel: "moderate",
           },

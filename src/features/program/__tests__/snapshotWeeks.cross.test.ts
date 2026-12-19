@@ -113,11 +113,10 @@ function ease(state: ProgramState, day: string, to = "easy_20"): ProgramState {
     (rd) => (rd.date ?? "") >= day && rd.templateId !== to
   );
   expect(swaps.length).toBeGreaterThan(0);
-  const weekKey = easeWeekKey(state);
   return send(state, {
     kind: "applyEaseWeek",
     expectedWeekNumber: state.weekNumber,
-    ...(weekKey ? { expectedWeekKey: weekKey } : {}),
+    expectedWeekKey: easeWeekKey(state) ?? localWeekKey(),
     runSwaps: swaps.map((rd) => ({
       runDayId: String(rd.id ?? rd.dayIndex),
       templateId: to,
@@ -126,11 +125,10 @@ function ease(state: ProgramState, day: string, to = "easy_20"): ProgramState {
 }
 
 function undoEase(state: ProgramState): ProgramState {
-  const weekKey = easeWeekKey(state);
   return send(state, {
     kind: "revertEaseWeek",
     expectedWeekNumber: state.weekNumber,
-    ...(weekKey ? { expectedWeekKey: weekKey } : {}),
+    expectedWeekKey: easeWeekKey(state) ?? localWeekKey(),
   });
 }
 
@@ -192,11 +190,10 @@ describe("a lighter week, by the lift week it was taken in", () => {
       runMode: "freeform",
       weeklyRunDays: 0,
     });
-    const weekKey = deloadWeekKey(state);
     const lighter = send(state, {
       kind: "applyDeloadWeek",
       expectedWeekNumber: state.weekNumber,
-      ...(weekKey ? { expectedWeekKey: weekKey } : {}),
+      expectedWeekKey: deloadWeekKey(state) ?? localWeekKey(),
     });
     expect(lighter.deloadSnapshot?.weekKey).toBe(state.liftWeekKey);
 
@@ -228,11 +225,10 @@ describe("a lighter week, by the lift week it was taken in", () => {
       weeklyRunDays: 0,
     });
     // Planned and queued on Sunday, against this week.
-    const weekKey = deloadWeekKey(state);
     const queued = {
       kind: "applyDeloadWeek",
       expectedWeekNumber: state.weekNumber,
-      ...(weekKey ? { expectedWeekKey: weekKey } : {}),
+      expectedWeekKey: deloadWeekKey(state) ?? localWeekKey(),
     };
     const monday = shift(state.liftWeekKey ?? START, 7);
     const rolled = onDay(monday, () =>
