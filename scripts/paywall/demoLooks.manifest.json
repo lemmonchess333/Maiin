@@ -1,0 +1,45 @@
+{
+  "about": "How each screen the Pro offer's demo (src/components/paywall/ScanDemo.tsx) copies by hand looked when the demo was last checked against it. Written by npm run pin:pro-demo; see scripts/paywall/demoLooks.ts.",
+  "screens": {
+    "src/pages/Food.tsx": {
+      "draws": "the Food page: its order, wheel to food log",
+      "look": "47b52a75347a35bb"
+    },
+    "src/components/food/FoodDateBar.tsx": {
+      "draws": "the Food page's header row",
+      "look": "b4172f697bd3af88"
+    },
+    "src/components/food/FoodComposerCard.tsx": {
+      "draws": "the field: pencil and camera",
+      "look": "84f249a78b5c973c"
+    },
+    "src/components/food/FoodRow.tsx": {
+      "draws": "a meal's row in the food log",
+      "look": "2354c3ac4760cf52"
+    },
+    "src/components/food/FoodTimeline.tsx": {
+      "draws": "the food log's card and captions",
+      "look": "88ca9859fba016ab"
+    },
+    "src/components/food/FoodLogFlight.tsx": {
+      "draws": "the food's flight to the wheel",
+      "look": "bd5f6c748032c112"
+    },
+    "src/components/FoodCameraModal.tsx": {
+      "draws": "the camera and its reading",
+      "look": "07476628480c3cb7"
+    },
+    "src/components/FoodAnalyzer.tsx": {
+      "draws": "the result sheet",
+      "look": "bd358956d7196135"
+    },
+    "src/components/BottomNavigation.tsx": {
+      "draws": "the web's tab bar",
+      "look": "106bbdd689bcc510"
+    },
+    "ios/App/App/TroposTabBarPlugin.swift": {
+      "draws": "the iPhone's tab bar",
+      "look": "14eed6c67ce180a5"
+    }
+  }
+}

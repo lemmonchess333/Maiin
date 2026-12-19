@@ -26,7 +26,7 @@ headings it came from.
 
 **The count.** 127 backlog rows became 48 checks: 20 on the phone, 13 in
 consoles and 15 an agent can prove from this repo; phone check 21 was
-added on 1 December 2026. All 15 agent checks were proven on 29 November
+added on 1 December 2026 and phone check 22 on 19 December. All 15 agent checks were proven on 29 November
 and are ticked below with their evidence. 11 rows were obsolete and are
 ticked in the backlog with what replaced them. The other 824 rows are
 after-launch work.
@@ -313,6 +313,15 @@ submitting".
       still starts.
       From: "The weather in the app at all"; "A hot-day run, no strap";
       "An extreme day".
+- [ ] **22. The tab bar gets you everywhere.** Added 19 December 2026: on
+      iPhone the tabs are now the system's own bar, drawn over the page, so
+      a sheet's buttons could sit under it. Tap each of the five tabs, then
+      log a meal from Food's sheet, start and finish a lift, and open a
+      run's setup. Passing: every tab opens its page; every sheet, dialog
+      and full-screen view opens over the bar, never under it, with its
+      buttons tappable; the bar is back when each closes; and the last
+      row of a long page scrolls fully clear of it.
+      From: "The iPhone's own tab bar".
 
 ## Proven by an agent
 

@@ -14,6 +14,7 @@ import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { preloadTab } from "@/lib/preloadTab";
 import { markTabSwitchStart } from "@/lib/perfTelemetry";
+import { retapTab } from "@/lib/tabRetap";
 import { lazyRetry } from "@/lib/lazyRetry";
 
 /** Lazy-loaded ONLY on Chromium (where `backdrop-filter: url(#svg)` works);
@@ -70,8 +71,9 @@ function rubberClamp(val: number, max: number): number {
   return val;
 }
 
-/** Web navigation surface. Layout owns routes and data; a future native
- * bar can replace this renderer without changing page content or queries.
+/** Web navigation surface. Layout owns routes and data; on iPhone the
+ * system's own bar replaces this renderer (`NativeTabBar`) without
+ * changing page content or queries.
  * Styled after Apple iOS 26 Liquid Glass: Snell's-law optical refraction
  * (Chromium) + multi-layer Fresnel crystal rims (all engines), 120fps
  * velocity-deforming spring droplet, proximity icon lensing, live edge
@@ -277,19 +279,7 @@ export default function BottomNavigation({
     };
   }, []);
 
-  const triggerRetap = (to: string) => {
-    try {
-      window.scrollTo({
-        top: 0,
-        behavior: prefersReducedMotion ? "instant" : "smooth",
-      });
-    } catch {
-      window.scrollTo(0, 0);
-    }
-    if (to === "/social") {
-      window.dispatchEvent(new CustomEvent("tropos:social-tab-retap"));
-    }
-  };
+  const triggerRetap = (to: string) => retapTab(to, prefersReducedMotion);
 
   const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0 || tabs.length === 0) return;

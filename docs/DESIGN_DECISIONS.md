@@ -971,3 +971,49 @@ Benchmarked against Runna, Hevy, and Strava:
 - **Left out.** The mockup's "about 50 min": this screen reads no
   estimate of a session's length, and a number made up for it would be
   the kind of claim the offer must not make.
+
+### 14z. The iPhone's own tab bar (owner, 19 December 2026)
+
+- **Why.** Of the ranked list, the owner called "native frames" in three
+  steps: the tab bar, then page headers, then sheets. The web's bar
+  copied iOS 26's glass by hand (a spring-driven lens, refraction where
+  Chromium can draw it), and on iPhone it was still a web page's bar: no
+  long-press label at large text sizes, VoiceOver reading links rather
+  than tabs, and a look that drifts from the system's as iOS moves. On
+  iPhone the bar is now UIKit's `UITabBar`, so it is the system's glass
+  on iOS 26 and later and the system's bar before.
+- **As built.** `NativeTabBar` (page) drives `TroposTabBarPlugin.swift`
+  (phone). The page keeps every decision: which tab is open
+  (`activeTabForPath`, as before), when the bar shows (the web bar's own
+  conditions: a pushed page, the keyboard, `/run` and `/upgrade` hide
+  it), Social's dot and its spoken name, and what a tap does (a new tab
+  opens and is timed, the open one goes back to its top and Social
+  refreshes, `retapTab`). The bar sends taps back and its height above
+  the home indicator, which becomes the tab bar's size on the page, so
+  pages leave the room they left before. The icons are DS3's own, drawn
+  into the asset catalog as templates by `scripts/ios/tab-icons.ts`
+  (28 pt, so the glyph is near the system symbols' 20 pt); the open tab
+  takes the label colour and its filled form, as the web's did. The dot
+  is the label colour too, not the system red. No haptic on a tap: the
+  system's tab bars have none.
+- **Sheets and full-screen views.** The phone's bar sits above the whole
+  page, so a sheet would have opened under it. The page keeps an empty
+  block where the web's bar was, at the same height in the stacking
+  order, and checks after each change to the page whether anything is
+  topmost over it; while something is, the bar steps aside, as the web's
+  bar sat under the sheet. A guide card stays above that block
+  (`screenBand`).
+- **Fallback.** The web, Android, a build without the plugin and a tab
+  with no icon in the app keep the web's bar (`useNativeTabBar`); so do
+  every Chromium capture and journey, so the rig cannot show the phone's
+  bar. Its pictures come from the iOS Simulator (`ios-screens.yml`).
+- **The Pro offer's demo.** The little phone on the Pro page, the trial
+  offer and the Pro sheet (`ScanDemo`) draws the tab bar the person's
+  app draws: the phone's on iPhone, the web's elsewhere
+  (`useTabBarLook`, `DemoTabBar`, measured from build 35's
+  screenshots). `/dev/ui`'s "Pro offer demo" shows both. The demo draws
+  the Food page, the scanner and the tab bar by hand where it cannot
+  use the app's own parts, so `scripts/paywall/demoLooks.test.ts` fails
+  when a screen it draws changes how it looks (its classes, words or
+  elements, not its logic): look at the demo beside the screen, change
+  the demo where it no longer matches, then `npm run pin:pro-demo`.

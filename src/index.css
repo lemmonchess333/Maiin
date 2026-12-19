@@ -657,6 +657,14 @@
   --tab-bar-height: 0px;
 }
 
+/* On iPhone the system's own tab bar (NativeTabBar) is drawn over the
+   page; its height above the home indicator, as UIKit lays it out, comes
+   back from TroposTabBarPlugin. 49px is the system bar's height before
+   the first measure lands. */
+:root[data-native-tab-bar] {
+  --tab-bar-size: var(--native-tab-bar-size, 49px);
+}
+
 @media (max-width: 1023px) {
   :root[data-mobile-nav-hidden] {
     --tab-bar-height: 0px;
