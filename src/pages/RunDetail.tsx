@@ -893,9 +893,7 @@ function RunDetailContent() {
           <div data-testid="run-route-line" className="space-y-2">
             <p className="flex items-start justify-center gap-1.5 text-center text-sm text-muted-foreground">
               <Repeat className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span className="font-mono tabular-nums">
-                {routeLine(routeHistory, routeRun)}
-              </span>
+              <span>{routeLine(routeHistory, routeRun)}</span>
             </p>
             {canSwitchGhost && (
               <div className="flex flex-col items-center gap-1">
