@@ -89,21 +89,6 @@ const DEVICE_SCOPED: Record<string, string> = {
 };
 
 /**
- * Unscoped ON PURPOSE because the call DELETES a pre-uid key. Migrating the
- * value forward would re-introduce the very bleed the scoping fixed — a
- * shared browser cannot prove which account last wrote it — so both of these
- * purge instead. `remove` only; a `readString` on one of these would be
- * reading another account's value and is not covered here.
- */
-const LEGACY_PURGE = [
-  "socialPreferenceKeys.ts",
-  "shareDefaults.ts",
-  "runResumeStorage.ts",
-  "useWorkoutDraft.ts",
-  "pushNotifications.ts",
-];
-
-/**
  * Keyed by an id only its owner holds. A Firestore run id is per-user and
  * unguessable, so a second account on the device cannot collide with it —
  * scoped in effect, just not by uid. Distinct from DEVICE_SCOPED, which is
@@ -123,7 +108,7 @@ const KEY_IS_A_PARAMETER: Record<string, string> = {
   "useSnoozeDismiss.ts": "generic snooze — caller supplies the key",
   "useFeedSubTabFreshness.ts": "builds its key from the uid prop it is given",
   "useWorkoutDraft.ts":
-    "read/write helpers take the finished key; the hook builds it with v1StorageKey(uid, …)",
+    "read/write helpers take the finished key; the hook builds it with storageKey(uid, …)",
 };
 
 /** Resolve `const NAME = <expr>` within the same file, one hop. */
@@ -261,8 +246,6 @@ describe("localStorage keys are uid-scoped", () => {
     const offenders = found
       .filter((f) => !looksScoped(f.resolved))
       .filter((f) => !OWNED_ID.test(f.resolved))
-      // A legacy key is unscoped BY DESIGN when the call deletes it.
-      .filter((f) => !(f.op === "remove" && LEGACY_PURGE.includes(f.file)))
       .filter((f) => !(f.file in KEY_IS_A_PARAMETER))
       .filter(
         (f) => !Object.keys(DEVICE_SCOPED).some((k) => f.resolved.includes(k))

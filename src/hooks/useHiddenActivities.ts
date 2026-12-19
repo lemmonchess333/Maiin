@@ -5,8 +5,6 @@
  *
  * Stored in the account, `users/{uid}/hiddenPosts` (`src/lib/hiddenPosts.ts`),
  * so a hidden post stays hidden on every device the person signs in on.
- * It lived in this device's local storage until App1; the first read for
- * an account carries the device's old set across (`migrateLocalHiddenPosts`).
  *
  * One live listener per account, shared by every consumer (the feed, the
  * Social tab's unread count, the report form, the Settings list) and
@@ -27,7 +25,6 @@ import { useUid } from "@/lib/auth";
 import { captureError } from "@/lib/errorReporting";
 import {
   hidePost,
-  migrateLocalHiddenPosts,
   subscribeHiddenPosts,
   unhidePost,
   type HiddenPost,
@@ -46,8 +43,6 @@ const EMPTY: HiddenState = { posts: [], hidden: new Set(), ready: false };
 const states = new Map<string, HiddenState>();
 const subscriptions = new Map<string, () => void>();
 const consumers = new Map<string, Set<() => void>>();
-/* The accounts whose device copy has been carried across this session. */
-const migrated = new Set<string>();
 
 function report(e: unknown, step: string) {
   captureError(e instanceof Error ? e : new Error(String(e)), "network", {
@@ -73,10 +68,6 @@ function sameIds(current: Set<string> | undefined, posts: HiddenPost[]) {
 
 function ensureListening(uid: string) {
   if (subscriptions.has(uid)) return;
-  if (!migrated.has(uid)) {
-    migrated.add(uid);
-    migrateLocalHiddenPosts(uid).catch((e) => report(e, "migrate"));
-  }
   /* Fail-open but READY, as the block list is: a failed listener must not
      hold the Settings list on "Loading…" for ever. What was known stays;
      the next consumer to mount listens again. */

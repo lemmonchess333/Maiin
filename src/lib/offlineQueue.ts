@@ -45,8 +45,6 @@ interface QueuedWrite {
   data: Record<string, unknown>;
   timestamp: number;
   durable?: boolean;
-  /** New best-effort entries use the same Timestamp codec as durable ones. */
-  encoded?: boolean;
   workoutCompletion?: { programme?: ProgrammeCompletionContext };
   failed?: boolean;
   /** The last failure was one no retry can change (`refusedForGood`), so
@@ -113,10 +111,8 @@ const QUEUE_KEY = "tropos_offline_queue";
 function getQueue(): QueuedWrite[] {
   const parsed = readJson<unknown>(QUEUE_KEY, null);
   if (!Array.isArray(parsed)) return [];
-  // Drop legacy items that pre-date uid scoping. They were written
-  // by a previous build and we have no safe way to attribute them
-  // to a uid retroactively — better to drop than to flush under
-  // the wrong session.
+  // Every queued write names the account that queued it: anything
+  // else in the store could never be flushed under the right session.
   return parsed.filter(
     (item): item is QueuedWrite =>
       item != null &&
@@ -187,7 +183,6 @@ export function queueWrite(
     docId,
     merge,
     data: encode(data) as Record<string, unknown>,
-    encoded: true,
     timestamp: Date.now(),
   });
   saveQueue(queue);
@@ -600,13 +595,10 @@ async function flushQueueOnce(db: Firestore, uid: string): Promise<number> {
     try {
       // A queued flush can start after sign-out, or resume after another
       // account signs in while an earlier write awaits acknowledgement.
-      // Check the live identity for EVERY write, including legacy entries.
+      // Check the live identity for EVERY write.
       if (auth.currentUser?.uid !== uid) break;
       if (item.durable && !navigator.onLine) break;
-      const decoded =
-        item.durable || item.encoded
-          ? (decode(item.data) as Record<string, unknown>)
-          : item.data;
+      const decoded = decode(item.data) as Record<string, unknown>;
       const payload = { ...decoded, _offlineCreatedAt: item.timestamp };
       if (item.docId) {
         const docRef = doc(db, item.collectionPath, item.docId);

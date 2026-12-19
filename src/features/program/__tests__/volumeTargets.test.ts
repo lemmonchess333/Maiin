@@ -67,7 +67,6 @@ describe("weeklyVolumeTargets — the person's own week", () => {
     raceTargetDate: "",
     injuries: ["none"],
     gender: "female",
-    ageRange: "25-34",
     heightCm: 168,
     weightKg: 65,
     heightUnit: "cm",

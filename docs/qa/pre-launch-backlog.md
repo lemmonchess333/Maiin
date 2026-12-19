@@ -7764,7 +7764,7 @@ Unit-tested; no phone has drawn it.
       `age` and no `birthYear`. Passing: Profile's field is empty with "Until
       you add it, they use an age of N."; Nutrition keeps its Age field;
       adding a year in Profile turns Nutrition's Age read-only.
-- [ ] **A draft from before.** A setup draft saved at the review before this
+- [x] _(Retired 2026-12-19: Compat1 keeps no code for data an older build saved before the first release, so a draft with an age range is no longer read differently.)_ **A draft from before.** A setup draft saved at the review before this
       shipped. Passing: setup opens on About you for the year, and Back to
       review returns to the review.
 
