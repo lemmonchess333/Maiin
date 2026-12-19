@@ -87,6 +87,9 @@ export type SettingsToggle =
    *  `"on:failed"` when the paired Watch could not be switched on, so the
    *  stream counts connection attempts as well as connections. */
   | "watch_runs"
+  /** Add runs from Apple Health (Run31): `"on"`, `"off"`, or `"on:failed"`
+   *  when Health could not be read, as `watch_runs` counts attempts. */
+  | "health_runs"
   /** The Live Activities switch (Wid2 call 6): `"on"` or `"off"`. */
   | "live_activities"
   /** One of the two email switches (App1 Q55). Sends `"{kind}:{on|off}"`

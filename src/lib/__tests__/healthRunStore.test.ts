@@ -36,7 +36,9 @@ import {
   addedHealthRuns,
   askedHealthRunsHere,
   dropAddedHealthRuns,
+  foundHealthRunsHere,
   readRunImportPrefs,
+  rememberFoundHealthRuns,
   rememberRemovedHealthRun,
   runImportChoiceHere,
   runImportPrefsOf,
@@ -216,6 +218,38 @@ describe("the account's answer", () => {
     expect(runImportChoiceHere(UID)).toBe("off");
     expect(runImportChoiceHere("ben")).toBeUndefined();
     await settle();
+  });
+});
+
+describe("the open question's runs", () => {
+  const asked = async () => {
+    const result = await findHealthRuns(UID, {
+      source: health([workout(1, 2), workout(2, 4)]),
+    });
+    if (result.state !== "read") throw new Error("Health was not read");
+    return result.runs;
+  };
+
+  it("are kept on the phone for the one account, and forgotten once answered", async () => {
+    const runs = await asked();
+    rememberFoundHealthRuns(UID, runs);
+    expect(foundHealthRunsHere(UID)).toEqual(runs);
+    expect(foundHealthRunsHere("ben")).toEqual([]);
+    rememberFoundHealthRuns(UID, []);
+    expect(foundHealthRunsHere(UID)).toEqual([]);
+  });
+
+  it("drop anything the app did not write: yes would save it as a run", async () => {
+    const [run] = await asked();
+    rememberFoundHealthRuns(UID, [
+      run,
+      { ...run, runId: "health-not-this-workout" },
+      { ...run, workoutId: "../../settings/healthKit" },
+      { ...run, distance: Number.NaN },
+      { ...run, finishedAt: run.startedAt - 1 },
+      { ...run, recordedByDevice: "yes" as unknown as boolean },
+    ]);
+    expect(foundHealthRunsHere(UID)).toEqual([run]);
   });
 });
 

@@ -31,6 +31,27 @@ export interface HealthImport {
   addedAt: number;
 }
 
+/** A Health workout the app can add as a run. */
+export interface HealthRunCandidate {
+  runId: string;
+  workoutId: string;
+  /** ms */
+  startedAt: number;
+  /** ms */
+  finishedAt: number;
+  /** Metres. */
+  distance: number;
+  /** Seconds moving, pauses out. */
+  duration: number;
+  sourceName: string;
+  sourceId: string;
+  recordedByDevice: boolean;
+  /** HealthKit marks it as entered by hand. */
+  typedByHand: boolean;
+  /** HealthKit marks it as an indoor run. */
+  indoor: boolean;
+}
+
 /** True for a HealthKit id as the app stores one: a lower-case UUID. */
 export function isHealthWorkoutId(value: string): boolean {
   return WORKOUT_ID.test(value);

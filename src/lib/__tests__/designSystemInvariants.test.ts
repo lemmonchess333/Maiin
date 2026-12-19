@@ -437,7 +437,10 @@ describe("DS ratchets — surface-level drift", () => {
   // 216 → 217: Food's "What fits the rest of today" row (18 December
   // 2026). The whole row is the control, a pressable card with a chevron
   // as Home's badge and recap rows are, and those stay bare.
-  const RAW_BUTTON_BASELINE = 217;
+  // 217 → 218: Home's "Runs from Apple Health" row (Run31, 18 December
+  // 2026), the same pressable row with a chevron between the badge row
+  // and the recap row; its ✕ is an IconButton.
+  const RAW_BUTTON_BASELINE = 218;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length

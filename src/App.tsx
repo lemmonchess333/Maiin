@@ -33,6 +33,7 @@ import { RevenueCatIdentity } from "@/hooks/useRevenueCatIdentity";
 import { ToastProvider } from "@/components/ToastProvider";
 import RouteErrorBoundary from "@/components/RouteErrorBoundary";
 import AuthSessionBoundary from "@/components/AuthSessionBoundary";
+import HealthRunsRoot from "@/components/health/HealthRunsRoot";
 import { SurfaceCoordinatorProvider } from "@/components/SurfaceCoordinatorProvider";
 import { BackDismissProvider } from "@/lib/BackDismissProvider";
 import { EducationLaneProvider } from "@/components/EducationLaneProvider";
@@ -684,6 +685,10 @@ function SignedInRoutes({
               <Suspense fallback={null}>
                 <DailyNutritionSnapshot />
               </Suspense>
+              {/* Runs from Apple Health (Run31): where the person stands
+            is set before the first paint, then Health is looked at on
+            open and on each return to the app. Draws nothing. */}
+              <HealthRunsRoot />
               {isNativePlatform() && (
                 <Suspense fallback={null}>
                   <WidgetWaterSync />

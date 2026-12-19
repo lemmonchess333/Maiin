@@ -31,36 +31,18 @@ import type { HealthRunningWorkout } from "./healthKit";
 import { estimateRunCalories } from "./gps";
 import { runDocument, type FinishedRun } from "./runCompletion";
 import {
+  type HealthImport,
+  type HealthRunCandidate,
   healthRunId,
   isHealthWorkoutId,
-  type HealthImport,
 } from "./healthRunRecord";
+
+export type { HealthRunCandidate };
 
 /** The app's own floor for a run that counts (`isVolumeEligible`): a
  *  shorter Health workout would be saved as a run that counts nowhere. */
 const MIN_METRES = 50;
 const MIN_SECONDS = 30;
-
-/** A Health workout the app can add as a run. */
-export interface HealthRunCandidate {
-  runId: string;
-  workoutId: string;
-  /** ms */
-  startedAt: number;
-  /** ms */
-  finishedAt: number;
-  /** Metres. */
-  distance: number;
-  /** Seconds moving, pauses out. */
-  duration: number;
-  sourceName: string;
-  sourceId: string;
-  recordedByDevice: boolean;
-  /** HealthKit marks it as entered by hand. */
-  typedByHand: boolean;
-  /** HealthKit marks it as an indoor run. */
-  indoor: boolean;
-}
 
 /** HealthKit's yes, as the plugin hands a Bool over: an NSNumber's "1". */
 function marked(value: string | undefined): boolean {
