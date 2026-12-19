@@ -7777,7 +7777,9 @@ no longer written: `fatigueScore`, `plateauResponses`, the plan's own
 `deloadSnapshot.fatigueScore`; `updatedAt` stays. The server deletes them
 silently on every programme command and never refuses a command or a plan
 save for one, so a stored plan, or an older app that still writes
-`fatigueScore`, keeps working. Tested against a fake and in the emulator
+`fatigueScore`, keeps working. The one exception, since Compat1 (19 December
+2026): a settings command that names `microloading`, which only an app from
+before then sends, is refused. Tested against a fake and in the emulator
 suite. Run these after Deploy production has shipped the change (the
 functions go out before the web build; the iOS build comes later), from
 the repo root with the usual operator credentials. The script is
@@ -8082,20 +8084,19 @@ writes `adjustCaloriesForTraining`, `aiCalorieAdjustment`, `appleProductId`,
 `currentStreak`, `defaultVisibility`, `email`, `enableRolloverCalories`,
 `goal`, `lastLogDate`, `longestStreak`, `macroTargets`, `targetCarbs`,
 `targetFat`, `targetFiber`, `targetSodium`, `targetSugar`, `tdeeBase`,
-`updatedAt`, or `program.startWeight`; nothing read them. The rules still
-allow them (an older build's sign-up sends several, and the create checks
-every key), the callables drop them without a warning, and
-`functions/scripts/stripRetiredProfileFields.js` removes the stored copies.
-Unit-tested against the fake; the strip has not run on the real project.
+`updatedAt`, or `program.startWeight`; nothing read them. The rules
+allowed them (an older build's sign-up sends several, and the create checks
+every key) until Compat1 (owner, 19 December 2026: no code for builds from
+before the first App Store release), which refuses them and has the
+callables warn on one; `functions/scripts/stripRetiredProfileFields.js`
+removes the stored copies. Unit-tested against the fake; the strip has not
+run on the real project.
 
 In this order:
 
-- [ ] **Ship a version older builds do not share.** The minimum-version
-      gate compares `package.json`'s `version` (1.2.0 when this merged, and
-      every build before it says 1.2.0 too). Raise it for the first release
-      that carries this change, then merge, let Deploy production finish,
-      and put that build on TestFlight and the App Store. Passing: Settings →
-      Support & legal shows the new version on the phone.
+- [x] **Ship a version older builds do not share.** Superseded by Compat1
+      (19 December 2026): the rules refuse the fields without waiting for
+      the version gate, so an older build's sign-up is refused instead.
 - [ ] **Dry run.** From the repo root, with `npm ci` done in `functions/`
       and gcloud application-default credentials for the project:
       `node functions/scripts/stripRetiredProfileFields.js --project adaptive-fitness-af8bb`.
@@ -8109,19 +8110,17 @@ In this order:
       console has none of the fields above (and `program` has no
       `startWeight`). Each profile written fires `onRaceGoalWritten` once,
       which returns without reading anything.
-- [ ] **Raise the minimum version.** Once the new build has been out long
-      enough for people to update: Firestore console → `config/client` →
-      `minSupportedVersion` = the version from the first step. Passing: an
-      older build shows the update screen; the new one opens as normal.
-- [ ] **Dry run again.** An older build used before the raise may have
-      written a field back. Passing: `holding: 0`, or `--apply` once more
-      and then `holding: 0`.
-- [ ] **Then merge the follow-up** that deletes the RETIRED block from
-      `allowedUserFields()` in `firestore.rules` (and the Apple product id
-      from the two billing guards), the registry's `retired` entries, and
-      `RETIRED_PROFILE_FIELDS` in `functions/profileSanitizer.js`. Passing:
-      a sign-up on the current build (email, and Google or Apple) still
-      reaches setup.
+- [x] **Raise the minimum version.** Superseded by Compat1 (19 December
+      2026): it only kept older builds off before the rules refused their
+      fields, and the rules refuse them now.
+- [x] **Dry run again.** Superseded by Compat1 (19 December 2026): the
+      rules refuse a write of these fields, so no build can put one back
+      after the strip.
+- [x] **Then merge the follow-up.** Done in Compat1 (19 December 2026):
+      the RETIRED block is gone from `allowedUserFields()` (and the Apple
+      product id from the two billing guards), with the registry's
+      `retired` entries; the list lives on in the strip script alone. A
+      sign-up on the current build reaching setup is the next row's check.
 - [ ] **This build, on a phone.** Sign up with email, finish setup, log a
       weigh-in and undo it, and log something that moves the streak.
       Passing: setup finishes; the weigh-in's undo puts the weight back;
@@ -8523,10 +8522,14 @@ is deleted). Unit-tested on both sides (`Home.firstVisitGuide.test.tsx`,
       Superseded: A6 (2026-11-22) puts the trial offer between Save your plan
       and Today. "Sign in with Apple at the end of setup" checks that flow.
       (Triage for launch-list.md, 2026-11-29.)
-- [ ] **A new account on an older build** (a TestFlight build from before
+- [x] **A new account on an older build** (a TestFlight build from before
       this change), against the deployed server. Passing: the console
       shows `activationJourneyVersion: 2` on the new profile, and setup
       lands on Today with no Pro page.
+      Superseded by Compat1 (19 December 2026): the server keeps no path for
+      a build from before App1. `completeOnboarding` ignores a journey
+      version sent to it and refuses the setup such a build sends (no birth
+      year, an older plan), so there is no older build's setup left to check.
 - [ ] **After Deploy production.** The deployed `completeOnboarding` source
       (Cloud console, Functions → completeOnboarding → Source) has
       `ONE_ACTIVATION_JOURNEY_VERSION` and no `activationCohort`. Then the
