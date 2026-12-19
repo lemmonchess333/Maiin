@@ -3,17 +3,15 @@
  *
  * Two protected invariants:
  *
- * 1. uid scoping (PR #820 class): the pre-fix global key
- *    (`tropos_workout_draft`, per-dayIndex only) leaked
+ * 1. uid scoping (PR #820 class): a key without the uid would leak
  *    weights/reps/notes across an account switch on a shared device.
- * 2. LIFT-01 session identity: a draft was previously matched by
- *    uid + dayIndex alone, so a rebuilt/customised programme day, a
- *    new programme week, or a different saved routine (all routines
- *    shared synthetic dayIndex -1) could restore a stale draft's
- *    POSITIONAL setLogs/notes onto the wrong exercises. A draft now
- *    carries a deterministic identity (scope + epoch + day metadata +
- *    exercise layout) and only resumes on an exact match; legacy
- *    drafts without an identity are dropped on read.
+ * 2. LIFT-01 session identity: matched by uid + dayIndex alone, a
+ *    rebuilt/customised programme day, a new programme week, or a
+ *    different saved routine (all routines share synthetic dayIndex -1)
+ *    could restore a stale draft's POSITIONAL setLogs/notes onto the
+ *    wrong exercises. A draft carries a deterministic identity (scope +
+ *    epoch + day metadata + exercise layout) and only resumes on an
+ *    exact match.
  */
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
@@ -25,10 +23,9 @@ import {
   type DraftIdentityParts,
 } from "../useWorkoutDraft";
 
-const LEGACY_KEY = "tropos_workout_draft";
-const scopedKey = (uid: string) => `tropos_workout_draft:${uid}`;
-// Packet 15b — V2 per-session key (the hook now saves here; V1 is read only
-// for a one-time migration).
+/** A key without the uid, which no draft may be written under. */
+const UNSCOPED_KEY = "tropos_workout_draft";
+// Packet 15b: one key per (uid, session identity).
 const v2Key = (uid: string, identity: string) =>
   `tropos_workout_draft:v2:${encodeURIComponent(uid)}:${encodeURIComponent(identity)}`;
 
@@ -70,13 +67,13 @@ beforeEach(() => {
 });
 
 describe("useWorkoutDraft — uid scoping", () => {
-  it("saves under a uid-scoped key, not the legacy global key", () => {
+  it("saves under a uid-scoped key, not a global one", () => {
     const { result } = renderHook(() => useWorkoutDraft("user-A", 0, IDENTITY));
     act(() => result.current.save(draftFor(0)));
     expect(
       window.localStorage.getItem(v2Key("user-A", IDENTITY))
     ).not.toBeNull();
-    expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull();
+    expect(window.localStorage.getItem(UNSCOPED_KEY)).toBeNull();
   });
 
   it("loads back the same user's draft for the matching session", () => {
@@ -113,18 +110,6 @@ describe("useWorkoutDraft — uid scoping", () => {
     expect(result.current.load()).not.toBeNull();
   });
 
-  it("drops the legacy un-scoped key on first read", () => {
-    window.localStorage.setItem(
-      LEGACY_KEY,
-      JSON.stringify({ ...draftFor(0), savedAt: Date.now() })
-    );
-    const { result } = renderHook(() => useWorkoutDraft("user-A", 0, IDENTITY));
-    // Loading (with no scoped draft for this uid) purges the legacy key
-    // and returns null — the pre-scoping draft can never surface.
-    expect(result.current.load()).toBeNull();
-    expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull();
-  });
-
   it("clear() removes only this user's draft", () => {
     const hookA = renderHook(() => useWorkoutDraft("user-A", 0, IDENTITY));
     const hookB = renderHook(() => useWorkoutDraft("user-B", 0, IDENTITY));
@@ -141,7 +126,7 @@ describe("useWorkoutDraft — uid scoping", () => {
     );
     act(() => result.current.save(draftFor(0)));
     expect(result.current.load()).toBeNull();
-    expect(window.localStorage.getItem(LEGACY_KEY)).toBeNull();
+    expect(window.localStorage.getItem(UNSCOPED_KEY)).toBeNull();
     expect(window.localStorage.length).toBe(0);
   });
 });
@@ -248,16 +233,15 @@ describe("useWorkoutDraft — LIFT-01 session identity", () => {
     expect(day0.result.current.load()).not.toBeNull();
   });
 
-  it("drops a legacy identity-less scoped draft on read", () => {
-    // Drafts written before LIFT-01 have no identity — their layout
-    // provenance is unknown, so they are discarded, not resumed.
+  it("drops a stored draft with no identity on read", () => {
+    // Its layout provenance is unknown, so it is discarded, not resumed.
     window.localStorage.setItem(
-      scopedKey("user-A"),
+      v2Key("user-A", IDENTITY),
       JSON.stringify({ ...draftFor(0), savedAt: Date.now() })
     );
     const { result } = renderHook(() => useWorkoutDraft("user-A", 0, IDENTITY));
     expect(result.current.load()).toBeNull();
-    expect(window.localStorage.getItem(scopedKey("user-A"))).toBeNull();
+    expect(window.localStorage.getItem(v2Key("user-A", IDENTITY))).toBeNull();
   });
 
   it("stamps the identity into the saved draft", () => {
@@ -313,7 +297,7 @@ describe("computeDraftIdentity", () => {
 describe("clearWorkoutDraft (non-hook, sign-out path)", () => {
   it("clears the given uid's scoped draft", () => {
     window.localStorage.setItem(
-      scopedKey("user-A"),
+      v2Key("user-A", IDENTITY),
       JSON.stringify({
         ...draftFor(0),
         savedAt: Date.now(),
@@ -321,7 +305,7 @@ describe("clearWorkoutDraft (non-hook, sign-out path)", () => {
       })
     );
     clearWorkoutDraft("user-A");
-    expect(window.localStorage.getItem(scopedKey("user-A"))).toBeNull();
+    expect(window.localStorage.getItem(v2Key("user-A", IDENTITY))).toBeNull();
   });
 
   it("no-ops on a missing uid", () => {
@@ -338,30 +322,21 @@ describe("useWorkoutDraft — completionId (packet 15)", () => {
     expect(result.current.load()?.completionId).toBe("cid-abc");
   });
 
-  it("repairs a pre-packet-15 draft with a completionId and persists it once", () => {
-    // Legacy draft written before completionId existed.
-    const legacy = {
-      ...draftFor(0),
-      identity: IDENTITY,
-      savedAt: Date.now(),
-    } as Record<string, unknown>;
-    delete legacy.completionId;
-    localStorage.setItem(scopedKey(UID), JSON.stringify(legacy));
-
-    const { result } = renderHook(() => useWorkoutDraft(UID, 0, IDENTITY));
-    const first = result.current.load();
-    expect(first?.completionId).toBeTruthy();
-
-    // The repaired id is persisted, so a second load returns the SAME id
-    // (a fresh id per remount would defeat retry idempotency).
-    const second = result.current.load();
-    expect(second?.completionId).toBe(first?.completionId);
-    // The legacy V1 draft was migrated to its V2 key; the repaired id persists.
-    expect(localStorage.getItem(scopedKey(UID))).toBeNull();
-    const stored = JSON.parse(
-      localStorage.getItem(v2Key(UID, IDENTITY)) as string
-    ) as WorkoutDraft;
-    expect(stored.completionId).toBe(first?.completionId);
+  it("drops a stored draft without its completion ids", () => {
+    // A resumed session without them could not keep a stable idempotency
+    // key, so it is never offered.
+    for (const missing of ["completionId", "completionCommandId"]) {
+      const stored = {
+        ...draftFor(0),
+        identity: IDENTITY,
+        savedAt: Date.now(),
+      } as Record<string, unknown>;
+      delete stored[missing];
+      localStorage.setItem(v2Key(UID, IDENTITY), JSON.stringify(stored));
+      const { result } = renderHook(() => useWorkoutDraft(UID, 0, IDENTITY));
+      expect(result.current.load()).toBeNull();
+      expect(localStorage.getItem(v2Key(UID, IDENTITY))).toBeNull();
+    }
   });
 });
 
@@ -378,47 +353,6 @@ describe("useWorkoutDraft — completionCommandId bridge (packet 18)", () => {
       })
     );
     expect(result.current.load()?.completionCommandId).toBe("ccid-x");
-  });
-
-  it("repairs a draft missing completionCommandId, defaulting to completionId, and persists it once", () => {
-    const legacy = {
-      ...draftFor(0),
-      identity: IDENTITY,
-      savedAt: Date.now(),
-      completionId: "cid-keep",
-    } as Record<string, unknown>;
-    delete legacy.completionCommandId;
-    localStorage.setItem(v2Key(UID, IDENTITY), JSON.stringify(legacy));
-
-    const { result } = renderHook(() => useWorkoutDraft(UID, 0, IDENTITY));
-    const first = result.current.load();
-    // Missing command id defaults to the completion id.
-    expect(first?.completionCommandId).toBe("cid-keep");
-    expect(first?.completionId).toBe("cid-keep");
-
-    // Repaired ids persist — reload twice, both stay identical.
-    const second = result.current.load();
-    expect(second?.completionCommandId).toBe(first?.completionCommandId);
-    const stored = JSON.parse(
-      localStorage.getItem(v2Key(UID, IDENTITY)) as string
-    ) as WorkoutDraft;
-    expect(stored.completionCommandId).toBe("cid-keep");
-  });
-
-  it("repairs a draft missing BOTH ids: mints a completionId and mirrors it as the command id", () => {
-    const legacy = {
-      ...draftFor(0),
-      identity: IDENTITY,
-      savedAt: Date.now(),
-    } as Record<string, unknown>;
-    delete legacy.completionId;
-    delete legacy.completionCommandId;
-    localStorage.setItem(v2Key(UID, IDENTITY), JSON.stringify(legacy));
-
-    const { result } = renderHook(() => useWorkoutDraft(UID, 0, IDENTITY));
-    const draft = result.current.load();
-    expect(draft?.completionId).toBeTruthy();
-    expect(draft?.completionCommandId).toBe(draft?.completionId);
   });
 
   it("a resumed draft retains the exact completionId and completionCommandId", () => {

@@ -214,7 +214,8 @@ bottom is the same effort by Epley, and reps past the range's top never count
 toward a miss. When the person lifts a heavier weight, the plan follows it and
 the reps start from the bottom again. Off-grid weights round once (schema v5),
 and the server's settings validator takes `smallPlates` while still accepting
-an older app's `microloading`.
+an older app's `microloading`. (Since Compat1, 19 December 2026, it requires
+`smallPlates` and `loadUnit` and refuses `microloading`.)
 
 STATUS 2026-10-08 (Lift4 (6), bodyweight lifts on a fixed target): every set
 at a fixed target is a step for a bodyweight lift too, and its step is a rep,
@@ -819,9 +820,10 @@ fatigue shave.
 
 ### Command and mutation boundary
 
-- The canonical program-command transport is a bare command object. The server
-  tolerates the historical wrapped form only for rollout compatibility. Keep
-  the sender contract bare.
+- The program-command transport is `{ command, expectedUid }`: the sender
+  names the account it queued the command for, and the server refuses a
+  command for another account or one that names none (Compat1, 19 December
+  2026). The outbox keeps commands bare and wraps each one as it sends it.
 - ProgramState/sanitizer key parity is mechanically protected, including
   plateauResponses. Every new persistent ProgramState field must be represented
   at each required normalization, validation, sanitizer, reducer, migration,
@@ -847,7 +849,7 @@ fatigue shave.
 
 | Item                      | Current result                                                                                                  | Preserve                                                                                                 |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Command envelope          | The client sends the bare command shape; the callable accepts the legacy wrapper only for compatibility.        | Do not reintroduce a required wrapper or fork command serialization.                                     |
+| Command envelope          | The client sends `{ command, expectedUid }`; the callable refuses a bare command (Compat1).                     | Keep one sender (`programCommandClient.ts`) and the envelope cross test.                                 |
 | Plateau-state persistence | plateauResponses is sanitizer-allowed and ProgramState/sanitizer parity is tested.                              | Extend parity whenever durable programme state grows.                                                    |
 | Block focus lifecycle     | Start/release are server-owned command transforms with reversible focus handling.                               | Preserve exercise identity, history, and truthful current load through block changes.                    |
 | Split and volume upgrades | Low-frequency full-body policy, goal-aware rep bands, 1:1 volume currency, and muscle taxonomy are implemented. | Treat their numbers as current product policy subject to explicit change, not as accidental boilerplate. |

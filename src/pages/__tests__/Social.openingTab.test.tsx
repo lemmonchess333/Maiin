@@ -140,7 +140,7 @@ it("opens on Together when the follow count cannot be read", async () => {
 
 it.each([
   ["/social?tab=together", "Together showing"],
-  ["/social?tab=crews", "Together showing"],
+  ["/social?tab=anything-else", "Together showing"],
   ["/social?circleCreate=race&circleTitle=Berlin", "Together showing"],
 ])(
   "%s opens on Together for someone who follows anyone",

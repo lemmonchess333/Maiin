@@ -86,10 +86,15 @@ function deloadIsThisWeeks(state) {
   });
 }
 
-/** `{ weekKey }` for a snapshot taken now, or nothing when the plan has no
- *  week key to give it: the Admin SDK refuses an `undefined` field. */
-function weekKeyField(key) {
-  return typeof key === "string" && key.length > 0 ? { weekKey: key } : {};
+/** The week a snapshot taken now is held to: `{ weekKey }`, or, for a plan
+ *  stored with no week key to give it, `{ weekNumber }`, which
+ *  `isSnapshotOfWeek` reads in its place. Only one: the number beside a key
+ *  was for app builds from before snapshots carried their week (Compat1,
+ *  19 December 2026). */
+function snapshotWeek(key, weekNumber) {
+  return typeof key === "string" && key.length > 0
+    ? { weekKey: key }
+    : { weekNumber };
 }
 
 module.exports = {
@@ -99,5 +104,5 @@ module.exports = {
   isSnapshotOfWeek,
   easeIsThisWeeks,
   deloadIsThisWeeks,
-  weekKeyField,
+  snapshotWeek,
 };

@@ -4,8 +4,7 @@
  *
  * Pins: the list is read from `users/{uid}/hiddenPosts`, per account;
  * `hide` and `unhide` write and delete there and the listener shows the
- * change; `unhide` says when it was refused; and a device's pre-App1
- * local list is carried into the account once, then forgotten.
+ * change; and `unhide` says when it was refused.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
@@ -177,57 +176,5 @@ describe("useHiddenActivities — hide and unhide", () => {
     expect(ok).toBe(false);
     expect(result.current.hidden.size).toBe(0);
     expect(writeLog()).toEqual([]);
-  });
-});
-
-describe("useHiddenActivities — the device's list from before App1", () => {
-  it("carries the device's hidden posts into the account, then forgets them", async () => {
-    AUTH.uid = "u-mig";
-    window.localStorage.setItem(
-      "tropos.hiddenActivities.u-mig",
-      JSON.stringify(["act-A", "act-B"])
-    );
-    const { result } = renderHook(() => useHiddenActivities());
-    await waitFor(() => expect(result.current.hidden.size).toBe(2));
-    expect(readDoc("users/u-mig/hiddenPosts/act-A")).toBeDefined();
-    expect(readDoc("users/u-mig/hiddenPosts/act-B")).toBeDefined();
-    await waitFor(() =>
-      expect(
-        window.localStorage.getItem("tropos.hiddenActivities.u-mig")
-      ).toBeNull()
-    );
-  });
-
-  it("keeps the device's list when a write is refused, to carry it next time", async () => {
-    AUTH.uid = "u-mig-fail";
-    window.localStorage.setItem(
-      "tropos.hiddenActivities.u-mig-fail",
-      JSON.stringify(["act-A"])
-    );
-    failNextFirestore("setDoc", {
-      path: "users/u-mig-fail/hiddenPosts/act-A",
-      code: "unavailable",
-    });
-    const { result } = renderHook(() => useHiddenActivities());
-    await waitFor(() => expect(result.current.ready).toBe(true));
-    await waitFor(() => expect(captureError).toHaveBeenCalled());
-    expect(unfiredFailures()).toEqual([]);
-    expect(
-      window.localStorage.getItem("tropos.hiddenActivities.u-mig-fail")
-    ).not.toBeNull();
-  });
-
-  it("leaves another account's device list alone", async () => {
-    window.localStorage.setItem(
-      "tropos.hiddenActivities.someone-else",
-      JSON.stringify(["act-Z"])
-    );
-    AUTH.uid = "u-own";
-    const { result } = renderHook(() => useHiddenActivities());
-    await waitFor(() => expect(result.current.ready).toBe(true));
-    expect(result.current.hidden.size).toBe(0);
-    expect(
-      window.localStorage.getItem("tropos.hiddenActivities.someone-else")
-    ).not.toBeNull();
   });
 });

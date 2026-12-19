@@ -20,7 +20,6 @@ const {
   SIDES,
   edgeMovesCount,
   recountFollowSide,
-  backfillFollowCounts,
 } = require("../lib/followCounts");
 
 let db;
@@ -184,60 +183,6 @@ describe("recountFollowSide", () => {
     );
     expect((await recountFollowSide(db, "", "followers")).written).toBe(false);
     expect(db.operations).toEqual([]);
-  });
-});
-
-describe("backfillFollowCounts", () => {
-  it("counts both sides for every account, across pages", async () => {
-    for (const uid of ["alice", "bob", "carol", "dave", "erin"]) {
-      db.data.set(`users/${uid}`, { displayName: uid });
-    }
-    follow("bob", "alice");
-    follow("carol", "alice");
-    follow("alice", "dave");
-
-    const totals = await backfillFollowCounts(db, { pageSize: 2 });
-
-    expect(totals).toEqual({
-      accounts: 5,
-      written: 10,
-      changed: 10,
-      skipped: 0,
-    });
-    expect(stored("alice")).toMatchObject({ followers: 2, following: 1 });
-    expect(stored("bob")).toMatchObject({ followers: 0, following: 1 });
-    expect(stored("dave")).toMatchObject({ followers: 1, following: 0 });
-    // Nobody follows Erin and she follows nobody: counted, at 0.
-    expect(stored("erin")).toMatchObject({ followers: 0, following: 0 });
-  });
-
-  it("leaves an account being deleted alone and counts the rest", async () => {
-    db.data.set("users/alice", {});
-    db.data.set("users/bob", {});
-    db.data.set("accountDeletionRequests/alice", { status: "running" });
-    follow("bob", "alice");
-
-    const totals = await backfillFollowCounts(db);
-
-    expect(totals).toEqual({
-      accounts: 2,
-      written: 2,
-      changed: 2,
-      skipped: 2,
-    });
-    expect(stored("alice")).toBeUndefined();
-    expect(stored("bob")).toMatchObject({ followers: 0, following: 1 });
-  });
-
-  it("can be run again without moving a number", async () => {
-    db.data.set("users/alice", {});
-    follow("bob", "alice");
-    await backfillFollowCounts(db);
-    const first = stored("alice").followers;
-    const second = await backfillFollowCounts(db);
-    expect(stored("alice").followers).toBe(first);
-    // What the workflow's second pass checks.
-    expect(second.changed).toBe(0);
   });
 });
 

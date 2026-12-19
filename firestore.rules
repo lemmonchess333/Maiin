@@ -739,7 +739,7 @@ service cloud.firestore {
     function subscriptionFieldsUnchanged() {
       let protectedFields = [
         'subscriptionTier', 'stripeCustomerId', 'stripeSubscriptionId', 'trialExpiresAt',
-        'appleOriginalTransactionId', 'appleProductId', 'subscriptionExpiresAt'
+        'appleOriginalTransactionId', 'subscriptionExpiresAt'
       ];
       return (!request.resource.data.diff(resource.data).affectedKeys().hasAny(protectedFields));
     }
@@ -833,7 +833,7 @@ service cloud.firestore {
         // rejected ("Couldn't save your settings"). Both gates now agree.
         'goalWeightKg', 'weeklyRateKg',
         'createdAt', 'photoURL', 'lastActiveAt',
-        'gender', 'ageRange', 'primaryGoal', 'experience',
+        'gender', 'primaryGoal', 'experience',
         // Experience auto-detection: dismissed-suggestion marker, client-only.
         'experienceSuggestionDismissed',
         'daysPerWeek',
@@ -856,25 +856,7 @@ service cloud.firestore {
         // the paces), and the renewal whose "your year" recap was shown.
         // Client-only, never through the sanitiser.
         'proChanges', 'yearRecapShownFor',
-        'appleOriginalTransactionId', 'subscriptionExpiresAt',
-        // RETIRED (App1 Q24, 13 November 2026). Nothing reads these and no
-        // build from that release on writes them; the registry marks each
-        // one retired. They stay allowed for now so a write from an OLDER
-        // build that still sends them is not refused: an update checks only
-        // the keys it changes, but sign-up's create checks every key with
-        // hasOnly(), and an older sign-up sends several of these. Remove
-        // this block once config/client.minSupportedVersion is past the
-        // release that stopped writing them and the strip script has run
-        // (docs/qa/pre-launch-backlog.md, the App1 Q24 section); the registry
-        // entries and the sanitiser list go in the same change, and so does
-        // the Apple product id in the two billing guards
-        // (subscriptionFieldsUnchanged, billingFieldsUnsetOnCreate).
-        'adjustCaloriesForTraining', 'aiCalorieAdjustment', 'appleProductId',
-        'autoPostBadges', 'autoPostRuns', 'autoPostWorkouts', 'crewId',
-        'currentStreak', 'defaultVisibility', 'email', 'enableRolloverCalories',
-        'goal', 'lastLogDate', 'longestStreak', 'macroTargets', 'targetCarbs',
-        'targetFat', 'targetFiber', 'targetSodium', 'targetSugar', 'tdeeBase',
-        'updatedAt'
+        'appleOriginalTransactionId', 'subscriptionExpiresAt'
       ];
     }
 
@@ -892,8 +874,7 @@ service cloud.firestore {
         && (!('subscriptionExpiresAt' in request.resource.data) || request.resource.data.subscriptionExpiresAt == null)
         && (!('stripeCustomerId' in request.resource.data) || request.resource.data.stripeCustomerId == null)
         && (!('stripeSubscriptionId' in request.resource.data) || request.resource.data.stripeSubscriptionId == null)
-        && (!('appleOriginalTransactionId' in request.resource.data) || request.resource.data.appleOriginalTransactionId == null)
-        && (!('appleProductId' in request.resource.data) || request.resource.data.appleProductId == null);
+        && (!('appleOriginalTransactionId' in request.resource.data) || request.resource.data.appleOriginalTransactionId == null);
     }
 
     match /users/{uid} {
@@ -979,10 +960,6 @@ service cloud.firestore {
       allow delete: if isOwnerAndNotDeleting(uid)
         && resource.data.state == 'pending-delete'
         && !exists(/databases/$(database)/documents/users/$(uid)/runs/$(doc));
-    }
-    match /users/{uid}/weights/{doc} {
-      allow read: if isOwner(uid);
-      allow write: if isOwnerAndNotDeleting(uid);
     }
     match /users/{uid}/settings/{doc} {
       allow read: if isOwner(uid);
@@ -1633,14 +1610,12 @@ service cloud.firestore {
               && request.resource.data.prCount >= 0
               && request.resource.data.prCount <= 1000)
         )
-        // A pace is seconds a kilometre (runCompletion), or on an older
-        // post the text "5:34": the card prints a string as it is, so one
-        // is held to a pace's length.
+        // A pace is seconds a kilometre (runCompletion). The text "5:34"
+        // an older build posted is refused since Compat1 (19 December
+        // 2026); a post stored with one keeps it, and the card prints it.
         && (
           !('avgPace' in request.resource.data.keys())
           || request.resource.data.avgPace is number
-          || (request.resource.data.avgPace is string
-              && request.resource.data.avgPace.size() <= 16)
         )
         // String length caps
         && (
@@ -2207,12 +2182,10 @@ service cloud.firestore {
                 && spaceSnapshotNumber('elevationGain', 20000)
                 && spaceSnapshotNumber('totalVolume', 1000000)
                 && spaceSnapshotNumber('exerciseCount', 200)
-                // Seconds a kilometre, or a pace's text.
+                // Seconds a kilometre (Compat1: no longer a pace's text).
                 && (
                   !('avgPace' in request.resource.data.activity)
                   || request.resource.data.activity.avgPace is number
-                  || (request.resource.data.activity.avgPace is string
-                      && request.resource.data.activity.avgPace.size() <= 16)
                 )
                 && (
                   !('leadExerciseId' in request.resource.data.activity)
@@ -2742,24 +2715,6 @@ service cloud.firestore {
     }
 
     // ========================================
-    // Crews (RETIRED 2026-07-20 — docs/proposals/crews-retirement.md)
-    //
-    // The /groups/... collection (crews) has no client surface any
-    // more; the collection is explicitly locked to zero client access
-    // so inert legacy seed docs stay harmlessly unreadable. The
-    // account-deletion executor still sweeps legacy membership docs
-    // via the Admin SDK, which bypasses rules — this block does not
-    // affect it.
-    // ========================================
-    match /groups/{crewId} {
-      allow read, write: if false;
-    }
-
-    match /groups/{crewId}/members/{userId} {
-      allow read, write: if false;
-    }
-
-    // ========================================
     // User subcollection: Progress photos — owner-only
     // ========================================
     match /users/{uid}/progressPhotos/{doc} {
@@ -3021,15 +2976,6 @@ service cloud.firestore {
     match /paymentEventsPostDeletion/{eventId} {
       // Webhook log for payment events targeting tombstoned accounts.
       // Operator review only; Admin SDK reads.
-      allow read, write: if false;
-    }
-
-    match /trialLedger/{uid} {
-      // Legacy trial-eligibility tombstones from when completeOnboarding
-      // granted a free 7-day trial on account creation. Nothing writes here
-      // now (the only trial is the card trial at checkout — Sub1a pin 3);
-      // the markers that exist are retained past account deletion. No PII
-      // (uid + timestamps only). Clients have no legitimate read/write.
       allow read, write: if false;
     }
 

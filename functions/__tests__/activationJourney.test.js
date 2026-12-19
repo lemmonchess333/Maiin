@@ -8,6 +8,7 @@ const admin = require("../lib/adminSdk");
 const rateLimiter = require("../rateLimiter");
 const accountDeletionLocks = require("../lib/accountDeletionLocks");
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const { setupPlan, setupProfile } = require("./helpers/setupPlan.cjs");
 const { completeOnboarding } = require("../index");
 
 const realIsRateLimited = rateLimiter.isRateLimited;
@@ -15,19 +16,11 @@ const realActorLock = accountDeletionLocks.assertCallableActorNotDeleting;
 const actor = { auth: { uid: "activation-user-v2" } };
 const path = "users/activation-user-v2";
 
-function request(version, platform) {
+function request(platform) {
   return {
-    ...(version === undefined ? {} : { activationJourneyVersion: version }),
+    ...setupPlan(),
     ...(platform === undefined ? {} : { onboardingPlatform: platform }),
-    profileData: {
-      weightKg: 70,
-      heightCm: 175,
-      age: 30,
-      sex: "male",
-      activityLevel: "moderate",
-      athleteType: "Runner",
-    },
-    programState: {},
+    profileData: setupProfile({ sex: "male", athleteType: "Runner" }),
     // Setup's agreement to store health details (Priv1 call 1).
     healthDataConsent: { version: 1 },
   };
@@ -59,8 +52,8 @@ afterEach(() => {
 });
 
 /* App1 (whole-app grill Q27): every new account is stamped with the one
-   journey, 2, whatever its client sent. The comparison group, its share
-   and its switch are gone. */
+   journey, 2, which the activation report counts. The comparison group,
+   its share and its switch are gone, and the app sends no version. */
 describe("completeOnboarding activation journey", () => {
   it("stamps every new account 2, with no comparison group", async () => {
     // Uids XB1's hash once put in the comparison group, and a config that
@@ -71,32 +64,34 @@ describe("completeOnboarding activation journey", () => {
     });
     for (const uid of ["cohort-0", "cohort-1", "cohort-2"]) {
       expect(
-        await completeOnboarding.run(request(2, "ios"), { auth: { uid } })
-      ).toEqual({ success: true, activationJourneyVersion: 2 });
+        await completeOnboarding.run(request("ios"), { auth: { uid } })
+      ).toEqual({ success: true });
       expect(db.data.get(`users/${uid}`).activationJourneyVersion).toBe(2);
       expect(db.data.get(`users/${uid}`).onboardingPlatform).toBe("ios");
     }
   });
 
-  it("stamps an older client that sends no version 2 as well, with its platform when given", async () => {
-    expect(await completeOnboarding.run(request(), actor)).toEqual({
-      success: true,
-      activationJourneyVersion: 2,
-    });
+  it("stamps 2 whatever the request says, with its platform when given", async () => {
+    // A version in the request decides nothing: the app sends none.
+    expect(
+      await completeOnboarding.run(
+        { ...request(), activationJourneyVersion: 1 },
+        actor
+      )
+    ).toEqual({ success: true });
     expect(db.data.get(path).activationJourneyVersion).toBe(2);
     expect(db.data.get(path).onboardingPlatform).toBeUndefined();
 
     const other = { auth: { uid: "activation-user-platform" } };
-    await completeOnboarding.run(request(undefined, "web"), other);
+    await completeOnboarding.run(request("web"), other);
     expect(
       db.data.get("users/activation-user-platform").onboardingPlatform
     ).toBe("web");
   });
 
   it("stamps the first setup's timestamp, sport, platform and launch numbers", async () => {
-    expect(await completeOnboarding.run(request(2, "ios"), actor)).toEqual({
+    expect(await completeOnboarding.run(request("ios"), actor)).toEqual({
       success: true,
-      activationJourneyVersion: 2,
     });
     const first = db.data.get(path);
     expect(first.activationJourneyVersion).toBe(2);
@@ -108,13 +103,13 @@ describe("completeOnboarding activation journey", () => {
   });
 
   it("refuses a second setup, so nothing it stamped moves", async () => {
-    await completeOnboarding.run(request(2, "ios"), actor);
+    await completeOnboarding.run(request("ios"), actor);
     const kept = {
       firstSession: { atMs: 1, kind: "run", daysSinceSetup: 0 },
     };
     db.data.set(path, { ...db.data.get(path), launchMilestones: kept });
     const first = db.data.get(path);
-    const retry = request(undefined, "web");
+    const retry = request("web");
     retry.profileData.athleteType = "Lifter";
     await expect(completeOnboarding.run(retry, actor)).rejects.toMatchObject({
       code: "already-exists",
@@ -135,25 +130,23 @@ describe("completeOnboarding activation journey", () => {
       };
       db.data.set(`users/${uid}`, before);
       await expect(
-        completeOnboarding.run(request(2, "ios"), { auth: { uid } })
+        completeOnboarding.run(request("ios"), { auth: { uid } })
       ).rejects.toMatchObject({ code: "already-exists" });
       expect(db.data.get(`users/${uid}`)).toEqual(before);
     }
   });
 
-  it("rejects unsupported versions and commits no profile", async () => {
+  it("refuses a setup with no week schedule, which only a client from before v7 sent", async () => {
+    const { weekSchedule: _none, ...withoutSchedule } = request("ios");
     await expect(
-      completeOnboarding.run(request(1), actor)
+      completeOnboarding.run({ ...withoutSchedule, programState: {} }, actor)
     ).rejects.toMatchObject({ code: "invalid-argument" });
     expect(db.data.has(path)).toBe(false);
   });
 
   it("rejects an invalid platform and commits no profile", async () => {
     await expect(
-      completeOnboarding.run(request(2, "tablet"), actor)
-    ).rejects.toMatchObject({ code: "invalid-argument" });
-    await expect(
-      completeOnboarding.run(request(undefined, "tablet"), actor)
+      completeOnboarding.run(request("tablet"), actor)
     ).rejects.toMatchObject({ code: "invalid-argument" });
     expect(db.data.has(path)).toBe(false);
   });

@@ -17,6 +17,7 @@ const admin = require("../lib/adminSdk");
 const rateLimiter = require("../rateLimiter");
 const accountDeletionLocks = require("../lib/accountDeletionLocks");
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const { setupPlan } = require("./helpers/setupPlan.cjs");
 const { completeOnboarding } = require("../index");
 
 const realIsRateLimited = rateLimiter.isRateLimited;
@@ -28,17 +29,20 @@ const programPath = `users/${uid}/programState/current`;
 const publicPath = `users/${uid}/public/profile`;
 
 function request(name, programState = { goal: "strength" }) {
+  const plan = setupPlan();
   return {
+    weekSchedule: plan.weekSchedule,
     profileData: {
       displayName: name,
       weightKg: 70,
       heightCm: 175,
-      age: 30,
+      birthYear: 1990,
       sex: "female",
       activityLevel: "moderate",
       primaryGoal: "strength",
+      weekScheduleVersion: 1,
     },
-    programState,
+    programState: { ...plan.programState, ...programState },
     healthDataConsent: { version: 1 },
   };
 }
@@ -117,7 +121,10 @@ describe("completeOnboarding on an account that already has a plan", () => {
       onboardingComplete: true,
       displayName: "Robin",
     });
-    expect(db.data.get(programPath)).toEqual({ goal: "strength" });
+    expect(db.data.get(programPath)).toEqual({
+      ...setupPlan().programState,
+      goal: "strength",
+    });
   });
 
   it("of two phones finishing setup, keeps the plan of the first", async () => {

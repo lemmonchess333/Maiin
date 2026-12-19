@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach } from "vitest";
-import {
-  socialPreferenceKey,
-  purgeLegacySocialKey,
-} from "../socialPreferenceKeys";
+import { describe, it, expect } from "vitest";
+import { socialPreferenceKey } from "../socialPreferenceKeys";
 
 describe("socialPreferenceKey", () => {
   it("scopes a family by uid so two accounts never collide", () => {
@@ -28,33 +25,5 @@ describe("socialPreferenceKey", () => {
       socialPreferenceKey(uid, "feed-explore-last-viewed"),
     ]);
     expect(keys.size).toBe(3);
-  });
-});
-
-describe("purgeLegacySocialKey", () => {
-  beforeEach(() => window.localStorage.clear());
-
-  it("removes the pre-scoping global key and is a no-op when absent", () => {
-    window.localStorage.setItem("tropos-social-last-seen", "x");
-    purgeLegacySocialKey("unread-last-seen");
-    expect(window.localStorage.getItem("tropos-social-last-seen")).toBeNull();
-    // Idempotent — calling again on an already-purged key doesn't throw.
-    expect(() => purgeLegacySocialKey("unread-last-seen")).not.toThrow();
-  });
-
-  it("maps each family to its historical global key", () => {
-    window.localStorage.setItem(
-      "tropos-social-feed-following-last-viewed",
-      "x"
-    );
-    window.localStorage.setItem("tropos-social-feed-explore-last-viewed", "x");
-    purgeLegacySocialKey("feed-following-last-viewed");
-    purgeLegacySocialKey("feed-explore-last-viewed");
-    expect(
-      window.localStorage.getItem("tropos-social-feed-following-last-viewed")
-    ).toBeNull();
-    expect(
-      window.localStorage.getItem("tropos-social-feed-explore-last-viewed")
-    ).toBeNull();
   });
 });

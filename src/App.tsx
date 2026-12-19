@@ -786,14 +786,6 @@ function SignedInRoutes({
                               </RouteErrorBoundary>
                             }
                           />
-                          {/* Trim1 call 2: the Programme page is gone; links already saved
-                            land on the editor that took its reset. */}
-                          <Route
-                            path="/settings/training"
-                            element={
-                              <Navigate to="/settings/lift-plan" replace />
-                            }
-                          />
                           <Route
                             path="/settings/run-plan"
                             element={
@@ -816,13 +808,6 @@ function SignedInRoutes({
                               <RouteErrorBoundary>
                                 <SettingsNutrition />
                               </RouteErrorBoundary>
-                            }
-                          />
-                          {/* Trim1 call 7: the rest timer is on Lift plan. */}
-                          <Route
-                            path="/settings/workout-prefs"
-                            element={
-                              <Navigate to="/settings/lift-plan" replace />
                             }
                           />
                           <Route
@@ -865,13 +850,6 @@ function SignedInRoutes({
                               </RouteErrorBoundary>
                             }
                           />
-                          {/* Trim1 call 7: the plan is on Account. */}
-                          <Route
-                            path="/settings/subscription"
-                            element={
-                              <Navigate to="/settings/account" replace />
-                            }
-                          />
                           <Route
                             path="/settings/support-legal"
                             element={
@@ -910,13 +888,6 @@ function SignedInRoutes({
                               <RouteErrorBoundary>
                                 <SettingsHiddenPosts />
                               </RouteErrorBoundary>
-                            }
-                          />
-                          {/* Trim1 call 7: the exports and deleted meals are on Account. */}
-                          <Route
-                            path="/settings/data"
-                            element={
-                              <Navigate to="/settings/account" replace />
                             }
                           />
                           <Route

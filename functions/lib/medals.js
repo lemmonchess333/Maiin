@@ -238,9 +238,6 @@ function sameMedal(a, b) {
  * @param {number} args.eventMs  the triggering write's commit time
  * @param {boolean} args.isDelete  the triggering write removed the
  *   participant (the person left)
- * @param {boolean} [args.backfill]  the one-off backfill: it creates a
- *   missing medal whatever the freeze says, for the challenges that ended
- *   before medals existed, and never changes one that exists
  * @returns {{ kind: "set", medal: object } | { kind: "delete" } |
  *   { kind: "none", reason: string }}
  */
@@ -252,14 +249,12 @@ function decideMedal({
   existing,
   eventMs,
   isDelete,
-  backfill = false,
 }) {
   const none = (reason) => ({ kind: "none", reason });
   if (!isMedalChallenge(challenge, challengeId)) return none("not-a-medal");
   const freezeMs = medalFreezeMs(challenge);
 
   if (!participant) {
-    if (backfill) return none("not-a-participant");
     // A later write may have removed it; only the removal's own delivery,
     // which carries when the person left, decides.
     if (!isDelete) return none("participant-gone");
@@ -268,25 +263,6 @@ function decideMedal({
   }
 
   const tier = medalTier(participant.tierAchieved);
-  if (backfill) {
-    if (existing) return none("exists");
-    if (!tier) return none("no-tier");
-    const atMs = Math.min(
-      finite(observedMs) ? observedMs : eventMs,
-      Date.parse(`${medalWindow(challenge).endDate}T00:00:00Z`) - 1
-    );
-    return {
-      kind: "set",
-      medal: buildMedal({
-        challengeId,
-        challenge,
-        participant,
-        existing: null,
-        atIso: new Date(atMs).toISOString(),
-      }),
-    };
-  }
-
   const atMs = finite(observedMs) ? observedMs : eventMs;
   if (!(atMs < freezeMs)) return none("frozen");
   if (!tier) return existing ? { kind: "delete" } : none("no-tier");
@@ -404,7 +380,6 @@ async function syncMedal({
   challengeId,
   eventMs,
   isDelete = false,
-  backfill = false,
   now = Date.now(),
 }) {
   const challengeRef = firestore.collection("challenges").doc(challengeId);
@@ -442,7 +417,6 @@ async function syncMedal({
       existing,
       eventMs,
       isDelete,
-      backfill,
     });
 
     let stored = existing;
@@ -488,87 +462,11 @@ async function syncMedal({
   });
 }
 
-/** How far back the backfill looks by default: challenges that ended in
- *  the last 13 months, and every one still running. */
-const BACKFILL_LOOKBACK_DAYS = 400;
-const BACKFILL_PAGE = 300;
-
-/**
- * Give every participant who reached a tier before medals existed the
- * medal for it. Bounded to the challenges that ended within `sinceDays`
- * (or the one `challengeId`), paged through each challenge's
- * participants, and idempotent: a medal that exists is left to the
- * trigger, so a second run writes nothing. `participants` counts the ones
- * holding a tier.
- *
- * @returns {Promise<{ challenges: number, participants: number,
- *   written: number, skipped: number }>}
- */
-async function backfillMedals(
-  db,
-  {
-    now = Date.now(),
-    sinceDays = BACKFILL_LOOKBACK_DAYS,
-    challengeId = null,
-    // admin.firestore.FieldPath.documentId; the bare name works as well.
-    documentId = () => "__name__",
-    shouldWrite = async () => true,
-  } = {}
-) {
-  const totals = { challenges: 0, participants: 0, written: 0, skipped: 0 };
-  let challengeDocs;
-  if (challengeId) {
-    const snap = await db.collection("challenges").doc(challengeId).get();
-    challengeDocs = snap.exists ? [snap] : [];
-  } else {
-    const since = new Date(now - sinceDays * 86_400_000);
-    challengeDocs = (
-      await db.collection("challenges").where("endDate", ">", since).get()
-    ).docs;
-  }
-
-  for (const challengeDoc of challengeDocs) {
-    if (!isMedalChallenge(challengeDoc.data(), challengeDoc.id)) continue;
-    totals.challenges += 1;
-    // Every participant, in id order, and the tier checked here: a filter
-    // on the tier with a cursor would want an index this one-off does not
-    // earn, and below-bronze rows cost one read each.
-    const participants = challengeDoc.ref.collection("participants");
-    let last = null;
-    for (;;) {
-      let page = participants.orderBy(documentId()).limit(BACKFILL_PAGE);
-      if (last) page = page.startAfter(last);
-      const snap = await page.get();
-      for (const participant of snap.docs) {
-        if (!medalTier((participant.data() || {}).tierAchieved)) continue;
-        totals.participants += 1;
-        if (!(await shouldWrite(participant.id))) {
-          totals.skipped += 1;
-          continue;
-        }
-        const result = await syncMedal({
-          firestore: db,
-          uid: participant.id,
-          challengeId: challengeDoc.id,
-          eventMs: now,
-          backfill: true,
-          now,
-        });
-        if (result.changed) totals.written += 1;
-      }
-      if (snap.docs.length < BACKFILL_PAGE) break;
-      last = snap.docs[snap.docs.length - 1];
-    }
-  }
-  return totals;
-}
-
 module.exports = {
   MEDAL_TIERS,
   MEDAL_SETTLE_MS,
   MEDAL_SUMMARY_MAX,
   MEDAL_NAME_MAX,
-  BACKFILL_LOOKBACK_DAYS,
   medalTier,
   isMedalChallenge,
   medalFreezeMs,
@@ -579,5 +477,4 @@ module.exports = {
   sameSummary,
   medalsCollection,
   syncMedal,
-  backfillMedals,
 };

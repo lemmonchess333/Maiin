@@ -11,8 +11,8 @@ const ID_ROUTES = [
 ];
 
 /** Only app-owned, same-account destinations may come from a push payload.
- *  The service workers (`public/sw.js`, `public/firebase-messaging-sw.js`)
- *  hold the web's copy of the same rule. */
+ *  The service worker (`public/sw.js`) holds the web's copy of the same
+ *  rule. */
 export function nativePushRoute(data: unknown, uid: string): string | null {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
   const payload = data as Record<string, unknown>;

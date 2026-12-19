@@ -63,7 +63,7 @@ export default function BadgeShelf({
   const [inspecting, setInspecting] = useState<EarnedBadge | null>(null);
   const ref = useRef<HTMLElement>(null);
   /* Arriving on the open collection (the streak sheet's "See your
-     badges", a saved link to the old tab) brings it to the top: it sits
+     badges") brings it to the top: it sits
      under the profile's header and week. Once, when what is above it has
      settled. Opening it by hand moves nothing. */
   const arrivedOpen = useRef(showAll);

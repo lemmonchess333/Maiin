@@ -120,10 +120,7 @@ export interface NotificationItem {
 
 // NOTIFICATION-TRUST-01: last-seen is scoped BY uid. A shared browser
 // can't prove which account wrote an unscoped value, so account B must
-// not inherit account A's "seen" pointer. The old unscoped
-// `tropos-notif-last-seen` is deliberately NOT migrated — worst case a
-// user re-sees up to 50 recent rows as unread once after upgrade, the
-// intended privacy-first trade-off.
+// not inherit account A's "seen" pointer.
 const LAST_SEEN_KEY_PREFIX = "tropos-notif-last-seen";
 function lastSeenKey(uid: string): string {
   return `${LAST_SEEN_KEY_PREFIX}:${uid}`;
