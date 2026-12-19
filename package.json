@@ -41,7 +41,6 @@
     "seed:rich": "tsx scripts/seed-rich-user.ts",
     "seed:circles": "tsx scripts/seed-circles-capture.ts",
     "seed:experience": "tsx scripts/seed-experience-capture.ts",
-    "backfill:streak-mirror": "tsx scripts/backfill-streak-mirror.ts",
     "prepare": "husky",
     "postinstall": "patch-package",
     "doctor": "npx react-doctor@latest",

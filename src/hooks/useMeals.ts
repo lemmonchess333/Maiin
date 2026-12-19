@@ -78,10 +78,9 @@ export interface Meal {
      meal's id (`src/lib/foodPhotoStore.ts`), and nothing about it is
      stored on the meal. Builds before Food9 uploaded the photo to Storage
      and wrote `photoUrl` and `photoPath` here; the owner had every one of
-     those photos deleted (2026-11-21,
-     functions/scripts/purgeLegacyFoodPhotos.js, which also takes the two
-     fields off), so `parseMealDoc` reads neither, and a document the purge
-     has not reached yet shows no photo rather than a deleted one. */
+     those photos deleted (2026-11-21), and `parseMealDoc` reads neither
+     field, so a document that still held one would show no photo rather
+     than a deleted one. */
   confidence: string;
   createdAt: unknown;
   /** F5c — soft-delete sentinel. Set to a Firestore Timestamp when

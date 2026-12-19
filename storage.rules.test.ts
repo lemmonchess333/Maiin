@@ -221,9 +221,9 @@ suite("storage.rules", () => {
       );
     });
 
-    // Owner, 2026-11-21: every photo older builds stored goes
-    // (functions/scripts/purgeLegacyFoodPhotos.js), and the app no longer
-    // shows one, so not even the owner reads, lists or deletes one.
+    // Owner, 2026-11-21: every photo older builds stored goes (the purge's
+    // dry run found none left), and the app no longer shows one, so not
+    // even the owner reads, lists or deletes one.
     it("nobody can read, list or delete a legacy photo, the owner included", async () => {
       await env.withSecurityRulesDisabled(async (ctx) => {
         await uploadBytes(ref(ctx.storage(), path), smallBytes, JPEG);
