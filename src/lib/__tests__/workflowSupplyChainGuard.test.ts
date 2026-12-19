@@ -301,6 +301,7 @@ describe("jobs that read release credentials name the production environment", (
       "backfill-lift-boards.yml backfill",
       "backfill-medals.yml backfill",
       "backfill-space-sessions.yml backfill",
+      "count-old-data.yml count",
       "deploy-firestore.yml deploy",
       "deploy-functions.yml deploy",
       "deploy-hosting.yml build-and-deploy",
