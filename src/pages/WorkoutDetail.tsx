@@ -76,7 +76,12 @@ import { workoutCircuit } from "@/features/circuit/savedCircuit";
 import SetTypeChip from "@/components/workout/SetTypeChip";
 import SupersetTag from "@/components/workout/SupersetTag";
 import SessionMuscleMapCard from "@/components/workout/SessionMuscleMapCard";
-import { buildSessionMuscleMap } from "@/lib/sessionMuscleMap";
+import {
+  buildSessionMuscleMap,
+  sessionWeekState,
+} from "@/lib/sessionMuscleMap";
+import { useLiftWeek } from "@/hooks/useLiftWeek";
+import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import type { WorkoutExerciseComparison } from "@/lib/workoutBests";
 
 import SessionLoadState from "@/components/session/SessionLoadState";
@@ -187,19 +192,12 @@ function ExerciseRecord({
   exercise,
   bests,
   comparison,
-  muscleGroup,
-  highlighted = false,
-  onToggleHighlight,
 }: {
   exercise: Workout["exercises"][number];
   /** Its sets that were new bests, by their place in the list below. */
   bests?: ReadonlySet<number>;
   /** Top-set comparison against the previous session that included this lift. */
   comparison?: WorkoutExerciseComparison;
-  /** Resolved muscle group for cross-highlighting on the dual body figure. */
-  muscleGroup?: string;
-  highlighted?: boolean;
-  onToggleHighlight?: () => void;
 }) {
   const sets = workingSets(exercise);
   const warmups = warmupSets(exercise);
@@ -208,14 +206,7 @@ function ExerciseRecord({
   const liftUnit = useLiftUnit();
   const hasBest = Boolean(bests && bests.size > 0);
   return (
-    <Card
-      padded={false}
-      tone="flat"
-      className={cn(
-        "@container overflow-hidden transition-shadow",
-        highlighted && "ring-2 ring-lifting"
-      )}
-    >
+    <Card padded={false} tone="flat" className="@container overflow-hidden">
       {/* At larger text sizes the drawing gives way to the exercise name.
           A long one-word name
           breaks rather than running out of the card. Wide-first. The row
@@ -246,51 +237,17 @@ function ExerciseRecord({
           className="size-4 shrink-0 text-muted-foreground"
         />
       </Link>
-      {(comparison || (muscleGroup && onToggleHighlight)) && (
+      {comparison && (
         <div className="border-t border-border/40 px-3 py-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {comparison ? (
-              <p
-                data-testid="exercise-comparison-line"
-                className={cn(
-                  "text-xs font-medium font-mono tabular-nums",
-                  hasBest ? "text-achievement-strong" : "text-muted-foreground"
-                )}
-              >
-                {formatComparisonDelta(comparison, liftUnit)}
-              </p>
-            ) : (
-              <span />
+          <p
+            data-testid="exercise-comparison-line"
+            className={cn(
+              "text-xs font-medium font-mono tabular-nums",
+              hasBest ? "text-achievement-strong" : "text-muted-foreground"
             )}
-            {muscleGroup && onToggleHighlight && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-pressed={highlighted}
-                aria-label={`Highlight ${muscleGroup} on muscle map`}
-                onClick={() => {
-                  haptic("select");
-                  onToggleHighlight();
-                }}
-                className={cn(
-                  "-my-2 min-h-[44px] gap-1.5 rounded-lg px-2 text-xs font-semibold",
-                  highlighted
-                    ? "text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    highlighted ? "bg-lifting" : "bg-lifting/60"
-                  )}
-                />
-                {muscleGroup}
-              </Button>
-            )}
-          </div>
+          >
+            {formatComparisonDelta(comparison, liftUnit)}
+          </p>
         </div>
       )}
       {warmups.length > 0 && (
@@ -458,12 +415,6 @@ function WorkoutDetailContent() {
     sets: Map<number, Set<number>>;
     comparisons: Map<number, WorkoutExerciseComparison>;
   } | null>(null);
-  const [selectedMuscleGroup, setSelectedMuscleGroup] = useState<string | null>(
-    null
-  );
-  const [highlightedExerciseIdx, setHighlightedExerciseIdx] = useState<
-    number | null
-  >(null);
   const uid = user?.uid;
   useEffect(() => {
     if (!uid || !workout) return;
@@ -493,19 +444,30 @@ function WorkoutDetailContent() {
   const comparisonsForDoc =
     insights?.doc === workout ? insights.comparisons : null;
 
+  /* Muscles worked (Hist7 call 2): the session's muscles, main work and
+     helping, then each in the week the session counts for, read once. */
   const muscleModel = useMemo(() => {
     if (!workout || circuit) return null;
-    return buildSessionMuscleMap(
-      (workout.exercises ?? []).map((ex, i) => ({
-        name: ex.exerciseName,
-        exerciseId: ex.exerciseId,
-        movementCategory: ex.category,
-        repUnit: ex.repUnit,
-        sets: ex.sets ?? [],
-        hasBest: Boolean(bestsForDoc?.get(i)?.size),
-      }))
-    );
-  }, [workout, circuit, bestsForDoc]);
+    return buildSessionMuscleMap(workout.exercises ?? []);
+  }, [workout, circuit]);
+  const today = useLocalDateKey();
+  const liftWeek = useLiftWeek(
+    workout && muscleModel?.rows.length ? workout.date : null
+  );
+  const muscleWeek = useMemo(
+    () =>
+      workout && muscleModel
+        ? sessionWeekState({
+            model: muscleModel,
+            read: liftWeek,
+            profile,
+            sessionDay: workout.date,
+            sessionId: workout.id,
+            today,
+          })
+        : null,
+    [workout, muscleModel, liftWeek, profile, today]
+  );
 
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [compactTitle, setCompactTitle] = useState(false);
@@ -580,28 +542,6 @@ function WorkoutDetailContent() {
   const totalBestSets = bestsForDoc
     ? Array.from(bestsForDoc.values()).reduce((sum, s) => sum + s.size, 0)
     : 0;
-
-  const activeMuscleGroup =
-    selectedMuscleGroup &&
-    muscleModel?.groups.some((g) => g.group === selectedMuscleGroup)
-      ? selectedMuscleGroup
-      : null;
-  const highlightedGroup =
-    !activeMuscleGroup && highlightedExerciseIdx !== null && muscleModel
-      ? (muscleModel.exerciseGroupByIndex[highlightedExerciseIdx] ?? null)
-      : null;
-  const highlightedExerciseName =
-    highlightedGroup && highlightedExerciseIdx !== null
-      ? (exercises[highlightedExerciseIdx]?.exerciseName ?? null)
-      : null;
-
-  const displayedExercises = exercises
-    .map((ex, i) => ({
-      ex,
-      index: i,
-      group: muscleModel?.exerciseGroupByIndex[i],
-    }))
-    .filter(({ group }) => !activeMuscleGroup || group === activeMuscleGroup);
 
   /* The day it started (Lift3), the day every count holds it on. The
      save's own time is no date for it: a session that ran past midnight,
@@ -700,21 +640,13 @@ function WorkoutDetailContent() {
           </div>
         </div>
 
-        {/* Dual Front + Back Interactive Muscle-Map Session Replay */}
-        {!circuit && muscleModel && muscleModel.groups.length > 0 && (
-          <SessionMuscleMapCard
-            model={muscleModel}
-            selectedGroup={activeMuscleGroup}
-            onSelectGroup={(group) => {
-              setSelectedMuscleGroup(group);
-              setHighlightedExerciseIdx(null);
-            }}
-            highlightedGroup={highlightedGroup}
-            highlightedExerciseName={highlightedExerciseName}
-            chipFormat="count"
-            hideClearButton={Boolean(activeMuscleGroup)}
-          />
-        )}
+        {/* The muscles the session worked, and its week (Hist7). */}
+        {!circuit &&
+          muscleModel &&
+          muscleWeek &&
+          muscleModel.rows.length > 0 && (
+            <SessionMuscleMapCard model={muscleModel} week={muscleWeek} />
+          )}
 
         {/* The session's sets — the thing no other surface shows. A
             circuit's moves stand in their place. */}
@@ -722,25 +654,7 @@ function WorkoutDetailContent() {
           <CircuitRecord circuit={circuit} />
         ) : (
           <section aria-labelledby="workout-exercises" className="space-y-2">
-            <SectionHeading
-              id="workout-exercises"
-              action={
-                activeMuscleGroup ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setSelectedMuscleGroup(null)}
-                    className="-mr-2 text-xs font-semibold text-foreground"
-                  >
-                    Show all ({exercises.length})
-                  </Button>
-                ) : undefined
-              }
-            >
-              {activeMuscleGroup
-                ? `${activeMuscleGroup} exercises`
-                : "Exercises"}
-            </SectionHeading>
+            <SectionHeading id="workout-exercises">Exercises</SectionHeading>
             {exercises.length === 0 ? (
               <EmptyState
                 compact
@@ -749,28 +663,12 @@ function WorkoutDetailContent() {
                 sub="This session was saved without any logged sets."
               />
             ) : (
-              displayedExercises.map(({ ex, index, group }) => (
+              exercises.map((ex, index) => (
                 <ExerciseRecord
                   key={`${ex.exerciseId}-${index}`}
                   exercise={ex}
                   bests={bestsForDoc?.get(index)}
                   comparison={comparisonsForDoc?.get(index)}
-                  muscleGroup={
-                    muscleModel && muscleModel.groups.length > 0
-                      ? group
-                      : undefined
-                  }
-                  highlighted={highlightedExerciseIdx === index}
-                  onToggleHighlight={
-                    muscleModel && muscleModel.groups.length > 0
-                      ? () => {
-                          setSelectedMuscleGroup(null);
-                          setHighlightedExerciseIdx((cur) =>
-                            cur === index ? null : index
-                          );
-                        }
-                      : undefined
-                  }
                 />
               ))
             )}

@@ -1,13 +1,13 @@
 /**
  * Bespoke smooth cubic-bezier anatomical body model for Tropos's Front and Back
- * muscle maps (`SessionMuscleMapCard`, `MuscleHeatMap`).
+ * muscle maps (`SessionMuscleMapCard`, `MuscleWeekCard`).
  *
  * ViewBox: `0 0 200 420`, strictly symmetrical around `x = 100`.
  * Paired muscle regions are authored once on the viewer-left half and mirrored
  * across `x = 100` so proportions stay mathematically balanced.
  *
- * Muscle ids match `muscleGroupTaxonomy.ts` (`MUSCLE_MAP`) verbatim so every
- * catalogue group and `CATEGORY_DISPLAY` movement category maps 1:1.
+ * The maps light these regions from the volume model's judgement muscles
+ * (`muscleMapRegions.ts`), so a region id here is what that table names.
  */
 
 import { THEME } from "@/lib/theme";
@@ -35,6 +35,10 @@ export const ANATOMY_TIERS_DARK: Record<AnatomyTier, string> = {
   mid: THEME.lifting,
   high: THEME.liftingLight,
 };
+
+/** The fill opacity of a muscle drawn `faint` (lit, but below its range;
+ *  Hist7 call 3), which its legend dot shares. */
+export const ANATOMY_FAINT_OPACITY = 0.45;
 
 export interface AnatomyRegion {
   readonly muscle: string;

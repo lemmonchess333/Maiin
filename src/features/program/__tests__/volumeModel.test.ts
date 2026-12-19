@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   weeklyVolumeByMuscle,
   weeklyVolumeByJudgementMuscle,
+  weeklySplitByJudgementMuscle,
   volumeLandmark,
   judgementLandmark,
   classifyVolume,
@@ -10,6 +11,7 @@ import {
   toCanonical,
 } from "../volumeModel";
 import type { ProgramExercise, WorkoutDay } from "../programTypes";
+import { freshLiftWeek } from "../planBuilder";
 
 function ex(overrides: Partial<ProgramExercise>): ProgramExercise {
   return {
@@ -373,4 +375,131 @@ describe("judgement layer — per-head classification", () => {
         ?.sets
     ).toBe(3);
   });
+});
+
+/* Hist7 call 1: the map lights a muscle bright for its main work and a
+   darker shade for helping, from the same tally Sets per muscle counts. */
+describe("the tally split into main work and helping", () => {
+  it("books a lift's primary as main and its secondaries as helping", () => {
+    const week = [
+      day([
+        ex({
+          exerciseId: "romanian-deadlift",
+          movementCategory: "hip_dominant",
+          sets: 4,
+        }),
+        ex({
+          exerciseId: "lat-pulldown",
+          movementCategory: "vertical_pull",
+          sets: 3,
+        }),
+      ]),
+    ];
+    const split = new Map(
+      weeklySplitByJudgementMuscle(week).map((s) => [s.muscle, s])
+    );
+    // A Romanian deadlift is hamstring work; it no longer lights all of Legs.
+    expect(split.get("Hamstrings")).toEqual({
+      muscle: "Hamstrings",
+      main: 4,
+      helping: 0,
+      sets: 4,
+    });
+    expect(split.get("Glutes")).toMatchObject({ main: 0, helping: 4 });
+    expect(split.get("LowerBack")).toMatchObject({ main: 0, helping: 4 });
+    expect(split.get("UpperBack")).toMatchObject({ main: 0, helping: 4 });
+    expect(split.get("Lats")).toMatchObject({ main: 3, helping: 0 });
+    expect(split.get("Biceps")).toMatchObject({ main: 0, helping: 3 });
+    expect(split.get("RearDelts")).toMatchObject({ main: 0, helping: 3 });
+    expect(split.has("Quads")).toBe(false);
+    expect(split.has("Calves")).toBe(false);
+  });
+
+  it("adds a muscle's main and helping across exercises", () => {
+    const week = [
+      day([
+        ex({ exerciseId: "squat", movementCategory: "knee_dominant", sets: 3 }),
+        ex({
+          exerciseId: "romanian-deadlift",
+          movementCategory: "hip_dominant",
+          sets: 3,
+        }),
+        ex({
+          exerciseId: "hip-thrust",
+          movementCategory: "hip_dominant",
+          sets: 2,
+        }),
+      ]),
+    ];
+    const glutes = weeklySplitByJudgementMuscle(week).find(
+      (s) => s.muscle === "Glutes"
+    );
+    expect(glutes).toMatchObject({ main: 2, helping: 6, sets: 8 });
+  });
+
+  it("books a Full Body lift's sets as helping only, as the tally does", () => {
+    const week = [
+      day([
+        ex({
+          exerciseId: "kettlebell-swing",
+          movementCategory: "hip_dominant",
+          sets: 3,
+        }),
+      ]),
+    ];
+    const split = weeklySplitByJudgementMuscle(week);
+    expect(split.length).toBeGreaterThan(0);
+    for (const s of split) expect(s.main).toBe(0);
+  });
+
+  it("counts a custom exercise by its movement as main work", () => {
+    const week = [
+      day([
+        ex({
+          exerciseId: "my-own-press",
+          movementCategory: "horizontal_push",
+          sets: 3,
+        }),
+      ]),
+    ];
+    expect(weeklySplitByJudgementMuscle(week)).toEqual([
+      { muscle: "Chest", main: 3, helping: 0, sets: 3 },
+    ]);
+  });
+
+  it("leaves out skipped days and cardio, as the tally does", () => {
+    const week = [
+      day([ex({ exerciseId: "squat", sets: 3 })], { skipped: true }),
+      day([ex({ exerciseId: "treadmill", sets: 3 })]),
+    ];
+    expect(weeklySplitByJudgementMuscle(week)).toEqual([]);
+  });
+
+  it.each([
+    ["hypertrophy", "intermediate", 4, 60],
+    ["strength", "beginner", 3, 45],
+    ["general", "intermediate", 5, 75],
+    ["fat_loss", "advanced", 2, 60],
+  ] as const)(
+    "always sums to the tally: %s, %s, %i days of %i min",
+    (primaryGoal, experience, liftDays, sessionMinutes) => {
+      const week = freshLiftWeek({
+        primaryGoal,
+        experience,
+        liftDays,
+        sessionMinutes,
+        equipment: "full_gym",
+        injuries: [],
+      });
+      const tally = weeklyVolumeByJudgementMuscle(week).map((v) => [
+        v.muscle,
+        v.sets,
+      ]);
+      const split = weeklySplitByJudgementMuscle(week);
+      expect(split.map((s) => [s.muscle, s.sets])).toEqual(tally);
+      for (const s of split) expect(s.main + s.helping).toBe(s.sets);
+      // Every plan has some main work in it.
+      expect(split.some((s) => s.main > 0)).toBe(true);
+    }
+  );
 });

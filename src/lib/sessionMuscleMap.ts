@@ -1,191 +1,211 @@
+/**
+ * A lift session's muscles, for its "Muscles worked" card on the finish
+ * screen and the saved workout (Hist7 calls 1 and 2).
+ *
+ * The card used to light one coarse group per exercise from its movement
+ * ("Quads & Glutes", "Hamstrings & Glutes"), so a Romanian deadlift lit
+ * all of the legs and the card counted a different way from Sets per
+ * muscle on Progress. It now reads the plan's own muscle model: the
+ * judgement muscles `volumeModel.ts` counts, each session's sets split
+ * into the main work (the exercise's primary) and helping (a secondary,
+ * counted 1:1, ADR-0010). A session is read as Progress reads it
+ * (`performedVolumeDay`), so the two never disagree about a lift.
+ *
+ * Then the week: each muscle the session worked, its sets this week so far
+ * against that muscle's range. While the week is going nothing is called
+ * short of it (`weekVerdict`).
+ */
 import {
-  CATEGORY_DISPLAY,
-  MUSCLE_MAP,
-} from "@/components/analytics/muscleGroupTaxonomy";
-import { getShareTier, type ShareTier } from "@/components/analytics/muscleShare";
-import {
-  inferMovementCategory,
-  movementCategoryLabel,
-  type MovementCategory,
-} from "@/lib/exerciseMovementCategory";
+  JUDGEMENT_MUSCLE_ORDER,
+  judgementLandmark,
+  weeklySplitByJudgementMuscle,
+  weeklyVolumeByJudgementMuscle,
+  type JudgementMuscle,
+  type VolumeLandmark,
+} from "@/features/program/volumeModel";
+import { volumeTargetsFor } from "@/features/program/volumeTargets";
+import type { ProgramState } from "@/features/program/programTypes";
+import type { UserProfile } from "./auth";
+import { localWeekKey, parseLocalDate } from "./dateHelpers";
+import { weekBounds } from "./weeklyReviewViewModel";
+import { performedVolumeDay, type VolumeExercise } from "./performedVolume";
+import { weekVerdict, type WeekVerdict } from "./muscleReadings";
 
-export interface SessionMuscleSetInput {
-  reps: number;
-  weightKg: number;
-  type?: string;
-}
+/** One exercise of the session as it was done. */
+export type SessionMuscleExerciseInput = VolumeExercise;
 
-export interface SessionMuscleExerciseInput {
-  name: string;
-  exerciseId?: string;
-  movementCategory?: MovementCategory | string;
-  repUnit?: "reps" | "seconds";
-  sets: readonly SessionMuscleSetInput[];
-  hasBest?: boolean;
-}
-
-export interface SessionMuscleTopSet {
-  weightKg: number;
-  reps: number;
-  timed: boolean;
-  exerciseId?: string;
-}
-
-export interface SessionMuscleGroupSummary {
-  group: string;
-  sets: number;
-  sharePct: number;
-  tier: ShareTier;
-  volumeKg: number;
-  topSet: SessionMuscleTopSet | null;
-  hasBest: boolean;
-  muscles: readonly string[];
-  exerciseIndices: readonly number[];
+export interface SessionMuscleRow {
+  muscle: JudgementMuscle;
+  /** Sets this session as the main work. */
+  main: number;
+  /** Sets this session that helped. */
+  helping: number;
 }
 
 export interface SessionMuscleMapModel {
-  totalSets: number;
-  totalVolumeKg: number;
-  groups: readonly SessionMuscleGroupSummary[];
-  /** Muscle polygon id -> primary display group name for that muscle. */
-  muscleToGroup: ReadonlyMap<string, string>;
-  /** Exercise index -> display group name. */
-  exerciseGroupByIndex: readonly string[];
+  /** Each muscle the session worked: main work first, most sets first. */
+  rows: readonly SessionMuscleRow[];
 }
+
+const ORDER = new Map(JUDGEMENT_MUSCLE_ORDER.map((m, i) => [m, i]));
 
 /**
- * Resolve an exercise's friendly muscle-group label using the same movement
- * taxonomy as `MuscleHeatMap` and `SessionCompleteScreen`.
- */
-export function resolveSessionMuscleGroup(
-  exercise: Pick<
-    SessionMuscleExerciseInput,
-    "name" | "exerciseId" | "movementCategory"
-  >
-): string {
-  const cat =
-    exercise.movementCategory &&
-    (CATEGORY_DISPLAY[exercise.movementCategory] ||
-      MUSCLE_MAP[exercise.movementCategory])
-      ? exercise.movementCategory
-      : inferMovementCategory(exercise.name, exercise.exerciseId);
-  return CATEGORY_DISPLAY[cat] ?? movementCategoryLabel(cat as MovementCategory);
-}
-
-/**
- * Muscle polygon ids (matching `ANTERIOR`/`POSTERIOR` in `bodyModelData.ts`)
- * for a resolved display group name.
- */
-export function musclesForSessionGroup(group: string): readonly string[] {
-  return MUSCLE_MAP[group] ?? [];
-}
-
-function setScore(set: SessionMuscleSetInput, timed: boolean): number {
-  const reps = Math.max(0, set.reps || 0);
-  if (timed) return reps;
-  const weight = Math.max(0, set.weightKg || 0);
-  return weight > 0 ? weight * reps : reps;
-}
-
-/**
- * Aggregate a lift session's working sets (excluding warm-ups) by muscle group,
- * producing relative 3-tier intensity shares, per-group tonnage, top set, and
- * bidirectional exercise <-> muscle lookup maps.
+ * The session's muscles, main and helping. Warm-ups and sets with no reps
+ * do not count; an exercise the model does not recognise is left out, so
+ * a session of only those has no rows and the card is not drawn.
  */
 export function buildSessionMuscleMap(
   exercises: readonly SessionMuscleExerciseInput[]
 ): SessionMuscleMapModel {
-  interface Bucket {
-    sets: number;
-    volumeKg: number;
-    topSet: SessionMuscleTopSet | null;
-    topScore: number;
-    hasBest: boolean;
-    exerciseIndices: number[];
-  }
+  const rows = weeklySplitByJudgementMuscle([performedVolumeDay({ exercises })])
+    .map(({ muscle, main, helping }) => ({ muscle, main, helping }))
+    .sort(
+      (a, b) =>
+        b.main - a.main ||
+        b.main + b.helping - (a.main + a.helping) ||
+        (ORDER.get(a.muscle) ?? 0) - (ORDER.get(b.muscle) ?? 0)
+    );
+  return { rows };
+}
 
-  const buckets = new Map<string, Bucket>();
-  const exerciseGroupByIndex: string[] = [];
-  let totalSets = 0;
-  let totalVolumeKg = 0;
+/** The other saved sessions of the week, as the tally reads them. */
+export interface WeekSession {
+  id?: string;
+  exercises?: readonly VolumeExercise[];
+}
 
-  exercises.forEach((exercise, exIdx) => {
-    const group = resolveSessionMuscleGroup(exercise);
-    exerciseGroupByIndex.push(group);
+export interface SessionWeekRow extends SessionMuscleRow {
+  /** The muscle's sets this week so far, this session's included. */
+  weekSets: number;
+  landmark: VolumeLandmark;
+  verdict: WeekVerdict;
+}
 
-    const working = exercise.sets.filter((s) => s.type !== "warmup");
-    if (working.length === 0) return;
-
-    const timed = exercise.repUnit === "seconds";
-    const bucket = buckets.get(group) ?? {
-      sets: 0,
-      volumeKg: 0,
-      topSet: null,
-      topScore: -1,
-      hasBest: false,
-      exerciseIndices: [],
-    };
-    bucket.exerciseIndices.push(exIdx);
-    if (exercise.hasBest) bucket.hasBest = true;
-
-    for (const set of working) {
-      const reps = Math.max(0, set.reps || 0);
-      const weightKg = Math.max(0, set.weightKg || 0);
-      bucket.sets += 1;
-      totalSets += 1;
-      if (!timed && weightKg > 0 && reps > 0) {
-        const vol = weightKg * reps;
-        bucket.volumeKg += vol;
-        totalVolumeKg += vol;
-      }
-      const score = setScore(set, timed);
-      if (score > bucket.topScore) {
-        bucket.topScore = score;
-        bucket.topSet = {
-          weightKg,
-          reps,
-          timed,
-          exerciseId: exercise.exerciseId,
-        };
-      }
-    }
-
-    buckets.set(group, bucket);
+/**
+ * Each of the session's muscles in its week: the week's other saved
+ * sessions (this one left out by id, so a saved session is never counted
+ * twice) plus this session, against the muscle's range.
+ */
+export function sessionMusclesInWeek({
+  model,
+  week,
+  sessionId,
+  targets,
+  weekEnded,
+}: {
+  model: SessionMuscleMapModel;
+  week: readonly WeekSession[];
+  /** This session's saved id, when it has one. */
+  sessionId?: string | null;
+  /** Each muscle's range (`volumeTargetsFor`), as Progress judges it. */
+  targets: ReadonlyMap<JudgementMuscle, VolumeLandmark>;
+  /** The week is over: a muscle under its floor is short, not to go. */
+  weekEnded: boolean;
+}): SessionWeekRow[] {
+  const others = week.filter((w) => !sessionId || w.id !== sessionId);
+  const tally = new Map(
+    weeklyVolumeByJudgementMuscle(others.map(performedVolumeDay)).map((v) => [
+      v.muscle,
+      v.sets,
+    ])
+  );
+  return model.rows.flatMap((row) => {
+    const landmark = targets.get(row.muscle);
+    if (!landmark) return [];
+    const weekSets = (tally.get(row.muscle) ?? 0) + row.main + row.helping;
+    return [
+      {
+        ...row,
+        weekSets,
+        landmark,
+        verdict: weekVerdict(weekSets, landmark, { ended: weekEnded }),
+      },
+    ];
   });
+}
 
-  const sorted = [...buckets.entries()]
-    .filter(([group]) => musclesForSessionGroup(group).length > 0)
-    .sort((a, b) => b[1].sets - a[1].sets || b[1].volumeKg - a[1].volumeKg);
+type TargetProfile = Parameters<typeof volumeTargetsFor>[0];
+type TargetPlan = Pick<
+  ProgramState,
+  "workouts" | "primaryGoal" | "sessionMinutes"
+>;
 
-  const groups: SessionMuscleGroupSummary[] = sorted.map(([group, b]) => ({
-    group,
-    sets: b.sets,
-    sharePct: totalSets > 0 ? Math.round((b.sets / totalSets) * 100) : 0,
-    tier: getShareTier(b.sets, totalSets),
-    volumeKg: b.volumeKg,
-    topSet: b.topSet,
-    hasBest: b.hasBest,
-    muscles: musclesForSessionGroup(group),
-    exerciseIndices: b.exerciseIndices,
-  }));
-
-  // Map each polygon muscle id to the highest-set-count group that trains it,
-  // so tapping a shared muscle (e.g. gluteal or upper-back) isolates the
-  // session's dominant group cleanly.
-  const muscleToGroup = new Map<string, string>();
-  for (const summary of groups) {
-    for (const m of summary.muscles) {
-      if (!muscleToGroup.has(m)) {
-        muscleToGroup.set(m, summary.group);
-      }
-    }
+/**
+ * Each muscle's range for the person, as Progress judges it
+ * (`volumeTargetsFor`: the band for their goal and level, its floor
+ * lowered to what their days and time fit). A profile that says no lift
+ * days and has no plan has nothing to fit, so it takes the band itself,
+ * `judgementLandmark(goal, muscle, experience)`.
+ */
+export function sessionMuscleTargets(
+  profile: Partial<UserProfile> | null | undefined,
+  plan: TargetPlan | null | undefined
+): Map<JudgementMuscle, VolumeLandmark> {
+  const days = plan?.workouts?.length || profile?.weeklyWorkoutsTarget;
+  if (profile && typeof days === "number" && days > 0) {
+    return volumeTargetsFor(profile as TargetProfile, plan);
   }
+  const goal = plan?.primaryGoal ?? profile?.primaryGoal;
+  return new Map(
+    JUDGEMENT_MUSCLE_ORDER.map((m) => [
+      m,
+      judgementLandmark(goal, m, profile?.experience),
+    ])
+  );
+}
 
+/** What the card shows of the week: its rows once read; nothing while it
+ *  is read; and "unavailable" when it will not be (unsaved, or unread). */
+export type SessionWeekState =
+  | { status: "loading" }
+  | { status: "unavailable" }
+  | { status: "ready"; rows: SessionWeekRow[]; ended: boolean };
+
+/** A read of the session's week (`useLiftWeek`, `useSessionWeek`). */
+export type WeekLiftsRead =
+  | { status: "loading" }
+  | { status: "failed" }
+  | {
+      status: "ready";
+      lifts: readonly WeekSession[];
+      plan: TargetPlan | null;
+    };
+
+/**
+ * The card's week from a read of it: each muscle the session worked, this
+ * week so far against its range. The week has ended once today is past
+ * its Sunday; until then nothing is short of its range.
+ */
+export function sessionWeekState({
+  model,
+  read,
+  profile,
+  sessionDay,
+  sessionId,
+  today,
+}: {
+  model: SessionMuscleMapModel;
+  read: WeekLiftsRead;
+  profile: Partial<UserProfile> | null | undefined;
+  /** The day the session counts for, "yyyy-MM-dd". */
+  sessionDay: string;
+  sessionId?: string | null;
+  /** Today's local day key. */
+  today: string;
+}): SessionWeekState {
+  if (read.status === "loading") return { status: "loading" };
+  if (read.status === "failed") return { status: "unavailable" };
+  const { end } = weekBounds(localWeekKey(parseLocalDate(sessionDay)));
+  const ended = today > end;
   return {
-    totalSets,
-    totalVolumeKg,
-    groups,
-    muscleToGroup,
-    exerciseGroupByIndex,
+    status: "ready",
+    ended,
+    rows: sessionMusclesInWeek({
+      model,
+      week: read.lifts,
+      sessionId,
+      targets: sessionMuscleTargets(profile, read.plan),
+      weekEnded: ended,
+    }),
   };
 }

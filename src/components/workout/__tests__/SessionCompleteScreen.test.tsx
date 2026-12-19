@@ -458,7 +458,7 @@ describe("SessionCompleteScreen — what the session did (DS3)", () => {
     expect(line.querySelector(".text-achievement-strong")).toBeNull();
   });
 
-  it("counts working sets by muscle group, most first, warm-ups left out", () => {
+  it("counts working sets by muscle, main work first, warm-ups left out", () => {
     const press = {
       ...exercise("Bench Press", 3),
       exerciseId: "bench-press",
@@ -483,10 +483,24 @@ describe("SessionCompleteScreen — what the session did (DS3)", () => {
       [press, dips]
     );
     const heading = screen.getByRole("heading", { name: "Muscles worked" });
-    const rows = within(heading.parentElement!).getAllByRole("listitem");
-    expect(rows.map((row) => row.textContent)).toEqual([
-      "Chest 3 sets",
-      "Triceps 1 set",
+    const card = within(heading.closest("section")!);
+    expect(card.getByTestId("session-muscle-sentence")).toHaveTextContent(
+      "Chest did the main work. Front delts and triceps helped."
+    );
+    /* Before the save there is no week to read: the rows say the session
+       alone. */
+    expect(
+      card.getByRole("heading", { name: "This session" })
+    ).toBeInTheDocument();
+    expect(
+      card
+        .getAllByRole("listitem")
+        .map((row) => row.querySelector(".sr-only")?.textContent)
+    ).toEqual([
+      // Three bench sets and the dip, its warm-up left out.
+      "Chest: 4 main sets this session.",
+      "Front delts: 4 helping sets this session.",
+      "Triceps: 4 helping sets this session.",
     ]);
     /* Bench Press has a released drawing and is the first working lift:
        it is the first screen's object, so the muscles card draws the

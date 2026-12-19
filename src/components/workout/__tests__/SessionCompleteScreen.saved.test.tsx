@@ -14,6 +14,7 @@ import { LiftUnitContext } from "@/hooks/useLiftUnit";
 import type { ReactNode } from "react";
 import type { SessionWeekRead } from "@/hooks/useSessionWeek";
 import type { UserProfile } from "@/lib/auth";
+import type { Workout } from "@/lib/savedWorkouts";
 import { sessionWeek } from "@/lib/sessionWeek";
 import { liftSessionDay } from "@/lib/liftCompletion";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
@@ -850,6 +851,8 @@ describe("SessionCompleteScreen — the week on the first screen", () => {
         workouts: [{ id: "w1", date: today }],
         runs: [],
       }),
+      lifts: [],
+      plan: null,
     };
   }
   const line = () => document.querySelector("[data-finish-line]");
@@ -933,5 +936,50 @@ describe("SessionCompleteScreen — the week on the first screen", () => {
     );
     expect(week()).toBeNull();
     expect(line()).toHaveTextContent("Next: Legs · Squat focus");
+  });
+
+  /* Hist7 call 2: the muscles' week is the saved week, the session's own
+     saved copy left out by its id so its sets count once. */
+  it("counts the saved lift once in its muscles' week", () => {
+    const today = liftSessionDay(undefined);
+    const done = (id: string) => ({
+      id,
+      date: today,
+      exercises: [
+        {
+          exerciseId: "bench-press",
+          exerciseName: "Bench Press",
+          sets: [{ reps: 8, type: "working" }],
+        },
+      ],
+    });
+    const week = ready();
+    if (week.status !== "ready") throw new Error("the week is ready");
+    weekRead.current = {
+      ...week,
+      lifts: [done("w1"), done("w0")] as unknown as Workout[],
+    };
+    render(
+      <SessionCompleteScreen
+        {...screenProps({ saved: true, savedWorkoutId: "w1" })}
+      />
+    );
+    expect(
+      screen.getByRole("heading", { name: "This session, in your week" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Chest: 1 main set this session\. 2 this week, /)
+    ).toBeInTheDocument();
+  });
+
+  it("says the session alone when the saved lift has no id to leave out", () => {
+    weekRead.current = ready();
+    render(<SessionCompleteScreen {...screenProps({ saved: true })} />);
+    expect(
+      screen.getByRole("heading", { name: "This session" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Chest: 1 main set this session.")
+    ).toBeInTheDocument();
   });
 });
