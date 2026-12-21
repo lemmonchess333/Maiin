@@ -220,13 +220,26 @@ describe("useSessionsInFlight", () => {
   it("reads again on refresh and when the app comes back", () => {
     const { result } = renderHook(() => useSessionsInFlight("user-A"));
     expect(result.current.run).toBeNull();
-    saveRun("user-A");
+    act(() => {
+      saveRun("user-A");
+    });
+    expect(result.current.run).not.toBeNull();
     act(() => result.current.refresh());
     expect(result.current.run).not.toBeNull();
-    clearStoredRun("user-A");
+    act(() => {
+      clearStoredRun("user-A");
+    });
+    expect(result.current.run).toBeNull();
     act(() => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
     expect(result.current.run).toBeNull();
+  });
+
+  it("picks up a workout draft written after mount without remounting (kept-alive tabs)", () => {
+    const { result } = renderHook(() => useSessionsInFlight("user-A"));
+    expect(result.current.drafts).toEqual([]);
+    saveDraft("user-A");
+    expect(result.current.drafts.map((d) => d.identity)).toEqual([IDENTITY]);
   });
 });
