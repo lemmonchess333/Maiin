@@ -8963,3 +8963,46 @@ Unit-tested (`pushNotifications.test.ts`); no browser or phone has shown it.
       second account that has push off, and wait for the first account's
       evening streak push time. Passing: no push for the first account
       reaches the phone.
+
+## The ghost of your own run on the same route (Run32 step 1, 2026-12-19)
+
+Affects: a run's page (`RunDetail`) and its 3D flyover (`RunFlyoverModal`).
+A run on a route run before (`src/lib/runGhost.ts`: it starts and ends
+within 150 m of the other run's start and end, its distance is within a
+tenth, and each line stays within 60 m of the other, in the same order)
+says "4th time on this route, 18 s faster than your best" under its stats.
+The runs are read from those of about its distance (`readRunTraces`,
+`useRouteHistory`). Replay and the flyover race a faded dot, your best
+before this run or last time ("Replay against"), with the gap ("12 s ahead
+of your best"). Nothing is stored, and the flyover's video leaves the
+ghost out. Unit-tested; no phone or browser has shown it.
+
+- [ ] **The ghost in the flyover.** On the iPhone, on an account with
+      three or more outdoor runs of one loop from the same place, open the
+      latest run's page and tap 3D Flyover. Passing: a faded dot in the
+      run colour, paler than the runner's, moves along the line on the 3D
+      ground (not floating apart from it, with 3D hills on and off), and
+      the row under the HUD's stats reads "N s ahead of your best" or
+      "N s behind your best", ending on the difference in the two runs'
+      times that the page's line gives. Tap Race last time. Passing: the
+      dot and the words move to last time's run, and the button reads
+      Race your best. With Reduce Motion on, scrubbing the timeline moves
+      the dot with the runner.
+- [ ] **Out of the video.** In the flyover with a ghost, tap Export and let
+      the video finish. Passing: the ghost's row goes while it records, no
+      faded dot shows in any frame of the shared video, and both come back
+      after.
+- [ ] **Replay.** On the same run's page, tap Replay. Passing: a faded dot
+      moves with the runner's on the map, and the pill at the map's top
+      right says the gap, clear of the back button at 1.35× and 2× text;
+      both go when the replay ends. Choose Last time under "Replay
+      against" and replay again. Passing: the pill says "last time".
+- [ ] **The line, and what is not the same route.** Passing: the line
+      under the stats shows a moment after the page (note whether what is
+      below it jumps). The same loop run the other way round, a run from
+      another start, a treadmill run and the first run of a route show no
+      line. In Airplane Mode the run's page shows no line (the count could
+      be short).
+- [ ] **Both themes.** In dark and light. Passing: the dot shows on the
+      basemap, and the pill, the line and the switch read at the contrast
+      floors.

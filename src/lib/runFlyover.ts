@@ -1,4 +1,9 @@
-import { bearing as gpsBearing, haversine, type GPSPoint } from "./gps";
+import {
+  bearing as gpsBearing,
+  haversine,
+  movingClockMs,
+  type GPSPoint,
+} from "./gps";
 import { lapMetresFor, type DistanceUnit } from "./distanceUnits";
 
 export interface FlyoverPoint {
@@ -9,6 +14,9 @@ export interface FlyoverPoint {
   altitude: number | null;
   paceSecPerKm: number;
   bearing: number;
+  /** The point on its run's moving clock (`movingClockMs`), ms: what the
+   *  ghost (`runGhost.ts`) is raced by. */
+  clockMs: number;
   breakBefore?: boolean;
 }
 
@@ -33,6 +41,8 @@ export interface FlyoverSample {
   paceSecPerKm: number;
   altitude: number | null;
   bearing: number;
+  /** The run's moving clock at this place, ms (`movingClockMs`). */
+  clockMs: number;
   /** Multi-line GeoJSON coordinates covered up to `progress` (interpolated tip). */
   trailLines: [number, number][][];
 }
@@ -130,7 +140,10 @@ export function buildFlyoverTrack(
 
   const elapsed: number[] = points.map((p, i) => {
     if (rawSpanSec > 0 && Number.isFinite(p.timestamp)) {
-      const frac = Math.max(0, Math.min(1, (p.timestamp - firstTs) / (lastTs - firstTs)));
+      const frac = Math.max(
+        0,
+        Math.min(1, (p.timestamp - firstTs) / (lastTs - firstTs))
+      );
       return frac * effectiveDuration;
     }
     return (dists[i] / totalDistM) * effectiveDuration;
@@ -206,6 +219,7 @@ export function buildFlyoverTrack(
     altitude: p.altitude ?? null,
     paceSecPerKm: paces[i],
     bearing: bearings[i],
+    clockMs: movingClockMs(p),
     breakBefore: p.breakBefore,
   }));
 
@@ -266,8 +280,9 @@ export function sampleFlyover(
   const altitude =
     a.altitude != null && b.altitude != null
       ? a.altitude + (b.altitude - a.altitude) * t
-      : a.altitude ?? b.altitude;
+      : (a.altitude ?? b.altitude);
   const bearing = lerpAngleDeg(a.bearing, b.bearing, t);
+  const clockMs = a.clockMs + (b.clockMs - a.clockMs) * t;
 
   // Build covered MultiLineString stretches ending at the interpolated tip.
   const trailLines: [number, number][][] = [];
@@ -296,6 +311,7 @@ export function sampleFlyover(
     paceSecPerKm,
     altitude,
     bearing,
+    clockMs,
     trailLines,
   };
 }
