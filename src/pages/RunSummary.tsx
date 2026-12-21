@@ -2019,10 +2019,13 @@ export default function RunSummary() {
   return (
     <div
       className="min-h-screen bg-background text-foreground"
-      // Outside Layout, so it pads for the status bar and home indicator itself.
+      // Outside Layout, so it pads for the status bar and home indicator
+      // itself, and for the iPhone Duo's side column (0 on a portrait iPhone).
       style={{
         paddingTop: "var(--safe-top)",
         paddingBottom: "var(--safe-bottom)",
+        paddingLeft: "var(--safe-left)",
+        paddingRight: "var(--safe-right)",
       }}
     >
       {/* Back sits over the run's band, out of the way of its map. */}

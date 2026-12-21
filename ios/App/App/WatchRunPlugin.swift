@@ -115,6 +115,15 @@ final class WatchRunPlugin: CAPPlugin, CAPBridgedPlugin {
            let sanitized = Self.sanitizedStep(step) {
             snapshot["step"] = sanitized
         }
+        // Run32 step 2: live ghost delta ("12 s ahead", "1:04 behind", "Level").
+        if phase != "review",
+           let ghostLabel = call.getString("ghostLabel"),
+           !ghostLabel.isEmpty, ghostLabel.count <= 24 {
+            snapshot["ghostLabel"] = ghostLabel
+            if let ghostAhead = call.getBool("ghostAhead") {
+                snapshot["ghostAhead"] = ghostAhead
+            }
+        }
         guard coordinator.publish(snapshot) else {
             call.reject("Watch snapshot was not accepted")
             return

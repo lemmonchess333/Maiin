@@ -300,10 +300,7 @@ export default function PageShell({
             {!subtitleBelow && subtitleLine}
           </div>
           {actions && (
-            /* No wider than the page, and wrapping within it: at double
-               text on a 320px phone Train's three controls ran 41px off
-               the screen, and the page scrolled sideways. */
-            <div className="ml-auto flex max-w-full flex-shrink-0 flex-wrap items-center justify-end gap-1">
+            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
               {actions}
             </div>
           )}

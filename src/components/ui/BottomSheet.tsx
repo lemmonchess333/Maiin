@@ -135,6 +135,10 @@ export function BottomSheet({
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
             "fixed bottom-0 left-0 right-0 z-50 sm:max-w-lg sm:mx-auto",
+            /* Full width on a phone, so its rows keep clear of the iPhone
+               Duo's side column (0 on a portrait iPhone); from 640 it is a
+               phone's width, centred, clear of it already. */
+            "max-sm:pl-[var(--safe-left)] max-sm:pr-[var(--safe-right)]",
             "rounded-t-3xl flex flex-col bg-background sheet-surface safe-area-pb",
             maxHeight,
             className
@@ -174,12 +178,9 @@ export function BottomSheet({
                 <div className="w-10 h-1 rounded-full sheet-handle" />
               </div>
               {title ? (
-                /* The gap and the close button's side are px, so they do
-                   not double with the text and take the room "Notifications"
-                   needs on a 320px phone. */
-                <div className="flex items-start justify-between gap-[8px] pl-4 pr-[16px] pb-3 border-b border-border/30">
+                <div className="flex items-start justify-between gap-[8px] px-[16px] pb-3 border-b border-border/30">
                   <div className="min-w-0 flex-1 pt-1">
-                    <Drawer.Title className="text-base font-semibold text-foreground">
+                    <Drawer.Title className="text-base font-semibold text-foreground break-words hyphens-auto">
                       {title}
                     </Drawer.Title>
                     {description ? (

@@ -1107,7 +1107,9 @@ function RunDetailContent() {
               }
               onClick={() => {
                 haptic("light");
-                navigate("/run", { state: { followRoute: run.points } });
+                navigate("/run", {
+                  state: { followRoute: run.points, followRun: routeRun },
+                });
               }}
             >
               Run this route again

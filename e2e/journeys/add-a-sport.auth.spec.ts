@@ -147,6 +147,9 @@ test("a runner adds lifting mid-week, lifts that week, and can stop again", asyn
     await expect(
       page.getByRole("button", { name: SPORT_CHANGE.stopLifting })
     ).toBeVisible({ timeout: 20_000 });
+    // Pushed Settings sub-pages hide the mobile tab bar; step back to Settings
+    // before switching tabs.
+    await page.getByRole("button", { name: "Back to settings" }).click();
 
     // The week's lifts are there to do from today, the next day too.
     await finishLiftViaUi(page, account);
@@ -241,6 +244,9 @@ test("a lifter adds running as someone new to it, runs on its days, and can stop
     const runs = runDaysOf(plan);
     expect(runs.length).toBeGreaterThan(0);
     expect(plan.workouts).toHaveLength(3);
+    // Pushed Settings sub-pages hide the mobile tab bar; step back to Settings
+    // before switching tabs.
+    await page.getByRole("button", { name: "Back to settings" }).click();
 
     // On each of the next two run days, Home starts the run.
     for (const run of runs.slice(0, 2)) {
@@ -250,7 +256,10 @@ test("a lifter adds running as someone new to it, runs on its days, and can stop
         page.getByRole("heading", { name: HOME.heading, level: 1 })
       ).toBeVisible();
       await expect(
-        page.getByRole("button", { name: RUN.homeStart, exact: true }).first()
+        page
+          .getByRole("button", { name: RUN.homeStart, exact: true })
+          .filter({ visible: true })
+          .first()
       ).toBeVisible({ timeout: 20_000 });
       plan = await programme(account.uid);
       await fastForwardRun(account, run, plan, "starter");

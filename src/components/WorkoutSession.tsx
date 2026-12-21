@@ -2803,7 +2803,7 @@ export default function WorkoutSession({
     return (
       <Suspense
         fallback={
-          <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)]" />
+          <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]" />
         }
       >
         <EmptySessionScreen
@@ -2822,7 +2822,7 @@ export default function WorkoutSession({
     return (
       <Suspense
         fallback={
-          <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)]" />
+          <div className="fixed inset-0 z-50 bg-background pt-[var(--safe-top)] pl-[var(--safe-left)] pr-[var(--safe-right)]" />
         }
       >
         <SessionCompleteScreen
@@ -2921,7 +2921,7 @@ export default function WorkoutSession({
   return (
     <div
       ref={setScreenEl}
-      className="fixed inset-0 z-50 bg-background flex flex-col pt-[var(--safe-top)] safe-area-pb"
+      className="fixed inset-0 z-50 bg-background flex flex-col pt-[var(--safe-top)] safe-area-pb pl-[var(--safe-left)] pr-[var(--safe-right)]"
     >
       <div className="flex-1 min-h-0 flex flex-col max-w-lg mx-auto w-full">
         <GuideHint

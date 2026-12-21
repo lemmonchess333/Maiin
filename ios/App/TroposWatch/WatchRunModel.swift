@@ -60,6 +60,9 @@ final class WatchRunModel: NSObject, ObservableObject, HKWorkoutSessionDelegate 
     @Published private(set) var distanceLabel: String?
     @Published private(set) var paceLabel: String?
     @Published private(set) var step: WatchRunStep?
+    /// Live ghost gap ("12 s ahead", "1:04 behind", "Level") during Run32 step 2.
+    @Published private(set) var ghostLabel: String?
+    @Published private(set) var ghostAhead: Bool?
     @Published private(set) var heartRateBpm: Int?
     @Published private(set) var lastHeartRate: Date?
     @Published private(set) var lastUpdate: Date?
@@ -207,6 +210,8 @@ final class WatchRunModel: NSObject, ObservableObject, HKWorkoutSessionDelegate 
         distanceLabel = nil
         paceLabel = nil
         step = nil
+        ghostLabel = nil
+        ghostAhead = nil
         heartRateBpm = nil
         lastHeartRate = nil
         lastUpdate = nil
@@ -264,6 +269,8 @@ final class WatchRunModel: NSObject, ObservableObject, HKWorkoutSessionDelegate 
             sessionId = newSessionId
             saveStatus = nil
             step = nil
+            ghostLabel = nil
+            ghostAhead = nil
         }
         let nextStep = newPhase == "review" ? nil : WatchRunStep(value["step"])
         // A step the phone moved on to buzzes once. The first step of a
@@ -295,6 +302,16 @@ final class WatchRunModel: NSObject, ObservableObject, HKWorkoutSessionDelegate 
             distanceLabel = nil
         }
         paceLabel = (value["paceLabel"] as? String).flatMap { $0.count <= 24 ? $0 : nil }
+        if newPhase == "review" {
+            ghostLabel = nil
+            ghostAhead = nil
+        } else if let label = value["ghostLabel"] as? String, !label.isEmpty, label.count <= 24 {
+            ghostLabel = label
+            ghostAhead = value["ghostAhead"] as? Bool
+        } else {
+            ghostLabel = nil
+            ghostAhead = nil
+        }
         lastUpdate = recordedAt
         if saveStatus == "queued" {
             message = "Saved on iPhone · syncing"
@@ -325,6 +342,8 @@ final class WatchRunModel: NSObject, ObservableObject, HKWorkoutSessionDelegate 
             message = phase == "review" ? "Review and save on iPhone" : ""
             if phase == "review" {
                 step = nil
+                ghostLabel = nil
+                ghostAhead = nil
                 stopHeartRate()
             }
         } else {

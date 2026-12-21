@@ -274,7 +274,7 @@ describe("IconButton — base contract", () => {
   it("md size produces a 44x44 square touch target", () => {
     render(<IconButton aria-label="X" icon={<svg />} />);
     const cls = screen.getByRole("button").className;
-    expect(cls).toContain("size-11");
+    expect(cls).toContain("size-[44px]");
   });
 
   it("applies the same focus ring + press scale + rounded-xl as Button", () => {

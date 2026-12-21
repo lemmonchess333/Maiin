@@ -184,15 +184,16 @@ describe("D15 · DS invariant — touch-target primitive (44px floor)", () => {
   });
 
   it("the IconButton primitive's DEFAULT (md) size keeps the 44px floor", () => {
-    // size-11 = 44px square. Same cascade risk as Button — header chrome / close
-    // buttons all rely on this default. (sm is intentionally size-9; not pinned.)
+    // size-[44px] = 44px square (px, like Button and Toggle, so header chrome
+    // and close buttons stay 44pt at larger text sizes). (sm is 36px.)
     const iconButton = readFileSync(
       resolve(srcRoot, "components/ui/IconButton.tsx"),
       "utf8"
     );
-    expect(iconButton, "IconButton md size must keep size-11 (44px)").toMatch(
-      /md:\s*"size-11"/
-    );
+    expect(
+      iconButton,
+      "IconButton md size must keep size-[44px] (44px)"
+    ).toMatch(/md:\s*"size-\[44px\]"/);
   });
 });
 

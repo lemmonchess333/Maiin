@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useUidForStorageKey } from "@/lib/auth";
-import { readString, writeString } from "@/lib/localStore";
+import { readString, subscribeLocalStore, writeString } from "@/lib/localStore";
 
 /**
  * Generic dismiss-once primitive backed by localStorage.
@@ -58,32 +58,30 @@ export function useDismissOnce(key: string): {
   dismiss: () => void;
 } {
   const scoped = `${useUidForStorageKey()}:${key}`;
-  const [state, setState] = useState(() => ({
-    key: scoped,
-    dismissed: readDismissed(scoped),
-  }));
-
-  /* Re-read when the key changes, using React's adjust-state-during-render
-     pattern rather than an effect.
-
-     A `useState` initializer runs once, so without this a component that
-     stays mounted across a sign-in — and `onAuthStateChanged` fires several
-     times per sign-in, so the uid moving under a live tree is ordinary —
-     would keep answering with the PREVIOUS account's verdict. Which is the
-     exact leak this scoping exists to close, reintroduced one level down. */
-  if (state.key !== scoped) {
-    setState({ key: scoped, dismissed: readDismissed(scoped) });
-  }
+  /* Read through `useSyncExternalStore` on `localStore` so two kept-alive
+     tabs sharing a dismissal key (e.g. Home and Train showing the starter
+     goal's Done card) agree immediately — including when one tab was hidden
+     inside React `<Activity>` at the moment the other tab dismissed it. */
+  const storedDismissed = useSyncExternalStore(
+    subscribeLocalStore,
+    () => readDismissed(scoped),
+    () => false
+  );
+  // Private-mode / quota-exceeded fallback when `writeString` returns false:
+  // still hides the surface for this mounted session without leaking across
+  // accounts (`fallbackKey === scoped`).
+  const [fallbackKey, setFallbackKey] = useState<string | null>(null);
 
   const dismiss = () => {
-    setState({ key: scoped, dismissed: true });
-    // Best-effort persistence — private mode falls back to in-memory only,
-    // which is the right behaviour (no crash, no toast, just a
-    // single-session dismissal).
-    writeString(scoped, "1");
+    if (!writeString(scoped, "1")) {
+      setFallbackKey(scoped);
+    }
   };
 
-  return { dismissed: state.dismissed, dismiss };
+  return {
+    dismissed: storedDismissed || fallbackKey === scoped,
+    dismiss,
+  };
 }
 
 function readDismissed(scopedKey: string): boolean {

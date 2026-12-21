@@ -67,6 +67,31 @@ export function splitCue(
   return base;
 }
 
+/**
+ * Spoken ghost gap at each kilometre/mile (Run32 step 2), written for the
+ * ear: full words ("12 seconds ahead of your best.", "1 minute 4 seconds
+ * behind last time.", "Level with your best."), never abbreviations TTS
+ * would mangle. Within ±2 s reads as level.
+ */
+export function spokenGhostGap(
+  gapSec: number,
+  choice: "best" | "last"
+): string {
+  const who = choice === "last" ? "last time" : "your best";
+  const rounded = Math.round(gapSec);
+  if (Math.abs(rounded) <= 2) return `Level with ${who}.`;
+  const abs = Math.abs(rounded);
+  const mins = Math.floor(abs / 60);
+  const secs = abs % 60;
+  const parts: string[] = [];
+  if (mins > 0) parts.push(`${mins} ${mins === 1 ? "minute" : "minutes"}`);
+  if (secs > 0) parts.push(`${secs} ${secs === 1 ? "second" : "seconds"}`);
+  const amount = parts.join(" ");
+  return rounded < 0
+    ? `${amount} ahead of ${who}.`
+    : `${amount} behind ${who}.`;
+}
+
 /** Time cue (every-5-minutes mode). Takes METRES and converts. */
 export function timeCue(
   minutes: number,
