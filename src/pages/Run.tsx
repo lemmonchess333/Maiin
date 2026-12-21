@@ -2032,8 +2032,12 @@ export default function Run() {
         ? { gapSec: snap.gapSec, choice: activeGhost.choice }
         : null;
     if (!runWalkSession) {
-      audioCues.checkDistanceCue(gps.distance, seconds, ghostCue);
-      audioCues.checkGhostKmCue(gps.distance, ghostCue);
+      if (ghostCue) {
+        audioCues.checkDistanceCue(gps.distance, seconds, ghostCue);
+        audioCues.checkGhostKmCue?.(gps.distance, ghostCue);
+      } else {
+        audioCues.checkDistanceCue(gps.distance, seconds);
+      }
       audioCues.checkTimeCue(seconds, gps.distance);
     }
 
