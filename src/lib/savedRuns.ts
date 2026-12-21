@@ -739,3 +739,51 @@ export async function readRunTraces(
     return { runs: [], known: false };
   }
 }
+
+/** Most recent runs, newest first, for pre-start route discovery (Run32
+ *  step 2): one bounded read on `completedAt`, capped so an account with
+ *  hundreds of runs never fetches all of them on opening `/run`. */
+export function savedRecentRunTracesQuery(uid: string, cap = 60): Query {
+  return query(
+    collection(db, "users", uid, "runs"),
+    orderBy("completedAt", "desc"),
+    limit(cap)
+  );
+}
+
+/**
+ * The runner's most recent runs with their kept traces, for offering a ghost
+ * at the start of a repeated route before Start (Run32 step 2). Pending
+ * offline saves are merged on top, as in `readRunTraces`.
+ */
+export async function readRecentRunTraces(
+  uid: string,
+  cap = 60
+): Promise<{ runs: TracedRun[]; known: boolean }> {
+  try {
+    const online =
+      typeof navigator === "undefined" || navigator.onLine !== false;
+    const snap = await getDocs(savedRecentRunTracesQuery(uid, cap));
+    const byId = new Map<string, DocumentData>(
+      snap.docs.map((d) => [d.id, d.data()])
+    );
+    for (const entry of pendingDocumentWrites(uid, `users/${uid}/runs`)) {
+      const base = byId.get(entry.id);
+      if (entry.merge && !base) continue;
+      byId.set(entry.id, entry.merge ? { ...base, ...entry.data } : entry.data);
+    }
+    const runs: TracedRun[] = [];
+    for (const [id, data] of byId) {
+      const points = keptTrace(data.points);
+      const run = points ? parseSavedRun(id, data) : null;
+      if (run && points) runs.push({ ...run, points });
+    }
+    return {
+      runs,
+      known: online && snap.metadata?.fromCache !== true,
+    };
+  } catch (err) {
+    logger.error("[savedRuns] recent run traces not read", err);
+    return { runs: [], known: false };
+  }
+}

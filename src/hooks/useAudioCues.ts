@@ -4,6 +4,7 @@ import { pickCoachVoice } from "@/lib/speechVoice";
 import { unlockSpeech } from "@/lib/speechUnlock";
 import {
   splitCue,
+  spokenGhostGap,
   timeCue,
   paceAlertCue,
   paceResolvedCue,
@@ -19,7 +20,11 @@ import {
   EASY_HR_MARGIN_BPM,
   EASY_HR_SUSTAIN_S,
 } from "@/lib/hrZones";
-import { lapMetresFor, finalStretchM } from "@/lib/distanceUnits";
+import {
+  lapMetresFor,
+  finalStretchM,
+  spokenDistanceUnit,
+} from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   markTroposRunAudioMissing,
@@ -65,6 +70,7 @@ export function useAudioCues(
 ) {
   const unit = useDistanceUnit();
   const lastDistanceCue = useRef(0);
+  const lastGhostKmCue = useRef(0);
   const lastTimeCue = useRef(0);
   const splitPaces = useRef<number[]>([]); // sec/km per split for comparison
   // Cumulative distance + elapsed at the last announced marker, so each
@@ -173,7 +179,11 @@ export function useAudioCues(
   );
 
   const checkDistanceCue = useCallback(
-    (distance: number, elapsed: number) => {
+    (
+      distance: number,
+      elapsed: number,
+      ghost?: { gapSec: number; choice: "best" | "last" } | null
+    ) => {
       if (!enabled || frequency === "off" || frequency === "every_5min") return;
       /* One lap of the LISTENER's unit — a mile runner set to "every km"
           means every mile, and the cue counts the markers it triggered on.
@@ -231,17 +241,45 @@ export function useAudioCues(
       const variant = bumpVariant();
       const count =
         frequency === "every_500m" ? currentMark * 0.5 : currentMark;
-      speak(
-        splitCue(
-          count,
-          unit,
-          paceMinSec(currentPaceSec, unit),
-          comparison,
-          variant
-        )
+      const line = splitCue(
+        count,
+        unit,
+        paceMinSec(currentPaceSec, unit),
+        comparison,
+        variant
       );
+      // Run32 step 2: announce the ghost gap at every whole kilometre (or mile),
+      // folded into the split cue so two utterances never collide.
+      if (ghost && Number.isInteger(count)) {
+        lastGhostKmCue.current = Math.max(lastGhostKmCue.current, count);
+        speak(`${line} ${spokenGhostGap(ghost.gapSec, ghost.choice)}`);
+      } else {
+        speak(line);
+      }
     },
     [enabled, frequency, speak, unit, bumpVariant]
+  );
+
+  /**
+   * Run32 step 2: when a runner races a ghost while their split frequency is
+   * time-based (`every_5min`), still announce the ghost gap at each whole
+   * kilometre (or mile). When `every_km` or `every_500m` is active,
+   * `checkDistanceCue` speaks it inline with the split cue instead.
+   */
+  const checkGhostKmCue = useCallback(
+    (
+      distance: number,
+      ghost?: { gapSec: number; choice: "best" | "last" } | null
+    ) => {
+      if (!enabled || !ghost || frequency !== "every_5min") return;
+      const lap = lapMetresFor(unit);
+      const kmMark = Math.floor(distance / lap);
+      if (kmMark <= lastGhostKmCue.current || kmMark === 0) return;
+      lastGhostKmCue.current = kmMark;
+      const noun = spokenDistanceUnit(unit, kmMark);
+      speak(`${kmMark} ${noun}. ${spokenGhostGap(ghost.gapSec, ghost.choice)}`);
+    },
+    [enabled, frequency, speak, unit]
   );
 
   const checkTimeCue = useCallback(
@@ -457,6 +495,7 @@ export function useAudioCues(
 
   const reset = useCallback(() => {
     lastDistanceCue.current = 0;
+    lastGhostKmCue.current = 0;
     lastTimeCue.current = 0;
     splitPaces.current = [];
     lastMarkDistance.current = 0;
@@ -482,6 +521,7 @@ export function useAudioCues(
     prime,
     speak,
     checkDistanceCue,
+    checkGhostKmCue,
     checkTimeCue,
     checkPaceAlert,
     checkEasyCeiling,

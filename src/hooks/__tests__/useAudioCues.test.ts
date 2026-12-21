@@ -491,3 +491,81 @@ describe("useAudioCues — the easy cue on heart rate", () => {
     expect(window.speechSynthesis.cancel).not.toHaveBeenCalled();
   });
 });
+
+describe("useAudioCues — live ghost voice cues (Run32 step 2)", () => {
+  it("appends the live ghost gap on whole kilometres, not on 500 m half-markers", () => {
+    const { result } = mountCues("every_500m");
+    act(() => {
+      result.current.checkDistanceCue(500, 150, {
+        gapSec: -9,
+        choice: "best",
+      });
+    });
+    expect(spoken).toHaveLength(1);
+    expect(spoken[0]).not.toMatch(/ahead|behind|level/i);
+
+    act(() => {
+      result.current.checkDistanceCue(1000, 300, {
+        gapSec: -9,
+        choice: "best",
+      });
+    });
+    expect(spoken).toHaveLength(2);
+    expect(spoken[1]).toContain("9 seconds ahead of your best.");
+  });
+
+  it("omits the ghost clause when off route (null ghost)", () => {
+    const { result } = mountCues("every_km");
+    act(() => {
+      result.current.checkDistanceCue(1000, 300, null);
+    });
+    expect(spoken).toHaveLength(1);
+    expect(spoken[0]).not.toMatch(/ahead|behind|level/i);
+  });
+
+  it("speaks a standalone ghost cue each whole kilometre when cadence is every_5min, and stays quiet when muted", () => {
+    const { result } = renderHook(() => useAudioCues(true, "every_5min"));
+    act(() => {
+      result.current.checkGhostKmCue(800, {
+        gapSec: 12,
+        choice: "last",
+      });
+    });
+    expect(spoken).toEqual([]);
+
+    act(() => {
+      result.current.checkGhostKmCue(1050, {
+        gapSec: 12,
+        choice: "last",
+      });
+      // Repeated poll within the same kilometre does not re-speak.
+      result.current.checkGhostKmCue(1400, {
+        gapSec: 15,
+        choice: "last",
+      });
+    });
+    expect(spoken).toEqual(["1 kilometre. 12 seconds behind last time."]);
+
+    act(() => {
+      result.current.reset();
+      result.current.checkGhostKmCue(1020, {
+        gapSec: 0,
+        choice: "best",
+      });
+    });
+    expect(spoken).toEqual([
+      "1 kilometre. 12 seconds behind last time.",
+      "1 kilometre. Level with your best.",
+    ]);
+
+    spoken = [];
+    const muted = renderHook(() => useAudioCues(false, "every_5min"));
+    act(() => {
+      muted.result.current.checkGhostKmCue(1000, {
+        gapSec: -8,
+        choice: "best",
+      });
+    });
+    expect(spoken).toEqual([]);
+  });
+});

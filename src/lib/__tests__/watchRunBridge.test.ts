@@ -212,6 +212,44 @@ describe("WatchRun bridge", () => {
     });
   });
 
+  it("forwards the live ghost readout while running and drops it on review or when over length", async () => {
+    H.native = true;
+    const figures = {
+      sessionId: "run-A",
+      revision: 3,
+      phase: "running" as const,
+      elapsedSeconds: 420,
+      distanceMeters: 1_500,
+      recordedAtMs: 2_000,
+    };
+    await publishWatchRunSnapshot({
+      ...figures,
+      ghostLabel: "14 s ahead · best",
+      ghostAhead: true,
+    });
+    expect(H.publishSnapshot).toHaveBeenLastCalledWith({
+      ...figures,
+      ghostLabel: "14 s ahead · best",
+      ghostAhead: true,
+    });
+    await publishWatchRunSnapshot({
+      ...figures,
+      ghostLabel: "this ghost label is far longer than twenty-four characters",
+      ghostAhead: false,
+    });
+    expect(H.publishSnapshot).toHaveBeenLastCalledWith(figures);
+    await publishWatchRunSnapshot({
+      ...figures,
+      phase: "review",
+      ghostLabel: "14 s ahead · best",
+      ghostAhead: true,
+    });
+    expect(H.publishSnapshot).toHaveBeenLastCalledWith({
+      ...figures,
+      phase: "review",
+    });
+  });
+
   it("replays pending commands on subscribe and foreground without concurrent duplicates", async () => {
     H.native = true;
     H.pendingCommands = [command];

@@ -8766,7 +8766,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
@@ -9014,3 +9014,33 @@ ghost out. Unit-tested; no phone or browser has shown it.
 - [ ] **Both themes.** In dark and light. Passing: the dot shows on the
       basemap, and the pill, the line and the switch read at the contrast
       floors.
+
+### Run32 step 2 — Live ghost during a run (iPhone + Apple Watch)
+
+- [ ] **Start-line prompt (familiar route).** After at least two GPS runs
+      from the same start, open Run while standing within ~150 m of that
+      start. Passing: a quiet `"Race your best"` card appears above the shoe
+      picker (off by default; does not appear on a first run of the route, or
+      on treadmill). Toggle it on and check the route line previews on the map.
+      Switch between `"Your best"` and `"Last time"`; confirm the target time
+      updates cleanly at 1× and 2× Dynamic Type in dark and light.
+- [ ] **"Run this route again" hand-off.** On a saved run's page (even with
+      only one run on that route), tap `"Run this route again"`. Passing: Run
+      opens with `"Race your best"` (or `"Race last time"` when only one run
+      exists) already toggled on; toggling it off still lets you follow the
+      route without a ghost.
+- [ ] **Live map dot, gap readout, and off-route silence.** Start the run with
+      a ghost on. Passing: a faded dot moves along the route at the ghost's
+      recorded time, the top readout shows `"N s ahead of your best"` /
+      `"N s behind your best"` (or `"Level with your best"`), pausing stops
+      the ghost cleanly without drift, and turning off the route (> 60 m)
+      hides the gap quietly instead of showing a nonsense number.
+- [ ] **Spoken km / mile cues.** Run past a full kilometre (or mile) with
+      voice cues on. Passing: the split cue includes `"N seconds ahead of your
+  best"` (no duplicate at 0.5 km in every-500m mode); with `"Every 5 min"`
+      selected, the ghost still speaks once per whole kilometre/mile; with
+      voice cues muted, nothing speaks.
+- [ ] **Apple Watch mirror.** Pair Watch and start a live ghost run. Passing:
+      the Watch shows the compact ghost line (`"14 s ahead · best"` / `"Level ·
+  best"`) below pace while running, updates smoothly, and clears when the
+      run moves to review or ends.
