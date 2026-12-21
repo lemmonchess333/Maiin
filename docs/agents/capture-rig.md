@@ -190,9 +190,11 @@ that way) can be seen before it reaches a phone.
   Maestro's logs, its own screenshot of a step that failed and, then, the
   screen's accessibility tree as Maestro saw it (`hierarchy.json`);
   `console.log`, the web view's console, uncaught errors and refused loads;
-  `app.log` and `firestore-debug.log`; and a README naming the run, branch
-  and commit. The run's summary shows the contact sheet and names any
-  frame a flow did not take.
+  `app.log` and `firestore-debug.log`; when the native build was made in
+  the run, `xcodebuild.log` and `build-ps.log` (the busiest processes
+  every two minutes); and a README naming the run, branch and commit. The
+  run's summary shows the contact sheet and names any frame a flow did
+  not take.
   `npx tsx scripts/ios/contact-sheet.ts <dir> <out.png>` makes a sheet of
   any folder of frames.
 - **What it runs**: the compile check's build (Xcode 27.1, Release, for
@@ -224,7 +226,10 @@ that way) can be seen before it reaches a phone.
 - **Time**: about 15 minutes when the native build comes from the cache
   and the runner is quick; 24 minutes building it on a quick runner and
   51 on a slow one (29 Nov 2026, the build alone 7.5 and 24.5 minutes).
-  The job's limit is 75.
+  The job's limit is 75, the native build's own 30. When the build is
+  made in the run, the phone boots after it: with a first boot beside it
+  the build never finished, past 66 minutes on 19 Dec and 59 on 20 Dec
+  2026, where the compile check made it in 11.
 - **The flows** are Maestro's (`e2e/ios/*.yaml`): signed out, the
   welcome, Sign in and setup's first question; signed in, after the rig's
   whole seed chain, `e2e-test@tropos.test` on Home, Train's Lift and
