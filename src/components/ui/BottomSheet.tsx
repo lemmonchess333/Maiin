@@ -174,7 +174,10 @@ export function BottomSheet({
                 <div className="w-10 h-1 rounded-full sheet-handle" />
               </div>
               {title ? (
-                <div className="flex items-start justify-between gap-2 px-4 pb-3 border-b border-border/30">
+                /* The gap and the close button's side are px, so they do
+                   not double with the text and take the room "Notifications"
+                   needs on a 320px phone. */
+                <div className="flex items-start justify-between gap-[8px] pl-4 pr-[16px] pb-3 border-b border-border/30">
                   <div className="min-w-0 flex-1 pt-1">
                     <Drawer.Title className="text-base font-semibold text-foreground">
                       {title}

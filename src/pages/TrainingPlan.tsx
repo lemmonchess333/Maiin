@@ -30,6 +30,7 @@ import MetaLine from "@/components/ui/MetaLine";
 import { Held, ProgramSkeleton } from "@/components/LoadingSkeleton";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import SessionCommandCard from "@/components/program/SessionCommandCard";
+import ExerciseThumb from "@/components/program/ExerciseThumb";
 import ScheduleLayoutSheet from "@/components/program/ScheduleLayoutSheet";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import MoveRunSheet from "@/components/program/plan/MoveRunSheet";
@@ -37,6 +38,7 @@ import WeekRhythmStrip from "@/components/program/plan/WeekRhythmStrip";
 import WeekResetCard, {
   type WeekResetOutcome,
 } from "@/components/program/plan/WeekResetCard";
+import { formArtCutoutUrl, sessionLeadArt } from "@/lib/formArtCutouts";
 import { haptic } from "@/lib/haptic";
 import { blockOfferBlockedByRace } from "@/features/program/blockOfferGate";
 import { useAuth } from "@/lib/auth";
@@ -321,6 +323,9 @@ export default function TrainingPlan() {
   }
 
   if (loading) return <ProgramSkeleton />;
+  const nextArt = model.nextLift
+    ? sessionLeadArt(model.nextLift.exercises)
+    : null;
   const weekLine = programState
     ? `${programState.workouts.length ? `Lift week ${programState.weekNumber} · ` : ""}${goalLabel(programState.primaryGoal ?? profile?.primaryGoal ?? "general")}`
     : "Your training week";
@@ -442,6 +447,17 @@ export default function TrainingPlan() {
               }
               meta={[`${model.nextLift.exercises.length} exercises`]}
               sport="lift"
+              figure={
+                nextArt ? (
+                  <img
+                    src={formArtCutoutUrl(nextArt.cutout)}
+                    alt=""
+                    draggable={false}
+                    decoding="async"
+                    className="exercise-drawing size-24 object-contain object-right @max-[19em]:size-20"
+                  />
+                ) : undefined
+              }
               /* Drawn from the first paint and dimmed until the plan is
                  checked. Left out until then, it made the card 56 px
                  taller when it turned up and pushed the week down. */
@@ -648,7 +664,7 @@ export default function TrainingPlan() {
                         dayRowRefs.current[day.dateKey] = el;
                       }}
                       className={cn(
-                        "flex gap-2.5 p-3 transition-colors @max-[14em]:flex-col @max-[14em]:gap-1",
+                        "flex gap-2.5 px-3 py-2.5 transition-colors @max-[14em]:flex-col @max-[14em]:gap-1",
                         day.isToday && "bg-muted",
                         isFocused &&
                           !day.isToday &&
@@ -766,9 +782,13 @@ export default function TrainingPlan() {
                             );
                           const content = (
                             <>
+                              {/* A lift is its main exercise's drawing,
+                                  as in Train's list, so push, pull and
+                                  legs are told apart before their names
+                                  are read. */}
                               <span
                                 className={cn(
-                                  "mt-1 shrink-0",
+                                  "flex size-12 shrink-0 items-center justify-center @max-[14em]:hidden",
                                   rowsHeld && "invisible",
                                   quiet
                                     ? "text-muted-foreground"
@@ -779,12 +799,16 @@ export default function TrainingPlan() {
                               >
                                 {activity.kind === "run" ? (
                                   <Footprints
-                                    className="size-[16px]"
+                                    className="size-5"
                                     aria-hidden="true"
+                                  />
+                                ) : activity.leadExercise ? (
+                                  <ExerciseThumb
+                                    exerciseId={activity.leadExercise}
                                   />
                                 ) : (
                                   <Dumbbell
-                                    className="size-[16px]"
+                                    className="size-5"
                                     aria-hidden="true"
                                   />
                                 )}
@@ -809,7 +833,7 @@ export default function TrainingPlan() {
                               {activity.completed ? (
                                 <CheckCircle2
                                   className={cn(
-                                    "size-[16px] mt-1 shrink-0 text-muted-foreground",
+                                    "size-[16px] shrink-0 text-muted-foreground",
                                     rowsHeld && "invisible"
                                   )}
                                   aria-label="Completed"
@@ -817,7 +841,7 @@ export default function TrainingPlan() {
                               ) : moveOffer ? null : (
                                 <ChevronRight
                                   className={cn(
-                                    "size-[16px] mt-1 shrink-0 text-muted-foreground",
+                                    "size-[16px] shrink-0 text-muted-foreground",
                                     rowsHeld && "invisible"
                                   )}
                                   aria-hidden="true"
@@ -832,13 +856,11 @@ export default function TrainingPlan() {
                           ]
                             .filter(Boolean)
                             .join(", ");
-                          const rowSurface = cn(
-                            "flex min-h-[44px] flex-1 items-start gap-[8px] rounded-xl px-[10px] py-1.5",
-                            !rowsHeld &&
-                              (day.isToday
-                                ? "border border-border/60 bg-background/80"
-                                : "border border-border/40 bg-muted/35")
-                          );
+                          /* Flat on the day's own row: each session was a
+                             bordered card in the week's card (§7: no
+                             nested cards). */
+                          const rowSurface =
+                            "flex min-h-[48px] min-w-0 flex-1 items-center gap-[10px] rounded-xl";
                           // A held row opens nothing: it may not be the
                           // session the day turns out to have.
                           const row =
@@ -846,6 +868,7 @@ export default function TrainingPlan() {
                               <Link
                                 key={activity.id}
                                 to={activity.href}
+                                data-plan-session=""
                                 className={cn(
                                   rowSurface,
                                   "transition-colors active:bg-muted/60 focus-visible:outline-2 focus-visible:outline-primary"
@@ -857,6 +880,7 @@ export default function TrainingPlan() {
                             ) : (
                               <div
                                 key={activity.id}
+                                data-plan-session=""
                                 className={rowSurface}
                                 aria-hidden={rowsHeld || undefined}
                               >
@@ -889,8 +913,11 @@ export default function TrainingPlan() {
                             for the saved sessions, which can put one on it,
                             and hold their place until then. */}
                         {day.isEmpty && !day.beforeStart && (
-                          <div className="py-1">
-                            <p className="text-base font-bold">
+                          <div
+                            data-plan-rest=""
+                            className="flex min-h-[48px] flex-col justify-center"
+                          >
+                            <p className="text-base font-medium text-muted-foreground">
                               {evidenceFailed ? (
                                 "Activity unavailable"
                               ) : (

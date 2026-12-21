@@ -445,9 +445,12 @@ export default function SessionHero({
             {picture && (
               <div
                 className={cn(
-                  "relative -mr-1 flex shrink-0 items-center justify-center @max-[14em]:hidden",
+                  "relative -mr-1 flex shrink-0 items-end justify-center @max-[14em]:hidden",
+                  /* Not clipped: the drawing's soft shadow is wider than
+                     the drawing, and cut off it drew the box's edges on
+                     the card in both themes. */
                   sport === "lift"
-                    ? "h-[144px] w-[140px] overflow-hidden @max-[20em]:h-[112px] @max-[20em]:w-[108px]"
+                    ? "h-[144px] w-[140px] @max-[20em]:h-[112px] @max-[20em]:w-[108px]"
                     : "h-[152px] @max-[20em]:h-[116px]"
                 )}
                 data-hero-figure=""

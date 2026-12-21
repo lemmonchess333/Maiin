@@ -246,7 +246,7 @@ export default function PageShell({
                       size="md"
                       onClick={scrollToTop}
                       aria-label="Scroll to top"
-                      className="liquid-glass-pill pointer-events-auto max-w-[60%] truncate rounded-full px-5 text-sm font-bold text-foreground hover:bg-transparent"
+                      className="liquid-glass-pill relative pointer-events-auto max-w-[60%] truncate rounded-full px-5 text-sm font-bold text-foreground hover:bg-transparent"
                     >
                       {title}
                     </Button>
@@ -300,7 +300,10 @@ export default function PageShell({
             {!subtitleBelow && subtitleLine}
           </div>
           {actions && (
-            <div className="ml-auto flex items-center gap-1 flex-shrink-0">
+            /* No wider than the page, and wrapping within it: at double
+               text on a 320px phone Train's three controls ran 41px off
+               the screen, and the page scrolled sideways. */
+            <div className="ml-auto flex max-w-full flex-shrink-0 flex-wrap items-center justify-end gap-1">
               {actions}
             </div>
           )}

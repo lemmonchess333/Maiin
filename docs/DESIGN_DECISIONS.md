@@ -202,7 +202,12 @@ These sat in CLAUDE.md's design-system section until 2026-10-05, loaded on every
 "Your plan" header action opens `/program/plan`. It shows the current local
 Monday-to-Sunday agenda with actual dated activity and planned lift day-types,
 plus the separate rotation-based next lift or a real Resume action near the
-top. Future named lifts are never pinned to calendar dates (ADR-0002). The
+top. Future named lifts are never pinned to calendar dates (ADR-0002).
+**STATUS 2026-12-21:** TrainWk1 call 1 overturned that rule in November and
+Home and Train followed it; this page now does too, so a lift to do carries
+its name, its muscles and its main exercise's drawing on the day the shared
+week layout gives it (`layOutWeek`), and a passed day still only names what
+was saved. The
 original Lift/Run execution tabs each keep their one selector; the workspace
 adds no third tab or second date navigator. "Move a run" opens a two-step
 sheet over the agenda: source/destination, then review and any spacing-warning

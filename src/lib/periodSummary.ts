@@ -22,7 +22,11 @@ import {
   distanceUnitLabel,
   type DistanceUnit,
 } from "./distanceUnits";
-import { abbreviateK, formatDayMonth } from "@/utils/formatters";
+import {
+  abbreviateK,
+  formatDayMonth,
+  formatShortWeekday,
+} from "@/utils/formatters";
 
 /** The heading for a range: the window it actually covers. */
 export function rollingRangeLabel(range: string | undefined): string {
@@ -76,11 +80,7 @@ export function summaryBinLabel(
   granularity: SummaryGranularity
 ): string {
   if (granularity === "daily") {
-    return bin.current
-      ? "Today"
-      : parseLocalDate(bin.key).toLocaleDateString("en-GB", {
-          weekday: "short",
-        });
+    return bin.current ? "Today" : formatShortWeekday(parseLocalDate(bin.key));
   }
   if (granularity === "weekly") {
     return bin.current ? "This week" : formatDayMonth(parseLocalDate(bin.key));

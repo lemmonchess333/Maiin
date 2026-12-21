@@ -42,6 +42,7 @@ import { computeDataConfidence } from "@/lib/dataConfidence";
 import { hasFoodLogged, isFoodDay } from "@/lib/foodDay";
 import type { TrainingWeek, WeekDayTrained } from "@/lib/trainingWeek";
 import { parseLocalDate, localDateString } from "@/lib/dateHelpers";
+import { formatShortMonth } from "@/utils/formatters";
 
 /* ── Week bounds ──────────────────────────────────────────────── */
 
@@ -66,7 +67,7 @@ export function inWeek(date: string, weekKey: string): boolean {
 export function formatWeekRange(start: string, end: string): string {
   const s = parseLocalDate(start);
   const e = parseLocalDate(end);
-  const month = (d: Date) => d.toLocaleDateString("en-GB", { month: "short" });
+  const month = formatShortMonth;
   if (s.getMonth() === e.getMonth()) {
     return `${s.getDate()}–${e.getDate()} ${month(e)}`;
   }

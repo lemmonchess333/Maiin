@@ -670,10 +670,10 @@ export default function ExerciseHistory() {
             </div>
           )}
 
-          {/* ── Time range — shared SegmentedControl (wrap layout). */}
+          {/* ── Time range: the same track as Progress's own ranges. */}
           <SegmentedControl
             ariaLabel="Chart time range"
-            layout="wrap"
+            size="sm"
             value={timeRange}
             onChange={(value) => {
               haptic("light");

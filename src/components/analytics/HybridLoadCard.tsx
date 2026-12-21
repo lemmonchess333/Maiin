@@ -201,7 +201,7 @@ export default function HybridLoadCard({
   const xTickInterval = Math.max(0, Math.floor(chartRows.length / 4) - 1);
 
   return (
-    <Card size="compact" tone="flat" className="space-y-3">
+    <Card size="compact" padded={false} tone="flat" className="p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm">
         <span className="font-medium text-foreground">Fitness and form</span>
         <div className="flex items-center gap-2">

@@ -147,7 +147,9 @@ export function SettingsRow({
           {value}
         </span>
       )}
-      {trailing && <span className="ml-auto flex shrink-0">{trailing}</span>}
+      {trailing && (
+        <span className="ml-auto flex max-w-full shrink-0">{trailing}</span>
+      )}
       {showChevron && (
         <ChevronRight
           className="size-[16px] text-muted-foreground shrink-0"
