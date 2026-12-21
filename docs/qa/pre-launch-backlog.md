@@ -8765,8 +8765,9 @@ has been deployed, and no phone or messaging app has opened a card's link.
       Passing: the shared image shows the route's line, and the card's page
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
-      Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
+      Messages and into WhatsApp. Passing: each preview reads
+      `<first name>’s workout on Tropos` (run, day, week) with the card's
+      figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
@@ -9044,6 +9045,29 @@ best"` (no duplicate at 0.5 km in every-500m mode); with `"Every 5 min"`
       the Watch shows the compact ghost line (`"14 s ahead · best"` / `"Level ·
 best"`) below pace while running, updates smoothly, and clears when the
       run moves to review or ends.
+
+### Run32 step 3 — Same race next year (distance-split ghost)
+
+- [ ] **Saving the race id on a goal race.** With a catalogue race goal active
+      (e.g. London Marathon) on race day, finish and save a valid outdoor run
+      covering ≥ 95% of the race distance. Passing: the saved run document
+      carries `raceEventSpaceId` matching `raceGoal.eventSpaceId`, and any
+      non-goal run or "Save anyway" invalid run omits it; no feed post or share
+      card exposes `raceEventSpaceId`.
+- [ ] **Pre-start offer next year.** Set a new goal for the same catalogue race
+      and open `/run` outdoors on race day (or with `?type=race`). Passing:
+      the calm pre-start card offers `"Race your <year> <Race Name>"` with
+      `"by distance splits"`, toggleable on/off, and with a `"Your best"` /
+      `"<year>"` switcher when two or more past editions exist.
+- [ ] **Live distance-split racing without GPS lock-in.** Start the race with
+      the ghost toggled on from a different location than last year's start.
+      Passing: as soon as distance accumulates, the live HUD chip, spoken whole
+      km/mile cues, and Apple Watch mirror show ahead/behind seconds compared
+      against last year's saved kilometre splits without ever going off-route.
+- [ ] **RunDetail line, Replay, and 3D Flyover.** Open the finished second
+      edition's run page. Passing: the line under stats reads `"2nd time at
+<Race Name>, ..."` and both Replay and 3D Flyover draw the ghost dot on
+      this year's line using the split-based comparison.
 
 ## The polish pass: pull to refresh back under the header, the week named (2026-12-21)
 

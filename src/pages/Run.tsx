@@ -115,6 +115,11 @@ import {
   type LiveGhostSnapshot,
   type LiveGhostTracker,
 } from "@/lib/liveGhost";
+import {
+  createLiveRaceGhost,
+  type LiveRaceGhostTracker,
+  type RaceGhostRun,
+} from "@/lib/raceGhost";
 import type { GhostChoice, RouteRun } from "@/lib/runGhost";
 import type { SavedRouteSource } from "../lib/savedRoutes";
 import { useHeartRate } from "../hooks/useHeartRate";
@@ -535,39 +540,61 @@ export default function Run() {
   const [launchPlace, setLaunchPlace] = useState<"outdoor" | "treadmill">(
     "outdoor"
   );
-  // Run32 step 2: discover raceable routes before Start (at the start of a
-  // repeated route or from "Run this route again"), then track live ahead /
-  // behind seconds and ghost dot position during the outdoor run.
+  // Run32 steps 2 & 3: discover raceable routes before Start (at the start of
+  // a repeated route, from "Run this route again", or past editions of today's
+  // catalogue race compared by distance splits), then track live ahead/behind
+  // seconds and (for route ghosts) the faded dot during the outdoor run.
+  const todayCatalogueRace = useMemo(() => {
+    const goal = profile?.raceGoal;
+    if (!goal?.eventSpaceId) return null;
+    const isRaceDay = goal.targetDate === localDateString();
+    const isRaceUrl = searchParams.get("type") === "race";
+    return isRaceDay || isRaceUrl ? goal : null;
+  }, [profile?.raceGoal, searchParams]);
   const ghostOffer = useLiveGhostOffer({
     uid: runnerUid,
     enabled: phase === "waiting" && launchPlace === "outdoor",
     warmPoint: gps.warmPoint,
     followRun,
+    raceEventSpaceId: todayCatalogueRace?.eventSpaceId ?? null,
+    raceName: todayCatalogueRace?.eventName ?? null,
   });
-  const [activeGhost, setActiveGhost] = useState<{
-    run: RouteRun;
-    choice: GhostChoice;
-  } | null>(null);
+  const [activeGhost, setActiveGhost] = useState<
+    | { kind: "route"; run: RouteRun; choice: GhostChoice }
+    | { kind: "race"; run: RaceGhostRun; choice: GhostChoice }
+    | null
+  >(null);
   const ghostTrackerRef = useRef<LiveGhostTracker | null>(null);
+  const raceGhostTrackerRef = useRef<LiveRaceGhostTracker | null>(null);
   const [liveGhostSnap, setLiveGhostSnap] = useState<LiveGhostSnapshot | null>(
     null
   );
   const liveGhostSnapRef = useRef<LiveGhostSnapshot | null>(null);
   useEffect(() => {
-    if (
-      !activeGhost ||
-      !ghostTrackerRef.current ||
-      (phase !== "active" && phase !== "paused")
-    ) {
+    if (!activeGhost || (phase !== "active" && phase !== "paused")) {
       return;
     }
-    const snap = ghostTrackerRef.current.evaluate(
-      gps.currentPoint,
-      clockSeconds()
-    );
+    const snap =
+      activeGhost.kind === "race"
+        ? (raceGhostTrackerRef.current?.evaluate(
+            gps.distance,
+            clockSeconds()
+          ) ?? null)
+        : (ghostTrackerRef.current?.evaluate(
+            gps.currentPoint,
+            clockSeconds()
+          ) ?? null);
+    if (!snap) return;
     liveGhostSnapRef.current = snap;
     setLiveGhostSnap(snap);
-  }, [activeGhost, phase, gps.currentPoint, timer.elapsed, clockSeconds]);
+  }, [
+    activeGhost,
+    phase,
+    gps.currentPoint,
+    gps.distance,
+    timer.elapsed,
+    clockSeconds,
+  ]);
   // Home's run card asks for its run to start as the page opens
   // (`?start=1`, startOnArrival). "deciding" until the page knows enough
   // to start or to show itself, "starting" from the start until the GPS
@@ -1443,11 +1470,25 @@ export default function Run() {
       };
       startedThisVisitRef.current = true;
       setRunConfig(finalConfig);
-      if (isOutdoorGpsRun(finalConfig) && ghostOffer.chosenGhost) {
-        ghostTrackerRef.current = createLiveGhost(ghostOffer.chosenGhost);
+      if (isOutdoorGpsRun(finalConfig) && ghostOffer.chosenRaceGhost) {
+        raceGhostTrackerRef.current = createLiveRaceGhost(
+          ghostOffer.chosenRaceGhost
+        );
+        ghostTrackerRef.current = null;
         liveGhostSnapRef.current = null;
         setLiveGhostSnap(null);
         setActiveGhost({
+          kind: "race",
+          run: ghostOffer.chosenRaceGhost,
+          choice: ghostOffer.choice,
+        });
+      } else if (isOutdoorGpsRun(finalConfig) && ghostOffer.chosenGhost) {
+        ghostTrackerRef.current = createLiveGhost(ghostOffer.chosenGhost);
+        raceGhostTrackerRef.current = null;
+        liveGhostSnapRef.current = null;
+        setLiveGhostSnap(null);
+        setActiveGhost({
+          kind: "route",
           run: ghostOffer.chosenGhost,
           choice: ghostOffer.choice,
         });
@@ -1457,6 +1498,7 @@ export default function Run() {
         }
       } else {
         ghostTrackerRef.current = null;
+        raceGhostTrackerRef.current = null;
         liveGhostSnapRef.current = null;
         setLiveGhostSnap(null);
         setActiveGhost(null);
@@ -2997,19 +3039,21 @@ export default function Run() {
     (ghostOffer.racing && ghostOffer.chosenGhost
       ? [...ghostOffer.chosenGhost.points]
       : null);
-  const ghostOfferCard = ghostOffer.activeRoute ? (
-    <LiveGhostOffer
-      routes={ghostOffer.routes}
-      selectedIndex={ghostOffer.selectedIndex}
-      onSelectRoute={ghostOffer.selectRoute}
-      activeRoute={ghostOffer.activeRoute}
-      racing={ghostOffer.racing}
-      onRacingChange={ghostOffer.setRacing}
-      choice={ghostOffer.choice}
-      onChoiceChange={ghostOffer.setChoice}
-      canChoose={ghostOffer.canChoose}
-    />
-  ) : null;
+  const ghostOfferCard =
+    ghostOffer.raceOffer || ghostOffer.activeRoute ? (
+      <LiveGhostOffer
+        routes={ghostOffer.routes}
+        selectedIndex={ghostOffer.selectedIndex}
+        onSelectRoute={ghostOffer.selectRoute}
+        activeRoute={ghostOffer.activeRoute}
+        raceOffer={ghostOffer.raceOffer}
+        racing={ghostOffer.racing}
+        onRacingChange={ghostOffer.setRacing}
+        choice={ghostOffer.choice}
+        onChoiceChange={ghostOffer.setChoice}
+        canChoose={ghostOffer.canChoose}
+      />
+    ) : null;
 
   return (
     /* Not inside Layout, so nothing else pads it: every phase starts under
@@ -3556,32 +3600,32 @@ export default function Run() {
               <div className="pointer-events-none absolute left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] z-30 flex flex-col items-center gap-1.5 px-4 [&>*]:pointer-events-auto">
                 {recoveryNotice}
                 {targetRoute ? (
-                  <>
-                    <RouteFollowChip
-                      targetRoute={targetRoute}
-                      currentPoint={gps.currentPoint}
-                    />
-                    <GhostDeltaChip
-                      targetRoute={targetRoute}
-                      currentPoint={gps.currentPoint}
-                      elapsedSec={timer.elapsed}
-                      liveGhost={
-                        activeGhost && liveGhostSnap
-                          ? {
-                              onRoute: liveGhostSnap.onRoute,
-                              gapSec: liveGhostSnap.gapSec,
-                              choice: activeGhost.choice,
-                            }
-                          : ghostOffer.fromFollowRun
-                            ? { onRoute: false, gapSec: null, choice: "best" }
-                            : null
-                      }
-                    />
-                  </>
+                  <RouteFollowChip
+                    targetRoute={targetRoute}
+                    currentPoint={gps.currentPoint}
+                  />
                 ) : (
                   <BackToStartChip
                     points={gps.points}
                     currentPoint={gps.currentPoint}
+                  />
+                )}
+                {(targetRoute || activeGhost) && (
+                  <GhostDeltaChip
+                    targetRoute={targetRoute ?? []}
+                    currentPoint={gps.currentPoint}
+                    elapsedSec={timer.elapsed}
+                    liveGhost={
+                      activeGhost && liveGhostSnap
+                        ? {
+                            onRoute: liveGhostSnap.onRoute,
+                            gapSec: liveGhostSnap.gapSec,
+                            choice: activeGhost.choice,
+                          }
+                        : ghostOffer.fromFollowRun
+                          ? { onRoute: false, gapSec: null, choice: "best" }
+                          : null
+                    }
                   />
                 )}
 
