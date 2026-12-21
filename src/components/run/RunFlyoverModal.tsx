@@ -61,9 +61,10 @@ import { haptic } from "@/lib/haptic";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 
-/** The ghost in the flyover (Run32): a past run of yours on this route. */
+/** The ghost in the flyover (Run32): a past run of yours on this route
+ *  or an earlier edition of the same catalogue race. */
 export interface FlyoverGhost {
-  race: GhostRace;
+  race: Pick<GhostRace, "at">;
   choice: GhostChoice;
   /** Switches between your best and last time; absent when they are the
    *  same run. */

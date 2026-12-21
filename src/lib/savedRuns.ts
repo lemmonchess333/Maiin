@@ -170,6 +170,9 @@ export interface SavedRun extends RunSummaryItem {
   /** Run28 call 4: the run was saved as the goal race, so it keeps its
    *  `racePrediction`, and its time is its elapsed time. */
   goalRace?: boolean;
+  /** Run32 step 3: catalogue race id (`raceGoal.eventSpaceId`) kept when this
+   *  run was saved as the goal race; used to match next year's race by id. */
+  raceEventSpaceId?: string;
   /** Run31: the run was added from Apple Health, and what the app kept
    *  about the workout. Absent on every other run. Such a run counts for
    *  its owner as any run does, and in what other people see only when a
@@ -426,6 +429,9 @@ export function parseSavedRun(id: string, data: DocumentData): SavedRun | null {
     ...(bestEfforts.length > 0 ? { bestEfforts } : {}),
     ...(elapsedSeconds !== null ? { elapsedSeconds } : {}),
     ...(data.racePrediction?.v === 1 ? { goalRace: true } : {}),
+    ...(text(data.raceEventSpaceId)
+      ? { raceEventSpaceId: text(data.raceEventSpaceId) }
+      : {}),
     ...(healthImportOf(data.healthImport)
       ? { healthImport: healthImportOf(data.healthImport)! }
       : {}),
@@ -784,6 +790,62 @@ export async function readRecentRunTraces(
     };
   } catch (err) {
     logger.error("[savedRuns] recent run traces not read", err);
+    return { runs: [], known: false };
+  }
+}
+
+/** Single-field equality query on `raceEventSpaceId` for a runner's own
+ *  past runs of a catalogue race (Run32 step 3, docs/data-model.md). Uses
+ *  Firestore's automatic single-field index and reads only that race's
+ *  documents. */
+export function savedRunsForRaceQuery(
+  uid: string,
+  eventSpaceId: string
+): Query {
+  return query(
+    collection(db, "users", uid, "runs"),
+    where("raceEventSpaceId", "==", eventSpaceId)
+  );
+}
+
+/**
+ * The runner's own saved runs for one catalogue race (`raceEventSpaceId`),
+ * merging pending offline writes so a just-saved race is included at once.
+ * `known` is false when offline, from cache, or on error (same honesty rule
+ * as `readRunTraces` / `readRunHistory`).
+ */
+export async function readRaceRuns(
+  uid: string,
+  eventSpaceId: string
+): Promise<{ runs: SavedRun[]; known: boolean }> {
+  if (!eventSpaceId) return { runs: [], known: true };
+  try {
+    const online =
+      typeof navigator === "undefined" || navigator.onLine !== false;
+    const snap = await getDocs(savedRunsForRaceQuery(uid, eventSpaceId));
+    const byId = new Map<string, DocumentData>(
+      snap.docs.map((d) => [d.id, d.data()])
+    );
+    for (const entry of pendingDocumentWrites(uid, `users/${uid}/runs`)) {
+      const base = byId.get(entry.id);
+      if (entry.merge && !base) continue;
+      const merged = entry.merge ? { ...base, ...entry.data } : entry.data;
+      if (merged.raceEventSpaceId === eventSpaceId) {
+        byId.set(entry.id, merged);
+      }
+    }
+    const runs: SavedRun[] = [];
+    for (const [id, data] of byId) {
+      if (data.raceEventSpaceId !== eventSpaceId) continue;
+      const run = parseSavedRun(id, data);
+      if (run) runs.push(run);
+    }
+    return {
+      runs,
+      known: online && snap.metadata?.fromCache !== true,
+    };
+  } catch (err) {
+    logger.error("[savedRuns] race runs not read", err);
     return { runs: [], known: false };
   }
 }
