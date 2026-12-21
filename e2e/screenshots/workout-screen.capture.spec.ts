@@ -51,10 +51,33 @@ const endRest = (page: Page) =>
 /** Train's session up next, started directly on the set table. */
 async function startFromTrain(page: Page) {
   await page.goto("program");
-  const start = page.getByRole("button", {
-    name: "Start workout",
-    exact: true,
-  });
+  const start = page
+    .getByRole("button", { name: "Start workout", exact: true })
+    .filter({ visible: true });
+  const week = page.getByRole("tablist", { name: "Training week" });
+  await expect(start.or(week).first()).toBeVisible({ timeout: 20_000 });
+  if (!(await start.isVisible())) {
+    // Test 1 completes today's lift on the shared E2E account, leaving today's
+    // calendar cell Done with no Start CTA. Pick the next open lift day on the
+    // week strip (and promote it with "Make this next" if it is upcoming).
+    const tabs = week.getByRole("tab");
+    const count = await tabs.count();
+    for (let i = 0; i < count; i++) {
+      const tab = tabs.nth(i);
+      const label = (await tab.getAttribute("aria-label")) ?? "";
+      if (!label.includes(",") || label.endsWith(", completed")) continue;
+      await tab.click();
+      if (await start.isVisible()) break;
+      const makeNext = page
+        .getByRole("button", { name: "Make this next", exact: true })
+        .filter({ visible: true });
+      if (await makeNext.isVisible()) {
+        await makeNext.click();
+        await expect(start).toBeVisible({ timeout: 10_000 });
+        break;
+      }
+    }
+  }
   await expect(start).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1500);
   await start.click();

@@ -81,7 +81,7 @@ export function Select({
           onBlur?.(event);
         }}
         className={cn(
-          "peer ds-input appearance-none cursor-pointer pr-10 text-sm disabled:cursor-not-allowed",
+          "peer ds-input appearance-none w-full min-w-0 max-w-full cursor-pointer pr-[36px] text-sm disabled:cursor-not-allowed",
           icon && "pl-10",
           pointerFocus && "ds-input-pointer-focus",
           fieldClassName
@@ -91,7 +91,7 @@ export function Select({
       </select>
       <ChevronDown
         aria-hidden="true"
-        className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground peer-disabled:opacity-50"
+        className="pointer-events-none absolute right-[12px] top-1/2 size-4 -translate-y-1/2 text-muted-foreground peer-disabled:opacity-50"
       />
     </span>
   );

@@ -43,12 +43,34 @@ export function readString(key: string): string | null {
   }
 }
 
+let storeVersion = 0;
+const storeListeners = new Set<() => void>();
+
+function notifyStoreChanged(): void {
+  storeVersion += 1;
+  for (const listener of storeListeners) listener();
+}
+
+/** Subscribe to same-window mutations made through `localStore`. */
+export function subscribeLocalStore(listener: () => void): () => void {
+  storeListeners.add(listener);
+  return () => {
+    storeListeners.delete(listener);
+  };
+}
+
+/** Monotonic version incremented on every successful `localStore` mutation. */
+export function getLocalStoreVersion(): number {
+  return storeVersion;
+}
+
 /** True only when the value is now stored. */
 export function writeString(key: string, value: string): boolean {
   try {
     const s = store();
     if (!s) return false;
     s.setItem(key, value);
+    notifyStoreChanged();
     return true;
   } catch {
     return false;
@@ -61,6 +83,7 @@ export function remove(key: string): boolean {
     const s = store();
     if (!s) return false;
     s.removeItem(key);
+    notifyStoreChanged();
     return true;
   } catch {
     return false;
@@ -137,6 +160,7 @@ export function removeKeysForUid(uid: string): void {
     for (const key of toRemove) {
       s.removeItem(key);
     }
+    if (toRemove.length > 0) notifyStoreChanged();
   } catch {
     // Best-effort device cleanup — never throw during account deletion.
   }

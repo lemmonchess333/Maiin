@@ -78,6 +78,17 @@ describe("useDismissOnce — basics", () => {
     expect(result.current.dismissed).toBe(true);
     setItem.mockRestore();
   });
+
+  it("syncs a dismissal across already-mounted surfaces sharing the same key", () => {
+    const home = atUid("alice", "starter-done:2026-08-01");
+    const train = atUid("alice", "starter-done:2026-08-01");
+    expect(home.result.current.dismissed).toBe(false);
+    expect(train.result.current.dismissed).toBe(false);
+
+    act(() => home.result.current.dismiss());
+    expect(home.result.current.dismissed).toBe(true);
+    expect(train.result.current.dismissed).toBe(true);
+  });
 });
 
 describe("useDismissOnce — one device, two accounts", () => {
