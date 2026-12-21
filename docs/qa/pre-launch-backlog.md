@@ -2971,11 +2971,17 @@ On an iPhone Duo:
       content under the status bar or the camera, no empty band at the top
       where the status bar no longer is, and the tab bar clear of both.
       (sim)
-- [ ] **The side insets are reported** to the page: `--safe-left` or
+- [x] **The side insets are reported** to the page: `--safe-left` or
       `--safe-right` is not 0 on the outer display (Safari's Web Inspector,
       or a pixel gap beside the side column). If both read 0, the shell's
       side padding and the 44 pt top rule in `index.css` need another way
       to find the column. (sim)
+      21 December 2026, iOS native compile run 50876762677 on #3830
+      (`feec04e`), the Duo simulator's outer display (1398 × 2034, 466 pt
+      wide): the welcome's Get started spans 16 to 365.7 pt, so the page
+      is given 84 pt on the right (100 pt = 16 + 84) and 0 on the left,
+      and the status bar's column starts at 405 pt. Signed out, so the tab
+      bar was not on screen.
 - [ ] **Open on its side**: Home in two columns with the gap on the fold
       and no control on the crease; the workout, a run, Food and Progress
       in one column, centred, clear of the side column. Partly folded
@@ -8760,7 +8766,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
