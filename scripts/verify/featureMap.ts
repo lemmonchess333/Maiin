@@ -820,7 +820,7 @@ export const FEATURES: Feature[] = [
       { see: { role: "heading", name: "Settings", level: 1 } },
       { see: { text: "Lift plan", exact: true } },
       { see: { text: "Support & legal", exact: true } },
-      /* Diagnostics is hidden and unlinked (CLAUDE.md's Pages table). */
+      /* Diagnostics is hidden and unlinked (docs/codebase-map.md's Pages table). */
       { absent: { css: 'a[href$="/diagnostics"]' } },
     ],
     expected:

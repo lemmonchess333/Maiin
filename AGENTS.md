@@ -34,7 +34,7 @@ tests — `package.json` has the exact chain) before you hand work back.
 - **Class names:** `cn()` (`clsx` + `tailwind-merge`).
 - `functions/` is plain CommonJS JS (not part of the TS/ESLint config). Every
   HTTP/trigger Cloud Function **must** declare `maxInstances` via `runWith` —
-  see the deploy + safety notes in `CLAUDE.md` before touching `functions/`.
+  read `docs/agents/functions-deploy.md` before touching `functions/`.
 - Do **not** open a pull request unless explicitly asked.
 
 ## Design work — READ THIS
