@@ -226,10 +226,11 @@ that way) can be seen before it reaches a phone.
 - **Time**: about 15 minutes when the native build comes from the cache
   and the runner is quick; 24 minutes building it on a quick runner and
   51 on a slow one (29 Nov 2026, the build alone 7.5 and 24.5 minutes).
-  The job's limit is 75, the native build's own 30. When the build is
-  made in the run, the phone boots after it: with a first boot beside it
-  the build never finished, past 66 minutes on 19 Dec and 59 on 20 Dec
-  2026, where the compile check made it in 11.
+  The job's limit is 75, the native build's own 30. The phone boots only
+  once every build is done, which adds about 7 minutes: a first boot takes
+  the whole runner, and with one beside them the native build ran past 66
+  minutes and the web bundle past 71 (19 to 21 Dec 2026), where they take
+  about 10 and 1.
 - **The flows** are Maestro's (`e2e/ios/*.yaml`): signed out, the
   welcome, Sign in and setup's first question; signed in, after the rig's
   whole seed chain, `e2e-test@tropos.test` on Home, Train's Lift and
