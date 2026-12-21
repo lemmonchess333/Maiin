@@ -19,6 +19,7 @@ import {
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useOnScreenKeyboard } from "@/hooks/useOnScreenKeyboard";
+import { useNativeTabBar } from "@/hooks/useNativeTabBar";
 import {
   getQueueLength,
   getFailedWorkoutCompletionCount,
@@ -60,6 +61,10 @@ import {
   type ReactNode,
 } from "react";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
+import { lazyRetry } from "@/lib/lazyRetry";
+
+/** The iPhone's own tab bar: loaded only where it is drawn. */
+const NativeTabBar = lazyRetry(() => import("@/components/NativeTabBar"));
 import { completeTabSwitch } from "@/lib/perfTelemetry";
 
 /** Mounted inside `<Suspense>` beside `<Outlet />`, so its effect runs only
@@ -203,6 +208,8 @@ export default function Layout() {
      someone did something for you. It is the same count Social's bell
      shows, and opening the tray there clears both. */
   const { unreadCount: unreadActivity } = useNotifications();
+  const tabBar = useNativeTabBar(tabs);
+  const tabFrom = (location.state as { from?: string } | null)?.from ?? null;
   const prefersReducedMotion = useReducedMotion();
   const uid = useUid();
 
@@ -521,7 +528,7 @@ export default function Layout() {
           layout margins: in rem it doubled at the largest text sizes and
           took the room words needed. A page drawn in two panes
           (ui/TwoPanes) widens the column where there is room for them,
-          the iPhone Duo's inner display open on its side (§14y). */}
+          the iPhone Duo's inner display open on its side (§14aa). */}
       <main
         id="main-content"
         className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] py-6 sm:py-7 lg:pb-10 split:has-[[data-two-panes]]:max-w-[60rem]"
@@ -575,19 +582,35 @@ export default function Layout() {
         )}
       </main>
 
-      {/* Global active-session mini-bar + Bottom tab bar */}
+      {/* Global active-session mini-bar + Bottom tab bar: the web's, or
+          on iPhone the system's own (NativeTabBar), with the web's as the
+          fallback when that cannot be set up. */}
       {!hideNav && !keyboardUp && (
         <>
           <ActiveSessionMiniBar uid={uid} pathname={location.pathname} />
-          <BottomNavigation
+          {tabBar === "web" && (
+            <BottomNavigation
+              tabs={tabs}
+              pathname={location.pathname}
+              search={location.search}
+              from={tabFrom}
+              socialNewActivity={unreadActivity > 0}
+              mobileHidden={isPushedDetailRoute}
+            />
+          )}
+        </>
+      )}
+      {tabBar === "native" && (
+        <Suspense fallback={null}>
+          <NativeTabBar
             tabs={tabs}
             pathname={location.pathname}
             search={location.search}
-            from={(location.state as { from?: string } | null)?.from ?? null}
+            from={tabFrom}
             socialNewActivity={unreadActivity > 0}
-            mobileHidden={isPushedDetailRoute}
+            hidden={hideNav || keyboardUp || isPushedDetailRoute}
           />
-        </>
+        </Suspense>
       )}
     </div>
   );

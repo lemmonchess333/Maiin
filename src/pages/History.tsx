@@ -8,7 +8,7 @@ import {
 } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { haptic } from "@/lib/haptic";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { m } from "framer-motion";
 import PageShell from "@/components/ui/PageShell";
 import { pageItemVariant } from "@/components/ui/pageMotion";
@@ -42,10 +42,8 @@ import {
   isRangeOpen,
   lockedRanges,
 } from "@/lib/historyAccess";
-import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useEffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { useTrainingFuelData } from "@/hooks/useTrainingFuelData";
-import { THEME } from "@/lib/theme";
 import { adherenceTone } from "@/lib/adherenceTone";
 import { buildDelta } from "@/lib/deltaFormat";
 import { resolveBodyWeightUnit } from "@/lib/weightUnits";
@@ -75,8 +73,8 @@ import {
 const LiftProgressCard = lazyRetry(
   () => import("@/components/analytics/LiftProgressCard")
 );
-const MuscleVolumeCard = lazyRetry(
-  () => import("@/components/analytics/MuscleVolumeCard")
+const MuscleWeekCard = lazyRetry(
+  () => import("@/components/analytics/MuscleWeekCard")
 );
 import { volumeTargetsFor } from "@/features/program/volumeTargets";
 const RunPaceCard = lazyRetry(
@@ -195,16 +193,13 @@ import { useDayMoment } from "@/hooks/useDayMoment";
 import {
   computeMuscleRecovery,
   hitsFromWorkoutDocs,
-  recoveryForHeatMapGroups,
+  recoveryByJudgementMuscle,
   RECOVERY_LOOKBACK_DAYS,
 } from "@/lib/muscleRecovery";
 
 import { runIntensitySplit } from "@/lib/runIntensitySplit";
 import WeeklyReviewRow from "@/components/analytics/WeeklyReviewRow";
 
-const MuscleHeatMap = lazyRetry(
-  () => import("@/components/analytics/MuscleHeatMap")
-);
 const HybridLoadCard = lazyRetry(
   () => import("@/components/analytics/HybridLoadCard")
 );
@@ -234,16 +229,15 @@ const ProgressPhotos = lazyRetry(
 
 /* Two tabs: Analytics and Bests (Trim1 calls 3(c) and 6, 11 November
    2026). The page is Progress since App1 Q4 (13 November 2026), so the
-   first tab says Overview; its `?tab=` value stays "analytics" for the
-   links already saved.
+   first tab says Overview; its value is "analytics", the URL-clean
+   state, and Bests is `?tab=prs`.
 
    Hist5b consolidated six tabs to three after the Performance fold and
    the PRs tab: Analytics, PRs and Badges. It called the Badges tab an
    interim place and said badges would move to the profile. They have:
    the profile shows a person's badges above their medals, and on your
    own "See all" opens the collection this tab held
-   (`features/streaks/BadgeShelf.tsx`). A link that named the tab lands
-   there (`BADGE_TAB_NAMES`, below).
+   (`features/streaks/BadgeShelf.tsx`).
 
    The third slot briefly held a MILESTONES chronology; do not bring it
    back. Its dominant entry kind was `lift-pr`, which the PRs tab already
@@ -256,37 +250,6 @@ type FilterTab = "analytics" | "prs";
 
 const VALID_TABS: FilterTab[] = ["analytics", "prs"];
 
-/* What the Badges tab was called, in `?tab=`, a `#` anchor or the
-   `history-tab` hint: "badges", then "milestones" while the third slot
-   was the chronology, then "badges" again. Each opens the badge
-   collection on the person's own profile now. */
-const BADGE_TAB_NAMES = new Set(["badges", "milestones"]);
-
-/* Hist5c pin 11 — legacy `?tab=` redirect map. Old URLs from
-   share-cards, bookmarks, and pre-Hist5 deep-links continue to
-   work. The four sport-filtered values + the old "all" value all
-   redirect to "analytics" (the unified scroll page). Performance
-   redirects too: it is the overview's first section, and the
-   reconciliation effect opens its details for a link that named it. */
-const LEGACY_TAB_REDIRECTS: Record<string, FilterTab> = {
-  all: "analytics",
-  running: "analytics",
-  lifting: "analytics",
-  nutrition: "analytics",
-  performance: "analytics",
-};
-
-/* The section anchors Performance used to be scrolled to. Older
-   bookmarks and the links Home's Performance row made still carry
-   `#performance`; each opens the overview with the score's details
-   open. */
-const PERFORMANCE_ANCHORS = new Set([
-  "performance",
-  "performance-expanded",
-  "analytics-performance",
-  "analytics-performance-detail",
-]);
-
 /* DS3: the Analytics tab is a short overview with pages behind it,
    chosen by `?view=`. Absent or unknown is the overview. Four pages hold
    one discipline's charts each, which used to stack into a single scroll
@@ -297,20 +260,9 @@ type AnalyticsView = "overview" | AnalyticsPage;
 const ANALYTICS_VIEWS: AnalyticsView[] = ["lifting", "running", "body", "food"];
 
 /* `?score=details`: the overview's Performance card with "Score details"
-   open. In the URL so a refresh, a shared link and the links that used to
-   open the Performance page all land on it. */
+   open. In the URL so a refresh lands on it. */
 const SCORE_PARAM = "score";
 const SCORE_DETAILS = "details";
-/** The retired page's `?view=` value; it opens the details now. */
-const RETIRED_PERFORMANCE_VIEW = "performance";
-
-/* Pre-Hist5 `?tab=` values that named a discipline land on its page now,
-   rather than on the top of one long scroll. */
-const LEGACY_TAB_TO_VIEW: Partial<Record<string, AnalyticsView>> = {
-  running: "running",
-  lifting: "lifting",
-  nutrition: "food",
-};
 
 // Module-level so the useCallback consuming it has a stable
 // reference across renders (the exhaustive-deps lint rule rightly
@@ -363,54 +315,15 @@ function formatSourceList(sources: string[]): string {
 export default function History() {
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Hist4: URL `?tab=` is now the source of truth. The previous
-  // "read URL, then clear it" pattern broke the lock's URL-
-  // persistence requirement — and silently dropped other query
-  // params (the now-fixed `?range=` collision). Filter is derived
-  // from the URL on every render; setFilter writes back via
-  // setSearchParams({replace:true}) so tab-tapping doesn't
-  // accumulate browser history entries. Mirrors Soc5 + Food6.
-  //
-  // Deep-link sources (in resolution order, first hit wins) still
-  // work — but ALL of them now reconcile into the URL on mount
-  // rather than living in three separate side-channels:
-  //   1. ?tab=... query param  ← canonical source going forward
-  //   2. #<tab> URL fragment (P2c — /history#performance from the
-  //      Home PerformanceCard)
-  //   3. sessionStorage("history-tab") (StreakFlame + other in-app
-  //      deep-links that prefer not to pollute the URL until
-  //      mount)
-  //   4. "all"
+  // Hist4: URL `?tab=` is the source of truth. Filter is derived from
+  // the URL on every render; setFilter writes back via
+  // setSearchParams({replace:true}) so tab-tapping doesn't accumulate
+  // browser history entries. Mirrors Soc5 + Food6. An unknown value is
+  // the overview.
   const tabFromUrl = searchParams.get("tab");
-  /* A link to the Badges tab this page had. Read here, on this render,
-     so the page is never drawn for a frame before the person is sent to
-     their badges. The anchor and the stored hint are one-shot entry
-     points the reconciliation below clears, so they are read once. */
-  const [hintNamedBadges] = useState(() => {
-    if (typeof window === "undefined") return false;
-    if (BADGE_TAB_NAMES.has(window.location.hash.replace(/^#/, "")))
-      return true;
-    try {
-      return BADGE_TAB_NAMES.has(sessionStorage.getItem("history-tab") ?? "");
-    } catch {
-      return false; // private mode: nothing to read
-    }
-  });
-  const linkNamesBadges =
-    hintNamedBadges || (!!tabFromUrl && BADGE_TAB_NAMES.has(tabFromUrl));
-  /* Resolve filter from URL with legacy-redirect awareness: legacy
-     `?tab=running|lifting|nutrition|all` values map to "analytics"
-     (the unified scroll page). The actual URL rewrite happens in
-     the reconciliation effect below; this derivation makes the
-     current render correct even before the rewrite lands. */
-  const filter: FilterTab = (() => {
-    if (!tabFromUrl) return "analytics";
-    if (VALID_TABS.includes(tabFromUrl as FilterTab))
-      return tabFromUrl as FilterTab;
-    const redirected = LEGACY_TAB_REDIRECTS[tabFromUrl];
-    if (redirected) return redirected;
-    return "analytics";
-  })();
+  const filter: FilterTab = VALID_TABS.includes(tabFromUrl as FilterTab)
+    ? (tabFromUrl as FilterTab)
+    : "analytics";
   const setFilter = useCallback(
     (next: FilterTab) => {
       setSearchParams(
@@ -426,25 +339,13 @@ export default function History() {
     [setSearchParams]
   );
 
-  /* Which Analytics page is open. A legacy `?tab=running` resolves to its
-     page on this very render, before the reconciliation below rewrites
-     the URL, so the overview never flashes first. */
+  /* Which Analytics page is open. */
   const viewFromUrl = searchParams.get("view");
   const view: AnalyticsView = ANALYTICS_VIEWS.includes(
     viewFromUrl as AnalyticsView
   )
     ? (viewFromUrl as AnalyticsView)
-    : ((tabFromUrl ? LEGACY_TAB_TO_VIEW[tabFromUrl] : undefined) ?? "overview");
-  /* Whether the score's details are open. A link to the retired
-     Performance page (`?view=performance`, `?tab=performance`, a
-     `#performance` anchor) is read here, on this very render, rather than
-     after the reconciliation below rewrites it, so it never shows the
-     closed card for a frame. */
-  const linkNamesPerformance =
-    viewFromUrl === RETIRED_PERFORMANCE_VIEW ||
-    tabFromUrl === RETIRED_PERFORMANCE_VIEW ||
-    (typeof window !== "undefined" &&
-      PERFORMANCE_ANCHORS.has(window.location.hash.replace(/^#/, "")));
+    : "overview";
   /* Q84: the score's details (its card and ring, its 12-week chart and
      average, what it is made of) and the ranges older than 3 months are
      Pro. The 0–100 number itself is free, small on the lead (the owner,
@@ -456,9 +357,7 @@ export default function History() {
     track("paywall_cta_clicked", { source: "history" });
     navigate(HISTORY_UPGRADE_PATH);
   }, [navigate]);
-  const scoreOpen =
-    isPro &&
-    (searchParams.get(SCORE_PARAM) === SCORE_DETAILS || linkNamesPerformance);
+  const scoreOpen = isPro && searchParams.get(SCORE_PARAM) === SCORE_DETAILS;
   /* A replace, not a push: opening a fold is not a place to go back to. */
   const setScoreOpen = useCallback(
     (open: boolean) => {
@@ -501,131 +400,6 @@ export default function History() {
     }
     window.scrollTo({ top: 0 });
   }, [view]);
-
-  // One-shot reconciliation on mount: if the URL doesn't already
-  // carry a tab AND a hash / sessionStorage hint exists, promote
-  // that hint to the URL so the rest of the page can rely on URL
-  // as the single source of truth. Also clears the hash and the
-  // sessionStorage entry so a later refresh doesn't silently force
-  // a tab the user has since navigated away from.
-  const reconciledRef = useRef(false);
-  useEffect(() => {
-    if (reconciledRef.current) return;
-    reconciledRef.current = true;
-
-    /* On the way to the profile's badges: nothing here to reconcile, and
-       the stored hint has done its job. */
-    if (linkNamesBadges) {
-      try {
-        sessionStorage.removeItem("history-tab");
-      } catch {
-        /* private mode */
-      }
-      return;
-    }
-
-    /* Hist5c pin 11 — rewrite any legacy `?tab=` value to the
-       canonical Hist5 value on first mount. Share-cards / push
-       notifications / bookmarks from before the tab consolidation
-       still land on the right surface; the URL bar reflects the
-       new contract once they arrive. A value that named a discipline
-       opens its page, and Performance opens the score's details. */
-    if (tabFromUrl && LEGACY_TAB_REDIRECTS[tabFromUrl]) {
-      const legacyView = LEGACY_TAB_TO_VIEW[tabFromUrl];
-      if (legacyView || tabFromUrl === RETIRED_PERFORMANCE_VIEW) {
-        // One update: two setSearchParams calls in a tick overwrite
-        // each other.
-        setSearchParams(
-          (params) => {
-            const updated = new URLSearchParams(params);
-            updated.delete("tab");
-            if (legacyView) updated.set("view", legacyView);
-            else updated.set(SCORE_PARAM, SCORE_DETAILS);
-            return updated;
-          },
-          { replace: true }
-        );
-      } else {
-        setFilter(LEGACY_TAB_REDIRECTS[tabFromUrl]);
-      }
-    }
-
-    let hintedTab: FilterTab | null = null;
-    if (typeof window !== "undefined") {
-      const hashRaw = window.location.hash.replace(/^#/, "");
-      if (VALID_TABS.includes(hashRaw as FilterTab)) {
-        hintedTab = hashRaw as FilterTab;
-      } else if (LEGACY_TAB_REDIRECTS[hashRaw]) {
-        // #running / #lifting etc. legacy hash deep-links also redirect.
-        hintedTab = LEGACY_TAB_REDIRECTS[hashRaw];
-      }
-    }
-    if (!hintedTab) {
-      try {
-        const stashedRaw = sessionStorage.getItem("history-tab");
-        if (stashedRaw) {
-          if (VALID_TABS.includes(stashedRaw as FilterTab)) {
-            hintedTab = stashedRaw as FilterTab;
-          } else if (LEGACY_TAB_REDIRECTS[stashedRaw]) {
-            hintedTab = LEGACY_TAB_REDIRECTS[stashedRaw];
-          }
-        }
-      } catch {
-        /* private mode — nothing to read */
-      }
-    }
-    // Promote to URL only if URL doesn't already have a tab and
-    // the hint isn't "analytics" (which is the URL-clean state).
-    if (!tabFromUrl && hintedTab && hintedTab !== "analytics") {
-      setFilter(hintedTab);
-    }
-    // Clear the side-channel hints regardless — URL now owns the
-    // state, side-channels were one-shot entry points.
-    try {
-      sessionStorage.removeItem("history-tab");
-    } catch {
-      /* private mode */
-    }
-    /* The retired Performance page. `?view=performance` and the
-       `#performance` anchors (Home's row, PR #635, and older bookmarks)
-       named a page, and before that a section of one long scroll; the
-       score's details open on the overview now. The render above already
-       opened them; this moves that into the URL, which drops the hash and
-       the dead `view`. Skipped when a legacy `?tab=` rewrite is in
-       flight: two updates in one tick overwrite each other, and that
-       rewrite says where it lands. Every other hash was a one-shot tab
-       hint, and is stripped. */
-    const currentHash =
-      typeof window !== "undefined"
-        ? window.location.hash.replace(/^#/, "")
-        : "";
-    const legacyRewrite = !!(tabFromUrl && LEGACY_TAB_REDIRECTS[tabFromUrl]);
-    const retiredView = viewFromUrl === RETIRED_PERFORMANCE_VIEW;
-    if (
-      !legacyRewrite &&
-      (retiredView || (PERFORMANCE_ANCHORS.has(currentHash) && !viewFromUrl))
-    ) {
-      setSearchParams(
-        (params) => {
-          const updated = new URLSearchParams(params);
-          if (retiredView) updated.delete("view");
-          updated.set(SCORE_PARAM, SCORE_DETAILS);
-          return updated;
-        },
-        { replace: true }
-      );
-    } else if (currentHash) {
-      window.history.replaceState(
-        null,
-        "",
-        window.location.pathname + window.location.search
-      );
-    }
-    // Intentionally only on mount — the ref guard ensures this
-    // runs once per page load even if React renders the effect
-    // multiple times.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Hist4: range persisted via URL `?range=` per the lock's "Tab +
   // range persistence via URL search params" pin. Default '1M'
@@ -950,16 +724,17 @@ export default function History() {
     [lifetimeRuns.runs, range, unit]
   );
 
-  // Per-group recovery chips for the muscle heat map (Tier-2 #6 second
-  // half). NOW-state — always computed over the last RECOVERY_LOOKBACK_DAYS
-  // regardless of the page's TimeRange (the card labels the carve-out).
+  // Each muscle's recovery chip on the Lifting page's muscle card (Tier-2
+  // #6 second half; Hist7 moved them from the map's legend onto its rows).
+  // NOW-state — always computed over the last RECOVERY_LOOKBACK_DAYS
+  // regardless of the page's TimeRange.
   const muscleRecovery = useMemo(() => {
     const lookbackKey = localDateString(
       addLocalDays(parseLocalDate(range.todayKey), -RECOVERY_LOOKBACK_DAYS)
     );
     const recent = workouts.filter((w) => w.date >= lookbackKey);
     const hits = hitsFromWorkoutDocs(recent);
-    return recoveryForHeatMapGroups(
+    return recoveryByJudgementMuscle(
       computeMuscleRecovery(hits, range.todayKey)
     );
   }, [workouts, range.todayKey]);
@@ -1406,12 +1181,6 @@ export default function History() {
      period" heading, range or range card. */
   const keepsDayOneShape = isAnalyticsColdStart || dayOneExpected;
 
-  /* The Badges tab is on the profile now: a link that named it goes to
-     the person's own badge collection. */
-  if (linkNamesBadges && uid) {
-    return <Navigate to={badgeShelfPath(uid)} replace />;
-  }
-
   /* One visit for the page's charts: each comes in once (owner,
      29 November 2026), and a view switch that brings one back draws it
      as it stands. */
@@ -1766,7 +1535,10 @@ export default function History() {
                     <div data-section-cards="" className="space-y-3">
                       <SectionErrorBoundary sectionName="muscles">
                         <AnalyticsMuscles
-                          data={liftingData.muscleData}
+                          rows={liftingInsight.muscles}
+                          weeks={liftingInsight.muscleWeeks}
+                          firstWeek={liftingInsight.muscleFirstWeek}
+                          soFar={liftingInsight.musclesSoFar}
                           onOpen={() => setView("lifting")}
                         />
                       </SectionErrorBoundary>
@@ -2035,17 +1807,13 @@ export default function History() {
                         }
                       />
                     </SectionErrorBoundary>
-                    <SectionErrorBoundary sectionName="muscle-volume">
-                      <MuscleVolumeCard
+                    <SectionErrorBoundary sectionName="muscle-week">
+                      <MuscleWeekCard
                         rows={liftingInsight.muscles}
                         weeks={liftingInsight.muscleWeeks}
+                        firstWeek={liftingInsight.muscleFirstWeek}
+                        soFar={liftingInsight.musclesSoFar}
                         focus={focusLabel(liftGoal ?? "general")}
-                      />
-                    </SectionErrorBoundary>
-                    <SectionErrorBoundary sectionName="muscle-heatmap">
-                      <MuscleHeatMap
-                        data={liftingData.muscleData}
-                        accentColor={THEME.lifting}
                         recovery={muscleRecovery}
                       />
                     </SectionErrorBoundary>

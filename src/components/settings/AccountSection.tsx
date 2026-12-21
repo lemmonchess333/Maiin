@@ -426,8 +426,6 @@ function AccountSectionContent({
         title="Sign out or delete"
         subtitle="Sign out, delete account"
       >
-        {/* The exports moved to the Your data page (/settings/data), the
-            Data & Storage section Set1 placed them in. */}
         <SettingsGroup>
           <SettingsRow
             icon={LogOut}

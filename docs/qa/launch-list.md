@@ -26,7 +26,7 @@ headings it came from.
 
 **The count.** 127 backlog rows became 48 checks: 20 on the phone, 13 in
 consoles and 15 an agent can prove from this repo; phone check 21 was
-added on 1 December 2026. All 15 agent checks were proven on 29 November
+added on 1 December 2026 and phone check 22 on 19 December. All 15 agent checks were proven on 29 November
 and are ticked below with their evidence. 11 rows were obsolete and are
 ticked in the backlog with what replaced them. The other 824 rows are
 after-launch work.
@@ -109,7 +109,9 @@ submitting".
       to the user and none is used for tracking; Crash Data is there for
       app functionality; Email Address and Other Usage Data also carry
       "Developer's Advertising or Marketing"; Photos and Health and
-      Fitness need no change for Cloud Vision or sleep and heart.
+      Fitness need no change for Cloud Vision or sleep and heart, and
+      Fitness covers the runs read from Apple Health (Run31), which are
+      stored with the account as every run is.
       From: "Privacy and consent for App Review"; "Crash reports from the
       phone"; "The emails a person chose"; "Photos other people see are
       screened for nudity"; "Readiness, and the Health plugin that reads
@@ -174,14 +176,16 @@ submitting".
       "Share usage analytics turns Google Analytics off".
 - [ ] **6. Each permission prompt, once, with its reason.** On a fresh
       install: open the food camera, save a share card's image to Photos,
-      start a first run with auto-pause on, connect Apple Health, and after
-      a first workout tap Remind me (and pair a heart rate strap if you
+      start a first run with auto-pause on, connect Apple Health, tap Add
+      your runs from Apple Health on Home, and after a first workout tap
+      Remind me (and pair a heart rate strap if you
       have one). Passing: each iOS prompt comes only at that moment, its
       words say why, and refusing it still lets the flow go on.
       From: "Privacy and consent for App Review"; "The one ask for
       notifications"; "Auto-pause reads the phone's motion as well as GPS";
       "Readiness, and the Health plugin that reads sleep and heart"; "Steps
-      offer a change to activity level".
+      offer a change to activity level"; "Runs from Apple Health: asked
+      once, then added".
 - [ ] **7. The AI question.** On a Pro or trial account that has never been
       asked, take a meal photo in Food. Passing: "Send food to Google for
       analysis?" shows over the scanner and Allow analyses that photo; on a
@@ -309,6 +313,15 @@ submitting".
       still starts.
       From: "The weather in the app at all"; "A hot-day run, no strap";
       "An extreme day".
+- [ ] **22. The tab bar gets you everywhere.** Added 19 December 2026: on
+      iPhone the tabs are now the system's own bar, drawn over the page, so
+      a sheet's buttons could sit under it. Tap each of the five tabs, then
+      log a meal from Food's sheet, start and finish a lift, and open a
+      run's setup. Passing: every tab opens its page; every sheet, dialog
+      and full-screen view opens over the bar, never under it, with its
+      buttons tappable; the bar is back when each closes; and the last
+      row of a long page scrolls fully clear of it.
+      From: "The iPhone's own tab bar".
 
 ## Proven by an agent
 

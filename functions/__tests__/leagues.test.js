@@ -86,6 +86,16 @@ describe("a standing's figures", () => {
     ).toMatchObject({ done: 1 });
   });
 
+  it("counts a run added from Apple Health only when a device recorded it (Run31)", () => {
+    const added = (i, recordedByDevice) =>
+      run(day(i), {
+        healthImport: { workoutId: `A${i}`, sourceId: "x", recordedByDevice },
+      });
+    expect(
+      figures({ runs: [run(day(0)), added(1, true), added(2, false)] })
+    ).toMatchObject({ done: 2 });
+  });
+
   it("adds the plan's run days, counted as the app counts them", () => {
     expect(
       figures({

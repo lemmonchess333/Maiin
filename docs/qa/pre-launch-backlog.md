@@ -13,6 +13,121 @@ without a file ("the Cloud Functions deploy gotchas", "the Food9 lock",
 
 Manual checks deferred from work that already shipped to a feature branch. Burn down before launch — automated tests + tsc + lint cover the basics, but these need eyes on a real device or production-like environment.
 
+## The iPhone's own tab bar (DESIGN_DECISIONS §14z, 19 December 2026)
+
+On iPhone the five tabs are UIKit's `UITabBar` (`TroposTabBarPlugin.swift`),
+driven by the page (`NativeTabBar`). Unit tests pin what the page sends and
+what a tap does, and the iOS Simulator run on the pull request showed the
+bar; what only a phone shows is how it feels in the hand.
+
+- [ ] **It is the system's bar.** On iOS 26 or later, Passing: the bar is
+      the system's glass with the selection capsule; on iOS 18 the
+      system's frosted bar. Our five icons, outline when closed and filled
+      when open, in the label colour; no tab lit on Settings or `/upgrade`.
+- [ ] **Taps.** Passing: a tab opens at once; tapping the open tab
+      scrolls its page to the top, and on Social refreshes the feed; from
+      a page under a tab (Train's plan) its tab goes back to Train.
+- [ ] **It steps aside.** Passing: it goes on a pushed page (Settings, a
+      workout, a run's page), while the keyboard is up, on the run screen
+      and on Pro, and while any sheet, dialog, the camera or the guide's
+      card is open; it comes back when they close, with no gap or overlap
+      at the foot of the page and the mini bar of a live session just
+      above it.
+- [ ] **Social's dot.** With something unread in the tray, Passing: a
+      small dot in the label colour on Social, and VoiceOver reads
+      "Social, new activity, tab, 4 of 5".
+- [ ] **Theme and text size.** Passing: switching Light and Dark in
+      Units & appearance turns the bar with the page; at the largest
+      accessibility text size a long press on a tab shows its name large.
+
+## What fits the rest of today (18 December 2026)
+
+Food offers up to three of the person's own foods at portions that fit
+what today has left (`src/lib/finishMyDay.ts`; GLOSSARY "What fits").
+Unit tests pin the rules and the page, and the emulator rig showed the
+row and the list in both themes and at 320 px with double-size text. What
+only a real diary shows is whether the foods offered are ones a person
+would want.
+
+- [ ] **A real week's suggestions make sense.** On an account with seven
+      or more days of food logged, open Food late in a day with 150 kcal
+      or more left. Passing: "What fits the rest of today" is under the
+      composer (or "Your usual" is, never both), its list holds foods you
+      really eat at portions you would really have, none already logged
+      today, and Log adds the food at that portion with an Undo toast.
+- [ ] **It stays out of the way.** Passing: no row on a morning with
+      most of the day still to eat, none once under 150 kcal is left or
+      the day is over its target, and no notification at any point.
+
+## Barcode on iPhone: Apple's scanner only, never the old screen under it (17 December 2026)
+
+On an iPhone with Apple's scanner (VisionKit), Barcode is Apple's full-screen
+scanner alone. `FoodCameraModal` used to draw its own barcode screen under it
+(frame, "Point at a barcode", the moving line, library and flip buttons, and a
+free account's locked Meal and Label tabs), which the owner met on build 32
+whenever Apple's closed. Now the sheet under it is the plain dark stage, one
+native scan is asked for at a time and its answer is never dropped, and a camera
+that cannot be had closes with "Couldn’t open the camera" rather than falling
+back to that screen. Unit tests pin the web side; the native plugin's changes
+(the next sheet waits for the last one to go, a refused sheet is answered, the
+camera restarts after leaving the app) only a phone shows.
+
+- [ ] **Close goes back to Food.** On a free account, tap Food's scan button:
+      Apple's scanner opens. Tap its close button. Passing: you are back on
+      Food, with no "Point at a barcode" screen at any point, opening or
+      closing.
+- [ ] **A product scans and logs.** Scan a packet's barcode. Passing: the
+      product's sheet opens over Food with no scanner screen left behind.
+- [ ] **Leaving the app mid-scan.** Open the scanner, swipe to the app
+      switcher (or open Control Centre), and come back. Passing: Apple's
+      scanner is still there and scanning; close returns to Food.
+- [ ] **Pro: back to the mode you left.** On a Pro account, open the scanner
+      on Meal, switch to Label, then Barcode, and close Apple's scanner.
+      Passing: the scanner is on Label with its live camera.
+
+### Apple's scanner screen: the box, Type the number, the mode switch (17 December 2026)
+
+Apple's screen now has what the reference food apps draw around their
+scanners (MyFitnessPal, Yazio, Lifesum, MacroFactor, Cal AI): a box with "Line
+up the barcode in the box" under it, read only there; Type the number at the
+foot, with the same check as `src/lib/barcodeNumber.ts`; and, for Pro, the
+camera's Meal / Barcode / Label switch above it. The Swift has no simulator
+path (VisionKit needs a real camera), so only a phone shows any of it.
+
+- [ ] **The box.** Open the scanner. Passing: a rounded box with dimming
+      around it and "Line up the barcode in the box" under it; a barcode held
+      in the box scans, and one held at the screen's edge, outside it, does
+      not.
+- [ ] **Type the number.** Tap Type the number and type the digits under a
+      packet's barcode. Passing: the product opens as from a scan. Type one
+      digit wrong first: the box stays, saying "That number doesn’t match a
+      barcode. Check the digits." Cancel goes back to scanning.
+- [ ] **Pro: the switch.** On a Pro account, open the scanner on Meal and tap
+      Barcode. Passing: Apple's screen shows Meal / Barcode / Label with
+      Barcode chosen; tapping Label goes to the Label camera. On a free
+      account the switch is not there.
+- [ ] **Large text.** With the largest text size in Settings, open the
+      scanner. Passing: the hint, the switch and Type the number all fit, none
+      under the box.
+- [ ] **Closing goes straight back to Food.** Open the scanner from Food's
+      camera and tap its X. Passing: Apple's screen slides away onto Food, with
+      no black screen and second X on the way (build 33 showed both for a
+      moment). Scan a packet: Food says "Fetching nutrition…" and the product
+      opens.
+
+### Train's scrolled header stays on Train (18 December 2026)
+
+Since #3874 keeps the five tabs mounted, a scrolled Train left its "Train"
+pill, Start and the fade under them over Home, Food, Social and Progress,
+cutting off their tops (TestFlight build 33). The bar is portalled out of the
+tab, and React hides a kept tab without reaching it; `PageShell` now hides it
+with its tab. The rig and `PageShell.test.tsx` show it; a phone confirms.
+
+- [ ] **Tops stay whole.** On Train, scroll down until the "Train" pill shows,
+      then tap Home, Food, Social and Progress. Passing: each page's own top
+      (Home's date, Food's Today, Social's Together / Feed, Progress's title)
+      shows, with no "Train" or Start pill over it.
+
 ## Food text box on iPhone: no mic button, keyboard dictation works (#3842, 13 December 2026)
 
 The iPhone app has no microphone permission declared (`NSMicrophoneUsageDescription`),
@@ -692,10 +807,13 @@ their 30 days go first and the others do not get their 30 days again.
       that edit is a write. For the same reason, a meal still at "goes
       soon" an hour after a run was written after it was deleted (the
       photo-field purge, an edit); it goes 30 days after that write.
-- [ ] **The photo-field purge runs after this job's first run.** Passing:
+- [x] **The photo-field purge runs after this job's first run.** Passing:
       `jobRuns/purgeSoftDeletedMeals` shows a finished run before the
       `apply` run of "Purge legacy meal photos" (#3465's rows under "Legacy
       meal photos in Storage"), if both are still to do.
+      Moot (2026-12-19): the purge's dry run `44951557005` (21 Nov) found 0
+      of 87 meals holding a photo field, so no `apply` ran, and the script
+      was removed with Compat1.
 
 ## A purchase the store has, before Pro is on (2026-11-10)
 
@@ -1302,7 +1420,7 @@ field. The unit suites, the functions suites and the rules suite (CI's
 emulator) cover each part; only a deploy, real accounts and a phone can
 confirm the triggers, the indexes and the share sheet.
 
-- [ ] **Deploy, then backfill once.** After Deploy production has shipped
+- [x] **Deploy, then backfill once.** After Deploy production has shipped
       (the Firestore step waits for the `sessions.activityId`,
       `sessions.authorId` and `spaceWeeks.spaceWeek` indexes and the two
       `spaceWeeks` composites to be READY), run
@@ -1312,6 +1430,12 @@ confirm the triggers, the indexes and the share sheet.
       Functions logs for `onSpaceMemberWritten` and the session triggers:
       no `FAILED_PRECONDITION` (a missing index) after the first session
       saved.
+      Done 15 Nov 2026: Backfill Space sessions run `43729535746`, green.
+      Both passes read 73 Spaces and 7 members, recounted 7 weeks (so the
+      week's count and sum queries were served) and printed `rowsAdded: 0`:
+      no member had a public session of the last four weeks to bring in.
+      Its log step read "No missing-index errors in the last two days." The
+      script and workflow were removed with Compat1 (19 Dec 2026).
 - [ ] **A public session reaches the Space; a narrower one does not.**
       Accounts A and B are both in Runners. A finishes a run shared with
       everyone. Passing: on B, Runners → Sessions shows A's run within a
@@ -1693,6 +1817,9 @@ trigger runs in production and the two apps agree.
       that made it run by itself. Both passes printed `checked: 0`,
       `mirrored: 0`, `removed: 0`: production had no blocks yet, so the
       trigger alone keeps the mirror from here.
+      STATUS 2026-12-19: every run since printed the same, the last
+      `48421611806` on 9 Dec. The script and workflow were removed with
+      Compat1.
 - [ ] **Block from one account, look from the other.** On two phones (or
       a phone and the web build), account A follows B and both have shared
       a public session; A blocks B from B's profile. Passing, on B, without
@@ -1721,7 +1848,7 @@ deploy and two real accounts can confirm the rest.
       Indexes → Single field, the exemption for `lifters.uid` (collection
       group) reads Enabled: without it an account's deletion fails on its
       sweep.
-- [ ] **The workouts saved before it, backfilled once.** After the row
+- [x] **The workouts saved before it, backfilled once.** After the row
       above passes (the functions deployed and `lifters.uid` Enabled), run
       the Backfill lift boards workflow (Actions, or a dated line in
       `.github/backfill-lift-boards.request` on main), which runs
@@ -1730,7 +1857,12 @@ deploy and two real accounts can confirm the rest.
       Passing: it ends with `"dryRun": false` and an
       `entriesWritten` count, and a second `apply` run changes nothing
       (it is safe beside the live triggers). Put the date here:
-      not yet.
+      28 Nov 2026, Backfill lift boards run `46140458954`. The dry run read
+      8 accounts, 39 workouts, 33 with a barbell lift and 0 lifters with
+      one in a shared post; the apply ended `"dryRun": false`,
+      `entriesWritten: 0`. With no shared lifter there was no entry to
+      place, so no second run was made. The script and workflow were
+      removed with Compat1 (19 Dec 2026).
 - [ ] **A board seen from two accounts.** Account B follows A (accepted).
       A logs Bench Press and shares the workout with followers. Passing, on
       B's Bench Press page, Leaderboard: A's row with A's heaviest set, in
@@ -1988,11 +2120,15 @@ shows the triggers deployed and the counts landing.
       `followers` one higher and `followCounts/{second uid}` has
       `following` one higher, and the first account's profile, opened from
       the second, shows the new number. Unfollow: both go back.
-- [ ] **Every account counted.** Run the "Backfill follow counts" workflow
+- [x] **Every account counted.** Run the "Backfill follow counts" workflow
       (Actions → Run workflow, or a dated line in
       `.github/backfill-follow-counts.request` on main) only after the
       row above passes. Passing: the first pass prints the accounts it
       counted and the second pass ends with `changed: 0`.
+      Done 10 Nov 2026: Backfill follow counts run `42910000101`. The first
+      pass counted 7 accounts and stored 14 numbers (`changed: 14`); the
+      second ended `changed: 0`. The script and workflow were removed with
+      Compat1 (19 Dec 2026).
 - [ ] **Then close the lists.** Merge the rules change that lets only the
       two people on a follow read it, and only the owner list their own
       (its pull request names this row). Not before the backfill: an
@@ -2850,6 +2986,14 @@ On an iPhone Duo:
       capsule clears the side column. If either fails, a side rail
       (Tropos decision 6 in `docs/ios/iphone-duo.md`) is the thing to
       reconsider.
+- [ ] **UIKit's tab bar on the Duo** (since #3884, DESIGN_DECISIONS §14z):
+      on the outer display and on the inner one open on its side, the bar
+      stays at the foot across the width with its five tabs clear of the
+      side column, a tab's tap opens its page, and the page above leaves
+      the bar's height and no more (`sizeChange`). A sheet still steps the
+      bar aside. If the system moves the bar to the side by itself, note
+      it here: the page would then leave room at the foot for nothing.
+      (sim)
 - [ ] **Standing up** (the inner display turned upright): one column, and a
       sheet a phone's width, centred.
 - [ ] **Fold mid-set and mid-rest**: the set in hand's figures, the logged
@@ -3412,6 +3556,11 @@ to every client, and `functions/scripts/purgeLegacyFoodPhotos.js` deletes
 the objects and the meal fields. The rows that run it are under "Legacy
 meal photos in Storage (uploaded before Food9)" below.
 
+STATUS 2026-12-19: the purge's dry run on 21 November (run `44951557005`)
+found no object under `food-photos/` and no meal holding a photo field, so
+no `apply` ran. The script, its workflow and the account-deletion sweep of
+the prefix were removed with Compat1.
+
 - [ ] **Public photos can be fetched, not listed (2026-10-25).** Space-post
       and profile photos grant `get`, not `read`, so nobody can list a
       person's folder; a deleted Space post's photo is now deleted with it
@@ -3962,14 +4111,18 @@ photo field`; Firebase console → Storage has no `food-photos`
       has the command.)
       Verified 2026-12-14: dry run `44951557005` printed `DRY RUN: 0
 object(s) under food-photos/ and 0 of 87 meal(s) hold a photo field`.
-- [ ] **An older build.** After the purge, a TestFlight build from before
+- [x] **An older build.** After the purge, a TestFlight build from before
       this change, on an account with a meal scanned before 18 August 2026. Passing: that meal's row shows our drawing of the food, not a
       broken picture (the row falls back when its photo fails to load).
-- [ ] **Then the account-deletion sweep can go.** Once the purge has run,
+      Moot (2026-12-19): no meal held a photo URL (dry run `44951557005`,
+      21 Nov: 0 of 87), and Compat1 serves no older build.
+- [x] **Then the account-deletion sweep can go.** Once the purge has run,
       `food-photos/__UID__/` in `STORAGE_PREFIX_TEMPLATES`
       (`functions/accountDeletion.js`) lists an empty prefix on every
       deletion. Taking it out is optional and needs its test
       (`accountDeletion.test.js` counts the prefixes) changed with it.
+      Done 2026-12-19 (Compat1): the dry run found the prefix empty, so the
+      sweep and its test entries were removed with the purge script.
 
 ## Tooltip + Coachmark primitive (`claude/tooltip-primitive`)
 
@@ -4284,11 +4437,13 @@ Affects: `functions/lib/raceDayCompletion.js`, new `functions/lib/raceTemplateId
 
 - [x] _(Proven 2026-10-17: Deploy production run 39063239262 (0b6e7b98, 2026-10-17), functions/deploy job 117489508070: scripts/verify-deployed-functions-source.py byte-compares the deployed zip with the uploaded source and logged 'Verified deployed source: dailyRaceReconciliationSweep, version 202' and 'onRunCreated, version 262'. onRunCreated's comparison includes lib/raceDayCompletion.js, which requires ./raceTemplateIds at line 43, and lib/raceTemplateIds.js lists marathon_race. Caveat: in the script's targets dict, the key dailyRaceReconciliationSweep appears twice, so its second entry (index.js, raceReconciliation.js, runModeResolution.js, dateUtils.js) replaces the first, which listed raceDayCompletion.js. raceTemplateIds.js is not compared for any function. One deploy uploads one source archive, so this is not a real risk, but it is worth a one-line fix (merge the two entries).)_ **Deployed-source spot-check (do this first).** In the Console (`console.cloud.google.com/functions/details/us-central1/dailyRaceReconciliationSweep/source`, then `…/onRunCreated/source`), confirm the bundle contains `require("./raceTemplateIds")` and the string `marathon_race`. This is a `.js` change so the bundle-hash dedup should not bite, but green CI is still not proof — re-run Deploy production (`deploy-production.yml`) via `workflow_dispatch` if absent.
 - [x] _(Proven 2026-10-17: Same evidence as line 1208. The marathon-with-lifting journey saves an app-shaped templated race run on race day, runs onRunCreated's real recovery-entry step and asserts recovery follows. The journeys job is green on main (run 39073527575).)_ **A completed race now clears the no-show.** Log a race-templated run on a race-prep user's race date at ≥95% of planned distance. `onRunCreated` logs should include `recovery-entry written for {uid}`, and `programState.runPlan.phase` should flip to `"recovery"` with the race-day runDay id appended to `completedRaces[]`. Pre-fix this never happened for any user.
-- [ ] **Past races are not retroactively repaired — and there is a 14-day point of no return.** Verified mechanism, not a guess: `_needsRaceNoShowEvaluation` bails on `raceDayRunDay.status !== "planned"`, so once a slot is `race_no_show` the sweep never re-evaluates it. The predicate fix therefore does NOT self-heal past races. Two windows:
+- [x] **Past races are not retroactively repaired — and there is a 14-day point of no return.** Verified mechanism, not a guess: `_needsRaceNoShowEvaluation` bails on `raceDayRunDay.status !== "planned"`, so once a slot is `race_no_show` the sweep never re-evaluates it. The predicate fix therefore does NOT self-heal past races. Two windows:
   - **Within 14 days of the race** the state is recoverable by the user: PR-D locked `race_no_show` as a soft-terminal status (`LEGAL_TRANSITIONS.race_no_show: ["planned"]`), surfaced as the **Restore** action on the locked day in `DayActionSheet`. Nothing automatic clears it — the lock deliberately made recovery a user action.
   - **Past 14 days** the sweep's L4 auto-exit (`NO_SHOW_EXIT_GRACE_DAYS = 14`) returns the user to `runMode: "freeform"` and nulls `raceGoal` on both the profile and the runPlan. Restoring the runDay after that does NOT bring the race goal back — the user has to re-declare the race. So any user whose race passed >14 days before the fix deployed has silently lost their race goal.
 
   Decide whether to backfill. With one pre-launch user this is likely a manual repair rather than a migration, but it is a real user-visible residue of the original bug, not a deploy failure — don't read a clean sweep log as "nobody was affected".
+
+  Closed 2026-12-19, no backfill (Compat1, owner 19 December 2026: until the first App Store release the code keeps nothing for old accounts or for data saved before a change). About three people use Tropos; anyone whose race goal was dropped declares the race again.
 
 ## Race started outside the plan — the second half of the same bug
 
@@ -4301,7 +4456,7 @@ For those users the post-#1775 behaviour was the pre-#1775 behaviour: no recover
 - [x] _(Proven 2026-10-17: Deploy production run 39063239262 (0b6e7b98, 2026-10-17), functions/deploy job 117489508070: scripts/verify-deployed-functions-source.py byte-compares the deployed zip with the uploaded source and logged 'Verified deployed source: dailyRaceReconciliationSweep, version 202' and 'onRunCreated, version 262'. Current functions/lib/raceDayCompletion.js has `typeof savedRun.distance !== "number"` at line 137, ahead of the isRaceTemplateId call at line 145 inside the `plannedDistanceMeters <= 0` branch (line 138), and onRunCreated's byte comparison includes that file. The sweep reaches it through lib/raceReconciliation.js, which is byte-verified (same caveat as line 1461).)_ **Deployed-source spot-check (do this first).** Console → `dailyRaceReconciliationSweep/source` and `onRunCreated/source`: `isStrictRaceRun` should read `typeof savedRun.distance !== "number"` BEFORE any `isRaceTemplateId` call, and the `isRaceTemplateId` call should sit inside the `plannedDistanceMeters <= 0` branch. `.js` change so the bundle-hash dedup shouldn't bite — verify anyway.
 - [x] _(Proven 2026-10-17: Pinned in functions/**tests**/recoveryEntry.test.js 'DOES write for a full-distance race started outside the plan' and in raceDayCompletion.test.js 'accepts an UNTEMPLATED run that went the distance' (actualTemplateId: null). The sweep side is in dailyRaceReconciliationSweep.test.js '\_hasStrictRaceMatch returns TRUE for a full-distance run whatever template it carries'. The deployed source matches (run 39063239262).)_ **An untemplated race clears the no-show.** On a race-prep test account, log a run on the race date at ≥95% of the planned distance WITHOUT starting it from the scheduled slot. `onRunCreated` logs should include `recovery-entry written for {uid}`; `programState.runPlan.phase` flips to `"recovery"`. Pre-fix this never happened for a freeform start.
 - [x] _(Proven 2026-10-17: Pinned in functions/**tests**/recoveryEntry.test.js 'does not write when the saved run is short of the ≥95% bar', raceDayCompletion.test.js 'still refuses an untemplated run that did NOT go the distance' and 'rejects below 95%' (9000/10000), and dailyRaceReconciliationSweep.test.js 'returns false for an untemplated run that is short of the bar'.)_ **The distance bar is still live.** Same account, a run at ~90% of planned on race date must NOT enter recovery and must still read as a no-show — the fix removed the tag gate, not the ≥95% one.
-- [ ] **Same backfill question as #1775, now wider.** That row's 14-day point of no return applies to this population too, and it is the larger one: pre-fix, only races launched from the slot were ever recognised. Any user whose race passed >14 days before this deploys has silently lost their race goal and must re-declare it. A clean sweep log is not evidence nobody was affected.
+- [x] **Same backfill question as #1775, now wider.** That row's 14-day point of no return applies to this population too, and it is the larger one: pre-fix, only races launched from the slot were ever recognised. Any user whose race passed >14 days before this deploys has silently lost their race goal and must re-declare it. A clean sweep log is not evidence nobody was affected. Closed 2026-12-19, no backfill, as the row above (Compat1).
 
 ## PR-L bugfix verification (PR #815)
 
@@ -5276,7 +5431,7 @@ or a phone.
 - [ ] **The triggers carry the goal.** After the Deploy production run that
       ships this, its deployed-source check passes, and the source of
       `onRunCreated` names `creditRunToCommunityGoals`.
-- [ ] **This month's goal is backfilled.** Only runs saved after the
+- [x] **This month's goal is backfilled.** Only runs saved after the
       deploy count by themselves. The "Backfill community goal" workflow
       adds the earlier ones: it runs by itself once merged, and Run
       workflow repeats it (for another month's goal if one is named). Its
@@ -5284,6 +5439,12 @@ or a phone.
       the live triggers. Passing: the workflow is green, the goal's
       document shows a `collectiveMeters` and `collectiveRunners` that look
       right for the month, and Together's Discover shows the goal.
+      Backfilled 2 Nov 2026: Backfill community goal run `41498222621` on
+      `group-goal-2026-11-01` read 7 accounts and credited the one run
+      saved before the deploy; its second pass credited 0. Every later run
+      credited 0, the last `48421611744` (9 Dec) on December's goal. The
+      goal's document and Discover were not looked at for this note. The
+      script and workflow were removed with Compat1 (19 Dec 2026).
 - [ ] **A run moves the goal, and its delete takes it back.** On a phone,
       save a short run: the goal's figure goes up by its distance and the
       runner count by one if it was your first this month. Delete the run:
@@ -5345,7 +5506,7 @@ dispatch or a phone.
       `onChallengeParticipantWritten` (with `lib/medals.js`) and finds its
       retries on, and the Cloud Functions console shows it on
       `challenges/{challengeId}/participants/{uid}`, document write.
-- [ ] **Backfill the medals earned before the deploy (owner step).** Only
+- [x] **Backfill the medals earned before the deploy (owner step).** Only
       tiers reached after the deploy make medals by themselves. Once the
       trigger is deployed, Actions → "Backfill medals" → Run workflow,
       with the challenge id left empty (every challenge that ended in the
@@ -5356,6 +5517,11 @@ dispatch or a phone.
       the first pass prints a `written` count, and your own profile's
       Medals section shows a medal for each challenge you reached a tier
       in. Safe to run again, or beside the trigger.
+      Done 4 Nov 2026: Backfill medals run `41811928774` read 59
+      challenges and 4 participants holding a tier, and wrote 4 medals; its
+      second pass wrote 0. The profile's Medals section was not looked at
+      for this note. The script and workflow were removed with Compat1
+      (19 Dec 2026).
 - [ ] **No client can set the summary.** After the rules deploy, the
       rules check (verify-production-rules) is green, and from a signed-in
       browser console a `setDoc` of `medalSummary` on your own public
@@ -6280,7 +6446,7 @@ checks; the link and tooltip rows here still apply._
       the page does not jump, the six-week line gives way to the twelve-week
       chart, and the training load's range pills change its curve. Tap it
       again: the page closes back to the card.
-- [ ] **A saved link still lands.** Open `/history#performance` and
+- [x] _(Retired 2026-12-19: Compat1 keeps no code for links from older builds before the first release, so this address now opens the overview with Score details closed; `?score=details` holds it open.)_ **A saved link still lands.** Open `/history#performance` and
       `/history?view=performance` (a bookmark, or a link from before).
       Passing: each opens the overview with Score details open.
 - [ ] **The tooltip opens on a tap.** Tap the small "i" beside
@@ -6296,7 +6462,7 @@ suites cover the fold, the links and who sees what; these need a phone.
 - [ ] **From the streak.** On Home tap the streak chip, then "See your
       badges". Passing: your profile opens with the Badges heading at the
       top of the screen and the whole collection open under it.
-- [ ] **A saved link to the tab.** Open `/history?tab=badges`. Passing: it
+- [x] _(Retired 2026-12-19: Compat1 keeps no code for links from older builds before the first release, so this address now opens Progress's overview; Home's streak sheet links to the profile's `?badges=all`.)_ **A saved link to the tab.** Open `/history?tab=badges`. Passing: it
       lands on your profile with the collection open, and Analytics shows
       two tabs, Analytics and Bests.
 - [ ] **Open and close.** On your profile tap "See all", then "Show
@@ -6333,7 +6499,7 @@ Captured in Chromium at 393 and 320 px; a phone has not drawn them.
 - [ ] **The plan on Account.** On a free account, Settings shows "Free"
       on the Account row; Account's first card opens the Pro page. On a
       trial it reads the days left.
-- [ ] **An old link.** From Safari or a note, open a saved link to
+- [x] _(Retired 2026-12-19: Compat1 keeps no code for links from older builds before the first release, so this address now opens Home; Lift plan is `/settings/lift-plan`.)_ **An old link.** From Safari or a note, open a saved link to
       `/settings/training` in the installed app. Passing: Lift plan
       opens.
 
@@ -7522,6 +7688,22 @@ Apple Health.
       stays on the day it started; the Health workout keeps its actual
       start and end.
 
+**The screens on the smallest watch** (found on the Watch simulator, 18 December 2026):
+
+- [ ] **K23. Nothing off the screen on a 40 or 41 mm watch.** At the
+      Watch's default text size. With a lift open: the exercise's name,
+      both steppers and Log set show without scrolling, and a rest shows
+      its time, +15s and Skip rest. With a run open: the four figures and
+      Pause (Resume when paused) show without scrolling, "152 bpm" on one
+      line, End run one scroll below. Passing: all of that, the screen's
+      round corners clip no button, and the − and + (35 pt tall on a 40 mm
+      watch, shorter than Apple's own) are easy to hit mid-set. The
+      simulator's frames (`ios-screens.yml`'s `watch` job, the
+      `watch-screens` branch: a 40 mm SE and a 46 mm Series 10) are the
+      reference; they cannot show the corners or a finger. Note the Watch
+      model. On an interval run the step fills the screen and Pause is a
+      scroll below it on every size: say if that got in the way.
+
 **Packaging, from the run that built the pilot** (G6):
 
 - [ ] **K22. Both apps signed.** The pilot run's logs show the Watch app
@@ -7654,7 +7836,7 @@ Unit-tested; no phone has drawn it.
       `age` and no `birthYear`. Passing: Profile's field is empty with "Until
       you add it, they use an age of N."; Nutrition keeps its Age field;
       adding a year in Profile turns Nutrition's Age read-only.
-- [ ] **A draft from before.** A setup draft saved at the review before this
+- [x] _(Retired 2026-12-19: Compat1 keeps no code for data an older build saved before the first release, so a draft with an age range is no longer read differently.)_ **A draft from before.** A setup draft saved at the review before this
       shipped. Passing: setup opens on About you for the year, and Back to
       review returns to the review.
 
@@ -7667,22 +7849,31 @@ no longer written: `fatigueScore`, `plateauResponses`, the plan's own
 `deloadSnapshot.fatigueScore`; `updatedAt` stays. The server deletes them
 silently on every programme command and never refuses a command or a plan
 save for one, so a stored plan, or an older app that still writes
-`fatigueScore`, keeps working. Tested against a fake and in the emulator
+`fatigueScore`, keeps working. The one exception, since Compat1 (19 December
+2026): a settings command that names `microloading`, which only an app from
+before then sends, is refused. Tested against a fake and in the emulator
 suite. Run these after Deploy production has shipped the change (the
 functions go out before the web build; the iOS build comes later), from
 the repo root with the usual operator credentials. The script is
 `functions/scripts/stripRetiredProgramFields.js`.
 
-- [ ] **Dry run.** Run the script with `--project adaptive-fitness-af8bb`
+- [x] **Dry run.** Run the script with `--project adaptive-fitness-af8bb`
       and nothing else. Passing: a JSON report with `dryRun: true`, `plans`
       about the number of accounts with a plan, and a count for each of the
       seven fields (`fatigueScore` close to `plans`); nothing written.
-- [ ] **Strip.** The same command with `--apply` added. Passing: `stripped`
+      Done 15 Nov 2026 by the App1 data cleanup workflow, run
+      `43730653184`: "8 of 8 plan(s) carry a retired field", nothing
+      written.
+- [x] **Strip.** The same command with `--apply` added. Passing: `stripped`
       equals the dry run's `carrying`. If it stops partway (a plan deleted
       mid-run), run it again, from the start or with `--after` and the last
       printed `cursor`. A second dry run then shows `carrying: 0`, or only
       plans an older app has written `fatigueScore` back to, which the
       server deletes again on their next command. Nothing else is needed.
+      Done 15 Nov 2026, run `43730910060`: stripped 8 plans, and its
+      recount read 0 of 8. The counts on 18 Nov (runs `44219681773` and
+      `44233694983`) read 0 of 8 again. The script and workflow were
+      removed with Compat1 (19 Dec 2026).
 - [ ] **Lighter week on a stripped plan.** On a phone, on a plan the strip
       has run over, Apply lighter week, then Undo. Passing: both work and
       the week's sets come back as they were.
@@ -7807,6 +7998,10 @@ history; their line does not hold the removal back.
       Superseded: the removal merged in #3446, after #3385 moved the last test
       account off the mode, so a count before it is moot. (Triage for
       launch-list.md, 2026-11-29.)
+      STATUS 2026-12-19: the App1 data cleanup run `44233694983` (18 Nov)
+      moved the one account still on the mode to free running, and its
+      count then read "No account holds the structured run mode". The
+      script and workflow were removed with Compat1.
 
 ## One switch and one time per reminder; the app picks phone or push (App1 Q26, 2026-11-13)
 
@@ -7896,6 +8091,48 @@ card. Unit-tested; no phone has drawn it.
       Passing: the sheet's text says Tropos reads the daily step count to
       check the activity level the calorie target assumes.
 
+## Runs from Apple Health: asked once, then added (Run31, 2026-12-18)
+
+Affects: Home (the offer "Add your runs from Apple Health" to a plan with
+running, the question "Found 3 runs. Add them?", then a line for each run
+added since, with Remove), Settings → Apple Health (Runs, the switch), a
+run's page ("From Apple Health · Apple Watch"), and the Health permission
+text iOS shows. The web shows a sample and reads nothing. Unit-tested and
+drawn on the web with the sample; no phone has read a real workout.
+
+- [ ] **Which sources count for others.** Record a run on an Apple Watch,
+      one in another app that writes to Health (Strava or Nike Run Club),
+      and add one by hand in Health (Browse, Activity, Workouts, Add
+      Data). Then turn the switch on. Passing: the watch run shows "Apple
+      Watch" and no "Counts for you only"; the other two show "Counts for
+      you only". If a watch or iPhone run says "Counts for you only", its
+      `sourceId` (Console, filter `Health`) goes into `recordedByDevice`
+      in `healthRunImport.ts`.
+- [ ] **The question, once.** A plan with running, and runs in Health from
+      the last 30 days. Tap the offer on Home. Passing: iOS asks to read
+      workouts, its words naming running workouts; then the sheet lists
+      the runs; Add puts them in history and the week's count with a toast
+      saying how many, and the offer goes.
+- [ ] **No means no.** On a second account tap No thanks, and on a third
+      the ✕ on the offer. Passing: nothing is added, the offer does not
+      come back after a relaunch, and Settings → Apple Health shows the
+      switch off.
+- [ ] **Added as they arrive.** With it on, record a run on the watch,
+      let it reach Health on the phone, then open Tropos. Passing: Home
+      shows "Added from Apple Health" with the run within a few seconds;
+      Remove takes it out of history, it is not added at the next open,
+      and it is still in the Health app.
+- [ ] **Never twice.** With Save workouts to Apple Health on, record a run
+      in Tropos, and a phone-led watch run. Passing: neither is added a
+      second time.
+- [ ] **Counts for others.** In a league or a challenge, add the watch run
+      and the hand-entered one. Passing: the watch run moves the standing
+      and the other does not, and its page says "Counts for you, not in
+      leagues or challenges."
+- [ ] **A second phone.** Sign in to the same account on another iPhone.
+      Passing: Home offers it there, and iOS asks there before anything is
+      read.
+
 ## The weekly review ends on the week ahead (App1 Q36, 2026-11-13)
 
 Affects: the review's last card (`WeekAheadEnding`): the week's seven days
@@ -7930,46 +8167,50 @@ writes `adjustCaloriesForTraining`, `aiCalorieAdjustment`, `appleProductId`,
 `currentStreak`, `defaultVisibility`, `email`, `enableRolloverCalories`,
 `goal`, `lastLogDate`, `longestStreak`, `macroTargets`, `targetCarbs`,
 `targetFat`, `targetFiber`, `targetSodium`, `targetSugar`, `tdeeBase`,
-`updatedAt`, or `program.startWeight`; nothing read them. The rules still
-allow them (an older build's sign-up sends several, and the create checks
-every key), the callables drop them without a warning, and
-`functions/scripts/stripRetiredProfileFields.js` removes the stored copies.
-Unit-tested against the fake; the strip has not run on the real project.
+`updatedAt`, or `program.startWeight`; nothing read them. The rules
+allowed them (an older build's sign-up sends several, and the create checks
+every key) until Compat1 (owner, 19 December 2026: no code for builds from
+before the first App Store release), which refuses them and has the
+callables warn on one. A one-off strip removed the stored copies on 15
+November 2026 (7 of 7 profiles; a recount on 18 November read 0 of 7),
+and Compat1 removed the script.
 
 In this order:
 
-- [ ] **Ship a version older builds do not share.** The minimum-version
-      gate compares `package.json`'s `version` (1.2.0 when this merged, and
-      every build before it says 1.2.0 too). Raise it for the first release
-      that carries this change, then merge, let Deploy production finish,
-      and put that build on TestFlight and the App Store. Passing: Settings →
-      Support & legal shows the new version on the phone.
-- [ ] **Dry run.** From the repo root, with `npm ci` done in `functions/`
+- [x] **Ship a version older builds do not share.** Superseded by Compat1
+      (19 December 2026): the rules refuse the fields without waiting for
+      the version gate, so an older build's sign-up is refused instead.
+- [x] **Dry run.** From the repo root, with `npm ci` done in `functions/`
       and gcloud application-default credentials for the project:
       `node functions/scripts/stripRetiredProfileFields.js --project adaptive-fitness-af8bb`.
       Passing: it writes nothing and prints how many profiles hold each
       field (`lastLogDate` should be about every account: sign-up stored
       it as null).
-- [ ] **Strip.** The same command with `--apply`. It prints a checkpoint
+      Done 15 Nov 2026 by the App1 data cleanup workflow, run
+      `43730653184`: "7 of 7 profile(s) hold a retired field", nothing
+      written.
+- [x] **Strip.** The same command with `--apply`. It prints a checkpoint
       after each page of 200; if it stops, run it again with
       `--after <the last checkpoint's cursor>`, or from the start. Passing: a
       second dry run reports `holding: 0`, and one profile in the Firestore
       console has none of the fields above (and `program` has no
       `startWeight`). Each profile written fires `onRaceGoalWritten` once,
       which returns without reading anything.
-- [ ] **Raise the minimum version.** Once the new build has been out long
-      enough for people to update: Firestore console → `config/client` →
-      `minSupportedVersion` = the version from the first step. Passing: an
-      older build shows the update screen; the new one opens as normal.
-- [ ] **Dry run again.** An older build used before the raise may have
-      written a field back. Passing: `holding: 0`, or `--apply` once more
-      and then `holding: 0`.
-- [ ] **Then merge the follow-up** that deletes the RETIRED block from
-      `allowedUserFields()` in `firestore.rules` (and the Apple product id
-      from the two billing guards), the registry's `retired` entries, and
-      `RETIRED_PROFILE_FIELDS` in `functions/profileSanitizer.js`. Passing:
-      a sign-up on the current build (email, and Google or Apple) still
-      reaches setup.
+      Done 15 Nov 2026, run `43730910060`: stripped 7 of 7 profiles, and
+      its recount read 0 of 7. The console look at one profile was not
+      recorded.
+- [x] **Raise the minimum version.** Superseded by Compat1 (19 December
+      2026): it only kept older builds off before the rules refused their
+      fields, and the rules refuse them now.
+- [x] **Dry run again.** Closed 2026-12-19 (Compat1): the last counts, on
+      18 Nov (runs `44219681773` and `44233694983`), read 0 of 7, and the
+      rules now refuse a write of these fields, so no build can put one
+      back. The script and its workflow were removed.
+- [x] **Then merge the follow-up.** Done in Compat1 (19 December 2026):
+      the RETIRED block is gone from `allowedUserFields()` (and the Apple
+      product id from the two billing guards), with the registry's
+      `retired` entries and the sanitiser's list. A sign-up on the current
+      build reaching setup is the next row's check.
 - [ ] **This build, on a phone.** Sign up with email, finish setup, log a
       weigh-in and undo it, and log something that moves the streak.
       Passing: setup finishes; the weigh-in's undo puts the weight back;
@@ -8371,10 +8612,14 @@ is deleted). Unit-tested on both sides (`Home.firstVisitGuide.test.tsx`,
       Superseded: A6 (2026-11-22) puts the trial offer between Save your plan
       and Today. "Sign in with Apple at the end of setup" checks that flow.
       (Triage for launch-list.md, 2026-11-29.)
-- [ ] **A new account on an older build** (a TestFlight build from before
+- [x] **A new account on an older build** (a TestFlight build from before
       this change), against the deployed server. Passing: the console
       shows `activationJourneyVersion: 2` on the new profile, and setup
       lands on Today with no Pro page.
+      Superseded by Compat1 (19 December 2026): the server keeps no path for
+      a build from before App1. `completeOnboarding` ignores a journey
+      version sent to it and refuses the setup such a build sends (no birth
+      year, an older plan), so there is no older build's setup left to check.
 - [ ] **After Deploy production.** The deployed `completeOnboarding` source
       (Cloud console, Functions → completeOnboarding → Source) has
       `ONE_ACTIVATION_JOURNEY_VERSION` and no `activationCohort`. Then the
@@ -8515,7 +8760,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                              name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
@@ -8720,3 +8965,46 @@ Unit-tested (`pushNotifications.test.ts`); no browser or phone has shown it.
       second account that has push off, and wait for the first account's
       evening streak push time. Passing: no push for the first account
       reaches the phone.
+
+## The ghost of your own run on the same route (Run32 step 1, 2026-12-19)
+
+Affects: a run's page (`RunDetail`) and its 3D flyover (`RunFlyoverModal`).
+A run on a route run before (`src/lib/runGhost.ts`: it starts and ends
+within 150 m of the other run's start and end, its distance is within a
+tenth, and each line stays within 60 m of the other, in the same order)
+says "4th time on this route, 18 s faster than your best" under its stats.
+The runs are read from those of about its distance (`readRunTraces`,
+`useRouteHistory`). Replay and the flyover race a faded dot, your best
+before this run or last time ("Replay against"), with the gap ("12 s ahead
+of your best"). Nothing is stored, and the flyover's video leaves the
+ghost out. Unit-tested; no phone or browser has shown it.
+
+- [ ] **The ghost in the flyover.** On the iPhone, on an account with
+      three or more outdoor runs of one loop from the same place, open the
+      latest run's page and tap 3D Flyover. Passing: a faded dot in the
+      run colour, paler than the runner's, moves along the line on the 3D
+      ground (not floating apart from it, with 3D hills on and off), and
+      the row under the HUD's stats reads "N s ahead of your best" or
+      "N s behind your best", ending on the difference in the two runs'
+      times that the page's line gives. Tap Race last time. Passing: the
+      dot and the words move to last time's run, and the button reads
+      Race your best. With Reduce Motion on, scrubbing the timeline moves
+      the dot with the runner.
+- [ ] **Out of the video.** In the flyover with a ghost, tap Export and let
+      the video finish. Passing: the ghost's row goes while it records, no
+      faded dot shows in any frame of the shared video, and both come back
+      after.
+- [ ] **Replay.** On the same run's page, tap Replay. Passing: a faded dot
+      moves with the runner's on the map, and the pill at the map's top
+      right says the gap, clear of the back button at 1.35× and 2× text;
+      both go when the replay ends. Choose Last time under "Replay
+      against" and replay again. Passing: the pill says "last time".
+- [ ] **The line, and what is not the same route.** Passing: the line
+      under the stats shows a moment after the page (note whether what is
+      below it jumps). The same loop run the other way round, a run from
+      another start, a treadmill run and the first run of a route show no
+      line. In Airplane Mode the run's page shows no line (the count could
+      be short).
+- [ ] **Both themes.** In dark and light. Passing: the dot shows on the
+      basemap, and the pill, the line and the switch read at the contrast
+      floors.

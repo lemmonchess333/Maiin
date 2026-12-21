@@ -19,6 +19,7 @@ const rateLimiter = require("../rateLimiter");
 const accountDeletionLocks = require("../lib/accountDeletionLocks");
 const healthConsent = require("../lib/healthConsent");
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const { setupPlan } = require("./helpers/setupPlan.cjs");
 const { completeOnboarding } = require("../index");
 
 const realIsRateLimited = rateLimiter.isRateLimited;
@@ -35,8 +36,9 @@ function request(extra) {
       birthYear: year - 30,
       sex: "female",
       activityLevel: "moderate",
+      weekScheduleVersion: 1,
     },
-    programState: {},
+    ...setupPlan(),
     ...extra,
   };
 }

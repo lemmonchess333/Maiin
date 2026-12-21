@@ -32,11 +32,12 @@
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
-import { isVolumeEligible } from "@/lib/runStatsEligibility";
+import { isSharedEligible, isVolumeEligible } from "@/lib/runStatsEligibility";
 
 const require = createRequire(import.meta.url);
 const js = require("../../../functions/lib/runEligibility") as {
   isVolumeEligibleRun: (data: unknown) => boolean;
+  isSharedEligibleRun: (data: unknown) => boolean;
 };
 
 // Edge-case table — every interesting boundary + type + flag combination the
@@ -141,5 +142,103 @@ describe("run volume-eligibility — client (.ts) ↔ server (.js) parity", () =
   it("server defensively rejects a null/undefined record", () => {
     expect(js.isVolumeEligibleRun(null)).toBe(false);
     expect(js.isVolumeEligibleRun(undefined)).toBe(false);
+  });
+});
+
+/**
+ * Run31 call 3: a figure other people see takes a run added from Apple
+ * Health only when a device recorded it. The server decides every such
+ * figure (`isSharedEligibleRun`: leagues, challenges, the community goal,
+ * a Space's week, the pulse); the app's copy says so on the run's page.
+ * `healthImport` is the app's own write, so the shapes below include the
+ * ones a bad write could leave.
+ */
+const health = (
+  healthImport: unknown,
+  extra: Record<string, unknown> = {}
+) => ({
+  distance: 5000,
+  duration: 1800,
+  healthImport,
+  ...extra,
+});
+
+const SHARED_FIXTURES: Array<{ name: string; doc: Record<string, unknown> }> = [
+  ...FIXTURES,
+  {
+    name: "from Health, recorded by a device",
+    doc: health({
+      workoutId: "A1B2",
+      sourceName: "Apple Watch",
+      sourceId: "com.apple.health.A1B2",
+      recordedByDevice: true,
+    }),
+  },
+  {
+    name: "from Health, typed by hand",
+    doc: health({
+      workoutId: "A1B2",
+      sourceName: "Health",
+      sourceId: "com.apple.Health",
+      recordedByDevice: false,
+    }),
+  },
+  { name: "from Health, source untold", doc: health({ workoutId: "A1B2" }) },
+  { name: "healthImport empty", doc: health({}) },
+  { name: "healthImport null", doc: health(null) },
+  { name: "healthImport undefined", doc: health(undefined) },
+  { name: "healthImport a string", doc: health("com.apple.health") },
+  { name: "healthImport true", doc: health(true) },
+  { name: "healthImport an array", doc: health([true]) },
+  {
+    name: "recordedByDevice a string",
+    doc: health({ recordedByDevice: "true" }),
+  },
+  { name: "recordedByDevice 1", doc: health({ recordedByDevice: 1 }) },
+  {
+    name: "recorded by a device, flagged invalid",
+    doc: health({ recordedByDevice: true }, { isInvalid: true }),
+  },
+  {
+    name: "recorded by a device, under the floor",
+    doc: health({ recordedByDevice: true }, { distance: 40 }),
+  },
+];
+
+describe("what other people see: client (.ts) and server (.js) agree", () => {
+  it("on every fixture", () => {
+    for (const { name, doc } of SHARED_FIXTURES) {
+      const tsResult = isSharedEligible(
+        doc as Parameters<typeof isSharedEligible>[0]
+      );
+      const jsResult = js.isSharedEligibleRun(doc);
+      expect(
+        jsResult,
+        `divergence on "${name}": client=${tsResult} server=${jsResult}`
+      ).toBe(tsResult);
+    }
+  });
+
+  it("a run nothing was added from counts as it does for its owner", () => {
+    for (const { name, doc } of FIXTURES) {
+      expect(js.isSharedEligibleRun(doc), name).toBe(
+        js.isVolumeEligibleRun(doc)
+      );
+    }
+  });
+
+  it("a run from Health counts only when a device recorded it", () => {
+    expect(isSharedEligible(health({ recordedByDevice: true }))).toBe(true);
+    expect(isSharedEligible(health({ recordedByDevice: false }))).toBe(false);
+    // A source that cannot be told reads as typed by hand.
+    expect(isSharedEligible(health({}))).toBe(false);
+    expect(isSharedEligible(health("com.apple.health"))).toBe(false);
+    // Either way it is the person's own record.
+    expect(isVolumeEligible(health({ recordedByDevice: false }))).toBe(true);
+  });
+
+  it("the server rejects a null or undefined record", () => {
+    expect(js.isSharedEligibleRun(null)).toBe(false);
+    expect(js.isSharedEligibleRun(undefined)).toBe(false);
   });
 });

@@ -282,9 +282,9 @@ function ProfileContent({
     );
   }, [posts, sessionFilter]);
   /* `?badges=all`: your own profile with the whole badge collection
-     open. In the address so the streak sheet's "See your badges" and a
-     saved link to the old Analytics tab land on it, and a refresh keeps
-     it. A replace: opening a fold is not a place to go back to. */
+     open. In the address so the streak sheet's "See your badges" lands
+     on it, and a refresh keeps it. A replace: opening a fold is not a
+     place to go back to. */
   const [searchParams, setSearchParams] = useSearchParams();
   const badgesOpen =
     isOwnProfile && searchParams.get(BADGES_PARAM) === BADGES_ALL;

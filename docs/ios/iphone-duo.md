@@ -202,6 +202,16 @@ system cannot move it. It stays a bottom capsule on every screen (Tropos
 decision 3), which keeps controls "as similar as possible" across poses
 [HIG]. It does not become a side rail (Tropos decision 6).
 
+Since #3884 (21 December 2026) the tab bar on iPhone is UIKit's own
+`UITabBar` (DESIGN_DECISIONS §14z), drawn by `TroposTabBarPlugin.swift`.
+The plugin pins it to the screen's sides and foot itself, rather than
+leaving its place to a tab bar controller, so it stays at the foot on the
+Duo too. UIKit lays a tab bar's items out inside the safe area, so the five
+tabs keep clear of the side column with nothing from the page; the web's
+bar (the web, Android and every capture) pads its frame by `--safe-left`
+and `--safe-right`. Whether iOS 27 moves a bar placed this way is a device
+check (the backlog's "UIKit's tab bar on the Duo" row).
+
 ## Live Activities and widgets
 
 - **The Dynamic Island** "is also redesigned to fit vertically on the side of

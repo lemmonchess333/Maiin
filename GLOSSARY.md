@@ -42,6 +42,7 @@ The rule:
 - **New runner's first weeks** — Run20 (5): the six weeks after someone who answered "New to running" at setup began, counted from the day setup finished (`onboardingCompletedAt`, stamped by the server; `createdAt` on a profile without it) (`newRunnerUntil`, `src/features/program/newRunner.ts`). A race plan's weeks that start before then hold no tempo or intervals, and every run in them but the race is that week's run-walk. Six is a Tropos heuristic inside the evidence's four to six. After them, each run is held to the minutes the running has built to: run-walk's last 20, and five more each week (`newRunnerBuildMinutes`), taking the longest run of its kind that fits (for a tempo or intervals session, a smaller dose of itself, the deload's rungs), else an easy run, until the plan's own runs fit. A recovery week in or after them is the same. Free running plans no runs, so the first weeks reach a new runner only through a race plan.
 - **Run-walk** — a session of easy runs with walks between them, after a warm-up walk and before a walk to finish (NHS Couch to 5K; Galloway). Spelled run-walk, not run/walk or walk-run. Templates `run_walk_1` to `run_walk_6` ("Run-walk 1" to "Run-walk 6"), one for each of a new runner's first weeks (`RUN_WALK_TEMPLATE_IDS`), from Couch to 5K's week 1 to 20 minutes non-stop. Type `easy`, timed and never paced: no pace target, alert, pill, verdict, split or time announcement, or trend, and it never sets a benchmark, since its pace averages the runs and the walks. A method, not a fallback, so anyone can pick one from the day sheet.
 - **Starter goal** — Run9: "30 minutes without stopping", for running-only accounts and anyone new to running (`profile.starterGoal`, `runPlan.mode: "starter"`). Nine stages a week each, Run20's six run-walk weeks then 20, 25 and 30 minutes non-stop (`starterPlan.ts`); two saved runs make a week done and move the stage on, fewer repeat it, and a three-week gap steps it back one. It ends in Done (`finishedOn`), or when a race goal takes its place (`endedOn`, with the stage reached). Copy says "30 minutes without stopping", or "30 minutes" on setup's option.
+- **Run added from Apple Health** — Run31: a running workout read from Apple Health and saved as the person's run (`health-<HealthKit id>`, `healthImport`), once they said yes to the one question ("Found 3 runs. Add them?"). It counts for the person as any run, and against other people only when a device recorded it, an Apple Watch or an iPhone; one typed in or from another app says "Counts for you only". Home names each one that arrives by itself, with Remove. The other direction, a Tropos run written to Health, is an **export** (`healthWorkoutExport.ts`), and an added run is never exported.
 - **race_no_show** — runDay status assigned when race date passes by >3 days without a logged run. Recoverable — legal transition to `completed_exact` via the late-reconciliation flow.
 - **expired** _(proposed, not shipped — Q6)_ — runDay status assigned when PR-G's auto-rollover archives a planned slot the user didn't act on. Distinct from `skipped` (deliberate user action). Doesn't break streaks; analytics may choose to count or ignore.
 - **softlink** _(proposed, not shipped — Q7 revision)_ — derive runDay completion at render time from the existence of a saved run with matching date + template, rather than persisting `linkedRunId`. Matches reference-app convention; eliminates user-facing link/unlink UI.
@@ -85,14 +86,14 @@ Calorie + macro target for a given date. The single source of truth is `useEffec
   kept 30 days for restore, then purged by `purgeSoftDeletedMeals`, F5c), so a
   deleted meal is still a document any raw read returns; `deletedAt` truthy =
   deleted, `null` (the post-restore value) or absent = active. The rule is HOME-MEALS-01 and its one owner is
-    `isActiveMealDoc` / `activeMealDocs` (`src/lib/mealTotals.ts`), mirrored for
-    the server as `functions/lib/mealDocs.js` — the same consolidation, for the
-    same reason, as `isVolumeEligibleRun` next door. Seven surfaces read the
-    meals collection; before 2026-08-22 only the two that materialised `Meal[]`
-    could reach the rule, so a corrected meal still counted toward the learned
-    TDEE, nutrition streaks, badge eligibility, the weekly commitment and the
-    server's PI adherence. Pinned by `mealActiveSingleSource.test.ts`, which
-    bans hand-written copies and cross-tests the server mirror.
+  `isActiveMealDoc` / `activeMealDocs` (`src/lib/mealTotals.ts`), mirrored for
+  the server as `functions/lib/mealDocs.js` — the same consolidation, for the
+  same reason, as `isVolumeEligibleRun` next door. Seven surfaces read the
+  meals collection; before 2026-08-22 only the two that materialised `Meal[]`
+  could reach the rule, so a corrected meal still counted toward the learned
+  TDEE, nutrition streaks, badge eligibility, the weekly commitment and the
+  server's PI adherence. Pinned by `mealActiveSingleSource.test.ts`, which
+  bans hand-written copies and cross-tests the server mirror.
 - **actualBurn / actualLiftBurn / actualRunBurn** — sum of `totalCalories` from completed workouts + `calories` from completed runs on the date (runs filtered through `isVolumeEligible`). **DISPLAY ONLY** — the Today's Energy "burned today" tiles and the Food drill-down show them for context ("already in your target"); they do NOT move the target.
 - **retired:** `strategicBonus`, `effectiveBonus`, the `max(strategicBonus, actualBurn)` rule, `effectiveDayType`, the `src/lib/effectiveTargets.ts` helper, the FoodHeroCard training-burn toast + fuel explainer, and the `adjustCaloriesForTraining` Settings toggle (field left vestigial in `UserProfile`, no migration). Prerequisite for the adaptive TDEE engine (#982), which drives `finalTarget` from MEASURED maintenance — any eat-back would double-count there.
 
@@ -113,6 +114,35 @@ Two axes, from the food-logging reference set:
 - **Eat-back (add completed-exercise calories to the goal?):** MacroFactor (Tropos's adaptive twin) and Cronometer's goal-setting default do **NOT** eat back — expenditure is measured, activity is already in it. MyFitnessPal / Lose It! **do** ("you've earned X exercise calories") and are the cautionary double-count example. → The modern/sophisticated end has converged on _not_ eating back; Tropos follows it.
 - **Daily target — flat vs cycled by training day:** MacroFactor, MyFitnessPal, Cronometer, Lose It! all keep a **flat daily calorie target** (none auto-cycle calories by day; weekly adjustment absorbs activity). The only apps that vary by day — RP (Renaissance Periodization), Carbon by Layne Norton — do it via **carb periodization within a budget**, which is exactly Tropos's net-neutral fat→carb shift. → Flat calories + carb periodization = MacroFactor's flat base + RP/Carbon's carb-cycling lever.
 - **Rejected for Tropos:** a net-additive planned training-day calorie bump (no mainstream food app does this) and net-neutral _calorie_ cycling as a default (a coaching-app power feature that couples to the weekly schedule).
+
+#### What fits (owner, 18 December 2026)
+
+Food's answer to "what can I still have today?": up to three of the
+person's own foods, each at a portion that fits the calories today has
+left and closes as much of the protein as it can. One row on Food under
+the composer ("What fits the rest of today"), which opens a short list
+with a Log on each food. The rules are `src/lib/finishMyDay.ts`, pure
+arithmetic on the diary Food already holds: no model, nothing sent.
+
+- **A week first.** Nothing shows until 7 food days (`foodDay.ts`) sit in
+  the 28 days before today, so what is offered is a habit and not the
+  first week's one-offs. The owner chose a week over two.
+- **Only a real remainder.** The row shows when 150 kcal or more is left
+  and no more than 60% of the target: not on a day hardly begun, not on
+  one all but done or over.
+- **Only their own food, and not today's.** A food logged on two or more
+  days, never one already logged today, never a quick-add or a deleted
+  meal. Portions tried are 0.5, 1, 1.5 and 2, and none may take the day
+  over its target.
+- **Quiet.** No notification and no card. It takes the place "Your usual"
+  has, and the two never show together; "Your usual" wins, since it is
+  one tap.
+- **Reference apps.** Cronometer's paid Suggest Food is the nearest thing
+  in the food set (read 18 December 2026, not re-checked since); it draws
+  on a general list of foods. MyFitnessPal, MacroFactor and Lose It! offer
+  recent and frequent foods and leave the arithmetic to the person. Tropos
+  does the arithmetic and keeps to the person's own diary, because a food
+  they have never eaten is a guess, and the house rule is not to guess.
 
 ### Community Spaces (Spc1)
 

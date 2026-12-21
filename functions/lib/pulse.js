@@ -19,9 +19,10 @@
  * WHAT COUNTS. Each session on its own `date`, the local day it started,
  * as the app saves it (sourceActivityDateKey, with the challenges' legacy
  * fallback). Only what the challenges would credit, through the friends
- * board's own helpers: every saved workout, and a run that is eligible
- * (`isVolumeEligibleRun`) and inside the shared-credit bounds
- * (`runMetersFor` is 0 past them). A restricted account adds nothing, as
+ * board's own helpers: every saved workout, and a run that counts where
+ * other people see it (`isSharedEligibleRun`: eligible, and not one added
+ * from Apple Health that no device recorded, Run31) and is inside the
+ * shared-credit bounds (`runMetersFor` is 0 past them). A restricted account adds nothing, as
  * on the community goal: a restriction refuses adding to what other people
  * see. An account being deleted adds nothing either; both are read inside
  * the transaction that would add.
@@ -51,7 +52,7 @@
  * at around 86,000 people; past that it wants splitting into shards.
  */
 
-const { isVolumeEligibleRun } = require("./runEligibility");
+const { isSharedEligibleRun } = require("./runEligibility");
 const { runMetersFor } = require("./lifetimeAccrual");
 const {
   isValidDateKey,
@@ -95,7 +96,7 @@ function dayIsOpen(dateKey, nowMs) {
 function sessionCounts(kind, data) {
   if (!data) return false;
   if (kind === "workout") return true;
-  if (kind === "run") return isVolumeEligibleRun(data) && runMetersFor(data) > 0;
+  if (kind === "run") return isSharedEligibleRun(data) && runMetersFor(data) > 0;
   return false;
 }
 

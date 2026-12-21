@@ -5,8 +5,7 @@
  *
  * `PerformanceSection` draws the details whenever `detailsOpen` is true,
  * locked or not: History's `scoreOpen = isPro && (…)` is the one gate.
- * Every link that opens them (`?score=details`, the retired
- * `?view=performance`, a `#performance` anchor) is read through it, so a
+ * The link that opens them (`?score=details`) is read through it, so a
  * free account's link lands on the lead, and only a Pro account's opens
  * "Your score by week" and the ring. Nothing else held that gate: removing
  * `isPro &&` kept every test green.
@@ -183,19 +182,10 @@ const WEEKS = [
   week(daysAgo(0), 72),
 ];
 
-/** Every way in to the details: the param, the retired Performance page's
- *  view and tab, and its anchor. */
-const LINKS = [
-  "/history?score=details",
-  "/history?view=performance",
-  "/history?tab=performance",
-  "/history#performance",
-];
+/** The way in to the details. */
+const LINKS = ["/history?score=details"];
 
-function open(entry: string) {
-  const [path, hash] = entry.split("#");
-  /* The anchor is read from the window, as a deep link lands. */
-  window.history.replaceState(null, "", hash ? `/#${hash}` : "/");
+function open(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <History />

@@ -66,6 +66,14 @@ const PRIVACY_PROSE = PRIVACY.replace(/\s+/g, " ");
 const TERMS_PROSE = TERMS.replace(/\s+/g, " ");
 const STORE = read("../foodPhotoStore.ts");
 const HEALTH_KIT = read("../healthKit.ts");
+const HEALTH_RUN_IMPORT = read("../healthRunImport.ts");
+const HEALTH_RUN_RECORD = read("../healthRunRecord.ts");
+const HEALTH_RUN_STORE = read("../healthRunStore.ts");
+const HEALTH_RUN_MEMORY = read("../healthRunMemory.ts");
+/** A source with its doc comments blanked, so a colon in prose is not
+ *  read as a field. */
+const stripBlockComments = (source: string) =>
+  source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 const STEPS_HOOK = read("../../hooks/useSteps.ts");
 const STEP_OFFER_HOOK = read("../../hooks/useStepActivityOffer.ts");
 const ANALYTICS_REDACTION = read("../analyticsRedaction.ts");
@@ -408,12 +416,98 @@ describe("Apple Health permissions and storage match the policy", () => {
     const update = appInfoPlistString("NSHealthUpdateUsageDescription", "NO");
     expect(share).toMatch(/step count/);
     // Readiness reads sleep, resting heart rate and HRV (Pro, when added);
-    // a standard build reads no workouts and no heart rate during a run.
+    // a standard build reads no heart rate during a run.
     expect(share).toMatch(
       /your sleep, resting heart rate and heart rate variability/
     );
-    expect(share).not.toMatch(/workout|during Apple Watch runs/);
+    expect(share).not.toMatch(/during Apple Watch runs|exported workouts/);
+    // Run31: every build reads running workouts once the person says yes,
+    // and both prompts say so in the same words.
+    for (const text of [share, pilotShare])
+      expect(text).toMatch(
+        /If you say yes, it reads your running workouts to add them to Tropos as runs\.$/
+      );
     expect(update).toMatch(/does not add workouts/);
+  });
+
+  it("runs added from Apple Health keep what the policy says and nothing more", () => {
+    // Run31. The policy names the window, what a run keeps of its workout,
+    // and what the account remembers; each is read from the code.
+    const section = policySection("8. Health & Fitness Data", "9. Children");
+    const lookBack = HEALTH_RUN_RECORD.match(
+      /HEALTH_RUN_LOOK_BACK_DAYS = (\d+);/
+    );
+    expect(lookBack).not.toBeNull();
+    expect(section).toContain(
+      `Tropos reads the running workouts of the last ${lookBack![1]} days on your phone`
+    );
+    expect(section).toMatch(
+      /saves each one to your account as a run: when it started and ended, its distance and time, whether it was indoors, its Health identifier, and the name of the app or device that recorded it/
+    );
+    // What a run keeps of the workout is `healthImport`, and it holds the
+    // identifier, the source and when it was added: no figure from Health.
+    const stored = HEALTH_RUN_RECORD.match(
+      /export interface HealthImport \{([\s\S]*?)\n\}/
+    );
+    expect(stored).not.toBeNull();
+    const keys = [...stripBlockComments(stored![1]).matchAll(/(\w+)\??:/g)].map(
+      (m) => m[1]
+    );
+    expect(keys.sort()).toEqual([
+      "addedAt",
+      "recordedByDevice",
+      "sourceId",
+      "sourceName",
+      "workoutId",
+    ]);
+    // "Tropos keeps no route, heart rate or energy figure from the
+    // workout": the bridge hands back none of them, the run is saved with
+    // no trace, and its calories are the app's own estimate.
+    expect(section).toMatch(
+      /Tropos keeps no route, heart rate or energy figure from the workout; a run’s calories are Tropos’s own estimate/
+    );
+    const read = HEALTH_KIT.match(
+      /export interface HealthRunningWorkout \{([\s\S]*?)\n\}/
+    );
+    expect(read).not.toBeNull();
+    const readKeys = [
+      ...stripBlockComments(read![1]).matchAll(/(\w+)\??:/g),
+    ].map((m) => m[1]);
+    expect(readKeys.sort()).toEqual([
+      "duration",
+      "endDate",
+      "metadata",
+      "platformId",
+      "sourceId",
+      "sourceName",
+      "startDate",
+      "totalDistance",
+    ]);
+    expect(HEALTH_RUN_IMPORT).toMatch(/points: \[\],/);
+    expect(HEALTH_RUN_IMPORT).toMatch(/estimateRunCalories\(/);
+    expect(HEALTH_RUN_IMPORT).toMatch(/heartRate: null,/);
+    expect(HEALTH_RUN_IMPORT).not.toMatch(/totalEnergyBurned/);
+    // The account's side: the answer and the removed runs, in the document
+    // that already says whether Health is connected.
+    expect(section).toMatch(
+      /Your account keeps your answer and which added runs you removed, so they are not added again/
+    );
+    const writes = [
+      ...HEALTH_RUN_MEMORY.matchAll(
+        /setDocGuarded\(\s*settingsRef\(uid\),\s*\{\s*(\w+)/g
+      ),
+    ].map((m) => m[1]);
+    expect(writes.sort()).toEqual([
+      "runImport",
+      "runImportRemoved",
+      "runImportRemoved",
+    ]);
+    // Adding a run posts nothing: the store never reaches the feed.
+    expect(section).toMatch(/Adding a run posts nothing to your feed/);
+    for (const source of [HEALTH_RUN_STORE, HEALTH_RUN_MEMORY])
+      expect(source).not.toMatch(/activities|socialApi|runPost/);
+    // And the old sentence is gone with the behaviour it described.
+    expect(PRIVACY_PROSE).not.toMatch(/does not import Apple Health workouts/);
   });
 
   it("the existing steps bridge still asks only for steps", () => {
@@ -421,10 +515,12 @@ describe("Apple Health permissions and storage match the policy", () => {
     // must not broaden the steps tile's request for Health permissions.
     const asked = HEALTH_KIT.match(/requestAuthorization\(\{[^}]*\}\)/g);
     // Steps alone for the tile; readiness asks separately, for exactly
-    // what the policy names (BODY_SIGNAL_TYPES).
+    // what the policy names (BODY_SIGNAL_TYPES); runs from Health ask for
+    // workouts alone, and only once the person says yes (Run31).
     expect(asked).toEqual([
       'requestAuthorization({ read: ["steps"] })',
       "requestAuthorization({ read: [...BODY_SIGNAL_TYPES] })",
+      'requestAuthorization({ read: ["workouts"] })',
     ]);
     expect(HEALTH_KIT).toMatch(
       /BODY_SIGNAL_TYPES = \[\s*"sleep",\s*"restingHeartRate",\s*"heartRateVariability",\s*\] as const/

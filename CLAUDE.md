@@ -78,10 +78,11 @@ e2e/                    # Playwright specs; screenshot capture specs in e2e/scre
 - **Offline support:** `src/lib/offlineQueue.ts` queues writes when offline
 - **Error boundaries:** `RouteErrorBoundary` (page-level) and `SectionErrorBoundary` (card-level)
 - **Tab preloading:** `BottomNavigation` calls `preloadTab()` (`src/lib/preloadTab.ts`) to load a tab's page as the person reaches for it
+- **The tab bar on iPhone is UIKit's** (`NativeTabBar` → `ios/App/App/TroposTabBarPlugin.swift`, DESIGN_DECISIONS §14z): the page decides, the phone draws. The web, Android and every capture keep `BottomNavigation`. Change a tab icon in `TabIcons.tsx`, then redraw the phone's with `npx tsx --tsconfig tsconfig.app.json scripts/ios/tab-icons.ts`
 - **Train's one engine:** `/program` is a layout route (`ProgramEngineRoute`) holding one `useProgram()` for Train and a session's own page (`/program/lift/:day`, `/program/run/:date`, TrainWk1 call 2), read through `useProgramEngine`. `Layout` keys the three alike (`layoutKey`, `src/lib/sessionPages.ts`), so the engine stays mounted between them and a change made on a session's page is the one Train shows
 - **Auth routing:** Four route sets — unauthenticated (Login, and setup at `/setup`: A6 puts sign-up at the end of setup, so a signed-out person answers its questions with the answers kept on the phone, and Save your plan makes the account), onboarding incomplete (Onboarding; a sign-in from Save your plan takes the phone's answers and builds the plan at once, `src/lib/setupSave.ts`; any other account and a sign-out delete them, and answers picked up cold ask for the health agreement again, as does setup left open two days after I agree or two hours in the background), set up without the health-details agreement (`HealthConsentRoutes`: the agreement, Account for Delete account, and the legal and support pages; Priv1 call 1), authenticated (full app). Route on `profileLoad` (`auth.tsx`), not on `profile === null`: an account with no profile yet is `missing` and goes to Onboarding, while one whose profile could not be read is `failed` and gets `ProfileUnavailable` (Try again, Sign out), because finishing setup replaces the programme. An account that already has a plan is never set up again: a sign-in from Save your plan that reaches one keeps its plan, drops the answers and says so on Home, setup reads the account from the server before it writes, and `completeOnboarding` refuses an account with a plan (`already-exists`), which the app takes as keeping it. The agreement's routes read the account once more before asking, so a copy on the device from before the person agreed elsewhere never flashes the question
 - **App version:** Defined via `__APP_VERSION__`, read from `package.json` at build time
-- **Wide screens (iPhone Duo):** `--safe-left` and `--safe-right` keep the shell, the tab bar, every full-screen layer, every route outside Layout and a phone-width sheet clear of the Duo's side status-bar column (0 on a portrait iPhone; `fullScreenSafeArea.test.ts`). The `split` variant in `src/index.css` (a touch screen 800 px wide, the inner display open) lays a page in `ui/TwoPanes` out in two panes, whose `data-two-panes` marker widens Layout's column; Home is the first. Phones are unchanged. Read `docs/ios/iphone-duo.md` and `docs/DESIGN_DECISIONS.md` §14y first
+- **Wide screens (iPhone Duo):** `--safe-left` and `--safe-right` keep the shell, the tab bar, every full-screen layer, every route outside Layout and a phone-width sheet clear of the Duo's side status-bar column (0 on a portrait iPhone; `fullScreenSafeArea.test.ts`). The `split` variant in `src/index.css` (a touch screen 800 px wide, the inner display open) lays a page in `ui/TwoPanes` out in two panes, whose `data-two-panes` marker widens Layout's column; Home is the first. Phones are unchanged. Read `docs/ios/iphone-duo.md` and `docs/DESIGN_DECISIONS.md` §14aa first
 
 ## Pages (src/pages/)
 
@@ -148,10 +149,7 @@ for an exercise opened from Train: under Train's engine route, so Train's
 tab stays lit and Back finds the plan on screen (owner's recording, 29
 November 2026).
 
-Four Settings routes are redirects, kept for links already saved (Trim1,
-2026-11-11): `/settings/training` and `/settings/workout-prefs` open Lift
-plan, and `/settings/subscription` and `/settings/data` open Account. The
-Settings list has ten rows: Lift plan, Run plan, Nutrition, Shoes;
+The Settings list has ten rows: Lift plan, Run plan, Nutrition, Shoes;
 Notifications, Units & appearance, Social & privacy, Apple Health; Account,
 Support & legal.
 
@@ -194,6 +192,8 @@ Support & legal.
 | `circuitPost.ts`        | A circuit's feed post: rounds, interval, moves; and its reader |
 | `postMoments.ts`        | A post's moments (Soc15): the pure rules and the stored shape  |
 | `runCompletion.ts`      | Finishing a run: the saved run, the save resumed by id, a post |
+| `healthRunImport.ts`    | Runs from Apple Health: which to add, saved as the person's    |
+| `healthRunFlow.ts`      | Runs from Apple Health: the offer, the question, Home's line   |
 | `subscription.ts`       | Pro subscription handling                                      |
 | `setupSave.ts`          | Save your plan's mark: answers taken, or an existing plan kept |
 | `trialOffer.ts`         | The trial offer that ends setup: who meets it, its words       |
@@ -358,7 +358,7 @@ it, and what it must never show. Its contracts, in its order:
 - **Sessions and rooms:** a circuit saved as a workout; the community
   goal; medals; badges; leagues; rooms shown small with "Filling up";
   plan groups; the live pulse; a Space's sessions and week; segments;
-  lift boards.
+  lift boards; runs added from Apple Health.
 - **People:** blocks; health details on agreement; email verified after
   the plan; verified email for public writes; restricted accounts;
   followers you accept; shared cards; follow counts.
@@ -494,6 +494,7 @@ Tropos is pre-launch with one user. That is a temporary condition. Every UX, eng
 - **Never use "pre-launch" or "I'm the only user" as justification to defer or skip a design decision.** If a decision is hard, it's hard. Solve it now while the surface area is small, not later when migration cost rises.
 - **"Ship simple, iterate from real data" is not "ship broken, hope users tolerate it".** Ship the simplest thing that works correctly for the user base, not the simplest thing for the developer. The simplest correct answer is almost always more work than the easiest answer — that work is the actual job.
 - **Reject reasoning that appeals to single-user transience.** If a stress-test argument rests on "it's only me for now" or "it's just for a few days," that argument is invalid by construction.
+- **The past is the one exception (Compat1, owner, 19 December 2026).** Until the first App Store release, the code keeps nothing for old accounts, data saved in an older shape or older app builds. A stored shape that changes is counted read-only in production, converted once if anything holds it, and its reader goes; a rule or callable stops serving an older TestFlight build; a one-off script is deleted once it has run. What is new is still designed for the user base, and the exception ends at launch. The Compat1 row in the plan file lists what stays.
 
 ## Build for the iOS app, not just the web
 
@@ -533,12 +534,11 @@ capture is written to the device via `src/lib/foodPhotoStore.ts`
 photo field is persisted to Firestore. No meal photo is kept on a
 server either: the app neither writes nor reads one (`parseMealDoc`
 drops a meal's `photoUrl`, so the diary draws only the device's photo),
-`storage.rules` closes `food-photos/` to every client, and the photos
-builds before Food9 uploaded there are deleted, with the `photoUrl` and
-`photoPath` they left on meals, by
-`functions/scripts/purgeLegacyFoodPhotos.js` (owner, 2026-11-21). Run in
-production on: not yet (the operator puts the date here, from its row in
-`docs/qa/pre-launch-backlog.md`).
+`storage.rules` closes `food-photos/` to every client, and none of the
+photos builds before Food9 uploaded there is left (owner, 2026-11-21:
+delete them all). The purge's dry run on 21 November 2026, Actions run
+44951557005, found no photo under `food-photos/` and no meal holding
+`photoUrl` or `photoPath`, so the script was removed (Compat1).
 
 - **"Device-local" is about RETENTION, not transmission.** The photo is
   still sent to Gemini to be analysed; there is no on-device model. Copy
@@ -654,7 +654,9 @@ Read `DESIGN_GUIDE.md` before UI work (living reference; historical DS1–DS11 o
   FirstWeekCard (a new account's first seven days from setup; one or two
   rows, the first workout and the first run) → NewBadgeRow (a
   waiting badge, opened on tap; badges never open over Home by
-  themselves) → YearRecapRow (the week before a yearly Pro renewal, the
+  themselves) → HealthRunsRow (runs from Apple Health: the one offer to
+  a plan with running, the question, then a line for runs added since;
+  Run31) → YearRecapRow (the week before a yearly Pro renewal, the
   year and what Pro did, opened on tap; App1 Q56) → VerifyEmailBanner (until the address is verified) →
   TodayEnergy → WaterCard → WeightTile →
   HomeProOffer (the page's one Pro offer, under everything else: owner,
@@ -687,8 +689,7 @@ Read `DESIGN_GUIDE.md` before UI work (living reference; historical DS1–DS11 o
   your first run" when the person runs (`firstWeek.ts`), each opening
   that session (`firstWeekAction.ts`). `completeOnboarding` still stamps
   `activationJourneyVersion: 2` on every new account, for the activation
-  report and app builds from before App1, but the app reads no account's
-  version, so one stamped 1 or none gets
+  report, but the app reads no account's version, so one stamped 1 or none gets
   the same Home. `GuideHint` turns up once in each place it is used
   (Train's order, the first set, Food's composer, the first run), with
   nothing to meet first. The Tropos mark is the guide (no character; the
@@ -700,7 +701,7 @@ Read `DESIGN_GUIDE.md` before UI work (living reference; historical DS1–DS11 o
 - **Toasts:** sonner
 - **Charts:** Recharts (bar charts, line charts in History)
 - **Animations:** Framer Motion (AnimatePresence, motion.div, whileTap)
-- **Body diagram:** react-body-highlighter (Muscle Groups Trained)
+- **Body diagram:** the muscle maps (a workout's Muscles worked, Progress's Muscles each week; Hist7) draw `AnatomyFigure` (`src/lib/anatomyPaths.ts`), lit from the plan's judgement muscles by `muscleMapRegions.ts`; react-body-highlighter draws the exercise form demos
 
 ## Reference apps — for /grill-me and /grill-with-docs sessions
 

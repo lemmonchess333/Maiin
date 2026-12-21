@@ -32,6 +32,7 @@ function ready(
   const input = setUpOn(today, answers);
   return {
     status: "ready",
+    programState: input.programState,
     ...pickFirstWeek(thisWeekOf(input), nextWeekOf(input, roll)),
   };
 }
@@ -214,6 +215,7 @@ describe("ProgressDayOne", () => {
       <DayOneWeek
         read={{
           status: "ready",
+          programState: null,
           ...pickFirstWeek(thisWeekOf(bare), nextWeekOf(bare, roll)),
         }}
         today={monday}

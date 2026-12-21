@@ -168,15 +168,9 @@ const TOP_LEVEL_USER_KEYED_COLLECTIONS = Object.freeze([
 const STORAGE_PREFIX_TEMPLATES = Object.freeze([
   "progress-photos/__UID__/",
   "profile-photos/__UID__/",
-  // Food diary photos — LEGACY ONLY as of Food9 (2026-08-18). Captures
-  // are written to the DEVICE now (src/lib/foodPhotoStore.ts) and never
-  // reach Storage, so nothing new lands under this prefix, and the app no
-  // longer shows one. Every blob uploaded before the swap is deleted by
-  // functions/scripts/purgeLegacyFoodPhotos.js (owner, 2026-11-21); until
-  // that has run in production, a deleting user's are erased here. Once
-  // it has, the prefix is empty and this costs one list call. Remove it
-  // only after the purge's row in docs/qa/pre-launch-backlog.md is ticked.
-  "food-photos/__UID__/",
+  // No food-photos/ prefix: a meal photo is kept on the device (Food9,
+  // src/lib/foodPhotoStore.ts), storage.rules closes the prefix, and the
+  // purge's dry run on 21 November 2026 found nothing under it.
   // Community Space post photos (Spc1 PR4, src/lib/spacePhotoUpload.ts).
   // The Firestore posts are deleted by the spaces cleanup step (3d);
   // this sweep removes their blobs.

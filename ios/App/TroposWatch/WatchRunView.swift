@@ -6,60 +6,69 @@ struct WatchRunView: View {
 
     private var runningColor: Color { Color("Running") }
 
+    /// What the run is doing, said once, in the bar beside the clock. As a
+    /// heading in the page it took a row the small watch does not have: on
+    /// a 40 mm watch it pushed Pause off the screen.
+    private var title: String {
+        if model.sessionId == nil { return "Tropos Run" }
+        if model.saveStatus != nil { return "Saved" }
+        if model.phase == "paused" { return "Paused" }
+        if model.phase == "review" { return "Finished" }
+        return "Running"
+    }
+
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 5)) { timeline in
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                if model.sessionId == nil {
-                    Text("Tropos Run")
-                        .font(.headline)
-                        .foregroundStyle(runningColor)
-                    Text(model.message)
-                        .font(.footnote)
-                } else {
-                    Text(model.saveStatus != nil ? "Saved" : model.phase == "paused" ? "Paused" : model.phase == "review" ? "Finished" : "Running")
-                        .font(.headline)
-                        .foregroundStyle(runningColor)
-                    if let step = model.step {
-                        stepView(step)
-                    }
-                    HStack(alignment: .firstTextBaseline) {
-                        metric("Time", value: duration(model.elapsedSeconds))
-                        Spacer()
-                        metric("Distance", value: model.distanceText)
-                    }
-                    HStack(alignment: .firstTextBaseline) {
-                        metric("Pace", value: model.paceText)
-                        Spacer()
-                        metric("Heart", value: heartRate(at: timeline.date))
-                    }
-                    if !model.message.isEmpty {
-                        Text(model.message).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    if model.phase != "review", let lastUpdate = model.lastUpdate,
-                       timeline.date.timeIntervalSince(lastUpdate) > 15 {
-                        Text("Last update \(lastUpdate, style: .time)")
-                            .font(.caption2).foregroundStyle(.secondary)
-                    }
-                    if model.phase != "review" {
-                        Button(model.isPaused ? "Resume" : "Pause") {
-                            model.sendCommand(model.isPaused ? "resume" : "pause")
+        NavigationStack {
+            TimelineView(.periodic(from: .now, by: 5)) { timeline in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if model.sessionId == nil {
+                            Text(model.message)
+                                .font(.footnote)
+                        } else {
+                            if let step = model.step {
+                                stepView(step)
+                            }
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                metric("Time", value: duration(model.elapsedSeconds))
+                                metric("Distance", value: model.distanceText)
+                            }
+                            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                metric("Pace", value: model.paceText)
+                                metric("Heart", value: heartRate(at: timeline.date))
+                            }
+                            if !model.message.isEmpty {
+                                Text(model.message).font(.footnote).foregroundStyle(.secondary)
+                            }
+                            if model.phase != "review", let lastUpdate = model.lastUpdate,
+                               timeline.date.timeIntervalSince(lastUpdate) > 15 {
+                                Text("Last update \(lastUpdate, style: .time)")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }
+                            if model.phase != "review" {
+                                Button(model.isPaused ? "Resume" : "Pause") {
+                                    model.sendCommand(model.isPaused ? "resume" : "pause")
+                                }
+                                .disabled(!model.canControl)
+                                Button("End run") { confirmEnd = true }
+                                    .disabled(!model.canControl)
+                                    .tint(runningColor)
+                            }
                         }
-                        .disabled(!model.canControl)
-                        Button("End run") { confirmEnd = true }
-                            .disabled(!model.canControl)
-                            .tint(runningColor)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-        }
-        .confirmationDialog("End run on iPhone?", isPresented: $confirmEnd) {
-            Button("End run", role: .destructive) { model.sendCommand("end") }
-        } message: {
-            Text("You will review and save it on your iPhone.")
-        }
+            .navigationTitle {
+                Text(title).foregroundStyle(runningColor)
+            }
+            .navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog("End run on iPhone?", isPresented: $confirmEnd) {
+                Button("End run", role: .destructive) { model.sendCommand("end") }
+            } message: {
+                Text("You will review and save it on your iPhone.")
+            }
         }
     }
 
@@ -136,11 +145,32 @@ struct WatchRunView: View {
         return nil
     }
 
+    /// One figure of the run. The two in a row share the width evenly, and
+    /// a unit is set small beside its figure ("5:26" then "/km"), so
+    /// "152 bpm" stays on one line on the smallest watch.
     private func metric(_ title: String, value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let parts = value.split(separator: " ", maxSplits: 1)
+        let figure = parts.first.map(String.init) ?? value
+        let unit = parts.count > 1 ? String(parts[1]) : nil
+        return VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption2).foregroundStyle(.secondary)
-            Text(value).font(.system(.title3).weight(.bold)).monospacedDigit()
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(figure)
+                    .font(.system(.title3).weight(.bold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                if let unit {
+                    Text(unit)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(title), \(value)")
     }
 
     private func duration(_ seconds: Double) -> String {

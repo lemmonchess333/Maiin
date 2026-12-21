@@ -62,15 +62,14 @@ describe("onboarding's body metrics are the server's", () => {
   });
 });
 
-/* Settings' age field took any number and saved it; the sanitizer keeps
-   whole years from 18 to 120, so the field takes the same. */
-describe("the age a profile keeps is the server's", () => {
-  it("both bounds survive, a year past either and a fraction are dropped", () => {
-    expect(kept("age", AGE_YEARS.min)).toBe(AGE_YEARS.min);
-    expect(kept("age", AGE_YEARS.max)).toBe(AGE_YEARS.max);
-    expect(kept("age", AGE_YEARS.min - 1)).toBeUndefined();
-    expect(kept("age", AGE_YEARS.max + 1)).toBeUndefined();
-    expect(kept("age", 30.5)).toBeUndefined();
+/* Settings' age field, kept for an account set up before the year of
+   birth, takes whole years in the server's ages (`AGE_YEARS`, pinned
+   below). Setup sends no `age`, so the sanitizer keeps none: it drops one
+   as it drops any field outside its list. */
+describe("the age Settings takes is in the server's ages", () => {
+  it("is not a field the setup and plan callables keep", () => {
+    expect(kept("age", 30)).toBeUndefined();
+    expect(kept("ageRange", "25-34")).toBeUndefined();
   });
 
   it.each([
@@ -79,7 +78,6 @@ describe("the age a profile keeps is the server's", () => {
     ["120", 120],
   ])("parses %j as %i", (text, years) => {
     expect(parseAgeYears(text)).toBe(years);
-    expect(kept("age", years)).toBe(years);
   });
 
   it.each(["", "17", "121", "0", "-5", "30.5", "3e1", "abc"])(

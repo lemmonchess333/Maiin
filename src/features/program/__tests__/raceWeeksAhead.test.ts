@@ -66,7 +66,6 @@ const draft: OnboardingDraft = {
   raceTargetDate: "",
   injuries: ["none"],
   gender: "female",
-  ageRange: "25-34",
   heightCm: 168,
   weightKg: 62,
   heightUnit: "cm",

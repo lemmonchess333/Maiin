@@ -22,6 +22,7 @@ vi.mock("@/lib/haptic", () => ({
   haptic: (...args: unknown[]) => hapticMock(...args),
 }));
 
+import { Activity } from "react";
 import { motion } from "framer-motion";
 import PageShell from "@/components/ui/PageShell";
 import { pageItemVariant } from "@/components/ui/pageMotion";
@@ -398,6 +399,78 @@ describe("PageShell collapsing compact header", () => {
     } finally {
       globalThis.IntersectionObserver = originalIO;
       scrollToSpy.mockRestore();
+    }
+  });
+
+  it("hides the compact bar with its tab, and shows it again on return", () => {
+    // Layout keeps Home, Train, Food, Social and Progress mounted in
+    // <Activity>, which hides a tab by display: none on its own element.
+    // The bar is portalled to the body, outside that element: scrolled
+    // Train's "Train" pill, Start and veil stayed over every other tab
+    // (TestFlight build 33, 18 December 2026).
+    let observerCallback: IntersectionObserverCallback | null = null;
+    const originalIO = globalThis.IntersectionObserver;
+    class MockIO implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = "";
+      readonly thresholds = [0];
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallback = cb;
+      }
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+      takeRecords = () => [];
+    }
+    globalThis.IntersectionObserver = MockIO;
+    const keptTab = (mode: "visible" | "hidden") => (
+      <Activity mode={mode}>
+        <div data-keep-alive-tab="program">
+          <PageShell title="Train" compactAction={<button>Start</button>}>
+            x
+          </PageShell>
+        </div>
+      </Activity>
+    );
+
+    try {
+      const { rerender } = render(keptTab("visible"));
+      act(() => {
+        observerCallback?.(
+          [
+            {
+              isIntersecting: false,
+              boundingClientRect: {
+                top: -48,
+                bottom: -8,
+                height: 40,
+                left: 0,
+                right: 200,
+                width: 200,
+                x: 0,
+                y: -48,
+                toJSON: () => ({}),
+              },
+            } as IntersectionObserverEntry,
+          ],
+          {} as IntersectionObserver
+        );
+      });
+      // Displayed, not toBeVisible: the bar is still at the start of its
+      // fade in here, and hiding a tab is a matter of display alone.
+      const displayed = (el: Element | null): boolean =>
+        !el ||
+        (getComputedStyle(el).display !== "none" &&
+          displayed(el.parentElement));
+      expect(displayed(screen.getByTestId("compact-page-header"))).toBe(true);
+
+      rerender(keptTab("hidden"));
+      expect(displayed(screen.getByTestId("compact-page-header"))).toBe(false);
+
+      rerender(keptTab("visible"));
+      expect(displayed(screen.getByTestId("compact-page-header"))).toBe(true);
+    } finally {
+      globalThis.IntersectionObserver = originalIO;
     }
   });
 

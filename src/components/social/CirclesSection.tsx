@@ -570,7 +570,7 @@ export default function CirclesSection({
     if (prefill) setHandoffPrefill(prefill);
   }
   /* Stripping them is a navigation, so it stays an effect: straight away
-     ({replace:true}, same idiom as Social.tsx's legacy ?tab=find effect),
+     ({replace:true}, same idiom as Social.tsx's ?tab=find effect),
      and for an invalid type too — that hand-off is ignored whole. */
   useEffect(() => {
     if (searchParams.get("circleCreate") === null) return;

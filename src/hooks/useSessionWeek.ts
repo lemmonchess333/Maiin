@@ -1,7 +1,9 @@
 /**
  * The week a saved session was done in, read once, for the lift's finish
  * screen (`FinishWeek`): the days as Home's week card draws them and the
- * week's lifts and runs (`sessionWeek`).
+ * week's lifts and runs (`sessionWeek`), and the lifts themselves and the
+ * plan for its muscles card (`useLiftWeek` is the same read for the saved
+ * workout's page).
  *
  * Read once the session is saved, so the session is in it, and read again
  * only if its day moves to another week. A one-off read, as the finish
@@ -17,7 +19,7 @@ import { useAuth } from "@/lib/auth";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { weekBounds } from "@/lib/weeklyReviewViewModel";
 import { fetchSavedRuns } from "@/lib/savedRuns";
-import { fetchSavedWorkouts } from "@/lib/savedWorkouts";
+import { fetchSavedWorkouts, type Workout } from "@/lib/savedWorkouts";
 import { sessionWeek, type SessionWeek } from "@/lib/sessionWeek";
 import { claimWindowStart } from "@/hooks/useClaimMapForProgram";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
@@ -27,7 +29,15 @@ import { logger } from "@/lib/logger";
 export type SessionWeekRead =
   | { status: "loading" }
   | { status: "failed" }
-  | { status: "ready"; week: SessionWeek };
+  | {
+      status: "ready";
+      week: SessionWeek;
+      /** The week's saved lifts, as read: the muscles card counts each
+       *  muscle's week from them (Hist7 call 2). */
+      lifts: Workout[];
+      /** The plan, which the muscles card's ranges are read against. */
+      plan: ProgramState | null;
+    };
 
 const LOADING: SessionWeekRead = { status: "loading" };
 const FAILED: SessionWeekRead = { status: "failed" };
@@ -82,6 +92,8 @@ export function useSessionWeek(
               workouts: workouts.map((w) => ({ id: w.id, date: w.date })),
               runs,
             }),
+            lifts: workouts,
+            plan: programState,
           },
         });
       } catch (err) {

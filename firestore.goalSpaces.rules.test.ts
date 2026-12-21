@@ -5,7 +5,8 @@
  * Enumerating every `match` against the three existing rules specs left ten
  * blocks whose collection appeared in no test at all, including the ones
  * guarding money and moderation: `scanUsage` (the Gemini scan quota),
- * `trialLedger` (the anti-trial-farming tombstone), `globalRestrictedUids`,
+ * `trialLedger` (the anti-trial-farming tombstone, held by the default
+ * deny since Compat1), `globalRestrictedUids`,
  * and `goalSpaceInvites` (the bearer index a client read would let anyone
  * enumerate).
  *
@@ -502,12 +503,29 @@ suite("firestore.rules — goal spaces and server-only ledgers", () => {
     it("hides the trial ledger from its own subject", async () => {
       /* Deliberately stricter than scanUsage: the tombstone outlives
          account deletion so the 7-day trial cannot be re-farmed by
-         self-deleting and re-onboarding. The owner has no read either. */
+         self-deleting and re-onboarding. The owner has no read either.
+         No rule names it since Compat1 (19 December 2026): the default
+         deny holds it. */
       await assertFails(getDoc(doc(asMember(), "trialLedger", MEMBER)));
       await assertFails(
         setDoc(doc(asMember(), "trialLedger", MEMBER), { grantedAt: 0 })
       );
       await assertFails(deleteDoc(doc(asMember(), "trialLedger", MEMBER)));
+    });
+
+    it("keeps the retired crews and weights closed to everyone", async () => {
+      /* Their rules went with Compat1: crews were retired on 20 July 2026
+         and nothing in the app ever wrote a person's `weights`. With no
+         rule, the default deny refuses every read and write, the owner's
+         included. */
+      for (const ref of [
+        doc(asMember(), "groups", "crew-1"),
+        doc(asMember(), "groups", "crew-1", "members", MEMBER),
+        doc(asMember(), "users", MEMBER, "weights", "w-1"),
+      ]) {
+        await assertFails(getDoc(ref));
+        await assertFails(setDoc(ref, { at: 1 }));
+      }
     });
 
     it("lets a restricted user see their own marker but not clear it", async () => {

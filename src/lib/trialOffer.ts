@@ -48,7 +48,11 @@ export const TRIAL_OFFER_COPY = {
   /** With the trial, and where the App Store gives this Apple ID none. */
   title: (withTrial: boolean) =>
     withTrial ? `Try Pro free for ${TRIAL_DAYS} days` : "Add Pro to your plan",
-  lead: "Your plan is free. From your first day, Pro adds:",
+  lead: "Your plan stays free. From day one, Pro adds:",
+  /** The macros line said of the plan above it, which has sessions in it
+   *  (`TrialPlanCard`): Pro moves fat to carbs on a training day and
+   *  keeps the day's calories (`dayIntensity`). */
+  planMacros: "More carbs on your training days, the same calories",
   dayOne: PRO_FROM_DAY_ONE,
   start: "Start free trial",
   notNow: "Not now",

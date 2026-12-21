@@ -8,6 +8,8 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
+import { useUidForStorageKey } from "@/lib/auth";
+import { readJson, writeJson } from "@/lib/localStore";
 import { paceUnitLabel } from "@/lib/distanceUnits";
 import { paceMinSec } from "@/lib/runLabels";
 import type { RaceDistance } from "@/lib/raceDayPlan";
@@ -19,18 +21,71 @@ import {
   type PacingStrategy,
 } from "@/lib/raceStrategy";
 
+/** The race the sheet plans for, when it is opened from a race plan. */
+export interface RaceStrategyRace {
+  distance: RaceDistance;
+  /** The race's name ("Bournemouth Half Marathon"); null for a goal run
+   *  on your own or a race not named. */
+  name: string | null;
+  /** The race's day, "YYYY-MM-DD": what the choices are kept against. */
+  dateKey: string;
+}
+
 export interface RaceStrategySheetProps {
   open: boolean;
   onClose: () => void;
   initialDistance?: RaceDistance;
   initialTargetTimeS?: number | null;
+  /** Opened from a race plan: the sheet plans that race alone, with no
+   *  other distances to choose, and keeps the time and pacing chosen for
+   *  it on the phone. Left out (Progress's predictions), the distance is
+   *  the person's to pick. */
+  race?: RaceStrategyRace | null;
 }
 
 const STRATEGY_OPTIONS: { value: PacingStrategy; label: string }[] = [
   { value: "negative", label: STRATEGY_META.negative.label },
   { value: "even", label: STRATEGY_META.even.label },
-  { value: "conservative", label: STRATEGY_META.conservative.label },
 ];
+
+const DISTANCE_IN_SENTENCE: Record<RaceDistance, string> = {
+  "5k": "5K",
+  "10k": "10K",
+  half: "half marathon",
+  marathon: "marathon",
+};
+
+/** What the sheet keeps for one race, on this phone. */
+interface KeptPacing {
+  targetTimeS: number;
+  strategy: PacingStrategy;
+}
+
+function keptPacingKey(uid: string, race: RaceStrategyRace): string {
+  return `tropos.racePacing.${uid}.${race.distance}.${race.dateKey}`;
+}
+
+/** The choices kept for this race, or null: a stored strategy no longer
+ *  offered (the old "conservative") reads as none. */
+function readKeptPacing(
+  uid: string,
+  race: RaceStrategyRace | null | undefined
+): KeptPacing | null {
+  if (!race) return null;
+  const kept = readJson<Partial<KeptPacing> | null>(
+    keptPacingKey(uid, race),
+    null
+  );
+  if (
+    !kept ||
+    typeof kept.targetTimeS !== "number" ||
+    !Number.isFinite(kept.targetTimeS) ||
+    kept.targetTimeS <= 0 ||
+    (kept.strategy !== "negative" && kept.strategy !== "even")
+  )
+    return null;
+  return { targetTimeS: kept.targetTimeS, strategy: kept.strategy };
+}
 
 function resolveInitialTarget(
   dist: RaceDistance,
@@ -53,22 +108,45 @@ export default function RaceStrategySheet({
   onClose,
   initialDistance = "half",
   initialTargetTimeS = null,
+  race = null,
 }: RaceStrategySheetProps) {
   const unit = useDistanceUnit();
-  const [distance, setDistance] = useState<RaceDistance>(initialDistance);
+  const uid = useUidForStorageKey();
+  const startDistance = race?.distance ?? initialDistance;
+  const [distance, setDistance] = useState<RaceDistance>(startDistance);
   const [targetTimeS, setTargetTimeS] = useState<number>(() =>
-    resolveInitialTarget(initialDistance, initialTargetTimeS)
+    resolveInitialTarget(
+      startDistance,
+      readKeptPacing(uid, race)?.targetTimeS ?? initialTargetTimeS
+    )
   );
-  const [strategy, setStrategy] = useState<PacingStrategy>("negative");
+  const [strategy, setStrategy] = useState<PacingStrategy>(
+    () => readKeptPacing(uid, race)?.strategy ?? "negative"
+  );
   const wasOpenRef = useRef(open);
 
   useEffect(() => {
     if (open && !wasOpenRef.current) {
-      setDistance(initialDistance);
-      setTargetTimeS(resolveInitialTarget(initialDistance, initialTargetTimeS));
+      const kept = readKeptPacing(uid, race);
+      setDistance(startDistance);
+      setTargetTimeS(
+        resolveInitialTarget(
+          startDistance,
+          kept?.targetTimeS ?? initialTargetTimeS
+        )
+      );
+      setStrategy(kept?.strategy ?? "negative");
     }
     wasOpenRef.current = open;
-  }, [open, initialDistance, initialTargetTimeS]);
+  }, [open, startDistance, initialTargetTimeS, uid, race]);
+
+  // A race's time and pacing stay chosen for it: the sheet is set up weeks
+  // before race day, so closing it must not start it again.
+  const raceKey = race ? keptPacingKey(uid, race) : null;
+  useEffect(() => {
+    if (!raceKey) return;
+    writeJson(raceKey, { targetTimeS, strategy } satisfies KeptPacing);
+  }, [raceKey, targetTimeS, strategy]);
 
   const activePreset =
     RACE_DISTANCE_PRESETS.find((p) => p.id === distance) ??
@@ -113,36 +191,44 @@ export default function RaceStrategySheet({
         if (!next) onClose();
       }}
       title="Race pacing & fueling"
-      description="Dial in split pacing and in-race carb timing weeks before race day."
+      description={
+        race
+          ? race.name?.trim() || `Your ${DISTANCE_IN_SENTENCE[race.distance]}`
+          : "Plan your pace and when to eat on race day."
+      }
       maxHeight="max-h-[90dvh]"
     >
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5">
-        {/* Distance selector */}
-        <section aria-label="Race distance" className="space-y-2">
-          <SectionLabel>Distance</SectionLabel>
-          <div className="grid grid-cols-4 gap-2">
-            {RACE_DISTANCE_PRESETS.map((preset) => {
-              const active = distance === preset.id;
-              return (
-                <Button
-                  key={preset.id}
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={active}
-                  onClick={() => handleSelectDistance(preset.id)}
-                  className={cn(
-                    "min-h-11 rounded-xl text-xs",
-                    active
-                      ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  {preset.label}
-                </Button>
-              );
-            })}
-          </div>
-        </section>
+        {/* Distance selector: only when no race is set. Opened from a race
+            plan, the race is the distance, and a 5K beside a half
+            marathon's plan only asked "which of these is mine?" */}
+        {!race && (
+          <section aria-label="Race distance" className="space-y-2">
+            <SectionLabel>Distance</SectionLabel>
+            <div className="grid grid-cols-4 gap-2">
+              {RACE_DISTANCE_PRESETS.map((preset) => {
+                const active = distance === preset.id;
+                return (
+                  <Button
+                    key={preset.id}
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={active}
+                    onClick={() => handleSelectDistance(preset.id)}
+                    className={cn(
+                      "min-h-11 rounded-xl text-xs",
+                      active
+                        ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    {preset.label}
+                  </Button>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
         {/* Target finish time stepper */}
         <section aria-label="Target finish time" className="space-y-2">
@@ -175,7 +261,7 @@ export default function RaceStrategySheet({
 
         {/* Pacing strategy */}
         <section aria-label="Pacing strategy" className="space-y-2">
-          <SectionLabel>Split strategy</SectionLabel>
+          <SectionLabel>Pacing</SectionLabel>
           <SegmentedControl
             ariaLabel="Pacing strategy"
             value={strategy}
@@ -294,8 +380,8 @@ export default function RaceStrategySheet({
           </section>
         ) : (
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Under 75 minutes, normal pre-race glycogen stores cover the effort —
-            sip water at aid stations to thirst.
+            Under 75 minutes you won’t need to eat on the way. Drink at the
+            water stations when you’re thirsty.
           </p>
         )}
       </div>

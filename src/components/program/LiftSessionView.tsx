@@ -389,7 +389,7 @@ export default function LiftSessionView({
     // the exercise name via inferMovementCategory. Forcing
     // "horizontal_push" was tagging every added exercise (including
     // pulls, legs, isolations) as a horizontal press, contaminating
-    // analytics, MuscleHeatMap input, and social-post muscle groups.
+    // analytics and social-post muscle groups.
     // P6: through the boundary. Only IDS cross the wire — the server derives
     // the name and category from the catalog rather than trusting a
     // client-supplied exercise object, which is the boundary's security stance.

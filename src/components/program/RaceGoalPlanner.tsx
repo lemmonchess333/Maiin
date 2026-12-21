@@ -16,6 +16,7 @@
  * chips (Run9a). Coral (running) accent only, calm copy, no medical warnings or
  * performance promises.
  */
+import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import SectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -91,6 +92,10 @@ interface RaceGoalPlannerProps {
   /** A line under Distance when the distance chosen took the race off the
    *  plan (`droppedRaceNotice`); null for none. */
   distanceNotice?: string | null;
+  /** With `distanceNotice`: the race taken off, and how to put it back.
+   *  A distance is one tap, easy to make while scrolling, and the notice
+   *  alone left the way back to a person who had not meant to leave. */
+  keepDroppedRace?: { name: string; onKeep: () => void } | null;
 }
 
 function outLabel(
@@ -121,6 +126,7 @@ export default function RaceGoalPlanner({
   onClimbTextChange,
   unit,
   distanceNotice = null,
+  keepDroppedRace = null,
 }: RaceGoalPlannerProps) {
   const trainingRaces = upcomingRaces.filter(
     (race) => race.event && isTrainableRaceEvent(race.event)
@@ -163,12 +169,23 @@ export default function RaceGoalPlanner({
         />
         {/* Said where the distance was chosen, as it changes. */}
         {distanceNotice && (
-          <p
-            role="status"
-            className="text-xs text-muted-foreground text-pretty"
-          >
-            {distanceNotice}
-          </p>
+          <div className="space-y-1">
+            <p
+              role="status"
+              className="text-xs text-muted-foreground text-pretty"
+            >
+              {distanceNotice}
+            </p>
+            {keepDroppedRace && (
+              <Button
+                variant="outline"
+                size="md"
+                onClick={keepDroppedRace.onKeep}
+              >
+                Keep {keepDroppedRace.name}
+              </Button>
+            )}
+          </div>
         )}
       </div>
 

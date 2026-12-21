@@ -33,6 +33,7 @@ import { RevenueCatIdentity } from "@/hooks/useRevenueCatIdentity";
 import { ToastProvider } from "@/components/ToastProvider";
 import RouteErrorBoundary from "@/components/RouteErrorBoundary";
 import AuthSessionBoundary from "@/components/AuthSessionBoundary";
+import HealthRunsRoot from "@/components/health/HealthRunsRoot";
 import { SurfaceCoordinatorProvider } from "@/components/SurfaceCoordinatorProvider";
 import { BackDismissProvider } from "@/lib/BackDismissProvider";
 import { EducationLaneProvider } from "@/components/EducationLaneProvider";
@@ -324,7 +325,7 @@ function PageLoader() {
   // the page about to mount (no full-screen spinner, no layout jump). The
   // in-Layout <Suspense> handles the nav-persistent case; this covers the
   // first paint of an un-cached chunk. Padding matches Layout's <main>,
-  // and so does the width a placeholder in two panes is given (§14y).
+  // and so does the width a placeholder in two panes is given (§14aa).
   const { pathname } = useLocation();
   return (
     <div className="max-w-md md:max-w-lg lg:max-w-2xl mx-auto px-[16px] py-6 sm:py-7 split:has-[[data-two-panes]]:max-w-[60rem]">
@@ -694,6 +695,10 @@ function SignedInRoutes({
               <Suspense fallback={null}>
                 <DailyNutritionSnapshot />
               </Suspense>
+              {/* Runs from Apple Health (Run31): where the person stands
+            is set before the first paint, then Health is looked at on
+            open and on each return to the app. Draws nothing. */}
+              <HealthRunsRoot />
               {isNativePlatform() && (
                 <Suspense fallback={null}>
                   <WidgetWaterSync />
@@ -791,14 +796,6 @@ function SignedInRoutes({
                               </RouteErrorBoundary>
                             }
                           />
-                          {/* Trim1 call 2: the Programme page is gone; links already saved
-                            land on the editor that took its reset. */}
-                          <Route
-                            path="/settings/training"
-                            element={
-                              <Navigate to="/settings/lift-plan" replace />
-                            }
-                          />
                           <Route
                             path="/settings/run-plan"
                             element={
@@ -821,13 +818,6 @@ function SignedInRoutes({
                               <RouteErrorBoundary>
                                 <SettingsNutrition />
                               </RouteErrorBoundary>
-                            }
-                          />
-                          {/* Trim1 call 7: the rest timer is on Lift plan. */}
-                          <Route
-                            path="/settings/workout-prefs"
-                            element={
-                              <Navigate to="/settings/lift-plan" replace />
                             }
                           />
                           <Route
@@ -870,13 +860,6 @@ function SignedInRoutes({
                               </RouteErrorBoundary>
                             }
                           />
-                          {/* Trim1 call 7: the plan is on Account. */}
-                          <Route
-                            path="/settings/subscription"
-                            element={
-                              <Navigate to="/settings/account" replace />
-                            }
-                          />
                           <Route
                             path="/settings/support-legal"
                             element={
@@ -915,13 +898,6 @@ function SignedInRoutes({
                               <RouteErrorBoundary>
                                 <SettingsHiddenPosts />
                               </RouteErrorBoundary>
-                            }
-                          />
-                          {/* Trim1 call 7: the exports and deleted meals are on Account. */}
-                          <Route
-                            path="/settings/data"
-                            element={
-                              <Navigate to="/settings/account" replace />
                             }
                           />
                           <Route

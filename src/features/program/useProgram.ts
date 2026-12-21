@@ -165,7 +165,7 @@ export interface CompletedSessionData {
   programmeContext?: ProgrammeCompletionContext;
   /** Stable idempotency key for packet 18's program-command receipt. Carried
    *  from the draft so a retried/replayed completeWorkoutDay dispatch reuses
-   *  the same receipt id. Defaults to `completionId` for older drafts. */
+   *  the same receipt id. */
   completionCommandId: string;
   durationMinutes: number;
   setLogs: CompletedSetLog[][];
@@ -2419,12 +2419,12 @@ export function useProgram() {
         {
           kind: "setProgramSettings",
           commandId: generateInstanceId(),
+          // The server takes all three: a plan stored without the small
+          // plates answer or the unit sends what it reads as (off, kg).
           settings: {
             autoProgression: newSettings.autoProgression,
-            smallPlates: newSettings.smallPlates,
-            ...(newSettings.loadUnit !== undefined
-              ? { loadUnit: newSettings.loadUnit }
-              : {}),
+            smallPlates: newSettings.smallPlates === true,
+            loadUnit: newSettings.loadUnit ?? "kg",
           },
         },
         // Small plates put away bring the plan's weights onto the plates
@@ -2769,7 +2769,7 @@ export function useProgram() {
   // The pre-Run9 fell-behind sheet offered three actions (shift +7d /
   // compress / skip). The redesign collapses the two plan-changing actions
   // into ONE primary "Realign" (keep the race date, re-plan the remaining
-  // weeks from today) plus a "my race moved →" route to /settings/training
+  // weeks from today) plus a "my race moved →" route to /settings/run-plan
   // (a UI navigate, not a writer — the +7d auto-shift guess is retired). The
   // skip path stays as `dismissFellBehindPrompt` above.
 
@@ -3297,8 +3297,8 @@ export function useProgram() {
       // offline, a lighter week replayed after a week with no lift trained
       // (which holds the number) would otherwise lighten the next calendar
       // week; the server refuses it (`reductionWeek.ts`). The review's
-      // Undo sends the same.
-      const weekKey = deloadWeekKey(programState);
+      // Undo sends the same. The server requires the week; a plan stored
+      // with none is held to the number there, so this week's stands in.
       const command = {
         kind,
         // Reuses the bounded safe-alphabet id generator (UUID with a
@@ -3306,7 +3306,7 @@ export function useProgram() {
         // COMMAND_ID_RE.
         commandId: generateInstanceId(),
         expectedWeekNumber: programState.weekNumber,
-        ...(weekKey ? { expectedWeekKey: weekKey } : {}),
+        expectedWeekKey: deloadWeekKey(programState) ?? localWeekKey(),
         ...(runSwaps.length > 0 ? { runSwaps } : {}),
       };
       try {
@@ -3373,13 +3373,15 @@ export function useProgram() {
     ): Promise<number | null> => {
       if (!user || !programState || swaps.length === 0) return null;
       // The run week it is for: the server holds the easier week, its Undo
-      // and its refusal of a second to it (`reductionWeek.ts`).
-      const weekKey = easeWeekKey(programState);
+      // and its refusal of a second to it (`reductionWeek.ts`). A plan
+      // stored with no week is held to the number there, so this week's
+      // stands in.
+      const weekKey = easeWeekKey(programState) ?? localWeekKey();
       const command = {
         kind: "applyEaseWeek" as const,
         commandId: generateInstanceId(),
         expectedWeekNumber: programState.weekNumber,
-        ...(weekKey ? { expectedWeekKey: weekKey } : {}),
+        expectedWeekKey: weekKey,
         runSwaps: swaps.map((s) => ({
           runDayId: String(s.key),
           templateId: s.toTemplateId,
@@ -3446,14 +3448,13 @@ export function useProgram() {
     message?: string;
   }> => {
     if (!user || !programState) return { ok: false };
-    const weekKey = easeWeekKey(programState);
     try {
       await sendProgramCommand(
         {
           kind: "revertEaseWeek" as const,
           commandId: generateInstanceId(),
           expectedWeekNumber: programState.weekNumber,
-          ...(weekKey ? { expectedWeekKey: weekKey } : {}),
+          expectedWeekKey: easeWeekKey(programState) ?? localWeekKey(),
         },
         user.uid
       );

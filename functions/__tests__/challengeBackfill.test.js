@@ -223,7 +223,7 @@ describe("reachability: the live triggers consume the shared mapping (ADR-0008)"
     // Runs replayed by the backfill pass the same eligibility gate the
     // live trigger applies.
     expect(indexSource).toMatch(
-      /backfillChallengeProgressForParticipant[\s\S]{0,2500}isVolumeEligibleRun\(data\)/
+      /backfillChallengeProgressForParticipant[\s\S]{0,2500}isSharedEligibleRun\(data\)/
     );
     // A join after the challenge closed credits nothing, measured at the
     // event's time.

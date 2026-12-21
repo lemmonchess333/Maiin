@@ -383,6 +383,58 @@ describe("WorkoutDetail", () => {
   });
 });
 
+/* Hist7 call 2: the saved workout's muscles, main work and helping, in
+   the week it was done. */
+describe("WorkoutDetail — the muscles it worked", () => {
+  it("names the main work and puts each muscle in its week, the session counted once", async () => {
+    seedFirestore({
+      "users/u1/workouts/w1": SAVED,
+      // The Tuesday of the same week (Monday 27 July to Sunday 2 August).
+      "users/u1/workouts/w0": { ...SAVED, date: "2026-07-28" },
+      // The week before, which is not this session's.
+      "users/u1/workouts/w-1": { ...SAVED, date: "2026-07-26" },
+    });
+    renderAt("w1");
+    const card = within(
+      (await screen.findByRole("heading", { name: "Muscles worked" })).closest(
+        "section"
+      )!
+    );
+    expect(card.getByTestId("session-muscle-sentence")).toHaveTextContent(
+      /^Chest did the main work\. .+ helped\.$/
+    );
+    // Two working sets here and two on the Tuesday; the warm-ups and the
+    // week before are left out. The week is over, so it is "that week".
+    expect(
+      await card.findByText(
+        /^Chest: 2 main sets this session\. 4 that week, .+, of a range of \d+ to \d+\.$/
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("leaves the card out of a session it cannot read a muscle from", async () => {
+    seedFirestore({
+      "users/u1/workouts/w1": {
+        ...SAVED,
+        exercises: [
+          {
+            exerciseId: "my-own-thing",
+            exerciseName: "Something I made up",
+            category: "push",
+            caloriesBurned: 0,
+            sets: [{ setNumber: 1, reps: 8, weightKg: 20, type: "working" }],
+          },
+        ],
+      },
+    });
+    renderAt("w1");
+    expect(await screen.findByText("Something I made up")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Muscles worked" })
+    ).toBeNull();
+  });
+});
+
 describe("WorkoutDetail — the sets that were new bests", () => {
   const bench = (date: string, sets: [number, number][]) => ({
     ...SAVED,

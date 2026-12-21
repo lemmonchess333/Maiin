@@ -27,6 +27,30 @@ function isVolumeEligibleRun(data) {
 }
 
 /**
+ * Does this run count in a figure other people see: a league standing, a
+ * challenge, the community goal, a Space's week, the pulse (Run31 call 3)?
+ *
+ * Every run that counts for its owner counts there too, except a run added
+ * from Apple Health that no device recorded. Such a run carries
+ * `healthImport`, written by the app when it adds the run, and
+ * `healthImport.recordedByDevice` is true only when HealthKit's own record
+ * says a watch or a phone recorded the workout. A run typed into Health by
+ * hand, and one whose source cannot be told, is the person's own record
+ * (history, the plan's day, the streak, badges, lifetime distance) and
+ * nothing another person is ranked against. A `healthImport` that is not
+ * the shape the app writes reads as typed by hand.
+ *
+ * The client's copy is `isSharedEligible` in
+ * `src/lib/runStatsEligibility.ts`, pinned by `runEligibility.cross.test.ts`.
+ */
+function isSharedEligibleRun(data) {
+  if (!isVolumeEligibleRun(data)) return false;
+  const added = data.healthImport;
+  if (added === undefined || added === null) return true;
+  return typeof added === "object" && added.recordedByDevice === true;
+}
+
+/**
  * Was this run on a treadmill? Its place says so, or, for a run saved
  * before the treadmill became a place (Pgm8), its type. The server's one
  * copy of `isTreadmillRun` in `src/lib/runGuards.ts`, read by the race-day
@@ -41,4 +65,4 @@ function isTreadmillRun(data) {
   );
 }
 
-module.exports = { isVolumeEligibleRun, isTreadmillRun };
+module.exports = { isVolumeEligibleRun, isSharedEligibleRun, isTreadmillRun };

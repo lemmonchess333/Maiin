@@ -920,9 +920,8 @@ for (const frameClass of FRAME_CLASSES) {
       ).toBeVisible();
       await expect(
         page
-          .getByRole("region", { name: "Muscles trained" })
-          .getByRole("listitem")
-          .first()
+          .getByRole("region", { name: "Muscles each week" })
+          .getByTestId("muscle-week-line")
       ).toBeVisible({ timeout: 30_000 });
       // No skeleton left anywhere, the Performance card's included.
       await expect(

@@ -10,6 +10,8 @@ import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import type { ProgramState } from "../programTypes";
 import { lighterWeekAllowed } from "../weekPrescription";
+import { localWeekKey } from "@/lib/dateHelpers";
+import { deloadWeekKey } from "../reductionWeek";
 
 const require = createRequire(import.meta.url);
 const server = require("../../../../functions/lib/programCommands") as {
@@ -51,6 +53,7 @@ function serverTakes(state: ProgramState): boolean {
         kind: "applyDeloadWeek",
         commandId: "cross-lighter-week-0001",
         expectedWeekNumber: state.weekNumber,
+        expectedWeekKey: deloadWeekKey(state) ?? localWeekKey(),
       },
       now: 1_760_000_000_000,
     });

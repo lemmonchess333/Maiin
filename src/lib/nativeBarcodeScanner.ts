@@ -13,8 +13,15 @@
 import { registerPlugin } from "@capacitor/core";
 import { isNativePlatform } from "./platform";
 
+/** The app camera's modes, as Apple's scanner screen offers them. */
+export type NativeScanMode = "food" | "barcode" | "label";
+
 export type NativeBarcodeScanResult =
+  /** A code read, or typed with Type the number (`symbology: "typed"`,
+   *  checked on the phone by `barcodeNumber.ts`'s rules). */
   | { status: "scanned"; barcode: string; symbology?: string }
+  /** The person chose another mode on the screen's switch. */
+  | { status: "switch"; mode: Exclude<NativeScanMode, "barcode"> }
   | { status: "cancelled" }
   | { status: "denied" }
   | { status: "unsupported" }
@@ -27,7 +34,7 @@ export interface NativeBarcodeSupport {
 
 export interface TroposBarcodeScannerPlugin {
   isSupported(): Promise<NativeBarcodeSupport>;
-  scan(): Promise<NativeBarcodeScanResult>;
+  scan(options: { modes: NativeScanMode[] }): Promise<NativeBarcodeScanResult>;
   detectInImage(options: {
     base64: string;
   }): Promise<{ barcode: string | null }>;
@@ -88,12 +95,19 @@ export async function isNativeBarcodeScannerSupported(): Promise<boolean> {
 /**
  * Launches Apple VisionKit's native live barcode scanner sheet.
  * Returns `{ status: "unsupported" }` on web or older shells.
+ *
+ * `modes` are the camera's modes when the account has more than Barcode:
+ * the screen shows them as the camera's own switch, and choosing another
+ * answers `{ status: "switch", mode }`. A shell from before the switch
+ * ignores them and shows Barcode alone.
  */
-export async function scanBarcodeNative(): Promise<NativeBarcodeScanResult> {
+export async function scanBarcodeNative(
+  options: { modes?: readonly NativeScanMode[] } = {}
+): Promise<NativeBarcodeScanResult> {
   const plugin = nativePlugin();
   if (!plugin) return { status: "unsupported" };
   try {
-    const res = await plugin.scan();
+    const res = await plugin.scan({ modes: [...(options.modes ?? [])] });
     if (!res || typeof res.status !== "string") {
       return { status: "unavailable" };
     }
@@ -101,6 +115,12 @@ export async function scanBarcodeNative(): Promise<NativeBarcodeScanResult> {
       const code = String(res.barcode ?? "").trim();
       return code
         ? { status: "scanned", barcode: code, symbology: res.symbology }
+        : { status: "cancelled" };
+    }
+    if (res.status === "switch") {
+      /* Only a mode this camera has: anything else is read as Close. */
+      return res.mode === "food" || res.mode === "label"
+        ? { status: "switch", mode: res.mode }
         : { status: "cancelled" };
     }
     return res;

@@ -45,6 +45,8 @@ import { createMealEntry, notifyMealsLogged } from "@/lib/mealEntry";
 import { copySelectedMeals, type MealCopySelection } from "@/lib/mealCopy";
 import { buildCopyPreviousDay } from "@/lib/copyYesterday";
 import { usualMeal, usualMealHeading, usualMealPortion } from "@/lib/usualMeal";
+import { finishGap, finishSuggestions } from "@/lib/finishMyDay";
+import FinishDayRow from "@/components/food/FinishDayRow";
 import { duplicatedServingPayload } from "@/lib/servingEdit";
 import {
   applyFoodSuggestionToInput,
@@ -70,11 +72,13 @@ const loadServingSizeDrawer = () =>
   }));
 const loadEditServingsSheet = () =>
   import("@/components/food/EditServingsSheet");
+const loadFinishDaySheet = () => import("@/components/food/FinishDaySheet");
 const CopyEntrySheet = lazyRetry(loadCopyEntrySheet);
 const QuickMealPortionSheet = lazyRetry(loadQuickMealPortionSheet);
 const HeroDrillDownSheet = lazyRetry(loadHeroDrillDownSheet);
 const ServingSizeDrawer = lazyRetry(loadServingSizeDrawer);
 const EditServingsSheet = lazyRetry(loadEditServingsSheet);
+const FinishDaySheet = lazyRetry(loadFinishDaySheet);
 const MyFoodsSheet = lazyRetry(() => import("@/components/food/MyFoodsSheet"));
 const CustomFoodSheet = lazyRetry(
   () => import("@/components/food/CustomFoodSheet")
@@ -356,6 +360,7 @@ export default function Food() {
         loadQuickMealPortionSheet,
         loadCopyEntrySheet,
         loadEditServingsSheet,
+        loadFinishDaySheet,
       ])
         void load().catch(() => {});
     }, 1500);
@@ -2081,6 +2086,34 @@ export default function Food() {
   );
   const usualHeadingId = useId();
   const usualPortion = usual && usualMealPortion(usual);
+  /* What fits the rest of today (`finishMyDay.ts`): the person's own
+     foods at portions that fit what the day has left. Today only, since
+     a day that is over has nothing to finish, and never beside "Your
+     usual": the place under the composer offers one thing at a time,
+     and a usual meal still to log is the likelier next one. */
+  const finishDay = useMemo(
+    () => ({
+      calories: dayBudget.calories,
+      protein: dayBudget.protein,
+      calorieTarget: dayBudget.calorieTarget,
+      proteinTarget: dayBudget.proteinTarget,
+    }),
+    [
+      dayBudget.calories,
+      dayBudget.protein,
+      dayBudget.calorieTarget,
+      dayBudget.proteinTarget,
+    ]
+  );
+  const finishFoods = useMemo(
+    () =>
+      isToday && !usual
+        ? finishSuggestions(meals, selectedDate, finishDay, usualSlot)
+        : [],
+    [isToday, usual, meals, selectedDate, finishDay, usualSlot]
+  );
+  const finishLeft = finishFoods.length > 0 ? finishGap(finishDay) : null;
+  const [finishOpen, setFinishOpen] = useState(false);
   const [portionMeal, setPortionMeal] = useState<QuickAddItem | null>(null);
   const handleQuickMealAdd = async (
     meal: QuickAddItem,
@@ -2797,6 +2830,31 @@ export default function Food() {
             </Button>
           </div>
         </Card>
+      )}
+      {finishLeft && (
+        <FinishDayRow
+          count={finishFoods.length}
+          onOpen={() => {
+            trackFoodEvent("food_fits_opened", {
+              itemCount: finishFoods.length,
+            });
+            setFinishOpen(true);
+          }}
+        />
+      )}
+      {finishOpen && finishLeft && (
+        <Suspense fallback={null}>
+          <FinishDaySheet
+            gap={finishLeft}
+            suggestions={finishFoods}
+            onClose={() => setFinishOpen(false)}
+            onLog={async (scaled) => {
+              const ok = await handleQuickMealAdd(scaled, usualSlot);
+              if (ok) trackFoodEvent("food_fits_logged");
+              return ok;
+            }}
+          />
+        </Suspense>
       )}
       {copyingEntries && (
         <Suspense fallback={null}>

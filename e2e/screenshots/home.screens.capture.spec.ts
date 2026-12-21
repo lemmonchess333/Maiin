@@ -160,17 +160,15 @@ test.describe("app screenshots", () => {
       // History/Analytics hydrates workouts/runs/meals subscriptions + a
       // lazy heat-map chunk after the nav appears; the fixed 1400ms settle
       // shot a full-page skeleton (2026-07-04 run). Wait for the overview's
-      // Muscles card to draw its list (rich-seeded data guarantees it, and
-      // it is the last lazy chunk to land) before shooting. The full map's
-      // "Muscle groups trained" heading moved to the Lifting page (DS3).
+      // muscles card to draw its line (rich-seeded data guarantees it)
+      // before shooting. The full card is on the Lifting page (Hist7).
       // 15s still lost the race on a slow runner (the 3a87dd8 run shot
       // skeletons again) — 40s of the test's 180s budget buys certainty,
       // and a log line makes the silent-miss visible in the CI output.
       if (name === "history") {
         await page
-          .getByRole("region", { name: "Muscles trained" })
-          .getByRole("listitem")
-          .first()
+          .getByRole("region", { name: "Muscles each week" })
+          .getByTestId("muscle-week-line")
           .waitFor({ state: "visible", timeout: 40000 })
           .catch(() =>
             console.log(
@@ -184,7 +182,7 @@ test.describe("app screenshots", () => {
         document.documentElement.classList.remove("dark")
       );
       // Symmetry with the dark shot below: a JS-read theme (useMacroPalette,
-      // MuscleHeatMap) needs a re-render before its colours change.
+      // the muscle figures) needs a re-render before its colours change.
       await page.waitForTimeout(400);
       await shoot(page, `${name}-light`);
       await page.evaluate(() => document.documentElement.classList.add("dark"));
@@ -271,19 +269,22 @@ test.describe("app screenshots", () => {
       );
     }
 
-    // The badge collection. It was History's Badges tab until Trim1 call
-    // 3(c) moved it to the person's own profile, behind the shelf's "See
-    // all". The old tab's address is used on purpose: it needs no uid,
-    // and it holds that a saved link to the tab still lands on the
-    // collection (History.tsx, `BADGE_TAB_NAMES`).
-    await page.goto("history?tab=badges");
+    // The badge collection, on the person's own profile behind the
+    // shelf's "See all" (Trim1 call 3(c)): Settings → Profile → "See your
+    // profile as others do" finds the profile, so the spec never has to
+    // know the uid, and `?badges=all` opens the collection.
+    await page.goto("settings/profile");
+    await page
+      .getByRole("button", { name: "See your profile as others do" })
+      .click({ timeout: 20000 });
+    await page.waitForURL(/\/user\/[^/?]+$/);
+    await page.goto(`${page.url()}?badges=all`);
     await page
       .getByRole("navigation", { name: /main navigation/i })
       .waitFor({ state: "visible", timeout: 20000 });
-    /* Prove the redirect landed and the collection is open before
-       shooting. Without this a miss still writes a frame, of whatever
-       page it stopped on, which then reads in the diff report as a
-       regression in the badges. */
+    /* Prove the collection is open before shooting. Without this a miss
+       still writes a frame, of whatever page it stopped on, which then
+       reads in the diff report as a regression in the badges. */
     await expect(page).toHaveURL(/\/user\/[^/?]+\?badges=all$/, {
       timeout: 10000,
     });

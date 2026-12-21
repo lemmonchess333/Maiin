@@ -29,6 +29,7 @@ const socialCounters = require("../lib/socialCounters");
 const spacePostEngagement = require("../lib/spacePostEngagement");
 const socialFanout = require("../lib/socialFanout");
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const { setupPlan, setupProfile } = require("./helpers/setupPlan.cjs");
 const { REFUSALS } = require("../lib/objectionableText");
 const {
   addCommentCallable,
@@ -139,13 +140,7 @@ describe.each([
   });
 });
 
-const BODY = {
-  weightKg: 70,
-  heightCm: 175,
-  age: 30,
-  sex: "male",
-  activityLevel: "moderate",
-};
+const BODY = setupProfile({ sex: "male" });
 
 describe("completeOnboarding — the display name", () => {
   beforeEach(() => {
@@ -157,8 +152,8 @@ describe("completeOnboarding — the display name", () => {
     await expect(
       completeOnboarding.run(
         {
+          ...setupPlan(),
           profileData: { ...BODY, displayName: "shit head" },
-          programState: {},
           healthDataConsent: { version: 1 },
         },
         { auth: { uid: "u1" } }
@@ -176,13 +171,13 @@ describe("completeOnboarding — the display name", () => {
     await expect(
       completeOnboarding.run(
         {
+          ...setupPlan(),
           profileData: { ...BODY, displayName: "Sam" },
-          programState: {},
           healthDataConsent: { version: 1 },
         },
         { auth: { uid: "u1" } }
       )
-    ).resolves.toEqual({ success: true, activationJourneyVersion: 2 });
+    ).resolves.toEqual({ success: true });
     expect(db.data.get("users/u1")).toMatchObject({
       displayName: "Sam",
       onboardingComplete: true,

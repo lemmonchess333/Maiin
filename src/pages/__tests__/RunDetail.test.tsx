@@ -14,6 +14,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { restoreRealTimers } from "@/test/fakeTimers";
@@ -22,6 +23,7 @@ import { totalDistance, type GPSPoint } from "@/lib/gps";
 import { runTitle } from "@/lib/runLabels";
 import type { PlacedRun } from "@/lib/runPlacings";
 import { isPaceEligible } from "@/lib/runStatsEligibility";
+import type { GhostRace, RouteHistory, RouteRun } from "@/lib/runGhost";
 
 const h = vi.hoisted(() => ({
   run: null as Record<string, unknown> | null,
@@ -29,6 +31,9 @@ const h = vi.hoisted(() => ({
   segmentRows: [] as unknown[],
   placings: [] as unknown[],
   placingCalls: [] as unknown[][],
+  route: null as unknown,
+  routeCalls: [] as unknown[][],
+  flyoverProps: [] as Record<string, unknown>[],
 }));
 
 const MOCK_PROFILE = { displayName: "Runner", darkMode: false };
@@ -99,6 +104,21 @@ vi.mock("@/hooks/useRunPlacings", () => ({
     return h.placings;
   },
 }));
+// Run32: the runs before this one on its route, from a read of the runs of
+// about its distance in their own hook (useRouteHistory.test.ts); the page
+// hands it the run and draws the line, the switch and the ghost.
+vi.mock("@/hooks/useRouteHistory", () => ({
+  useRouteHistory: (...args: unknown[]) => {
+    h.routeCalls.push(args);
+    return h.route;
+  },
+}));
+vi.mock("@/components/run/RunFlyoverModal", () => ({
+  default: (props: Record<string, unknown>) => {
+    h.flyoverProps.push(props);
+    return null;
+  },
+}));
 const renameRun = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/runRename", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/runRename")>()),
@@ -167,6 +187,9 @@ beforeEach(() => {
   h.segmentRows = [];
   h.placings = [];
   h.placingCalls.length = 0;
+  h.route = null;
+  h.routeCalls.length = 0;
+  h.flyoverProps.length = 0;
 });
 afterEach(() => cleanup());
 
@@ -413,6 +436,48 @@ describe("RunDetail — a treadmill run says so", () => {
   });
 });
 
+/* Run31: a run added from Apple Health says where it came from, and one
+   no Apple Watch or iPhone recorded says what it does not count toward. */
+describe("RunDetail — a run added from Apple Health says so", () => {
+  const fromHealth = (healthImport: Record<string, unknown>) =>
+    savedRun({ points: [], splits: [], activityType: "freerun", healthImport });
+
+  it("names the watch that recorded it", () => {
+    h.run = fromHealth({
+      workoutId: "5f0c2b1e-0000-4000-8000-000000000001",
+      sourceName: "Ana’s Apple Watch",
+      sourceId: "com.apple.health.9F1C",
+      recordedByDevice: true,
+      addedAt: 1,
+    });
+    renderDetail();
+    expect(
+      screen.getByText("From Apple Health · Ana’s Apple Watch")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/not in leagues/)).toBeNull();
+  });
+
+  it("says a typed-in run counts for its owner alone", () => {
+    h.run = fromHealth({
+      workoutId: "5f0c2b1e-0000-4000-8000-000000000002",
+      sourceName: "Health",
+      sourceId: "com.apple.Health",
+      recordedByDevice: false,
+      addedAt: 1,
+    });
+    renderDetail();
+    expect(screen.getByText(/^From Apple Health/)).toHaveTextContent(
+      "From Apple HealthCounts for you, not in leagues or challenges."
+    );
+  });
+
+  it("says nothing of Health on a run Tropos recorded", () => {
+    h.run = savedRun({});
+    renderDetail();
+    expect(screen.queryByText(/Apple Health/)).toBeNull();
+  });
+});
+
 describe("RunDetail — the route replay", () => {
   it("leaves no timer behind when the page closes as a replay ends", async () => {
     h.run = savedRun();
@@ -453,6 +518,143 @@ describe("RunDetail — the route replay", () => {
     } finally {
       setSpy.mockRestore();
       clearSpy.mockRestore();
+      await restoreRealTimers();
+    }
+  });
+});
+
+/** A run before the page's on the same line, `dtSec` seconds a fix. */
+function pastRun(id: string, daysBefore: number, dtSec: number): RouteRun {
+  const points = track(13, dtSec).map((p) => ({
+    ...p,
+    timestamp: p.timestamp - daysBefore * 86_400_000,
+  }));
+  return {
+    id,
+    completedAt: new Date(2026, 9, 3 - daysBefore, 8, 30),
+    distance: totalDistance(points),
+    duration: 12 * dtSec - 4,
+    avgPace: 300,
+    activityType: "freerun",
+    isInvalid: false,
+    savedAnyway: false,
+    points,
+  };
+}
+
+/* Run32 step 1: a run on a route run before says so under its stats, and
+   its Replay and 3D flyover race the ghost of your best before it, or
+   last time. The page saves 360 s; the best before it 380 s. */
+describe("RunDetail — the ghost of a run on the same route (Run32)", () => {
+  const best = pastRun("best", 10, 32);
+  const last = pastRun("last", 3, 31);
+  /** The page's run, with the pace every saved run carries. */
+  const thisRun = () => savedRun({ avgPace: 277 });
+
+  it("says how many times the route was run, against your best before it", () => {
+    h.run = thisRun();
+    h.route = { times: 4, best, last } satisfies RouteHistory;
+    renderDetail();
+    expect(screen.getByTestId("run-route-line")).toHaveTextContent(
+      "4th time on this route, 20 s faster than your best"
+    );
+    const choice = screen.getByRole("radiogroup", { name: "Replay against" });
+    expect(
+      within(choice).getByRole("radio", { name: "Your best" })
+    ).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("hands the hook this run with the trace it kept", () => {
+    h.run = thisRun();
+    renderDetail();
+    const [uid, run] = h.routeCalls.at(-1) as [string, RouteRun];
+    expect(uid).toBe("runner");
+    expect(run.id).toBe("run-1");
+    expect(run.points).toHaveLength(13);
+  });
+
+  it("says nothing of a route with no run before this one", () => {
+    h.run = thisRun();
+    renderDetail();
+    expect(screen.queryByTestId("run-route-line")).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Replay against" })).toBe(
+      null
+    );
+  });
+
+  it("offers no switch when your best was last time", () => {
+    h.run = thisRun();
+    h.route = { times: 2, best, last: best } satisfies RouteHistory;
+    renderDetail();
+    expect(screen.getByTestId("run-route-line")).toHaveTextContent(
+      "2nd time on this route, 20 s faster than last time"
+    );
+    expect(screen.queryByRole("radiogroup", { name: "Replay against" })).toBe(
+      null
+    );
+  });
+
+  it("races the ghost in the 3D flyover, and switches it to last time", async () => {
+    h.run = thisRun();
+    h.route = { times: 4, best, last } satisfies RouteHistory;
+    renderDetail();
+    fireEvent.click(screen.getByRole("button", { name: /3D Flyover/ }));
+    await waitFor(() => expect(h.flyoverProps.length).toBeGreaterThan(0));
+    const ghostOf = () =>
+      h.flyoverProps.at(-1)?.ghost as {
+        race: GhostRace;
+        choice: string;
+        onSwitch?: () => void;
+      };
+    expect(ghostOf().choice).toBe("best");
+    // At the finish, 20 s ahead of the best.
+    const end = 1_700_000_000_000 + 12 * 30 * 1000;
+    expect(ghostOf().race.at(end).gapSec).toBeCloseTo(-20, 6);
+    act(() => ghostOf().onSwitch?.());
+    expect(ghostOf().choice).toBe("last");
+    expect(ghostOf().race.at(end).gapSec).toBeCloseTo(-8, 6);
+    expect(screen.getByRole("radio", { name: "Last time" })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+  });
+
+  it("hands the flyover no ghost for a route with no run before", async () => {
+    h.run = thisRun();
+    renderDetail();
+    fireEvent.click(screen.getByRole("button", { name: /3D Flyover/ }));
+    await waitFor(() => expect(h.flyoverProps.length).toBeGreaterThan(0));
+    expect(h.flyoverProps.at(-1)?.ghost).toBeNull();
+  });
+
+  it("shows the gap and the ghost on the map while Replay plays", async () => {
+    h.run = thisRun();
+    h.route = { times: 4, best, last } satisfies RouteHistory;
+    vi.useFakeTimers();
+    try {
+      renderDetail();
+      expect(screen.queryByTestId("run-replay-ghost")).toBeNull();
+      act(() => {
+        fireEvent.click(screen.getByRole("button", { name: /Replay/ }));
+      });
+      // Six fixes in: 180 s run, where the best took 190 s.
+      act(() => {
+        vi.advanceTimersByTime(6 * 50);
+      });
+      expect(screen.getByTestId("run-replay-ghost")).toHaveTextContent(
+        "10 s ahead of your best"
+      );
+      expect(h.mapProps.at(-1)?.ghostPoint).toEqual({
+        lat: expect.any(Number),
+        lon: 0,
+      });
+      // The replay ends and the ghost goes with it.
+      act(() => {
+        vi.advanceTimersByTime(13 * 50 + 600);
+      });
+      expect(screen.queryByTestId("run-replay-ghost")).toBeNull();
+      expect(h.mapProps.at(-1)?.ghostPoint).toBeNull();
+    } finally {
       await restoreRealTimers();
     }
   });

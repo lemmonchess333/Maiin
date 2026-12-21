@@ -23,6 +23,7 @@
  */
 import {
   collection,
+  getDocs,
   limit,
   orderBy,
   query,
@@ -58,6 +59,7 @@ import { isTreadmillRun } from "./runGuards";
 import { elapsedSecondsOf } from "./runElapsed";
 import type { RunPlace } from "@/types/run";
 import type { RunStartWeather } from "./heatAdjustment";
+import { healthImportOf, type HealthImport } from "./healthRunRecord";
 
 export interface RunSummaryItem {
   id: string;
@@ -168,6 +170,11 @@ export interface SavedRun extends RunSummaryItem {
   /** Run28 call 4: the run was saved as the goal race, so it keeps its
    *  `racePrediction`, and its time is its elapsed time. */
   goalRace?: boolean;
+  /** Run31: the run was added from Apple Health, and what the app kept
+   *  about the workout. Absent on every other run. Such a run counts for
+   *  its owner as any run does, and in what other people see only when a
+   *  device recorded it (`isSharedEligible`). */
+  healthImport?: HealthImport;
 }
 
 /**
@@ -419,6 +426,9 @@ export function parseSavedRun(id: string, data: DocumentData): SavedRun | null {
     ...(bestEfforts.length > 0 ? { bestEfforts } : {}),
     ...(elapsedSeconds !== null ? { elapsedSeconds } : {}),
     ...(data.racePrediction?.v === 1 ? { goalRace: true } : {}),
+    ...(healthImportOf(data.healthImport)
+      ? { healthImport: healthImportOf(data.healthImport)! }
+      : {}),
     ...(heartRateSummaryOf(data.heartRate)
       ? { heartRate: heartRateSummaryOf(data.heartRate)! }
       : {}),
@@ -658,4 +668,74 @@ export async function fetchSavedRuns(
 ): Promise<SavedRun[]> {
   if ("all" in window) return (await readWholeHistory(uid)).runs;
   return fetchSaved(SAVED_RUNS, uid, window);
+}
+
+/** A saved run with the trace it kept (up to `KEPT_ROUTE_POINTS` points,
+ *  each with its place and time). */
+export interface TracedRun extends SavedRun {
+  points: GPSPoint[];
+}
+
+/** The runs whose saved distance lies in `band` (metres, both ends
+ *  included): one range on `distance`, which every saved run has, answered
+ *  from the field's own index. */
+export function savedRunsInDistanceQuery(
+  uid: string,
+  band: { min: number; max: number }
+): Query {
+  return query(
+    collection(db, "users", uid, "runs"),
+    where("distance", ">=", band.min),
+    where("distance", "<=", band.max)
+  );
+}
+
+/**
+ * The runs of a distance, each with its kept trace, for the ghost (Run32):
+ * the runs that could be on the same route as one of that distance, read
+ * without reading every run the account has. Runs this phone has accepted
+ * and not yet synced are laid over them, as every reader does. A run with
+ * no trace that can be read is left out.
+ *
+ * `known` is whether the read could have missed none: made online and
+ * answered by the server, not this phone's cache alone, as for the run
+ * placings. A failed read returns no runs.
+ */
+export async function readRunTraces(
+  uid: string,
+  band: { min: number; max: number }
+): Promise<{ runs: TracedRun[]; known: boolean }> {
+  try {
+    const online =
+      typeof navigator === "undefined" || navigator.onLine !== false;
+    const snap = await getDocs(savedRunsInDistanceQuery(uid, band));
+    const byId = new Map<string, DocumentData>(
+      snap.docs.map((d) => [d.id, d.data()])
+    );
+    for (const entry of pendingDocumentWrites(uid, `users/${uid}/runs`)) {
+      const base = byId.get(entry.id);
+      if (entry.merge && !base) continue;
+      byId.set(entry.id, entry.merge ? { ...base, ...entry.data } : entry.data);
+    }
+    const runs: TracedRun[] = [];
+    for (const [id, data] of byId) {
+      const distance = data.distance;
+      if (
+        typeof distance !== "number" ||
+        distance < band.min ||
+        distance > band.max
+      )
+        continue;
+      const points = keptTrace(data.points);
+      const run = points ? parseSavedRun(id, data) : null;
+      if (run && points) runs.push({ ...run, points });
+    }
+    return {
+      runs,
+      known: online && snap.metadata?.fromCache !== true,
+    };
+  } catch (err) {
+    logger.error("[savedRuns] run traces not read", err);
+    return { runs: [], known: false };
+  }
 }

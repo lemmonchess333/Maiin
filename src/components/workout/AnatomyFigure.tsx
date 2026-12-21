@@ -3,6 +3,7 @@ import {
   ANATOMY_BACK,
   ANATOMY_BODY_DARK,
   ANATOMY_BODY_LIGHT,
+  ANATOMY_FAINT_OPACITY,
   ANATOMY_FRONT,
   ANATOMY_TIERS_DARK,
   ANATOMY_TIERS_LIGHT,
@@ -15,6 +16,10 @@ export interface AnatomyMuscleState {
   tier: AnatomyTier;
   selected?: boolean;
   dimmed?: boolean;
+  /** Lit, but weakly: a muscle trained below its range (Hist7 call 3).
+   *  The tier's colour at a lower opacity, so it reads as some work and
+   *  not as the body's grey. */
+  faint?: boolean;
 }
 
 export interface AnatomyFigureProps {
@@ -151,7 +156,9 @@ export default function AnatomyFigure({
                 ? 0.24
                 : isSelected
                   ? 1
-                  : 0.94
+                  : state.faint
+                    ? ANATOMY_FAINT_OPACITY
+                    : 0.94
               : 1;
             const stroke = isSelected
               ? selectedRingStroke

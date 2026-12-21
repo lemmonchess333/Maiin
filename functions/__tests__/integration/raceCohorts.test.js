@@ -97,18 +97,26 @@ async function savePlan(goal) {
   const userRef = db.doc(`users/${RUNNER}`);
   await db.doc(`rateLimits/${RUNNER}_configurePlan`).delete();
   const before = await userRef.get();
+  const plan = await db.doc(`users/${RUNNER}/programState/current`).get();
+  const profileUpdates = goal
+    ? profile({ runMode: "race_prep", raceGoal: goal })
+    : profile({ raceGoal: null });
+  const stored = before.data() || {};
   await configurePlan.run(
-    goal
-      ? {
-          profileUpdates: profile({ runMode: "race_prep", raceGoal: goal }),
-          programState: programState({ mode: "race_prep", raceGoal: goal }),
-          weekSchedule: weekSchedule(),
-        }
-      : {
-          profileUpdates: profile({ raceGoal: null }),
-          programState: programState(),
-          weekSchedule: weekSchedule(),
-        },
+    {
+      // Built on what is stored, as the app's save is.
+      baseProgramState: plan.exists ? plan.data() : null,
+      baseProfile: Object.fromEntries(
+        Object.keys(profileUpdates)
+          .filter((key) => stored[key] !== undefined)
+          .map((key) => [key, stored[key]])
+      ),
+      profileUpdates,
+      programState: goal
+        ? programState({ mode: "race_prep", raceGoal: goal })
+        : programState(),
+      weekSchedule: weekSchedule(),
+    },
     { auth: { uid: RUNNER } }
   );
   const after = await userRef.get();

@@ -9,7 +9,7 @@ import { describe, it, expect } from "vitest";
 import {
   computeMuscleRecovery,
   hitsFromWorkoutDocs,
-  recoveryForHeatMapGroups,
+  recoveryByJudgementMuscle,
   RECOVERY_WINDOW_DAYS,
   type MuscleHit,
 } from "../muscleRecovery";
@@ -218,38 +218,26 @@ describe("hitsFromWorkoutDocs", () => {
   });
 });
 
-describe("recoveryForHeatMapGroups", () => {
-  it("Legs aggregates its four muscles by the most-binding member", () => {
-    // Quads trained today (recovering); calves ready → Legs must read
-    // recovering with the quads' remaining days.
+describe("recoveryByJudgementMuscle", () => {
+  it("gives each muscle Progress judges the recovery of its group", () => {
     const entries = computeMuscleRecovery(
-      [{ muscle: "Quads", date: TODAY, involvement: "primary" }],
+      [
+        { muscle: "Back", date: TODAY, involvement: "primary" },
+        { muscle: "Chest", date: "2026-07-02", involvement: "primary" },
+      ],
       TODAY
     );
-    const groups = recoveryForHeatMapGroups(entries);
-    expect(groups.Legs.status).toBe("recovering");
-    expect(groups.Legs.readyInDays).toBe(RECOVERY_WINDOW_DAYS.Quads);
-  });
-
-  it("simple groups mirror their single muscle; untrained groups read ready", () => {
-    const entries = computeMuscleRecovery(
-      [{ muscle: "Chest", date: "2026-07-02", involvement: "primary" }],
-      TODAY
-    );
-    const groups = recoveryForHeatMapGroups(entries);
-    expect(groups.Chest.status).toBe("nearly"); // 2/3 through
-    expect(groups.Back.status).toBe("ready");
-    expect(groups.Back.readyInDays).toBe(0);
-  });
-
-  it("legacy alias rows resolve and Full Body is omitted (no honest single state)", () => {
-    const entries = computeMuscleRecovery(
-      [{ muscle: "Back", date: TODAY, involvement: "primary" }],
-      TODAY
-    );
-    const groups = recoveryForHeatMapGroups(entries);
-    expect(groups["Lats"].status).toBe("recovering");
-    expect(groups["Hamstrings & Glutes"].status).toBe("recovering");
-    expect(groups["Full Body"]).toBeUndefined();
+    const muscles = recoveryByJudgementMuscle(entries);
+    // The lats, upper and lower back all read the back's.
+    for (const m of ["Lats", "UpperBack", "LowerBack"] as const) {
+      expect(muscles.get(m)).toEqual({
+        status: "recovering",
+        readyInDays: RECOVERY_WINDOW_DAYS.Back,
+      });
+    }
+    expect(muscles.get("Chest")?.status).toBe("nearly"); // 2/3 through
+    expect(muscles.get("Quads")).toEqual({ status: "ready", readyInDays: 0 });
+    expect(muscles.get("Abs")).toEqual({ status: "ready", readyInDays: 0 });
+    expect(muscles.size).toBe(14);
   });
 });

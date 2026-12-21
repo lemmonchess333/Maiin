@@ -40,6 +40,7 @@ import { starterGoalReached } from "@/features/program/starterProgress";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { recordHomeReady } from "@/lib/perfTelemetry";
 import NewBadgeRow from "@/components/home/NewBadgeRow";
+import HealthRunsRow from "@/components/home/HealthRunsRow";
 import YearRecapRow from "@/components/home/YearRecapRow";
 
 import { useSubscription } from "@/lib/subscription";
@@ -1489,8 +1490,8 @@ export default function Home() {
           Food's date picker; native reminders are deferred in POST_LAUNCH.md. */}
 
       {/* Two panes where the screen has room for two (the iPhone Duo's
-          inner display open on its side, DESIGN_DECISIONS §14y): training on
-          one side; anything to answer, food, water and weight on the
+          inner display open on its side, DESIGN_DECISIONS §14aa): training
+          on one side; anything to answer, food, water and weight on the
           other, the gap on the fold. One column on a phone, as before,
           and the same elements either way, so a fold re-flows them. */}
       <TwoPanes>
@@ -1678,6 +1679,14 @@ export default function Home() {
             />
           )}
 
+          {/* Runs from Apple Health (Run31): the offer for someone whose plan
+          has running, the question naming what was found, or the run
+          that arrived since the app was last open. Renders nothing for
+          anyone else. */}
+          <SectionErrorBoundary sectionName="health-runs">
+            <HealthRunsRow runner={planKind.runs} />
+          </SectionErrorBoundary>
+
           {/* The week before a yearly Pro plan renews: the year, opened on tap
           (App1 Q56). Renders nothing for anyone else. */}
           <SectionErrorBoundary sectionName="year-recap">
@@ -1769,17 +1778,14 @@ export default function Home() {
         </Pane>
       </TwoPanes>
 
-      {streakSheet !== "unopened" && (
+      {streakSheet !== "unopened" && user && (
         <Suspense fallback={null}>
           <StreakSheet
             open={streakSheet}
             onOpenChange={(open) => setStreakSheet(open)}
             /* The badges are on the profile, above the medals (Trim1
-               call 3(c)); Analytics' Badges tab still redirects there for
-               the moment before the account is known. */
-            badgesTo={
-              user?.uid ? badgeShelfPath(user.uid) : "/history?tab=badges"
-            }
+               call 3(c)). */
+            badgesTo={badgeShelfPath(user.uid)}
           />
         </Suspense>
       )}

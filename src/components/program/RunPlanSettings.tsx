@@ -1546,6 +1546,17 @@ export default function RunPlanSettings({
                 distanceNotice={
                   raceEntry === "own" ? null : droppedRaceNotice(droppedRace)
                 }
+                keepDroppedRace={
+                  raceEntry !== "own" && droppedRace?.name.trim()
+                    ? {
+                        name: droppedRace.name.trim(),
+                        // Back on its distance, the race returns
+                        // (`raceLinkAfterDistance`).
+                        onKeep: () =>
+                          handleDistanceChange(droppedRace.distance),
+                      }
+                    : null
+                }
               />
             </div>
           )}

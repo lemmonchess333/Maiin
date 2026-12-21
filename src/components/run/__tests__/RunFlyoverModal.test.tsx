@@ -8,6 +8,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import type { GPSPoint } from "@/lib/gps";
+import type { GhostRace, RouteRun } from "@/lib/runGhost";
 
 const reduced = vi.hoisted(() => ({ value: false }));
 const exportSupport = vi.hoisted(() => ({ value: false }));
@@ -25,7 +26,12 @@ const mapMock = vi.hoisted(() => ({
   jumpTo: vi.fn(),
   fitBounds: vi.fn(),
   setData: vi.fn(),
+  /** Each source's data, by the source's id. */
+  sourceData: vi.fn<(id: string, data: unknown) => void>(),
   markerSetLngLat: vi.fn(),
+  markersMade: vi.fn(),
+  addLayer: vi.fn(),
+  setLayoutProperty: vi.fn(),
   remove: vi.fn(),
   getCanvas: vi.fn(() => ({ width: 720, height: 1280 })),
 }));
@@ -74,6 +80,9 @@ vi.mock("@/lib/backDismiss", () => ({
 }));
 vi.mock("maplibre-gl", () => {
   class MockMarker {
+    constructor() {
+      mapMock.markersMade();
+    }
     setLngLat = (...args: unknown[]) => {
       mapMock.markerSetLngLat(...args);
       return this;
@@ -86,8 +95,21 @@ vi.mock("maplibre-gl", () => {
     on = vi.fn();
     off = vi.fn();
     addSource = vi.fn();
-    addLayer = vi.fn();
-    getSource = () => ({ setData: mapMock.setData });
+    addLayer = (...args: unknown[]) => mapMock.addLayer(...args);
+    getLayer = (id: string) =>
+      mapMock.addLayer.mock.calls.some(
+        ([layer]) => (layer as { id: string }).id === id
+      )
+        ? { id }
+        : undefined;
+    setLayoutProperty = (...args: unknown[]) =>
+      mapMock.setLayoutProperty(...args);
+    getSource = (id: string) => ({
+      setData: (data: unknown) => {
+        mapMock.setData(data);
+        mapMock.sourceData(id, data);
+      },
+    });
     getCanvas = mapMock.getCanvas;
     jumpTo = mapMock.jumpTo;
     fitBounds = mapMock.fitBounds;
@@ -191,6 +213,25 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     // Escape closes modal
     fireEvent.keyDown(window, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws the runner once, in the map, so the 3D ground shows one dot", () => {
+    render(
+      <RunFlyoverModal
+        points={sampleRoute()}
+        title="Morning 10K"
+        durationSec={330}
+        avgPaceSecPerKm={300}
+        unit="km"
+        darkMode
+        onClose={vi.fn()}
+      />
+    );
+    const layerIds = mapMock.addLayer.mock.calls.map(
+      ([layer]) => (layer as { id: string }).id
+    );
+    expect(layerIds).toContain("flyover-runner-dot");
+    expect(mapMock.markersMade).not.toHaveBeenCalled();
   });
 
   it("opens in calm Overview at full route under Reduce Motion", () => {
@@ -336,5 +377,148 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     });
     expect(shareFileMock).not.toHaveBeenCalled();
     expect(toastMock.error).not.toHaveBeenCalled();
+  });
+});
+
+/* Run32 step 1: the ghost, a past run of yours on this route, raced along
+   the line as a faded dot, with the gap in the HUD. */
+describe("RunFlyoverModal — the ghost", () => {
+  /** A race that holds the ghost level with the runner, `gapSec` apart. */
+  function race(gapSec: number): GhostRace {
+    return {
+      ghost: {} as RouteRun,
+      at: (clockMs: number) => ({ gapSec, ghostClockMs: clockMs }),
+    };
+  }
+
+  /** The data the ghost's source was last given. */
+  function lastGhostData() {
+    const calls = mapMock.sourceData.mock.calls.filter(
+      ([id]) => id === "flyover-past"
+    );
+    return calls.at(-1)?.[1] as
+      | { type: string; geometry?: { coordinates: number[] } }
+      | { type: "FeatureCollection"; features: unknown[] }
+      | undefined;
+  }
+
+  function renderWith(ghost: Parameters<typeof RunFlyoverModal>[0]["ghost"]) {
+    return render(
+      <RunFlyoverModal
+        points={sampleRoute()}
+        title="Morning 10K"
+        durationSec={330}
+        avgPaceSecPerKm={300}
+        unit="km"
+        darkMode
+        onClose={vi.fn()}
+        ghost={ghost}
+      />
+    );
+  }
+
+  it("draws the ghost as a faded dot on the line, under the runner", () => {
+    renderWith({ race: race(12), choice: "best" });
+    const layerIds = mapMock.addLayer.mock.calls.map(
+      ([layer]) => (layer as { id: string }).id
+    );
+    expect(layerIds.indexOf("flyover-past-dot")).toBeGreaterThanOrEqual(0);
+    expect(layerIds.indexOf("flyover-past-dot")).toBeLessThan(
+      layerIds.indexOf("flyover-runner-dot")
+    );
+    const data = lastGhostData();
+    expect(data?.type).toBe("Feature");
+    const [lon, lat] = (data as { geometry: { coordinates: number[] } })
+      .geometry.coordinates;
+    expect(lon).toBeCloseTo(-0.1, 6);
+    expect(lat).toBeGreaterThanOrEqual(51.5);
+  });
+
+  it("says how far apart the two runs were, against your best", () => {
+    renderWith({ race: race(12), choice: "best" });
+    expect(screen.getByTestId("flyover-ghost")).toHaveTextContent(
+      "12 s behind your best"
+    );
+  });
+
+  it("switches to last time, and says so", () => {
+    const onSwitch = vi.fn();
+    const { rerender } = renderWith({
+      race: race(-12),
+      choice: "best",
+      onSwitch,
+    });
+    expect(screen.getByTestId("flyover-ghost")).toHaveTextContent(
+      "12 s ahead of your best"
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Race last time" }));
+    expect(onSwitch).toHaveBeenCalledTimes(1);
+    rerender(
+      <RunFlyoverModal
+        points={sampleRoute()}
+        title="Morning 10K"
+        durationSec={330}
+        avgPaceSecPerKm={300}
+        unit="km"
+        darkMode
+        onClose={vi.fn()}
+        ghost={{ race: race(5), choice: "last", onSwitch }}
+      />
+    );
+    expect(screen.getByTestId("flyover-ghost")).toHaveTextContent(
+      "5 s behind last time"
+    );
+    expect(
+      screen.getByRole("button", { name: "Race your best" })
+    ).toBeInTheDocument();
+  });
+
+  it("offers no switch when your best was last time", () => {
+    renderWith({ race: race(0), choice: "last" });
+    expect(screen.getByTestId("flyover-ghost")).toHaveTextContent(
+      "Level with last time"
+    );
+    expect(screen.queryByRole("button", { name: /^Race / })).toBeNull();
+  });
+
+  it("shows no ghost for a route run once", () => {
+    renderWith(null);
+    expect(screen.queryByTestId("flyover-ghost")).toBeNull();
+    expect(lastGhostData()).toEqual({
+      type: "FeatureCollection",
+      features: [],
+    });
+  });
+
+  it("leaves the ghost out of the exported video", async () => {
+    exportSupport.value = true;
+    recorderMocks.stop.mockImplementation(() => new Promise(() => {}));
+    const rafQueue: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    renderWith({ race: race(12), choice: "best" });
+    expect(lastGhostData()?.type).toBe("Feature");
+
+    rafQueue.length = 0;
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.queryByTestId("flyover-ghost")).toBeNull();
+    // Hidden in the style at once, before the first frame is drawn.
+    expect(mapMock.setLayoutProperty).toHaveBeenLastCalledWith(
+      "flyover-past-dot",
+      "visibility",
+      "none"
+    );
+    await waitFor(() => expect(rafQueue.length).toBeGreaterThan(0));
+    act(() => {
+      rafQueue.pop()?.(1000);
+    });
+    expect(recorderMocks.drawFrame).toHaveBeenCalled();
+    expect(lastGhostData()).toEqual({
+      type: "FeatureCollection",
+      features: [],
+    });
   });
 });

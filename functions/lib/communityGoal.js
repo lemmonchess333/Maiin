@@ -41,7 +41,9 @@
  * account stays in a finished race's result.
  *
  * WHAT COUNTS. The runs the per-person path counts, by the same functions:
- * eligible (`isVolumeEligibleRun`), held to the shared-credit bounds
+ * eligible where other people see it (`isSharedEligibleRun`: not a run
+ * added from Apple Health that no device recorded, Run31), held to the
+ * shared-credit bounds
  * (`runChallengeIncrements` → `runMetersFor`), dated inside the goal's
  * window (`challengeContainsActivityDate`), and still saved when the
  * transaction runs. A restricted account adds nothing: a restriction
@@ -62,15 +64,13 @@
  * and a transaction of three reads and up to three writes.
  */
 
-const { isVolumeEligibleRun } = require("./runEligibility");
+const { isSharedEligibleRun } = require("./runEligibility");
 const { runChallengeIncrements } = require("./challengeBackfill");
 const {
   challengeContainsActivityDate,
-  instantToDateKey,
   openOnDayBound,
   sourceActivityDateKey,
 } = require("./challengeActivityWindow");
-const accountDeletionLocks = require("./accountDeletionLocks");
 
 /** Whether a challenge doc is a community goal. */
 function isCommunityGoal(challenge) {
@@ -99,7 +99,7 @@ function communityGoalKm(challenge) {
  * nowhere (ineligible, or past the shared-credit bounds).
  */
 function communityGoalMeters(data) {
-  if (!isVolumeEligibleRun(data)) return 0;
+  if (!isSharedEligibleRun(data)) return 0;
   const km = runChallengeIncrements(data).find(
     (inc) => inc.metric === "total_km"
   );
@@ -380,62 +380,6 @@ async function adjustOne(db, marker, challengeId, uid, meters, fieldValue) {
   });
 }
 
-/**
- * Add the runs saved before this path existed to one community goal: every
- * person's runs dated inside its window, each through
- * `creditRunToCommunityGoals`, so a run already counted adds nothing and
- * the script can be run again at any time. Skips an account being deleted.
- *
- * Reads each person's runs by `date` (YYYY-MM-DD, which every saved run
- * carries); a legacy run with no `date` is left out.
- *
- * @returns {Promise<{users:number, runs:number, credited:number}>}
- */
-async function backfillCommunityGoal(db, { challengeId, fieldValue }) {
-  const totals = { users: 0, runs: 0, credited: 0 };
-  const goal = await db.collection("challenges").doc(challengeId).get();
-  if (!goal.exists || !isCommunityGoal(goal.data())) {
-    throw new Error(`${challengeId} is not a community goal`);
-  }
-  const startKey = instantToDateKey(goal.data().startDate);
-  const endKey = instantToDateKey(goal.data().endDate);
-  if (!startKey || !endKey || startKey >= endKey) {
-    throw new Error(`${challengeId} has no readable window`);
-  }
-  const users = await db.collection("users").select().get();
-  for (const user of users.docs) {
-    const uid = user.id;
-    if (
-      !(await accountDeletionLocks.shouldSystemWriteProceed(
-        db,
-        uid,
-        "backfillCommunityGoal"
-      ))
-    )
-      continue;
-    const runs = await db
-      .collection("users")
-      .doc(uid)
-      .collection("runs")
-      .where("date", ">=", startKey)
-      .where("date", "<", endKey)
-      .get();
-    totals.users += 1;
-    for (const run of runs.docs) {
-      totals.runs += 1;
-      totals.credited += await creditRunToCommunityGoals(db, {
-        uid,
-        runId: run.id,
-        data: run.data(),
-        activityDateKey: sourceActivityDateKey(run.data()),
-        sourceRef: run.ref,
-        fieldValue,
-      });
-    }
-  }
-  return totals;
-}
-
 module.exports = {
   isCommunityGoal,
   communityGoalKm,
@@ -443,5 +387,4 @@ module.exports = {
   creditRunToCommunityGoals,
   reverseRunFromCommunityGoals,
   reconcileRunInCommunityGoals,
-  backfillCommunityGoal,
 };

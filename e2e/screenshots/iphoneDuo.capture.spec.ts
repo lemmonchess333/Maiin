@@ -1,5 +1,5 @@
 /**
- * The iPhone Duo (docs/ios/iphone-duo.md, DESIGN_DECISIONS §14y): its outer
+ * The iPhone Duo (docs/ios/iphone-duo.md, DESIGN_DECISIONS §14aa): its outer
  * display behaves like any iPhone, its inner display open on its side lays
  * Home out in two panes with the gap on the fold, and folding or unfolding
  * mid-workout or mid-run loses nothing.
@@ -10,7 +10,7 @@
  * person would lose: a weight half typed in a focused field, a run's clock.
  * They check the same elements are still there, not new ones drawn in
  * their place. The workout and the run keep one column on every screen
- * until their wide forms are designed (§14y).
+ * until their wide forms are designed (§14aa).
  *
  * The sizes are src/test/iphoneDuo.ts's, all touch screens, since the
  * wide layouts answer a coarse pointer only. What only the phone can show

@@ -10,6 +10,7 @@ import AccordionSection from "@/components/AccordionSection";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import SectionHeading from "@/components/ui/SectionHeading";
+import HealthRunsSetting from "@/components/settings/HealthRunsSetting";
 import { Toggle } from "@/components/ui/Toggle";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import { haptic } from "@/lib/haptic";
@@ -43,9 +44,10 @@ const ROW =
   "flex flex-wrap items-center gap-x-3 gap-y-2 p-4 rounded-lg bg-muted chip-edge";
 const LABEL = "min-w-[min(100%,8em)] flex-1";
 
-/** Apple Health choices remain independent: steps, Watch HR, and export.
- *  A build without connected training (every standard build) shows steps
- *  alone, plus any Apple Health cleanup a pilot build left waiting. */
+/** Apple Health choices remain independent: steps, runs added from
+ *  Health (Run31), Watch HR, and export. A build without connected
+ *  training (every standard build) shows steps and runs, plus any Apple
+ *  Health cleanup a pilot build left waiting. */
 export default function HealthSection({
   inline = false,
 }: {
@@ -311,8 +313,8 @@ export default function HealthSection({
       title="Apple Health"
       subtitle={
         CONNECTED_TRAINING_RELEASED
-          ? "Steps, Apple Watch, workout export"
-          : "Steps for your activity level"
+          ? "Steps, runs, Apple Watch, workout export"
+          : "Steps, and runs from Apple Health"
       }
     >
       <div className="space-y-3">
@@ -380,6 +382,11 @@ export default function HealthSection({
             </div>
           </div>
         )}
+      </div>
+
+      <div className="space-y-3">
+        <SectionHeading size="compact">Runs</SectionHeading>
+        <HealthRunsSetting />
       </div>
 
       {CONNECTED_TRAINING_RELEASED && (

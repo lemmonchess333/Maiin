@@ -84,6 +84,11 @@ const analytics = vi.hoisted(() => ({ track: vi.fn() }));
 vi.mock("@/lib/settingsAnalytics", () => ({ track: analytics.track }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: { error: vi.fn() } }));
+/* The runs switch has its own suite (HealthRunsSetting); here it is a
+   marker, so this one stays about steps, the Watch and export. */
+vi.mock("@/components/settings/HealthRunsSetting", () => ({
+  default: () => <div data-testid="health-runs-setting" />,
+}));
 vi.mock("@/components/AccordionSection", () => ({
   default: ({
     children,
@@ -269,8 +274,9 @@ describe("HealthSection", () => {
       "Apple Watch companion is available in the Tropos iPhone app."
     );
     expect(
-      screen.getByText("Steps, Apple Watch, workout export")
+      screen.getByText("Steps, runs, Apple Watch, workout export")
     ).toBeInTheDocument();
+    expect(screen.getByTestId("health-runs-setting")).toBeInTheDocument();
     expect(
       screen.getByRole("switch", { name: "Use Apple Watch" })
     ).toBeDisabled();
@@ -279,7 +285,7 @@ describe("HealthSection", () => {
     ).toBeDisabled();
   });
 
-  it("shows steps alone while the release gate is off, with no Watch or export rows", async () => {
+  it("shows steps and runs while the release gate is off, with no Watch or export rows", async () => {
     // A standard build embeds no Watch app, so it offers no switch for one
     // and no "not available in this version" to explain the switch.
     release.enabled = false;
@@ -299,8 +305,9 @@ describe("HealthSection", () => {
     render(<HealthSection />);
     expect(screen.getByText("Apple Health connected")).toBeInTheDocument();
     expect(
-      screen.getByText("Steps for your activity level")
+      screen.getByText("Steps, and runs from Apple Health")
     ).toBeInTheDocument();
+    expect(screen.getByTestId("health-runs-setting")).toBeInTheDocument();
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByText("Apple Watch")).toBeNull();
     expect(screen.queryByText("Save workouts")).toBeNull();

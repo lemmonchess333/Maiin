@@ -20,6 +20,7 @@ final class TroposBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(TroposHapticsPlugin())
         bridge?.registerPluginInstance(TroposBarcodeScannerPlugin())
         bridge?.registerPluginInstance(TroposRunAudioPlugin())
+        bridge?.registerPluginInstance(TroposTabBarPlugin())
 
         NotificationCenter.default.addObserver(
             self,

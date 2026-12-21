@@ -99,8 +99,9 @@ function workoutChallengeIncrements(data) {
 
 /**
  * Increments an ELIGIBLE run doc produces (caller must have applied
- * isVolumeEligibleRun — the same gate the live trigger uses, so
- * isInvalid / savedAnyway / sub-threshold runs never credit, live or
+ * isSharedEligibleRun — the same gate the live trigger uses, so
+ * isInvalid / savedAnyway / sub-threshold runs, and a run added from Apple
+ * Health that no device recorded (Run31), never credit, live or
  * backfilled). SUM entries carry {metric, value}; the fastest_effort
  * entry carries {metric, meters, seconds} because its apply path is
  * MIN-based with a target-distance gate, not a sum.

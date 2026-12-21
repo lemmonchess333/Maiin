@@ -249,7 +249,7 @@ reference at `/dev/ui`):
   every other page keeps the phone's column, centred. Full-screen layers and
   routes outside Layout clear the side status-bar column with `--safe-left`
   / `--safe-right`. A fold changes classes, never which components are
-  mounted. Full rules: `docs/DESIGN_DECISIONS.md` §14y.
+  mounted. Full rules: `docs/DESIGN_DECISIONS.md` §14aa.
 - **Every surface owes six states:**
   1. **First use (Day 1 full):** Lead with the first action and full-size zero
      metrics, not a blank `EmptyState`.

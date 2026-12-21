@@ -72,7 +72,9 @@ export type ActivityPost = {
   totalVolume?: number;
   duration?: number;
   distance?: number;
-  avgPace?: number | string;
+  /** Seconds a kilometre. A post stored by an older build may hold the
+   *  text "5:34" (the feed's reader takes both); the rules refuse one now. */
+  avgPace?: number;
   elevationGain?: number;
   calories?: number;
   muscleGroups?: string[];

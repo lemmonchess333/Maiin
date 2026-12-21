@@ -27,7 +27,12 @@ import type { ProgramState } from "@/features/program/programTypes";
 export type FirstWeekRead =
   | { status: "loading" }
   | { status: "failed" }
-  | ({ status: "ready" } & FirstWeek);
+  | ({
+      status: "ready";
+      /** The plan the week was laid out from, for a surface that names
+       *  its sessions (the trial offer's plan card). */
+      programState: ProgramState | null;
+    } & FirstWeek);
 
 const LOADING: FirstWeekRead = { status: "loading" };
 const FAILED: FirstWeekRead = { status: "failed" };
@@ -75,7 +80,11 @@ export function useFirstWeek(): { read: FirstWeekRead; today: string } {
         if (cancelled) return;
         setRead({
           key,
-          result: { status: "ready", ...pickFirstWeek(thisWeek, nextWeek) },
+          result: {
+            status: "ready",
+            programState,
+            ...pickFirstWeek(thisWeek, nextWeek),
+          },
         });
       } catch (err) {
         logger.warn("[useFirstWeek] read failed", err);

@@ -38,7 +38,7 @@
 
 const challengeTiers = require("./challengeTiers");
 const challengeBackfill = require("./challengeBackfill");
-const { isVolumeEligibleRun } = require("./runEligibility");
+const { isSharedEligibleRun } = require("./runEligibility");
 const {
   sourceActivityDateKey,
   challengeContainsActivityDate,
@@ -91,7 +91,7 @@ async function rebuildFastestEffortInChallenge(
   let best = 0;
   for (const d of runsSnap.docs) {
     const data = d.data() || {};
-    if (!isVolumeEligibleRun(data)) continue;
+    if (!isSharedEligibleRun(data)) continue;
     const dayKey = sourceActivityDateKey(data);
     if (!dayKey) continue;
     if (!challengeContainsActivityDate(challenge, dayKey)) continue;

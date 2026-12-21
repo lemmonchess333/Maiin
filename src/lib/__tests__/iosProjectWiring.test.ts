@@ -212,10 +212,11 @@ describe("iOS project wiring — what the TestFlight workflow would build", () =
     }
   });
 
-  it("asks Health for steps and readiness's sleep and heart in a standard build, and for Watch heart rate and workout export only in the pilot", () => {
-    // A standard build reads steps, and sleep and heart for readiness once
-    // a Pro account adds them (whole-app grill Q39-Q43), so its Health
-    // prompt says that and nothing more. The pilot's expanded text names
+  it("asks Health for steps, readiness's sleep and heart and running workouts in a standard build, and for Watch heart rate and workout export only in the pilot", () => {
+    // A standard build reads steps, sleep and heart for readiness once a
+    // Pro account adds them (whole-app grill Q39-Q43), and running workouts
+    // once the person says yes to adding them as runs (Run31), so its
+    // Health prompt says that and nothing more. The pilot's expanded text names
     // the Watch's heart rate and the workout export it adds. One switch,
     // WATCH_RUN_RELEASE_ENABLED, picks the text, the Watch app and the
     // native gate together.
@@ -231,7 +232,7 @@ describe("iOS project wiring — what the TestFlight workflow would build", () =
         configuration
       );
       expect(standardShare).toBe(
-        "Tropos reads your daily step count from Health to check the activity level your calorie target assumes, and, if you add them, your sleep, resting heart rate and heart rate variability to say how ready you are for today's session."
+        "Tropos reads your daily step count from Health to check the activity level your calorie target assumes, and, if you add them, your sleep, resting heart rate and heart rate variability to say how ready you are for today's session. If you say yes, it reads your running workouts to add them to Tropos as runs."
       );
       expect(standardUpdate).toBe(
         "Tropos does not add workouts or any other data to Health."
@@ -926,6 +927,7 @@ describe("iOS project wiring — the app's own plugins", () => {
     // TroposHaptics: haptic shapes on one warm Core Haptics engine.
     // TroposBarcodeScanner: native VisionKit live barcode scanner + Vision photo decoder.
     // TroposRunAudio: native AVSpeechSynthesizer run cues with background audio + music ducking.
+    // TroposTabBar: the system's own tab bar over the page (NativeTabBar).
     expect(plugins.map((p) => p.jsName).sort()).toEqual([
       "AccessibilityPrefs",
       "HeartRateSensor",
@@ -934,6 +936,7 @@ describe("iOS project wiring — the app's own plugins", () => {
       "TroposBarcodeScanner",
       "TroposHaptics",
       "TroposRunAudio",
+      "TroposTabBar",
       "WatchRun",
     ]);
     for (const { cls, jsName } of plugins) {
@@ -942,6 +945,7 @@ describe("iOS project wiring — the app's own plugins", () => {
         "src/lib/heartRateSensorBridge.ts",
         "src/lib/homeWidgets.ts",
         "src/lib/nativeBarcodeScanner.ts",
+        "src/lib/nativeTabBar.ts",
         "src/lib/reducedTransparency.ts",
         "src/lib/runMotionSource.ts",
         "src/lib/troposHapticsPlugin.ts",
@@ -975,6 +979,32 @@ describe("iOS project wiring — the app's own plugins", () => {
     expect(plugin).toContain(".notifyOthersOnDeactivation");
     expect(read("ios/App/App/TroposBridgeViewController.swift")).toContain(
       "tropos:keyboardinset"
+    );
+  });
+
+  it("wires every TroposTabBar TS method to Swift, with the iOS 26 edge effect behind its availability guard", () => {
+    const plugin = read("ios/App/App/TroposTabBarPlugin.swift");
+    const bridge = read("src/lib/nativeTabBar.ts");
+    const iface = bridge.match(/interface TroposTabBarPlugin \{([\s\S]*?)\n\}/);
+    expect(iface).not.toBeNull();
+    const called = [...iface![1].matchAll(/^\s{2}(\w+)\(/gm)]
+      .map((m) => m[1])
+      .filter((name) => name !== "addListener");
+    expect(called.sort()).toEqual(["configure", "setState"]);
+    for (const name of called) {
+      expect(plugin).toContain(`CAPPluginMethod(name: "${name}"`);
+      expect(plugin).toMatch(
+        new RegExp(`@objc func ${name}\\(_ call: CAPPluginCall\\)`)
+      );
+    }
+    // The events the page listens for are the ones the bar sends.
+    for (const event of ["tabTap", "sizeChange"]) {
+      expect(bridge).toContain(`event: "${event}"`);
+      expect(plugin).toContain(`notifyListeners("${event}"`);
+    }
+    // The app runs from iOS 15.4: the scroll edge interaction is iOS 26's.
+    expect(plugin).toMatch(
+      /if #available\(iOS 26\.0, \*\)[^\n]*\{\s*[\s\S]*?UIScrollEdgeElementContainerInteraction\(\)/
     );
   });
 

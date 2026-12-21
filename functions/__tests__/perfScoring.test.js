@@ -244,9 +244,9 @@ describe("perfScoring.scorePerformance — goal-aware composition", () => {
     expect(doc).toHaveProperty("planAdjustments");
   });
 
-  it("stores no lifting suggestions, and an empty list for older apps", () => {
-    // Lift4 (3): no lifting suggestion cards. Older apps read
-    // `planAdjustments.lift.length`, so the list stays, empty.
+  it("stores no lifting suggestions, not even an empty list", () => {
+    // Lift4 (3): no lifting suggestion cards. The empty `lift` list kept
+    // for older apps went with Compat1.
     const weeks = [
       {
         loadBand: "moderate",
@@ -269,7 +269,7 @@ describe("perfScoring.scorePerformance — goal-aware composition", () => {
     ];
     for (const week of weeks) {
       const adj = generatePlanAdjustments(week);
-      expect(adj.lift).toEqual([]);
+      expect(adj).not.toHaveProperty("lift");
       expect(adj.run).toHaveLength(1);
     }
   });

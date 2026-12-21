@@ -945,13 +945,86 @@ Benchmarked against Runna, Hevy, and Strava:
 
 <!-- 2026-12-07: owner, "do all" to "should 'things are bigger and there's less on screens' become a rule for every mid-session screen (run, circuit)?" -->
 
-### 14y. Wide screens: the iPhone Duo (Duo track, 18 November and 9 December 2026)
+### 14y. The trial offer opens on the plan (owner, 19 December 2026)
+
+- **Why.** Shown eleven paywalls of the apps that sell best, the owner
+  picked Calm's: the paywall at the end of setup opens on the plan the
+  person has just built, so it reads as setup's last step and not a
+  toll. Of four mockups (as it was, the plan first, a Free and Pro line
+  about the calorie target, both) the owner called the plan first. With
+  both, the plans fell below the first screen of a 393 by 852 phone.
+- **As built.** `TrialPlanCard` takes the kicker's place: "Your plan is
+  ready", what the week holds ("3 lifts and 1 run this week", or next
+  week when this one has no session left), the week drawn as Progress
+  draws it on day one (`DayOneWeek`, at half height, the same outlines
+  and icons), and the first session named as Home names it ("Full Body A
+  first, on Monday", `plannedSessionName`). The words are
+  `trialPlanCard.ts`. The lead says the plan stays free, and the macros
+  line is said of the plan: "More carbs on your training days, the same
+  calories", which is what Pro's day shift does (`dayIntensity`).
+- **States.** While the plan is read the card holds its place, the
+  words held by placeholders and the seven days bare, so the heading and
+  the price never move. A week with no session (a person who runs freely
+  and does not lift) or a read that failed keeps the plain kicker and
+  the general macros line. The card stands flat on the page; the heading
+  stays the screen's hero.
+- **Left out.** The mockup's "about 50 min": this screen reads no
+  estimate of a session's length, and a number made up for it would be
+  the kind of claim the offer must not make.
+
+### 14z. The iPhone's own tab bar (owner, 19 December 2026)
+
+- **Why.** Of the ranked list, the owner called "native frames" in three
+  steps: the tab bar, then page headers, then sheets. The web's bar
+  copied iOS 26's glass by hand (a spring-driven lens, refraction where
+  Chromium can draw it), and on iPhone it was still a web page's bar: no
+  long-press label at large text sizes, VoiceOver reading links rather
+  than tabs, and a look that drifts from the system's as iOS moves. On
+  iPhone the bar is now UIKit's `UITabBar`, so it is the system's glass
+  on iOS 26 and later and the system's bar before.
+- **As built.** `NativeTabBar` (page) drives `TroposTabBarPlugin.swift`
+  (phone). The page keeps every decision: which tab is open
+  (`activeTabForPath`, as before), when the bar shows (the web bar's own
+  conditions: a pushed page, the keyboard, `/run` and `/upgrade` hide
+  it), Social's dot and its spoken name, and what a tap does (a new tab
+  opens and is timed, the open one goes back to its top and Social
+  refreshes, `retapTab`). The bar sends taps back and its height above
+  the home indicator, which becomes the tab bar's size on the page, so
+  pages leave the room they left before. The icons are DS3's own, drawn
+  into the asset catalog as templates by `scripts/ios/tab-icons.ts`
+  (28 pt, so the glyph is near the system symbols' 20 pt); the open tab
+  takes the label colour and its filled form, as the web's did. The dot
+  is the label colour too, not the system red. No haptic on a tap: the
+  system's tab bars have none.
+- **Sheets and full-screen views.** The phone's bar sits above the whole
+  page, so a sheet would have opened under it. The page keeps an empty
+  block where the web's bar was, at the same height in the stacking
+  order, and checks after each change to the page whether anything is
+  topmost over it; while something is, the bar steps aside, as the web's
+  bar sat under the sheet. A guide card stays above that block
+  (`screenBand`).
+- **Fallback.** The web, Android, a build without the plugin and a tab
+  with no icon in the app keep the web's bar (`useNativeTabBar`); so do
+  every Chromium capture and journey, so the rig cannot show the phone's
+  bar. Its pictures come from the iOS Simulator (`ios-screens.yml`).
+- **The Pro offer's demo.** The little phone on the Pro page, the trial
+  offer and the Pro sheet (`ScanDemo`) draws the tab bar the person's
+  app draws: the phone's on iPhone, the web's elsewhere
+  (`useTabBarLook`, `DemoTabBar`, measured from build 35's
+  screenshots). `/dev/ui`'s "Pro offer demo" shows both. The demo draws
+  the Food page, the scanner and the tab bar by hand where it cannot
+  use the app's own parts, so `scripts/paywall/demoLooks.test.ts` fails
+  when a screen it draws changes how it looks (its classes, words or
+  elements, not its logic): look at the demo beside the screen, change
+  the demo where it no longer matches, then `npm run pin:pro-demo`.
+
+### 14aa. Wide screens: the iPhone Duo (Duo track, 18 November, 9 and 21 December 2026)
 
 - **Why.** Apple's foldable has an outer display of 466 × 678 pt and an inner one that opens to 951 × 669, wider than it is tall. Apple asks that an app keep its functions on both, "show an additional level of hierarchy on the larger inner display if it makes sense", and not make "extreme layout changes as people fold the device" (HIG, Designing for iPhone Duo). Since #3440 the app is built with the iOS 27.1 SDK, so it fills both displays rather than running letterboxed. `docs/ios/iphone-duo.md` has the sources and the Tropos decisions this section follows.
 - **The side column.** The Duo keeps its status bar and Dynamic Island in a column at one side, on the outer display and on the inner one open on its side. `--safe-left` and `--safe-right` carry it (0 on every portrait iPhone). Layout's shell, the tab bar's frame, every full-screen layer (the workout and its finish, the run, its setup bar and lock screen, the rewards, the camera, the pickers), every route outside Layout (setup, the trial offer, sign-in, the circuit, the legal pages), a sheet at a phone's width, and the live run's chips, controls, credit and panel keep inside it; a map, a photograph or a panel's ground may run under it. `fullScreenSafeArea.test.ts` holds the list. On the inner display the larger side's inset goes on both sides, so two panes stay centred on the fold.
 - **One variant, `split`.** A touch screen at least 800 pt wide: the inner display open on its side. The outer display, half of Split View (about 475) and the inner display standing up (669) keep one column, as Apple's split arrangement stacks when taller than wide; a desktop window keeps the phone layout. A tablet's browser at 800 or wider gets the two panes too, which suits it. Use the variant, never a width read in script.
 - **Two panes, the gap on the fold.** A page's panes are `ui/TwoPanes` and its two `Pane`s, equal halves so the gap sits where the hinge is (the HIG's "even number of columns"). On a phone they add only the page's own rhythm, so it draws exactly the column it did, in the same order. The wrapper carries `data-two-panes`, and Layout's column widens only for a page holding one (`split:has-[[data-two-panes]]`). A page's placeholder takes the same panes, so the page arriving moves nothing across. Nothing drawn in a pane comes within 8 px of the fold.
 - **Home is in two panes:** training (the hero, the week, a first week) in one; anything to answer, food, water, weight and the Pro offer in the other.
-- **Everything else keeps its column, centred, for now.** The workout (§14u), the run (§14x), Food and Progress get their wide forms once each has been designed and shown to the owner (§14t); Train, Social, Settings and the detail pages after them, whose wide form is a list beside the item opened from it. Sheets keep a phone's width from 640 pt up. The tab bar stays the bottom capsule (Tropos decision 6: a side rail would take its width from the outer display's phone layout, and be a second way round the app to learn).
+- **Everything else keeps its column, centred, for now.** The workout (§14u), the run (§14x), Food and Progress get their wide forms once each has been designed and shown to the owner (§14t); Train, Social, Settings and the detail pages after them, whose wide form is a list beside the item opened from it. Sheets keep a phone's width from 640 pt up. The tab bar stays at the foot (Tropos decision 6: a side rail would take its width from the outer display's phone layout, and be a second way round the app to learn). On iPhone it is UIKit's (§14z), pinned to the screen's sides and foot, and UIKit keeps its items inside the safe area, so the side column needs nothing from the page; the web's bar (the web, Android, every capture) pads its frame by `--safe-left` and `--safe-right`.
 - **A fold must lose nothing.** It is a resize of the same page, so a wide layout changes classes, never which components are mounted: a weight half typed keeps its field and its focus, and a run's clock keeps running. `iphoneDuo.capture.spec.ts` checks it.
 - **Pictures.** A change to a wide layout shows the outer display (466 × 678) and the inner one open (951 × 669) beside the usual 393 and 320, from the capture rig with touch on (`e2e/helpers/screenSize.ts`, sizes in `src/test/iphoneDuo.ts`). Chromium reports no side inset, so `iphoneDuo.capture.spec.ts` also draws Home with a stand-in column (62 pt on the outer display's right, 84 on both sides of the inner) and checks nothing to tap sits under it. The phones' frames must not move.

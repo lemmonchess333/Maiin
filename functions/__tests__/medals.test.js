@@ -28,7 +28,6 @@ const {
   participantChangeMayMoveMedal,
   summaryEntryFor,
   syncMedal,
-  backfillMedals,
 } = medals;
 
 const HOUR = 3_600_000;
@@ -359,34 +358,6 @@ describe("decideMedal", () => {
       targetDistance: 5000,
     });
   });
-
-  describe("the backfill", () => {
-    it("makes a missing medal for a challenge that ended long ago", () => {
-      const old = mileage(-6);
-      const decision = decideMedal({
-        challengeId: ID,
-        challenge: old,
-        participant: { tierAchieved: "silver", currentValue: 30 },
-        // The row was last touched well after it ended (a name carried).
-        observedMs: Date.now(),
-        existing: null,
-        eventMs: Date.now(),
-        isDelete: false,
-        backfill: true,
-      });
-      expect(decision.kind).toBe("set");
-      // Dated no later than the challenge's last moment.
-      expect(Date.parse(decision.medal.earnedAt)).toBeLessThan(
-        old.endDate.getTime()
-      );
-    });
-
-    it("leaves a medal that exists to the trigger", () => {
-      expect(decide({ backfill: true, existing: decide().medal }).reason).toBe(
-        "exists"
-      );
-    });
-  });
 });
 
 describe("the public summary", () => {
@@ -691,72 +662,5 @@ describe("syncMedal", () => {
     const result = await sync(db);
     expect(result).toMatchObject({ decision: "none", summaryChanged: true });
     expect(db.read(PROFILE).medalSummary[ID].tier).toBe("bronze");
-  });
-});
-
-describe("backfillMedals", () => {
-  it("gives ended and running challenges their medals, and a second run writes nothing", async () => {
-    const now = Date.now();
-    const db = fakeDb({
-      "challenges/monthly-last": LAST_MONTH,
-      "challenges/monthly-now": THIS_MONTH,
-      "challenges/group-goal-now": { ...THIS_MONTH, collectiveTarget: 1000 },
-      "challenges/monthly-old": mileage(-24),
-      "challenges/monthly-last/participants/a": {
-        tierAchieved: "gold",
-        currentValue: 51,
-      },
-      "challenges/monthly-last/participants/b": {
-        tierAchieved: null,
-        currentValue: 3,
-      },
-      "challenges/monthly-now/participants/a": {
-        tierAchieved: "bronze",
-        currentValue: 11,
-      },
-      "challenges/group-goal-now/participants/a": {
-        tierAchieved: "gold",
-        currentValue: 1200,
-      },
-      "challenges/monthly-old/participants/a": {
-        tierAchieved: "gold",
-        currentValue: 60,
-      },
-      "users/a/public/profile": { displayName: "A" },
-    });
-    const first = await backfillMedals(db, { now });
-    expect(first).toEqual({
-      challenges: 2,
-      participants: 2,
-      written: 2,
-      skipped: 0,
-    });
-    expect(db.read("users/a/medals/monthly-last").tier).toBe("gold");
-    expect(db.read("users/a/medals/monthly-now").tier).toBe("bronze");
-    expect(db.read("users/a/medals/group-goal-now")).toBeUndefined();
-    // Outside the lookback: left alone.
-    expect(db.read("users/a/medals/monthly-old")).toBeUndefined();
-    expect(
-      Object.keys(db.read("users/a/public/profile").medalSummary).sort()
-    ).toEqual(["monthly-last", "monthly-now"]);
-
-    const second = await backfillMedals(db, { now });
-    expect(second.written).toBe(0);
-  });
-
-  it("skips an account the caller says not to write", async () => {
-    const db = fakeDb({
-      "challenges/monthly-now": THIS_MONTH,
-      "challenges/monthly-now/participants/a": {
-        tierAchieved: "bronze",
-        currentValue: 11,
-      },
-    });
-    const totals = await backfillMedals(db, {
-      now: Date.now(),
-      shouldWrite: async () => false,
-    });
-    expect(totals).toMatchObject({ participants: 1, skipped: 1, written: 0 });
-    expect(db.read("users/a/medals/monthly-now")).toBeUndefined();
   });
 });

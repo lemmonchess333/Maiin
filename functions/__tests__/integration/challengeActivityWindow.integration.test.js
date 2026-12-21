@@ -275,4 +275,49 @@ suite("challenge activity-window — onRunCreated", () => {
     expect(await participantValue("july-km")).toBe(0);
     expect(await participantValue("july-fast")).toBe(0);
   });
+
+  // Run31 call 3: a run added from Apple Health is the person's own record
+  // either way, and counts against other people only when a device
+  // recorded it.
+  const lifetimeRunMeters = async () => {
+    const snap = await db.doc(`users/${UID}/lifetime/totals`).get();
+    return snap.exists ? snap.data().runMeters || 0 : 0;
+  };
+  const addedFromHealth = (recordedByDevice) => ({
+    date: "2026-07-04",
+    distance: 5000,
+    duration: 1500,
+    activityType: recordedByDevice ? "freerun" : "manual",
+    completedAt: admin.firestore.Timestamp.now(),
+    healthImport: {
+      workoutId: "5F0C2B1E-0000-4000-8000-000000000001",
+      sourceName: recordedByDevice ? "Apple Watch" : "Health",
+      sourceId: recordedByDevice
+        ? "com.apple.health.5F0C2B1E"
+        : "com.apple.Health",
+      recordedByDevice,
+    },
+  });
+
+  it("a run typed into Apple Health credits no challenge, and still adds to the runner's own distance", async () => {
+    const before = await lifetimeRunMeters();
+    const { snap, context } = await makeRunSnap(
+      "health-typed",
+      addedFromHealth(false)
+    );
+    await onRunCreated.run(snap, context);
+    expect(await participantValue("july-km")).toBe(0);
+    expect(await participantValue("july-fast")).toBe(0);
+    expect(await lifetimeRunMeters()).toBe(before + 5000);
+  });
+
+  it("a run from Apple Health that a device recorded credits the challenges as a recorded run does", async () => {
+    const { snap, context } = await makeRunSnap(
+      "health-watch",
+      addedFromHealth(true)
+    );
+    await onRunCreated.run(snap, context);
+    expect(await participantValue("july-km")).toBe(5);
+    expect(await participantValue("july-fast")).toBe(1500);
+  });
 });

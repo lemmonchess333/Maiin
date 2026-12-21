@@ -74,7 +74,10 @@ const {
 } = require("./lib/raceGoalWrite");
 const programCommandTransaction = lazyMod("./lib/programCommandTransaction");
 const { utcDateString, parseUtcDate } = require("./lib/dateUtils");
-const { isVolumeEligibleRun } = require("./lib/runEligibility");
+const {
+  isVolumeEligibleRun,
+  isSharedEligibleRun,
+} = require("./lib/runEligibility");
 const blockGuard = lazyMod("./lib/blockGuard");
 const blockMirror = lazyMod("./lib/blockMirror");
 const followCounts = lazyMod("./lib/followCounts");
@@ -776,7 +779,9 @@ function assertDisplayNameAllowed(displayName) {
 /* The first-week journey every account is stamped with (App1, whole-app
    grill Q27). It was XB1's version 2 beside a comparison group stamped 1;
    the group, its share and its switch went with App1, and every account,
-   older ones included, now takes this journey in the app. */
+   older ones included, now takes this journey in the app. The stamp stays
+   for the activation report (scripts/report-first-week-activation.js),
+   which counts accounts stamped 2 apart from those set up before. */
 const ONE_ACTIVATION_JOURNEY_VERSION = 2;
 
 // Share usage analytics carried from setup (lib/setupAnalyticsChoice.js).
@@ -816,7 +821,6 @@ exports.completeOnboarding = functions
         profileData: rawProfileData,
         programState,
         weekSchedule: rawWeekSchedule,
-        activationJourneyVersion,
         onboardingPlatform,
         healthDataConsent: setupHealthConsent,
       } = data;
@@ -839,19 +843,6 @@ exports.completeOnboarding = functions
         throw new functions.https.HttpsError(
           "invalid-argument",
           setupAnalytics.error
-        );
-      }
-      // Every account takes the one first-week journey (App1, whole-app
-      // grill Q27), so the journey is stamped below whatever a client
-      // sends. A client from before App1 sends 2 or nothing; anything else
-      // is refused, as it was while the journey was chosen here.
-      if (
-        activationJourneyVersion !== undefined &&
-        activationJourneyVersion !== 2
-      ) {
-        throw new functions.https.HttpsError(
-          "invalid-argument",
-          "Unsupported activation journey version."
         );
       }
       if (
@@ -923,20 +914,18 @@ exports.completeOnboarding = functions
       // a malicious caller (who shouldn't get diagnostic detail).
       //
       // The age comes as a year of birth (App1, grill Q57), from which it is
-      // worked out when it is read, or as `age` from a client still running
-      // an older bundle. A year sent is the one asked for, so a year the
-      // sanitiser refused (under 18) fails here as itself. Nothing derived
-      // from it is stored: the year is the one copy of the fact (Q21).
+      // worked out when it is read. A year the sanitiser refused (under 18)
+      // fails here as a missing year. Nothing derived from it is stored: the
+      // year is the one copy of the fact (Q21).
       //
       // `sex` is not required: setup sends it only for an answer of female
       // or male, and "Prefer not to say" sends none (owner, 22 November
       // 2026). The app's maths take the midpoint of the two figures for
-      // an account without one (`src/lib/sex.ts`). An older build still
-      // sends `sex: "male"` for that answer, which is kept as sent.
+      // an account without one (`src/lib/sex.ts`).
       const requiredFields = [
         "weightKg",
         "heightCm",
-        rawProfileData.birthYear != null ? "birthYear" : "age",
+        "birthYear",
         "activityLevel",
       ];
       for (const field of requiredFields) {
@@ -952,37 +941,26 @@ exports.completeOnboarding = functions
         }
       }
 
-      // P0-4: v7 plan-payload gate. Activates whenever the request
-      // looks like a v7 onboarding submission (weekSchedule present,
-      // either as a top-level field or threaded onto profileData). The
-      // sanitiser already validates structural shape of weekSchedule;
-      // this layer pins the cross-document invariants the sanitiser
-      // can't see (schema versions present, runMode/raceGoal
-      // consistency, runDay status enum, no UTC ISO leaks).
-      //
-      // Legacy clients (no weekSchedule + no v7 fields) keep working —
-      // the early-return is the migration bridge until every shipped
-      // client is on v7.
+      // P0-4: v7 plan-payload gate, on every setup as on every plan
+      // save (configurePlan). The sanitiser already validates structural
+      // shape of weekSchedule; this layer pins the cross-document
+      // invariants the sanitiser can't see (schema versions present,
+      // runMode/raceGoal consistency, runDay status enum, no UTC ISO
+      // leaks). A payload without a week schedule, which only a client
+      // from before v7 sent, is refused here (Compat1).
       const effectiveWeekSchedule = Array.isArray(rawWeekSchedule)
         ? rawWeekSchedule
         : profileData.weekSchedule;
-      const isV7Payload =
-        Array.isArray(effectiveWeekSchedule) ||
-        profileData.weekScheduleVersion !== undefined ||
-        programState.programSchemaVersion !== undefined ||
-        Array.isArray(programState.runDays);
-      if (isV7Payload) {
-        const errors = validatePlanPayload({
-          profileData,
-          programState,
-          weekSchedule: effectiveWeekSchedule,
-        });
-        if (errors.length > 0) {
-          throw new functions.https.HttpsError(
-            "invalid-argument",
-            `Invalid plan payload: ${errors.join("; ")}`
-          );
-        }
+      const errors = validatePlanPayload({
+        profileData,
+        programState,
+        weekSchedule: effectiveWeekSchedule,
+      });
+      if (errors.length > 0) {
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          `Invalid plan payload: ${errors.join("; ")}`
+        );
       }
 
       // Force correct ownership + subscription tier. These overwrite
@@ -1030,7 +1008,7 @@ exports.completeOnboarding = functions
           ? profileData.displayName
           : null;
       // Allow-list the programState doc before persisting. validatePlanPayload
-      // gates SHAPE (and only for v7 payloads); this strips arbitrary
+      // gates SHAPE; this strips arbitrary
       // top-level fields a client could inject into its own programState doc.
       const onbProgram = sanitizeProgramState(programState);
       if (onbProgram.dropped.length > 0) {
@@ -1074,7 +1052,7 @@ exports.completeOnboarding = functions
 
         // The account's first and only setup: when it finished, the sport
         // it began with and the journey, which stays stamped, always 2, for
-        // the activation report and for app builds from before App1.
+        // the activation report.
         nextProfileData.onboardingCompletedAt =
           admin.firestore.FieldValue.serverTimestamp();
         nextProfileData.onboardingSport = activationSport(
@@ -1182,11 +1160,7 @@ exports.completeOnboarding = functions
         transaction.set(programRef, onbProgram.value);
       });
 
-      // App builds from before App1 route on this: 2 goes to Today.
-      return {
-        success: true,
-        activationJourneyVersion: ONE_ACTIVATION_JOURNEY_VERSION,
-      };
+      return { success: true };
     } catch (err) {
       // Re-throw HttpsError as-is (validation errors, etc.)
       if (err instanceof functions.https.HttpsError) {
@@ -1220,12 +1194,14 @@ exports.completeOnboarding = functions
 //     end up rule-restricted to server writes.
 //   - The validator MUST run on the trusted side. Client preflight
 //     gives fast UX errors; the CF is the authoritative gate.
-//   - Atomic batch commit matches onboarding's contract — a partial
+//   - Atomic commit matches onboarding's contract — a partial
 //     write would leave the user with mismatched profile + program
 //     state, which is exactly the corruption the v7 spec exists to
 //     prevent.
 //
-// Payload shape: `{ profileUpdates, programState, weekSchedule }`.
+// Payload shape: `{ profileUpdates, programState, weekSchedule,
+// baseProgramState, baseProfile }`, the last two being the plan and
+// profile the save was built on.
 // `profileUpdates` is a PARTIAL profile patch (the output of
 // `planBuilder().profileUpdates`), not a full profile — Configure
 // Plan is an edit operation, not a create. Existing fields on
@@ -1391,82 +1367,74 @@ exports.configurePlan = functions
 
       // Atomic — same rationale as completeOnboarding above. The
       // profile patch and programState rebuild commit together or
-      // not at all.
-      if (Object.prototype.hasOwnProperty.call(data, "baseProgramState")) {
-        const base = data.baseProgramState;
-        if (
-          (base !== null &&
-            (!base ||
-              typeof base !== "object" ||
-              Array.isArray(base) ||
-              programStateTooLarge(base))) ||
-          !data.baseProfile ||
-          typeof data.baseProfile !== "object" ||
-          Array.isArray(data.baseProfile)
-        ) {
-          throw new functions.https.HttpsError(
-            "invalid-argument",
-            "A valid plan baseline is required."
-          );
-        }
-        try {
-          await db.runTransaction(async (transaction) => {
-            const [currentPlan, currentProfile, currentPublic] =
-              await Promise.all([
-                transaction.get(programRef),
-                transaction.get(userRef),
-                transaction.get(publicRef),
-              ]);
-            if (!!base !== currentPlan.exists)
-              throw new ProgrammeConflictError();
-            const next = base
-              ? mergeChangedFields(base, cfgProgram.value, currentPlan.data())
-              : cfgProgram.value;
-            const before = Object.fromEntries(
-              Object.keys(profileUpdates).map((key) => [
-                key,
-                data.baseProfile[key],
-              ])
-            );
-            const merged = mergeChangedFields(
-              before,
-              profileUpdates,
-              currentProfile.data() || {}
-            );
-            const patch = Object.fromEntries(
-              Object.keys(profileUpdates).map((key) => [key, merged[key]])
-            );
-            withRaceGoal(
-              patch,
-              currentProfile.data() || {},
-              currentPublic,
-              (ref, value) => transaction.set(ref, value, { merge: true })
-            );
-            transaction.set(programRef, { ...next, updatedAt: Date.now() });
-          });
-        } catch (error) {
-          if (error instanceof ProgrammeConflictError)
-            throw new functions.https.HttpsError(
-              "failed-precondition",
-              error.message
-            );
-          throw error;
-        }
-      } else {
-        // Compatibility for installed clients preceding the baseline contract.
-        const [storedProfile, storedPublic] = await Promise.all([
-          userRef.get(),
-          publicRef.get(),
-        ]);
-        const batch = db.batch();
-        withRaceGoal(
-          profileUpdates,
-          storedProfile.data() || {},
-          storedPublic,
-          (ref, value) => batch.set(ref, value, { merge: true })
+      // not at all, against the plan and profile the save was built on:
+      // `baseProgramState` (null when there was no plan) and
+      // `baseProfile`. Every save the app makes sends both; one without,
+      // which only a client from before the baseline sent, is refused
+      // (Compat1, 19 December 2026).
+      const base = Object.prototype.hasOwnProperty.call(
+        data,
+        "baseProgramState"
+      )
+        ? data.baseProgramState
+        : undefined;
+      if (
+        base === undefined ||
+        (base !== null &&
+          (!base ||
+            typeof base !== "object" ||
+            Array.isArray(base) ||
+            programStateTooLarge(base))) ||
+        !data.baseProfile ||
+        typeof data.baseProfile !== "object" ||
+        Array.isArray(data.baseProfile)
+      ) {
+        throw new functions.https.HttpsError(
+          "invalid-argument",
+          "A valid plan baseline is required."
         );
-        batch.set(programRef, cfgProgram.value);
-        await batch.commit();
+      }
+      try {
+        await db.runTransaction(async (transaction) => {
+          const [currentPlan, currentProfile, currentPublic] =
+            await Promise.all([
+              transaction.get(programRef),
+              transaction.get(userRef),
+              transaction.get(publicRef),
+            ]);
+          if (!!base !== currentPlan.exists) throw new ProgrammeConflictError();
+          const next = base
+            ? mergeChangedFields(base, cfgProgram.value, currentPlan.data())
+            : cfgProgram.value;
+          const before = Object.fromEntries(
+            Object.keys(profileUpdates).map((key) => [
+              key,
+              data.baseProfile[key],
+            ])
+          );
+          const merged = mergeChangedFields(
+            before,
+            profileUpdates,
+            currentProfile.data() || {}
+          );
+          const patch = Object.fromEntries(
+            Object.keys(profileUpdates).map((key) => [key, merged[key]])
+          );
+          withRaceGoal(
+            patch,
+            currentProfile.data() || {},
+            currentPublic,
+            (ref, value) => transaction.set(ref, value, { merge: true })
+          );
+          transaction.set(programRef, { ...next, updatedAt: Date.now() });
+        });
+      } catch (error) {
+        if (error instanceof ProgrammeConflictError)
+          throw new functions.https.HttpsError(
+            "failed-precondition",
+            error.message
+          );
+        throw error;
       }
 
       return { success: true };
@@ -1507,12 +1475,21 @@ exports.applyProgramCommand = functions
     const uid = context.auth.uid;
     // A callable obtains its token asynchronously on the client. A queued
     // command must never execute under an account switched in during that
-    // await. Older clients have no expectedUid and keep their bare payload.
+    // await, so every command comes as `{ command, expectedUid }` and runs
+    // only for that account. A bare command, which only a client from before
+    // the account check sent, is refused (Compat1, 19 December 2026).
     if (
-      data &&
-      Object.prototype.hasOwnProperty.call(data, "expectedUid") &&
-      data.expectedUid !== uid
+      !data ||
+      typeof data !== "object" ||
+      Array.isArray(data) ||
+      !Object.prototype.hasOwnProperty.call(data, "expectedUid")
     ) {
+      throw new functions.https.HttpsError(
+        "invalid-argument",
+        "A programme command must name its account."
+      );
+    }
+    if (data.expectedUid !== uid) {
       throw new functions.https.HttpsError(
         "cancelled",
         "Programme command belongs to another account."
@@ -1537,23 +1514,16 @@ exports.applyProgramCommand = functions
     }
 
     try {
-      // Older clients send the command bare. Account-bound clients wrap it
-      // with expectedUid, checked above before any server state is touched.
+      // The command inside the account-bound wrapper checked above. The
+      // outbox keeps commands bare and wraps each one as it is sent, so a
+      // command queued offline lands in the same shape.
       //
-      // This read was `data && data.command` from the day the boundary landed
-      // (314f9c61), so `data.command` was ALWAYS undefined and every programme
-      // command failed `invalid-argument` — 100% of them, for every user. It
-      // stayed invisible because the only original caller swallowed the
-      // failure; #127ac38 then routed ~30 writers through here with real
-      // toasts, which is what surfaced it as "Couldn't save that set."
-      //
-      // The `.command` wrapper is still tolerated so an in-flight request or a
-      // localStorage-queued outbox entry of either shape lands. Disambiguation
-      // is safe: `assertKeys` rejects unknown keys, so a legitimate bare
-      // command can never itself carry a `command` property.
-      const payload =
-        data && typeof data === "object" && data.command ? data.command : data;
-      const command = programCommands.assertClientProgramCommand(payload);
+      // Once this read was `data.command` while every client sent the
+      // command bare, so every command failed `invalid-argument`, from
+      // 314f9c61 until #127ac38 surfaced it as "Couldn't save that set."
+      // programCommandEnvelope.cross runs the real sender into this read so
+      // the two cannot part again.
+      const command = programCommands.assertClientProgramCommand(data.command);
 
       // Computed once (not inside the transaction) so a contention retry
       // re-applies the SAME timestamp — the receipt, updatedAt, and any
@@ -5534,7 +5504,7 @@ async function applyFastestEffortToChallenge(
  *     replay is a transactional no-op (no double count).
  *   • Trigger redelivery (at-least-once) replays the whole backfill; every
  *     apply is marker-guarded, so it converges.
- *   • Runs pass the SAME isVolumeEligibleRun gate as the live trigger —
+ *   • Runs pass the SAME isSharedEligibleRun gate as the live trigger —
  *     isInvalid / savedAnyway / sub-threshold runs never credit.
  *   • The window predicate is re-checked per source by the apply helpers
  *     (fail closed); the query range is only a bound. Legacy docs with no
@@ -5619,7 +5589,7 @@ async function backfillChallengeProgressForParticipant(
         .get();
       for (const d of runsSnap.docs) {
         const data = d.data() || {};
-        if (!isVolumeEligibleRun(data)) continue;
+        if (!isSharedEligibleRun(data)) continue;
         const dayKey = sourceActivityDateKey(data);
         if (!dayKey) continue;
         for (const inc of challengeBackfill.runChallengeIncrements(data)) {
@@ -6182,7 +6152,16 @@ exports.onRunCreated = functions
       // lib/challengeBackfill so the join-time backfill credits history
       // with the SAME values — all gated by isCountable (the enclosing
       // block), idempotent on runId.
-      for (const inc of challengeBackfill.runChallengeIncrements(data)) {
+      //
+      // Run31: a challenge is a figure other people see, so a run added
+      // from Apple Health that no device recorded adds to none
+      // (isSharedEligibleRun). The badges and the lifetime distance above
+      // are the person's own record and take it. The community goal and
+      // the pulse below apply the same rule inside their own helpers.
+      const challengeIncrements = isSharedEligibleRun(data)
+        ? challengeBackfill.runChallengeIncrements(data)
+        : [];
+      for (const inc of challengeIncrements) {
         await steps.run(`challenge ${inc.metric}`, () =>
           inc.metric === "fastest_effort"
             ? syncFastestEffortProgress(
