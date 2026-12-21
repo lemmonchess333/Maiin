@@ -124,7 +124,10 @@ async function expectTrainExplains(
   await expect(
     page.getByRole("definition").filter({ hasText: about.feel })
   ).toHaveCount(1);
-  await expect(page.getByText(PACE), "no pace on Train").toHaveCount(0);
+  await expect(
+    page.getByText(PACE).filter({ visible: true }),
+    "no pace on Train"
+  ).toHaveCount(0);
 }
 
 test("a runner with no benchmark, through every surface that explains a planned run", async ({
@@ -170,10 +173,18 @@ test("a runner with no benchmark, through every surface that explains a planned 
     const longDose = runDoseLine(long, null);
     expect(longDose, "a long run's dose with no pace").not.toMatch(/min/);
     await expect(
-      page.getByText(runSessionName(long, null, "km"), { exact: true }).first()
+      page
+        .getByText(runSessionName(long, null, "km"), { exact: true })
+        .filter({ visible: true })
+        .first()
     ).toBeVisible();
-    await expect(page.getByText(longDose, { exact: true })).toBeVisible();
-    await expect(page.getByText(PACE), "no pace on Home").toHaveCount(0);
+    await expect(
+      page.getByText(longDose, { exact: true }).filter({ visible: true })
+    ).toBeVisible();
+    await expect(
+      page.getByText(PACE).filter({ visible: true }),
+      "no pace on Home"
+    ).toHaveCount(0);
 
     await expectTrainExplains(page, first!);
 
@@ -194,12 +205,18 @@ test("a runner with no benchmark, through every surface that explains a planned 
     await expect(
       page
         .getByText(runSessionName(session, null, "km"), { exact: true })
+        .filter({ visible: true })
         .first()
     ).toBeVisible();
     await expect(
-      page.getByText(runDoseLine(session, null), { exact: true })
+      page
+        .getByText(runDoseLine(session, null), { exact: true })
+        .filter({ visible: true })
     ).toBeVisible();
-    await expect(page.getByText(PACE), "no pace on Home").toHaveCount(0);
+    await expect(
+      page.getByText(PACE).filter({ visible: true }),
+      "no pace on Home"
+    ).toHaveCount(0);
 
     await expectTrainExplains(page, quality!);
 

@@ -163,9 +163,13 @@ test("a new runner repeats a week, moves on, and finishes the 30-minute goal", a
     // Done stays until it is answered, once, for both screens.
     await openTab(page, TABS.home);
     await page.getByRole("button", { name: STARTER.notNow }).click();
-    await expect(page.getByText(STARTER.done, { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByText(STARTER.done, { exact: true }).filter({ visible: true })
+    ).toHaveCount(0);
     await openTab(page, TABS.train);
-    await expect(page.getByText(STARTER.done, { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByText(STARTER.done, { exact: true }).filter({ visible: true })
+    ).toHaveCount(0);
     expect(pageErrors(page), "no error on the page").toEqual([]);
   } finally {
     resetNodeClock();

@@ -93,13 +93,14 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 };
 
 /**
- * Square hit-area sizes. The icon inside scales independently — the
- * outer square is the touch target, the icon visual is centred.
+ * Square hit-area sizes in px (as Button and Toggle do): iOS icon touch
+ * targets stay 44pt at larger text sizes instead of doubling to 88pt and
+ * pushing header chrome, sheet titles and table headers off-screen.
  */
 const SIZE_CLASSES: Record<IconButtonSize, string> = {
-  sm: "size-9",
-  md: "size-11",
-  lg: "size-12",
+  sm: "size-[36px]",
+  md: "size-[44px]",
+  lg: "size-[48px]",
 };
 
 const ICON_SIZE_CLASS: Record<IconButtonSize, string> = {

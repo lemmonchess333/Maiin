@@ -300,7 +300,7 @@ export default function PageShell({
             {!subtitleBelow && subtitleLine}
           </div>
           {actions && (
-            <div className="ml-auto flex items-center gap-1 flex-shrink-0">
+            <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1">
               {actions}
             </div>
           )}
