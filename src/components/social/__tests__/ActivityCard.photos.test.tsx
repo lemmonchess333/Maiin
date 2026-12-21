@@ -216,7 +216,7 @@ describe("the full-screen viewer", () => {
       name: "Close photos",
     });
     expect(document.activeElement).toBe(close);
-    expect(close.className).toMatch(/size-11/);
+    expect(close.className).toMatch(/size-\[44px\]/);
   });
 
   it("moves between photos with the arrow keys and the buttons, and stops at the ends", async () => {

@@ -178,9 +178,9 @@ export function BottomSheet({
                 <div className="w-10 h-1 rounded-full sheet-handle" />
               </div>
               {title ? (
-                <div className="flex items-start justify-between gap-2 px-4 pb-3 border-b border-border/30">
+                <div className="flex items-start justify-between gap-[8px] px-[16px] pb-3 border-b border-border/30">
                   <div className="min-w-0 flex-1 pt-1">
-                    <Drawer.Title className="text-base font-semibold text-foreground">
+                    <Drawer.Title className="text-base font-semibold text-foreground break-words hyphens-auto">
                       {title}
                     </Drawer.Title>
                     {description ? (

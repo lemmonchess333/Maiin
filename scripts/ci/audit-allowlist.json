@@ -1,3 +1,11 @@
 {
-  "advisories": []
+  "advisories": [
+    {
+      "id": "GHSA-rwwr-mcmf-whxp",
+      "package": "plist",
+      "reason": "Build-time dev dependency of @capacitor/cli (native-run, xcode/simple-plist) only; never imported by src/ or bundled into the app, and plist 5.0.1 is ESM-only (incompatible with @capacitor/cli 8.x CJS require). Remove once Capacitor upgrades off plist 3.x.",
+      "recheckBy": "2027-03-20",
+      "nodes": ["node_modules/plist"]
+    }
+  ]
 }
