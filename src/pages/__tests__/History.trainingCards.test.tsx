@@ -5,8 +5,8 @@
  * The training cards and the marathon range read the runner's own weeks,
  * never the range pill's subset (Appendices E and F; owner: keep the
  * cards, fix the bugs). The Running page's 80/20 card is the person's easy
- * and hard minutes, with no verdict. Sets per muscle counts one way, as
- * Train does, with no 0.5× toggle.
+ * and hard minutes, with no verdict. The muscles each week count one way,
+ * as Train does, with no 0.5× toggle.
  *
  * Fitness and form read 84 days, twice fitness's 42-day time constant,
  * and History handed them only the runs of the range on the pill: the
@@ -318,12 +318,12 @@ describe("the Running page's easy and hard minutes", () => {
   );
 });
 
-describe("Sets per muscle counts one way", () => {
+describe("the muscles each week count one way", () => {
   it("offers no 0.5× count, so History and Train agree", async () => {
     h.workouts = liftWeeks();
     open("/history?view=lifting&range=1M");
     expect(
-      await screen.findByRole("region", { name: "Sets per muscle" })
+      await screen.findByRole("region", { name: "Muscles each week" })
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("radiogroup", { name: "Synergist set counting" })

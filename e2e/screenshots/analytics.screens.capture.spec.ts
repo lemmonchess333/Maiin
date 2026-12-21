@@ -409,9 +409,8 @@ test.describe("analytics tab screenshots", () => {
     await expect(page.getByRole("heading", { name: "Trends" })).toBeVisible();
     await expect(
       page
-        .getByRole("region", { name: "Muscles trained" })
-        .getByRole("listitem")
-        .first()
+        .getByRole("region", { name: "Muscles each week" })
+        .getByTestId("muscle-week-line")
     ).toBeVisible({ timeout: 15_000 });
     await settleFullPageHeight(page);
     await shootBoth(page, "analytics-rich");

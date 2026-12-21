@@ -54,6 +54,8 @@ function readyWeek(runDays: string[] = []) {
       workouts: [{ id: "lift-today", date: today }],
       runs,
     }),
+    lifts: [],
+    plan: null,
   };
 }
 

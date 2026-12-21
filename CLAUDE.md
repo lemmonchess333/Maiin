@@ -700,7 +700,7 @@ Read `DESIGN_GUIDE.md` before UI work (living reference; historical DS1–DS11 o
 - **Toasts:** sonner
 - **Charts:** Recharts (bar charts, line charts in History)
 - **Animations:** Framer Motion (AnimatePresence, motion.div, whileTap)
-- **Body diagram:** react-body-highlighter (Muscle Groups Trained)
+- **Body diagram:** the muscle maps (a workout's Muscles worked, Progress's Muscles each week; Hist7) draw `AnatomyFigure` (`src/lib/anatomyPaths.ts`), lit from the plan's judgement muscles by `muscleMapRegions.ts`; react-body-highlighter draws the exercise form demos
 
 ## Reference apps — for /grill-me and /grill-with-docs sessions
 

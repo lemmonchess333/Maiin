@@ -19,7 +19,6 @@ import {
 import { distanceLabel, finishTimeLabel, paceMinSec } from "./runLabels";
 import { isFoodDay } from "./foodDay";
 import { paceUnitLabel, type DistanceUnit } from "./distanceUnits";
-import { EXERCISES, getExerciseById } from "./exercises";
 import { bestSetPerExercise, type LiftRecord } from "./liftRecords";
 import {
   liftProgress,
@@ -27,6 +26,7 @@ import {
   type LiftProgressRow,
 } from "./liftProgress";
 import {
+  performedSetsByMuscle,
   performedWeeklyVolume,
   volumeWeekKeys,
   type MuscleWeekVolume,
@@ -137,25 +137,10 @@ export interface LiftFigures {
   liftVolume: number;
   prevLiftCount: number;
   prevLiftVolume: number;
-  /** Working sets per muscle group across the range. */
-  muscleData: Record<string, number>;
   /** Each exercise's best set over every session. */
   lifetimePRs: LiftRecord[];
   /** Each exercise's best set in the last 30 days. */
   recentLiftPRs: LiftRecord[];
-}
-
-/**
- * A logged exercise's muscle group. The catalogue's, found by id and then
- * by name, over the category saved with the set: saved categories have
- * shipped wrong (every exercise as "Chest"), and the catalogue is the
- * taxonomy. A custom exercise has only its saved one.
- */
-function muscleGroupOf(ex: RangeExercise): string {
-  const known =
-    (ex.exerciseId ? getExerciseById(ex.exerciseId) : undefined) ??
-    EXERCISES.find((e) => e.name === ex.exerciseName);
-  return known?.category || ex.category || "Other";
 }
 
 /** Sets that trained the muscle: warm-ups and sets with no reps do not. */
@@ -174,17 +159,10 @@ export function liftFigures(
   let liftVolume = 0;
   let prevLiftCount = 0;
   let prevLiftVolume = 0;
-  const muscleData: Record<string, number> = {};
   for (const w of completedWorkouts) {
     if (w.date >= sinceKey) {
       liftCount += 1;
       liftVolume += workoutTonnageKg(w);
-      for (const ex of w.exercises ?? []) {
-        const sets = workingSetCount(ex);
-        if (sets === 0) continue;
-        const group = muscleGroupOf(ex);
-        muscleData[group] = (muscleData[group] ?? 0) + sets;
-      }
     } else if (w.date >= prevSinceKey) {
       prevLiftCount += 1;
       prevLiftVolume += workoutTonnageKg(w);
@@ -195,7 +173,6 @@ export function liftFigures(
     liftVolume,
     prevLiftCount,
     prevLiftVolume,
-    muscleData,
     lifetimePRs: bestSetPerExercise(completedWorkouts, {
       newSinceKey: range.newSinceKey,
     }),
@@ -217,6 +194,14 @@ export interface LiftingPageFigures {
   muscleWeeks: number;
   /** Sets a week per muscle against the bands for the person's focus. */
   muscles: MuscleWeekVolume[];
+  /** The weeks judged hold only the person's first full week: the ranges
+   *  are settling, and nothing is called below (Hist7 call 3). Read from
+   *  every session, not the range's, so a short range is not a first
+   *  week for someone who has lifted for months. */
+  muscleFirstWeek: boolean;
+  /** Before the first full week (`muscleWeeks` 0): each muscle's sets so
+   *  far, every session counted. Empty once there is a week to judge. */
+  musclesSoFar: Array<{ muscle: JudgementMuscle; sets: number }>;
   /** The usual week's kilograms, which the volume bars stand against. */
   averageKg: number | null;
 }
@@ -250,6 +235,13 @@ export function liftingPageFigures(
     for (const ex of w.exercises ?? []) sets += workingSetCount(ex);
   }
   const weekKeys = volumeWeekKeys({ since, today, firstSessionKey });
+  const fullWeeksEver = firstSessionKey
+    ? volumeWeekKeys({
+        since: parseLocalDate(firstSessionKey),
+        today,
+        firstSessionKey,
+      }).length
+    : 0;
   return {
     progress: liftProgress(completedWorkouts, { sinceKey, today }),
     sets,
@@ -259,6 +251,9 @@ export function liftingPageFigures(
       primaryGoal,
       targets,
     }),
+    muscleFirstWeek: weekKeys.length > 0 && fullWeeksEver < 2,
+    musclesSoFar:
+      weekKeys.length === 0 ? performedSetsByMuscle(completedWorkouts) : [],
     averageKg: usualBinAmount(bins, (b) => b.volumeKg, {
       sinceKey,
       firstSessionKey,

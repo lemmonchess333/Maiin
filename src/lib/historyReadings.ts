@@ -2,7 +2,6 @@ import type { HistoryRange } from "./historyFigures";
 import type { LiftProgressRow } from "./liftProgress";
 import type { SummaryChange } from "./periodSummary";
 import { addLocalDays, localDateString, parseLocalDate } from "./dateHelpers";
-import { joinHumanList } from "./listFormat";
 import {
   abbreviateK,
   formatDayMonth,
@@ -36,9 +35,6 @@ function dayText(key: string, today: Date): string {
       : formatDayMonthYear(date)
   );
 }
-
-const plural = (n: number, one: string, many: string) =>
-  `${n} ${n === 1 ? one : many}`;
 
 /**
  * The day an account that began inside the range first has days of its
@@ -135,67 +131,6 @@ export function liftProgressReading(
   return `Your top set held level on ${n === 2 ? "both" : `all ${n}`} lifts ${span}.`;
 }
 
-/**
- * The muscle map's line: where the range's sets went, as a share of all of
- * them. "Most sets went to legs: 64 of 180."
- */
-export function muscleShareReading(
-  /** Sets per muscle group in the range, as the map takes them. */
-  data: Readonly<Record<string, number>>
-): string | null {
-  const groups = Object.entries(data)
-    .filter(([, sets]) => sets > 0)
-    .sort((a, b) => b[1] - a[1]);
-  if (groups.length === 0) return null;
-  const total = groups.reduce((sum, [, sets]) => sum + sets, 0);
-  const name = (group: string) => group.toLowerCase();
-  if (groups.length === 1) {
-    return total === 1
-      ? `Your 1 set went to ${name(groups[0][0])}.`
-      : `All ${total} sets went to ${name(groups[0][0])}.`;
-  }
-  const top = groups[0][1];
-  const leaders = groups
-    .filter(([, sets]) => sets === top)
-    .map(([g]) => name(g));
-  if (leaders.length === groups.length) {
-    return `Your sets split evenly: ${plural(top, "set", "sets")} each to ${joinHumanList(leaders)}.`;
-  }
-  if (leaders.length > 1) {
-    return `Most sets went to ${joinHumanList(leaders)}: ${top} each, of ${total}.`;
-  }
-  return `Most sets went to ${leaders[0]}: ${top} of ${total}.`;
-}
-
-/**
- * "Sets per muscle": how many muscles sit under the range their focus aims
- * for, out of all of them. Named when there are few enough to read.
- * "2 of 14 muscles below their range: side delts, abs".
- */
-export function muscleRangeReading({
-  total,
-  below,
-  namedMax,
-}: {
-  total: number;
-  /** The muscles under their range, as the card names them. */
-  below: readonly string[];
-  /** Name them up to this many; past it, the count alone. */
-  namedMax: number;
-}): string | null {
-  if (total === 0) return null;
-  if (below.length === 0)
-    return total === 1
-      ? "Your 1 muscle is in its range"
-      : total === 2
-        ? "Both muscles in their range"
-        : `All ${total} muscles in their range`;
-  const head = `${below.length} of ${total} ${total === 1 ? "muscle" : "muscles"} below their range`;
-  return below.length > namedMax
-    ? head
-    : `${head}: ${below.map((m) => m.toLowerCase()).join(", ")}`;
-}
-
 /** An amount as a chart's axis would read it: "15", "2.5", "1.2k". */
 function amountText(n: number): string {
   if (n >= 1000) return abbreviateK(n);
@@ -259,7 +194,7 @@ function formatSetsCount(n: number): string {
 }
 
 /**
- * Quiet antagonist balance readings for `MuscleVolumeCard`: flags sustained
+ * Quiet antagonist balance readings for `MuscleWeekCard`: flags sustained
  * Push:Pull (> 1.5×) or Quad:Hamstring (> 2×) volume skews once weekly sets
  * clear a meaningful floor, and stays silent when balanced or sparse.
  */
