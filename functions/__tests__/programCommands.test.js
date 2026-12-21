@@ -17,6 +17,10 @@ const {
 
 // A valid 16..128 char opaque id.
 const CMD_ID = "cmd_abcdef0123456789";
+// The calendar week a week command is planned against, which every one of
+// them carries (Compat1). The base states store no week key, so the server
+// holds them to the week number and any week passes.
+const WEEK_KEY = "2026-03-02";
 const COMPLETION_ID = "sess_abcdef01";
 
 const PRECONDITION = {
@@ -377,36 +381,41 @@ describe("exercise mutation commands", () => {
 });
 
 describe("preconditionless commands", () => {
-  it("setProgramSettings takes auto-progression and small plates, nothing else", () => {
+  it("setProgramSettings takes auto-progression, small plates and the unit, nothing else", () => {
     expect(
       assertClientProgramCommand({
         kind: "setProgramSettings",
         commandId: CMD_ID,
-        settings: { autoProgression: true, smallPlates: true },
+        settings: { autoProgression: true, smallPlates: true, loadUnit: "kg" },
       })
     ).toMatchObject({
-      settings: { autoProgression: true, smallPlates: true },
+      settings: { autoProgression: true, smallPlates: true, loadUnit: "kg" },
     });
     expectRejected({
       kind: "setProgramSettings",
       commandId: CMD_ID,
-      settings: { smallPlates: true },
+      settings: { smallPlates: true, loadUnit: "kg" },
     });
     expectRejected({
       kind: "setProgramSettings",
       commandId: CMD_ID,
-      settings: { autoProgression: true, smallPlates: "yes" },
+      settings: { autoProgression: true, smallPlates: "yes", loadUnit: "kg" },
     });
     expectRejected({
       kind: "setProgramSettings",
       commandId: CMD_ID,
-      settings: { autoProgression: true, smallPlates: false, extra: 1 },
+      settings: {
+        autoProgression: true,
+        smallPlates: false,
+        loadUnit: "kg",
+        extra: 1,
+      },
     });
     // preconditions are NOT part of this command
     expectRejected({
       kind: "setProgramSettings",
       commandId: CMD_ID,
-      settings: { autoProgression: true, smallPlates: false },
+      settings: { autoProgression: true, smallPlates: false, loadUnit: "kg" },
       dayIndex: 1,
     });
   });
@@ -429,25 +438,31 @@ describe("preconditionless commands", () => {
       expectRejected({
         kind: "setProgramSettings",
         commandId: CMD_ID,
-        settings: { autoProgression: true, loadUnit },
+        settings: { autoProgression: true, smallPlates: false, loadUnit },
       });
   });
 
-  it("setProgramSettings still takes an older app's microloading, and drops it", () => {
-    const validated = assertClientProgramCommand({
-      kind: "setProgramSettings",
-      commandId: CMD_ID,
-      settings: { autoProgression: false, microloading: true },
-    });
-    expect(validated.settings).toEqual({ autoProgression: false });
-    expectRejected({
-      kind: "setProgramSettings",
-      commandId: CMD_ID,
-      settings: { autoProgression: false, microloading: "on" },
-    });
+  // What only an app from before Lift18 or Lift4 (6) sent (Compat1).
+  it("setProgramSettings refuses settings without small plates or the unit, and microloading", () => {
+    for (const settings of [
+      { autoProgression: true, smallPlates: false },
+      { autoProgression: true, loadUnit: "kg" },
+      { autoProgression: false, microloading: true },
+      {
+        autoProgression: false,
+        smallPlates: false,
+        loadUnit: "kg",
+        microloading: true,
+      },
+    ])
+      expectRejected({
+        kind: "setProgramSettings",
+        commandId: CMD_ID,
+        settings,
+      });
   });
 
-  it("the four week commands take the calendar week as an optional cursor (H19, M31c)", () => {
+  it("the four week commands require the calendar week as their cursor (H19, M31c, Compat1)", () => {
     for (const kind of [
       "applyDeloadWeek",
       "revertDeloadWeek",
@@ -465,37 +480,52 @@ describe("preconditionless commands", () => {
       expect(
         assertClientProgramCommand({ ...base, expectedWeekKey: "2026-11-30" })
       ).toMatchObject({ kind, expectedWeekKey: "2026-11-30" });
-      // Optional: an app from before it sends the number alone.
-      expect("expectedWeekKey" in assertClientProgramCommand(base)).toBe(false);
+      // The number alone, which only an app from before the week sent.
+      expectRejected(base);
+      expectRejected({ ...base, expectedWeekKey: null });
       expectRejected({ ...base, expectedWeekKey: "30/11/2026" });
       expectRejected({ ...base, expectedWeekKey: 20261130 });
     }
   });
 
   it("applyDeloadWeek / revertDeloadWeek take only the week cursor (PROGRAM-DELOAD-01)", () => {
+    const expectedWeekKey = "2026-11-30";
     for (const kind of ["applyDeloadWeek", "revertDeloadWeek"]) {
       expect(
         assertClientProgramCommand({
           kind,
           commandId: CMD_ID,
           expectedWeekNumber: 5,
+          expectedWeekKey,
         })
       ).toMatchObject({ kind, expectedWeekNumber: 5 });
       // week cursor is required + bounded
-      expectRejected({ kind, commandId: CMD_ID });
-      expectRejected({ kind, commandId: CMD_ID, expectedWeekNumber: 0 });
-      expectRejected({ kind, commandId: CMD_ID, expectedWeekNumber: 5.5 });
+      expectRejected({ kind, commandId: CMD_ID, expectedWeekKey });
+      expectRejected({
+        kind,
+        commandId: CMD_ID,
+        expectedWeekNumber: 0,
+        expectedWeekKey,
+      });
+      expectRejected({
+        kind,
+        commandId: CMD_ID,
+        expectedWeekNumber: 5.5,
+        expectedWeekKey,
+      });
       // no day precondition, no extra fields
       expectRejected({
         kind,
         commandId: CMD_ID,
         expectedWeekNumber: 5,
+        expectedWeekKey,
         dayIndex: 0,
       });
       expectRejected({
         kind,
         commandId: CMD_ID,
         expectedWeekNumber: 5,
+        expectedWeekKey,
         workouts: [],
       });
     }
@@ -985,51 +1015,10 @@ describe("preconditionless field commands", () => {
     const { state } = apply({
       kind: "setProgramSettings",
       commandId: CMD,
-      settings: { autoProgression: false, smallPlates: true },
+      settings: { autoProgression: false, smallPlates: true, loadUnit: "lbs" },
     });
     expect(state.settings).toEqual({
       autoProgression: false,
-      smallPlates: true,
-    });
-  });
-
-  it("setProgramSettings from an older app keeps the small-plates answer", () => {
-    const first = apply({
-      kind: "setProgramSettings",
-      commandId: CMD,
-      settings: { autoProgression: true, smallPlates: true },
-    }).state;
-    const { state } = apply(
-      {
-        kind: "setProgramSettings",
-        commandId: `${CMD}-old`,
-        settings: { autoProgression: false, microloading: true },
-      },
-      first
-    );
-    expect(state.settings).toEqual({
-      autoProgression: false,
-      smallPlates: true,
-    });
-  });
-
-  it("setProgramSettings keeps the plan's kit when an older app sends none", () => {
-    const first = apply({
-      kind: "setProgramSettings",
-      commandId: CMD,
-      settings: { autoProgression: true, smallPlates: false, loadUnit: "lbs" },
-    }).state;
-    expect(first.settings.loadUnit).toBe("lbs");
-    const { state } = apply(
-      {
-        kind: "setProgramSettings",
-        commandId: `${CMD}-old`,
-        settings: { autoProgression: true, smallPlates: true },
-      },
-      first
-    );
-    expect(state.settings).toEqual({
-      autoProgression: true,
       smallPlates: true,
       loadUnit: "lbs",
     });
@@ -1062,9 +1051,7 @@ describe("preconditionless field commands", () => {
           settings: {
             autoProgression: true,
             smallPlates,
-            ...(state.settings.loadUnit
-              ? { loadUnit: state.settings.loadUnit }
-              : {}),
+            loadUnit: state.settings.loadUnit ?? "kg",
           },
         },
         state
@@ -2930,12 +2917,14 @@ describe("deload week commands (PROGRAM-DELOAD-01)", () => {
     kind: "applyDeloadWeek",
     commandId: CMD,
     expectedWeekNumber: 5,
+    expectedWeekKey: WEEK_KEY,
     ...overrides,
   });
   const revertCmd = (overrides) => ({
     kind: "revertDeloadWeek",
     commandId: CMD,
     expectedWeekNumber: 5,
+    expectedWeekKey: WEEK_KEY,
     ...overrides,
   });
 
@@ -3319,6 +3308,7 @@ describe("easier week commands (RUN-EASE-01)", () => {
     kind: "applyEaseWeek",
     commandId: CMD,
     expectedWeekNumber: 5,
+    expectedWeekKey: WEEK_KEY,
     runSwaps: [{ runDayId: "run-1", templateId: "tempo_30" }],
     ...overrides,
   });
@@ -3326,6 +3316,7 @@ describe("easier week commands (RUN-EASE-01)", () => {
     kind: "revertEaseWeek",
     commandId: CMD,
     expectedWeekNumber: 5,
+    expectedWeekKey: WEEK_KEY,
     ...overrides,
   });
 
@@ -3609,23 +3600,27 @@ describe("deload + easier week unwind in reverse order (RUN-EASE-01)", () => {
     kind: "applyDeloadWeek",
     commandId: id,
     expectedWeekNumber: 5,
+    expectedWeekKey: WEEK_KEY,
     runSwaps: DELOAD_SWAPS,
   });
   const easeCmd = (id) => ({
     kind: "applyEaseWeek",
     commandId: id,
     expectedWeekNumber: 5,
+    expectedWeekKey: WEEK_KEY,
     runSwaps: EASE_SWAPS,
   });
   const undoDeload = (id) => ({
     kind: "revertDeloadWeek",
     commandId: id,
     expectedWeekNumber: 5,
+    expectedWeekKey: WEEK_KEY,
   });
   const undoEase = (id) => ({
     kind: "revertEaseWeek",
     commandId: id,
     expectedWeekNumber: 5,
+    expectedWeekKey: WEEK_KEY,
   });
 
   it("deload THEN ease: undoing both restores the ORIGINAL week", () => {
@@ -3767,6 +3762,7 @@ describe("undo preserves decisions made after the reduction", () => {
         kind: "applyEaseWeek",
         commandId: "cmd_e6123456789abc",
         expectedWeekNumber: 5,
+        expectedWeekKey: WEEK_KEY,
         runSwaps: EASE,
       },
       1000
@@ -3789,6 +3785,7 @@ describe("undo preserves decisions made after the reduction", () => {
         kind: "revertEaseWeek",
         commandId: "cmd_ue723456789abc",
         expectedWeekNumber: 5,
+        expectedWeekKey: WEEK_KEY,
       },
       3000
     ).state;
@@ -3809,6 +3806,7 @@ describe("undo preserves decisions made after the reduction", () => {
         kind: "applyDeloadWeek",
         commandId: "cmd_d6123456789abc",
         expectedWeekNumber: 5,
+        expectedWeekKey: WEEK_KEY,
         runSwaps: [
           { runDayId: "run-1", templateId: "tempo_30" },
           { runDayId: "run-2", templateId: "5x1k" },
@@ -3833,6 +3831,7 @@ describe("undo preserves decisions made after the reduction", () => {
         kind: "revertDeloadWeek",
         commandId: "cmd_ud723456789abc",
         expectedWeekNumber: 5,
+        expectedWeekKey: WEEK_KEY,
       },
       3000
     ).state;
@@ -3850,6 +3849,7 @@ describe("undo preserves decisions made after the reduction", () => {
         kind: "applyEaseWeek",
         commandId: "cmd_e7123456789abc",
         expectedWeekNumber: 5,
+        expectedWeekKey: WEEK_KEY,
         runSwaps: EASE,
       },
       1000
@@ -3860,6 +3860,7 @@ describe("undo preserves decisions made after the reduction", () => {
         kind: "revertEaseWeek",
         commandId: "cmd_ue823456789abc",
         expectedWeekNumber: 5,
+        expectedWeekKey: WEEK_KEY,
       },
       2000
     ).state;
@@ -3914,22 +3915,23 @@ describe("the snapshots' week is the calendar week (H19, M31c)", () => {
   const at = (state, command) =>
     applyProgramCommand({ state, profile: {}, command, now: NOW }).state;
 
-  it("stamps each snapshot with the week it was taken in", () => {
+  it("stamps each snapshot with the week it was taken in, and not the number", () => {
     const eased = at(runOnly(W), ease(W, "cmd_stamp_ease_000001"));
-    expect(eased.easeSnapshot).toMatchObject({ weekNumber: 1, weekKey: W });
+    expect(eased.easeSnapshot).toMatchObject({ weekKey: W });
+    // The number beside the week was for builds from before it (Compat1).
+    expect("weekNumber" in eased.easeSnapshot).toBe(false);
     const lighter = at(
       { ...baseState(), liftWeekKey: W1, runDays: [run(W)] },
       {
         kind: "applyDeloadWeek",
         commandId: "cmd_stamp_deload_0001",
         expectedWeekNumber: 5,
+        expectedWeekKey: W1,
       }
     );
     // The lift week's: after "Start next week" the lifts are next week's.
-    expect(lighter.deloadSnapshot).toMatchObject({
-      weekNumber: 5,
-      weekKey: W1,
-    });
+    expect(lighter.deloadSnapshot).toMatchObject({ weekKey: W1 });
+    expect("weekNumber" in lighter.deloadSnapshot).toBe(false);
     expect(undefinedPaths(lighter)).toEqual([]);
   });
 
@@ -3949,6 +3951,7 @@ describe("the snapshots' week is the calendar week (H19, M31c)", () => {
           kind: "revertEaseWeek",
           commandId: "cmd_runonly_undo_0001",
           expectedWeekNumber: 1,
+          expectedWeekKey: W1,
         }),
       "failed-precondition"
     );
@@ -3978,6 +3981,7 @@ describe("the snapshots' week is the calendar week (H19, M31c)", () => {
           kind: "revertDeloadWeek",
           commandId: "cmd_quiet_undo_000001",
           expectedWeekNumber: 5,
+          expectedWeekKey: W1,
         }),
       "failed-precondition"
     );
@@ -4041,8 +4045,8 @@ describe("the snapshots' week is the calendar week (H19, M31c)", () => {
   it("reads a snapshot stored without a week by the week number, as before", () => {
     // Taken by the server before snapshots carried their week.
     const eased = at(runOnly(W), ease(W, "cmd_legacy_ease_00001"));
-    const { weekKey: _weekKey, ...legacy } = eased.easeSnapshot;
-    const stored = { ...eased, easeSnapshot: legacy };
+    const { weekKey: _weekKey, ...rest } = eased.easeSnapshot;
+    const stored = { ...eased, easeSnapshot: { ...rest, weekNumber: 1 } };
     expectHttps(
       () => at(stored, ease(W, "cmd_legacy_ease_00002")),
       "failed-precondition"
@@ -4051,6 +4055,7 @@ describe("the snapshots' week is the calendar week (H19, M31c)", () => {
       kind: "revertEaseWeek",
       commandId: "cmd_legacy_ease_00003",
       expectedWeekNumber: 1,
+      expectedWeekKey: W,
     });
     expect(undone.runDays[0].templateId).toBe("tempo_40");
   });

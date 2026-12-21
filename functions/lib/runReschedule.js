@@ -68,8 +68,9 @@ function formatDayUTC(ms) {
  * weekday says which. Inferring it means an old client's move lands on
  * the day it asked for and a new client's does too, with no flag day.
  * Once every stored key is a Monday, this collapses to the fixed offset
- * `(dayIndex + 6) % 7` the client uses — RunWk2 PR 4 alongside the
- * check-in's Sunday branch.
+ * `(dayIndex + 6) % 7` the client uses (RunWk2 PR 4). It reads the run day
+ * as stored, so it stayed when the check-in's Sunday week start went with
+ * Compat1 (19 December 2026).
  */
 function dateForDay(weekKey, dayIndex) {
   const base = parseDayUTC(weekKey);

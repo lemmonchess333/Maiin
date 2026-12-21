@@ -162,29 +162,4 @@ describe("useFeedSubTabFreshness — uid scoping (SOCIAL-ATTENTION-01)", () => {
       "2026-05-21T10:00:00.000Z"
     );
   });
-
-  it("purges the pre-scoping global keys on mount (never migrated)", () => {
-    window.localStorage.setItem(
-      "tropos-social-feed-following-last-viewed",
-      "2026-05-21T10:00:00.000Z"
-    );
-    window.localStorage.setItem(
-      "tropos-social-feed-explore-last-viewed",
-      "2026-05-21T10:00:00.000Z"
-    );
-    renderHook(() =>
-      useFeedSubTabFreshness({
-        activeSubTab: "following",
-        followingNewestCreatedAt: ts("2026-05-21T08:00:00Z"),
-        exploreNewestCreatedAt: ts("2026-05-21T09:00:00Z"),
-        uid: UID,
-      })
-    );
-    expect(
-      window.localStorage.getItem("tropos-social-feed-following-last-viewed")
-    ).toBeNull();
-    expect(
-      window.localStorage.getItem("tropos-social-feed-explore-last-viewed")
-    ).toBeNull();
-  });
 });

@@ -129,8 +129,7 @@ const QUEUE_KEY = "tropos.share.queue";
 export interface PendingShare {
   id: string;
   /** Owner of this pending share — the only user whose session can
-   *  drain it. Items missing this field are legacy pre-scoping
-   *  writes and are dropped on next read. */
+   *  drain it. A stored item without one is not read. */
   uid: string;
   payload: Record<string, unknown>;
   queuedAt: number;

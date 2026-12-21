@@ -271,19 +271,22 @@ test.describe("app screenshots", () => {
       );
     }
 
-    // The badge collection. It was History's Badges tab until Trim1 call
-    // 3(c) moved it to the person's own profile, behind the shelf's "See
-    // all". The old tab's address is used on purpose: it needs no uid,
-    // and it holds that a saved link to the tab still lands on the
-    // collection (History.tsx, `BADGE_TAB_NAMES`).
-    await page.goto("history?tab=badges");
+    // The badge collection, on the person's own profile behind the
+    // shelf's "See all" (Trim1 call 3(c)): Settings → Profile → "See your
+    // profile as others do" finds the profile, so the spec never has to
+    // know the uid, and `?badges=all` opens the collection.
+    await page.goto("settings/profile");
+    await page
+      .getByRole("button", { name: "See your profile as others do" })
+      .click({ timeout: 20000 });
+    await page.waitForURL(/\/user\/[^/?]+$/);
+    await page.goto(`${page.url()}?badges=all`);
     await page
       .getByRole("navigation", { name: /main navigation/i })
       .waitFor({ state: "visible", timeout: 20000 });
-    /* Prove the redirect landed and the collection is open before
-       shooting. Without this a miss still writes a frame, of whatever
-       page it stopped on, which then reads in the diff report as a
-       regression in the badges. */
+    /* Prove the collection is open before shooting. Without this a miss
+       still writes a frame, of whatever page it stopped on, which then
+       reads in the diff report as a regression in the badges. */
     await expect(page).toHaveURL(/\/user\/[^/?]+\?badges=all$/, {
       timeout: 10000,
     });

@@ -17,7 +17,8 @@
  *  - null-handling for fields where null is a meaningful state
  *  - nested-object sanitisation (raceGoal, program)
  *  - server-managed fields can't be passed through
- *  - retired fields (App1 Q24) are dropped quietly
+ *  - retired fields (App1 Q24) and setup's old age answers are dropped and
+ *    reported, since no build the app keeps sends them (Compat1)
  */
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
@@ -30,7 +31,6 @@ const {
   cleanBirthYear,
   PROFILE_ALLOWED_FIELDS,
   SERVER_MANAGED_PROFILE_FIELDS,
-  RETIRED_PROFILE_FIELDS,
 } = require("../profileSanitizer");
 
 describe("raceGoal — the ultras and the climb (Run26 (2))", () => {
@@ -216,12 +216,16 @@ describe("findUnexpectedProfileFields — loud-drop detection (ADR-0005)", () =>
     expect(findUnexpectedProfileFields(input)).toEqual([]);
   });
 
-  it("does NOT flag a retired field an older build still sends", () => {
-    // App1 Q24: left out on purpose, so not the forgotten-field case the
-    // warning is for.
-    const input = {};
-    for (const f of RETIRED_PROFILE_FIELDS) input[f] = 0;
-    expect(findUnexpectedProfileFields(input)).toEqual([]);
+  it("flags a retired field or an old age answer, which no kept build sends", () => {
+    // Compat1: until the first App Store release no older build is kept
+    // working, so the app sending one of these is the forgotten-field case.
+    expect(
+      findUnexpectedProfileFields({
+        email: "a@b.c",
+        age: 30,
+        ageRange: "25-34",
+      })
+    ).toEqual(["email", "age", "ageRange"]);
   });
 
   it("does NOT flag the activation facts the server itself writes", () => {
@@ -277,7 +281,7 @@ describe("PROFILE_ALLOWED_FIELDS", () => {
     for (const field of [
       "weightKg",
       "heightCm",
-      "age",
+      "birthYear",
       "sex",
       "activityLevel",
     ]) {
@@ -405,22 +409,18 @@ describe("sanitizeProfileData — birthYear", () => {
 
 describe("sanitizeProfileData — numeric fields", () => {
   it("accepts numbers in the documented range", () => {
-    const out = sanitizeProfileData({ weightKg: 70, heightCm: 170, age: 30 });
+    const out = sanitizeProfileData({ weightKg: 70, heightCm: 170 });
     expect(out.weightKg).toBe(70);
     expect(out.heightCm).toBe(170);
-    expect(out.age).toBe(30);
   });
 
   it("drops out-of-range numbers (security: server-side enforcement)", () => {
-    // Client UI blocks <18 / >120 age; this path is for callers
-    // that bypass the client (direct API calls). Pin that the
-    // server gate is the actual enforcement.
+    // This path is for callers that bypass the client (direct API calls).
+    // Pin that the server gate is the actual enforcement.
     const out = sanitizeProfileData({
-      age: 17,
       weightKg: 5,
       heightCm: 50,
     });
-    expect(out.age).toBeUndefined();
     expect(out.weightKg).toBeUndefined();
     expect(out.heightCm).toBeUndefined();
   });
@@ -574,7 +574,7 @@ describe("sanitizeProfileData — nested objects", () => {
     const out = sanitizeProfileData({
       program: {
         goal: "recomp",
-        startWeight: 70, // retired (App1 Q24): an older build still sends it
+        startWeight: 70, // retired (App1 Q24)
         currentPhase: "base",
         evilField: "x",
       },
@@ -748,7 +748,7 @@ describe("sanitizeProfileData — happy path (realistic onboarding payload)", ()
       weeklyRunDaysTarget: 2,
       athleteType: "Lifter",
       gender: "female",
-      ageRange: "25-34",
+      birthYear: 1995,
       heightCm: 170,
       weightKg: 70,
       preferredHeightUnit: "cm",
@@ -762,7 +762,6 @@ describe("sanitizeProfileData — happy path (realistic onboarding payload)", ()
       runMode: "freeform",
       injuries: ["lower_back"],
       onboardingComplete: true,
-      age: 30,
       sex: "female",
       activityLevel: "moderate",
       targetCalories: 2200,
@@ -780,7 +779,7 @@ describe("sanitizeProfileData — happy path (realistic onboarding payload)", ()
 });
 
 describe("retired profile fields (App1 Q24)", () => {
-  it("drops every one an older build's onboarding payload still carries", () => {
+  it("drops every one a payload carries", () => {
     // What a build from before App1 sent beside the live fields.
     const out = sanitizeProfileData({
       displayName: "Alice",
@@ -801,10 +800,18 @@ describe("retired profile fields (App1 Q24)", () => {
       program: { goal: "recomp", currentPhase: "base" },
     });
   });
+});
 
-  it("has no validator for any of them", () => {
-    for (const field of RETIRED_PROFILE_FIELDS)
-      expect(PROFILE_ALLOWED_FIELDS).not.toContain(field);
+describe("setup's old answers (Compat1)", () => {
+  it("keeps no age range and no age: the year of birth is the one copy", () => {
+    expect(sanitizeProfileData({ ageRange: "25-34", age: 30 })).toEqual({});
+  });
+
+  it("keeps only the three genders the app sends", () => {
+    for (const gender of ["male", "female", "unspecified"])
+      expect(sanitizeProfileData({ gender }).gender).toBe(gender);
+    for (const gender of ["other", "prefer_not_say"])
+      expect(sanitizeProfileData({ gender }).gender).toBeUndefined();
   });
 });
 

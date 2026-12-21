@@ -418,15 +418,6 @@ export default function Onboarding() {
   );
   const hasLifting = trainingActivity !== "running";
   const flow = onboardingFlow(trainingActivity);
-  /* A draft saved past About you before setup asked for a year of birth
-     (App1, Q57) holds an age range instead, which the plan no longer uses:
-     it opens on About you for the year, and goes back to the review. */
-  const [askBirthYearAgain] = useState(
-    () =>
-      !!draft &&
-      savedPastStep(draft.step, 5) &&
-      parseBirthYear(draft.birthYearText ?? "") === null
-  );
   const storedStep =
     draft?.step === 6
       ? 7
@@ -456,7 +447,6 @@ export default function Onboarding() {
   );
   const [step, setStep] = useState(() => {
     if (askConsentFirst) return HEALTH_CONSENT_STEP;
-    if (askBirthYearAgain) return 5;
     return resumeStepIn(flow, storedStep);
   });
   /* Which way the last step change went: forward on Continue, back on Back
@@ -471,7 +461,7 @@ export default function Onboarding() {
   const [returnToReview, setReturnToReview] = useState(
     askConsentFirst
       ? agreementAskedAgain && draft?.step === 7
-      : askBirthYearAgain || (draft?.returnToReview ?? false)
+      : (draft?.returnToReview ?? false)
   );
   const [displayName, setDisplayName] = useState(() =>
     startingDisplayName(draft?.displayName, user)
@@ -1532,17 +1522,13 @@ export default function Onboarding() {
       // P0-5: payload now includes weekSchedule as an explicit
       // top-level field. validatePlanPayload reads either the
       // top-level field or profileData.weekSchedule; sending both
-      // keeps the contract explicit on the wire.
-      // The server stamps every new account's journey as 2 whatever is
-      // sent (App1). `activationJourneyVersion: 2` stays on the wire for a
-      // server from before App1, which records the platform only beside
-      // it.
+      // keeps the contract explicit on the wire. The server stamps the
+      // account's first-week journey itself (App1).
       const callCF = () =>
         completeOnboarding({
           profileData,
           programState,
           weekSchedule: plan.weekSchedule,
-          activationJourneyVersion: 2,
           onboardingPlatform: Capacitor.getPlatform(),
           // Priv1 call 1: the agreement given on its step, which the
           // server dates and stores, and without which it saves nothing.

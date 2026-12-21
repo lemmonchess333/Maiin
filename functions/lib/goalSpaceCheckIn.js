@@ -54,10 +54,8 @@ const MAX_FOCUS_SUPPORTERS = 16;
 const WEEK_KEY_WINDOW_MS = 10 * 24 * 60 * 60 * 1000;
 
 /** `getUTCDay()` numbering. The client anchors weeks on Monday
- *  (`WEEK_STARTS_ON` in src/lib/dateHelpers.ts); Sunday is the anchor
- *  it is migrating off and stays accepted for one release. */
+ *  (`WEEK_STARTS_ON` in src/lib/dateHelpers.ts). */
 const WEEK_START_DAY = 1;
-const LEGACY_WEEK_START_DAY = 0;
 
 /**
  * The client computes weekKey with its LOCAL calendar (localWeekKey —
@@ -84,21 +82,11 @@ function assertValidWeekKey(weekKey, now) {
   // exists to prevent. Calendar-date day-of-week is timezone-free, so
   // UTC parsing is safe here.
   //
-  // TRANSITIONAL (RunWk2): Monday AND Sunday both count as a week
-  // start. The client is moving from Sunday-anchored weeks to Monday,
-  // and this server change ships FIRST — a client that flipped while
-  // the server still demanded Sunday would have every check-in
-  // refused. Accepting two anchors leaves the bound at 2 doc IDs per
-  // real week rather than ~20, so the defence this gate exists for
-  // still holds. Its cost is bounded and known: a member who checks
-  // in on the old build and again after updating, inside the same
-  // real week, gets two events that week. One week, one member, one
-  // extra row.
-  //
-  // Drop the Sunday branch one release after the client flip lands
-  // (RunWk2 PR 4) — leaving it forever re-opens the doubling for good.
+  // Monday only. The Sunday start accepted beside it while the client
+  // moved to Monday weeks (RunWk2) went with Compat1 (19 December 2026):
+  // two anchors meant two possible docs per real week.
   const day = new Date(parsed).getUTCDay();
-  if (day !== WEEK_START_DAY && day !== LEGACY_WEEK_START_DAY) {
+  if (day !== WEEK_START_DAY) {
     throw new GoalSpaceError("invalid-argument", "weekKey must be a week start");
   }
 }

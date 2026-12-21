@@ -94,7 +94,13 @@ describe("applyProgramCommand — rate limit", () => {
   it("refuses with resource-exhausted at 120 calls per 10 minutes", async () => {
     await expect(
       applyProgramCommand.run(
-        { kind: "dismissFellBehindPrompt", commandId: "c".repeat(20) },
+        {
+          command: {
+            kind: "dismissFellBehindPrompt",
+            commandId: "c".repeat(20),
+          },
+          expectedUid: UID,
+        },
         CONTEXT
       )
     ).rejects.toMatchObject({ code: "resource-exhausted" });
@@ -127,7 +133,7 @@ describe("sendTestPush — rate limit", () => {
    challenge markers the deletion executor had already swept. */
 describe("rate-limited callables — deletion lock first", () => {
   const CALLS = [
-    ["applyProgramCommand", applyProgramCommand, {}],
+    ["applyProgramCommand", applyProgramCommand, { expectedUid: UID }],
     ["backfillMyActivityCategories", backfillMyActivityCategories, {}],
     ["recreditMyLiftVolume", recreditMyLiftVolume, { startAfter: "w1" }],
     ["sendTestPush", sendTestPush, {}],

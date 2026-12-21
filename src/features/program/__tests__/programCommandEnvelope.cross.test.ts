@@ -5,28 +5,28 @@ import { createRequire } from "node:module";
  * The command ENVELOPE seam — client send shape ↔ server unwrap shape.
  *
  * This is the gap that let every programme command fail in production for a
- * week. The client posts the command as the whole callable payload
- * (`programCommandClient.ts`: `call(command)`); the server read
- * `data && data.command`, a property no client ever set. `data.command` was
- * therefore always `undefined`, `assertClientProgramCommand` threw
- * `invalid-argument`, and the user saw "Couldn't save that set. Refreshing."
- * on every single set — 100% failure, not intermittent.
+ * week. The client posted the command as the whole callable payload; the
+ * server read `data && data.command`, a property no client set. Every command
+ * then failed `assertClientProgramCommand` with `invalid-argument`, and the
+ * user saw "Couldn't save that set. Refreshing." on every single set.
  *
  * Neither existing suite could see it, and that is the lesson worth pinning:
  *
  *   - the client boundary test `vi.mock`s `programCommandClient` away, so
- *     `call(command)` — the one line that builds the envelope — never runs,
- *     and it then feeds the captured command DIRECTLY into the real validator,
- *     i.e. it simulates a server that already unwrapped correctly;
+ *     the one line that builds the envelope never runs, and it then feeds the
+ *     captured command DIRECTLY into the real validator, i.e. it simulates a
+ *     server that already unwrapped correctly;
  *   - `functions/__tests__/programCommands.test.js` imports the pure validator
  *     from `lib/`, so nothing ever evaluates the callable's unwrap expression.
  *
- * So one suite proved the command object is valid and the other proved the
- * validator accepts it, while the transport between them was asserted by
- * nothing. This test is deliberately the join: it runs the REAL sender against
- * a stub callable, captures what actually goes over the wire, applies the
- * server's own unwrap, and pushes the result through the real server
- * validator. It fails if either side's shape moves.
+ * This test is deliberately the join: it runs the REAL sender against a stub
+ * callable, captures what actually goes over the wire, applies the server's
+ * own unwrap, and pushes the result through the real server validator. It
+ * fails if either side's shape moves.
+ *
+ * Since Compat1 (19 December 2026) the only shape is `{ command, expectedUid }`:
+ * the server refuses a bare command, which only a client from before the
+ * account check sent.
  */
 const require = createRequire(import.meta.url);
 const programCommands =
@@ -35,14 +35,18 @@ const programCommands =
   };
 
 /** The server's unwrap, mirrored from functions/index.js applyProgramCommand.
- *  Kept as an expression here on purpose — if the callable's read changes,
- *  this must change with it, and the assertions below say why. */
+ *  Kept as an expression here on purpose: if the callable's read changes,
+ *  this must change with it. A payload that names no account is refused
+ *  before the command is read. */
 function serverUnwrap(data: unknown): unknown {
-  return data &&
-    typeof data === "object" &&
-    (data as { command?: unknown }).command
-    ? (data as { command: unknown }).command
-    : data;
+  if (
+    !data ||
+    typeof data !== "object" ||
+    Array.isArray(data) ||
+    !Object.prototype.hasOwnProperty.call(data, "expectedUid")
+  )
+    throw new Error("A programme command must name its account.");
+  return (data as { command?: unknown }).command;
 }
 
 const captured: unknown[] = [];
@@ -79,62 +83,34 @@ beforeEach(() => {
 describe("programme command envelope — client send ↔ server unwrap", () => {
   it("what the client posts survives the server's unwrap and validates", async () => {
     const { sendProgramCommand } = await import("../programCommandClient");
-    await sendProgramCommand(
-      SKIP_WORKOUT_DAY_COMMAND as unknown as Parameters<
-        typeof sendProgramCommand
-      >[0]
-    );
+    await sendProgramCommand(SKIP_WORKOUT_DAY_COMMAND, "alice");
 
-    expect(captured).toHaveLength(1);
-    const overTheWire = captured[0];
-
+    expect(captured).toEqual([
+      { command: SKIP_WORKOUT_DAY_COMMAND, expectedUid: "alice" },
+    ]);
     // The join: the server's own unwrap applied to the real posted payload,
-    // fed to the real server validator. Pre-fix this threw
-    // "A programme command object is required."
-    const unwrapped = serverUnwrap(overTheWire);
-    const validated = programCommands.assertClientProgramCommand(unwrapped);
-    expect(validated.kind).toBe("skipWorkoutDay");
-  });
-
-  it("the payload IS the command — no wrapper property", async () => {
-    const { sendProgramCommand } = await import("../programCommandClient");
-    await sendProgramCommand(
-      SKIP_WORKOUT_DAY_COMMAND as unknown as Parameters<
-        typeof sendProgramCommand
-      >[0]
-    );
-
-    // Stated as its own assertion so a future change to either side is a
-    // deliberate decision rather than a silent divergence: if the client ever
-    // starts wrapping, this fails and the server's unwrap must be revisited.
-    const overTheWire = captured[0] as Record<string, unknown>;
-    expect(overTheWire).not.toHaveProperty("command");
-    expect(overTheWire.kind).toBe("skipWorkoutDay");
-  });
-
-  it("the server still accepts a wrapped payload (queued-outbox tolerance)", () => {
-    // Deployed clients and localStorage outbox entries may hold either shape
-    // while the fix rolls out; both must land.
+    // fed to the real server validator.
     const validated = programCommands.assertClientProgramCommand(
-      serverUnwrap({ command: SKIP_WORKOUT_DAY_COMMAND })
+      serverUnwrap(captured[0])
     );
     expect(validated.kind).toBe("skipWorkoutDay");
   });
 
-  it("an undefined unwrap is rejected — the pre-fix production behaviour", () => {
-    // Pins the failure mode itself, so the diagnosis stays legible: this is
-    // exactly what every user hit on every set.
+  it("a bare command, as a client from before the account check sent it, is refused", () => {
+    expect(() => serverUnwrap(SKIP_WORKOUT_DAY_COMMAND)).toThrow(
+      /must name its account/
+    );
+    expect(() => serverUnwrap({ command: SKIP_WORKOUT_DAY_COMMAND })).toThrow(
+      /must name its account/
+    );
+  });
+
+  it("an envelope with no command is rejected by the validator", () => {
+    // The failure every user once hit on every set, kept legible.
     expect(() =>
-      programCommands.assertClientProgramCommand(serverUnwrap(undefined))
+      programCommands.assertClientProgramCommand(
+        serverUnwrap({ expectedUid: "alice" })
+      )
     ).toThrow(/programme command object is required/i);
   });
-});
-
-
-it("an account-bound send preserves the command and its original owner", async () => {
-  const { sendProgramCommand } = await import("../programCommandClient");
-  await sendProgramCommand(SKIP_WORKOUT_DAY_COMMAND, "alice");
-  expect(captured).toEqual([{ command: SKIP_WORKOUT_DAY_COMMAND, expectedUid: "alice" }]);
-  expect(programCommands.assertClientProgramCommand(serverUnwrap(captured[0])).kind)
-    .toBe("skipWorkoutDay");
 });

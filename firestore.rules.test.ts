@@ -596,7 +596,9 @@ suite("firestore.rules — users/{uid}/public/{doc}", () => {
     await assertFails(
       setDoc(
         doc(ownerDb, "users", OWNER_UID, "public", "profile"),
-        { photoStoragePath: `profile-photos/${OWNER_UID}/${"a".repeat(300)}.jpg` },
+        {
+          photoStoragePath: `profile-photos/${OWNER_UID}/${"a".repeat(300)}.jpg`,
+        },
         { merge: true }
       )
     );
@@ -2862,9 +2864,9 @@ suite(
       );
     });
 
-    it("avgPace is seconds a kilometre, or an older post's short text", async () => {
-      // The card prints a string pace as it is, so a string is a pace's
-      // length at most: it was the one unbounded field on a post.
+    it("avgPace is seconds a kilometre, and no longer an older build's text (Compat1)", async () => {
+      // A string was the one unbounded field on a post, then a pace's
+      // length at most while older builds posted "5:34"; now none.
       const ownerDb = env.authenticatedContext(OWNER_UID, VERIFIED).firestore();
       await assertSucceeds(
         setDoc(
@@ -2872,13 +2874,9 @@ suite(
           makeValidActivity({ avgPace: 334.5 })
         )
       );
-      await assertSucceeds(
-        setDoc(
-          doc(ownerDb, "activities", "pace-text"),
-          makeValidActivity({ avgPace: "5:34 /km" })
-        )
-      );
       for (const [i, avgPace] of [
+        "5:34 /km",
+        "5:34",
         "x".repeat(17),
         "x".repeat(1_000_000),
         ["5:34"],

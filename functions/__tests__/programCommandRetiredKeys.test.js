@@ -57,6 +57,9 @@ function adminLikeFirestore(seed) {
   return fs;
 }
 
+/** The plan's week, its run week (it stores no lift week key). */
+const WEEK = "2026-11-09";
+
 function plan() {
   return {
     goal: "recomp",
@@ -154,13 +157,14 @@ describe("a stored plan carrying retired keys (App1 Q24)", () => {
     await run(fs, {
       kind: "setProgramSettings",
       commandId: "cmd_settings0123456789",
-      settings: { autoProgression: false, smallPlates: true },
+      settings: { autoProgression: false, smallPlates: true, loadUnit: "kg" },
     });
     const stored = fs.data.get(PROGRAM);
     expectNoRetiredKeys(stored);
     expect(stored.settings).toEqual({
       autoProgression: false,
       smallPlates: true,
+      loadUnit: "kg",
     });
     // Everything else is as it was, the block and a run day's template
     // among it.
@@ -175,6 +179,7 @@ describe("a stored plan carrying retired keys (App1 Q24)", () => {
       kind: "applyDeloadWeek",
       commandId: "cmd_deload0123456789a",
       expectedWeekNumber: 5,
+      expectedWeekKey: WEEK,
     });
     const deloaded = fs.data.get(PROGRAM);
     expect(deloaded.currentPhase).toBe("deload");
@@ -184,6 +189,7 @@ describe("a stored plan carrying retired keys (App1 Q24)", () => {
       kind: "revertDeloadWeek",
       commandId: "cmd_revert0123456789a",
       expectedWeekNumber: 5,
+      expectedWeekKey: WEEK,
     });
     const reverted = fs.data.get(PROGRAM);
     expect(reverted.currentPhase).toBe("progression");
@@ -219,6 +225,7 @@ describe("a stored plan carrying retired keys (App1 Q24)", () => {
       kind: "revertDeloadWeek",
       commandId: "cmd_revertold0123456",
       expectedWeekNumber: 5,
+      expectedWeekKey: WEEK,
     });
     const reverted = fs.data.get(PROGRAM);
     expect(reverted.currentPhase).toBe("progression");
@@ -233,12 +240,14 @@ describe("a stored plan carrying retired keys (App1 Q24)", () => {
       kind: "applyDeloadWeek",
       commandId: "cmd_deloadnew01234567",
       expectedWeekNumber: 5,
+      expectedWeekKey: WEEK,
     });
     expect("fatigueScore" in fs.data.get(PROGRAM).deloadSnapshot).toBe(false);
     await run(fs, {
       kind: "revertDeloadWeek",
       commandId: "cmd_revertnew01234567",
       expectedWeekNumber: 5,
+      expectedWeekKey: WEEK,
     });
     expect(fs.data.get(PROGRAM).workouts).toEqual(plan().workouts);
   });

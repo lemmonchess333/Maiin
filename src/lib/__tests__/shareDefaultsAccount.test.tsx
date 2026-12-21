@@ -14,11 +14,6 @@
  * with the answer still on the device. A "device" below is one mount of
  * AuthProvider over its own local storage; the fake's store is the server
  * they share.
- *
- * Also pinned: moving each device's own saved answers to the account, where
- * two devices that answered differently must never leave the less private
- * answer standing. Privacy order, most private first: "never", no answer,
- * followers, public.
  */
 import { useState, type ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
@@ -152,17 +147,6 @@ function accountAnswers(uid = UID) {
   return readDoc(`users/${uid}`)?.shareDefaults;
 }
 
-/** An answer saved on a device by a build that kept answers per device. */
-function deviceAnswer(uid: string, type: "run" | "workout", value: string) {
-  localStorage.setItem(`tropos.share.always.${uid}.${type}`, value);
-}
-
-function deviceKeys(): string[] {
-  return Object.keys(localStorage)
-    .filter((k) => k.startsWith("tropos.share.always"))
-    .sort();
-}
-
 /** Settings → Privacy, the real page. */
 function SettingsScreen() {
   return (
@@ -235,18 +219,6 @@ function closeDevice() {
   H.authCb = null;
 }
 
-/**
- * Lets anything the sign-in set off run to its end. The move of a device's
- * answers is fire-and-forget, and every step of it is a microtask against
- * the fake, so one macrotask later it has either finished or never started.
- * An assertion that it did NOT happen means nothing before this.
- */
-async function settle() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  });
-}
-
 function setOnline(online: boolean) {
   Object.defineProperty(navigator, "onLine", {
     configurable: true,
@@ -291,7 +263,7 @@ afterEach(() => {
 });
 
 describe("one answer, on the account", () => {
-  it("Settings saves it on users/{uid}, one field per type, and a device that had 'public' saved no longer auto-posts", async () => {
+  it("Settings saves it on users/{uid}, one field per type", async () => {
     seedAccount(UID, { shareDefaults: { workout: "followers" } });
     await startDevice(<SettingsScreen />);
     await screen.findByRole("radiogroup", {
@@ -312,22 +284,6 @@ describe("one answer, on the account", () => {
         data: { "shareDefaults.run": "never" },
       },
     ]);
-    closeDevice();
-
-    // The phone: it answered "Share publicly" when answers were kept per
-    // device, and has not opened the app since.
-    localStorage.clear();
-    deviceAnswer(UID, "run", "public");
-    const run = finished("run");
-    await startDevice(<FinishScreen action={run} />);
-
-    expect(
-      await screen.findByRole("button", { name: "Share this session" })
-    ).toBeInTheDocument();
-    expect(run.post).not.toHaveBeenCalled();
-    // Its answer is gone, and did not win: the account still says never.
-    await waitFor(() => expect(deviceKeys()).toEqual([]));
-    expect(accountAnswers()).toEqual({ run: "never", workout: "followers" });
   });
 
   it("a finish screen acts on a change another device made while this one kept the app open", async () => {
@@ -439,140 +395,5 @@ describe("one answer, on the account", () => {
     );
     await waitFor(() => expect(selected("runs")).toBe("Public"));
     expect(accountAnswers()).toEqual({ run: "public" });
-  });
-});
-
-describe("moving a device's own answers to the account", () => {
-  it("moves an answer the account does not have, then forgets it", async () => {
-    seedAccount(UID);
-    deviceAnswer(UID, "workout", "followers");
-    await startDevice(<SettingsScreen />);
-
-    await waitFor(() => expect(deviceKeys()).toEqual([]));
-    expect(accountAnswers()).toEqual({ workout: "followers" });
-  });
-
-  it("keeps the account's answer when the device's is less private", async () => {
-    seedAccount(UID, { shareDefaults: { run: "never", workout: null } });
-    deviceAnswer(UID, "run", "public");
-    deviceAnswer(UID, "workout", "followers");
-    await startDevice(<SettingsScreen />);
-
-    await waitFor(() => expect(deviceKeys()).toEqual([]));
-    expect(accountAnswers()).toEqual({ run: "never", workout: null });
-    await screen.findByRole("radiogroup", {
-      name: /default sharing for runs/i,
-    });
-    expect(selected("runs")).toBe("Never");
-    expect(selected("workouts")).toBe("Ask");
-  });
-
-  it("moves the device's answer when it is more private", async () => {
-    seedAccount(UID, { shareDefaults: { run: "public", workout: null } });
-    deviceAnswer(UID, "run", "followers");
-    deviceAnswer(UID, "workout", "never");
-    await startDevice(<SettingsScreen />);
-
-    await waitFor(() => expect(deviceKeys()).toEqual([]));
-    expect(accountAnswers()).toEqual({ run: "followers", workout: "never" });
-  });
-
-  it("moves a legacy 'crews' answer as followers", async () => {
-    seedAccount(UID);
-    deviceAnswer(UID, "run", "crews");
-    await startDevice(<SettingsScreen />);
-
-    await waitFor(() => expect(deviceKeys()).toEqual([]));
-    expect(accountAnswers()).toEqual({ run: "followers" });
-  });
-
-  it("never touches another account's answers on the same device", async () => {
-    seedAccount(UID);
-    seedAccount("u2", { shareDefaults: { run: "public" } });
-    deviceAnswer(UID, "run", "never");
-    deviceAnswer("u2", "run", "never");
-    deviceAnswer("u2", "workout", "public");
-    await startDevice(<SettingsScreen />);
-
-    // u1's own answer moved and went, which is what shows the move has
-    // run; u2's stayed.
-    await waitFor(() =>
-      expect(deviceKeys()).toEqual([
-        "tropos.share.always.u2.run",
-        "tropos.share.always.u2.workout",
-      ])
-    );
-    expect(accountAnswers()).toEqual({ run: "never" });
-    expect(accountAnswers("u2")).toEqual({ run: "public" });
-  });
-
-  it("two devices that answered differently end on the more private answer, whichever moves first", async () => {
-    for (const order of [
-      ["public", "never"],
-      ["never", "public"],
-    ]) {
-      resetFirestore();
-      seedAccount(UID);
-      for (const answer of order) {
-        localStorage.clear();
-        deviceAnswer(UID, "run", answer);
-        await startDevice(<SettingsScreen />);
-        await waitFor(() => expect(deviceKeys()).toEqual([]));
-        closeDevice();
-      }
-      expect(accountAnswers(), `moved ${order.join(" then ")}`).toEqual({
-        run: "never",
-      });
-    }
-  });
-
-  it("offline, applies the device's answer without moving it, and moves it once online", async () => {
-    setOnline(false);
-    seedAccount(UID, { shareDefaults: { run: "public" } });
-    deviceAnswer(UID, "run", "never");
-    await startDevice(<SettingsScreen />);
-
-    // The profile this device loaded carries its more private answer...
-    await screen.findByRole("radiogroup", {
-      name: /default sharing for runs/i,
-    });
-    expect(selected("runs")).toBe("Never");
-    // ...and it stays on the device until a session online moves it.
-    await settle();
-    expect(deviceKeys()).toEqual([`tropos.share.always.${UID}.run`]);
-    expect(accountAnswers()).toEqual({ run: "public" });
-    closeDevice();
-
-    setOnline(true);
-    await startDevice(<SettingsScreen />);
-    await waitFor(() => expect(deviceKeys()).toEqual([]));
-    expect(accountAnswers()).toEqual({ run: "never" });
-  });
-
-  it("an answer given in Settings replaces the device's, and is not moved over", async () => {
-    setOnline(false);
-    seedAccount(UID, { shareDefaults: { run: "public" } });
-    deviceAnswer(UID, "run", "never");
-    await startDevice(<SettingsScreen />);
-    await screen.findByRole("radiogroup", {
-      name: /default sharing for runs/i,
-    });
-
-    pick("runs", "Followers");
-
-    expect(selected("runs")).toBe("Followers");
-    expect(deviceKeys()).toEqual([]);
-    await waitFor(() => expect(accountAnswers()).toEqual({ run: "followers" }));
-    closeDevice();
-
-    // Back online, a later session finds nothing of the device's to move.
-    setOnline(true);
-    await startDevice(<SettingsScreen />);
-    await screen.findByRole("radiogroup", {
-      name: /default sharing for runs/i,
-    });
-    await settle();
-    expect(selected("runs")).toBe("Followers");
-    expect(accountAnswers()).toEqual({ run: "followers" });
   });
 });

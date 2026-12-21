@@ -387,12 +387,15 @@ suite("firestore.rules — community spaces", () => {
         );
       });
 
-      it("refuses a figure that is not a number in range, or a pace past its length", async () => {
-        // Only the map's keys were checked: `avgPace: <1 MB>` passed.
+      it("refuses a figure that is not a number in range, or a pace as text", async () => {
+        // Only the map's keys were checked: `avgPace: <1 MB>` passed. A
+        // pace's text, which older builds posted, is refused too (Compat1).
         await seedMember(MEMBER);
         for (const [i, activity] of [
           { ...run, avgPace: "x".repeat(1_000_000) },
           { ...run, avgPace: "x".repeat(17) },
+          { ...run, avgPace: "5:12" },
+          { ...run, avgPace: "5:12 /km" },
           { ...run, avgPace: ["5:12"] },
           { ...run, distance: "x".repeat(1000) },
           { ...run, distance: -1 },
@@ -409,13 +412,6 @@ suite("firestore.rules — community spaces", () => {
             )
           );
         }
-        // A pace written as text by an older build still posts.
-        await assertSucceeds(
-          setDoc(
-            doc(db(MEMBER), `spaces/${SPACE}/posts/pace-text`),
-            post({ ...run, avgPace: "5:12 /km" })
-          )
-        );
       }, 30_000);
 
       it("refuses a muscle list past 600 characters, or one that is not text", async () => {

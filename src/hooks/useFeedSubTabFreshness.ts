@@ -1,8 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  socialPreferenceKey,
-  purgeLegacySocialKey,
-} from "@/lib/socialPreferenceKeys";
+import { socialPreferenceKey } from "@/lib/socialPreferenceKeys";
 import { readString, writeString } from "@/lib/localStore";
 
 /**
@@ -26,7 +23,6 @@ import { readString, writeString } from "@/lib/localStore";
  * SOCIAL-ATTENTION-01: the seen pointers are uid-scoped (via
  * `socialPreferenceKey`), so on a shared browser account B doesn't
  * inherit account A's "seen" instants and mistakenly hide the dot.
- * The pre-scoping global keys are purged on mount, never migrated.
  */
 
 function readSeen(key: string): string {
@@ -74,12 +70,6 @@ interface FreshnessInput {
   uid: string | null | undefined;
 }
 
-/** Purge the pre-uid-scoping global keys once (they're never migrated). */
-function purgeLegacyFreshnessKeys() {
-  purgeLegacySocialKey("feed-following-last-viewed");
-  purgeLegacySocialKey("feed-explore-last-viewed");
-}
-
 export function useFeedSubTabFreshness({
   active = true,
   activeSubTab,
@@ -102,10 +92,9 @@ export function useFeedSubTabFreshness({
      during render without violating react-hooks/refs. The seen
      pointers update rarely (only when active sub-tab sees a newer
      item), so the extra render is cheap. */
-  const [followingSeen, setFollowingSeen] = useState<string>(() => {
-    purgeLegacyFreshnessKeys();
-    return followingKey ? readSeen(followingKey) : "0";
-  });
+  const [followingSeen, setFollowingSeen] = useState<string>(() =>
+    followingKey ? readSeen(followingKey) : "0"
+  );
   const [exploreSeen, setExploreSeen] = useState<string>(() =>
     exploreKey ? readSeen(exploreKey) : "0"
   );

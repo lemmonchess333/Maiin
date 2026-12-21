@@ -1761,17 +1761,14 @@ export default function Home() {
         }}
       />
 
-      {streakSheet !== "unopened" && (
+      {streakSheet !== "unopened" && user && (
         <Suspense fallback={null}>
           <StreakSheet
             open={streakSheet}
             onOpenChange={(open) => setStreakSheet(open)}
             /* The badges are on the profile, above the medals (Trim1
-               call 3(c)); Analytics' Badges tab still redirects there for
-               the moment before the account is known. */
-            badgesTo={
-              user?.uid ? badgeShelfPath(user.uid) : "/history?tab=badges"
-            }
+               call 3(c)). */
+            badgesTo={badgeShelfPath(user.uid)}
           />
         </Suspense>
       )}

@@ -73,12 +73,9 @@ service firebase.storage {
     // every client, the owner included. A meal photo is kept on the device
     // (src/lib/foodPhotoStore.ts) and never uploaded, and the app no longer
     // shows a meal's server photo, so nothing reads, writes or deletes here
-    // from a client. What is left is deleted with the Admin SDK, which these
-    // rules do not bind: all of it by
-    // functions/scripts/purgeLegacyFoodPhotos.js (owner, 2026-11-21), and
-    // one account's by the account-deletion executor's prefix sweep. The
-    // default deny above says the same; this block is here so the prefix
-    // reads as closed on purpose.
+    // from a client. None is left: the purge's dry run on 21 November 2026
+    // found nothing under the prefix. The default deny above says the same;
+    // this block is here so the prefix reads as closed on purpose.
     match /food-photos/{allPaths=**} {
       allow read, write: if false;
     }

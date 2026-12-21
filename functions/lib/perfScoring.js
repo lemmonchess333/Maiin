@@ -282,8 +282,7 @@ function generateInsight(doc) {
 // ── Plan adjustments ─────────────────────────
 
 /**
- * Running only (Lift4 (3): no lifting suggestion cards). `lift` stays,
- * empty, because older app versions read its length. Mirror of
+ * Running only (Lift4 (3): no lifting suggestion cards). Mirror of
  * `generatePlanAdjustments` in `src/lib/performanceEngine.ts`, which says why.
  */
 function generatePlanAdjustments(doc) {
@@ -297,7 +296,7 @@ function generatePlanAdjustments(doc) {
     run.push("Add one easy 20-minute run to build your running back up.");
   }
 
-  return { lift: [], run };
+  return { run };
 }
 
 // ── Post-baseline scoring (the parity seam) ──

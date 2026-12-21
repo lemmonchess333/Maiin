@@ -10,50 +10,32 @@ import {
 
 /**
  * In-progress workout draft persistence (weights / reps / notes /
- * elapsed). Keyed per uid (one draft per user; dayIndex is checked at
- * read time, not part of the key) so account B on a shared device never
- * inherits account A's in-flight workout — a cross-account
- * leak the pre-scoping global key allowed. The legacy un-scoped key is
- * dropped on first read (mirrors offlineQueue.ts PR #820: there's no
- * safe way to attribute a pre-scoping draft to a uid retroactively, so
- * better to discard than to risk surfacing it under the wrong account).
+ * elapsed). Keyed per uid and per session identity, so account B on a
+ * shared device never inherits account A's in-flight workout, and two
+ * sessions under way (Push and Pull) keep a draft each.
  *
- * LIFT-01 (session identity): a draft additionally carries a
- * deterministic identity string derived from the workout's scope
- * (programme vs a specific saved routine), epoch (programme week
- * number), day metadata, and the executable exercise layout. `load()`
- * only offers a draft whose identity matches the session being opened.
- * Pre-identity `setLogs`/`exerciseNotes` are POSITIONAL over
- * `day.exercises`, so a draft restored onto a rebuilt/customised
- * programme day, a new programme week, or a different saved routine
- * (they all shared synthetic dayIndex -1) silently landed old
- * weights/reps/notes on the wrong exercises. Identified drafts that
- * don't match are left in place (they belong to their own surface,
- * e.g. another day's in-flight session); legacy drafts with no
- * identity are dropped on read — their layout provenance is unknown,
- * so restoring them is never safe.
+ * LIFT-01 (session identity): a draft carries a deterministic identity
+ * string derived from the workout's scope (programme vs a specific saved
+ * routine), epoch (programme week number), day metadata, and the
+ * executable exercise layout. `load()` only offers a draft whose identity
+ * matches the session being opened. `setLogs`/`exerciseNotes` are
+ * POSITIONAL over `day.exercises`, so a draft restored onto a
+ * rebuilt/customised programme day, a new programme week, or a different
+ * saved routine would land its weights/reps/notes on the wrong exercises.
+ * Identified drafts that don't match are left in place (they belong to
+ * their own surface, e.g. another day's in-flight session).
  */
 
-// Packet 15b — V2 per-session keys. V1 was a single `tropos_workout_draft:<uid>`
-// slot, so starting a second session (a different `identity`) overwrote the
-// first session's recovery record. V2 keys each (uid, identity) pair, so Push
-// and Pull drafts coexist. V1 is still read for a one-time migration.
-const V1_STORAGE_KEY_PREFIX = "tropos_workout_draft";
-const V2_STORAGE_KEY_PREFIX = "tropos_workout_draft:v2";
-/** Legacy un-scoped key from before uid scoping — dropped on first read. */
-const LEGACY_STORAGE_KEY = "tropos_workout_draft";
+const STORAGE_KEY_PREFIX = "tropos_workout_draft:v2";
 
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const MAX_DRAFTS_PER_USER = 12;
 
-function v1StorageKey(uid: string): string {
-  return `${V1_STORAGE_KEY_PREFIX}:${uid}`;
+function userKeyPrefix(uid: string): string {
+  return `${STORAGE_KEY_PREFIX}:${encodeURIComponent(uid)}:`;
 }
-function v2UserKeyPrefix(uid: string): string {
-  return `${V2_STORAGE_KEY_PREFIX}:${encodeURIComponent(uid)}:`;
-}
-function v2StorageKey(uid: string, identity: string): string {
-  return v2UserKeyPrefix(uid) + encodeURIComponent(identity);
+function storageKey(uid: string, identity: string): string {
+  return userKeyPrefix(uid) + encodeURIComponent(identity);
 }
 
 type SetType = "working" | "warmup" | "dropset" | "failure";
@@ -74,19 +56,15 @@ export interface WorkoutDraft {
   elapsedSeconds: number;
   currentExIndex: number;
   savedAt: number;
-  /** LIFT-01 session identity — see `computeDraftIdentity`. Drafts
-   *  written before identity existed lack this field and are dropped
-   *  on read. */
+  /** LIFT-01 session identity — see `computeDraftIdentity`. */
   identity: string;
   /** Stable idempotency key for this session's completion (packet 15).
    *  Drives the deterministic workout doc id so a retried/resumed Finish
-   *  targets the SAME workout instead of appending a duplicate. Repaired
-   *  once (and persisted) if a pre-packet-15 draft is resumed. */
+   *  targets the SAME workout instead of appending a duplicate. */
   completionId: string;
   /** Stable idempotency key for packet 18's program-command receipt. A retry
    *  or outbox replay must reuse this so one lost callable response cannot mint
-   *  a second receipt. Defaults to `completionId` when repairing an older
-   *  draft. */
+   *  a second receipt. */
   completionCommandId: string;
   /** A finished session awaiting server acknowledgement must not expire. */
   completionPending?: boolean;
@@ -105,7 +83,7 @@ export interface WorkoutDraft {
 
 /**
  * Mint a session-stable workout completion id. Used when a fresh session
- * starts (or a legacy draft without one is resumed). crypto.randomUUID
+ * starts. crypto.randomUUID
  * where available, with a timestamp+random fallback for older WebViews.
  */
 export function createWorkoutCompletionId(): string {
@@ -183,10 +161,8 @@ function writeDraftAt(key: string, draft: WorkoutDraft): boolean {
 }
 
 /**
- * Read + validate a draft at an exact key. Drops it if malformed, identity-
- * less (positional provenance unknown → never safe to restore), or expired.
- * Repairs a pre-packet-15 draft missing `completionId` once (mint + persist)
- * so a resumed session keeps a stable idempotency key across remounts.
+ * Read + validate a draft at an exact key. Drops it if malformed (no
+ * identity or completion ids: never safe to restore) or expired.
  */
 function readDraftAt(key: string): WorkoutDraft | null {
   const raw = readString(key);
@@ -197,8 +173,9 @@ function readDraftAt(key: string): WorkoutDraft | null {
       !parsed ||
       typeof parsed.savedAt !== "number" ||
       typeof parsed.dayIndex !== "number" ||
-      typeof parsed.identity !== "string" ||
-      parsed.identity.length === 0
+      !isNonEmptyString(parsed.identity) ||
+      !isNonEmptyString(parsed.completionId) ||
+      !isNonEmptyString(parsed.completionCommandId)
     ) {
       remove(key);
       return null;
@@ -207,44 +184,22 @@ function readDraftAt(key: string): WorkoutDraft | null {
       remove(key);
       return null;
     }
-    const completionId =
-      typeof parsed.completionId === "string" && parsed.completionId.length > 0
-        ? parsed.completionId
-        : createWorkoutCompletionId();
-    // Packet 18's command receipt needs a session-stable key too. Reuse the
-    // completion id when repairing an older draft so a retry after a lost
-    // callable response cannot mint a second receipt.
-    const completionCommandId =
-      typeof parsed.completionCommandId === "string" &&
-      parsed.completionCommandId.length > 0
-        ? parsed.completionCommandId
-        : completionId;
-    if (
-      parsed.completionId === completionId &&
-      parsed.completionCommandId === completionCommandId
-    ) {
-      return parsed as WorkoutDraft;
-    }
-    // Persist the repaired ids so a later remount doesn't mint different ones
-    // and defeat retry idempotency.
-    const repaired: WorkoutDraft = {
-      ...(parsed as WorkoutDraft),
-      completionId,
-      completionCommandId,
-    };
-    writeDraftAt(key, repaired);
-    return repaired;
+    return parsed as WorkoutDraft;
   } catch {
     return null;
   }
 }
 
-/** Keep only the MAX_DRAFTS_PER_USER newest V2 drafts for a uid. */
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+/** Keep only the MAX_DRAFTS_PER_USER newest drafts for a uid. */
 function pruneUserDrafts(uid: string): void {
   const drafts: Array<{ key: string; savedAt: number }> = [];
   // Newest storage entry first: on equal savedAt (saves inside one
   // millisecond) the later-written draft must survive the cap.
-  for (const key of keysWithPrefix(v2UserKeyPrefix(uid)).reverse()) {
+  for (const key of keysWithPrefix(userKeyPrefix(uid)).reverse()) {
     const draft = readDraftAt(key);
     if (draft && !draft.completionPending)
       drafts.push({ key, savedAt: draft.savedAt });
@@ -258,14 +213,11 @@ function pruneUserDrafts(uid: string): void {
 /**
  * Non-hook clear of every workout draft for a uid. Used by the sign-out path
  * to wipe the outgoing user's in-flight drafts before the next account signs
- * in. Sweeps all V2 keys for the uid plus the legacy V1 / un-scoped keys.
- * Best-effort; never throws.
+ * in. Best-effort; never throws.
  */
 export function clearWorkoutDraft(uid: string): void {
   if (!uid) return;
-  for (const key of keysWithPrefix(v2UserKeyPrefix(uid))) remove(key);
-  remove(v1StorageKey(uid));
-  remove(LEGACY_STORAGE_KEY);
+  for (const key of keysWithPrefix(userKeyPrefix(uid))) remove(key);
 }
 
 /**
@@ -278,7 +230,7 @@ export function clearWorkoutDraft(uid: string): void {
 export function listWorkoutDrafts(uid: string): WorkoutDraft[] {
   if (!uid) return [];
   const drafts: WorkoutDraft[] = [];
-  for (const key of keysWithPrefix(v2UserKeyPrefix(uid))) {
+  for (const key of keysWithPrefix(userKeyPrefix(uid))) {
     const draft = readDraftAt(key);
     if (draft && !draft.completionPending) drafts.push(draft);
   }
@@ -291,7 +243,7 @@ export function clearCompletedWorkoutDraft(
   completionId: string
 ): void {
   if (!uid || !completionId) return;
-  for (const key of keysWithPrefix(v2UserKeyPrefix(uid))) {
+  for (const key of keysWithPrefix(userKeyPrefix(uid))) {
     const draft = readDraftAt(key);
     if (draft?.completionPending && draft.completionId === completionId)
       remove(key);
@@ -303,34 +255,17 @@ export function useWorkoutDraft(
   dayIndex: number,
   identity: string
 ) {
-  const key = uid ? v2StorageKey(uid, identity) : null;
+  const key = uid ? storageKey(uid, identity) : null;
 
   const load = useCallback((): WorkoutDraft | null => {
     if (!uid || !key) return null;
-    // Drop the pre-scoping global draft on first read.
-    remove(LEGACY_STORAGE_KEY);
-
-    const v2 = readDraftAt(key);
-    if (v2) {
-      // The key already encodes (uid, identity); a defensive re-check.
-      if (v2.dayIndex === dayIndex && v2.identity === identity) return v2;
-      remove(key);
-      return null;
-    }
-
-    // No V2 record yet — migrate a matching V1 single-slot draft exactly once.
-    // A V1 record for a DIFFERENT surface stays put (its surface migrates it);
-    // an identity-less V1 is dropped by readDraftAt (positional provenance
-    // unknown → never safe to restore).
-    const oldKey = v1StorageKey(uid);
-    const v1 = readDraftAt(oldKey);
-    if (!v1 || v1.identity !== identity || v1.dayIndex !== dayIndex) {
-      return null;
-    }
-    writeDraftAt(key, v1);
-    remove(oldKey);
-    pruneUserDrafts(uid);
-    return v1;
+    const draft = readDraftAt(key);
+    if (!draft) return null;
+    // The key already encodes (uid, identity); a defensive re-check.
+    if (draft.dayIndex === dayIndex && draft.identity === identity)
+      return draft;
+    remove(key);
+    return null;
   }, [uid, key, dayIndex, identity]);
 
   const save = useCallback(
@@ -361,14 +296,8 @@ export function useWorkoutDraft(
       if (completionId && existing && existing.completionId !== completionId)
         return;
       remove(key);
-      // Also clear a matching V1 key so a not-yet-migrated slot can't resurface.
-      const oldKey = v1StorageKey(uid);
-      const v1 = readDraftAt(oldKey);
-      if (v1 && v1.identity === identity && v1.dayIndex === dayIndex) {
-        remove(oldKey);
-      }
     },
-    [uid, key, dayIndex, identity]
+    [uid, key]
   );
 
   return { load, save, clear };

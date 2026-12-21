@@ -12,8 +12,8 @@
  *
  * The back-arrow always routes to /settings rather than browser back
  * so the user lands at the index regardless of how they navigated in
- * (e.g. deeplinks from Programme → /settings/training shouldn't pop
- * back to Programme, they should pop to Settings).
+ * (e.g. deeplinks from Train → /settings/run-plan shouldn't pop
+ * back to Train, they should pop to Settings).
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft } from "lucide-react";

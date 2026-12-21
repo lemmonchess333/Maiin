@@ -49,21 +49,17 @@ const LOCAL_ACCESSOR =
 const isUtc = (text) => /UTC/.test(text);
 
 /**
- * The two allowed sites, each with the reason it is allowed.
+ * The one allowed site, with the reason it is allowed.
  *
- * Both build an INSTANT used as a rough "active since" horizon against a
+ * It builds an INSTANT used as a rough "active since" horizon against a
  * Firestore Timestamp comparison — not a calendar day, and not anything
  * a user reads. Whether the cutoff lands an hour either side of N*24h
  * cannot change which users a sweep picks up, so the local/UTC
- * distinction is genuinely immaterial here. They are listed rather than
- * silently pattern-excluded so that a THIRD one has to be argued for.
+ * distinction is genuinely immaterial here. It is listed rather than
+ * silently pattern-excluded so that a second one has to be argued for.
  */
 const ALLOWED = new Map([
   ["index.js", "sweepActiveUsers cutoff — an instant horizon, not a day key"],
-  [
-    "scripts/backfillPerformance.js",
-    "same cutoff shape, mirroring sweepActiveUsers",
-  ],
 ]);
 
 describe("functions/ derives dates in UTC", () => {

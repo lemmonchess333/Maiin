@@ -11,11 +11,11 @@
  *
  * The card (src/components/social/ActivityCard.tsx) shows the author's
  * name, the title (activityTitle, else workoutName, else runName), the
- * caption, the PR, challenge and badge lines, a pace stored as text, each
- * exercise row's name and the summary an older row carries, each
- * movement label, which is a muscle group's own text when the app does
- * not know it, and a PR moment's exercise name (Soc15: the one text a
- * moment carries; the rest are kinds and numbers).
+ * caption, the PR, challenge and badge lines, each exercise row's name
+ * and the summary an older row carries, each movement label, which is a
+ * muscle group's own text when the app does not know it, and a PR
+ * moment's exercise name (Soc15: the one text a moment carries; the rest
+ * are kinds and numbers). A pace is a number: the rules refuse its text.
  *
  * A post past ACTIVITY_MAX_BYTES is held the same way. The rules bound
  * each field the app writes, but not the maps inside a list (a route's
@@ -45,8 +45,6 @@ const ACTIVITY_TEXT_FIELDS = Object.freeze([
   "prExercise",
   "challengeMilestone",
   "badgeEarned",
-  // A number on every post the app writes now; older posts hold "5:34".
-  "avgPace",
 ]);
 
 /** The text each exercise row shows: its name, and the summary a row

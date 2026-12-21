@@ -170,8 +170,7 @@ export type PushRegisterResult =
 type StoredDeviceBinding = {
   token: string;
   bindingId: string;
-  /** Absent on existing v2 web bindings. */
-  platform?: "web" | "ios";
+  platform: "web" | "ios";
   /** When the server last confirmed the claim. Absent until it has: the
    *  binding is written before the claim, so its presence alone proves
    *  nothing. */
@@ -194,7 +193,6 @@ type PushTokenCallableInput = {
 };
 
 const DEVICE_TOKEN_STORAGE_KEY = "tropos_fcm_device_tokens:v2";
-const LEGACY_DEVICE_TOKEN_STORAGE_KEY = "tropos_fcm_device_tokens:v1";
 const skipServerReleaseForDeletedAccount = new Set<string>();
 
 const claimPushDeviceToken = (input: PushTokenCallableInput) =>
@@ -217,8 +215,7 @@ function isStoredDeviceBinding(value: unknown): value is StoredDeviceBinding {
     (value as StoredDeviceBinding).token.length > 0 &&
     typeof (value as StoredDeviceBinding).bindingId === "string" &&
     /^[A-Za-z0-9_-]{16,128}$/.test((value as StoredDeviceBinding).bindingId) &&
-    ((value as StoredDeviceBinding).platform === undefined ||
-      (value as StoredDeviceBinding).platform === "web" ||
+    ((value as StoredDeviceBinding).platform === "web" ||
       (value as StoredDeviceBinding).platform === "ios") &&
     ((value as StoredDeviceBinding).claimedAtMs === undefined ||
       Number.isFinite((value as StoredDeviceBinding).claimedAtMs))
@@ -247,9 +244,6 @@ function writeStoredDeviceBindings(
       ([uid, binding]) => uid.length > 0 && isStoredDeviceBinding(binding)
     )
   );
-  // Legacy values lack a binding id and must never be used for an unfenced
-  // release. Fresh registration migrates the server document instead.
-  remove(LEGACY_DEVICE_TOKEN_STORAGE_KEY);
   if (Object.keys(cleaned).length === 0) {
     remove(DEVICE_TOKEN_STORAGE_KEY);
     return;
@@ -281,7 +275,7 @@ function claimBinding(
   return claimPushDeviceToken({
     ownerUid: uid,
     token: binding.token,
-    platform: binding.platform ?? "web",
+    platform: binding.platform,
     bindingId: binding.bindingId,
   }).then(() => undefined);
 }
@@ -293,7 +287,7 @@ function releaseBinding(
   return releasePushDeviceToken({
     ownerUid: uid,
     token: binding.token,
-    platform: binding.platform ?? "web",
+    platform: binding.platform,
     bindingId: binding.bindingId,
   }).then(() => undefined);
 }
@@ -365,7 +359,7 @@ function isFreshClaim(
 ): boolean {
   return (
     binding.token === token &&
-    (binding.platform ?? "web") === platform &&
+    binding.platform === platform &&
     typeof binding.claimedAtMs === "number" &&
     binding.claimedAtMs <= nowMs &&
     nowMs - binding.claimedAtMs < CLAIM_REUSE_MS
@@ -489,8 +483,8 @@ export async function unregisterDeviceToken(uid: string): Promise<void> {
           const latest = readStoredDeviceBindings();
           latest[uid] = binding;
           writeStoredDeviceBindings(latest);
-          // An unbound legacy token is first claimed with a fresh fence, then
-          // released. Do not issue an unfenced delete for it.
+          // A token with no stored binding is first claimed with a fresh
+          // fence, then released. Do not issue an unfenced delete for it.
           await claimBinding(uid, binding);
         }
       }

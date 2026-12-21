@@ -15,6 +15,7 @@ const admin = require("../lib/adminSdk");
 const rateLimiter = require("../rateLimiter");
 const accountDeletionLocks = require("../lib/accountDeletionLocks");
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const { setupPlan } = require("./helpers/setupPlan.cjs");
 const { completeOnboarding } = require("../index");
 
 const realIsRateLimited = rateLimiter.isRateLimited;
@@ -31,9 +32,10 @@ function request(extra = {}, profileExtra = {}) {
       birthYear: year - 30,
       sex: "female",
       activityLevel: "moderate",
+      weekScheduleVersion: 1,
       ...profileExtra,
     },
-    programState: {},
+    ...setupPlan(),
     // Setup is refused without the agreement to store health details (Priv1).
     healthDataConsent: { version: 1 },
     ...extra,
