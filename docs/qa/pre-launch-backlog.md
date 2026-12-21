@@ -8758,7 +8758,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                                                      name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
@@ -9006,3 +9006,20 @@ ghost out. Unit-tested; no phone or browser has shown it.
 - [ ] **Both themes.** In dark and light. Passing: the dot shows on the
       basemap, and the pill, the line and the switch read at the contrast
       floors.
+
+## The polish pass: pull to refresh back under the header, the week named (2026-12-21)
+
+Affects: the five tabs (`PullToRefreshIndicator`), Your plan
+(`TrainingPlan`), Food's week strip and pictures, the circuit picker and
+Settings › Notifications. The pull-to-refresh chip took 56 px of every
+tab's layout from #3860 on. Unit-tested and driven in Chromium with touch
+events; no phone has shown it.
+
+- [ ] **Pull to refresh on the iPhone.** On Home, Train, Food, Social and
+      Progress, the content starts straight under the header, with no empty
+      band. Pull down: the round chip comes from under the status bar (the
+      Dynamic Island on a phone that has one), holds while it refreshes and
+      goes back up. Nothing on the page moves.
+- [ ] **Your plan names each lift.** On a plan with lifts, Train › Your
+      plan shows each day's lift by name with its drawing, the same lift
+      Home and Train give that day; tapping one opens that lift.
