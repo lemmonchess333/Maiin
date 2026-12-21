@@ -17,12 +17,12 @@ export interface LiveGhostDisplay {
 }
 
 interface GhostDeltaChipProps {
-  targetRoute: GPSPoint[];
+  targetRoute?: GPSPoint[];
   currentPoint: GPSPoint | null;
   elapsedSec: number;
-  /** Run32 step 2 live ghost evaluation (monotonic forward tracker against
-   *  your best or last run on this route). Takes precedence over raw GPX
-   *  timestamp comparison when supplied. */
+  /** Run32 steps 2 & 3 live ghost evaluation (monotonic route tracker or
+   *  distance-split race tracker). Takes precedence over raw GPX timestamp
+   *  comparison when supplied. */
   liveGhost?: LiveGhostDisplay | null;
 }
 
@@ -31,13 +31,13 @@ function fmtDelta(sec: number): string {
 }
 
 /**
- * Live ghost pacing chip (Run32 step 2, plus GPX timestamp fallback):
- * compares your current elapsed time at this point on the route against your
- * ghost (your best or last time). Ahead shows a green chevron beside neutral
- * words; behind is neutral, since coral means running (DS10 call 2).
+ * Live ghost pacing chip (Run32 steps 2 & 3, plus GPX timestamp fallback):
+ * compares your current elapsed time against your ghost (your best or last
+ * time). Ahead shows a green chevron beside neutral words; behind is neutral,
+ * since coral means running (DS10 call 2).
  */
 export default function GhostDeltaChip({
-  targetRoute,
+  targetRoute = [],
   currentPoint,
   elapsedSec,
   liveGhost = null,
