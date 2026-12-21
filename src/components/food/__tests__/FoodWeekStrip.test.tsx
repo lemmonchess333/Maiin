@@ -191,7 +191,7 @@ describe("FoodWeekStrip", () => {
  * The drawing, since Food11 call 4: a short bar a day, where the strip
  * drew a 40px ring with the date inside it.
  */
-describe("FoodWeekStrip — seven bars, edge to edge", () => {
+describe("FoodWeekStrip — seven bars, on the page's margins", () => {
   it("draws a bar a day and no ring", () => {
     const { container } = render(
       <FoodWeekStrip days={days()} onSelect={() => {}} />
@@ -235,12 +235,15 @@ describe("FoodWeekStrip — seven bars, edge to edge", () => {
     expect(monday).toHaveTextContent(/^M$/);
   });
 
-  it("gives the gutters back, so a day is 45px wide on a 320px phone", () => {
+  it("stands in the page's gutters, and gives them back where a day would be under 44px", () => {
     render(<FoodWeekStrip days={days()} onSelect={() => {}} />);
     const week = screen.getByRole("group", { name: "Week of 28 September" });
-    expect(week).toHaveClass("-mx-[16px]", "grid-cols-7");
+    // 3px out and 3px in: the first bar starts on the gutter, and the gap
+    // between two bars is part of the days either side to tap.
+    expect(week).toHaveClass("-mx-[3px]", "grid-cols-7");
+    expect(week).toHaveClass("max-[359px]:-mx-[16px]");
     for (const day of within(week).getAllByRole("button")) {
-      expect(day).toHaveClass("min-h-[44px]");
+      expect(day).toHaveClass("min-h-[44px]", "px-[3px]");
     }
   });
 

@@ -743,7 +743,7 @@ function weekDayName(
 }
 
 /** Up to three of a workout's muscle groups, then "+ more". */
-function muscleGroupsOf(workout: WorkoutDay | null): string {
+export function muscleGroupsOf(workout: WorkoutDay | null): string {
   if (!workout) return "";
   const groups = workout.exercises
     .map((ex) => getExerciseById(ex.exerciseId ?? "")?.category)

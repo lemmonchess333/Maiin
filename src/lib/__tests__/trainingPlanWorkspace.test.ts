@@ -4,6 +4,7 @@ import {
   buildTrainingPlanWorkspace,
   weekCountLabel,
 } from "../trainingPlanWorkspace";
+import { layOutWeek, planLiftOn } from "../layOutWeek";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { UserProfile } from "../auth";
@@ -120,10 +121,15 @@ const build = (
   });
 
 describe("training plan workspace", () => {
-  it("keeps lift rotation identity separate from planned weekdays", () => {
+  it("names a lift to do on the day the week lays it, and leaves a passed day unnamed", () => {
     const result = build({
       programState: programme({
-        workouts: [lift("Upper A", true), lift("Lower A"), lift("Upper B")],
+        workouts: [
+          // As a finish writes it: the plan's day holds its saved session.
+          { ...lift("Upper A", true), completedWorkoutId: "w1" },
+          lift("Lower A"),
+          lift("Upper B"),
+        ],
       }),
       workouts: [workout("w1", "2026-10-28", "Upper A — Programme Week 1")],
     });
@@ -138,8 +144,48 @@ describe("training plan workspace", () => {
       { title: "Upper A", completed: true, href: "/workout/w1" },
     ]);
     expect(result.days[4].activities).toMatchObject([
-      { title: "Lift day", completed: false },
+      { title: "Lower A", completed: false, href: "/program/lift/1" },
     ]);
+  });
+
+  /* TrainWk1: one function lays the week out. This page said "Lift day" on
+     every one of them while Home and Train named the lift (21 December
+     2026). */
+  it("gives each day the lift Home and Train give it", () => {
+    const state = programme();
+    const result = build({ todayKey: "2026-10-26", programState: state });
+    const layout = layOutWeek({
+      weekKey: "2026-10-26",
+      today: "2026-10-26",
+      profile: profile(),
+      programState: state,
+      workouts: [],
+      runs: [],
+      claimMap: new Map(),
+    });
+    const laid = layout.days.map((day) => {
+      const planned = planLiftOn(day);
+      return planned ? planned.workout?.dayName : undefined;
+    });
+    expect(laid.filter(Boolean)).toEqual(["Upper A", "Lower A", "Upper B"]);
+    expect(
+      result.days.map(
+        (day) => day.activities.find((a) => a.kind === "lift")?.title
+      )
+    ).toEqual(laid);
+  });
+
+  it("pictures a lift by its main exercise and says what it trains", () => {
+    const upper = {
+      ...lift("Upper A"),
+      exercises: [{ exerciseId: "bench-press", name: "Bench Press" }],
+    } as unknown as WorkoutDay;
+    const [activity] = build({
+      todayKey: "2026-10-26",
+      programState: programme({ workouts: [upper] }),
+    }).days[0].activities;
+    expect(activity.leadExercise).toBe("bench-press");
+    expect(activity.meta).toBe("Chest");
   });
 
   it("names the lifts that follow the next one, in rotation order, with no dates", () => {
@@ -167,13 +213,13 @@ describe("training plan workspace", () => {
     expect(last.thenLifts).toEqual([]);
   });
 
-  it("honours Make this next without assigning that identity to a date", () => {
+  it("lays the lift chosen with Make this next on today", () => {
     const result = build({
       programState: programme({ nextWorkoutOverride: 2 }),
     });
     expect(result.nextLiftIndex).toBe(2);
     expect(result.nextLift?.dayName).toBe("Upper B");
-    expect(result.days[2].activities[0].title).toBe("Lift day");
+    expect(result.days[2].activities[0].title).toBe("Upper B");
   });
 
   it("does not fabricate a dated completion from a completed rotation flag", () => {

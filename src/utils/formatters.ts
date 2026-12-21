@@ -63,28 +63,74 @@ export function percentagesSummingTo100(values: number[]): number[] {
 }
 
 /**
+ * A day written in en-GB. The formatter is built once, on the first call,
+ * and kept: `toLocaleDateString` builds one each time, which costs more
+ * than the writing, and Progress writes hundreds of dates. It was the
+ * largest cost of the app's own code in opening that page; without it the
+ * page's long tasks came to about 15% less (medians of five loads at a
+ * quarter of a desktop's speed, 21 December 2026).
+ *
+ * A formatter also keeps the time zone it was built in, so one kept
+ * through a flight would name the wrong day. The day's own year, month
+ * and date are handed over as UTC and written as UTC: what is written is
+ * the device's day, wherever it is now.
+ */
+function dayText(options: Intl.DateTimeFormatOptions): (d: Date) => string {
+  let format: Intl.DateTimeFormat | null = null;
+  return (d) => {
+    // As `toLocaleDateString` says it; `format` would throw.
+    if (Number.isNaN(d.getTime())) return "Invalid Date";
+    format ??= new Intl.DateTimeFormat("en-GB", {
+      ...options,
+      timeZone: "UTC",
+    });
+    return format.format(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  };
+}
+
+const DAY_MONTH = dayText({ day: "numeric", month: "short" });
+const DAY_MONTH_YEAR = dayText({
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+const WEEKDAY_DAY_MONTH = dayText({
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+const DAY_MONTH_LONG = dayText({ day: "numeric", month: "long" });
+const SHORT_WEEKDAY = dayText({ weekday: "short" });
+const WEEKDAY = dayText({ weekday: "long" });
+const MONTH_YEAR = dayText({ month: "long", year: "numeric" });
+const SHORT_MONTH_YEAR = dayText({ month: "short", year: "numeric" });
+const SHORT_MONTH = dayText({ month: "short" });
+const MONTH = dayText({ month: "long" });
+const DAY_MONTH_YEAR_LONG = dayText({
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/**
  * "20 Mar" — the one home for the day+month display label that was
  * hand-rolled as toLocaleDateString("en-GB", { day, month }) in four
  * analytics files (chart tooltips, PR dates, aria summaries).
  */
 export function formatDayMonth(d: Date): string {
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return DAY_MONTH(d);
 }
 
 /** "20 Mar 2026" — the year-carrying variant (tooltip detail lines). */
 export function formatDayMonthYear(d: Date): string {
-  return d.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return DAY_MONTH_YEAR(d);
 }
 
 /** "Sat 11 Oct" — the short weekday form (a session's day in a list, Home's
  *  kicker). Built from its two parts because engines disagree on the
  *  whole: Chromium's ICU writes "Sat, 11 Oct", Node's "Sat 11 Oct". */
 export function formatShortWeekdayDayMonth(d: Date): string {
-  return `${d.toLocaleDateString("en-GB", { weekday: "short" })} ${formatDayMonth(d)}`;
+  return `${SHORT_WEEKDAY(d)} ${DAY_MONTH(d)}`;
 }
 
 /** "Saturday 22 August" — the long weekday form (sheet subtitles). The
@@ -92,57 +138,49 @@ export function formatShortWeekdayDayMonth(d: Date): string {
  *  DEVICE, so it renders "Saturday, August 22" on a US phone — the bug
  *  class a 2026-08-22 sweep found six of. */
 export function formatWeekdayDayMonth(d: Date): string {
-  return d.toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  return WEEKDAY_DAY_MONTH(d);
 }
 
 /** "22 August" — the month in full, without a weekday (an aria-label's
  *  "Week of 22 August"). */
 export function formatDayMonthLong(d: Date): string {
-  return d.toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  return DAY_MONTH_LONG(d);
 }
 
 /** "Mon": the weekday alone, short ("Done Tue", a day column's head). */
 export function formatShortWeekday(d: Date): string {
-  return d.toLocaleDateString("en-GB", { weekday: "short" });
+  return SHORT_WEEKDAY(d);
 }
 
 /** "Monday": the weekday alone, in full ("The next one starts Monday."). */
 export function formatWeekday(d: Date): string {
-  return d.toLocaleDateString("en-GB", { weekday: "long" });
+  return WEEKDAY(d);
 }
 
 /** "November 2026": a month and its year (a heading over a month's list). */
 export function formatMonthYear(d: Date): string {
-  return d.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  return MONTH_YEAR(d);
 }
 
 /** "Nov 2026": a month and its year, short (the edition a medal carries). */
 export function formatShortMonthYear(d: Date): string {
-  return d.toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  return SHORT_MONTH_YEAR(d);
 }
 
 /** "Nov": the month alone, short (a medal's edition across two months). */
 export function formatShortMonth(d: Date): string {
-  return d.toLocaleDateString("en-GB", { month: "short" });
+  return SHORT_MONTH(d);
 }
 
 /** "November": the month alone, in full ("You're in for November."). */
 export function formatMonth(d: Date): string {
-  return d.toLocaleDateString("en-GB", { month: "long" });
+  return MONTH(d);
 }
 
 /** "22 August 2026" — the full month with its year (a race's date, said
  *  in full). */
 export function formatDayMonthYearLong(d: Date): string {
-  return d.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  return DAY_MONTH_YEAR_LONG(d);
 }
 
 /** "Saturday 22 August 2026" — the long weekday form with its year.

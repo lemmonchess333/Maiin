@@ -8765,8 +8765,9 @@ has been deployed, and no phone or messaging app has opened a card's link.
       Passing: the shared image shows the route's line, and the card's page
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
-      Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                                                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
+      Messages and into WhatsApp. Passing: each preview reads
+      `<first name>’s workout on Tropos` (run, day, week) with the card's
+      figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
@@ -9065,5 +9066,22 @@ best"`) below pace while running, updates smoothly, and clears when the
       against last year's saved kilometre splits without ever going off-route.
 - [ ] **RunDetail line, Replay, and 3D Flyover.** Open the finished second
       edition's run page. Passing: the line under stats reads `"2nd time at
-  <Race Name>, ..."` and both Replay and 3D Flyover draw the ghost dot on
+<Race Name>, ..."` and both Replay and 3D Flyover draw the ghost dot on
       this year's line using the split-based comparison.
+
+## The polish pass: pull to refresh back under the header, the week named (2026-12-21)
+
+Affects: the five tabs (`PullToRefreshIndicator`), Your plan
+(`TrainingPlan`), Food's week strip and pictures, the circuit picker and
+Settings › Notifications. The pull-to-refresh chip took 56 px of every
+tab's layout from #3860 on. Unit-tested and driven in Chromium with touch
+events; no phone has shown it.
+
+- [ ] **Pull to refresh on the iPhone.** On Home, Train, Food, Social and
+      Progress, the content starts straight under the header, with no empty
+      band. Pull down: the round chip comes from under the status bar (the
+      Dynamic Island on a phone that has one), holds while it refreshes and
+      goes back up. Nothing on the page moves.
+- [ ] **Your plan names each lift.** On a plan with lifts, Train › Your
+      plan shows each day's lift by name with its drawing, the same lift
+      Home and Train give that day; tapping one opens that lift.

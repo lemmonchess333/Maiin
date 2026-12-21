@@ -1009,8 +1009,12 @@ select.ds-input:focus {
    headers (`PageShell`) and pull-to-refresh (`PullToRefreshIndicator`).
    Shares the exact optical DNA of `.bottom-nav-frost` without bleeding
    glass onto content cards. */
+/* No `position` here: this file is outside Tailwind's layers, so one would
+   beat the element's own `fixed`. It did, from #3860 to 21 December 2026:
+   the pull-to-refresh chip sat in the page and pushed every tab down 56px
+   (designSystemInvariants.test.ts). An element that is not already
+   positioned adds `relative` for the rim (`::before`). */
 .liquid-glass-pill {
-  position: relative;
   isolation: isolate;
   background: var(--surface-solid);
   background-color: color-mix(

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   formatVolume,
   formatDistance,
@@ -270,5 +270,56 @@ describe("formatDuration (a span in words, units spaced)", () => {
         const text = formatDuration(s, { seconds });
         expect(text, `${s}`).not.toMatch(/\d[hms]|\d:\d/);
       }
+  });
+});
+
+/* Each helper keeps one formatter rather than building one a call, which
+   was the largest single cost of opening Progress (21 December 2026). What
+   it writes must be what `toLocaleDateString` wrote. */
+describe("the kept date formatters", () => {
+  const zone = process.env.TZ;
+  afterEach(() => {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+    vi.restoreAllMocks();
+  });
+
+  it("write what toLocaleDateString writes, every day of a leap year", () => {
+    const pairs: [(d: Date) => string, Intl.DateTimeFormatOptions][] = [
+      [formatDayMonth, { day: "numeric", month: "short" }],
+      [formatDayMonthYear, { day: "numeric", month: "short", year: "numeric" }],
+      [formatDayMonthLong, { day: "numeric", month: "long" }],
+      [formatShortWeekday, { weekday: "short" }],
+      [formatWeekday, { weekday: "long" }],
+      [formatMonthYear, { month: "long", year: "numeric" }],
+      [formatMonth, { month: "long" }],
+    ];
+    for (let day = 1; day <= 366; day++)
+      for (const hour of [0, 12, 23]) {
+        const d = new Date(2028, 0, day, hour, 59);
+        for (const [write, options] of pairs)
+          expect(write(d)).toBe(d.toLocaleDateString("en-GB", options));
+      }
+  });
+
+  it("name the device's own day after it moves to another time zone", () => {
+    process.env.TZ = "Pacific/Midway";
+    expect(formatDayMonth(new Date(2026, 11, 21))).toBe("21 Dec");
+    process.env.TZ = "Pacific/Kiritimati";
+    expect(formatDayMonth(new Date(2026, 11, 21))).toBe("21 Dec");
+    expect(formatDayMonth(new Date(2026, 11, 21, 23, 59))).toBe("21 Dec");
+  });
+
+  it("build no formatter once each has been used", () => {
+    formatDayMonth(new Date(2026, 0, 1));
+    const built = vi.spyOn(Intl, "DateTimeFormat");
+    const local = vi.spyOn(Date.prototype, "toLocaleDateString");
+    for (let day = 1; day < 50; day++) formatDayMonth(new Date(2026, 0, day));
+    expect(built).not.toHaveBeenCalled();
+    expect(local).not.toHaveBeenCalled();
+  });
+
+  it("say Invalid Date rather than throwing", () => {
+    expect(formatDayMonth(new Date(Number.NaN))).toBe("Invalid Date");
   });
 });

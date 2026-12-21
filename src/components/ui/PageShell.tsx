@@ -246,7 +246,7 @@ export default function PageShell({
                       size="md"
                       onClick={scrollToTop}
                       aria-label="Scroll to top"
-                      className="liquid-glass-pill pointer-events-auto max-w-[60%] truncate rounded-full px-5 text-sm font-bold text-foreground hover:bg-transparent"
+                      className="liquid-glass-pill relative pointer-events-auto max-w-[60%] truncate rounded-full px-5 text-sm font-bold text-foreground hover:bg-transparent"
                     >
                       {title}
                     </Button>

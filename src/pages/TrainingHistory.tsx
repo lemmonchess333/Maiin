@@ -8,7 +8,7 @@ import {
 import type { MouseEvent } from "react";
 import { cameFromInApp } from "@/lib/backNavigation";
 import {
-  ArrowLeft,
+  ChevronLeft,
   CalendarDays,
   ChevronDown,
   ChevronRight,
@@ -63,7 +63,10 @@ import {
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { computeWorkoutsWithBests } from "@/lib/workoutBests";
-import { formatDayMonthYear, formatMonthYear } from "@/utils/formatters";
+import {
+  formatMonthYear,
+  formatShortWeekdayDayMonth,
+} from "@/utils/formatters";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { THEME } from "@/lib/theme";
@@ -442,7 +445,7 @@ export default function TrainingHistory() {
           onClick={back}
           className="inline-flex min-h-[44px] items-center gap-1 -ml-2 px-2"
         >
-          <ArrowLeft className="size-4" aria-hidden="true" />
+          <ChevronLeft className="size-4" aria-hidden="true" />
           {backTo.startsWith("/program") ? "Your plan" : "Progress"}
         </Link>
       }
@@ -547,14 +550,6 @@ export default function TrainingHistory() {
             </p>
             <span className="text-xs text-muted-foreground">Newest first</span>
           </div>
-          <p
-            data-testid="sessions-reading"
-            className="min-h-4 text-xs leading-4 text-muted-foreground"
-          >
-            {/* The count above already says it is loading; one line
-                saying so is enough. */}
-            {!waiting && pending ? "Updating this period…" : null}
-          </p>
           {!waiting &&
             visible.length > 0 &&
             (() => {
@@ -603,6 +598,14 @@ export default function TrainingHistory() {
                 </p>
               );
             })()}
+          <p
+            data-testid="sessions-reading"
+            className="min-h-4 text-xs leading-4 text-muted-foreground"
+          >
+            {/* The count above already says it is loading; one line
+                saying so is enough. */}
+            {!waiting && pending ? "Updating this period…" : null}
+          </p>
         </div>
         {waiting ? (
           <Card
@@ -704,7 +707,8 @@ export default function TrainingHistory() {
                                 dateTime={session.day}
                                 className="text-xs text-muted-foreground"
                               >
-                                {formatDayMonthYear(
+                                {/* The month over the list has the year. */}
+                                {formatShortWeekdayDayMonth(
                                   parseLocalDate(session.day)
                                 )}
                               </time>

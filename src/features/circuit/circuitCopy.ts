@@ -23,13 +23,19 @@ export function circuitKitLine(kit: CircuitKit): string {
  *  runs today, its rung's extra round and work included. The minutes are
  *  its clock, without the count in. */
 export function circuitShapeLine(circuit: Circuit): string {
+  return circuitShapeParts(circuit).join(" · ");
+}
+
+/** The same facts one by one, its minutes first: a card heads itself with
+ *  them. */
+export function circuitShapeParts(circuit: Circuit): string[] {
   const moves = circuit.moves.length;
   return [
     `${circuitMinutes(circuitSeconds(circuit))} min`,
     `${moves} ${moves === 1 ? "move" : "moves"}`,
     `${circuit.rounds} ${circuit.rounds === 1 ? "round" : "rounds"}`,
     `${circuit.workSeconds} s on, ${circuit.restSeconds} s off`,
-  ].join(" · ");
+  ];
 }
 
 /** The step's eyebrow on the runner. */

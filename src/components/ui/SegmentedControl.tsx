@@ -345,8 +345,8 @@ function SegmentedControl<T extends string | number>({
             ? "flex-wrap gap-1.5"
             : slim
               ? /* The track is the group's own backdrop, inset 4px top
-                   and bottom of the 44pt row: 36pt, 12pt corners, so
-                   the 10pt pill 2px inside it is concentric. */
+                   and bottom of the 44pt row: 36pt, 16pt corners, so
+                   the 14pt pill 2px inside it is concentric. */
                 "relative isolate gap-0.5 px-0.5 before:absolute before:inset-x-0 before:inset-y-1 before:-z-10 before:rounded-xl before:bg-muted before:content-['']"
               : cn(
                   "relative isolate gap-1 p-1 rounded-xl bg-muted",
@@ -378,7 +378,12 @@ function SegmentedControl<T extends string | number>({
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
               OPTION_BASE,
-              slim && "flex-1 min-w-0 rounded-[10px]",
+              slim && "flex-1 min-w-0 rounded-[14px]",
+              // The md track's corner is 16px and its inset 4px.
+              !slim &&
+                emphasis !== "tabs" &&
+                layout !== "wrap" &&
+                "rounded-[12px]",
               emphasis === "tabs"
                 ? "flex-1 min-w-max rounded-none px-[8px]"
                 : slim
@@ -428,7 +433,7 @@ function SegmentedControl<T extends string | number>({
                  md track. Equal parts end a label in "…" as there. */
               <span
                 className={cn(
-                  "relative flex h-8 w-full min-w-0 items-center justify-center truncate rounded-[10px] px-[4px]",
+                  "relative flex h-8 w-full min-w-0 items-center justify-center truncate rounded-[14px] px-[4px]",
                   selected &&
                     !animateSlide &&
                     "bg-segment-selected segment-pill-surface"
@@ -440,7 +445,7 @@ function SegmentedControl<T extends string | number>({
                     animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
-                    className="absolute inset-0 z-0 rounded-[10px] bg-segment-selected segment-pill-surface"
+                    className="absolute inset-0 z-0 rounded-[14px] bg-segment-selected segment-pill-surface"
                   />
                 )}
                 {animateSlide ? (
@@ -459,7 +464,7 @@ function SegmentedControl<T extends string | number>({
                     animate={{ x: 0, y: 0 }}
                     transition={SPRING_SNAP}
                     aria-hidden="true"
-                    className="absolute inset-0 z-0 rounded-lg bg-segment-selected segment-pill-surface"
+                    className="absolute inset-0 z-0 rounded-[12px] bg-segment-selected segment-pill-surface"
                   />
                 )}
                 <span

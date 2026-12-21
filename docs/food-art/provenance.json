@@ -8,7 +8,7 @@
     "bowl": {
       "file": "docs/food-art/bowl.jpg",
       "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
-      "covers": "oats, porridge, cereal, granola, muesli, yoghurt, soup",
+      "covers": "oats, porridge, cereal, granola, muesli, yoghurt",
       "prompt": "Food icon illustration for a modern iOS fitness app, one single object centred on a pure solid black background (#000000) from edge to edge. Rendering style: clean, polished editorial illustration with smooth forms, soft even studio shading, and crisp fine warm-charcoal contour lines (#3A332F). Natural, appetizing realistic food colours with calm, refined warmth (never neon, never monochrome). Three-quarter view from slightly above (about 38 degrees). Square canvas, the object filling about 76% of the width with even black margins all around, completely inside the frame. Strictly NO table, cloth, cutlery, cast shadow, surface reflection, steam, sparkles, scenery, border, frame, text, labels, or logos. Pure solid #000000 black background everywhere outside the object. Subject: a warm matte ivory ceramic bowl filled with creamy golden-beige porridge oats, topped with plump deep indigo-blue fresh blueberries and pale cream-yellow sliced banana rounds with soft caramel seeds."
     },
     "eggs": {
@@ -40,7 +40,7 @@
     "salad": {
       "file": "docs/food-art/salad.jpg",
       "sha256": "b575a143411b5e25b17c998052d98f6fcce9856adaeb95c5ab53451d01f34b62",
-      "covers": "salads and vegetables",
+      "covers": "salads, vegetables, tofu, beans and lentils",
       "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO table, cloth, cutlery, cast shadow, border, or text. Pure solid #000000 black background edge to edge. Subject: a warm matte ivory ceramic bowl filled with a fresh colourful salad: crisp leafy green romaine and spinach leaves, halved ruby-red cherry tomatoes, sliced pale-green cucumber rounds, vibrant orange carrot ribbons, and creamy green avocado slices.",
       "references": [
         {
@@ -53,7 +53,7 @@
     "fruit": {
       "file": "docs/food-art/fruit.jpg",
       "sha256": "bc965939340ec2b526799894dd63068452d82ef3b95fea30c7dd09d214b6b753",
-      "covers": "fruit",
+      "covers": "fruit, juice, smoothies",
       "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single compact grouping centred with even black margins all around, completely inside the frame. Strictly NO bowl, plate, table, cast shadow, water droplets on background, border, or text. Pure solid #000000 black background edge to edge. Subject: a crisp warm red-and-golden honeycrisp apple with a short brown stem and one fresh green leaf resting beside a curved ripe golden-yellow banana.",
       "references": [
         {
@@ -66,7 +66,7 @@
     "protein": {
       "file": "docs/food-art/protein.jpg",
       "sha256": "9ac3e520e28209ce5eee13c698f01c6606b9675cb51804f1dc49b366a5d697e5",
-      "covers": "meat, fish, tofu",
+      "covers": "meat",
       "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO plate, board, table, cutlery, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a juicy seared grilled chicken breast fillet lightly sliced on an angle to show tender pale meat inside, golden-brown charred diagonal grill marks across the top, and a tiny sprig of fresh green rosemary resting on it.",
       "references": [
         {
@@ -79,7 +79,7 @@
     "grains": {
       "file": "docs/food-art/grains.jpg",
       "sha256": "ca08d59ba3706b8eb6964f67b05705965f2ce9e35f2b958fb7c22099e90e0a74",
-      "covers": "pasta, rice, noodles, potatoes, curry",
+      "covers": "pasta",
       "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO table, cloth, cutlery, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a warm matte ivory ceramic bowl (same shape as the reference bowl) filled with golden al-dente penne pasta tossed in rich rustic red tomato marinara sauce, topped with two fresh green basil leaves and a light dusting of grated parmesan.",
       "references": [
         {
@@ -92,7 +92,7 @@
     "drink": {
       "file": "docs/food-art/drink.jpg",
       "sha256": "01fe35af95e787eb6ab9a953d14a6068be4ed184c1eb9f7be95532d016d113f6",
-      "covers": "coffee, tea, shakes, smoothies, juice, milk",
+      "covers": "coffee, tea, shakes, milk, other drinks",
       "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO saucer, coaster, table, spoon, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a warm matte ivory ceramic coffee mug (matching the stoneware glaze of the reference bowl) filled with rich golden-brown latte coffee topped with creamy ivory steamed milk rosetta latte art foam.",
       "references": [
         {
@@ -118,7 +118,7 @@
     "plate": {
       "file": "docs/food-art/plate.jpg",
       "sha256": "55a9a72b99ec3724a0ae93e27e562ce344e67debe445e02c9dd82293e0a395d5",
-      "covers": "any meal its name does not place",
+      "covers": "fish, rice, and any meal its name does not place",
       "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO table, placemat, napkin, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a round warm matte ivory stoneware dinner plate (matching the ceramic glaze of the reference bowl) holding a balanced meal of seared salmon fillet, fluffy white rice, and tender green broccoli florets, with a clean brushed-silver fork on the left and knife on the right closely framing the plate.",
       "references": [
         {
