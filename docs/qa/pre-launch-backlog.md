@@ -8766,7 +8766,7 @@ has been deployed, and no phone or messaging app has opened a card's link.
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
       Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
+                                                                                                                                                                          name>’s workout on Tropos" (run, day, week) with the card's figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
@@ -9037,10 +9037,33 @@ ghost out. Unit-tested; no phone or browser has shown it.
       hides the gap quietly instead of showing a nonsense number.
 - [ ] **Spoken km / mile cues.** Run past a full kilometre (or mile) with
       voice cues on. Passing: the split cue includes `"N seconds ahead of your
-  best"` (no duplicate at 0.5 km in every-500m mode); with `"Every 5 min"`
+best"` (no duplicate at 0.5 km in every-500m mode); with `"Every 5 min"`
       selected, the ghost still speaks once per whole kilometre/mile; with
       voice cues muted, nothing speaks.
 - [ ] **Apple Watch mirror.** Pair Watch and start a live ghost run. Passing:
       the Watch shows the compact ghost line (`"14 s ahead · best"` / `"Level ·
-  best"`) below pace while running, updates smoothly, and clears when the
+best"`) below pace while running, updates smoothly, and clears when the
       run moves to review or ends.
+
+### Run32 step 3 — Same race next year (distance-split ghost)
+
+- [ ] **Saving the race id on a goal race.** With a catalogue race goal active
+      (e.g. London Marathon) on race day, finish and save a valid outdoor run
+      covering ≥ 95% of the race distance. Passing: the saved run document
+      carries `raceEventSpaceId` matching `raceGoal.eventSpaceId`, and any
+      non-goal run or "Save anyway" invalid run omits it; no feed post or share
+      card exposes `raceEventSpaceId`.
+- [ ] **Pre-start offer next year.** Set a new goal for the same catalogue race
+      and open `/run` outdoors on race day (or with `?type=race`). Passing:
+      the calm pre-start card offers `"Race your <year> <Race Name>"` with
+      `"by distance splits"`, toggleable on/off, and with a `"Your best"` /
+      `"<year>"` switcher when two or more past editions exist.
+- [ ] **Live distance-split racing without GPS lock-in.** Start the race with
+      the ghost toggled on from a different location than last year's start.
+      Passing: as soon as distance accumulates, the live HUD chip, spoken whole
+      km/mile cues, and Apple Watch mirror show ahead/behind seconds compared
+      against last year's saved kilometre splits without ever going off-route.
+- [ ] **RunDetail line, Replay, and 3D Flyover.** Open the finished second
+      edition's run page. Passing: the line under stats reads `"2nd time at
+  <Race Name>, ..."` and both Replay and 3D Flyover draw the ghost dot on
+      this year's line using the split-based comparison.

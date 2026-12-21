@@ -101,6 +101,9 @@ export interface FinishedRun {
    *  (`racePrediction.ts`): kept on the run so the race can be judged
    *  against them once the plan has moved on. */
   racePrediction?: GoalRaceRecord | null;
+  /** Run32 step 3: catalogue race id (`raceGoal.eventSpaceId`) when this
+   *  run was saved as the goal race; absent on every other run. */
+  raceEventSpaceId?: string | null;
 }
 
 /** Privacy cuts change the route, not when the run started. Older callers
@@ -236,6 +239,11 @@ export function runDocument(run: FinishedRun, now: Date = new Date()) {
     // Only on the goal race, and never on a run saved anyway.
     ...(run.racePrediction && !run.isInvalid
       ? { racePrediction: run.racePrediction }
+      : {}),
+    // Run32 step 3: catalogue race id on a valid goal-race run, for next
+    // year's distance-split ghost (docs/data-model.md).
+    ...(run.raceEventSpaceId && !run.isInvalid
+      ? { raceEventSpaceId: run.raceEventSpaceId }
       : {}),
   };
 }

@@ -1642,6 +1642,9 @@ export default function RunSummary() {
         bestEfforts,
         name: nameToSave,
         racePrediction: raceRecord,
+        ...(isGoalRace && goalRace?.eventSpaceId
+          ? { raceEventSpaceId: goalRace.eventSpaceId }
+          : {}),
       };
       /* What the run's post says happened (Soc15): the earlier runs this
          screen read, the streak and whether it is the first session. A

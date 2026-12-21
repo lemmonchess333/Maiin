@@ -54,6 +54,7 @@ import BestEffortsCard, {
 import { KEPT_ROUTE_POINTS } from "@/lib/routeSegments";
 import { useRunPlacings } from "@/hooks/useRunPlacings";
 import { useRouteHistory } from "@/hooks/useRouteHistory";
+import { useRaceHistory } from "@/hooks/useRaceHistory";
 import {
   canChooseGhost,
   gapWords,
@@ -64,6 +65,12 @@ import {
   type GhostChoice,
   type RouteRun,
 } from "@/lib/runGhost";
+import {
+  canChooseRaceGhost,
+  raceGhostOf,
+  raceHistoryLine,
+  raceSplitGhostRace,
+} from "@/lib/raceGhost";
 import type { FlyoverGhost } from "@/components/run/RunFlyoverModal";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { PlacedRun } from "@/lib/runPlacings";
@@ -319,13 +326,32 @@ function RunDetailContent() {
     [parsedRun, keptTrack]
   );
   const routeHistory = useRouteHistory(uid, routeRun);
+  const raceHistoryResult = useRaceHistory(uid, parsedRun);
   const [ghostChoice, setGhostChoice] = useState<GhostChoice>("best");
   const ghostRun = routeHistory ? ghostOf(routeHistory, ghostChoice) : null;
-  const race = useMemo(
-    () => (routeRun && ghostRun ? ghostRace(routeRun, ghostRun) : null),
-    [routeRun, ghostRun]
-  );
-  const canSwitchGhost = routeHistory ? canChooseGhost(routeHistory) : false;
+  const raceGhostRun = raceHistoryResult
+    ? raceGhostOf(raceHistoryResult, ghostChoice)
+    : null;
+  const race = useMemo(() => {
+    if (routeRun && raceGhostRun) {
+      return raceSplitGhostRace(routeRun, raceGhostRun);
+    }
+    return routeRun && ghostRun ? ghostRace(routeRun, ghostRun) : null;
+  }, [routeRun, raceGhostRun, ghostRun]);
+  const ghostSummaryLine = useMemo(() => {
+    if (raceHistoryResult && parsedRun) {
+      return raceHistoryLine(raceHistoryResult, parsedRun);
+    }
+    if (routeHistory && routeRun) {
+      return routeLine(routeHistory, routeRun);
+    }
+    return null;
+  }, [raceHistoryResult, parsedRun, routeHistory, routeRun]);
+  const canSwitchGhost = raceHistoryResult
+    ? canChooseRaceGhost(raceHistoryResult)
+    : routeHistory
+      ? canChooseGhost(routeHistory)
+      : false;
   const flyoverGhost = useMemo<FlyoverGhost | null>(
     () =>
       race
@@ -886,14 +912,14 @@ function RunDetailContent() {
           ]}
         />
 
-        {/* The run's place on its route (Run32): the times run, against
-            your best before it. Replay and the 3D flyover race the ghost
-            it names, or last time. */}
-        {routeHistory && routeRun && (
+        {/* The run's place against earlier runs of this race or route (Run32):
+            the times run, against your best before it. Replay and the 3D
+            flyover race the ghost it names, or last time. */}
+        {ghostSummaryLine && (
           <div data-testid="run-route-line" className="space-y-2">
             <p className="flex items-start justify-center gap-1.5 text-center text-sm text-muted-foreground">
               <Repeat className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <span>{routeLine(routeHistory, routeRun)}</span>
+              <span>{ghostSummaryLine}</span>
             </p>
             {canSwitchGhost && (
               <div className="flex flex-col items-center gap-1">

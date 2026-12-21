@@ -103,4 +103,61 @@ describe("LiveGhostOffer (Run32 step 2)", () => {
     expect(screen.getByText("Race last time")).toBeInTheDocument();
     expect(screen.getByText("1 run on this route")).toBeInTheDocument();
   });
+
+  it("offers a distance-split race ghost for a repeated catalogue race (Run32 step 3)", () => {
+    const onChoiceChange = vi.fn();
+    const london24 = {
+      id: "l24",
+      day: "2024-04-21",
+      startedAt: new Date("2024-04-21T09:00:00Z"),
+      completedAt: new Date("2024-04-21T12:20:00Z"),
+      distance: 42195,
+      duration: 12000,
+      avgPace: 284,
+      activityType: "race",
+      place: undefined,
+      isInvalid: false,
+      savedAnyway: false,
+      kmSplitSeconds: Array.from({ length: 42 }, () => 284),
+      raceEventSpaceId: "london-marathon",
+    };
+    const london25 = {
+      ...london24,
+      id: "l25",
+      day: "2025-04-27",
+      startedAt: new Date("2025-04-27T09:00:00Z"),
+      completedAt: new Date("2025-04-27T12:25:00Z"),
+      duration: 12300,
+    };
+
+    render(
+      <LiveGhostOffer
+        routes={[]}
+        selectedIndex={0}
+        onSelectRoute={vi.fn()}
+        activeRoute={null}
+        raceOffer={{
+          eventSpaceId: "london-marathon",
+          raceName: "London Marathon",
+          times: 2,
+          best: london24,
+          last: london25,
+        }}
+        racing={true}
+        onRacingChange={vi.fn()}
+        choice="best"
+        onChoiceChange={onChoiceChange}
+        canChoose={true}
+      />
+    );
+    expect(
+      screen.getByRole("region", { name: "Race ghost" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Race your best London Marathon")
+    ).toBeInTheDocument();
+    expect(screen.getByText("by distance splits")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: /2025/ }));
+    expect(onChoiceChange).toHaveBeenCalledWith("last");
+  });
 });

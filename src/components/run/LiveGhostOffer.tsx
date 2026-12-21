@@ -8,6 +8,11 @@ import { distanceLabel } from "@/lib/runLabels";
 import { formatClock } from "@/utils/formatters";
 import { routeSeconds, type GhostChoice } from "@/lib/runGhost";
 import type { NearbyRouteGhost } from "@/lib/liveGhost";
+import {
+  raceGhostSeconds,
+  raceRunYear,
+  type RaceGhostOffer,
+} from "@/lib/raceGhost";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +20,10 @@ interface LiveGhostOfferProps {
   routes: NearbyRouteGhost[];
   selectedIndex: number;
   onSelectRoute: (index: number) => void;
-  activeRoute: NearbyRouteGhost;
+  activeRoute: NearbyRouteGhost | null;
+  /** Run32 step 3: past edition(s) of today's catalogue goal race, compared
+   *  by distance splits rather than GPS position. */
+  raceOffer?: RaceGhostOffer | null;
   racing: boolean;
   onRacingChange: (on: boolean) => void;
   choice: GhostChoice;
@@ -24,16 +32,18 @@ interface LiveGhostOfferProps {
 }
 
 /**
- * Calm pre-Start ghost offer (Run32 step 2): shown outdoors when standing at
- * the start of a repeated route (2+ runs) or arriving from "Run this route
- * again". Lets the runner toggle "Race your best" on/off and switch to
- * "Last time" when those are different runs.
+ * Calm pre-Start ghost offer (Run32 steps 2 and 3): shown outdoors when
+ * standing at the start of a repeated route (2+ runs), arriving from "Run this
+ * route again", or starting a catalogue race you have run before. Lets the
+ * runner toggle racing on/off and switch between "Your best" and "Last time"
+ * when those are different runs.
  */
 export default function LiveGhostOffer({
   routes,
   selectedIndex,
   onSelectRoute,
   activeRoute,
+  raceOffer = null,
   racing,
   onRacingChange,
   choice,
@@ -41,22 +51,53 @@ export default function LiveGhostOffer({
   canChoose,
 }: LiveGhostOfferProps) {
   const unit = useDistanceUnit();
-  const targetRun = choice === "last" ? activeRoute.last : activeRoute.best;
-  const isSingleRun = activeRoute.times === 1;
-  const heading =
-    isSingleRun || choice === "last" ? "Race last time" : "Race your best";
 
-  const runsLabel =
-    activeRoute.times === 1
-      ? "1 run on this route"
-      : `${activeRoute.times} runs on this route`;
+  if (!raceOffer && !activeRoute) return null;
+
+  let heading: string;
+  let targetDistance: number;
+  let targetSeconds: number;
+  let detailSuffix: string;
+  let bestLabel: string;
+  let lastLabel: string;
+
+  if (raceOffer) {
+    const targetRun = choice === "last" ? raceOffer.last : raceOffer.best;
+    const isSingle = raceOffer.times === 1;
+    const raceTitle = raceOffer.raceName || "this race";
+    const year = raceRunYear(targetRun);
+    heading = isSingle
+      ? `Race your ${year} ${raceOffer.raceName || "run"}`
+      : choice === "last"
+        ? `Race last ${raceTitle}`
+        : `Race your best ${raceTitle}`;
+    targetDistance = targetRun.distance;
+    targetSeconds = raceGhostSeconds(targetRun);
+    detailSuffix = "by distance splits";
+    bestLabel = `Your best (${formatClock(raceGhostSeconds(raceOffer.best))})`;
+    lastLabel = `${raceRunYear(raceOffer.last)} (${formatClock(raceGhostSeconds(raceOffer.last))})`;
+  } else {
+    const route = activeRoute!;
+    const targetRun = choice === "last" ? route.last : route.best;
+    const isSingleRun = route.times === 1;
+    heading =
+      isSingleRun || choice === "last" ? "Race last time" : "Race your best";
+    targetDistance = route.distance;
+    targetSeconds = routeSeconds(targetRun);
+    detailSuffix =
+      route.times === 1
+        ? "1 run on this route"
+        : `${route.times} runs on this route`;
+    bestLabel = `Your best (${formatClock(routeSeconds(route.best))})`;
+    lastLabel = `Last time (${formatClock(routeSeconds(route.last))})`;
+  }
 
   return (
     <Card
       size="compact"
       tone={racing ? "tinted" : "flat"}
       role="region"
-      aria-label="Route ghost"
+      aria-label={raceOffer ? "Race ghost" : "Route ghost"}
       className={cn(
         "space-y-3 transition-colors",
         racing
@@ -77,14 +118,16 @@ export default function LiveGhostOffer({
           </div>
           <p className="text-xs text-muted-foreground">
             <span className="font-mono tabular-nums">
-              {distanceLabel(activeRoute.distance, unit)}
+              {distanceLabel(targetDistance, unit)}
             </span>
             {" · "}
             <span className="font-mono tabular-nums">
-              {formatClock(routeSeconds(targetRun))}
+              {formatClock(targetSeconds)}
             </span>
             {" · "}
-            <span className="font-mono tabular-nums">{runsLabel}</span>
+            <span className={raceOffer ? undefined : "font-mono tabular-nums"}>
+              {detailSuffix}
+            </span>
           </p>
         </div>
         <Toggle
@@ -107,19 +150,13 @@ export default function LiveGhostOffer({
             onChoiceChange(next);
           }}
           options={[
-            {
-              value: "best",
-              label: `Your best (${formatClock(routeSeconds(activeRoute.best))})`,
-            },
-            {
-              value: "last",
-              label: `Last time (${formatClock(routeSeconds(activeRoute.last))})`,
-            },
+            { value: "best", label: bestLabel },
+            { value: "last", label: lastLabel },
           ]}
         />
       )}
 
-      {routes.length > 1 && (
+      {!raceOffer && routes.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           {routes.map((route, idx) => {
             const active = idx === selectedIndex;

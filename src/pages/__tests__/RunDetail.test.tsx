@@ -113,6 +113,9 @@ vi.mock("@/hooks/useRouteHistory", () => ({
     return h.route;
   },
 }));
+vi.mock("@/hooks/useRaceHistory", () => ({
+  useRaceHistory: () => null,
+}));
 vi.mock("@/components/run/RunFlyoverModal", () => ({
   default: (props: Record<string, unknown>) => {
     h.flyoverProps.push(props);
