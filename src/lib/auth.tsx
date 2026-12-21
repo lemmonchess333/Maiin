@@ -56,14 +56,7 @@ import { useAccountUsageAnalytics } from "@/hooks/useAccountUsageAnalytics";
 import { forgetAnalyticsNoticeShown } from "@/lib/analyticsProvider";
 import { stripUndefined } from "@/lib/firestoreGuards";
 import { clampDisplayName } from "@/lib/displayNameLimit";
-import {
-  forgetDeviceShareDefaults,
-  readDeviceShareDefaults,
-  restoreDeviceShareDefaults,
-  shareDefaultsToMove,
-  withDeviceShareDefaults,
-  type ShareDefaults,
-} from "@/lib/shareDefaults";
+import type { ShareDefaults } from "@/lib/shareDefaults";
 import type { ShareType } from "@/lib/shareComposer";
 import type { NotificationPreferences } from "@/lib/notificationPreferences";
 import type { ProChange } from "@/lib/proChange";
@@ -188,8 +181,8 @@ export interface UserProfileCore {
    * XB1's comparison group (and setup while its switch was off), and an
    * account set up before v2 or from an older client has none. The app
    * reads none of it, as every account takes the one first-week journey:
-   * it stays for the activation report and for app builds from before
-   * App1, which still route on it.
+   * it stays for the activation report
+   * (`scripts/report-first-week-activation.js`).
    */
   activationJourneyVersion?: 1 | 2;
   /** First completed setup's platform, stamped by the server. */
@@ -239,7 +232,8 @@ export interface UserProfileFitness {
      a top-level `goal`: the nutrition phase is `program.goal`, read through
      `getNutritionPhase` (src/lib/nutritionPhase.ts). An older document may
      still carry `currentStreak`, `longestStreak`, `lastLogDate` or `goal`;
-     they are retired (App1 Q24, profileFieldRegistry.ts). */
+     they are retired (App1 Q24) and firestore.rules refuses a write of
+     one. */
   /**
    * The year the person was born, a whole number: the one stored fact about
    * their age (App1, grill Q57 and Q21). Never shown on the profile. Read it
@@ -437,11 +431,9 @@ export interface UserProfileSocial {
    *  Privacy (`ShareDefaultsRow`). On the account so one answer applies on
    *  every device. A type that is absent was never answered and `null` was
    *  cleared ("Ask"); neither posts anything on its own. Written by
-   *  AuthProvider only (`updateShareDefaults`, and the move of a device's
-   *  own answers), one type at a time — never through `updateProfile`,
-   *  whose local merge is shallow and would drop the other type. A profile
-   *  loaded before this device's own answers have moved to the account
-   *  carries them already (`withDeviceShareDefaults`). */
+   *  AuthProvider only (`updateShareDefaults`), one type at a time — never
+   *  through `updateProfile`, whose local merge is shallow and would drop
+   *  the other type. */
   shareDefaults?: ShareDefaults | null;
   /** Which activity notifications are sent (S3): Settings → Notifications
    *  → Activity. A switch never touched is absent and its default applies
@@ -593,8 +585,9 @@ export interface UserProfileRunning {
 /** Onboarding quiz answers */
 export interface UserProfileOnboarding {
   /** LEGACY: setup's and Settings' age range before the year of birth
-   *  replaced it (App1, Q57). Read by nothing and written by nothing; an
-   *  older account may carry it. */
+   *  replaced it (App1, Q57). Read by nothing and written by nothing, and
+   *  not writable (`legacy` in profileFieldRegistry.ts); an older account
+   *  may carry it. */
   ageRange?: "16-24" | "25-34" | "35-44" | "45-54" | "55+";
   primaryGoal?: "hypertrophy" | "strength" | "fat_loss" | "general" | "running";
   experience?: "beginner" | "intermediate" | "advanced";
@@ -779,9 +772,8 @@ function createDefaultProfile(
     // through Stripe `trial_period_days: 7` or Apple IAP
     // introductory offer. The legacy "auto-grant trial at signup"
     // model was the audit's finding #2 (Sub1 STATUS 2026-05-24a).
-    // Existing accounts keep their `trialExpiresAt` via the
-    // `backfillTrialFlag` migration which sets `hasUsedTrial: true`
-    // so they can't claim a second trial.
+    // An account that holds a `trialExpiresAt` has had its trial: the
+    // checkout reads it as used (`functions/lib/checkoutTrial.js`).
     trialExpiresAt: null,
     subscriptionTier: "free",
     program: {
@@ -832,13 +824,6 @@ function hydrateProfile(
     // what Run9 (3a) moved every account it met to. The boot reconciliation
     // writes it back as free running.
     ...(isRetiredRunMode(data.runMode) && { runMode: "freeform" as const }),
-    // This device's answers that have not moved to the account yet apply
-    // on the same terms as the move, so waiting never makes one less
-    // private.
-    shareDefaults: withDeviceShareDefaults(
-      uid,
-      data.shareDefaults as ShareDefaults | null | undefined
-    ),
     program: {
       goal:
         ((data.program as Record<string, unknown>)
@@ -863,37 +848,6 @@ function shareDefaultFields(
     if (answer !== undefined) fields[`shareDefaults.${type}`] = answer;
   }
   return fields;
-}
-
-/**
- * Moves this device's answers to "Share sessions automatically?" to the
- * account, then removes them from the device, so the profile alone
- * decides. Inside a transaction: the account's answers are read as they
- * are now, not as this device last loaded them, so a device never replaces
- * an answer more private than its own (`shareDefaultsToMove`). The device's
- * answers are read inside it too, so one the user replaced while the move
- * was under way is not moved. Online only: offline they stay on the device,
- * applied to the profile it loads, until a later session moves them.
- */
-async function moveDeviceShareDefaults(uid: string): Promise<void> {
-  if (Object.keys(readDeviceShareDefaults(uid)).length === 0) return;
-  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-  const { doc, runTransaction, db } = await firestore();
-  const ref = doc(db, "users", uid);
-  const moved = await runTransaction(db, async (tx) => {
-    const snap = await tx.get(ref);
-    if (!snap.exists()) return [];
-    const device = readDeviceShareDefaults(uid);
-    const answers = shareDefaultsToMove(
-      snap.data().shareDefaults as ShareDefaults | null | undefined,
-      device
-    );
-    if (Object.keys(answers).length > 0) {
-      tx.update(ref, shareDefaultFields(answers));
-    }
-    return Object.keys(device) as ShareType[];
-  });
-  forgetDeviceShareDefaults(uid, moved);
 }
 
 /* ================================
@@ -1560,12 +1514,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   logger.warn("[AuthProvider] run mode repair failed", err)
                 );
               }
-              // Share answers this device saved before they were kept on
-              // the account. Fire-and-forget; a failed move leaves them on
-              // the device, still applied, for the next session to retry.
-              moveDeviceShareDefaults(firebaseUser.uid).catch((err) =>
-                logger.warn("[AuthProvider] share defaults move failed", err)
-              );
             }
           } else {
             setProfile(null);
@@ -2136,9 +2084,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ? currentProfile.shareDefaults
           : undefined;
 
-      // Shown before the write settles, and synchronously with dropping
-      // this device's own answers for these types: an answer given now
-      // replaces them.
+      // Shown before the write settles.
       setProfile((prev) => {
         if (!prev || prev.uid !== writeUid) return prev;
         const kept =
@@ -2149,14 +2095,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         for (const type of types) next[type] = answers[type];
         return { ...prev, shareDefaults: next };
       });
-      const replaced = forgetDeviceShareDefaults(writeUid, types);
-
       try {
         const { doc, updateDocGuarded, db } = await firestore();
         await updateDocGuarded(doc(db, "users", writeUid), fields);
         return { ok: true };
       } catch (err) {
-        restoreDeviceShareDefaults(writeUid, replaced);
         if (
           auth.currentUser?.uid !== writeUid ||
           activeUidRef.current !== writeUid

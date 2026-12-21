@@ -27,8 +27,8 @@
  * committed points; any new chunk beyond `chunkCount` is ignored.
  *
  * Schema is versioned (`v: 2`); a bump invalidates every existing
- * entry on the next read (v1 was the single-blob layout), so a format
- * change ships without a migration script. The 6-hour cutoff discards an
+ * entry on the next read, so a format change ships without a migration
+ * script. The 6-hour cutoff discards an
  * abandoned active run; a finished review remains recoverable for seven days.
  *
  * Write path is best-effort: every storage op goes through `localStore`,
@@ -78,21 +78,12 @@ export const RUN_RESUME_SCHEMA_VERSION = 2 as const;
 export const RUN_RESUME_CHUNK_SIZE = 250 as const;
 
 /**
- * localStorage key PREFIX. Includes the schema-version suffix so a bump
- * doesn't collide with old entries lingering at the previous key. The
- * actual key is uid-scoped (`<prefix>:<uid>`) so account B on a shared
- * device never sees account A's in-flight GPS trail in the Resume
- * chooser — and can't save A's run into B's account. See `runResumeKey`.
+ * localStorage key PREFIX. The actual key is uid-scoped
+ * (`<prefix>:<uid>`) so account B on a shared device never sees account
+ * A's in-flight GPS trail in the Resume chooser — and can't save A's run
+ * into B's account. See `runResumeKey`.
  */
 export const RUN_RESUME_KEY_PREFIX = "tropos:run:resume:v1";
-
-/**
- * Legacy un-scoped key from before uid scoping. Dropped on the first
- * read (mirrors the offlineQueue.ts PR #820 legacy-drop pattern): we
- * have no safe way to attribute the snapshot to a uid retroactively, so
- * better to discard than to risk offering it to the wrong account.
- */
-export const LEGACY_RUN_RESUME_KEY = "tropos:run:resume:v1";
 
 /** Build the uid-scoped META key for a given user. */
 export function runResumeKey(uid: string): string {
@@ -306,16 +297,12 @@ export function writeStoredRun(uid: string, snapshot: StoredRun): boolean {
  *     recovery — discard the whole run rather than resume a gap)
  *
  * Side effect: any discard branch clears the entry (meta + chunks) so
- * subsequent reads don't keep trying. Also drops the legacy un-scoped
- * key on every read (one-time migration — see LEGACY_RUN_RESUME_KEY).
+ * subsequent reads don't keep trying.
  */
 export function readStoredRun(
   uid: string,
   now: number = Date.now()
 ): StoredRun | null {
-  // Drop the legacy un-scoped entry on first read so a pre-scoping
-  // snapshot can never surface in the chooser under the wrong account.
-  dropLegacyKey();
   if (!uid) return null;
 
   const raw = readString(runResumeKey(uid));
@@ -484,15 +471,6 @@ export function readStoredRunSummary(
     ...(finish ? { finish } : {}),
     ...(manualDistanceDraft ? { manualDistanceDraft } : {}),
   };
-}
-
-/**
- * Best-effort removal of the legacy un-scoped key. Idempotent; never
- * throws. The legacy key has no `:uid` suffix so it can never collide
- * with a scoped key — this only removes the pre-scoping global entry.
- */
-function dropLegacyKey(): void {
-  remove(LEGACY_RUN_RESUME_KEY);
 }
 
 /**

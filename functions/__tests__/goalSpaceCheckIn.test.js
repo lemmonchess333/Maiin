@@ -42,8 +42,8 @@ function makeStore() {
   return { firestore, docs };
 }
 
-// A NOW inside the same week as WEEK (Sunday 2026-07-12 .. Sat 18th).
-const WEEK = "2026-07-12";
+// A NOW inside the same week as WEEK (Monday 2026-07-13 .. Sun 19th).
+const WEEK = "2026-07-13";
 const NOW = Date.parse("2026-07-15T12:00:00Z");
 const SPACE = "space-1";
 
@@ -181,9 +181,9 @@ describe("weeklyCheckIn", () => {
        forward-dating) its way to a pile of distinct ${uid}_${weekKey}
        docs, so the bound is the behaviour, not the fact that 2020 fails.
 
-       NOW is 2026-07-15. Week starts are Mondays (or Sundays, during the
-       RunWk2 transition), so the nearest week starts either side of the
-       10-day edge are picked to sit just inside and just outside it. */
+       NOW is 2026-07-15. Week starts are Mondays, so the nearest week
+       starts either side of the 10-day edge are picked to sit just inside
+       and just outside it. */
     const inWindow = ["2026-07-06", "2026-07-20"]; // 9 and 5 days out
     for (const weekKey of inWindow) {
       await expect(
@@ -203,8 +203,7 @@ describe("weeklyCheckIn", () => {
     seedMember(docs, "alice");
     // Every date in the window would otherwise mint its own
     // ${uid}_${weekKey} doc — ~20 "weekly" check-ins per real week
-    // for a scripted client. Tue / Wed / Sat are never a week start
-    // under either anchor.
+    // for a scripted client. Tue / Wed / Sat are never a week start.
     for (const weekKey of ["2026-07-14", "2026-07-15", "2026-07-18"]) {
       await expect(
         weeklyCheckIn(checkInArgs(firestore, { weekKey }))
@@ -212,10 +211,7 @@ describe("weeklyCheckIn", () => {
     }
   });
 
-  it("accepts a MONDAY weekKey — the anchor the client is moving to (RunWk2)", async () => {
-    // This server change ships BEFORE the client flips. A client
-    // already sending Monday keys against a Sunday-only server would
-    // have every check-in refused, which is why the order matters.
+  it("accepts a MONDAY weekKey, the client's week start (RunWk2)", async () => {
     const { firestore, docs } = makeStore();
     seedMember(docs, "alice");
     await expect(
@@ -226,18 +222,16 @@ describe("weeklyCheckIn", () => {
     ).toBeTruthy();
   });
 
-  it("still accepts a SUNDAY weekKey while old clients are in the wild", async () => {
-    // Transitional, and deliberately temporary: RunWk2 PR 4 drops
-    // this branch one release after the client flip, because two
-    // accepted anchors mean two possible docs per real week.
+  it("refuses a SUNDAY weekKey, which only a client from before Monday weeks sent (Compat1)", async () => {
+    // Two accepted anchors meant two possible docs per real week.
     const { firestore, docs } = makeStore();
     seedMember(docs, "alice");
     await expect(
       weeklyCheckIn(checkInArgs(firestore, { weekKey: "2026-07-12" }))
-    ).resolves.toMatchObject({ ok: true });
-    expect(
-      docs.get(`goalSpaces/${SPACE}/events/alice_2026-07-12`)
-    ).toBeTruthy();
+    ).rejects.toMatchObject({ code: "invalid-argument" });
+    expect(docs.get(`goalSpaces/${SPACE}/events/alice_2026-07-12`)).toBe(
+      undefined
+    );
   });
 
   it("rejects a focus outside the closed enum", async () => {

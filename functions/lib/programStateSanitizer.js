@@ -107,21 +107,21 @@ const PROGRAM_STATE_KEYS = new Set([
  * never a reason to refuse. A programme command writes the whole plan from
  * this function's output, so every command removes them; a plan save
  * (configurePlan) merges onto the stored plan and keeps a stored copy the
- * save did not touch, which the strip script removes.
+ * save did not touch.
  *
- * Stored plans carry them until `functions/scripts/stripRetiredProgramFields.js`
- * has run, and an app from before the change still writes `fatigueScore`
- * on a new plan and carries the rest from what it read. Reported as
- * dropped, any one of them would make `applyProgramCommand` refuse every
- * command on that plan ("Programme command produced invalid state"): the
- * deload button, a logged set, a skipped day. That is how
- * `plateauResponses` once broke the deload, when it was written and not
- * yet listed.
+ * Stored plans carried them until a one-off strip on 15 November 2026 (on
+ * 18 November, 0 of 8 plans held one), and an app from before the change
+ * still writes `fatigueScore` on a new plan and carries the rest from what
+ * it read. Reported as dropped, any one of them would make
+ * `applyProgramCommand` refuse every command on that plan ("Programme
+ * command produced invalid state"): the deload button, a logged set, a
+ * skipped day. That is how `plateauResponses` once broke the deload, when
+ * it was written and not yet listed.
  *
  * Permanent. A key comes here when it is retired and stays, because old
- * copies and old apps outlive the change; the strip script reads this
- * list. Never on PROGRAM_STATE_KEYS as well, and never declared on
- * ProgramState (`programStateKeyParity.test.js` pins both). The client's
+ * copies and old apps outlive the change. Never on PROGRAM_STATE_KEYS as
+ * well, and never declared on ProgramState
+ * (`programStateKeyParity.test.js` pins both). The client's
  * rollover drops the same top-level keys (`RETIRED_PROGRAM_STATE_KEYS` in
  * programTypes.ts, pinned to this one by `retiredProgramKeys.cross.test.ts`).
  */

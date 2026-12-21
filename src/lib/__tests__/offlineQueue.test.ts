@@ -178,26 +178,6 @@ describe("offlineQueue", () => {
     }
   );
 
-  it("keeps ordinary maps in legacy unencoded queue entries unchanged", async () => {
-    const data = { nested: { __queuedTimestamp: [12, 34] }, meals: 1 };
-    localStorage.setItem(
-      "tropos_offline_queue",
-      JSON.stringify([
-        {
-          id: "legacy-plain-map",
-          uid: UID_A,
-          collectionPath: `users/${UID_A}/logs`,
-          docId: "legacy",
-          merge: true,
-          data,
-          timestamp: 123,
-        },
-      ])
-    );
-    await flushQueue({} as Parameters<typeof flushQueue>[0], UID_A);
-    expect(readDoc(`users/${UID_A}/logs/legacy`)).toMatchObject(data);
-  });
-
   it("retains JSON serialization for non-Timestamp class values", async () => {
     const date = new Date("2026-10-23T10:30:00.123Z");
     queueWrite(
@@ -420,13 +400,12 @@ describe("offlineQueue", () => {
     });
   });
 
-  it("drops legacy items missing a uid field", () => {
-    // Simulate a pre-uid-scoping write left in localStorage.
+  it("ignores a stored entry that names no account", () => {
     localStorage.setItem(
       "tropos_offline_queue",
       JSON.stringify([
         {
-          id: "legacy-1",
+          id: "no-uid-1",
           collectionPath: "meals",
           data: { foo: 1 },
           timestamp: 0,
@@ -440,7 +419,7 @@ describe("offlineQueue", () => {
         },
       ])
     );
-    // Legacy item filtered out on read — counted as if it never existed.
+    // Filtered out on read: counted as if it never existed.
     expect(getQueueLength()).toBe(1);
     expect(getQueueLength(UID_A)).toBe(1);
   });

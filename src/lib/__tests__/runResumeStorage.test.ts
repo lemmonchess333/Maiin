@@ -14,7 +14,7 @@ import {
   clearStoredRun,
   runResumeKey,
   runResumeChunkKey,
-  LEGACY_RUN_RESUME_KEY,
+  RUN_RESUME_KEY_PREFIX,
   RUN_RESUME_MAX_AGE_MS,
   RUN_FINISHED_MAX_AGE_MS,
   RUN_RESUME_SCHEMA_VERSION,
@@ -692,16 +692,16 @@ describe("readStoredRun — getItem throw guard", () => {
   });
 });
 
-// ─── Cross-account leak defence (uid scoping + legacy migration) ──────
+// ─── Cross-account leak defence (uid scoping) ──────
 
 describe("uid scoping — cross-account leak defence", () => {
-  it("writes under a uid-scoped key, not the legacy global key", () => {
+  it("writes under a uid-scoped key, not a global one", () => {
     // The whole point of the fix: a snapshot must land at
-    // `<prefix>:<uid>`, never the un-scoped global key that account B
+    // `<prefix>:<uid>`, never an un-scoped global key that account B
     // would also read on a shared device.
     writeStoredRun(UID, makeSnapshot());
     expect(localStorage.getItem(runResumeKey(UID))).not.toBeNull();
-    expect(localStorage.getItem(LEGACY_RUN_RESUME_KEY)).toBeNull();
+    expect(localStorage.getItem(RUN_RESUME_KEY_PREFIX)).toBeNull();
   });
 
   it("scopes keys per uid — distinct users get distinct keys", () => {
@@ -728,20 +728,11 @@ describe("uid scoping — cross-account leak defence", () => {
     expect(readStoredRun("user-B", now)).not.toBeNull();
   });
 
-  it("drops the legacy un-scoped key on the first read", () => {
-    // A pre-scoping snapshot sitting at the global key must be purged
-    // on the next read so it can never surface under the wrong account.
-    localStorage.setItem(LEGACY_RUN_RESUME_KEY, JSON.stringify(makeSnapshot()));
-    // Reading (even with no scoped entry for this uid) drops the legacy key.
-    expect(readStoredRun(UID, 2_000_000)).toBeNull();
-    expect(localStorage.getItem(LEGACY_RUN_RESUME_KEY)).toBeNull();
-  });
-
   it("writeStoredRun / clearStoredRun no-op without a uid", () => {
     // Defensive: a missing uid (signed-out edge) must never write to or
     // clear a global key.
     expect(writeStoredRun("", makeSnapshot())).toBe(false);
     expect(() => clearStoredRun("")).not.toThrow();
-    expect(localStorage.getItem(LEGACY_RUN_RESUME_KEY)).toBeNull();
+    expect(localStorage.getItem(RUN_RESUME_KEY_PREFIX)).toBeNull();
   });
 });

@@ -5,8 +5,8 @@
  * `completeOnboarding` required `age`, the midpoint of the range setup used
  * to ask. Setup now asks the year of birth and sends only that: the age is
  * worked out from it when it is read, and the year is the one stored copy
- * of the fact (Q21). A client still running an older bundle sends `age`,
- * which keeps working.
+ * of the fact (Q21). An `age` in its place, which only a build from before
+ * sent, is refused (Compat1, 19 December 2026).
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createRequire } from "node:module";
@@ -18,6 +18,7 @@ const admin = require("../lib/adminSdk");
 const rateLimiter = require("../rateLimiter");
 const accountDeletionLocks = require("../lib/accountDeletionLocks");
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const { setupPlan, setupProfile } = require("./helpers/setupPlan.cjs");
 const { completeOnboarding } = require("../index");
 
 const realIsRateLimited = rateLimiter.isRateLimited;
@@ -32,15 +33,10 @@ const THIRTY = year - 30;
 const UNDER_18 = year - 10;
 
 function request(age) {
+  const { birthYear: _setUpBelow, ...profile } = setupProfile();
   return {
-    profileData: {
-      weightKg: 70,
-      heightCm: 175,
-      ...age,
-      sex: "female",
-      activityLevel: "moderate",
-    },
-    programState: {},
+    ...setupPlan(),
+    profileData: { ...profile, ...age, sex: "female" },
     // Setup's agreement to store health details (Priv1 call 1).
     healthDataConsent: { version: 1 },
   };
@@ -98,11 +94,14 @@ describe("completeOnboarding and the year of birth", () => {
     expect(db.data.has(path)).toBe(false);
   });
 
-  it("still takes the age an older client sends", async () => {
+  it("refuses the age an older build sent in place of the year", async () => {
     await expect(
       completeOnboarding.run(request({ age: 30, ageRange: "25-34" }), actor)
-    ).resolves.toMatchObject({ success: true });
-    expect(db.data.get(path).age).toBe(30);
+    ).rejects.toMatchObject({
+      code: "invalid-argument",
+      message: "Missing required field: birthYear",
+    });
+    expect(db.data.has(path)).toBe(false);
   });
 
   it("refuses a request with neither", async () => {
@@ -110,7 +109,7 @@ describe("completeOnboarding and the year of birth", () => {
       completeOnboarding.run(request({}), actor)
     ).rejects.toMatchObject({
       code: "invalid-argument",
-      message: "Missing required field: age",
+      message: "Missing required field: birthYear",
     });
   });
 });

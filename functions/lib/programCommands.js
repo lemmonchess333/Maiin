@@ -100,7 +100,7 @@ const {
   deloadWeekKey,
   easeIsThisWeeks,
   easeWeekKey,
-  weekKeyField,
+  snapshotWeek,
 } = require("./reductionWeek");
 
 /* Extracted to lib/timedExerciseIds.js. It was a private four-id set here
@@ -384,18 +384,16 @@ function validatePrecondition(command, out) {
 const PRECONDITION_KEYS = ["dayIndex", "expectedWeekNumber", "expectedDaySignature"];
 
 // The week-level commands' calendar cursor: the first day of the week the
-// client planned the change against (`reductionWeek.js`). OPTIONAL, so an
-// app from before it keeps working on the week number alone; with it, a
-// command queued offline and replayed after a rollover that held the week
-// number (a week with no lift trained) is refused rather than landing on
-// the next calendar week.
+// client planned the change against (`reductionWeek.js`). A command queued
+// offline and replayed after a rollover that held the week number (a week
+// with no lift trained) is refused rather than landing on the next calendar
+// week. Required since Compat1 (19 December 2026): only a client from before
+// it sent the week number alone.
 function validateExpectedWeekKey(command, out) {
-  if ("expectedWeekKey" in command) {
-    out.expectedWeekKey = assertLocalDate(
-      command.expectedWeekKey,
-      "expectedWeekKey"
-    );
-  }
+  out.expectedWeekKey = assertLocalDate(
+    command.expectedWeekKey,
+    "expectedWeekKey"
+  );
 }
 
 // D2: how a set was performed, and how hard it felt. Both are OPTIONAL so a
@@ -781,42 +779,32 @@ const KIND_VALIDATORS = {
 
   setProgramSettings(command, out) {
     assertKeys(command, "setProgramSettings", ["kind", "commandId", "settings"], []);
-    // `smallPlates` replaced Microloading (Lift4 (6)). App versions from
-    // before it still send `microloading`, which is accepted and dropped:
-    // nothing reads it, and their saves keep the small-plates answer.
+    // The plan's whole settings, as the app merges them. Every one is
+    // required since Compat1 (19 December 2026): only an app from before
+    // Lift18 sent no unit, and only one from before Lift4 (6) sent the
+    // retired `microloading`, which is now refused as an unknown field.
     assertKeys(
       command.settings,
       "settings",
-      ["autoProgression"],
-      ["smallPlates", "microloading", "loadUnit"]
+      ["autoProgression", "smallPlates", "loadUnit"],
+      []
     );
-    if (command.settings.microloading !== undefined) {
-      assertBoolean(command.settings.microloading, "settings.microloading");
-    }
     out.settings = {
       autoProgression: assertBoolean(
         command.settings.autoProgression,
         "settings.autoProgression"
       ),
-      ...(command.settings.smallPlates !== undefined
-        ? {
-            smallPlates: assertBoolean(
-              command.settings.smallPlates,
-              "settings.smallPlates"
-            ),
-          }
-        : {}),
+      smallPlates: assertBoolean(
+        command.settings.smallPlates,
+        "settings.smallPlates"
+      ),
       // Lift18: the kit the plan's loads round to, the engine's copy of
       // the profile's liftingWeightUnit.
-      ...(command.settings.loadUnit !== undefined
-        ? {
-            loadUnit: assertEnum(
-              command.settings.loadUnit,
-              "settings.loadUnit",
-              LOAD_UNITS
-            ),
-          }
-        : {}),
+      loadUnit: assertEnum(
+        command.settings.loadUnit,
+        "settings.loadUnit",
+        LOAD_UNITS
+      ),
     };
   },
 
@@ -913,8 +901,8 @@ const KIND_VALIDATORS = {
     assertKeys(
       command,
       "applyDeloadWeek",
-      ["kind", "commandId", "expectedWeekNumber"],
-      ["runSwaps", "expectedWeekKey"]
+      ["kind", "commandId", "expectedWeekNumber", "expectedWeekKey"],
+      ["runSwaps"]
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -925,9 +913,7 @@ const KIND_VALIDATORS = {
     validateExpectedWeekKey(command, out);
     // The run half of the deload, computed client-side.
     //
-    // OPTIONAL on purpose, twice over. An older client that predates the
-    // run half keeps working (lift-only deload, exactly as before), and a
-    // lift-only user simply has no runs to send.
+    // OPTIONAL on purpose: a lift-only user has no runs to send.
     //
     // The client computes it because the ladders live in RUN_TEMPLATES,
     // which this side CANNOT import — `raceTemplateIds.js` says so in as
@@ -946,8 +932,8 @@ const KIND_VALIDATORS = {
     assertKeys(
       command,
       "revertDeloadWeek",
-      ["kind", "commandId", "expectedWeekNumber"],
-      ["expectedWeekKey"]
+      ["kind", "commandId", "expectedWeekNumber", "expectedWeekKey"],
+      []
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -967,8 +953,8 @@ const KIND_VALIDATORS = {
   // record lived in a React array, and died with the 8-second toast holding
   // it.
   //
-  // `runSwaps` is REQUIRED here, unlike on applyDeloadWeek where an older
-  // client legitimately sends none. An easier week with no swaps is not a
+  // `runSwaps` is REQUIRED here, unlike on applyDeloadWeek where a lift-only
+  // plan legitimately sends none. An easier week with no swaps is not a
   // weaker version of the command, it is a no-op that would still write a
   // snapshot and light up an Undo affordance for a week nothing happened
   // to — so the reducer refuses an empty array outright.
@@ -976,8 +962,14 @@ const KIND_VALIDATORS = {
     assertKeys(
       command,
       "applyEaseWeek",
-      ["kind", "commandId", "expectedWeekNumber", "runSwaps"],
-      ["expectedWeekKey"]
+      [
+        "kind",
+        "commandId",
+        "expectedWeekNumber",
+        "expectedWeekKey",
+        "runSwaps",
+      ],
+      []
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -996,8 +988,8 @@ const KIND_VALIDATORS = {
     assertKeys(
       command,
       "revertEaseWeek",
-      ["kind", "commandId", "expectedWeekNumber"],
-      ["expectedWeekKey"]
+      ["kind", "commandId", "expectedWeekNumber", "expectedWeekKey"],
+      []
     );
     out.expectedWeekNumber = assertBoundedInt(
       command.expectedWeekNumber,
@@ -1783,20 +1775,18 @@ function overrideRunDay(state, command) {
 // ---------------------------------------------------------------------------
 
 /**
- * The week cursor: the week number the client planned against, and, when
- * it sent one, the calendar week (`weekKeyOf`: the lift week for a lighter
- * week, the run week for an easier one). The number alone let a lighter
- * week queued offline land on the next calendar week after a week with no
- * lift trained, which holds the number (M31c). A plan with no week key to
- * compare is held to the number, as before.
+ * The week cursor: the week number the client planned against, and the
+ * calendar week (`weekKeyOf`: the lift week for a lighter week, the run week
+ * for an easier one). The number alone let a lighter week queued offline
+ * land on the next calendar week after a week with no lift trained, which
+ * holds the number (M31c). A plan stored with no week key to compare is held
+ * to the number, as before.
  */
 function requireWeekCursor(state, command, weekKeyOf) {
   const key = weekKeyOf(state);
   if (
     state.weekNumber !== command.expectedWeekNumber ||
-    (typeof command.expectedWeekKey === "string" &&
-      typeof key === "string" &&
-      key !== command.expectedWeekKey)
+    (typeof key === "string" && key !== command.expectedWeekKey)
   ) {
     failedPrecondition(
       "Your training week changed since you started. Refresh and try again."
@@ -1865,10 +1855,9 @@ function applyDeloadWeekCommand(state, profile, command, now) {
   return {
     ...state,
     deloadSnapshot: {
-      weekNumber: state.weekNumber,
       // The week it was taken in, which its Undo is held to
-      // (`reductionWeek.js`). The number stays for an app from before.
-      ...weekKeyField(deloadWeekKey(state)),
+      // (`reductionWeek.js`).
+      ...snapshotWeek(deloadWeekKey(state), state.weekNumber),
       workouts: state.workouts,
       // The run half's only route back. `applyDeloadRunSwaps` overwrites
       // `templateId` as well as `userOverride`, so nothing on the day
@@ -2083,10 +2072,9 @@ function applyEaseWeekCommand(state, command, now) {
     ...state,
     runDays,
     easeSnapshot: {
-      weekNumber: state.weekNumber,
       // The run week it was taken in, which its Undo and the refusal above
-      // are held to. The number stays for an app from before.
-      ...weekKeyField(easeWeekKey(state)),
+      // are held to.
+      ...snapshotWeek(easeWeekKey(state), state.weekNumber),
       // The only route back — see applyDeloadRunSwaps' note. Includes any
       // swap the ATHLETE made before easing, which undo must restore rather
       // than clear.
@@ -2597,19 +2585,7 @@ function applyProgramCommand({ state, profile, command, now }) {
       break;
     }
     case "setProgramSettings": {
-      const settings = {
-        autoProgression: validated.settings.autoProgression,
-        smallPlates:
-          validated.settings.smallPlates ??
-          current.settings.smallPlates === true,
-        // An app from before Lift18 sends no unit; the plan keeps its own.
-        ...((validated.settings.loadUnit ?? current.settings.loadUnit)
-          ? {
-              loadUnit:
-                validated.settings.loadUnit ?? current.settings.loadUnit,
-            }
-          : {}),
-      };
+      const settings = validated.settings;
       // Small plates put away take their step with them: the plan's
       // weights come down onto the plates left (engine audit, S13; the
       // app's copy is programSettings.ts withProgramSettings).
@@ -2620,10 +2596,7 @@ function applyProgramCommand({ state, profile, command, now }) {
         settings,
         ...(putAway
           ? {
-              workouts: smallPlatesPutAway(
-                current.workouts,
-                settings.loadUnit ?? "kg"
-              ),
+              workouts: smallPlatesPutAway(current.workouts, settings.loadUnit),
             }
           : {}),
       };

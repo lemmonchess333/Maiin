@@ -184,9 +184,8 @@ describe("FoodTimeline — thumbnails (Pol1)", () => {
   });
 
   /* Owner, 2026-11-21: every photo older builds stored on the server is
-     deleted (functions/scripts/purgeLegacyFoodPhotos.js), so the app shows
-     none. Until the purge reaches a meal it still carries the URL, and the
-     row must not draw it, or draw a broken picture once the file is gone. */
+     deleted, so the app shows none. A meal that still carried the URL must
+     not draw it, or draw a broken picture where the file is gone. */
   it("shows no photo for a meal that carries only a server photoUrl", () => {
     const { container } = render(
       diary([

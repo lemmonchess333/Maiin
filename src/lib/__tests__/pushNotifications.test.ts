@@ -167,23 +167,6 @@ describe("remote push on the native app", () => {
     expect(h.deleteToken).not.toHaveBeenCalled();
   });
 
-  it("releases a legacy v2 binding with no platform as web", async () => {
-    localStorage.setItem(
-      "tropos_fcm_device_tokens:v2",
-      JSON.stringify({
-        u1: {
-          token: "legacy-web-token",
-          bindingId: "0123456789abcdef0123456789abcdef",
-        },
-      })
-    );
-    const mod = await load();
-    await mod.unregisterDeviceToken("u1");
-    expect(h.releaseFn).toHaveBeenCalledWith(
-      expect.objectContaining({ platform: "web", token: "legacy-web-token" })
-    );
-  });
-
   it("lets the iOS plugin present foreground banners without duplicating web notifications", async () => {
     platform.native = true;
     h.nativeAvailable = true;

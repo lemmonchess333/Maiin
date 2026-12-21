@@ -412,9 +412,9 @@ export function generateInsight(
  * suggestion cards for lifting, and the lifting half contradicted the
  * plan's own rules ("Reduce working sets by 30–40%" against a lighter
  * week's half the sets; "… or extra set" against (13), which adds none).
- * `lift` stays, empty, because older app versions read its length. The
- * running half waits for the running grill (Lift4 (9)). Mirrored by
- * `functions/lib/perfScoring.js`.
+ * The empty `lift` list kept for app builds from before went with Compat1
+ * (19 December 2026). The running half waits for the running grill
+ * (Lift4 (9)). Mirrored by `functions/lib/perfScoring.js`.
  */
 export function generatePlanAdjustments(
   doc: Pick<
@@ -441,7 +441,7 @@ export function generatePlanAdjustments(
     run.push("Add one easy 20-minute run to build your running back up.");
   }
 
-  return { lift: [], run };
+  return { run };
 }
 
 // ── Profile shape + post-baseline scoring (the parity seam) ──

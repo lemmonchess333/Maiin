@@ -21,8 +21,9 @@
  *   `recountRaceCohort` follows, with its two helpers.
  * - The two sides are counted and stored apart, each merged into the
  *   document, so one side's write never carries a stale copy of the other.
- * - A side nobody has counted is absent, not 0. Every account is counted
- *   once by scripts/backfill-follow-counts.js.
+ * - A side nobody has counted is absent, not 0. Every account then held
+ *   was counted once on 10 November 2026 (Actions run 42910000101); the
+ *   script that did it was removed with Compat1.
  * - Nothing is written for an account being deleted. Its edges are going
  *   and each removal lands here, so the freeze is read in the transaction
  *   that would write (deletionTransactionGuard.js). The executor deletes
@@ -33,7 +34,6 @@ const { millisOf, shouldStoreCount } = require("./raceCohorts");
 const { transactionAccountsLive } = require("./deletionTransactionGuard");
 
 const COLLECTION = "followCounts";
-const BACKFILL_PAGE = 300;
 
 /** The two lists, and the field that says when each was last counted. */
 const SIDES = Object.freeze({
@@ -86,49 +86,9 @@ async function recountFollowSide(db, uid, side, { now = Date.now() } = {}) {
   return { uid, side, count, ...outcome };
 }
 
-/**
- * Count both sides for every account, in id order. Safe to run again at
- * any time, and beside the live triggers: each count is stored only if it
- * was read after the one already there. Resolves to the totals, where
- * `changed` is how many stored numbers moved or were new: 0 on a second
- * run over lists nobody touched in between.
- */
-async function backfillFollowCounts(
-  db,
-  {
-    now = Date.now(),
-    // admin.firestore.FieldPath.documentId; the bare name works as well.
-    documentId = () => "__name__",
-    pageSize = BACKFILL_PAGE,
-  } = {}
-) {
-  const totals = { accounts: 0, written: 0, changed: 0, skipped: 0 };
-  const users = db.collection("users");
-  let last = null;
-  for (;;) {
-    let page = users.orderBy(documentId()).limit(pageSize);
-    if (last) page = page.startAfter(last);
-    const snap = await page.get();
-    for (const user of snap.docs) {
-      totals.accounts += 1;
-      for (const side of Object.keys(SIDES)) {
-        const result = await recountFollowSide(db, user.id, side, { now });
-        if (result.written) totals.written += 1;
-        else totals.skipped += 1;
-        if (result.changed) totals.changed += 1;
-      }
-    }
-    if (snap.docs.length < pageSize) break;
-    last = snap.docs[snap.docs.length - 1];
-  }
-  return totals;
-}
-
 module.exports = {
   COLLECTION,
   SIDES,
-  BACKFILL_PAGE,
   edgeMovesCount,
   recountFollowSide,
-  backfillFollowCounts,
 };

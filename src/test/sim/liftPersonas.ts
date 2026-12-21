@@ -337,7 +337,6 @@ export const OVER_55: LiftPersona = {
     experience: "beginner",
     primaryGoal: "general",
     daysPerWeek: 3,
-    ageRange: "55+",
     gender: "female",
     weightKg: 68,
     heightCm: 163,

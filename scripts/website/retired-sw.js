@@ -4,10 +4,10 @@
  *
  * The website serves no app, but a browser that used the web app here
  * still holds its worker (public/sw.js, or the older
- * public/firebase-messaging-sw.js), with the app's caches and a push
- * subscription whose taps would open the website. A browser checks its
- * worker's script for changes when it next opens a page here, finds this
- * one at the same address, and installs it. Activated, it deletes every
+ * firebase-messaging-sw.js the app no longer has), with the app's caches
+ * and a push subscription whose taps would open the website. A browser
+ * checks its worker's script for changes when it next opens a page here,
+ * finds this one at the same address, and installs it. Activated, it deletes every
  * cache this origin holds and unregisters itself, which ends its push
  * subscription. Pages already open keep running until they reload; the
  * next load has no worker at all.

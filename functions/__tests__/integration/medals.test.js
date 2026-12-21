@@ -4,9 +4,9 @@
  *
  * The unit suite (medals.test.js) holds every decision on an in-memory
  * store; what only the emulator can show is the part the store imitates:
- * a transaction's read of the participant's `updateTime`, `mergeFields`
- * replacing the summary and nothing else on the public profile, and the
- * backfill's paged query. Challenge windows are derived from the clock.
+ * a transaction's read of the participant's `updateTime`, and
+ * `mergeFields` replacing the summary and nothing else on the public
+ * profile. Challenge windows are derived from the clock.
  *
  * Gated on FIRESTORE_EMULATOR_HOST — skips in an ordinary unit run.
  */
@@ -21,7 +21,6 @@ const suite = EMULATOR_HOST ? describe : describe.skip;
 let db;
 let admin;
 let onChallengeParticipantWritten;
-let backfillMedals;
 
 const UID = "medals-runner";
 const RUNNING = "medals-it-running";
@@ -69,7 +68,6 @@ async function deliver(id, before) {
 beforeAll(() => {
   if (!EMULATOR_HOST) return;
   ({ onChallengeParticipantWritten } = require("../../index"));
-  ({ backfillMedals } = require("../../lib/medals"));
   admin = require("../../lib/adminSdk");
   db = admin.firestore();
 });
@@ -164,32 +162,6 @@ suite(
       });
       await deliver(ENDED, { tierAchieved: "gold", currentValue: 52 });
       expect((await medal(ENDED).get()).data().tier).toBe("gold");
-    });
-
-    it("the backfill gives a medal its participant earned before, then writes nothing", async () => {
-      await participant(ENDED).set({
-        tierAchieved: "silver",
-        currentValue: 30,
-      });
-      await participant(RUNNING).set({ tierAchieved: null, currentValue: 3 });
-      const first = await backfillMedals(db, {
-        challengeId: ENDED,
-        documentId: () => admin.firestore.FieldPath.documentId(),
-      });
-      expect(first).toMatchObject({
-        challenges: 1,
-        participants: 1,
-        written: 1,
-      });
-      expect((await medal(ENDED).get()).data().tier).toBe("silver");
-      expect(Object.keys((await profile().get()).data().medalSummary)).toEqual([
-        ENDED,
-      ]);
-      const second = await backfillMedals(db, {
-        challengeId: ENDED,
-        documentId: () => admin.firestore.FieldPath.documentId(),
-      });
-      expect(second.written).toBe(0);
     });
   }
 );

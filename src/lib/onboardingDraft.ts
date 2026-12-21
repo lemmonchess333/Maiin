@@ -112,16 +112,6 @@ export const DRAFT_EXPERIENCE = [
   "advanced",
 ] as const;
 export const DRAFT_GENDERS = ["male", "female", "unspecified"] as const;
-/** LEGACY: the age ranges setup asked before the year of birth replaced
- *  them (App1, Q57). Kept so a draft saved with one still resumes. */
-export const DRAFT_AGE_RANGES = [
-  "under-16",
-  "16-24",
-  "25-34",
-  "35-44",
-  "45-54",
-  "55+",
-] as const;
 export const DRAFT_PRIMARY_GOALS = [
   "hypertrophy",
   "strength",
@@ -181,10 +171,6 @@ export interface OnboardingDraft {
   rollingGoal?: RollingGoal | null;
   injuries: string[];
   gender: (typeof DRAFT_GENDERS)[number];
-  /** LEGACY: a draft saved before the year of birth replaced the age range
-   *  (App1, Q57) carries it. Read by nothing; such a draft is asked for the
-   *  year. */
-  ageRange?: (typeof DRAFT_AGE_RANGES)[number];
   /** The year of birth as typed (App1, Q57): up to four digits. Additive:
    *  older drafts have none. */
   birthYearText?: string;
@@ -207,9 +193,6 @@ export interface OnboardingDraft {
   equipmentConfirmed?: boolean;
   experienceConfirmed?: boolean;
   liftDaysConfirmed?: boolean;
-  /** LEGACY: whether the age range was answered. Read by nothing since the
-   *  year of birth replaced it; a draft may still carry it. */
-  ageConfirmed?: boolean;
   bodyAnswered?: boolean;
   displayName?: string;
   weightDisplayUnit?: "kg" | "lbs" | "st";
@@ -315,7 +298,6 @@ export function isValidDraft(
     Array.isArray(d.injuries) &&
     (d.injuries as unknown[]).every((i) => typeof i === "string") &&
     oneOf(DRAFT_GENDERS, d.gender) &&
-    (d.ageRange === undefined || oneOf(DRAFT_AGE_RANGES, d.ageRange)) &&
     (d.birthYearText === undefined ||
       (typeof d.birthYearText === "string" &&
         /^\d{0,4}$/.test(d.birthYearText))) &&
@@ -335,7 +317,6 @@ export function isValidDraft(
       typeof d.experienceConfirmed === "boolean") &&
     (d.liftDaysConfirmed === undefined ||
       typeof d.liftDaysConfirmed === "boolean") &&
-    (d.ageConfirmed === undefined || typeof d.ageConfirmed === "boolean") &&
     (d.bodyAnswered === undefined || typeof d.bodyAnswered === "boolean") &&
     (d.displayName === undefined || typeof d.displayName === "string") &&
     (d.weightDisplayUnit === undefined ||

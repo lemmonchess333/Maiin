@@ -242,11 +242,9 @@ const run = async () => {
   await go("/history");
   await shoot(page, "07-history");
   await scrollShot(page, "07-history");
-  // Tabs are URL-driven: analytics (default) + prs + badges.
+  // Tabs are URL-driven: analytics (default) + prs.
   await go("/history?tab=prs");
   await shoot(page, "07-history-prs");
-  await go("/history?tab=badges");
-  await shoot(page, "07-history-badges");
 
   // ── 8. Social ──
   await go("/social");
@@ -257,8 +255,8 @@ const run = async () => {
   await go("/settings");
   await shoot(page, "09-settings");
   await scrollShot(page, "09-settings");
-  await go("/settings/training");
-  await shoot(page, "09-settings-training");
+  await go("/settings/lift-plan");
+  await shoot(page, "09-settings-lift-plan");
   await go("/upgrade");
   await shoot(page, "10-upgrade");
 

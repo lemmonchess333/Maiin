@@ -9,6 +9,12 @@ import type {
   ScheduledRunDay,
 } from "../programTypes";
 import { planDeloadWeek } from "@/lib/planDeloadWeek";
+import { localWeekKey } from "@/lib/dateHelpers";
+import { deloadWeekKey } from "../reductionWeek";
+
+/** The week a lighter week's command names, as the app sends it
+ *  (useProgram's sendDeloadCommand). */
+const weekOf = (state: ProgramState) => deloadWeekKey(state) ?? localWeekKey();
 
 /**
  * Parity guard (PROGRAM-DELOAD-01): the lighter-week recipe is two-sited —
@@ -176,6 +182,7 @@ describe("no lighter week in the first week back (client ↔ server)", () => {
           kind: "applyDeloadWeek",
           commandId: "bbbbbbbbbbbbbbbb",
           expectedWeekNumber: state.weekNumber,
+          expectedWeekKey: weekOf(state),
         },
         now: 1,
       });
@@ -248,6 +255,7 @@ describe("applyDeloadWeek command → week rollover (D4)", () => {
         kind: "applyDeloadWeek",
         commandId: "aaaaaaaaaaaaaaaa",
         expectedWeekNumber: 1,
+        expectedWeekKey: weekOf(stateAtWeek1()),
       },
       now: 1,
     }).state;
@@ -344,6 +352,7 @@ describe("deload run half — client planner → server reducer", () => {
         kind: "applyDeloadWeek",
         commandId: "bbbbbbbbbbbbbbbb",
         expectedWeekNumber: 1,
+        expectedWeekKey: weekOf(state),
         runSwaps: planDeloadWeek(state.runDays, TODAY).map((s) => ({
           runDayId: String(s.key),
           templateId: s.toTemplateId,
@@ -386,6 +395,7 @@ describe("deload run half — client planner → server reducer", () => {
         kind: "revertDeloadWeek",
         commandId: "cccccccccccccccc",
         expectedWeekNumber: 1,
+        expectedWeekKey: weekOf(after as ProgramState),
       },
       now: 2,
     }).state as ProgramState & { runDays: ScheduledRunDay[] };
@@ -404,6 +414,7 @@ describe("deload run half — client planner → server reducer", () => {
         kind: "applyDeloadWeek",
         commandId: "dddddddddddddddd",
         expectedWeekNumber: 1,
+        expectedWeekKey: weekOf(state),
       },
       now: 1,
     }).state;
