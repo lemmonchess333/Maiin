@@ -3,62 +3,88 @@ import { formatClock } from "@/utils/formatters";
 import { routeProgress, routeTimeAtDistance } from "../../lib/gps";
 import type { GPSPoint } from "../../lib/gps";
 import { THEME } from "../../lib/theme";
+import type { GhostChoice } from "@/lib/runGhost";
+import {
+  LIVE_GHOST_EVEN_S,
+  liveGhostAriaLabel,
+  liveGhostShortLabel,
+} from "@/lib/liveGhost";
+
+export interface LiveGhostDisplay {
+  onRoute: boolean;
+  gapSec: number | null;
+  choice: GhostChoice;
+}
 
 interface GhostDeltaChipProps {
   targetRoute: GPSPoint[];
   currentPoint: GPSPoint | null;
   elapsedSec: number;
+  /** Run32 step 2 live ghost evaluation (monotonic forward tracker against
+   *  your best or last run on this route). Takes precedence over raw GPX
+   *  timestamp comparison when supplied. */
+  liveGhost?: LiveGhostDisplay | null;
 }
-
-/** Within this many seconds of the original, call it "even" (no ahead/behind). */
-const EVEN_S = 2;
 
 function fmtDelta(sec: number): string {
   return formatClock(Math.abs(sec));
 }
 
 /**
- * "vs last time" ghost pacing — when re-running a past run, compares your
- * current elapsed time at this point on the route against how long the original
- * took to reach the same distance (routeTimeAtDistance). The words and the
- * chevron say which: ahead, behind or level. Behind is neutral, since coral
- * means running (DS10 call 2). Ahead has a green chevron beside neutral
- * words.
- *
- * Hidden when the route has no real timestamps (GPX without <time>) — there's
- * nothing to race against. The Strava "beat your time" affordance, no deps.
+ * Live ghost pacing chip (Run32 step 2, plus GPX timestamp fallback):
+ * compares your current elapsed time at this point on the route against your
+ * ghost (your best or last time). Ahead shows a green chevron beside neutral
+ * words; behind is neutral, since coral means running (DS10 call 2).
  */
 export default function GhostDeltaChip({
   targetRoute,
   currentPoint,
   elapsedSec,
+  liveGhost = null,
 }: GhostDeltaChipProps) {
-  if (!currentPoint || targetRoute.length < 2) return null;
-  const progress = routeProgress(
-    targetRoute,
-    currentPoint.lat,
-    currentPoint.lon
-  );
-  if (!progress) return null;
-  const original = routeTimeAtDistance(targetRoute, progress.coveredMeters);
-  if (original == null) return null;
+  let delta: number | null = null;
+  let visibleLabel: string;
+  let ariaLabel: string;
 
-  const delta = elapsedSec - original; // + = behind, - = ahead
-  const ahead = delta < -EVEN_S;
-  const behind = delta > EVEN_S;
+  if (liveGhost) {
+    if (!liveGhost.onRoute || liveGhost.gapSec === null) return null;
+    delta = liveGhost.gapSec;
+    visibleLabel = liveGhostShortLabel(delta);
+    ariaLabel = liveGhostAriaLabel(delta, liveGhost.choice);
+  } else {
+    if (!currentPoint || targetRoute.length < 2) return null;
+    const progress = routeProgress(
+      targetRoute,
+      currentPoint.lat,
+      currentPoint.lon
+    );
+    if (!progress) return null;
+    const original = routeTimeAtDistance(targetRoute, progress.coveredMeters);
+    if (original == null) return null;
+    delta = elapsedSec - original;
+    const aheadFallback = delta < -LIVE_GHOST_EVEN_S;
+    const behindFallback = delta > LIVE_GHOST_EVEN_S;
+    visibleLabel = aheadFallback
+      ? `${fmtDelta(delta)} ahead`
+      : behindFallback
+        ? `${fmtDelta(delta)} behind`
+        : "On last time";
+    ariaLabel = aheadFallback
+      ? `${fmtDelta(delta)} ahead of your last run`
+      : behindFallback
+        ? `${fmtDelta(delta)} behind your last run`
+        : "Level with your last run";
+  }
+
+  const ahead = delta < -LIVE_GHOST_EVEN_S;
+  const behind = delta > LIVE_GHOST_EVEN_S;
   const chevron = ahead ? THEME.success : undefined;
 
   return (
     <div
       className="flex items-center gap-1 rounded-full bg-black/55 px-3 py-1 text-xs text-white backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-black"
       role="status"
-      aria-label={
-        ahead
-          ? `${fmtDelta(delta)} ahead of your last run`
-          : behind
-            ? `${fmtDelta(delta)} behind your last run`
-            : "Level with your last run"
-      }
+      aria-label={ariaLabel}
     >
       {ahead ? (
         <ChevronUp
@@ -72,11 +98,7 @@ export default function GhostDeltaChip({
         <Minus className="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
       )}
       <span className="font-mono font-semibold tabular-nums">
-        {ahead
-          ? `${fmtDelta(delta)} ahead`
-          : behind
-            ? `${fmtDelta(delta)} behind`
-            : "On last time"}
+        {visibleLabel}
       </span>
     </div>
   );

@@ -59,6 +59,8 @@ interface RunTilePickerProps {
     line: string;
     coolest?: string | null;
   } | null;
+  /** Run32 step 2 pre-start ghost offer ("Race your best"), shown outdoors. */
+  ghostOffer?: ReactNode;
 }
 
 export default function RunTilePicker({
@@ -77,6 +79,7 @@ export default function RunTilePicker({
   gpsPermission = null,
   targetRoute = null,
   heat = null,
+  ghostOffer = null,
 }: RunTilePickerProps) {
   const unit = useDistanceUnit();
   const [localPlace, setLocalPlace] = useState<LaunchPlace>("outdoor");
@@ -156,6 +159,8 @@ export default function RunTilePicker({
             coolest={heat.coolest}
           />
         )}
+
+        {effectivePlace === "outdoor" && ghostOffer}
 
         <ShoeSelector selectedShoeId={selectedShoeId} onSelect={onSelectShoe} />
 

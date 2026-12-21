@@ -29,6 +29,20 @@ struct WatchRunView: View {
                             if let step = model.step {
                                 stepView(step)
                             }
+                            if model.phase != "review", let ghost = model.ghostLabel {
+                                HStack(spacing: 4) {
+                                    Image(systemName: model.ghostAhead == true ? "chevron.up" : model.ghostAhead == false ? "chevron.down" : "minus")
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(model.ghostAhead == true ? runningColor : Color.secondary)
+                                        .accessibilityHidden(true)
+                                    Text(ghost)
+                                        .font(.footnote.weight(.semibold))
+                                        .monospacedDigit()
+                                        .lineLimit(1)
+                                }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel("Ghost: \(ghost)")
+                            }
                             HStack(alignment: .firstTextBaseline, spacing: 6) {
                                 metric("Time", value: duration(model.elapsedSeconds))
                                 metric("Distance", value: model.distanceText)
