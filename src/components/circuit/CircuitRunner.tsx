@@ -66,6 +66,10 @@ export default function CircuitRunner({
       className="flex min-h-dvh flex-col bg-background px-[16px]"
       style={{
         paddingTop: "calc(var(--safe-top) + 8px)",
+        // The 16px gutter, clear of the iPhone Duo's side column (0 on a
+        // portrait iPhone).
+        paddingLeft: "calc(var(--safe-left) + 16px)",
+        paddingRight: "calc(var(--safe-right) + 16px)",
         paddingBottom: "calc(var(--safe-bottom) + 16px)",
       }}
     >

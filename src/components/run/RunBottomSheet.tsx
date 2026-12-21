@@ -674,7 +674,7 @@ export default function RunBottomSheet({
       <div
         role="status"
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+0.75rem)] z-50 flex justify-center px-4"
+        className="pointer-events-none fixed left-[var(--safe-left)] right-[var(--safe-right)] top-[calc(var(--safe-top)+0.75rem)] z-50 flex justify-center px-4"
       >
         <AnimatePresence>
           {splitBanner && (
@@ -735,7 +735,7 @@ export default function RunBottomSheet({
           at the top of the map. When expanded, it docks cleanly inside the
           cockpit right above the hero metric. */}
       {!isExpanded && paceZone && (
-        <div className="fixed top-[calc(var(--safe-top)+2.5rem)] left-4 right-4 z-50">
+        <div className="fixed top-[calc(var(--safe-top)+2.5rem)] left-[calc(var(--safe-left)+1rem)] right-[calc(var(--safe-right)+1rem)] z-50">
           <PaceZoneBar
             currentPace={paceZone.currentPace}
             targetPace={paceZone.targetPace}
@@ -750,7 +750,9 @@ export default function RunBottomSheet({
           the panel through `expandRequest` (DESIGN_GUIDE
           §14h). The grip still raises it by keyboard. */}
       <m.div
-        className="fixed left-0 right-0 bottom-0 z-40 flex flex-col rounded-t-[28px]"
+        /* The panel's ground runs to the screen's edges; its figures keep
+           clear of the iPhone Duo's side column (0 on a portrait iPhone). */
+        className="fixed left-0 right-0 bottom-0 z-40 flex flex-col rounded-t-[28px] pl-[var(--safe-left)] pr-[var(--safe-right)]"
         style={{
           top,
           background: `linear-gradient(180deg, ${THEME.surface} 0%, ${THEME.bg} 100%)`,
