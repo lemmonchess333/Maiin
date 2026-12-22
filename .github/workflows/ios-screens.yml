@@ -75,7 +75,8 @@ jobs:
     # Runners vary: the native build took 7.5 minutes on one and 24.5 on
     # another (29 Nov 2026), so a run that must build it on a slow one
     # needs most of this. The build is cached, and a run that reuses it
-    # takes well under.
+    # takes well under. The build step has its own limit, so a build that
+    # stalls leaves the job time to keep its log.
     timeout-minutes: 75
     env:
       FLOWS: ${{ inputs.flows || 'all' }}
@@ -142,11 +143,14 @@ jobs:
       - run: npm ci
 
       # The phone on the newest iOS runtime the SDK covers that has it, made
-      # there when the image has none. It boots in the background while the
-      # app builds (about a minute, 29 Nov 2026), after the cache and npm
-      # have unpacked: a first boot's disk work beside the native build's
-      # unpacking stretched 10 seconds to 5 minutes (run 46296887311).
-      - name: Pick and boot the iPhone Simulator
+      # there when the image has none. It is only chosen here: the install
+      # step boots it, once every build is done. A first boot takes the whole
+      # runner, and nothing beside it finished. The native build ran past 66
+      # and 59 minutes with one (runs 50483851657 and 50599730677) and took
+      # 9.5 without (50866555811); on that run's second attempt, with the
+      # native build from the cache and the boot begun here, the web bundle
+      # was still building after 71 minutes, where it had taken 43 seconds.
+      - name: Pick the iPhone Simulator
         run: |
           set -euo pipefail
           SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)
@@ -208,7 +212,6 @@ jobs:
             echo "SIM_RUNTIME=$RUNTIME"
           } >> "$GITHUB_ENV"
           echo "$NAME on $RUNTIME: $UDID"
-          nohup xcrun simctl bootstatus "$UDID" -b > "$RUNNER_TEMP/boot.log" 2>&1 &
 
       # The Firebase emulators and Maestro both run on the JVM; firebase-tools
       # needs 21 or later.
@@ -252,11 +255,22 @@ jobs:
 
       # The compile check's build and its placeholder Firebase plist: the
       # native Firebase plugins need a plist to start, and nothing they send
-      # reaches a project.
+      # reaches a project. Its own limit, well over the 24.5 minutes a slow
+      # runner took, so a stalled build fails here with its log kept
+      # (`xcodebuild.log`, and `build-ps.log`, the busiest processes every
+      # two minutes) rather than at the job's limit, which keeps nothing.
       - name: Build the app for the Simulator
         if: steps.native.outputs.cache-hit != 'true'
+        timeout-minutes: 30
         run: |
           set -euo pipefail
+          mkdir -p "$OUT"
+          ( while sleep 120; do
+              echo "== $(date -u +%H:%M:%S)"
+              ps -Ao pid,pcpu,pmem,etime,comm -r | head -n 12
+            done ) > "$OUT/build-ps.log" 2>&1 &
+          SAMPLER=$!
+          trap 'kill "$SAMPLER" 2>/dev/null || true' EXIT
           cat > ios/App/App/GoogleService-Info.plist <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -276,8 +290,9 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/tropos-ios-build" \
             -skipPackagePluginValidation \
             -skipMacroValidation \
+            -showBuildTimingSummary \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            build 2>&1 | tee "$OUT/xcodebuild.log"
           mkdir -p "$(dirname "$APP")"
           cp -R "$RUNNER_TEMP/tropos-ios-build/Build/Products/Release-iphonesimulator/App.app" "$APP"
           # The web bundle is this run's, copied in below: kept out of the
@@ -311,12 +326,14 @@ jobs:
           plutil -replace API_KEY -string "AIzaSyA00000000000000000000000000000000" "$PLIST"
           plutil -replace NSAppTransportSecurity -json '{"NSAllowsLocalNetworking":true}' "$APP/Info.plist"
 
-      - name: Install the app on the booted Simulator
-        timeout-minutes: 15
+      # Boots the phone, with the machine to itself (the pick step says why),
+      # as ios-native-compile.yml's launch check does: about 7 minutes for
+      # the boot and the install (21 Dec 2026).
+      - name: Install the app on the Simulator
+        timeout-minutes: 20
         run: |
           set -euo pipefail
           xcrun simctl bootstatus "$SIM_UDID" -b
-          tail -n 3 "$RUNNER_TEMP/boot.log" || true
           # en-GB, the owner's own, before the app first starts.
           xcrun simctl spawn "$SIM_UDID" defaults write "Apple Global Domain" AppleLanguages -array en-GB
           xcrun simctl spawn "$SIM_UDID" defaults write "Apple Global Domain" AppleLocale -string en_GB
@@ -349,6 +366,8 @@ jobs:
         id: signed-out
         if: ${{ !cancelled() && steps.app.outcome == 'success' && env.FLOWS != 'signed-in' }}
         timeout-minutes: 12
+        env:
+          FLOW_SECONDS: "420"
         run: bash scripts/ios/maestro-flow.sh e2e/ios/signed-out.yaml
 
       # The capture rig's seed chain, exactly (iosScreens.test.ts holds the
@@ -356,7 +375,8 @@ jobs:
       - name: Signed-in screens
         id: signed-in
         if: ${{ !cancelled() && steps.app.outcome == 'success' && env.FLOWS != 'signed-out' }}
-        timeout-minutes: 20
+        # The seeds, the flow's own 15 minutes and what it reads after a miss.
+        timeout-minutes: 25
         env:
           E2E_AUTH_EMULATOR: "1"
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
@@ -367,12 +387,17 @@ jobs:
             'npm run seed:e2e && npm run seed:rich && npm run seed:circles && npm run seed:experience && npm run seed:fellbehind && npm run seed:liftreturn && npm run seed:season && bash scripts/ios/maestro-flow.sh e2e/ios/signed-in.yaml'
 
       # The app's native log (XCTest's own lines left out: they are most of
-      # it) and the Firestore emulator's; the console relay's errors.
+      # it) and the Firestore emulator's; the console relay's errors. Reading
+      # the Simulator's log has run past 20 minutes on a busy runner, ahead
+      # of the step that publishes the frames, so both it and the step have
+      # a limit (run 50921905813).
       - name: Keep the logs
         if: ${{ always() && env.SIM_UDID != '' }}
+        timeout-minutes: 5
         run: |
           mkdir -p "$OUT"
-          xcrun simctl spawn "$SIM_UDID" log show --last 30m --style compact \
+          perl -e 'alarm shift; exec @ARGV' 120 \
+            xcrun simctl spawn "$SIM_UDID" log show --last 30m --style compact \
             --predicate 'process == "App" AND subsystem != "com.apple.dt.xctest"' \
             2>&1 | tail -n 20000 > "$OUT/app.log" || true
           grep -E "App Transport Security|NSURLErrorDomain|WebContent" "$OUT/app.log" | tail -n 40 || true
@@ -416,6 +441,7 @@ jobs:
             echo "- \`maestro/<flow>/\`: Maestro's logs, and its own screenshot of a step that failed"
             echo "- \`console.log\`: the web view's console, uncaught errors and refused loads"
             echo "- \`app.log\`, \`firestore-debug.log\`: the app's native log and the Firestore emulator's"
+            echo "- \`xcodebuild.log\`, \`build-ps.log\`: when the native build was made in this run, its log and the busiest processes every two minutes"
           } > "$PUB/README.md"
           cd "$PUB"
           git init -q -b ios-screens
