@@ -99,8 +99,10 @@ const slid = (share: number) => `${(share - 1) * 100}%`;
 const barClass = (size: MacroSize) =>
   cn(
     "relative w-full rounded-full overflow-hidden",
+    /* The row's bar sits at the column's foot, so the three stay in line
+       when one figure is long enough to put its word on a second line. */
     size === "row"
-      ? "h-1 mt-1.5"
+      ? "h-1 mt-auto"
       : size === "compact"
         ? "h-1.5 mt-2"
         : "h-1.5 mt-2.5"
@@ -514,7 +516,7 @@ export default function MacroColumn({
       className={cn(
         "min-w-0 flex-1 flex flex-col bg-transparent border-0 p-0 active:scale-[0.95] focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg",
         row
-          ? "w-full min-h-[44px] items-stretch justify-center text-left"
+          ? "w-full min-h-[44px] items-stretch justify-start text-left"
           : "items-center text-center"
       )}
     >
@@ -549,7 +551,7 @@ export default function MacroColumn({
             direction={swapDirection}
             distance={7}
             delay={swapDelay}
-            className="mt-0.5"
+            className="mt-0.5 pb-1.5"
           >
             {(swapped) => (
               <span className="flex flex-wrap items-baseline gap-x-1">

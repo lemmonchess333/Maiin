@@ -88,6 +88,7 @@ const SCALES = [135, 200] as const;
    and it breaks the same as any other. */
 const IGNORE = [
   ".sr-only",
+  "[data-clipped-now]",
   "svg",
   '[class*="snap-x"]',
   '[class*="overflow-x-auto"]',
@@ -169,6 +170,16 @@ test.describe("large text", () => {
         document.documentElement.style.fontSize = `${s}%`;
       }, scale);
       await page.waitForTimeout(400);
+      /* `@max-[14em]:sr-only` is sr-only at some sizes and not at others,
+         so what is clipped to nothing is read from the drawn page, at each
+         size, and marked for IGNORE. */
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll("body [class*=':sr-only']"))
+          el.toggleAttribute(
+            "data-clipped-now",
+            getComputedStyle(el).clipPath === "inset(50%)"
+          );
+      });
       const breaks = [
         ...(await layoutBreaks(page, "body *", "html", IGNORE)),
         ...(await brokenWords(page, IGNORE)),

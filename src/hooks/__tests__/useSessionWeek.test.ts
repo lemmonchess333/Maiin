@@ -7,7 +7,7 @@
  * restored with `restoreRealTimers`.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, functions: {} }));
@@ -26,8 +26,12 @@ vi.mock("@/lib/auth", () => ({
 
 import { useSessionWeek } from "../useSessionWeek";
 import {
+  deferReads,
   failNextFirestore,
+  pendingReads,
+  releaseAllReads,
   resetFirestore,
+  resumeReads,
   seedFirestore,
   unfiredFailures,
 } from "@/test/firestoreHarness";
@@ -118,6 +122,41 @@ describe("useSessionWeek", () => {
     failNextFirestore("getDoc", { path: "users/u1/programState/current" });
     const { result } = renderHook(() => useSessionWeek(SATURDAY));
     await waitFor(() => expect(result.current.status).toBe("failed"));
+    expect(unfiredFailures()).toEqual([]);
+  });
+
+  /* The muscles card needs the week's lifts and not its runs. It waited
+     for both, so its bars stood empty under "Saved" on a weak signal
+     (TestFlight build 38). */
+  it("hands over the lifts before the runs are read", async () => {
+    seedFirestore({ "users/u1/workouts/w1": savedWorkoutDoc("2026-07-13") });
+    deferReads();
+    const { result } = renderHook(() => useSessionWeek(SATURDAY));
+    await waitFor(() => expect(pendingReads()).toHaveLength(2));
+    await act(async () => releaseAllReads());
+
+    // The runs are asked for next, and have not answered.
+    await waitFor(() => expect(pendingReads()).toContain("users/u1/runs"));
+    expect(result.current.status).toBe("loading");
+    expect(
+      result.current.status === "loading" &&
+        result.current.early?.lifts.map((w) => w.id)
+    ).toEqual(["w1"]);
+
+    resumeReads();
+    await act(async () => releaseAllReads());
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+  });
+
+  it("keeps the lifts when only the runs cannot be read", async () => {
+    seedFirestore({ "users/u1/workouts/w1": savedWorkoutDoc("2026-07-13") });
+    failNextFirestore("getDocs", { path: "users/u1/runs" });
+    const { result } = renderHook(() => useSessionWeek(SATURDAY));
+    await waitFor(() => expect(result.current.status).toBe("failed"));
+    expect(
+      result.current.status === "failed" &&
+        result.current.early?.lifts.map((w) => w.id)
+    ).toEqual(["w1"]);
     expect(unfiredFailures()).toEqual([]);
   });
 

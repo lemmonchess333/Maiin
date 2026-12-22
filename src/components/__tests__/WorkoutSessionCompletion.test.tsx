@@ -1937,8 +1937,8 @@ describe("WorkoutSession — rest timer", () => {
     expect(restLabel()).toContain("3:00");
   });
 
-  /* The docked rest band names the upcoming set and planned load beside the
-     countdown (DS4) while the bottom button remains ready to log it. */
+  /* The set the rest leads to is on the button under the rest, ready to
+     log, and said once: the rest row leaves it out (22 December 2026). */
   it("names the set the rest leads to, as planned (DS4)", () => {
     openSession(writer(), vi.fn(), {
       exerciseId: "bench-press",
@@ -1948,8 +1948,7 @@ describe("WorkoutSession — rest timer", () => {
     });
     logOutstandingSet(0);
     expect(restLabel()).toContain("3:00");
-    expect(restLabel()).toContain("Next · Set 2");
-    expect(restLabel()).toContain("20 kg × 5");
+    expect(restLabel()).not.toContain("Next");
     expect(logButton()).toHaveAccessibleName("Log set 2 · 20 kg × 5");
   });
 

@@ -87,7 +87,8 @@ describe("SessionMuscleMapCard", () => {
     const seen = (text: string) =>
       row.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
     expect(seen("4 main sets")).toBeInTheDocument();
-    expect(seen("8 of 10–20 this week · 2 to go")).toBeInTheDocument();
+    // The heading says it is the week, so the row keeps to one line.
+    expect(seen("8 of 10–20 · 2 to go")).toBeInTheDocument();
     expect(screen.queryByText(/short/)).toBeNull();
     expect(screen.queryByText(/behind/i)).toBeNull();
   });

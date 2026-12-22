@@ -2474,50 +2474,37 @@ phone.
       Motion and open Progress. Passing: every chart is drawn as it
       stands from the first frame, with nothing hidden and nothing moving.
 
-## The workout's docked cards, frosted over the list (DS6 step 5, 2026-11-18)
+## The workout's rest row and foot (DS6 step 5, 2026-11-18; one row, 2026-12-22)
 
-Affects: the workout screen's dock (`WorkoutSession.tsx`: the new best and
-the rest card, `CompactRestTimer.tsx`, `NewBestMoment.tsx`). The set list
-now runs on under the dock, which floats over its foot, frosted (the
-card's colour at 94% on light and 90% on dark over a blur), and the list
-keeps the dock's height as room at its end and as scroll padding. The
-manual Start rest timer (auto-start off) stays under the list in the flow.
-The unit tests pin the structure, the order of the writes and the
-contrast floors; the captures were the real cards in a harness page on a
-desktop Chrome. Scrolling, the blur's cost and `scrollIntoView` with
-scroll padding in WebKit are for a phone.
+Affects: the workout screen's foot (`WorkoutSession.tsx`: the rest,
+`CompactRestTimer.tsx`, and the Log bar). The rest is one solid row joined
+to the top of the Log bar (DESIGN_DECISIONS §14ab); it was a frosted card
+floating over the list. The set list still runs on under it and keeps its
+height as room at its end and as scroll padding. The unit tests pin the
+structure and `homeStart.auth.spec.ts` measures that the workout covers the
+screen; `scrollIntoView` with scroll padding in WebKit is for a phone.
 
-- [ ] **The current set is never under a card.** On a TestFlight build,
+- [ ] **Nothing shows under the workout.** Start a lift from Train, then
+      finish and save it. Passing: on the workout, the review and the
+      finish, the screen is the workout's down to its last pixel, with no
+      strip of Train's list under the Log button or Done. Build 38 showed
+      16 pt of it.
+- [ ] **The current set is never under the rest.** On a TestFlight build,
       start a lift with five or more sets on the first exercise and tick
       sets one by one. Passing: after each tick the next set's row is in
-      view above the rest card, never behind it, and nothing above the
-      set table moves when the rest card arrives.
+      view above the rest, never behind it, and nothing above the set
+      table moves when the rest arrives.
 - [ ] **The last row scrolls clear.** With a rest running, scroll the list
       to its end. Passing: Add exercise and the last row can be scrolled
-      above the rest card and tapped.
-- [ ] **Nothing jumps when a card leaves.** Scroll the list to its end
-      with the rest card up, then let the rest end (or wait out a new
-      best). Passing: the rows stay where they are until you scroll; the
-      room under them goes once you do.
-- [ ] **What is behind is blurred.** Scroll the set table slowly under the
-      rest card in both themes. Passing: the rows show through only as a
-      soft blur, every word on the card reads as before, and in dark mode
-      the card keeps its lighter top edge.
-- [ ] **Taps go where they look.** With the rest card up, tap a row's
-      check in the strip of list showing between the new best and the rest
-      card, and beside the cards. Passing: the row takes the tap; the
-      cards' buttons (+15 s, End rest, Undo) take theirs.
+      above the rest and tapped.
+- [ ] **Nothing jumps when the rest leaves.** Scroll the list to its end
+      with a rest running, then let the rest end. Passing: the rows stay
+      where they are until you scroll; the room under them goes once you
+      do.
 - [ ] **Large text on a small phone.** At the largest standard text size
-      on a 320 pt phone (or Display Zoom), tick a set that is a new best.
-      Passing: both cards show whole or the dock scrolls inside itself,
-      and the exercise strip at the top stays uncovered.
-- [ ] **Reduce Transparency.** Once #3398 is in the build (it sets the
-      attribute this rule reads), turn on Settings, Accessibility, Display
-      & Text Size, Reduce Transparency, and go back to a workout with a
-      rest running. Passing: both cards are solid, with no blur.
-- [ ] **Frames.** Scroll a long set table under the rest card. Passing:
-      no stutter; if there is, the cards go back to solid with their edge
-      (DS6's named risk).
+      on a 320 pt phone (or Display Zoom), tick a set. Passing: the rest
+      shows whole, its buttons on a second line if they need one, and the
+      exercise strip at the top stays uncovered.
 
 ## Race plans the rollover dropped end on the server (2026-10-10)
 

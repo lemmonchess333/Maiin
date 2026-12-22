@@ -291,7 +291,7 @@ function YourWeek({
           sticky positioning keeps clear, so nothing shows beneath it. */}
       <div
         data-slide-foot
-        className="sticky -bottom-5 z-10 -mx-4 -mb-5 mt-auto space-y-3 border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-4 pt-4 pb-5"
+        className="sticky -bottom-5 z-10 -mx-4 -mb-5 mt-auto space-y-3 border-t border-border/35 bg-background px-4 pt-4 pb-5"
       >
         {/* The week's verdict, in words alone (App1 Q12): the 0–100
             score is shown on Progress alone, its number on the lead and

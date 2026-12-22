@@ -38,13 +38,33 @@ describe("the workout card's words", () => {
         { muscle: "Chest", main: 4, helping: 0 },
         { muscle: "Lats", main: 3, helping: 0 },
         { muscle: "Biceps", main: 2, helping: 0 },
+        { muscle: "Calves", main: 1, helping: 0 },
         { muscle: "Glutes", main: 0, helping: 4 },
         { muscle: "Triceps", main: 0, helping: 3 },
         { muscle: "FrontDelts", main: 0, helping: 2 },
         { muscle: "RearDelts", main: 0, helping: 1 },
+        { muscle: "SideDelts", main: 0, helping: 1 },
       ])
     ).toBe(
-      "Quads, hamstrings, chest, lats and 1 more did the main work. Glutes, triceps, front delts and 1 more helped."
+      "Quads, hamstrings, chest, lats and 2 more did the main work. Glutes, triceps, front delts and 2 more helped."
+    );
+  });
+
+  /* "Lats, biceps, front delts, triceps and 1 more" hid the chest behind
+     three words where its name takes one (build 38). */
+  it("names the last muscle rather than counting it as 1 more", () => {
+    expect(
+      sessionMuscleSentence([
+        { muscle: "Lats", main: 9, helping: 0 },
+        { muscle: "Biceps", main: 6, helping: 0 },
+        { muscle: "FrontDelts", main: 5, helping: 0 },
+        { muscle: "Triceps", main: 4, helping: 0 },
+        { muscle: "Chest", main: 3, helping: 0 },
+        { muscle: "RearDelts", main: 0, helping: 4 },
+        { muscle: "UpperBack", main: 0, helping: 3 },
+      ])
+    ).toBe(
+      "Lats, biceps, front delts, triceps and chest did the main work. Rear delts and upper back helped."
     );
   });
 

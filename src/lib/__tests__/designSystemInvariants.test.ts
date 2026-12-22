@@ -704,8 +704,8 @@ describe("DS ratchets — surface-level drift", () => {
       why: "Train's Lift and Run tabs and the Plan page: the next session",
     },
     "src/components/WorkoutSession.tsx": {
-      uses: 2,
-      why: "A workout: the current exercise's set table; and the rest timer's dock, glass floating over the page (§14o), not a plane in it",
+      uses: 1,
+      why: "A workout: the current exercise's set table. The rest is a row of the screen's foot, not a card (§14ab)",
     },
     "src/components/workout/NewBestMoment.tsx": {
       uses: 1,

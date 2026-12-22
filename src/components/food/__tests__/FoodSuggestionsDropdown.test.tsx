@@ -273,6 +273,20 @@ describe("FoodSuggestionsDropdown — empty-focus Log again (wave2 D)", () => {
     ).toBeInTheDocument();
   });
 
+  it("gives each food its drawing, its portion and calories on one line, then Log", () => {
+    renderQuickAdd({
+      items: [
+        makeItem({ name: "Protein Shake", portionSize: "1 bottle", cal: 250 }),
+      ],
+    });
+    const row = screen.getByRole("button", { name: /protein shake/i });
+    expect(row).toHaveAccessibleName(
+      `Protein Shake 1 bottle · 250 ${CALORIE_UNIT} Log`
+    );
+    expect(row.querySelector("img")).toHaveAttribute("aria-hidden", "true");
+    expect(row.lastElementChild).toHaveTextContent(/^Log$/);
+  });
+
   it("frames seeded items as 'Examples' for cold-start accounts", () => {
     renderQuickAdd({ asExamples: true });
     expect(screen.getByText(/examples/i)).toBeInTheDocument();

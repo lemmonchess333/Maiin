@@ -102,8 +102,8 @@ test.describe("the workout screen", () => {
     await page.waitForTimeout(600);
     await shoot(page, "set");
 
-    // The first set logged: the compact frosted rest timer docks cleanly
-    // over the foot of the set table.
+    // The first set logged: the rest, one row joined to the Log bar over
+    // the foot of the set table.
     await log(page).click();
     await expect(endRest(page)).toBeVisible({ timeout: 10_000 });
     await page.waitForTimeout(600);

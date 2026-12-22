@@ -196,6 +196,14 @@ test.describe("Home's Today card", () => {
       await expect(close.locator("../..")).toContainText("Session 1");
       // The full session: a warm-up set, then the bench's 3 planned sets.
       await expect(setsToDo(page)).toHaveCount(4);
+      // It covers the screen to its foot. Train draws it inside a stack
+      // whose spacing once came off its height, and Train's list showed
+      // under the Log button (pinnedLayers.test.ts).
+      const layer = await page.locator("[data-workout-bar]").evaluate((bar) => {
+        const box = bar.closest(".fixed.inset-0")?.getBoundingClientRect();
+        return box ? [box.top, box.bottom] : null;
+      });
+      expect(layer).toEqual([0, 852]);
       // The link is consumed, so a refresh or Back lands on the day.
       await expect(page).toHaveURL(/\/program\?day=0$/);
 

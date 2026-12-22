@@ -26,18 +26,22 @@ import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import type { ProgramState } from "@/features/program/programTypes";
 import { logger } from "@/lib/logger";
 
+/** The week's lifts and the plan, which are read before the runs are. */
+export interface SessionWeekLifts {
+  /** The week's saved lifts, as read: the muscles card counts each
+   *  muscle's week from them (Hist7 call 2). */
+  lifts: Workout[];
+  /** The plan, which the muscles card's ranges are read against. */
+  plan: ProgramState | null;
+}
+
 export type SessionWeekRead =
-  | { status: "loading" }
-  | { status: "failed" }
-  | {
-      status: "ready";
-      week: SessionWeek;
-      /** The week's saved lifts, as read: the muscles card counts each
-       *  muscle's week from them (Hist7 call 2). */
-      lifts: Workout[];
-      /** The plan, which the muscles card's ranges are read against. */
-      plan: ProgramState | null;
-    };
+  /* `early`: the lifts are in and the runs are not, or could not be read.
+     The muscles card needs only the lifts, so it does not wait: on a weak
+     signal its bars stood empty under a session that said Saved. */
+  | { status: "loading"; early?: SessionWeekLifts }
+  | { status: "failed"; early?: SessionWeekLifts }
+  | ({ status: "ready"; week: SessionWeek } & SessionWeekLifts);
 
 const LOADING: SessionWeekRead = { status: "loading" };
 const FAILED: SessionWeekRead = { status: "failed" };
@@ -61,6 +65,7 @@ export function useSessionWeek(
     if (!uid || !weekKey || !key) return;
     let cancelled = false;
     (async () => {
+      let early: SessionWeekLifts | undefined;
       try {
         const { start, end } = weekBounds(weekKey);
         const [planSnap, workouts] = await Promise.all([
@@ -70,6 +75,8 @@ export function useSessionWeek(
         const programState = planSnap.exists()
           ? (planSnap.data() as ProgramState)
           : null;
+        early = { lifts: workouts, plan: programState };
+        if (!cancelled) setRead({ key, result: { status: "loading", early } });
         const windowStart = claimWindowStart(
           today,
           programState?.runDays ?? [],
@@ -98,7 +105,7 @@ export function useSessionWeek(
         });
       } catch (err) {
         logger.warn("[useSessionWeek] read failed", err);
-        if (!cancelled) setRead({ key, result: { status: "failed" } });
+        if (!cancelled) setRead({ key, result: { status: "failed", early } });
       }
     })();
     return () => {

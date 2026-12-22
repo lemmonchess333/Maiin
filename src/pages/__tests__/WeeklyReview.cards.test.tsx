@@ -563,11 +563,12 @@ describe("WeeklyReview — the week's seven days lead", () => {
     renderRecap();
     const next = screen.getByRole("button", { name: "Your best moment" });
     const foot = next.closest("[data-slide-foot]");
+    // Solid, so the counts do not show through as they pass beneath it.
     expect(foot).toHaveClass(
       "sticky",
       "-bottom-5",
       "border-t",
-      "bg-background/95"
+      "bg-background"
     );
     expect(foot).toHaveTextContent("You trained more than your usual week.");
     // Under the counts, so they scroll beneath it.
