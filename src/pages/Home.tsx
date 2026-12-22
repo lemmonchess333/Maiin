@@ -61,6 +61,7 @@ import { useWaterLog } from "@/hooks/useWaterLog";
 import { toast } from "@/lib/toast";
 import { realignResultMessage } from "@/lib/realignCopy";
 import { HomeSkeleton } from "@/components/LoadingSkeleton";
+import { PhotoHeroFrame } from "@/components/home/SessionHero";
 import { useRememberedHeight } from "@/hooks/useRememberedHeight";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { summariseWeek } from "@/lib/weekSummary";
@@ -76,7 +77,6 @@ import {
   heroIsFreeRun,
   heroKicker,
   heroLead,
-  heroWeek,
   nextSessionLine,
   planPosition,
   weekSessions,
@@ -815,15 +815,6 @@ export default function Home() {
   );
   const weekSessionCount = weekSessions(weekCounts);
   const nextSession = nextSessionLine(session.next, session);
-  /* A day with no session leads with the week (owner, 28 November 2026):
-     the hero says the count and the next session, so the week card under
-     it keeps its segments and summary and drops the line that said them. */
-  const weekInHero = heroWeek(
-    session,
-    weekCounts,
-    !workoutsLoading && !savedRunsLoading
-  );
-
   // Relative time string for weight tile
   const weightRelativeTime = useMemo(
     function () {
@@ -1383,18 +1374,16 @@ export default function Home() {
 
   if (!profile) return <HomeSkeleton />;
 
-  const lead = heroLead(session);
-  const homeBleed =
-    !heroPlaceholder &&
-    !trainingUnavailable &&
-    (lead === "lift" || lead === "run")
-      ? lead
-      : null;
+  /* Every hero is a photograph behind the header, and so is the frame that
+     holds its place. A plan that could not be read, or a lifting day with
+     no workout linked, opens on a notice instead. */
+  const overPhoto =
+    heroPlaceholder || (!trainingUnavailable && heroLead(session) !== null);
 
   return (
     <PageShell
       {...pullBindProps}
-      bleed={homeBleed}
+      overPhoto={overPhoto}
       /* The launch animation waits for this before it sets its mark down
          on the header's, so it reveals today's session and food and not
          their loading placeholders (LaunchSplash, bounded by its
@@ -1514,10 +1503,9 @@ export default function Home() {
               // not jump when the session lands. On the day's first visit
               // that is not known: a session day's is the guess, and a rest
               // day's hero, which is shorter, still moves the page once.
-              <div
-                className="h-[310px] rounded-2xl bg-muted motion-safe:animate-pulse"
-                style={heroHeight ? { height: heroHeight } : undefined}
-              />
+              <div style={heroHeight ? { height: heroHeight } : undefined}>
+                <PhotoHeroFrame photo={null} data-hero-pending="" />
+              </div>
             ) : trainingUnavailable ? (
               <Banner
                 variant="neutral"
@@ -1545,7 +1533,6 @@ export default function Home() {
                       liftUnit={resolveLiftUnit(profile?.liftingWeightUnit)}
                       freeRunLine={freeRunLine}
                       lastSetsOf={lastSetsOf}
-                      week={weekInHero}
                       isPro={isPro}
                       navigate={function (p: string) {
                         closePeek();
@@ -1589,14 +1576,13 @@ export default function Home() {
                     className: "space-y-2 px-4 pt-3.5 pb-3",
                   })}
                 >
-                  {!weekInHero && (
-                    <WeekSessions
-                      done={weekSessionCount.done}
-                      of={weekSessionCount.of}
-                      extra={weekSessionCount.extra}
-                      next={nextSession}
-                    />
-                  )}
+                  <WeekSessions
+                    done={weekSessionCount.done}
+                    of={weekSessionCount.of}
+                    extra={weekSessionCount.extra}
+                    counted={!workoutsLoading && !savedRunsLoading}
+                    next={nextSession}
+                  />
                   <WeekStrip
                     todayKey={todayKey}
                     dayMap={weeklyDayMap}

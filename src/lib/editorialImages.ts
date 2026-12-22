@@ -8,7 +8,8 @@
  * photograph only for a place or a community (a race, a Space), each
  * challenge its own medal (`MedalArt`, Soc16), and the feed the person's
  * routes, figures and photos. Recorded in GLOSSARY.md under "Editorial
- * imagery".
+ * imagery". Home's hero has a set of its own (`homePhotos.ts`): people
+ * training, for the person's own session.
  *
  * HOW TO ADD PHOTOS (operator): drop licensed images with recorded
  * provenance into `src/assets/editorial/` as `space-<spaceId>` — see the

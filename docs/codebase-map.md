@@ -343,14 +343,13 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
 - **Home screen built from:** the header (the date as a kicker, with the
   plan's position or a first session beside it, then the streak chip and
   the avatar; "Today" is the h1 for screen readers only, DS4) →
-  StackedCTACards, the hero (LiftCTACard / RunCTACard / RestDayCard drawn
-  by SessionHero: the session's name, its focus and minutes, its picture,
-  one line against last time, one neutral Start; a day's second session
-  is a compact card under it; on a day with no session, a rest day or a
-  free run, it leads with the week's count and the next session instead,
-  its picture smaller (`heroWeek`, owner 2026-11-28); the words are
-  `homeHero.ts`'s) → the week
-  card: WeekSessions (left out when the hero says it) over WeekStrip's
+  StackedCTACards, the hero (LiftCTACard / RunCTACard / RestDayCard /
+  FirstMealCard drawn by SessionHero on a photograph of the day's kind of
+  session, which runs up behind the header and the status bar: the facts,
+  the session's name, one line against last time, one neutral Start; a
+  day's second session is a compact card under it. `homePhotos.ts` picks
+  the photograph, `usePhotoCover.ts` measures how far it runs, and the
+  words are `homeHero.ts`'s) → the week card: WeekSessions over WeekStrip's
   seven segments, then WeekSummary
   (what the count is made of, and the days with food logged) beside
   WeeklyReviewEntry (a link while a review waits) → DayPeekCard (the

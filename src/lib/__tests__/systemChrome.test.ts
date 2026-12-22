@@ -41,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stop();
+  delete document.documentElement.dataset.cover;
 });
 
 describe("systemChrome", () => {
@@ -62,6 +63,29 @@ describe("systemChrome", () => {
     expect(setStyle).toHaveBeenLastCalledWith({ style: "DARK" });
 
     document.documentElement.classList.remove("dark");
+    await settle();
+    await settle();
+    expect(setStyle).toHaveBeenLastCalledWith({ style: "LIGHT" });
+  });
+
+  it("over Home's photograph the text is light in the light theme too", async () => {
+    native.value = true;
+    document.documentElement.className = "";
+    stop = startSystemChromeSync();
+    await settle();
+    expect(setStyle).toHaveBeenLastCalledWith({ style: "LIGHT" });
+
+    document.documentElement.dataset.cover = "top";
+    await settle();
+    await settle();
+    expect(setStyle).toHaveBeenLastCalledWith({ style: "DARK" });
+    setStyle.mockClear();
+    document.documentElement.dataset.cover = "under";
+    await settle();
+    await settle();
+    expect(setStyle).not.toHaveBeenCalled();
+
+    delete document.documentElement.dataset.cover;
     await settle();
     await settle();
     expect(setStyle).toHaveBeenLastCalledWith({ style: "LIGHT" });

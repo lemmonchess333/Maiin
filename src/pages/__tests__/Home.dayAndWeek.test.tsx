@@ -182,7 +182,11 @@ vi.mock("@/hooks/useHomeData", () => ({
   }),
 }));
 vi.mock("@/hooks/useLifetimeRunStats", () => ({
-  useLifetimeRunStats: () => ({ runCount: 0, loading: false, refresh: vi.fn() }),
+  useLifetimeRunStats: () => ({
+    runCount: 0,
+    loading: false,
+    refresh: vi.fn(),
+  }),
 }));
 vi.mock("@/features/program/useHomeProgram", () => ({
   useHomeProgram: () => ({
@@ -425,15 +429,11 @@ function renderHome() {
 }
 
 /** The week's count ("1 of 2 sessions this week"): the line above the
- *  segments, or on a day with no session the hero's, which leads with the
- *  week (owner, 2026-11-28); the page says it once either way. A week
- *  with one discipline says its lifts or runs here and nowhere else
+ *  segments, which the page says once. A week with one discipline says its lifts or runs here and nowhere else
  *  (Trim1 call 1). */
 function weekCount(): string {
   expect(screen.getAllByText(/sessions? this\s+week/)).toHaveLength(1);
-  const line =
-    document.querySelector("[data-hero-week-line]") ??
-    screen.getByText(/sessions? this\s+week/);
+  const line = screen.getByText(/sessions? this\s+week/);
   return (line.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
@@ -444,13 +444,19 @@ function weekPart(key: "lifts" | "runs" | "food"): string | null {
   return part ? (part.textContent ?? "").replace(/\s+/g, " ").trim() : null;
 }
 
-/** The rest hero's next session with its day, under the week it leads
- *  with ("Pull A tomorrow"). Null when it names none; its suggestion is
- *  there either way. */
+/** The next session a rest day names, as read. Tomorrow's is on the hero
+ *  ("Pull A" over "Tomorrow"); one further off is the week card's ("Easy
+ *  30 on Friday"), and the hero gives the day its suggestion instead. */
 function restCardNext(): string | null {
-  expect(screen.getByText("A walk or some mobility helps.")).toBeTruthy();
-  const next = document.querySelector("[data-hero-week-next]");
-  return next ? (next.textContent ?? "").replace(/\s+/g, " ").trim() : null;
+  const hero = document.querySelector<HTMLElement>("[data-hero]")!;
+  const tomorrow = within(hero).queryByText("Tomorrow");
+  if (tomorrow)
+    return `${tomorrow.previousElementSibling?.textContent} tomorrow`;
+  expect(within(hero).getByText("A walk or some mobility helps.")).toBeTruthy();
+  return (
+    screen.queryByText(/ on (Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day$/)
+      ?.textContent ?? null
+  );
 }
 
 /* 2026 dates, chosen for their weekday: 27 September is a Sunday and

@@ -1,12 +1,11 @@
 /**
- * HeroMotion: Home's hero picture as a flipbook. It plays its cycles,
+ * HeroMotion: a form drawing as a flipbook (sign-in's lifter). It plays its cycles,
  * then rests on its first frame; it never moves under Reduce Motion.
  * The animation frame clock is driven by hand, so each frame is counted.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, act } from "@testing-library/react";
 import HeroMotion from "../HeroMotion";
-import SessionHero from "../SessionHero";
 import {
   heroMotionCycles,
   heroMotionFor,
@@ -177,59 +176,7 @@ describe("HeroMotion", () => {
   });
 });
 
-describe("the hero's picture", () => {
-  it("is the flipbook where the drawing has one, the still where not", () => {
-    const { container, rerender } = render(
-      <SessionHero
-        sport="run"
-        title="Easy run"
-        picture={{ src: "/form-art/run-easy.webp", motion: SHEET }}
-      />
-    );
-    expect(container.querySelector("[data-hero-motion]")).not.toBeNull();
-    expect(container.querySelector("img")).toBeNull();
-
-    rerender(
-      <SessionHero
-        sport="run"
-        title="Easy run"
-        picture={{ src: "/form-art/run-easy.webp", motion: null }}
-      />
-    );
-    expect(container.querySelector("[data-hero-motion]")).toBeNull();
-    expect(container.querySelector("img")?.getAttribute("src")).toBe(
-      "/form-art/run-easy.webp"
-    );
-  });
-
-  it("remounts the flipbook cleanly when the lead lift changes", async () => {
-    const rowSheet = heroMotionFor("form-art/barbell-row.webp")!;
-    const benchSheet = heroMotionFor("form-art/bench-press.webp")!;
-    const { container, rerender } = render(
-      <SessionHero
-        sport="lift"
-        title="Pull A"
-        picture={{ src: "/form-art/barbell-row.webp", motion: rowSheet }}
-      />
-    );
-    const firstNode = container.querySelector("[data-hero-motion]");
-    expect(firstNode).not.toBeNull();
-
-    rerender(
-      <SessionHero
-        sport="lift"
-        title="Push A"
-        picture={{ src: "/form-art/bench-press.webp", motion: benchSheet }}
-      />
-    );
-    const secondNode = container.querySelector(
-      "[data-hero-motion]"
-    ) as HTMLElement;
-    expect(secondNode).not.toBeNull();
-    expect(secondNode).not.toBe(firstNode);
-    expect(secondNode.style.backgroundImage).toContain("bench-press.webp");
-  });
-
+describe("a drawing's flipbook", () => {
   it("moves for about five seconds, in whole loops", () => {
     // Six frames at 12 fps is half a second a loop: ten loops.
     expect(heroMotionCycles(SHEET)).toBe(10);

@@ -1300,6 +1300,23 @@ select.ds-input:focus {
   backdrop-filter: none;
 }
 
+/* Over Home's photograph (`data-cover`, usePhotoCover.ts): nothing at the
+   top of the page, where the photograph runs behind the clock, and a dark
+   cover in both themes once the page has scrolled and the date passes
+   under it. */
+:root[data-cover] .ds-safe-top-occluder {
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--stage) / 0.84) 0%,
+    hsl(var(--stage) / 0.84) calc(100% - 12px),
+    hsl(var(--stage) / 0) 100%
+  );
+  transition: opacity 160ms var(--ease-out);
+}
+:root[data-cover="top"] .ds-safe-top-occluder {
+  opacity: 0;
+}
+
 /* The launch overlay. index.html paints #boot-splash with these classes
    while the bundle loads, but only once public/init.js has marked the
    document `booting` (never under automation, never without JS, so the
@@ -1687,6 +1704,183 @@ html.launching [data-brand-mark] {
     background-image: none;
     border: 1px solid CanvasText;
     box-shadow: none;
+  }
+}
+
+/* ─── THE PHOTOGRAPH ON HOME (owner, 22 December 2026) ──────────
+   Today's session on a photograph that fills the top of the screen: from
+   behind the status bar and the header down to the foot of the hero, its
+   lower half darkened to the app's near-black for the words
+   (`PhotoHeroFrame`, SessionHero.tsx; what may go in it is in
+   src/assets/home/README.md). `usePhotoCover` measures how far the
+   photograph runs past the hero: `--cover-top` up to the top of the
+   screen, `--cover-left` and `--cover-right` out to its sides. */
+.photo-hero {
+  --cover-ground: 240 10% 6%; /* the dark page, in both themes */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  /* The photograph's height less what is above the hero, so a taller
+     header (large text, a trial's last days) takes its room from it. */
+  min-height: calc(clamp(430px, 65svh, 640px) - var(--cover-top, 0px));
+  padding-bottom: 20px;
+}
+.dark .photo-hero {
+  padding-bottom: 4px;
+}
+/* Behind the page and its header, which are drawn over it: the hero makes
+   no stacking context, and nothing above it may (a transform on a parent
+   would also move the photograph's edges to that parent's). */
+.photo-hero__photo {
+  position: absolute;
+  z-index: -1;
+  top: calc(-1 * var(--cover-top, 0px));
+  right: calc(-1 * var(--cover-right, 0px));
+  bottom: 0;
+  left: calc(-1 * var(--cover-left, 0px));
+  overflow: hidden;
+  background-color: hsl(var(--cover-ground));
+  border-radius: 0 0 28px 28px;
+  pointer-events: none;
+}
+/* On the dark page the photograph fades into the page itself. */
+.dark .photo-hero__photo {
+  border-radius: 0;
+}
+.photo-hero__photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  opacity: 0;
+  transition: opacity 260ms var(--ease-out);
+}
+.photo-hero__photo img[data-shown] {
+  opacity: 1;
+}
+/* The header's shade: the date, the plan's week and the clock at 4.5:1 or
+   more over the brightest spot of every photograph in the set
+   (homePhotos.test.ts measures it from these stops). */
+.photo-hero__photo::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--safe-top) + 170px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0.8) 0,
+    hsl(var(--cover-ground) / 0.66) calc(var(--safe-top) + 62px),
+    hsl(var(--cover-ground) / 0) 100%
+  );
+}
+/* The words' shade is as tall as the words (`--cover-words`, measured) and
+   a run-up above them, so a title on two lines or a readiness note is as
+   readable as one line. It is part of the photograph, under the header: at
+   the largest text sizes the words begin right beneath it. */
+.photo-hero__photo::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  height: calc(var(--cover-words, 230px) + 150px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0) 0,
+    hsl(var(--cover-ground) / 0.2) 60px,
+    hsl(var(--cover-ground) / 0.62) 140px,
+    hsl(var(--cover-ground) / 0.84) 210px,
+    hsl(var(--cover-ground)) 100%
+  );
+}
+.photo-hero__words {
+  position: relative;
+  z-index: 10;
+}
+.photo-hero__title {
+  font-family: "Archivo Cover", var(--font-sans);
+  font-style: italic;
+  font-weight: 900;
+  font-size: min(var(--title-size), var(--title-cap), var(--title-fit));
+  line-height: 0.98;
+  letter-spacing: -0.02em;
+}
+/* A column of its own on a wide screen (a desktop, the iPhone Duo open):
+   the photograph is the hero's card, and the header stays the page's. */
+@media (min-width: 768px) {
+  .photo-hero,
+  .dark .photo-hero {
+    min-height: 460px;
+    padding: 20px;
+    border-radius: 24px;
+  }
+  .photo-hero__photo,
+  .dark .photo-hero__photo {
+    border-radius: 24px;
+  }
+  .photo-hero__photo::after {
+    content: none;
+  }
+}
+
+/* Words on a photograph, dark in both themes. `dark` beside this class
+   sets the dark palette's own steps; the `--color-*` names the utilities
+   read were worked out at the page's root, in the page's theme, so they
+   are worked out again here, all of them (SessionHero.photo.test.tsx). The
+   quiet grey is lighter than the dark page's, for the photograph under it. */
+.dark.on-photo {
+  --muted-foreground: 240 6% 88%;
+  --color-background: hsl(var(--background));
+  --color-foreground: hsl(var(--foreground));
+  --color-card: hsl(var(--card));
+  --color-card-foreground: hsl(var(--card-foreground));
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+  --color-primary-strong: hsl(var(--primary-strong));
+  --color-running: hsl(var(--running));
+  --color-running-strong: hsl(var(--running-strong));
+  --color-running-fill: hsl(var(--running-fill));
+  --color-lifting-strong: hsl(var(--lifting-strong));
+  --color-lifting-fill: hsl(var(--lifting-fill));
+  --color-lifting: hsl(var(--lifting));
+  --color-nutrition: hsl(var(--nutrition));
+  --color-nutrition-fill: hsl(var(--nutrition-fill));
+  --color-nutrition-strong: hsl(var(--nutrition-strong));
+  --color-muted: hsl(var(--muted));
+  --color-muted-foreground: hsl(var(--muted-foreground));
+  --color-border: hsl(var(--border));
+  --color-segment-selected: hsl(var(--segment-selected));
+  --color-segment-selected-foreground: hsl(var(--segment-selected-foreground));
+  --color-track: hsl(var(--track));
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-strong: hsl(var(--destructive-strong));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-destructive-bg: hsl(var(--destructive-bg));
+  --color-teal: hsl(var(--teal));
+  --color-teal-foreground: hsl(var(--teal-foreground));
+  --color-success: hsl(var(--success));
+  --color-success-strong: hsl(var(--success-strong));
+  --color-success-foreground: hsl(var(--success-foreground));
+  --color-success-bg: hsl(var(--success-bg));
+  --color-warning: hsl(var(--warning));
+  --color-warning-strong: hsl(var(--warning-strong));
+  --color-warning-foreground: hsl(var(--warning-foreground));
+  --color-warning-bg: hsl(var(--warning-bg));
+  --color-achievement: hsl(var(--achievement));
+  --color-achievement-strong: hsl(var(--achievement-strong));
+  --color-achievement-bg: hsl(var(--achievement-bg));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-hero__photo img {
+    transition: none;
+  }
+}
+/* Windows' high contrast draws words in its own colours on its own
+   ground, so the photograph behind them goes. */
+@media (forced-colors: active) {
+  .photo-hero__photo {
+    display: none;
   }
 }
 

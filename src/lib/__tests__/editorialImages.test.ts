@@ -1,7 +1,7 @@
 /**
  * Editorial imagery — the set as a whole.
  *
- * Photographs are for places and communities only: a race shows its real
+ * These photographs are for places and communities only: a race shows its real
  * place and a Space its cover. A challenge carries no photograph; its
  * picture is its own medal (Soc16), as Strava's, Nike Run Club's and
  * Garmin's challenges are badge art. A stock photo of someone else on a

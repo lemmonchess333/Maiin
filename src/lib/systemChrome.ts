@@ -11,6 +11,10 @@
  * The theme is the `dark` class on <html>, which three places set
  * (`public/init.js`, `auth.tsx`, Settings → Units & appearance). Rather
  * than ask each of them to remember this, it watches the class.
+ *
+ * Home's photograph is dark in both themes and runs behind the status bar,
+ * so while it is there (`data-cover`, usePhotoCover.ts) the text is light
+ * whatever the theme.
  */
 import { isNativePlatform } from "./platform";
 
@@ -37,6 +41,7 @@ function loadStatusBar(): Promise<StatusBarHolder | null> {
 }
 
 let lastDark: boolean | null = null;
+let lastLightText: boolean | null = null;
 
 /** `rgb(14, 14, 17)` → `#0e0e11`: theme-color is hex everywhere else
  *  (index.html, the manifest), and e2e/pwa.spec.ts reads it as hex. */
@@ -52,22 +57,28 @@ function toHex(rgb: string): string | null {
 /** Match the chrome to the theme now. Cheap to call repeatedly. */
 function syncSystemChrome(): void {
   if (typeof document === "undefined") return;
-  const dark = document.documentElement.classList.contains("dark");
-  if (dark === lastDark) return;
-  lastDark = dark;
+  const root = document.documentElement;
+  const dark = root.classList.contains("dark");
+  if (dark !== lastDark) {
+    lastDark = dark;
+    // The browser bar takes the page's own ground, read back rather than
+    // restated, so it follows the --background token.
+    const meta = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]'
+    );
+    const ground = toHex(getComputedStyle(document.body).backgroundColor);
+    if (meta && ground) meta.content = ground;
+  }
 
-  // The browser bar takes the page's own ground, read back rather than
-  // restated, so it follows the --background token.
-  const meta = document.querySelector<HTMLMetaElement>(
-    'meta[name="theme-color"]'
-  );
-  const ground = toHex(getComputedStyle(document.body).backgroundColor);
-  if (meta && ground) meta.content = ground;
-
+  const lightText = dark || root.dataset.cover !== undefined;
+  if (lightText === lastLightText) return;
+  lastLightText = lightText;
   if (!isNativePlatform()) return;
   // Capacitor's DARK style is light text, for a dark page.
   void loadStatusBar().then((holder) =>
-    holder?.plugin.setStyle({ style: dark ? "DARK" : "LIGHT" }).catch(() => {})
+    holder?.plugin
+      .setStyle({ style: lightText ? "DARK" : "LIGHT" })
+      .catch(() => {})
   );
 }
 
@@ -78,7 +89,7 @@ export function startSystemChromeSync(): () => void {
   const observer = new MutationObserver(syncSystemChrome);
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["class"],
+    attributeFilter: ["class", "data-cover"],
   });
   return () => observer.disconnect();
 }
@@ -86,5 +97,6 @@ export function startSystemChromeSync(): () => void {
 /** Test seam: forget the last theme seen. */
 export function __resetSystemChromeForTests(): void {
   lastDark = null;
+  lastLightText = null;
   statusBarPromise = null;
 }

@@ -3,8 +3,7 @@ import { Check, ChevronRight, Play } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
-import { formArtCutoutUrl, sessionLeadArt } from "@/lib/formArtCutouts";
-import { heroMotionFor } from "@/lib/heroMotion";
+import { liftPhoto } from "@/lib/homePhotos";
 import {
   cardSessionMinutes,
   type PricedExercise,
@@ -41,13 +40,11 @@ type LiftCardExercise = Partial<PricedExercise> &
  * (`layOutWeek`), and the day card keeps the skip with its Restore. A workout already under way offers Resume in
  * Start's place (`InProgressStrip`).
  *
- * The picture is the first exercise in the day that has released art,
- * cut out of its black backdrop (`formArtCutouts`), and the line under it
- * is that lift as the plan asks for it today against the last time it was
- * done (`liftHeroLine`), the saved session Train's row lists under it
- * (`lastSetsOf`). A day with no art shows no picture rather than a
- * stand-in. No rationale: the reasons stay behind "Why this session" on
- * Train (DS4 call 5).
+ * The photograph is the day's kind of session (`liftPhoto`), and the line
+ * under the title is its lead lift as the plan asks for it today against
+ * the last time it was done (`liftHeroLine`), the saved session Train's
+ * row lists under it (`lastSetsOf`). No rationale: the reasons stay behind
+ * "Why this session" on Train (DS4 call 5).
  *
  * Readiness (whole-app grill Q41) sits above Start on the hero when Home
  * passes it: the morning question, or a word and its fact, and on a
@@ -128,10 +125,6 @@ export default function LiftCTACard({
   const minutes = useMemo(
     () => cardSessionMinutes(nextWorkout.exercises, rest),
     [nextWorkout.exercises, rest]
-  );
-  const art = useMemo(
-    () => sessionLeadArt(nextWorkout.exercises)?.cutout ?? null,
-    [nextWorkout.exercises]
   );
   /* The line is a prescription against last time, so only a day still to
      train has one, as on Train. Saving a session moves the day on (next
@@ -253,17 +246,11 @@ export default function LiftCTACard({
       category={category}
       title={title}
       meta={meta}
-      picture={
-        art
-          ? {
-              src: formArtCutoutUrl(art),
-              className: "exercise-drawing",
-              width: art.width,
-              height: art.height,
-              motion: heroMotionFor(art.src),
-            }
-          : null
-      }
+      photo={liftPhoto({
+        dayType: nextWorkout.dayType,
+        title,
+        muscleGroups,
+      })}
       line={line}
       action={action}
       preview={{

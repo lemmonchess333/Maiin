@@ -1,0 +1,110 @@
+import pushIncline from "@/assets/home/home-push-incline-press.webp";
+import pushDumbbell from "@/assets/home/home-push-dumbbell-press.webp";
+import pullRow from "@/assets/home/home-pull-dumbbell-row.webp";
+import pullUp from "@/assets/home/home-pull-pull-up.webp";
+import legsFront from "@/assets/home/home-legs-front-squat.webp";
+import legsBack from "@/assets/home/home-legs-back-squat.webp";
+import legsDeadlift from "@/assets/home/home-legs-deadlift.webp";
+import fullKettlebell from "@/assets/home/home-full-body-kettlebell.webp";
+import runCityNight from "@/assets/home/home-run-city-night.webp";
+import runStoneSteps from "@/assets/home/home-run-stone-steps.webp";
+import runStreetCrew from "@/assets/home/home-run-street-crew.webp";
+import runNightCrew from "@/assets/home/home-run-night-crew.webp";
+import runTempo from "@/assets/home/home-run-tempo.webp";
+import runIntervals from "@/assets/home/home-run-intervals.webp";
+import runLong from "@/assets/home/home-run-long-forest.webp";
+import runRace from "@/assets/home/home-run-race-day.webp";
+import restCoffee from "@/assets/home/home-rest-coffee.webp";
+import restBench from "@/assets/home/home-rest-bench.webp";
+import restLaugh from "@/assets/home/home-rest-laugh.webp";
+import { parseLocalDate } from "@/lib/dateHelpers";
+import type { RunTemplate } from "@/lib/workoutTemplates";
+
+/**
+ * The photograph behind Home's session (owner, 22 December 2026).
+ *
+ * Which one is decided by the session, not at random: a lift by what the
+ * day trains and its letter in the week ("Pull B" keeps its own picture
+ * from week to week), a run by its kind, and an easy run or a rest day by
+ * the date, so two days running never show the same one. What may go in
+ * this set, and where each file comes from, is in
+ * `src/assets/home/README.md`.
+ */
+export const HOME_PHOTOS = {
+  push: [pushIncline, pushDumbbell],
+  pull: [pullRow, pullUp],
+  /* The programme's first leg day leads with squats and its second with
+     deadlifts (`programEngine.ts`, "Legs — Deadlift Focus"). */
+  legs: [legsFront, legsDeadlift],
+  lower: [legsBack, legsDeadlift],
+  /* Not the first push or pull picture, so a week of push, pull, legs,
+     upper and lower shows five. */
+  upper: [pullUp, pushDumbbell],
+  full: [fullKettlebell, legsFront, pushDumbbell, pullRow],
+  easy: [runCityNight, runStreetCrew, runStoneSteps, runNightCrew],
+  tempo: [runTempo],
+  intervals: [runIntervals],
+  long: [runLong],
+  race: [runRace],
+  rest: [restCoffee, restBench, restLaugh],
+} as const satisfies Record<string, readonly string[]>;
+
+type LiftSet = "push" | "pull" | "legs" | "lower" | "upper" | "full";
+
+const DAY_TYPE_SET: Record<string, LiftSet> = {
+  push: "push",
+  pull: "pull",
+  legs: "legs",
+  lower: "lower",
+  upper: "upper",
+  full: "full",
+  full_body: "full",
+};
+
+/** What a day a person named themselves trains, by its first muscle. */
+const MUSCLE_SET: [RegExp, LiftSet][] = [
+  [/^(chest|shoulders|delts|triceps)/i, "push"],
+  [/^(back|lats|upper back|traps|biceps|forearms)/i, "pull"],
+  [/^(quads|hamstrings|glutes|calves|legs|adductors)/i, "legs"],
+];
+
+const at = (set: readonly string[], n: number): string =>
+  set[((n % set.length) + set.length) % set.length];
+
+/** Days since the epoch, for a rotation that moves on every day. */
+function dayNumber(dateKey: string): number {
+  const d = parseLocalDate(dateKey);
+  return Math.round(
+    Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000
+  );
+}
+
+export function liftPhoto(day: {
+  dayType: string;
+  /** The day as its card names it ("Pull B"); its letter picks between a
+   *  set's photographs. */
+  title: string;
+  /** "Back · Biceps", for a day whose type names no split. */
+  muscleGroups?: string;
+}): string {
+  const muscles = day.muscleGroups ?? "";
+  const set =
+    DAY_TYPE_SET[day.dayType] ??
+    MUSCLE_SET.find(([re]) => re.test(muscles))?.[1] ??
+    "full";
+  const letter = /\b([A-G])$/.exec(day.title)?.[1];
+  return at(HOME_PHOTOS[set], letter ? letter.charCodeAt(0) - 65 : 0);
+}
+
+export function runPhoto(
+  /** Null for a free run. */
+  type: RunTemplate["type"] | null | undefined,
+  todayKey: string
+): string {
+  const set = HOME_PHOTOS[type ?? "easy"];
+  return at(set, dayNumber(todayKey));
+}
+
+export function restPhoto(todayKey: string): string {
+  return at(HOME_PHOTOS.rest, dayNumber(todayKey));
+}

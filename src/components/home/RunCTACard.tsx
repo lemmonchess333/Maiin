@@ -6,12 +6,10 @@ import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { unlockSpeech } from "@/lib/speechUnlock";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
-import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
-import { RUN_POSE_CUTOUTS } from "@/lib/runPoses.data";
-import { heroMotionFor } from "@/lib/heroMotion";
+import { runPhoto } from "@/lib/homePhotos";
 import type { RacePaceWork } from "@/lib/racePace";
 import { runSessionName } from "@/lib/runSessionAbout";
-import { runHeroLine, type HeroLine, type HeroWeek } from "@/lib/homeHero";
+import { runHeroLine, type HeroLine } from "@/lib/homeHero";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { ScheduledRunDay } from "@/features/program/runScheduler";
 import {
@@ -35,9 +33,8 @@ import { isHeatAdjustable } from "@/lib/heatAdjustment";
  * finished or skipped run says so instead of offering Start, and a run
  * under way offers Resume in its place. The hero names the run and its
  * dose, and its line is the run in its own numbers (`runHeroLine`); why
- * this run matters lives in Train's day details ("Why this run"). A
- * runner is its picture, as the lift hero draws its lead lift: the fast
- * stride for a tempo, intervals or a race (`runPoseFor`). A free run has
+ * this run matters lives in Train's day details ("Why this run"). Its
+ * photograph is the run's kind (`runPhoto`). A free run has
  * no plan to put in numbers, so its line is the week's distance, which
  * Home reads and words (`freeRunHeroLine`). A planned session on a race
  * plan past its free week never reaches it: `todaySession` leaves it out of
@@ -58,7 +55,6 @@ export default function RunCTACard({
   freeLine = null,
   variant = "hero",
   readiness = null,
-  week = null,
 }: {
   todayRun: ScheduledRunDay | null;
   /** A long run that finishes at race pace says so in its name
@@ -96,9 +92,6 @@ export default function RunCTACard({
   } | null;
   /** `compact`: the second session of a day with two, under the hero. */
   variant?: "hero" | "compact";
-  /** A free run's hero leads with the week (`heroWeek`, owner 28 November
-   *  2026): no run is planned, so the week is what the day can say. */
-  week?: HeroWeek | null;
 }) {
   const tmpl = todayRun
     ? RUN_TEMPLATES.find(function (t) {
@@ -108,7 +101,6 @@ export default function RunCTACard({
   /* A run day with no planned run yet (a new plan, or a legacy schedule)
      is a free run, the name Train's Run tab gives the same choice. */
   const runLabel = runSessionName(tmpl, racePace, unit, "Free run");
-  const pose = runPoseFor(tmpl?.type);
 
   // HOME-ACTION-01: a terminal/reconciliation run must not relaunch the run
   // flow, so it gets no Start. No todayRun (cold-start) is startable.
@@ -123,8 +115,8 @@ export default function RunCTACard({
 
   // The hero opens today's run in Train's Run tab to look it over; Start
   // begins the run. A finished or skipped run has no Start.
-  const dayTarget =
-    "/program?tab=run&rday=" + (todayKey ?? localDateString(new Date()));
+  const day = todayKey ?? localDateString(new Date());
+  const dayTarget = "/program?tab=run&rday=" + day;
   /* No rationale and no plan week on the hero: the plan's position is the
      kicker's beside the date, and the reasons are Train's ("Why this
      run"). */
@@ -249,15 +241,9 @@ export default function RunCTACard({
       variant={variant}
       title={runLabel}
       meta={meta}
-      picture={{
-        src: runPoseUrl(pose),
-        motion: heroMotionFor(RUN_POSE_CUTOUTS[pose].src),
-        width: RUN_POSE_CUTOUTS[pose].width,
-        height: RUN_POSE_CUTOUTS[pose].height,
-      }}
+      photo={runPhoto(tmpl?.type, day)}
       line={line}
       action={action}
-      week={variant === "hero" ? week : null}
       preview={{
         label: tmpl ? `Open ${runLabel} in Train` : "Open today in Train",
         onOpen: function () {

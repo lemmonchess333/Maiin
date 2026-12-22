@@ -528,4 +528,16 @@ describe("PageShell atmospheric bleed", () => {
     expect(runBleed).not.toBeNull();
     expect(runBleed).toHaveClass("page-bleed", "page-bleed--run");
   });
+
+  it("draws its header light over a photograph, and in the page's theme otherwise", () => {
+    const header = (el: HTMLElement) => el.querySelector("header");
+    const { container, rerender } = render(
+      <PageShell title="Home" overPhoto>
+        x
+      </PageShell>
+    );
+    expect(header(container)).toHaveClass("dark", "on-photo");
+    rerender(<PageShell title="Home">x</PageShell>);
+    expect(header(container)).not.toHaveClass("on-photo");
+  });
 });

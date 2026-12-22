@@ -64,6 +64,8 @@ or coloured `rgba()` into components.
   area on dark and <= 15% on light, with one leading domain hue and at most
   three hues. A screen's largest patch of colour is user data (ring, segments,
   route, lit muscles, or colour-bleed hero wash), never a generic button.
+  Home's photograph is outside the budget: its colour is skin, clothes and
+  light on a dark ground.
 - **Filled `bg-primary` pairs with `text-primary-foreground`**, never
   `text-white` (dark-mode primary is near-white). Small domain text (< 24 px)
   uses `-strong` tokens (`text-lifting-strong`, `text-running-strong`,
@@ -88,7 +90,7 @@ or coloured `rgba()` into components.
 
 ## 3. Typography
 
-**Two font families only — never add a third:**
+**Two font families only — never add a third** (Archivo comes in two cuts):
 
 1. **Barlow** (`src/styles/barlow.css`, 4 static weights `400 / 500 / 600 / 700`,
    `size-adjust: 106%`, `font-synthesis-weight: none`) — all UI copy, inline
@@ -98,6 +100,9 @@ or coloured `rgba()` into components.
    **Arena display register only**: finish screens (`.ds-display-finish`),
    live run HUD, countdowns, rest rings, load steppers, 3D medals, flyovers,
    and share cards (`64–120 px`, width `110–125%`, weight `850–900`, italic).
+   Home's session title is the one everyday use, from an 11 KB static cut
+   (`src/styles/archivo-cover.css`, `.photo-hero__title`), because Home is the
+   first paint.
 
 ### Type scale (additive Dynamic Type)
 
@@ -108,7 +113,7 @@ headings (`text-h3`–`text-display`) and `text-xl`–`text-5xl` scale additivel
 | Token          | Base size | Line-height | Role                                                        |
 | -------------- | --------- | ----------- | ----------------------------------------------------------- |
 | `text-display` | 48 px     | 1.05        | Hero KPI figures                                            |
-| `text-hero`    | 36 px     | 1.08        | Home hero title (`SessionHero`)                             |
+| `text-hero`    | 36 px     | 1.08        | Train's session card, a race's hero                         |
 | `text-h1`      | ~31 px    | 1.15        | Page titles (`PageShell`, onboarding questions)             |
 | `text-h2`      | 25 px     | 1.20        | Secondary hero titles (Train Up next)                       |
 | `text-h3`      | 20 px     | 1.25        | Page section headings (`SectionHeading` `page`)             |
@@ -237,6 +242,13 @@ reference at `/dev/ui`):
   text, with everything below stepping down. Cards are for things you act on;
   read-only sections sit on the flat page with hairline dividers. No nested
   cards.
+- **Home's hero is a photograph** (owner, 22 December 2026): today's kind of
+  session, from the top of the screen down behind the header, with the facts,
+  the name in Archivo italic, one line of numbers and the one filled button on
+  its dark lower half. Words on a photograph sit in `dark on-photo` and hold
+  4.5:1 (3:1 for the title) over its brightest spot, which
+  `homePhotos.test.ts` measures. What may be in the picture:
+  `src/assets/home/README.md`.
 - **Live workout & PRs:** Live logging keeps steppers unobstructed at all
   times. Mid-workout PRs fire `haptic("newBest")`, mark the set chip gold, and
   show a compact, tap-to-dismiss top-bar pill (`NewBestMoment` `variant="pill"`,
@@ -283,7 +295,7 @@ reference at `/dev/ui`):
 
 - [ ] Only closed-palette tokens (`bg-*` / `THEME.*` / `useMacroPalette()`), no hardcoded hex or coloured `rgba()`.
 - [ ] Sport coding intact (purple = lifting, coral = running, orange = nutrition, teal = water, gold = PRs; chrome neutral).
-- [ ] Barlow (`400–700`) for UI, `font-mono`, and `font-figure`; Archivo (`font-arena`) for Arena display register only; sentence case, no em dashes.
+- [ ] Barlow (`400–700`) for UI, `font-mono`, and `font-figure`; Archivo (`font-arena`) for the Arena display register and Home's session title only; sentence case, no em dashes.
 - [ ] Named radii (`rounded-2xl`/`xl`/`full`), elevation utilities (`card-shadow`/`surface-flat`), and motion tokens (`EASE_*`/`SPRING_*`/`DURATION_*`) with `transition-all` avoided and `data-motion-driven` on `m.button`.
 - [ ] Primitives used (`Button`, `IconButton`, `Card`, `BottomSheet`, `Dialog`, `.ds-input`), >= 44 px targets, semantic `haptic(...)`.
 - [ ] Verified in **light and dark** mode, Reduce Motion, Reduce Transparency, and sparse/loading/error states.
