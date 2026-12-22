@@ -477,7 +477,8 @@ screen's one full-width main action. It landed with the Home hero build:
 the `neutral` variant (`bg-foreground text-background`), and
 `designSystemInvariants.test.ts`, which pins the variants and names the
 screens' one full-width neutral button (`NEUTRAL_MAIN_ACTIONS`: Home's
-Start workout and Start run). A day's second session, on its compact card
+Start workout and Start run, and since §14ac Log a meal on a new person's
+rest day). A day's second session, on its compact card
 under the hero, keeps its sport's filled Start at its own size. The live
 workout's bar (Log set, Next exercise, Finish workout) is the same
 neutral button, at 64 pt since the owner made it the screen's one big
