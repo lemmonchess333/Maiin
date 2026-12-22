@@ -366,6 +366,8 @@ jobs:
         id: signed-out
         if: ${{ !cancelled() && steps.app.outcome == 'success' && env.FLOWS != 'signed-in' }}
         timeout-minutes: 12
+        env:
+          FLOW_SECONDS: "420"
         run: bash scripts/ios/maestro-flow.sh e2e/ios/signed-out.yaml
 
       # The capture rig's seed chain, exactly (iosScreens.test.ts holds the
@@ -373,7 +375,8 @@ jobs:
       - name: Signed-in screens
         id: signed-in
         if: ${{ !cancelled() && steps.app.outcome == 'success' && env.FLOWS != 'signed-out' }}
-        timeout-minutes: 20
+        # The seeds, the flow's own 15 minutes and what it reads after a miss.
+        timeout-minutes: 25
         env:
           E2E_AUTH_EMULATOR: "1"
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
@@ -384,12 +387,17 @@ jobs:
             'npm run seed:e2e && npm run seed:rich && npm run seed:circles && npm run seed:experience && npm run seed:fellbehind && npm run seed:liftreturn && npm run seed:season && bash scripts/ios/maestro-flow.sh e2e/ios/signed-in.yaml'
 
       # The app's native log (XCTest's own lines left out: they are most of
-      # it) and the Firestore emulator's; the console relay's errors.
+      # it) and the Firestore emulator's; the console relay's errors. Reading
+      # the Simulator's log has run past 20 minutes on a busy runner, ahead
+      # of the step that publishes the frames, so both it and the step have
+      # a limit (run 50921905813).
       - name: Keep the logs
         if: ${{ always() && env.SIM_UDID != '' }}
+        timeout-minutes: 5
         run: |
           mkdir -p "$OUT"
-          xcrun simctl spawn "$SIM_UDID" log show --last 30m --style compact \
+          perl -e 'alarm shift; exec @ARGV' 120 \
+            xcrun simctl spawn "$SIM_UDID" log show --last 30m --style compact \
             --predicate 'process == "App" AND subsystem != "com.apple.dt.xctest"' \
             2>&1 | tail -n 20000 > "$OUT/app.log" || true
           grep -E "App Transport Security|NSURLErrorDomain|WebContent" "$OUT/app.log" | tail -n 40 || true
