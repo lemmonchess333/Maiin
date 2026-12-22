@@ -47,9 +47,11 @@ export function andList(items: readonly string[]): string {
 }
 
 /** Names up to `max` of them, then how many more: "quads, lats and 2
- *  more". Capitalised, as it opens a sentence. */
+ *  more". One past `max` is named too, since "and 1 more" takes the room
+ *  its name would. Capitalised, as it opens a sentence. */
 function namedList(muscles: readonly JudgementMuscle[], max: number): string {
-  const names = muscles.slice(0, max).map(inSentence);
+  const shown = muscles.length === max + 1 ? muscles.length : max;
+  const names = muscles.slice(0, shown).map(inSentence);
   const rest = muscles.length - names.length;
   const text = andList(rest > 0 ? [...names, `${rest} more`] : names);
   return text.charAt(0).toUpperCase() + text.slice(1);

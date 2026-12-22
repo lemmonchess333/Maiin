@@ -15,6 +15,7 @@ import {
   Star,
   Pencil,
 } from "lucide-react";
+import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -63,7 +64,8 @@ const GHOST_CLICK_SUPPRESS_MS = 400;
  * beside a pencil it read as a caption rather than what the tap does.
  * "Select" only fills the box and "Choose portion" opens a sheet, so they
  * stay in the row's grey. It is a
- * label on a row that is already the control, not a second control.
+ * label on a row that is already the control, not a second control; on a
+ * row that logs it stands at the row's end, where the thumb expects an add.
  *
  * The rows carry an explicit `min-h-11`. Single-line at `py-2.5` they
  * measured ~40px — under the 44px Tropos target — and the second line
@@ -77,7 +79,7 @@ function RowAction({ verb }: { verb: "Log" | "Select" | "Choose portion" }) {
       className={cn(
         "text-micro",
         verb === "Log"
-          ? "font-semibold text-nutrition-strong"
+          ? "shrink-0 rounded-full bg-nutrition/10 px-2.5 py-1 font-semibold text-nutrition-strong"
           : "font-medium text-muted-foreground"
       )}
     >
@@ -348,7 +350,7 @@ function FoodSuggestionsDropdown({
           {quickAdd.items.map((item) => (
             <div
               key={item.key}
-              className="flex items-center border-b border-border/30 last:border-0"
+              className="@container flex items-center border-b border-border/30 last:border-0"
             >
               <button
                 type="button"
@@ -375,22 +377,33 @@ function FoodSuggestionsDropdown({
                   userSelect: "none",
                 }}
                 className={cn(
-                  "flex-1 min-w-0 min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2",
+                  "flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-1 text-left transition-colors hover:bg-muted/80 @max-[14em]:flex-col @max-[14em]:items-start @max-[14em]:gap-1.5",
                   quickAdd.adding !== null && "opacity-60 cursor-not-allowed"
                 )}
               >
-                <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
-                  {item.name}
-                  <span className="block text-micro text-muted-foreground font-normal">
+                {/* The diary's own drawing of the food (`FoodRow`), so the
+                    same meal looks the same in both places. */}
+                <img
+                  src={foodArtUrl(foodArtKindFor([item.name]))}
+                  alt=""
+                  aria-hidden="true"
+                  decoding="async"
+                  draggable={false}
+                  className="pointer-events-none size-10 shrink-0 select-none rounded-lg bg-muted object-contain p-0.5 @max-[14em]:hidden"
+                />
+                <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground @max-[14em]:w-full">
+                  {item.name}{" "}
+                  <span className="block text-xs font-normal text-muted-foreground">
                     {item.kind === "recipe" || item.recipe
                       ? `Recipe · ${item.portionSize}`
                       : item.portionSize}{" "}
-                    · <RowAction verb={item.example ? "Select" : "Log"} />
+                    ·{" "}
+                    <span className="whitespace-nowrap font-mono tabular-nums">
+                      {item.cal} {CALORIE_UNIT}
+                    </span>
                   </span>
-                </span>
-                <span className="w-full min-w-0 break-words text-xs text-muted-foreground font-mono tabular-nums">
-                  {item.cal} {CALORIE_UNIT}
-                </span>
+                </span>{" "}
+                <RowAction verb={item.example ? "Select" : "Log"} />
               </button>
               {quickAdd.onEditPortion && !item.example && (
                 <IconButton
@@ -493,7 +506,7 @@ function FoodSuggestionsDropdown({
           {pantryResults.map((p) => (
             <div
               key={`pantry-${p.id}`}
-              className="ds-cv-food-row flex items-center border-b border-border/30 last:border-0"
+              className="@container ds-cv-food-row flex items-center border-b border-border/30 last:border-0"
             >
               <button
                 type="button"
@@ -502,22 +515,30 @@ function FoodSuggestionsDropdown({
                   haptic("light");
                   onSelectPantry(p);
                 }}
-                className="flex-1 min-w-0 min-h-11 px-4 py-2.5 text-left hover:bg-muted/80 transition-colors flex flex-col items-start gap-2"
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 pl-4 pr-1 text-left transition-colors hover:bg-muted/80 @max-[14em]:flex-col @max-[14em]:items-start @max-[14em]:gap-1.5"
               >
-                <span className="w-full min-w-0 break-words text-sm font-medium text-foreground">
-                  {p.name}
-                  <span className="block text-micro text-muted-foreground font-normal">
+                <img
+                  src={foodArtUrl(foodArtKindFor([p.name]))}
+                  alt=""
+                  aria-hidden="true"
+                  decoding="async"
+                  draggable={false}
+                  className="pointer-events-none size-10 shrink-0 select-none rounded-lg bg-muted object-contain p-0.5 @max-[14em]:hidden"
+                />
+                <span className="min-w-0 flex-1 break-words text-sm font-medium text-foreground @max-[14em]:w-full">
+                  {p.name}{" "}
+                  <span className="block text-xs font-normal text-muted-foreground">
                     {p.kind === "recipe" || p.recipe
                       ? `Recipe · ${p.servingSize}`
-                      : p.servingSize}{" "}
-                    · <RowAction verb="Log" />
+                      : p.servingSize}
+                  </span>{" "}
+                  <span className="block text-xs font-normal text-muted-foreground font-mono tabular-nums">
+                    {Math.round(p.calories)} {CALORIE_UNIT} · P{" "}
+                    {Math.round(p.protein)}g · C {Math.round(p.carbs)}g · F{" "}
+                    {Math.round(p.fat)}g
                   </span>
-                </span>
-                <span className="w-full min-w-0 break-words text-xs text-muted-foreground font-mono tabular-nums">
-                  {Math.round(p.calories)} {CALORIE_UNIT} · P{" "}
-                  {Math.round(p.protein)}g · C {Math.round(p.carbs)}g · F{" "}
-                  {Math.round(p.fat)}g
-                </span>
+                </span>{" "}
+                <RowAction verb="Log" />
               </button>
               {onEditPantryPortion && (
                 <IconButton

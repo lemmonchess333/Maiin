@@ -741,6 +741,17 @@ body {
   overflow-x: clip;
 }
 
+/* A layer pinned to the screen takes no margin from the page it is written
+   in. `space-y-*` puts a bottom margin on every child but the last, and a
+   fixed box that sets both its top and its bottom gives that margin up out
+   of its own height: the live workout, drawn inside Train's `space-y-4`
+   page, stopped 16px short of the screen's foot and showed Train's list
+   under it (TestFlight build 38). Unlayered, so it beats the stack's rule.
+   pinnedLayers.test.ts holds it. */
+.fixed:is(.inset-0, .top-0, .bottom-0) {
+  margin-block: 0;
+}
+
 /* ─── SCROLLBAR SUPPRESSION (app shell) ─────────────────────
    The iOS/Android webview renders a persistent desktop-style scrollbar
    down the right edge of every page (visible in the TestFlight device

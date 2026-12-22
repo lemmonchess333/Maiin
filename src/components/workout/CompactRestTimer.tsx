@@ -30,17 +30,21 @@ export interface RestNextSet {
   name: string;
   load: string;
   exerciseName?: string;
-  /** True when the upcoming set belongs to the exercise already active on
-   *  screen, so the rest dock skips repeating the same anatomical cutout. */
+  /** True when the upcoming set belongs to the exercise already on screen,
+   *  whose next set the Log button names. */
   sameExercise?: boolean;
 }
 
 /**
- * Compact rest band docked over the foot of the set table (Pol1, DS4):
- * stays slim (~116 px) so the active set rows stay visible behind it,
- * keeps the Archivo countdown figure tappable for quick duration presets,
- * shows the upcoming set + load beside a compact emptying ring, and pairs
- * `-15 s`, `+15 s`, and `End rest` with tactile haptics.
+ * The rest between sets, as one row on top of the Log button: the ring
+ * and the time left (tap for quick durations), then −15 s, +15 s and End
+ * rest. It was a floating card of two rows, 115px tall, that covered a
+ * whole set and left a strip of the list showing between it and the Log
+ * button (TestFlight build 38); a row on the same ground takes half that.
+ *
+ * The Log button under it already says the next set of the same lift
+ * ("Log set 2 · 15 kg × 10"), so a line for what comes next is there only
+ * when the rest leads to another exercise.
  */
 export default function CompactRestTimer({
   seconds,
@@ -60,91 +64,125 @@ export default function CompactRestTimer({
   const done = seconds >= target;
   const remaining = Math.max(0, target - seconds);
   const elapsed = target > 0 ? Math.min(1, seconds / target) : 1;
-  const showThumb = Boolean(next && !next.sameExercise);
+  const newExercise = next && !next.sameExercise ? next : null;
 
   return (
     <div
-      className="@container space-y-1 px-3 py-2"
+      className="@container space-y-1 px-4 pt-2"
       role="group"
       aria-label="Rest timer"
     >
-      {/* Row 1: ring, compact countdown, upcoming set summary, and status. */}
-      <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <button
-            type="button"
+      {newExercise && (
+        <div className="flex min-w-0 items-center gap-2">
+          <ExerciseThumb exerciseId={newExercise.exerciseId} size="sm" />
+          <p className="min-w-0 leading-tight">
+            <span className="block truncate text-xs text-muted-foreground">
+              Next ·{" "}
+              {newExercise.exerciseName ? `${newExercise.exerciseName} · ` : ""}
+              {newExercise.name}
+            </span>
+            <span className="block truncate text-xs font-semibold font-mono tabular-nums text-foreground">
+              {newExercise.load}
+            </span>
+          </p>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <button
+          type="button"
+          onClick={() => {
+            haptic("light");
+            setPresetsOpen((open) => !open);
+          }}
+          aria-expanded={presetsOpen}
+          aria-label={`Rest time remaining ${clock(remaining)}. Tap to pick a quick duration`}
+          className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition-transform"
+        >
+          {/* On a 320px phone the ring gives its room to the buttons, which
+              keeps the rest on one row. The time beside it says the same. */}
+          <svg
+            viewBox="0 0 36 36"
+            className="size-[28px] shrink-0 -rotate-90 @max-[19em]:hidden"
+            aria-hidden="true"
+          >
+            <circle
+              cx="18"
+              cy="18"
+              r="15"
+              fill="none"
+              strokeWidth="4"
+              stroke="hsl(var(--muted-foreground) / 0.22)"
+            />
+            <circle
+              cx="18"
+              cy="18"
+              r="15"
+              fill="none"
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeDasharray={RING}
+              strokeDashoffset={done ? 0 : RING * elapsed}
+              className={cn(
+                "transition-[stroke-dashoffset] duration-1000 ease-linear",
+                done ? "stroke-success" : "stroke-lifting"
+              )}
+            />
+          </svg>
+          <span className="ds-display-figure ds-display-rest whitespace-nowrap text-foreground">
+            {clock(remaining)}
+          </span>
+        </button>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+          {done && (
+            <span className="whitespace-nowrap text-xs font-semibold text-foreground">
+              Rest done
+            </span>
+          )}
+          {!done && target - seconds > 0 && (
+            <Button
+              variant="secondary"
+              className={cn(
+                "whitespace-nowrap px-2.5 text-xs",
+                SECONDARY_ON_CARD_EDGE
+              )}
+              aria-label="Remove 15 seconds of rest"
+              onClick={() => {
+                haptic("light");
+                onExtend(-15);
+              }}
+            >
+              <span>
+                −<span className="font-mono tabular-nums">15</span> s
+              </span>
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            className={cn(
+              "whitespace-nowrap px-2.5 text-xs",
+              SECONDARY_ON_CARD_EDGE
+            )}
+            aria-label="Add 15 seconds of rest"
             onClick={() => {
               haptic("light");
-              setPresetsOpen((open) => !open);
+              onExtend(15);
             }}
-            aria-expanded={presetsOpen}
-            aria-label={`Rest time remaining ${clock(remaining)}. Tap to pick a quick duration`}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-safe:transition-transform"
           >
-            <svg
-              viewBox="0 0 36 36"
-              className="size-[28px] shrink-0 -rotate-90"
-              aria-hidden="true"
-            >
-              <circle
-                cx="18"
-                cy="18"
-                r="15"
-                fill="none"
-                strokeWidth="4"
-                stroke="hsl(var(--muted-foreground) / 0.22)"
-              />
-              <circle
-                cx="18"
-                cy="18"
-                r="15"
-                fill="none"
-                strokeWidth="4"
-                strokeLinecap="round"
-                strokeDasharray={RING}
-                strokeDashoffset={done ? 0 : RING * elapsed}
-                className={cn(
-                  "transition-[stroke-dashoffset] duration-1000 ease-linear",
-                  done ? "stroke-success" : "stroke-lifting"
-                )}
-              />
-            </svg>
-            <span className="ds-display-figure ds-display-rest whitespace-nowrap text-foreground">
-              {clock(remaining)}
+            <span>
+              +<span className="font-mono tabular-nums">15</span> s
             </span>
-          </button>
-          {next && (
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              {showThumb && (
-                <ExerciseThumb
-                  exerciseId={next.exerciseId}
-                  size="sm"
-                  className="@max-[19em]:hidden"
-                />
-              )}
-              <p className="min-w-0 leading-tight">
-                <span className="block truncate text-xs text-muted-foreground">
-                  Next ·{" "}
-                  {!next.sameExercise && next.exerciseName
-                    ? `${next.exerciseName} · `
-                    : ""}
-                  {next.name}
-                </span>
-                <span className="block truncate text-xs font-semibold font-mono tabular-nums text-foreground">
-                  {next.load}
-                </span>
-              </p>
-            </div>
-          )}
+          </Button>
+          <Button
+            variant="ghost"
+            className="whitespace-nowrap px-2.5 text-xs"
+            onClick={() => {
+              haptic("light");
+              onStop();
+            }}
+          >
+            End rest
+          </Button>
         </div>
-        <span
-          className={cn(
-            "shrink-0 whitespace-nowrap text-xs",
-            done ? "font-semibold text-foreground" : "text-muted-foreground"
-          )}
-        >
-          {done ? "Rest done" : "Rest"}
-        </span>
       </div>
       {presetsOpen && (
         <div
@@ -171,52 +209,6 @@ export default function CompactRestTimer({
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-border/35 pt-1.5">
-        {!done && target - seconds > 0 && (
-          <Button
-            variant="secondary"
-            className={cn(
-              "whitespace-nowrap px-2.5 text-xs",
-              SECONDARY_ON_CARD_EDGE
-            )}
-            aria-label="Remove 15 seconds of rest"
-            onClick={() => {
-              haptic("light");
-              onExtend(-15);
-            }}
-          >
-            <span>
-              −<span className="font-mono tabular-nums">15</span> s
-            </span>
-          </Button>
-        )}
-        <Button
-          variant="secondary"
-          className={cn(
-            "whitespace-nowrap px-2.5 text-xs",
-            SECONDARY_ON_CARD_EDGE
-          )}
-          aria-label="Add 15 seconds of rest"
-          onClick={() => {
-            haptic("light");
-            onExtend(15);
-          }}
-        >
-          <span>
-            +<span className="font-mono tabular-nums">15</span> s
-          </span>
-        </Button>
-        <Button
-          variant="ghost"
-          className="whitespace-nowrap px-2.5 text-xs"
-          onClick={() => {
-            haptic("light");
-            onStop();
-          }}
-        >
-          End rest
-        </Button>
-      </div>
     </div>
   );
 }

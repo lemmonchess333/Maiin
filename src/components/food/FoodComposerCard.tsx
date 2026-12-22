@@ -192,12 +192,15 @@ function FoodComposerCard({
               by a layer under the three, so each of them, the text box
               included, is the full height of the row. It is one row at
               every width: the pencil and the camera are 92px between
-              them, which leaves the text 196px on a 320px phone. */}
-          <div className="relative flex min-w-0 items-stretch rounded-xl has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary">
+              them, which leaves the text 196px on a 320px phone. Focus is
+              one ring, in food's orange, drawn over the box's own edge: a
+              white ring outside an orange one read as two boxes, and a tap
+              on a phone's text box always counts as `:focus-visible`. */}
+          <div className="group/field relative flex min-w-0 items-stretch">
             <div
               aria-hidden="true"
               data-field-box=""
-              className="ds-input-box pointer-events-none absolute inset-0"
+              className="ds-input-box pointer-events-none absolute inset-0 group-has-[textarea:focus-visible]/field:outline-2 group-has-[textarea:focus-visible]/field:-outline-offset-1 group-has-[textarea:focus-visible]/field:outline-nutrition-strong"
               style={{
                 borderColor:
                   inputFocused || voiceListening

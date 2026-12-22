@@ -402,7 +402,10 @@ export default function SessionCompleteScreen({
     saved && savedWorkoutId
       ? sessionWeekState({
           model: muscleModel,
-          read: weekRead,
+          read:
+            weekRead.status !== "ready" && weekRead.early
+              ? { status: "ready", ...weekRead.early }
+              : weekRead,
           profile,
           sessionDay,
           sessionId: savedWorkoutId,
@@ -887,7 +890,7 @@ export default function SessionCompleteScreen({
             filled button, neutral (DS4 call 1a); Share is its outline, and
             opens the session's card. */}
           {saved && (
-            <div className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-5 pt-2.5 pb-[calc(0.4rem+var(--safe-bottom))]">
+            <div className="sticky bottom-0 z-10 -mx-5 mt-auto border-t border-border/35 bg-background px-5 pt-2.5 pb-[calc(0.4rem+var(--safe-bottom))]">
               <div className="flex gap-3">
                 <Button
                   variant="outline"

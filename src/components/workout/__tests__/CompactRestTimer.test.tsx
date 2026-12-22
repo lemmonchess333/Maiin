@@ -22,7 +22,6 @@ describe("CompactRestTimer", () => {
   it("reads the time left as minutes and seconds", () => {
     row(6, 90);
     const group = screen.getByRole("group", { name: "Rest timer" });
-    expect(group).toHaveTextContent("Rest");
     expect(group).toHaveTextContent("1:24");
   });
 
@@ -116,7 +115,9 @@ describe("CompactRestTimer", () => {
     expect(group.querySelector("[data-thumb]")).not.toBeNull();
   });
 
-  it("omits the duplicate exercise drawing when resting between sets of the same lift", () => {
+  /* The Log button right under the row says "Log set 2 · 15 kg × 10", and a
+     second line of it here cost the set table a row (build 38). */
+  it("leaves the next set of the same lift to the Log button", () => {
     render(
       <CompactRestTimer
         seconds={10}
@@ -132,8 +133,8 @@ describe("CompactRestTimer", () => {
       />
     );
     const group = screen.getByRole("group", { name: "Rest timer" });
-    expect(group).toHaveTextContent("Next · Set 2");
-    expect(group).toHaveTextContent("15 kg × 10");
+    expect(group).not.toHaveTextContent("Next");
+    expect(group).not.toHaveTextContent("15 kg × 10");
     expect(group.querySelector("[data-thumb]")).toBeNull();
   });
 

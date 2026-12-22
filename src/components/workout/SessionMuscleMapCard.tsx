@@ -237,7 +237,7 @@ function SessionRow({
             <span className="font-mono tabular-nums">
               {rangeText(range.landmark)}
             </span>{" "}
-            {when} ·{" "}
+            ·{" "}
             <span
               className={cn(
                 "font-semibold",

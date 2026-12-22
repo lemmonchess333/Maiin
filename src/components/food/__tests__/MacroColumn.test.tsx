@@ -625,6 +625,17 @@ describe("MacroColumn — the row form", () => {
     expect(track.style.boxShadow).toBe("");
   });
 
+  /* "10,152g of 196g" takes two lines where "280g of 381g" takes one, and
+     centred columns then put Protein's name and bar out of line with the
+     other two (build 38). Names start together and bars end together. */
+  it("keeps the three names and bars in line when one figure wraps", () => {
+    const { container } = drawRow();
+    expect(container.querySelector("[data-macro]")).toHaveClass(
+      "justify-start"
+    );
+    expect(container.querySelector("[data-macro-bar]")).toHaveClass("mt-auto");
+  });
+
   it("is at least 44px tall and fills its column", () => {
     const { container } = drawRow();
     expect(container.querySelector("[data-macro]")).toHaveClass(

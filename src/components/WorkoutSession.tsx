@@ -80,7 +80,6 @@ import {
 } from "@/features/program/superset";
 
 import { Button } from "@/components/ui/Button";
-import { cardClasses } from "@/components/ui/cardClasses";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import {
   FIELD_EDGE,
@@ -4075,13 +4074,14 @@ export default function WorkoutSession({
           </Button>
         </div>
 
-        {/* Frosted rest dock floating cleanly over the foot of the list. Only
-          the compact rest timer docks here; New best notices live non-blockingly
-          in the top header bar so the set table stays clear. */}
+        {/* The rest, over the foot of the list and joined to the Log bar: one
+          footer on the page's own ground, so no row shows between the two.
+          Only the rest docks here; New best notices live non-blockingly in
+          the top header bar so the set table stays clear. */}
         <div
           ref={setDock}
           data-workout-dock
-          className="pointer-events-none relative z-10 -mt-[var(--dock-h,0px)] flex max-h-[var(--dock-room,100%)] shrink-0 flex-col overflow-y-auto pt-2"
+          className="pointer-events-none relative z-10 -mt-[var(--dock-h,0px)] flex max-h-[var(--dock-room,100%)] shrink-0 flex-col overflow-y-auto"
         >
           <AnimatePresence initial={false}>
             {rest && (
@@ -4091,12 +4091,7 @@ export default function WorkoutSession({
                 animate={{ opacity: 1 }}
                 exit={reduceMotion ? undefined : { opacity: 0 }}
                 transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
-                className={cardClasses({
-                  size: "compact",
-                  padded: false,
-                  className:
-                    "pointer-events-auto mx-4 mb-3 shrink-0 dock-glass",
-                })}
+                className="pointer-events-auto shrink-0 border-t border-border/50 bg-background"
               >
                 <WorkoutRestTimer
                   key={rest.id}
@@ -4143,7 +4138,13 @@ export default function WorkoutSession({
           finishes), with inline Undo beside it for 4 s after logging. */}
         <div
           data-workout-bar
-          className="border-t border-border/50 bg-background px-4 py-3 short:py-2"
+          /* The screen's own safe-area padding is the room under the button,
+             so the bar adds only what is missing on a phone with a home
+             button. Both together left 46px empty under it. */
+          className={cn(
+            "@container bg-background px-4 pb-[max(0.25rem,calc(0.75rem-var(--safe-bottom)))]",
+            rest ? "pt-2" : "border-t border-border/50 pt-3 short:pt-2"
+          )}
         >
           <div className="flex items-stretch gap-2">
             {lastCompleted && (
@@ -4154,7 +4155,9 @@ export default function WorkoutSession({
                 leftIcon={<RotateCcw className="size-4" aria-hidden="true" />}
                 className="shrink-0 px-3.5 text-sm font-semibold"
               >
-                Undo
+                {/* At the largest text on a narrow phone the arrow stands
+                    alone, so Log keeps inside the screen. */}
+                <span className="@max-[14em]:sr-only">Undo</span>
               </Button>
             )}
             {(() => {
@@ -4208,7 +4211,7 @@ export default function WorkoutSession({
               return (
                 <Button
                   variant="neutral"
-                  className="h-auto flex-1 py-2 text-base"
+                  className="h-auto min-w-0 flex-1 py-2 text-base @max-[14em]:px-3 @max-[14em]:[&>span:has(>svg)]:hidden"
                   fullWidth
                   onClick={() => {
                     stopRest();
@@ -4219,11 +4222,17 @@ export default function WorkoutSession({
                 >
                   {focusSet ? (
                     <span className="text-balance">
-                      Log {focusType === "warmup" ? "warm-up" : "set"}{" "}
-                      <span className="font-mono tabular-nums">
-                        {setOrdinal(currentSets, currentSetIndex)}
+                      {/* Whole on a 320px phone, where it broke at the
+                          hyphen; larger text may still wrap it. */}
+                      <span className="whitespace-nowrap @max-[14em]:whitespace-normal">
+                        Log {focusType === "warmup" ? "warm-up" : "set"}{" "}
+                        <span className="font-mono tabular-nums">
+                          {setOrdinal(currentSets, currentSetIndex)}
+                        </span>
                       </span>{" "}
-                      <span className="text-sm font-semibold opacity-75">
+                      {/* The row in hand shows the same weight and reps, so
+                          at the largest text the button keeps to its verb. */}
+                      <span className="text-sm font-semibold opacity-75 @max-[14em]:sr-only">
                         ·{" "}
                         <span className="font-mono tabular-nums">
                           {nextSetLoad(focusSet, currentExercise, liftUnit)}

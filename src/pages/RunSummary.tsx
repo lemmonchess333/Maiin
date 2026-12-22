@@ -2857,7 +2857,7 @@ export default function RunSummary() {
             doneShown) && (
             <div
               data-testid="summary-footer"
-              className="sticky bottom-0 z-10 mt-4 border-t border-border/35 bg-background/95 backdrop-blur-sm transparency-reduce:backdrop-blur-none transparency-reduce:bg-background px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
+              className="sticky bottom-0 z-10 mt-4 border-t border-border/35 bg-background px-4 pt-3 pb-[calc(0.75rem+var(--safe-bottom))]"
             >
               {canShowRetrySave({ saveStatus }) ? (
                 /* A failed save keeps its answer where Save run was: the
