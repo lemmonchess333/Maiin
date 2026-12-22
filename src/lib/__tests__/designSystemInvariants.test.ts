@@ -184,15 +184,16 @@ describe("D15 · DS invariant — touch-target primitive (44px floor)", () => {
   });
 
   it("the IconButton primitive's DEFAULT (md) size keeps the 44px floor", () => {
-    // size-11 = 44px square. Same cascade risk as Button — header chrome / close
-    // buttons all rely on this default. (sm is intentionally size-9; not pinned.)
+    // size-[44px] = 44px square (px, like Button and Toggle, so header chrome
+    // and close buttons stay 44pt at larger text sizes). (sm is 36px.)
     const iconButton = readFileSync(
       resolve(srcRoot, "components/ui/IconButton.tsx"),
       "utf8"
     );
-    expect(iconButton, "IconButton md size must keep size-11 (44px)").toMatch(
-      /md:\s*"size-11"/
-    );
+    expect(
+      iconButton,
+      "IconButton md size must keep size-[44px] (44px)"
+    ).toMatch(/md:\s*"size-\[44px\]"/);
   });
 });
 
@@ -1084,12 +1085,51 @@ describe("DS ratchets — surface-level drift", () => {
     expect(offenders).toEqual([]);
   });
 
+  // The stylesheets under src/styles are outside Tailwind's layers, so a
+  // `position` in one beats an element's own `fixed` or `absolute` whatever
+  // the order. `.liquid-glass-pill` said `relative`, and the pull-to-refresh
+  // chip that wears it stood in the page's flow: 56px of nothing under the
+  // header of all five tabs, from #3860 to 21 December 2026.
+  it("no shared class overrides the position of an element that floats", () => {
+    const css = ["components.css", "animations.css", "tokens.css"]
+      .map((f) => readFileSync(resolve(srcRoot, "styles", f), "utf8"))
+      .join("\n")
+      .replace(/\/\*[\s\S]*?\*\//g, "");
+    const positioned = new Map<string, string>();
+    for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const position = /(?:^|;)\s*position:\s*(\w+)/.exec(m[2])?.[1];
+      if (!position) continue;
+      for (const selector of m[1].split(",")) {
+        const only = /^\s*\.([\w-]+)\s*$/.exec(selector)?.[1];
+        if (only) positioned.set(only, position);
+      }
+    }
+    const offenders: string[] = [];
+    for (const file of FILES) {
+      const src = readFileSync(file, "utf8");
+      for (const m of src.matchAll(/"([^"\n]*)"/g)) {
+        const classes = m[1].split(/\s+/);
+        const own = classes.find((c) => /^(?:fixed|absolute|sticky)$/.test(c));
+        if (!own) continue;
+        for (const c of classes) {
+          const from = positioned.get(c);
+          if (from && from !== own)
+            offenders.push(
+              `${relative(srcRoot, file)}: ${own} loses to .${c} (${from})`
+            );
+        }
+      }
+    }
+    expect(positioned.size).toBeGreaterThan(0);
+    expect(offenders).toEqual([]);
+  });
+
   // Corner radii stay on the Tailwind scale (rounded-2xl cards/sheets,
   // rounded-xl controls/tiles, rounded-lg dense insets, rounded-full pills).
   // Arbitrary rounded-[...] is limited to documented geometric exceptions.
   const ARB_ROUNDED_EXEMPT_FILES = new Set([
     "components/paywall/ScanDemo.tsx", // iPhone hardware bezel mockup (60–72px)
-    "components/ui/SegmentedControl.tsx", // concentric outer 12px / inner 10px pill
+    "components/ui/SegmentedControl.tsx", // concentric with the 16px track: 14px inside 2px, 12px inside 4px
     "components/analytics/ProgressDayOne.tsx", // concentric mini-card tile (10px)
   ]);
   it("arbitrary rounded-[...] values stay on the Tailwind radius scale", () => {

@@ -21,6 +21,7 @@ import { workoutTonnageKg, type Workout } from "./savedWorkouts";
 import { workoutTitle } from "./workoutLabels";
 import { circuitHistorySummary } from "@/features/circuit/circuitCopy";
 import { workoutCircuit } from "@/features/circuit/savedCircuit";
+import { formatShortMonth } from "@/utils/formatters";
 
 export const CONSISTENCY_WEEKS = 12;
 
@@ -101,10 +102,6 @@ function runDetail(run: SavedRun, distanceUnit: DistanceUnit): string {
     parts.push(finishTimeLabel(run.duration));
   }
   return parts.join(" · ");
-}
-
-function shortMonth(date: Date): string {
-  return date.toLocaleDateString("en-GB", { month: "short" });
 }
 
 export function buildConsistencyCalendar({
@@ -191,7 +188,10 @@ export function buildConsistencyCalendar({
     const weekMonday = addLocalDays(gridStart, w * 7);
     const month = weekMonday.getMonth();
     if (month !== prevMonth) {
-      rawMonthLabels.push({ weekIndex: w, label: shortMonth(weekMonday) });
+      rawMonthLabels.push({
+        weekIndex: w,
+        label: formatShortMonth(weekMonday),
+      });
       prevMonth = month;
     }
 

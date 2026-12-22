@@ -147,7 +147,7 @@ const PAN_CLOSE = { ...lookAt(560, 1000, 1.6), zoom: 1.6 };
    upper half; both were measured with the rows as FoodRow draws them on a
    day with a photo (Pol1), under the page's first screen as it has been
    since Food11. */
-const SCROLL_Y = -186;
+const SCROLL_Y = -202;
 /* Where the wheel and the composer's field stand on that page, in the
    screen's pixels, for the food's flight from one to the other. Measured
    on the page as it is drawn here: a unit test lays nothing out. */
@@ -157,7 +157,7 @@ const WHEEL_BOX = {
   width: 264,
   height: 264,
 };
-const FIELD_BOX = { left: 16, top: 590, width: SCREEN_W - 32, height: 48 };
+const FIELD_BOX = { left: 16, top: 606, width: SCREEN_W - 32, height: 48 };
 /** The flight, as `FoodLogFlight` flies it: a 44px picture from a third
  *  of the way along the field to where the wheel's arc ends before the
  *  meal. */
@@ -1093,7 +1093,7 @@ function FoodScreen({ live, tabBar }: { live: boolean; tabBar: TabBarLook }) {
             <SettingsIcon className="size-5" />
           </span>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-4">
           {/* The wheel on the flat page, with Details under it
               (FoodHeroCard). */}
           <div className="relative flex flex-col items-center">

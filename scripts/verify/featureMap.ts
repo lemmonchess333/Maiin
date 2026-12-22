@@ -511,16 +511,22 @@ export const FEATURES: Feature[] = [
       "src/components/progress/**",
       "src/lib/historyFigures.ts",
       "src/lib/analytics.ts",
+      "src/components/muscles/**",
+      "src/lib/muscleReadings.ts",
+      "src/lib/muscleMapRegions.ts",
     ],
     route: "/history",
     steps: [
       { goto: "history" },
       { see: { role: "heading", name: "Progress", level: 1 } },
-      { see: { role: "region", name: "Muscles trained" }, timeoutMs: 30_000 },
+      {
+        see: { role: "region", name: "Muscles each week" },
+        timeoutMs: 30_000,
+      },
     ],
     expected:
       "Progress's overview with the range pills, the week's figures and " +
-      "the muscles trained listed, past their skeletons.",
+      "the muscles each week against their ranges, past their skeletons.",
   },
   {
     id: "progress-pages",
@@ -543,10 +549,10 @@ export const FEATURES: Feature[] = [
     steps: [
       { goto: "history?view=lifting" },
       { see: { role: "heading", name: "Progress", level: 1 } },
-      /* MuscleVolumeCard's summary line, in each of its forms. */
+      /* The muscle card's line (MuscleWeekCard), in each of its forms. */
       {
         see: {
-          text: /^\d+ of \d+ muscles? below their range|muscles in their range$|^Your 1 muscle is in its range$/,
+          text: /^(\d+ of \d+ muscles? on target\.|All \d+ muscles on target\.$|Both muscles on target\.$|Your 1 muscle is on target\.$|First full week\. Volume ranges settle after 2 weeks\.$|You’ve trained )/,
         },
         timeoutMs: 30_000,
       },
@@ -614,7 +620,15 @@ export const FEATURES: Feature[] = [
     id: "workout-detail",
     title: "A saved workout",
     needs: "signed-in",
-    sources: ["src/pages/WorkoutDetail.tsx"],
+    sources: [
+      "src/pages/WorkoutDetail.tsx",
+      "src/components/workout/SessionMuscleMapCard.tsx",
+      "src/components/muscles/**",
+      "src/lib/sessionMuscleMap.ts",
+      "src/lib/muscleReadings.ts",
+      "src/lib/muscleMapRegions.ts",
+      "src/hooks/useLiftWeek.ts",
+    ],
     route: "/workout/:workoutId",
     steps: [
       { goto: "workout/rich-w0" },
@@ -622,10 +636,12 @@ export const FEATURES: Feature[] = [
          would pass on an error card. */
       { see: { role: "button", name: "Share", exact: true } },
       { see: { role: "heading", level: 1 } },
+      /* The muscles it worked, main work and helping (Hist7 call 2). */
+      { see: { role: "heading", name: "Muscles worked", exact: true } },
     ],
     expected:
       "A saved lift: its name, date, exercises and sets, with the delete " +
-      "action in its menu.",
+      "action in its menu, and the muscles it worked in its week.",
   },
   {
     id: "run-detail",

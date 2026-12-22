@@ -43,19 +43,30 @@ export interface MuscleWeekVolume {
   status: VolumeStatus;
 }
 
-interface VolumeWorkout {
-  date: string;
-  exercises?: readonly {
-    exerciseId?: string;
-    exerciseName: string;
-    sets?: readonly { reps: number; type?: string }[];
-  }[];
+/** A performed exercise as the tally reads it: what it was and its sets. */
+export interface VolumeExercise {
+  exerciseId?: string;
+  exerciseName: string;
+  sets?: readonly { reps: number; type?: string }[];
 }
 
-/** A performed session in the shape the volume model tallies. An exercise
- *  the catalogue does not know and no rule recognises is left out rather
- *  than guessed at. */
-function asVolumeDay(w: VolumeWorkout): VolumeDay {
+interface VolumeWorkout {
+  date: string;
+  exercises?: readonly VolumeExercise[];
+}
+
+/**
+ * A performed session in the shape the volume model tallies. An exercise
+ * the catalogue does not know and no rule recognises is left out rather
+ * than guessed at. A set counts when it is not a warm-up and has reps.
+ *
+ * Exported for the workout's muscle card (Hist7 call 2), which counts one
+ * session and its week the way this page counts every week, so the two
+ * never disagree about a lift.
+ */
+export function performedVolumeDay(w: {
+  exercises?: readonly VolumeExercise[];
+}): VolumeDay {
   const exercises: VolumeDay["exercises"][number][] = [];
   for (const ex of w.exercises ?? []) {
     const id =
@@ -137,7 +148,7 @@ export function performedWeeklyVolume(
   const totals = new Map<JudgementMuscle, number>();
   for (const list of byWeek.values()) {
     for (const { muscle, sets } of weeklyVolumeByJudgementMuscle(
-      list.map(asVolumeDay)
+      list.map(performedVolumeDay)
     )) {
       totals.set(muscle, (totals.get(muscle) ?? 0) + sets);
     }
@@ -159,4 +170,15 @@ export function performedWeeklyVolume(
     // covered by pressing); one with a floor and no sets is the finding.
     (row) => row.setsPerWeek > 0 || row.landmark.low > 0
   );
+}
+
+/**
+ * Sets per muscle across sessions, as a total rather than a week: what
+ * Progress shows before the person's first full week, when there is no
+ * week to average yet (Hist7 call 3). Counted as the weeks are.
+ */
+export function performedSetsByMuscle(
+  workouts: readonly VolumeWorkout[]
+): Array<{ muscle: JudgementMuscle; sets: number }> {
+  return weeklyVolumeByJudgementMuscle(workouts.map(performedVolumeDay));
 }

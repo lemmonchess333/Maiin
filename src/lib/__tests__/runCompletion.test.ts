@@ -258,6 +258,24 @@ describe("runDocument", () => {
     expect(runDocument(run()).workPortion).toBeNull();
   });
 
+  it("keeps raceEventSpaceId on a valid goal-race run and omits it otherwise (Run32 step 3)", () => {
+    expect(
+      runDocument(run({ raceEventSpaceId: "london-marathon" }), FINISH)
+        .raceEventSpaceId
+    ).toBe("london-marathon");
+    expect(
+      runDocument(
+        run({
+          raceEventSpaceId: "london-marathon",
+          isInvalid: true,
+          invalidReason: "too-fast",
+        }),
+        FINISH
+      )
+    ).not.toHaveProperty("raceEventSpaceId");
+    expect(runDocument(run(), FINISH)).not.toHaveProperty("raceEventSpaceId");
+  });
+
   it("thins the trace, trims the notes and names the shoe", () => {
     const saved = runDocument(run(), FINISH);
     // 600 points a second apart, thinned to 500: both ends kept, in order,

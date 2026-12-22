@@ -2912,10 +2912,10 @@ where the bars were 47 pt and 34 pt.
 
 ## The iPhone Duo (Duo track, 2026-11-18)
 
-Affects: the native project's life cycle (`claude/duo-uiscene`), the
-shell's side insets and the two-pane layouts (`claude/duo-layouts`, and
-Food's and Progress's in `claude/duo-more-panes`), and every screen on
-Apple's foldable. `docs/ios/iphone-duo.md` has the sources.
+Affects: the native project's life cycle (#3422), the side insets on every
+screen and Home's two panes (#3830; the workout's, the run's, Food's and
+Progress's to follow once designed), and every screen on Apple's
+foldable. `docs/ios/iphone-duo.md` has the sources.
 The `xcode-27` image's Xcode 27.1 has an iPhone Duo simulator, and with
 `claude/duo-sdk-27-1` each pull request's build is launched on it and both
 displays shot (`ios-native-compile.yml`). The simulator starts folded, so
@@ -2971,33 +2971,41 @@ On an iPhone Duo:
       content under the status bar or the camera, no empty band at the top
       where the status bar no longer is, and the tab bar clear of both.
       (sim)
-- [ ] **The side insets are reported** to the page: `--safe-left` or
+- [x] **The side insets are reported** to the page: `--safe-left` or
       `--safe-right` is not 0 on the outer display (Safari's Web Inspector,
       or a pixel gap beside the side column). If both read 0, the shell's
       side padding and the 44 pt top rule in `index.css` need another way
       to find the column. (sim)
-- [ ] **Open on its side**: Home in two columns with the gap on the fold,
-      Food's day beside its composer and diary, Progress's score beside
-      its history, the workout's exercises beside its sets, a run's map
-      beside its figures, and no control on the crease. Partly folded
-      (like a book), each pane is readable on its own half.
-- [ ] **Food's keyboard, open on its side**: tap the composer and type a
-      meal: the field and the first suggestions stay above the keyboard.
-      Scroll the diary: if the empty half beside it reads as broken, the
-      day's pane wants to stay in view (a sticky pane, which History found
-      choking iOS scroll inside an animated page, so measure it here).
+      21 December 2026, iOS native compile run 50876762677 on #3830
+      (`feec04e`), the Duo simulator's outer display (1398 × 2034, 466 pt
+      wide): the welcome's Get started spans 16 to 365.7 pt, so the page
+      is given 84 pt on the right (100 pt = 16 + 84) and 0 on the left,
+      and the status bar's column starts at 405 pt. Signed out, so the tab
+      bar was not on screen.
+- [ ] **Open on its side**: Home in two columns with the gap on the fold
+      and no control on the crease; the workout, a run, Food and Progress
+      in one column, centred, clear of the side column. Partly folded
+      (like a book), each pane is readable on its own half. (Each screen
+      given two panes later adds itself here.)
 - [ ] **The tab bar on the inner display**: open on its side and partly
       folded, no tab sits on the crease, and on the outer display the
       capsule clears the side column. If either fails, a side rail
       (Tropos decision 6 in `docs/ios/iphone-duo.md`) is the thing to
       reconsider.
+- [ ] **UIKit's tab bar on the Duo** (since #3884, DESIGN_DECISIONS §14z):
+      on the outer display and on the inner one open on its side, the bar
+      stays at the foot across the width with its five tabs clear of the
+      side column, a tab's tap opens its page, and the page above leaves
+      the bar's height and no more (`sizeChange`). A sheet still steps the
+      bar aside. If the system moves the bar to the side by itself, note
+      it here: the page would then leave room at the foot for nothing.
+      (sim)
 - [ ] **Standing up** (the inner display turned upright): one column, and a
       sheet a phone's width, centred.
-- [ ] **Fold mid-set and mid-rest**: the typed weight, the ticked sets and
-      the rest's countdown are as they were; the keyboard comes back to the
-      same field. Fold mid-run: the clock, the distance and the route keep
-      going, the panel docks and undocks without a jump, and the map fills
-      its half.
+- [ ] **Fold mid-set and mid-rest**: the set in hand's figures, the logged
+      sets and the rest's ring are as they were; the keyboard comes back to
+      the same field. Fold mid-run: the clock, the distance and the route
+      keep going, and the panel keeps its place.
 - [ ] **Split View** with another app on the inner display: Tropos is the
       phone layout in its half, with its side controls clear of content.
 - [ ] **The Live Activities** (a run, a lift) in the vertical Dynamic Island
@@ -8757,8 +8765,9 @@ has been deployed, and no phone or messaging app has opened a card's link.
       Passing: the shared image shows the route's line, and the card's page
       shows the figures with no line and nothing where it was.
 - [ ] **Previews in Messages and WhatsApp.** Paste a card's link into
-      Messages and into WhatsApp. Passing: each preview reads "<first
-                                                                                                                                                  name>’s workout on Tropos" (run, day, week) with the card's figures in
+      Messages and into WhatsApp. Passing: each preview reads
+      `<first name>’s workout on Tropos` (run, day, week) with the card's
+      figures in
       a sentence under it and the app icon, and says no figure the sharer
       hid.
 - [ ] **A cancelled share leaves nothing.** Open the share sheet, tap Share,
@@ -8963,3 +8972,116 @@ Unit-tested (`pushNotifications.test.ts`); no browser or phone has shown it.
       second account that has push off, and wait for the first account's
       evening streak push time. Passing: no push for the first account
       reaches the phone.
+
+## The ghost of your own run on the same route (Run32 step 1, 2026-12-19)
+
+Affects: a run's page (`RunDetail`) and its 3D flyover (`RunFlyoverModal`).
+A run on a route run before (`src/lib/runGhost.ts`: it starts and ends
+within 150 m of the other run's start and end, its distance is within a
+tenth, and each line stays within 60 m of the other, in the same order)
+says "4th time on this route, 18 s faster than your best" under its stats.
+The runs are read from those of about its distance (`readRunTraces`,
+`useRouteHistory`). Replay and the flyover race a faded dot, your best
+before this run or last time ("Replay against"), with the gap ("12 s ahead
+of your best"). Nothing is stored, and the flyover's video leaves the
+ghost out. Unit-tested; no phone or browser has shown it.
+
+- [ ] **The ghost in the flyover.** On the iPhone, on an account with
+      three or more outdoor runs of one loop from the same place, open the
+      latest run's page and tap 3D Flyover. Passing: a faded dot in the
+      run colour, paler than the runner's, moves along the line on the 3D
+      ground (not floating apart from it, with 3D hills on and off), and
+      the row under the HUD's stats reads "N s ahead of your best" or
+      "N s behind your best", ending on the difference in the two runs'
+      times that the page's line gives. Tap Race last time. Passing: the
+      dot and the words move to last time's run, and the button reads
+      Race your best. With Reduce Motion on, scrubbing the timeline moves
+      the dot with the runner.
+- [ ] **Out of the video.** In the flyover with a ghost, tap Export and let
+      the video finish. Passing: the ghost's row goes while it records, no
+      faded dot shows in any frame of the shared video, and both come back
+      after.
+- [ ] **Replay.** On the same run's page, tap Replay. Passing: a faded dot
+      moves with the runner's on the map, and the pill at the map's top
+      right says the gap, clear of the back button at 1.35× and 2× text;
+      both go when the replay ends. Choose Last time under "Replay
+      against" and replay again. Passing: the pill says "last time".
+- [ ] **The line, and what is not the same route.** Passing: the line
+      under the stats shows a moment after the page (note whether what is
+      below it jumps). The same loop run the other way round, a run from
+      another start, a treadmill run and the first run of a route show no
+      line. In Airplane Mode the run's page shows no line (the count could
+      be short).
+- [ ] **Both themes.** In dark and light. Passing: the dot shows on the
+      basemap, and the pill, the line and the switch read at the contrast
+      floors.
+
+### Run32 step 2 — Live ghost during a run (iPhone + Apple Watch)
+
+- [ ] **Start-line prompt (familiar route).** After at least two GPS runs
+      from the same start, open Run while standing within ~150 m of that
+      start. Passing: a quiet `"Race your best"` card appears above the shoe
+      picker (off by default; does not appear on a first run of the route, or
+      on treadmill). Toggle it on and check the route line previews on the map.
+      Switch between `"Your best"` and `"Last time"`; confirm the target time
+      updates cleanly at 1× and 2× Dynamic Type in dark and light.
+- [ ] **"Run this route again" hand-off.** On a saved run's page (even with
+      only one run on that route), tap `"Run this route again"`. Passing: Run
+      opens with `"Race your best"` (or `"Race last time"` when only one run
+      exists) already toggled on; toggling it off still lets you follow the
+      route without a ghost.
+- [ ] **Live map dot, gap readout, and off-route silence.** Start the run with
+      a ghost on. Passing: a faded dot moves along the route at the ghost's
+      recorded time, the top readout shows `"N s ahead of your best"` /
+      `"N s behind your best"` (or `"Level with your best"`), pausing stops
+      the ghost cleanly without drift, and turning off the route (> 60 m)
+      hides the gap quietly instead of showing a nonsense number.
+- [ ] **Spoken km / mile cues.** Run past a full kilometre (or mile) with
+      voice cues on. Passing: the split cue includes `"N seconds ahead of your
+best"` (no duplicate at 0.5 km in every-500m mode); with `"Every 5 min"`
+      selected, the ghost still speaks once per whole kilometre/mile; with
+      voice cues muted, nothing speaks.
+- [ ] **Apple Watch mirror.** Pair Watch and start a live ghost run. Passing:
+      the Watch shows the compact ghost line (`"14 s ahead · best"` / `"Level ·
+best"`) below pace while running, updates smoothly, and clears when the
+      run moves to review or ends.
+
+### Run32 step 3 — Same race next year (distance-split ghost)
+
+- [ ] **Saving the race id on a goal race.** With a catalogue race goal active
+      (e.g. London Marathon) on race day, finish and save a valid outdoor run
+      covering ≥ 95% of the race distance. Passing: the saved run document
+      carries `raceEventSpaceId` matching `raceGoal.eventSpaceId`, and any
+      non-goal run or "Save anyway" invalid run omits it; no feed post or share
+      card exposes `raceEventSpaceId`.
+- [ ] **Pre-start offer next year.** Set a new goal for the same catalogue race
+      and open `/run` outdoors on race day (or with `?type=race`). Passing:
+      the calm pre-start card offers `"Race your <year> <Race Name>"` with
+      `"by distance splits"`, toggleable on/off, and with a `"Your best"` /
+      `"<year>"` switcher when two or more past editions exist.
+- [ ] **Live distance-split racing without GPS lock-in.** Start the race with
+      the ghost toggled on from a different location than last year's start.
+      Passing: as soon as distance accumulates, the live HUD chip, spoken whole
+      km/mile cues, and Apple Watch mirror show ahead/behind seconds compared
+      against last year's saved kilometre splits without ever going off-route.
+- [ ] **RunDetail line, Replay, and 3D Flyover.** Open the finished second
+      edition's run page. Passing: the line under stats reads `"2nd time at
+<Race Name>, ..."` and both Replay and 3D Flyover draw the ghost dot on
+      this year's line using the split-based comparison.
+
+## The polish pass: pull to refresh back under the header, the week named (2026-12-21)
+
+Affects: the five tabs (`PullToRefreshIndicator`), Your plan
+(`TrainingPlan`), Food's week strip and pictures, the circuit picker and
+Settings › Notifications. The pull-to-refresh chip took 56 px of every
+tab's layout from #3860 on. Unit-tested and driven in Chromium with touch
+events; no phone has shown it.
+
+- [ ] **Pull to refresh on the iPhone.** On Home, Train, Food, Social and
+      Progress, the content starts straight under the header, with no empty
+      band. Pull down: the round chip comes from under the status bar (the
+      Dynamic Island on a phone that has one), holds while it refreshes and
+      goes back up. Nothing on the page moves.
+- [ ] **Your plan names each lift.** On a plan with lifts, Train › Your
+      plan shows each day's lift by name with its drawing, the same lift
+      Home and Train give that day; tapping one opens that lift.

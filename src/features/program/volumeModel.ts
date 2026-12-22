@@ -657,6 +657,58 @@ export function weeklyVolumeByJudgementMuscle(
   );
 }
 
+/** A judgement group's sets, split by how the exercises worked it. */
+export interface JudgementSplit {
+  muscle: JudgementMuscle;
+  /** Sets that counted 1.0 as the exercise's PRIMARY: its main work. */
+  main: number;
+  /** Sets that counted as a SECONDARY (`SECONDARY_SET_WEIGHT`): helping. */
+  helping: number;
+  /** `main + helping`: the same number `weeklyVolumeByJudgementMuscle`
+   *  gives the group, so a split never disagrees with the tally. */
+  sets: number;
+}
+
+/**
+ * The judgement tally split into main work and helping (Hist7 call 1): the
+ * same credits, counted the same way (`judgementCreditsFor`, once per
+ * muscle per exercise, Abs from direct work only), each booked to `main`
+ * when the muscle is the exercise's primary and to `helping` otherwise. An
+ * exercise whose primary is unattributable ("Full Body") books only
+ * helping, as the tally counts only its secondaries.
+ *
+ * Beside `weeklyVolumeByJudgementMuscle` rather than in place of it: every
+ * existing reader keeps its numbers, and `main + helping` equals them.
+ */
+export function weeklySplitByJudgementMuscle(
+  workouts: readonly VolumeDay[]
+): JudgementSplit[] {
+  const main = new Map<JudgementMuscle, number>();
+  const helping = new Map<JudgementMuscle, number>();
+  for (const day of workouts) {
+    if (day.skipped) continue;
+    for (const ex of day.exercises) {
+      const sets = ex.sets ?? 0;
+      if (sets <= 0) continue;
+      const credits = judgementCreditsFor(ex);
+      if (!credits) continue;
+      const primary = primaryJudgementForExercise(ex);
+      for (const [muscle, weight] of credits) {
+        const into = muscle === primary ? main : helping;
+        into.set(muscle, (into.get(muscle) ?? 0) + sets * weight);
+      }
+    }
+  }
+  const half = (n: number) => Math.round(n * 2) / 2;
+  return JUDGEMENT_MUSCLE_ORDER.filter(
+    (m) => (main.get(m) ?? 0) + (helping.get(m) ?? 0) > 0
+  ).map((m) => {
+    const a = main.get(m) ?? 0;
+    const b = helping.get(m) ?? 0;
+    return { muscle: m, main: half(a), helping: half(b), sets: half(a + b) };
+  });
+}
+
 /**
  * Hypertrophy-anchor bands for the judgement groups the canonical ten could
  * not price. The split groups' numbers are DECLARED PRIORS anchored to RP's

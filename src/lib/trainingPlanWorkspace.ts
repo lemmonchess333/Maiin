@@ -26,6 +26,11 @@ import { plannedRunDose } from "./runDose";
 import { formatDuration, formatShortWeekday } from "@/utils/formatters";
 import { workoutTitle } from "./workoutLabels";
 import { liftWeekDayNames } from "./liftDayLabel";
+import { layOutWeek, planLiftOn } from "./layOutWeek";
+import { liftSessionPath } from "./sessionPages";
+import { muscleGroupsOf } from "./todaySession";
+import { focusPhrase } from "./homeHero";
+import { sessionLeadIndex } from "./formArtCutouts";
 import { trainingWeek, type WeekCount } from "./trainingWeek";
 
 export interface WorkspaceActivity {
@@ -35,6 +40,10 @@ export interface WorkspaceActivity {
   meta: string;
   href: string | null;
   completed: boolean;
+  /** A lift's main exercise (`sessionLeadIndex`), whose drawing pictures
+   *  the row as it does Home's card. Absent for a run, and for a lift with
+   *  no exercise to draw. */
+  leadExercise?: string;
   /** Present for a scheduled run, including one linked to a saved run. */
   runDay?: ScheduledRunDay;
   /** Source eligibility only. The destination picker and active-session guard
@@ -84,8 +93,21 @@ export interface TrainingPlanWorkspaceInput {
   claimMap: Map<string, ClaimState>;
 }
 
-/** Read-only calendar model. Lifting names belong to actual dated records
- * and the next-up rotation cursor, never projected future weekdays (ADR-0002).
+/** The exercise that pictures a lift, by its id: its main lift, else its
+ *  first. */
+function leadExerciseOf(
+  exercises: readonly { exerciseId?: string }[]
+): string | undefined {
+  const lead = exercises[sessionLeadIndex(exercises)] ?? exercises[0];
+  return lead?.exerciseId || undefined;
+}
+
+/** Read-only calendar model. A lift to do is named on the day the week lays
+ * it (`layOutWeek`, TrainWk1 call 1: lifts are drawn on days and slide), so
+ * this page, Home and Train give one day one lift. Until 21 December 2026
+ * it kept the rule TrainWk1 overturned, and six lifts read "Lift day,
+ * Planned" six times. A day that has passed is still named only by what was
+ * saved on it.
  * Scheduled run matching/completion stays in the shared training resolver.
  *
  * A day that has passed reads as Home's week strip reads it: what was done,
@@ -131,6 +153,21 @@ export function buildTrainingPlanWorkspace({
       shownOnPlan.add(claimed);
   }
 
+  const weekNames = liftWeekDayNames(
+    (programState?.workouts ?? []).map((workout) => workout.dayName)
+  );
+  const laidOut = new Map(
+    layOutWeek({
+      weekKey,
+      today: todayKey,
+      profile,
+      programState,
+      workouts,
+      runs,
+      claimMap,
+    }).days.map((day) => [day.date, planLiftOn(day)])
+  );
+
   const days = resolved.map((day): WorkspaceDay => {
     const priorToAccount = beforeStart(day.dateKey, startKey);
     const isPast = day.dateKey < todayKey;
@@ -154,6 +191,7 @@ export function buildTrainingPlanWorkspace({
         .filter(Boolean)
         .join(" · "),
       href: `/workout/${encodeURIComponent(workout.id)}`,
+      leadExercise: leadExerciseOf(workout.exercises),
       completed: true,
       canMove: false,
     }));
@@ -166,10 +204,18 @@ export function buildTrainingPlanWorkspace({
         isPast &&
         day.lift.status !== "completed" &&
         day.lift.status !== "skipped";
+      const laid = isPast ? null : (laidOut.get(day.dateKey) ?? null);
+      const named =
+        laid?.workout && laid.index !== null && laid.state !== "done"
+          ? { index: laid.index, workout: laid.workout }
+          : null;
       activities.push({
         id: `lift-day:${day.dateKey}`,
         kind: "lift",
-        title: "Lift day",
+        title: named ? weekNames[named.index] : "Lift day",
+        leadExercise: named
+          ? leadExerciseOf(named.workout.exercises)
+          : undefined,
         meta:
           day.lift.status === "completed"
             ? "Done on another day"
@@ -177,8 +223,9 @@ export function buildTrainingPlanWorkspace({
               ? "Skipped"
               : notDone
                 ? ""
-                : "Planned",
-        href: "/program?tab=lift",
+                : (named && focusPhrase(muscleGroupsOf(named.workout))) ||
+                  "Planned",
+        href: named ? liftSessionPath(named.index) : "/program?tab=lift",
         completed: false,
         canMove: false,
         notDone,
@@ -284,9 +331,6 @@ export function buildTrainingPlanWorkspace({
       .join(" · ");
   }
   const nextIndex = nextUpIndex(programState);
-  const weekNames = liftWeekDayNames(
-    (programState?.workouts ?? []).map((workout) => workout.dayName)
-  );
   const week = trainingWeek({
     weekKey,
     profile,

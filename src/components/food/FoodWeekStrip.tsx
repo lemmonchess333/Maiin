@@ -41,14 +41,17 @@ function eatingLabel(day: FoodWeekDay): string {
  * summarises. The strip prints no date: the header row says the day in
  * view, and each day's name carries its own.
  *
- * The strip runs edge to edge (the page's 16px gutters given back), so a
- * day is 45px wide on a 320px phone where inside the gutters it was 41.
+ * The bars stand in the page's gutters, first and last on the edges of
+ * the bars above and below them, as Home's week does (21 December 2026):
+ * edge to edge, the first bar hung 4px outside the page's margin and lined
+ * up with nothing. A day is still 44px or more to tap: the gap between two
+ * bars is the days' own padding. Under 360px the gutters are given back,
+ * where a day inside them would be 42px.
  *
  * Today is its letter in a filled disc, as on Home's week
  * (`WeekDayLetter`; owner, 28 November 2026: the days readable at a
  * glance), where it was the bold letter alone. The day in view has an
- * outline round its bar. The letters are 14 px and the bars 12 px tall,
- * where they were 12 and 8.
+ * outline round its bar. The letters and bars are 14 px, as Home's are.
  *
  * A day that has not come yet, or that the diary cannot open, is a faded
  * groove: at full strength an empty bar says nothing was logged, which is
@@ -72,9 +75,9 @@ export default function FoodWeekStrip({
     <div
       role="group"
       aria-label={`Week of ${formatDayMonthLong(parseLocalDate(days[0].key))}`}
-      /* Seven equal columns, out to the screen's edges. The margin is in
-         px, as the gutter it gives back is. */
-      className="-mx-[16px] grid grid-cols-7"
+      /* Seven equal columns. The margins are in px, as the gutter is: 3px
+         out, so the first day's own padding ends on the gutter. */
+      className="-mx-[3px] grid grid-cols-7 max-[359px]:-mx-[16px]"
     >
       {days.map((day) => {
         const date = parseLocalDate(day.key);
@@ -102,7 +105,7 @@ export default function FoodWeekStrip({
               eatingLabel(day) +
               (day.isToday ? " (today)" : "")
             }
-            className="flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1.5 transition-transform enabled:active:scale-[0.95]"
+            className="flex min-h-[44px] min-w-0 flex-col items-center justify-center gap-1.5 px-[3px] transition-transform enabled:active:scale-[0.95]"
           >
             <WeekDayLetter date={date} isToday={day.isToday} />
             <span
@@ -110,7 +113,7 @@ export default function FoodWeekStrip({
               data-selected={day.isSelected || undefined}
               data-drawn={drawn || undefined}
               className={cn(
-                "relative block h-[12px] w-[32px] overflow-hidden rounded-full",
+                "relative block h-3.5 w-full overflow-hidden rounded-full max-[359px]:w-[32px]",
                 !drawn && "opacity-45",
                 day.isSelected &&
                   "ring-[1.5px] ring-foreground ring-offset-2 ring-offset-background"

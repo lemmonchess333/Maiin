@@ -5,8 +5,6 @@ import {
   comparisonStartKey,
   exerciseProgressReading,
   liftProgressReading,
-  muscleRangeReading,
-  muscleShareReading,
   rangeChangeReading,
 } from "../historyReadings";
 import { historyRange } from "../historyFigures";
@@ -268,66 +266,6 @@ describe("liftProgressReading", () => {
 
   it("is null with no lift to read", () => {
     expect(liftProgressReading([], "Last 30 days")).toBeNull();
-  });
-});
-
-describe("muscleShareReading", () => {
-  it("names the group with the most sets, out of all of them", () => {
-    expect(
-      muscleShareReading({
-        Legs: 64,
-        Back: 52,
-        Chest: 28,
-        Shoulders: 24,
-        Biceps: 12,
-      })
-    ).toBe("Most sets went to legs: 64 of 180.");
-  });
-
-  it("names a tie at the top, and an even split", () => {
-    expect(muscleShareReading({ Chest: 32, Back: 32, Legs: 12 })).toBe(
-      "Most sets went to chest & back: 32 each, of 76."
-    );
-    expect(muscleShareReading({ Chest: 32, Back: 32, Legs: 32 })).toBe(
-      "Your sets split evenly: 32 sets each to chest, back & legs."
-    );
-  });
-
-  it("reads one group, and ignores groups with no sets", () => {
-    expect(muscleShareReading({ Chest: 4, Back: 0 })).toBe(
-      "All 4 sets went to chest."
-    );
-    expect(muscleShareReading({ Chest: 1 })).toBe("Your 1 set went to chest.");
-    expect(muscleShareReading({ Chest: 0 })).toBeNull();
-  });
-});
-
-describe("muscleRangeReading", () => {
-  it("counts the muscles under their range, out of all", () => {
-    expect(muscleRangeReading({ total: 14, below: [], namedMax: 3 })).toBe(
-      "All 14 muscles in their range"
-    );
-    expect(
-      muscleRangeReading({
-        total: 14,
-        below: ["Side delts", "Abs"],
-        namedMax: 3,
-      })
-    ).toBe("2 of 14 muscles below their range: side delts, abs");
-    expect(
-      muscleRangeReading({
-        total: 14,
-        below: [
-          "Side delts",
-          "Lower back",
-          "Hamstrings",
-          "Glutes",
-          "Calves",
-          "Abs",
-        ],
-        namedMax: 3,
-      })
-    ).toBe("6 of 14 muscles below their range");
   });
 });
 

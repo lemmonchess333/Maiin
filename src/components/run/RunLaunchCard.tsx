@@ -87,6 +87,8 @@ interface RunLaunchCardProps {
     swapSummary: string;
     onSwap: () => void;
   } | null;
+  /** Run32 step 2 pre-start ghost offer ("Race your best"), shown outdoors. */
+  ghostOffer?: ReactNode;
 }
 
 /** Compact interval summary, e.g. "5 × 1K" or "6 × 3 min". */
@@ -125,6 +127,7 @@ export default function RunLaunchCard({
   heat = null,
   paceRange = null,
   readiness = null,
+  ghostOffer = null,
 }: RunLaunchCardProps) {
   const unit = useDistanceUnit();
   const [localPlace, setLocalPlace] = useState<LaunchPlace>("outdoor");
@@ -275,6 +278,8 @@ export default function RunLaunchCard({
             </Button>
           </div>
         )}
+
+        {effectivePlace === "outdoor" && ghostOffer}
 
         <ShoeSelector
           selectedShoeId={selectedShoeId}

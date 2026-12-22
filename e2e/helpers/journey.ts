@@ -531,12 +531,26 @@ export async function passTime(page: Page, minutes: number): Promise<void> {
   }, jump);
 }
 
-/** A screen from the tab bar, as a person reaches it. */
+const TAB_ROUTE: Record<TabName, string> = {
+  Home: "/",
+  Train: "/program",
+  Food: "/food",
+  Social: "/social",
+  Progress: "/history",
+};
+
+/** A screen from the tab bar, as a person reaches it. Waits for the target
+ *  kept-alive `<Activity>` panel to become visible so a subsequent locator
+ *  cannot race and bind to a matching control in the outgoing hidden tab. */
 export async function openTab(page: Page, tab: TabName): Promise<void> {
-  await page
+  const link = page
     .getByRole("navigation", { name: TABS.navigation })
-    .getByRole("link", { name: tab, exact: true })
-    .click();
+    .getByRole("link", { name: tab, exact: true });
+  await link.click();
+  await expect(link).toHaveAttribute("aria-current", "page");
+  await expect(
+    page.locator(`[data-keep-alive-tab="${TAB_ROUTE[tab]}"]`)
+  ).toBeVisible({ timeout: 20_000 });
 }
 
 /**

@@ -2496,7 +2496,8 @@ export default function Food() {
       {readError}
 
       {/* The wheel, then the week it belongs to, then the macros (Food11
-          call 4), 8px apart as one group. The week strip sat above the
+          call 4), 16px apart: at 8 the week's bars ran into the macros'
+          names. The week strip sat above the
           calorie card until then, a section of its own. The wheel and the
           macros are remounted per day, each under a key of its own: as
           siblings with the day alone as their key, React lost the old
@@ -2506,7 +2507,7 @@ export default function Food() {
         <m.div
           data-testid="food-hero-swipe-zone"
           data-no-page-swipe
-          className="space-y-2 touch-pan-y"
+          className="space-y-4 touch-pan-y"
           style={{ x: daySwipe.offsetX }}
           {...daySwipe.bindProps}
         >

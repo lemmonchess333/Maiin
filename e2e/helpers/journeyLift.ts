@@ -142,6 +142,7 @@ export async function finishLiftViaUi(
   }
   await page
     .getByRole("button", { name: WORKOUT.start, exact: true })
+    .filter({ visible: true })
     .first()
     .click();
   // A session longer than the person's chosen length asks which to run.
@@ -158,7 +159,10 @@ export async function finishLiftViaUi(
     await page.getByRole("button", { name: WORKOUT.logSet }).click();
     await close.click();
     await openTab(page, TABS.home);
-    const resume = page.getByRole("button", { name: /^Resume / }).first();
+    const resume = page
+      .getByRole("button", { name: /^Resume / })
+      .filter({ visible: true })
+      .first();
     await expect(
       resume,
       "Home offers Resume for the interrupted workout draft"

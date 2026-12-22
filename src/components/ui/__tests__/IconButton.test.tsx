@@ -44,21 +44,21 @@ describe("IconButton — defaults", () => {
   it("applies default size=md classes (44px square)", () => {
     render(<IconButton aria-label="Menu" icon={<StubIcon />} />);
     const btn = screen.getByRole("button", { name: "Menu" });
-    expect(btn.className).toContain("size-11");
+    expect(btn.className).toContain("size-[44px]");
   });
 });
 
 describe("IconButton — size variants", () => {
-  it("size='sm' applies 36px (size-9)", () => {
+  it("size='sm' applies 36px (size-[36px])", () => {
     render(<IconButton aria-label="X" size="sm" icon={<StubIcon />} />);
     const btn = screen.getByRole("button", { name: "X" });
-    expect(btn.className).toContain("size-9");
+    expect(btn.className).toContain("size-[36px]");
   });
 
-  it("size='lg' applies 48px (size-12)", () => {
+  it("size='lg' applies 48px (size-[48px])", () => {
     render(<IconButton aria-label="X" size="lg" icon={<StubIcon />} />);
     const btn = screen.getByRole("button", { name: "X" });
-    expect(btn.className).toContain("size-12");
+    expect(btn.className).toContain("size-[48px]");
   });
 });
 

@@ -126,7 +126,7 @@ describe("exerciseFromRoutine — the rest of the projection", () => {
   });
 
   it("infers a movement category from the name", () => {
-    // Flows onto the workout doc and drives analytics + MuscleHeatMap.
+    // Flows onto the workout doc and drives analytics.
     expect(
       exerciseFromRoutine(
         routineEx({ name: "Bench Press", exerciseId: "bench-press" })

@@ -9,7 +9,6 @@ import {
   type RunRecordRow,
 } from "../historyFigures";
 import { addLocalDays, localDateString, parseLocalDate } from "../dateHelpers";
-import { getExerciseById } from "../exercises";
 import type { Workout, WorkoutExercise } from "../savedWorkouts";
 import { formatDayMonth } from "@/utils/formatters";
 import { runPlacings } from "../runPlacings";
@@ -203,61 +202,6 @@ describe("liftFigures", () => {
     expect(figures.prevLiftVolume).toBe(60 * 5 * 2);
   });
 
-  it("tallies a muscle's working sets, not its warm-ups", () => {
-    const figures = liftFigures(
-      [
-        workout(1, [
-          exercise(
-            "Bench Press",
-            [
-              [40, 10, "warmup"],
-              [100, 5],
-              [100, 5],
-              [100, 0],
-            ],
-            { exerciseId: "bench-press" }
-          ),
-        ]),
-      ],
-      range30()
-    );
-    expect(figures.muscleData).toEqual({
-      [getExerciseById("bench-press")!.category]: 2,
-    });
-  });
-
-  it("finds an exercise's muscle by its id before its name", () => {
-    // A name the catalogue does not know, saved under a wrong category.
-    const figures = liftFigures(
-      [
-        workout(1, [
-          exercise("Flat bench (gym)", [[100, 5]], {
-            exerciseId: "bench-press",
-            category: "Legs",
-          }),
-        ]),
-      ],
-      range30()
-    );
-    expect(figures.muscleData).toEqual({
-      [getExerciseById("bench-press")!.category]: 1,
-    });
-  });
-
-  it("falls back to the saved category for an exercise the catalogue lacks", () => {
-    const figures = liftFigures(
-      [
-        workout(1, [
-          exercise("Sled push", [[60, 1]], { category: "Conditioning" }),
-          exercise("Mystery lift", [[20, 8]]),
-          exercise("Nothing done", []),
-        ]),
-      ],
-      range30()
-    );
-    expect(figures.muscleData).toEqual({ Conditioning: 1, Other: 1 });
-  });
-
   it("takes Last 30 days' records from the range's 30 dates", () => {
     const figures = liftFigures(
       [workout(30, [bench(120)]), workout(29, [bench(100)])],
@@ -307,9 +251,44 @@ describe("liftingPageFigures", () => {
       workout(40, [bench(100)]),
     ];
     const page = liftingPageFigures(workouts, range, { bins: [] });
-    const tally = liftFigures(workouts, range).muscleData;
+    // The warm-up and the set with no reps are left out.
     expect(page.sets).toBe(1);
-    expect(Object.values(tally).reduce((a, b) => a + b, 0)).toBe(page.sets);
+  });
+
+  /* Hist7 call 3: the muscle card's states. NOW is a Wednesday; its week
+     began on Monday the 14th. */
+  it("counts the muscles trained so far before the first full week", () => {
+    const page = liftingPageFigures(
+      [workout(1, [bench(100)]), workout(0, [bench(100)])],
+      range30(),
+      { bins: [] }
+    );
+    expect(page.muscleWeeks).toBe(0);
+    expect(page.muscleFirstWeek).toBe(false);
+    expect(page.musclesSoFar.find((m) => m.muscle === "Chest")).toEqual({
+      muscle: "Chest",
+      sets: 2,
+    });
+  });
+
+  it("settles over the person's first full week, and only theirs", () => {
+    // The first session on Monday the 7th: one full week, the first.
+    const first = liftingPageFigures([workout(9), workout(2)], range30(), {
+      bins: [],
+    });
+    expect(first.muscleWeeks).toBe(1);
+    expect(first.muscleFirstWeek).toBe(true);
+    expect(first.musclesSoFar).toEqual([]);
+
+    // A one-week range is one full week too, but not a first one for
+    // someone who has lifted for two months.
+    const veteran = liftingPageFigures(
+      [workout(60), workout(9), workout(2)],
+      historyRange(7, { now: NOW }),
+      { bins: [] }
+    );
+    expect(veteran.muscleWeeks).toBe(1);
+    expect(veteran.muscleFirstWeek).toBe(false);
   });
 });
 

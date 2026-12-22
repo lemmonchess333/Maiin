@@ -38,6 +38,12 @@ import {
   smoothBearing,
 } from "@/lib/runFlyover";
 import { canRecordFlyoverVideo } from "@/lib/flyoverVideoSupport";
+import {
+  gapWords,
+  pointAtClock,
+  type GhostChoice,
+  type GhostRace,
+} from "@/lib/runGhost";
 import type { FlyoverVideoRecorder } from "@/lib/flyoverVideoExport";
 import {
   distanceUnitLabel,
@@ -55,6 +61,16 @@ import { haptic } from "@/lib/haptic";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 
+/** The ghost in the flyover (Run32): a past run of yours on this route
+ *  or an earlier edition of the same catalogue race. */
+export interface FlyoverGhost {
+  race: Pick<GhostRace, "at">;
+  choice: GhostChoice;
+  /** Switches between your best and last time; absent when they are the
+   *  same run. */
+  onSwitch?: () => void;
+}
+
 interface RunFlyoverModalProps {
   points: GPSPoint[];
   title: string;
@@ -63,7 +79,16 @@ interface RunFlyoverModalProps {
   unit: DistanceUnit;
   darkMode: boolean;
   onClose: () => void;
+  /** The ghost, raced along the line as a faded dot with the gap in the
+   *  HUD. Never drawn into the exported video: a video is made to be
+   *  shared, and nobody else sees your ghost (Run32 call 4). */
+  ghost?: FlyoverGhost | null;
 }
+
+const NO_GHOST = {
+  type: "FeatureCollection" as const,
+  features: [],
+};
 
 const SPEEDS = [1, 2, 4] as const;
 type SpeedMultiplier = (typeof SPEEDS)[number];
@@ -83,6 +108,10 @@ const OVERVIEW_PITCH_DEG = 40;
  *
  * Under Reduce Motion, opens directly in the tilted overview with the full
  * route drawn and manual timeline scrubbing (no continuous camera swooping).
+ *
+ * With a ghost (Run32), a faded dot races along the line where your past
+ * run was at the same moment, and the HUD says how far apart you were
+ * ("12 s ahead of your best"). It is left out while a video is made.
  */
 export default function RunFlyoverModal({
   points,
@@ -92,6 +121,7 @@ export default function RunFlyoverModal({
   unit,
   darkMode,
   onClose,
+  ghost = null,
 }: RunFlyoverModalProps) {
   const reducedMotion = useReducedMotion();
   const dialogRef = useFocusTrap<HTMLDivElement>(true);
@@ -132,6 +162,11 @@ export default function RunFlyoverModal({
   const activeSplitRef = useRef<number | null>(null);
   const exportCancelledRef = useRef(false);
   const exportingRef = useRef(false);
+  /* Read by the frame loop, which outlives a render. */
+  const ghostRef = useRef(ghost);
+  useEffect(() => {
+    ghostRef.current = ghost;
+  }, [ghost]);
 
   useEffect(() => {
     playingRef.current = playing;
@@ -235,6 +270,29 @@ export default function RunFlyoverModal({
         properties: {},
       });
 
+      // The ghost, on the line where you were when you had covered what it
+      // had. Not on a part of the line the flyover leaves off, and never
+      // while a video is made.
+      const race = ghostRef.current?.race;
+      const ghostAt =
+        race && !exportingRef.current
+          ? pointAtClock(points, race.at(sample.clockMs).ghostClockMs)
+          : null;
+      const ghostSrc = map.getSource("flyover-past") as
+        maplibregl.GeoJSONSource | undefined;
+      ghostSrc?.setData(
+        ghostAt
+          ? {
+              type: "Feature",
+              geometry: {
+                type: "Point",
+                coordinates: [ghostAt.lon, ghostAt.lat],
+              },
+              properties: {},
+            }
+          : NO_GHOST
+      );
+
       if (moveCamera && cameraModeRef.current === "follow" && !reducedMotion) {
         cameraBearingRef.current =
           dtSec > 0
@@ -248,7 +306,7 @@ export default function RunFlyoverModal({
         });
       }
     },
-    [track, reducedMotion]
+    [track, points, reducedMotion]
   );
 
   // Initialize MapLibre 3D canvas once per modal lifecycle.
@@ -334,6 +392,23 @@ export default function RunFlyoverModal({
         },
       });
 
+      // The ghost (Run32), faded, under the runner: drawn by the map so it
+      // sits on the 3D ground with the line.
+      map.addSource("flyover-past", { type: "geojson", data: NO_GHOST });
+      map.addLayer({
+        id: "flyover-past-dot",
+        type: "circle",
+        source: "flyover-past",
+        paint: {
+          "circle-radius": 6,
+          "circle-color": THEME.running,
+          "circle-opacity": 0.45,
+          "circle-stroke-color": THEME.neutral[50],
+          "circle-stroke-width": 2,
+          "circle-stroke-opacity": 0.6,
+        },
+      });
+
       // The runner, drawn once, by the map itself: on the ground with the
       // line, and in the exported video. A second marker over the map
       // floated apart from it on the 3D ground and showed two dots.
@@ -416,6 +491,26 @@ export default function RunFlyoverModal({
     });
   }, [terrainEnabled, darkMode]);
 
+  // The ghost drawn again where it now is: a switch between your best and
+  // last time, and the end of a video, which left it out.
+  useEffect(() => {
+    if (recording) return;
+    renderFrameToMap(progressRef.current, 0, false);
+  }, [ghost, recording, renderFrameToMap]);
+
+  // Out of the video from its first frame: the layer is hidden in the
+  // map's style at once, where emptying its data waits on the map's
+  // worker.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.getLayer("flyover-past-dot")) return;
+    map.setLayoutProperty(
+      "flyover-past-dot",
+      "visibility",
+      recording ? "none" : "visible"
+    );
+  }, [recording]);
+
   // Animate playback via requestAnimationFrame.
   useEffect(() => {
     if (!playing || recording || !track || reducedMotion) return;
@@ -483,6 +578,8 @@ export default function RunFlyoverModal({
   const sample = sampleFlyover(track, progress);
   const finished = progress >= 1;
   const unitWord = distanceUnitLabel(unit);
+  const ghostGap =
+    ghost && !recording ? ghost.race.at(sample.clockMs).gapSec : null;
 
   const startExport = async () => {
     const map = mapRef.current;
@@ -725,7 +822,7 @@ export default function RunFlyoverModal({
       aria-modal="true"
       aria-label={`${title} 3D flyover`}
       data-testid="run-flyover-modal"
-      className="fixed inset-0 z-50 flex flex-col bg-stage text-stage-foreground"
+      className="fixed inset-0 z-50 flex flex-col bg-stage text-stage-foreground pl-[var(--safe-left)] pr-[var(--safe-right)]"
     >
       {/* Full-bleed MapLibre 3D stage */}
       <div
@@ -821,6 +918,37 @@ export default function RunFlyoverModal({
             )}
           </div>
         </div>
+
+        {/* The ghost (Run32): how far apart you were, and the switch
+            between your best and last time. */}
+        {ghost && ghostGap !== null && (
+          <div
+            data-testid="flyover-ghost"
+            className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1"
+          >
+            <p className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-stage-foreground">
+              <span
+                aria-hidden="true"
+                className="size-2.5 shrink-0 rounded-full bg-running/45 ring-1 ring-stage-foreground/60"
+              />
+              <span className="font-mono tabular-nums">
+                {gapWords(ghostGap, ghost.choice)}
+              </span>
+            </p>
+            {ghost.onSwitch && (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  haptic("select");
+                  ghost.onSwitch?.();
+                }}
+                className="pointer-events-auto bg-black/45 hover:bg-black/65 text-stage-foreground"
+              >
+                {ghost.choice === "best" ? "Race last time" : "Race your best"}
+              </Button>
+            )}
+          </div>
+        )}
 
         {/* Transient split milestone callout as runner crosses each km/mi */}
         {splitBadge !== null && (

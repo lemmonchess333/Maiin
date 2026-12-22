@@ -81,8 +81,8 @@ describe("PrivacySection — privacy zone deletion", () => {
     const btn = screen.getByRole("button", {
       name: "Remove privacy zone Home",
     });
-    // IconButton default size is the 44px floor (size-11).
-    expect(btn.className).toContain("size-11");
+    // IconButton default size is the 44px floor (size-[44px]).
+    expect(btn.className).toContain("size-[44px]");
   });
 
   it("first click does NOT remove the zone — it opens a confirm dialog", () => {

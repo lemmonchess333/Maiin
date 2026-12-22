@@ -82,6 +82,7 @@ e2e/                    # Playwright specs; screenshot capture specs in e2e/scre
 - **Train's one engine:** `/program` is a layout route (`ProgramEngineRoute`) holding one `useProgram()` for Train and a session's own page (`/program/lift/:day`, `/program/run/:date`, TrainWk1 call 2), read through `useProgramEngine`. `Layout` keys the three alike (`layoutKey`, `src/lib/sessionPages.ts`), so the engine stays mounted between them and a change made on a session's page is the one Train shows
 - **Auth routing:** Four route sets — unauthenticated (Login, and setup at `/setup`: A6 puts sign-up at the end of setup, so a signed-out person answers its questions with the answers kept on the phone, and Save your plan makes the account), onboarding incomplete (Onboarding; a sign-in from Save your plan takes the phone's answers and builds the plan at once, `src/lib/setupSave.ts`; any other account and a sign-out delete them, and answers picked up cold ask for the health agreement again, as does setup left open two days after I agree or two hours in the background), set up without the health-details agreement (`HealthConsentRoutes`: the agreement, Account for Delete account, and the legal and support pages; Priv1 call 1), authenticated (full app). Route on `profileLoad` (`auth.tsx`), not on `profile === null`: an account with no profile yet is `missing` and goes to Onboarding, while one whose profile could not be read is `failed` and gets `ProfileUnavailable` (Try again, Sign out), because finishing setup replaces the programme. An account that already has a plan is never set up again: a sign-in from Save your plan that reaches one keeps its plan, drops the answers and says so on Home, setup reads the account from the server before it writes, and `completeOnboarding` refuses an account with a plan (`already-exists`), which the app takes as keeping it. The agreement's routes read the account once more before asking, so a copy on the device from before the person agreed elsewhere never flashes the question
 - **App version:** Defined via `__APP_VERSION__`, read from `package.json` at build time
+- **Wide screens (iPhone Duo):** `--safe-left` and `--safe-right` keep the shell, the tab bar, every full-screen layer, every route outside Layout and a phone-width sheet clear of the Duo's side status-bar column (0 on a portrait iPhone; `fullScreenSafeArea.test.ts`). The `split` variant in `src/index.css` (a touch screen 800 px wide, the inner display open) lays a page in `ui/TwoPanes` out in two panes, whose `data-two-panes` marker widens Layout's column; Home is the first. Phones are unchanged. Read `docs/ios/iphone-duo.md` and `docs/DESIGN_DECISIONS.md` §14aa first
 
 ## Pages (src/pages/)
 
@@ -357,7 +358,7 @@ it, and what it must never show. Its contracts, in its order:
 - **Sessions and rooms:** a circuit saved as a workout; the community
   goal; medals; badges; leagues; rooms shown small with "Filling up";
   plan groups; the live pulse; a Space's sessions and week; segments;
-  lift boards; runs added from Apple Health.
+  lift boards; runs added from Apple Health; a goal-race run's race id.
 - **People:** blocks; health details on agreement; email verified after
   the plan; verified email for public writes; restricted accounts;
   followers you accept; shared cards; follow counts.
@@ -700,7 +701,7 @@ Read `DESIGN_GUIDE.md` before UI work (living reference; historical DS1–DS11 o
 - **Toasts:** sonner
 - **Charts:** Recharts (bar charts, line charts in History)
 - **Animations:** Framer Motion (AnimatePresence, motion.div, whileTap)
-- **Body diagram:** react-body-highlighter (Muscle Groups Trained)
+- **Body diagram:** the muscle maps (a workout's Muscles worked, Progress's Muscles each week; Hist7) draw `AnatomyFigure` (`src/lib/anatomyPaths.ts`), lit from the plan's judgement muscles by `muscleMapRegions.ts`; react-body-highlighter draws the exercise form demos
 
 ## Reference apps — for /grill-me and /grill-with-docs sessions
 

@@ -124,13 +124,17 @@ test.describe("food delight", () => {
       const sheet = page.getByRole("dialog", { name: "Quick add" });
       await expect(sheet).toBeVisible();
       const save = sheet.getByRole("button", { name: "Log meal", exact: true });
-      // Quick add needs no name, so Log is ready before anything is typed.
+      // A completely blank Quick add (no name, 0 kcal/macros) cannot be logged;
+      // entering calories alone enables it, proving no name is required.
+      await expect(save).toBeDisabled();
+      await sheet
+        .getByRole("spinbutton", { name: "Calories (kcal)", exact: true })
+        .fill("450");
       await expect(save).toBeEnabled();
       await sheet
         .getByRole("textbox", { name: "Meal name" })
         .fill("Chicken & rice");
       for (const [label, value] of [
-        ["Calories (kcal)", "450"],
         ["Protein (g)", "35"],
         ["Carbs (g)", "50"],
         ["Fat (g)", "12"],

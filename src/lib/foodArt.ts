@@ -18,8 +18,15 @@ export function emptyDiaryLine(isToday: boolean): string {
    in this order: the first kind with a word in the name wins, so "egg
    sandwich" is bread, "chicken salad" a salad and "protein shake" a
    drink: the dish is the drawing, and its ingredients come after. Whole
-   words only, so "tea" is not found in "steak". */
+   words only, so "tea" is not found in "steak".
+
+   A word goes to a drawing that could be that food, never to one that
+   shows another (21 December 2026): "grains" is a bowl of tomato pasta,
+   so only pasta gets it, and "plate" is salmon with rice and broccoli, so
+   fish and rice do. "Salmon & veg" drew a chicken breast and "chicken &
+   rice" drew pasta; soup and chilli drew porridge. */
 const FOOD_ART_WORDS: readonly [FoodArtKind, readonly string[]][] = [
+  ["fruit", ["juice", "smoothie"]],
   [
     "drink",
     [
@@ -31,10 +38,8 @@ const FOOD_ART_WORDS: readonly [FoodArtKind, readonly string[]][] = [
       "flat white",
       "mocha",
       "tea",
-      "juice",
       "milk",
       "shake",
-      "smoothie",
       "cola",
       "coke",
       "beer",
@@ -69,7 +74,7 @@ const FOOD_ART_WORDS: readonly [FoodArtKind, readonly string[]][] = [
       "flapjack",
     ],
   ],
-  ["salad", ["salad", "slaw", "stir fry"]],
+  ["salad", ["salad", "slaw", "stir fry", "poke", "buddha bowl"]],
   [
     "bread",
     [
@@ -107,11 +112,6 @@ const FOOD_ART_WORDS: readonly [FoodArtKind, readonly string[]][] = [
       "yoghurt",
       "yogurt",
       "skyr",
-      "soup",
-      "stew",
-      "chilli",
-      "chili",
-      "bowl",
     ],
   ],
   [
@@ -120,23 +120,40 @@ const FOOD_ART_WORDS: readonly [FoodArtKind, readonly string[]][] = [
       "pasta",
       "spaghetti",
       "penne",
+      "rigatoni",
+      "fusilli",
+      "farfalle",
+      "tagliatelle",
+      "linguine",
+      "ravioli",
+      "tortellini",
+      "orzo",
+      "macaroni",
+      "carbonara",
+      "bolognese",
       "lasagne",
       "lasagna",
-      "noodles",
-      "ramen",
-      "rice",
-      "risotto",
-      "quinoa",
-      "couscous",
-      "potato",
-      "potatoes",
-      "fries",
-      "chips",
-      "curry",
-      "paella",
+      "gnocchi",
     ],
   ],
   ["eggs", ["egg", "eggs", "omelette", "omelet", "frittata", "shakshuka"]],
+  /* Fish before the meats: the plate is a fish supper. */
+  [
+    "plate",
+    [
+      "salmon",
+      "tuna",
+      "cod",
+      "haddock",
+      "mackerel",
+      "trout",
+      "fish",
+      "prawn",
+      "prawns",
+      "shrimp",
+      "sushi",
+    ],
+  ],
   [
     "protein",
     [
@@ -151,20 +168,30 @@ const FOOD_ART_WORDS: readonly [FoodArtKind, readonly string[]][] = [
       "bacon",
       "sausage",
       "sausages",
-      "salmon",
-      "tuna",
-      "cod",
-      "fish",
-      "prawn",
-      "prawns",
-      "shrimp",
-      "tofu",
-      "tempeh",
       "meatballs",
     ],
   ],
-  /* After the meats: "salmon & veg" is the salmon. */
-  ["salad", ["vegetables", "veg", "greens", "broccoli", "spinach"]],
+  /* After the meats: "chicken & rice" is the chicken, and "salmon & veg"
+     the salmon. No meat is ever drawn for a name that says there is none:
+     tofu and beans get the greens. */
+  [
+    "salad",
+    [
+      "tofu",
+      "tempeh",
+      "falafel",
+      "lentils",
+      "beans",
+      "chickpeas",
+      "hummus",
+      "vegetables",
+      "veg",
+      "greens",
+      "broccoli",
+      "spinach",
+    ],
+  ],
+  ["plate", ["rice", "risotto", "paella"]],
   [
     "fruit",
     [

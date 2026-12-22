@@ -139,8 +139,8 @@ function open() {
 function dayBlocks(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll("ol > li")).map((li) =>
     [
-      `rows:${li.querySelectorAll(".flex-1.min-h-\\[44px\\]").length}`,
-      `rest:${li.querySelectorAll("p.text-base.font-bold").length}`,
+      `rows:${li.querySelectorAll("[data-plan-session]").length}`,
+      `rest:${li.querySelectorAll("[data-plan-rest]").length}`,
       `add:${li.querySelectorAll("p.mt-1.flex").length}`,
     ].join(" ")
   );

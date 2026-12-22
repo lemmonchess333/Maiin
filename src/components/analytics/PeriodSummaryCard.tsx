@@ -493,7 +493,10 @@ export default function PeriodSummaryCard({
           state={{ returnTo: sessionsLink.returnTo }}
           className={buttonClasses({
             variant: "ghost",
-            className: "w-full justify-between",
+            // The card's foot, edge to edge: its words on the card's own
+            // margin, where the button's padding set them 16px further in.
+            className:
+              "-mx-4 -mb-4 w-[calc(100%+2rem)] min-h-[52px] justify-between rounded-none border-t border-border/50 px-4",
           })}
         >
           View sessions in this period

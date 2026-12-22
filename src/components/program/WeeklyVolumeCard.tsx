@@ -33,7 +33,7 @@ import { Collapse } from "@/components/ui/Collapse";
  * judgement layer exists to end; see volumeModel's taxonomy-split notes.)
  * Hides when there's no attributable resistance volume.
  */
-/* Cohesive Lifting-domain register (matching MuscleVolumeCard on Progress):
+/* Cohesive Lifting-domain register (matching MuscleWeekCard on Progress):
    on-target and high volume render in lifting purple; below-target stays
    calm neutral chrome instead of stacking a 3-colour amber/green/purple
    traffic light across 14 rows on a lifting screen. */

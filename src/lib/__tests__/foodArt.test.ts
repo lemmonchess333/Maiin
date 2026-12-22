@@ -24,8 +24,17 @@ describe("foodArtKindFor", () => {
   it.each<[string, FoodArtKind]>([
     ["Oats & berries", "bowl"],
     ["Greek yogurt", "bowl"],
-    ["Chicken & rice", "grains"],
-    ["Salmon & veg", "protein"],
+    ["Chicken & rice", "protein"],
+    ["Pasta bolognese", "grains"],
+    ["Chicken pasta", "grains"],
+    ["Rigatoni with prawns", "grains"],
+    ["Egg fried rice", "eggs"],
+    ["Rice", "plate"],
+    ["Salmon & veg", "plate"],
+    ["Tofu & rice", "salad"],
+    ["Beef chilli", "protein"],
+    ["Tomato soup", "plate"],
+    ["Orange juice", "fruit"],
     ["Chicken salad", "salad"],
     ["Egg sandwich", "bread"],
     ["Scrambled eggs", "eggs"],
@@ -33,7 +42,7 @@ describe("foodArtKindFor", () => {
     ["Protein shake", "drink"],
     ["Protein bar", "sweet"],
     ["Banana", "fruit"],
-    ["Fish and chips", "grains"],
+    ["Fish and chips", "plate"],
     ["Steak", "protein"],
     ["Quick add", "plate"],
   ])("%s gets the %s drawing", (name, kind) => {
@@ -50,7 +59,7 @@ describe("foodArtKindFor", () => {
   });
 
   it("falls back to the items' names, then the plate", () => {
-    expect(foodArtKindFor(["Lunch", "Tuna"])).toBe("protein");
+    expect(foodArtKindFor(["Lunch", "Turkey"])).toBe("protein");
     expect(foodArtKindFor([])).toBe("plate");
   });
 });

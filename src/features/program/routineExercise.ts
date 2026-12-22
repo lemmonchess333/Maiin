@@ -19,7 +19,7 @@ export function exerciseFromRoutine(ex: SavedRoutineExercise): ProgramExercise {
      reps / weight in practice. movementCategory is inferred from
      the exercise name via normalizeExercise → inferMovementCategory;
      the saved category flows into the workout doc and is read by
-     analytics + MuscleHeatMap, so getting it right matters. */
+     analytics, so getting it right matters. */
   const exerciseId =
     ex.exerciseId || `routine-${ex.name.toLowerCase().replace(/\s+/g, "-")}`;
   return normalizeExercise({

@@ -77,15 +77,14 @@ const PAGES: {
     name: "lifting",
     path: "/Maiin/history?view=lifting",
     // Each lift's progress needs a lift trained twice in the range, and
-    // sets per muscle a whole week: neither renders for a thin account.
-    // The summary line's forms (MuscleVolumeCard, `muscleRangeReading`):
-    // "2 of 14 muscles below their range: abs", "All 14 muscles in their
-    // range", "Both muscles in their range", "Your 1 muscle is in its
-    // range".
+    // the muscles each week a whole week: neither renders for a thin
+    // account. The muscle card's line (MuscleWeekCard, `muscleWeekReading`):
+    // "11 of 13 muscles on target. Calves and abs are below their range.",
+    // "All 13 muscles on target.", or the first week's.
     anchor: (page) =>
       page
         .getByText(
-          /^\d+ of \d+ muscles? below their range|muscles in their range$|^Your 1 muscle is in its range$/
+          /^(\d+ of \d+ muscles? on target\.|All \d+ muscles on target\.$|Both muscles on target\.$|Your 1 muscle is on target\.$|First full week\. Volume ranges settle after 2 weeks\.$)/
         )
         .first(),
   },

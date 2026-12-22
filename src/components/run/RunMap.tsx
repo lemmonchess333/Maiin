@@ -139,6 +139,10 @@ interface RunMapProps {
   /** Live scrubbed GPS point (e.g. while dragging across `ElevationProfile`),
    *  drawn as a coral position marker without redrawing the route line. */
   focusPoint?: GPSPoint | null;
+  /** The ghost during Replay (Run32): where a past run of yours on this
+   *  route was at the same moment, drawn as a faded dot on the line. Null
+   *  or absent draws nothing. */
+  ghostPoint?: { lat: number; lon: number } | null;
 }
 
 export default function RunMap({
@@ -163,6 +167,7 @@ export default function RunMap({
   fitHighlight = false,
   drawIn = false,
   focusPoint = null,
+  ghostPoint = null,
 }: RunMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   /* The draw-in (`drawIn`): the route as an SVG over the map while it
@@ -209,6 +214,7 @@ export default function RunMap({
   const startMarkerRef = useRef<maplibregl.Marker | null>(null);
   const endMarkerRef = useRef<maplibregl.Marker | null>(null);
   const focusMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const ghostMarkerRef = useRef<maplibregl.Marker | null>(null);
   // Numbered km waypoints, indexed by km-1 (kmMarkersRef[0] = the 1km mark).
   // Append-only: distance only grows live, and static routes compute once.
   const kmMarkersRef = useRef<maplibregl.Marker[]>([]);
@@ -454,6 +460,7 @@ export default function RunMap({
       startMarkerRef.current = null;
       endMarkerRef.current = null;
       focusMarkerRef.current = null;
+      ghostMarkerRef.current = null;
       // km markers belonged to the removed map; drop the refs so a re-init
       // (theme/mode change) rebuilds them instead of touching dead markers.
       kmMarkersRef.current = [];
@@ -1018,6 +1025,34 @@ export default function RunMap({
       .addTo(map);
   }, [focusPoint, interactive, paceColored, darkMode, liveControls]);
 
+  // The ghost during Replay (Run32): a faded dot, moved in place as the
+  // replay steps, under the scrubbed marker.
+  const ghostLat = ghostPoint?.lat;
+  const ghostLon = ghostPoint?.lon;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || ghostLat === undefined || ghostLon === undefined) {
+      ghostMarkerRef.current?.remove();
+      ghostMarkerRef.current = null;
+      return;
+    }
+    const lngLat: [number, number] = [ghostLon, ghostLat];
+    if (ghostMarkerRef.current) {
+      ghostMarkerRef.current.setLngLat(lngLat);
+      return;
+    }
+    const el = markerElement(
+      `width:14px;height:14px;border-radius:50%;background:${THEME.running};border:2px solid white;opacity:0.5;`,
+      null,
+      null
+    );
+    el.dataset.testid = "run-map-ghost-marker";
+    el.style.zIndex = "2";
+    ghostMarkerRef.current = new maplibregl.Marker({ element: el })
+      .setLngLat(lngLat)
+      .addTo(map);
+  }, [ghostLat, ghostLon, interactive, paceColored, darkMode, liveControls]);
+
   const recenter = () => {
     haptic("light");
     followingRef.current = true;
@@ -1133,7 +1168,9 @@ export default function RunMap({
         // On-map control stack (right edge, clear of the top GPS pills and the
         // bottom stats sheet). Glass zoom +/- always; Recenter appears only
         // once follow has been suspended by a hand gesture. Coral = running.
-        <div className="absolute right-3 top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
+        // Clear of the iPhone Duo's side column on the live run, whose
+        // map runs under it (`--map-overlay-right`, which Run.tsx sets).
+        <div className="absolute right-[calc(var(--map-overlay-right,0px)+0.75rem)] top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
           <IconButton
             aria-label="Zoom in"
             icon={<Plus />}

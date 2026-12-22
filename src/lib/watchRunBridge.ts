@@ -51,32 +51,55 @@ export interface WatchRunSnapshot {
    * snapshot while the run has steps. A figure like the distance, not a
    * state change: it moves no revision. */
   step?: WatchRunStep | null;
+  /** Run32 step 2 live ghost gap ("12 s ahead", "1:04 behind", "Level"),
+   * omitted in review or when not racing a ghost. */
+  ghostLabel?: string | null;
+  /** True when ahead of the ghost, false when behind, null/omitted when level. */
+  ghostAhead?: boolean | null;
 }
 
 /** What crosses to native: the figures, and their labels in the runner's
  * unit, so the Watch never writes kilometres to someone running miles. */
-type NativeWatchRunSnapshot = Omit<WatchRunSnapshot, "unit" | "step"> & {
+type NativeWatchRunSnapshot = Omit<
+  WatchRunSnapshot,
+  "unit" | "step" | "ghostLabel" | "ghostAhead"
+> & {
   distanceLabel?: string;
   paceLabel?: string;
   step?: WatchRunStep;
+  ghostLabel?: string;
+  ghostAhead?: boolean;
 };
 
 function nativeSnapshot({
   unit,
   step,
+  ghostLabel,
+  ghostAhead,
   ...figures
 }: WatchRunSnapshot): NativeWatchRunSnapshot {
-  // A finished run has no live step, and a malformed one is left out
+  // A finished run has no live step or ghost, and a malformed step is left out
   // rather than costing the Watch the rest of the snapshot.
-  const snapshot: NativeWatchRunSnapshot =
+  const base: NativeWatchRunSnapshot =
     figures.phase !== "review" && isWatchRunStep(step)
       ? { ...figures, step }
-      : figures;
-  if (!unit) return snapshot;
-  const pace = snapshot.paceSecondsPerKm;
+      : { ...figures };
+  if (
+    figures.phase !== "review" &&
+    typeof ghostLabel === "string" &&
+    ghostLabel.length > 0 &&
+    ghostLabel.length <= 24
+  ) {
+    base.ghostLabel = ghostLabel;
+    if (typeof ghostAhead === "boolean") {
+      base.ghostAhead = ghostAhead;
+    }
+  }
+  if (!unit) return base;
+  const pace = base.paceSecondsPerKm;
   return {
-    ...snapshot,
-    distanceLabel: `${distanceValue(snapshot.distanceMeters, unit, 2)} ${distanceUnitLabel(unit)}`,
+    ...base,
+    distanceLabel: `${distanceValue(base.distanceMeters, unit, 2)} ${distanceUnitLabel(unit)}`,
     // paceLabel writes its own no-value dash for a pace not yet known.
     paceLabel: paceLabel(pace ?? 0, unit),
   };

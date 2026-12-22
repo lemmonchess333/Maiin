@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { listWorkoutDrafts, type WorkoutDraft } from "@/hooks/useWorkoutDraft";
 import {
   readStoredRunSummary,
@@ -10,6 +10,7 @@ import {
 } from "@/features/program/routineSession";
 import type { RoutinesInFlight } from "@/lib/sessionsInFlight";
 import { watchSavedRoutine } from "@/lib/savedRoutineWatch";
+import { getLocalStoreVersion, subscribeLocalStore } from "@/lib/localStore";
 
 export interface SessionsInFlight {
   /** The workout drafts on this phone, newest first. Which one can be
@@ -25,16 +26,18 @@ export interface SessionsInFlight {
 
 interface Snapshot {
   uid: string | null;
+  ver: number;
   drafts: WorkoutDraft[];
   run: StoredRunSummary | null;
 }
 
 const NO_ROUTINES: RoutinesInFlight = new Map();
 
-function read(uid: string | null): Snapshot {
-  if (!uid) return { uid, drafts: [], run: null };
+function read(uid: string | null, ver: number): Snapshot {
+  if (!uid) return { uid, ver, drafts: [], run: null };
   return {
     uid,
+    ver,
     drafts: listWorkoutDrafts(uid),
     run: readStoredRunSummary(uid),
   };
@@ -44,7 +47,8 @@ function read(uid: string | null): Snapshot {
  * The sessions under way on this phone for the signed-in account: the
  * workout drafts and the stored run. Both live in local storage, outside
  * React, so they are read when the screen opens, when the account
- * changes, when the app comes back to the foreground, and on `refresh`
+ * changes, when any `localStore` write lands (including across kept-alive
+ * tabs), when the app comes back to the foreground, and on `refresh`
  * (Train calls it as a workout closes over it).
  *
  * A routine's draft is offered only while its routine still builds the
@@ -57,16 +61,26 @@ export function useSessionsInFlight(
   uid: string | null | undefined
 ): SessionsInFlight & { refresh: () => void } {
   const owner = uid ?? null;
-  const [snapshot, setSnapshot] = useState(() => read(owner));
-  // A new account reads its own, in the same render: another account's
-  // session is never drawn for it.
+  const storeVer = useSyncExternalStore(
+    subscribeLocalStore,
+    getLocalStoreVersion,
+    () => 0
+  );
+  const [snapshot, setSnapshot] = useState(() => read(owner, storeVer));
+  // A new account or a new localStore write (including one saved while this
+  // tab was hidden in KeepAliveTabs) reads fresh state in the same render:
+  // another account's session is never drawn, and an interrupted draft is
+  // offered as soon as Home/Train becomes visible.
   let current = snapshot;
-  if (snapshot.uid !== owner) {
-    current = read(owner);
+  if (snapshot.uid !== owner || snapshot.ver !== storeVer) {
+    current = read(owner, storeVer);
     setSnapshot(current);
   }
 
-  const refresh = useCallback(() => setSnapshot(read(owner)), [owner]);
+  const refresh = useCallback(
+    () => setSnapshot(read(owner, getLocalStoreVersion())),
+    [owner]
+  );
   useEffect(() => {
     const onReturn = () => {
       if (document.visibilityState === "visible") refresh();
