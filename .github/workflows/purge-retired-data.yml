@@ -1,0 +1,70 @@
+name: Purge retired feature data
+
+# Compat1 call 5 (owner, 19 December 2026): personal data left behind by
+# retired features (`friendsBoard` weeks + `showWeekOnBoard`, `partnerBonds`,
+# address-keyed `rateLimits/pwreset_*` records, legacy `users/{uid}/devices`
+# raw-token docs, and v1 `feeds/{uid}/items` copies) is counted in production
+# first (dry-run), then deleted once with the owner's OK, before the five
+# scripts and this workflow are removed together.
+#
+# Uses `functions/scripts/runRetiredDataPurges.js`, which prints counts only
+# (never an account's uid, email, token, or document path). Nothing else
+# starts this workflow: it is manual `workflow_dispatch` only and defaults to
+# `dry-run`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "dry-run only counts (read-only). apply deletes/scrubs retired-feature records and cannot be undone."
+        type: choice
+        options:
+          - dry-run
+          - apply
+        default: dry-run
+
+permissions:
+  contents: read
+
+concurrency:
+  group: purge-retired-data
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install function dependencies
+        run: npm ci --prefix functions
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+
+      - name: Count or purge retired-feature records (counts only)
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          if [ "$MODE" = "apply" ]; then
+            flag=--apply
+          elif [ "$MODE" = "dry-run" ]; then
+            flag=
+          else
+            echo "::error::Invalid mode: $MODE"
+            exit 1
+          fi
+          node functions/scripts/runRetiredDataPurges.js --project adaptive-fitness-af8bb $flag
+
+      - name: Recount and verify 0 remaining after apply
+        if: inputs.mode == 'apply'
+        run: node functions/scripts/runRetiredDataPurges.js --project adaptive-fitness-af8bb --expect-zero
