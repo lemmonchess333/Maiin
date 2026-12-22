@@ -1,4 +1,41 @@
 {
+  "permissions": {
+    "deny": [
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(!.env.example)",
+      "Read(*.p8)",
+      "Read(*.p12)",
+      "Read(*serviceAccount*.json)",
+      "Read(*service-account*.json)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean *)",
+      "Bash(git stash drop*)",
+      "Bash(git stash clear*)",
+      "Bash(git push --force)",
+      "Bash(git push --force *)",
+      "Bash(git push * --force)",
+      "Bash(git push * --force *)",
+      "Bash(git push -f)",
+      "Bash(git push -f *)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(firebase deploy*)",
+      "Bash(firebase firestore:delete*)",
+      "Bash(firebase functions:delete*)",
+      "Bash(npx *firebase-tools* deploy*)",
+      "Bash(npx *firebase-tools* firestore:delete*)",
+      "Bash(npx *firebase-tools* functions:delete*)",
+      "Bash(gcloud * delete *)",
+      "Bash(gcloud * deploy *)",
+      "Bash(gsutil rm *)",
+      "Bash(gsutil * rm *)",
+      "Bash(bq rm *)",
+      "Bash(node functions/scripts/* --apply*)",
+      "Bash(node scripts/rollover-deployed-challenges.mjs*)",
+      "Bash(npm publish*)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
@@ -24,6 +61,16 @@
             "command": "input=$(cat); printf '%s' \"$input\" | grep -q '\"stop_hook_active\"[[:space:]]*:[[:space:]]*true' && exit 0; branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || exit 0; case \"$branch\" in main|master|HEAD) exit 0;; esac; if git rev-parse --abbrev-ref --symbolic-full-name @{upstream} >/dev/null 2>&1; then ahead=$(git rev-list --count @{upstream}..HEAD 2>/dev/null); elif git rev-parse --verify -q origin/main >/dev/null 2>&1; then ahead=$(git rev-list --count origin/main..HEAD 2>/dev/null); else ahead=$(git rev-list --count HEAD 2>/dev/null); fi; [ \"${ahead:-0}\" -gt 0 ] 2>/dev/null || exit 0; head=$(git rev-parse HEAD 2>/dev/null); sentinel=\"$(git rev-parse --git-dir 2>/dev/null)/.claude-closeout-reminded\"; if [ -f \"$sentinel\" ] && [ \"$(cat \"$sentinel\" 2>/dev/null)\" = \"$head\" ]; then exit 0; fi; printf '%s' \"$head\" > \"$sentinel\" 2>/dev/null; reason=\"You have $ahead unpushed commit(s) on branch '$branch'. Before stopping: push -u origin $branch, open a draft PR if the branch has none, and subscribe to it so CI results reach you. Do not merge: merging waits for the user's go. If the work genuinely isn't ready (WIP) or you're pausing to ask the user a question, stopping is fine; this nudge won't fire again for this commit.\"; if command -v jq >/dev/null 2>&1; then jq -nc --arg r \"$reason\" '{decision:\"block\",reason:$r}'; else printf '{\"decision\":\"block\",\"reason\":\"%s\"}\\n' \"$reason\"; fi",
             "timeout": 15,
             "statusMessage": "Checking for unpushed work before stopping"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/on-stop.sh"],
+            "timeout": 420
           }
         ]
       }

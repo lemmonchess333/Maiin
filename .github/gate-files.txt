@@ -53,9 +53,13 @@ scripts/ci/audit-gate.mjs
 scripts/ci/audit-allowlist.json
 run scripts/ci/audit-gate.test.ts
 
-# The agents' own gates: commit hooks and session hooks
+# The agents' own gates: commit hooks, session hooks and deny rules, and the
+# checks a session has to pass before it can stop
 .husky/**
 .claude/settings.json
+.claude/hooks/**
+.claude/verify-gate.json
+scripts/check.sh
 
 # Rule tests: scans the code is held to
 run src/lib/__tests__/*Guard.test.ts

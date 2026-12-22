@@ -48,6 +48,23 @@ stay; branch commits do not). Prune an item when a check (a lint rule or a
 guard test) has held its class for a while and nothing has slipped past;
 pruned items keep their ids, listed under "Pruned" at the end.
 
+## What to report
+
+Failure here means a person's data lost, double-counted or shown to
+someone who should not see it, or a paid feature given or refused wrongly.
+Any of those is important, however small the diff.
+
+- A finding names the file and the line, and what a person would see. A
+  claim about behaviour with neither is a question, not a finding.
+- When the same mistake is made in more than one place, say so once and
+  list the places, so all of them are fixed.
+- Leave out what CI already checks (types, lint, formatting, size limits,
+  the tests), lockfiles, and files a script generates.
+- Style and naming are nits: five at most, marked as nits. A nit gets
+  fixed, which is another commit and another review.
+- On a second look at the same pull request, review what changed since the
+  first.
+
 ## Data and Firestore
 
 ### R02. A new field on the profile
@@ -233,7 +250,7 @@ pruned items keep their ids, listed under "Pruned" at the end.
 ### R30. A new route
 
 - **Trigger:** paths `src/App.tsx`; added `\bpath=` `lazyRetry\(`
-- **Check:** CLAUDE.md's Pages table has the row, and every row still names a route (check both ways by hand: #3815 deleted `claudeMdFreshness.test.ts`, which pinned them), the page sits in the right route set (signed out, onboarding, signed in), and it renders on the web and is wired for iOS.
+- **Check:** `docs/codebase-map.md`'s Pages table has the row, and every row still names a route (check both ways by hand: #3815 deleted `claudeMdFreshness.test.ts`, which pinned them), the page sits in the right route set (signed out, onboarding, signed in), and it renders on the web and is wired for iOS.
 - **Behind:** `937c1cd41` (a row for a deleted page), #2143 (`a14b8eefa`, the freshness gate widened to what it missed), #2385 (`af06d4ec4`), CLAUDE.md's "Build for the iOS app" rules.
 
 ## Cloud Functions
