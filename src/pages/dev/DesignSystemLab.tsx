@@ -710,7 +710,7 @@ export default function DesignSystemLab() {
             Food art (natural-colour v2)
           </SectionHeading>
           <Card size="hero" tone="flat">
-            <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
               {FOOD_KINDS.map((kind) => (
                 <div
                   key={kind}

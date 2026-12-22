@@ -1,14 +1,14 @@
 {
   "generator": "Antigravity generate_image (Gemini image generation, natural-colour v2 per docs/ART_DIRECTION.md)",
   "model": "gemini-image",
-  "drawn": "2026-12-11, replacing v1 monochrome-orange food illustrations with natural-colour editorial illustrations (docs/ART_DIRECTION.md §3)",
+  "drawn": "2026-12-11 (initial 10 natural-colour v2) and 2026-12-21 (expanded to 24 everyday foods per docs/ART_DIRECTION.md §3)",
   "output": "1024x1024 master JPEGs stored in docs/food-art/; `npm run art:food` keys them out of pure black (scripts/art/keying.ts) onto 192 px transparent WebP squares in public/food-art/.",
-  "review": "Visual review on dark (#17171B) and light (#FFFFFF) card tiles at rendered size. bowl.jpg generated first as style anchor; remaining 9 generated with bowl.jpg attached for uniform linework, shading warmth, ceramic glaze, and pure black keying.",
+  "review": "Visual review on dark (#17171B) and light (#FFFFFF) card tiles at rendered size. bowl.jpg generated first as style anchor; remaining 23 generated with bowl.jpg (and closest sibling where helpful) attached for uniform warm-charcoal linework, shading warmth, ceramic glaze, and pure black keying.",
   "art": {
     "bowl": {
       "file": "docs/food-art/bowl.jpg",
       "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
-      "covers": "oats, porridge, cereal, granola, muesli, yoghurt, soup",
+      "covers": "oats, porridge, cereal, granola, muesli, bowls",
       "prompt": "Food icon illustration for a modern iOS fitness app, one single object centred on a pure solid black background (#000000) from edge to edge. Rendering style: clean, polished editorial illustration with smooth forms, soft even studio shading, and crisp fine warm-charcoal contour lines (#3A332F). Natural, appetizing realistic food colours with calm, refined warmth (never neon, never monochrome). Three-quarter view from slightly above (about 38 degrees). Square canvas, the object filling about 76% of the width with even black margins all around, completely inside the frame. Strictly NO table, cloth, cutlery, cast shadow, surface reflection, steam, sparkles, scenery, border, frame, text, labels, or logos. Pure solid #000000 black background everywhere outside the object. Subject: a warm matte ivory ceramic bowl filled with creamy golden-beige porridge oats, topped with plump deep indigo-blue fresh blueberries and pale cream-yellow sliced banana rounds with soft caramel seeds."
     },
     "eggs": {
@@ -27,7 +27,7 @@
     "bread": {
       "file": "docs/food-art/bread.jpg",
       "sha256": "d62c0a6a99619b4ef8f7798f74c005a29c546037e001682ef4f528d6b3216836",
-      "covers": "bread, toast, sandwiches, wraps, burgers, pizza",
+      "covers": "bread, toast, sandwiches, bagels, rolls, croissants, crumpets",
       "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO plate, board, table, cutlery, cast shadow, crumbs on background, border, or text. Pure solid #000000 black background edge to edge. Subject: a hearty wholegrain sandwich cut cleanly in half on the diagonal with the two halves leaning slightly together to display the fresh layers inside: warm toasted seeded brown bread crust, pale beige crumb, crisp green lettuce, ripe red tomato slices, golden cheddar cheese, and tender sliced turkey.",
       "references": [
         {
@@ -66,7 +66,7 @@
     "protein": {
       "file": "docs/food-art/protein.jpg",
       "sha256": "9ac3e520e28209ce5eee13c698f01c6606b9675cb51804f1dc49b366a5d697e5",
-      "covers": "meat, fish, tofu",
+      "covers": "chicken, turkey, pork, ham, bacon, sausages, tofu, tempeh",
       "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO plate, board, table, cutlery, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a juicy seared grilled chicken breast fillet lightly sliced on an angle to show tender pale meat inside, golden-brown charred diagonal grill marks across the top, and a tiny sprig of fresh green rosemary resting on it.",
       "references": [
         {
@@ -79,7 +79,7 @@
     "grains": {
       "file": "docs/food-art/grains.jpg",
       "sha256": "ca08d59ba3706b8eb6964f67b05705965f2ce9e35f2b958fb7c22099e90e0a74",
-      "covers": "pasta, rice, noodles, potatoes, curry",
+      "covers": "pasta, spaghetti, lasagne, rice, risotto, quinoa, couscous, potatoes, fries",
       "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO table, cloth, cutlery, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a warm matte ivory ceramic bowl (same shape as the reference bowl) filled with golden al-dente penne pasta tossed in rich rustic red tomato marinara sauce, topped with two fresh green basil leaves and a light dusting of grated parmesan.",
       "references": [
         {
@@ -92,7 +92,7 @@
     "drink": {
       "file": "docs/food-art/drink.jpg",
       "sha256": "01fe35af95e787eb6ab9a953d14a6068be4ed184c1eb9f7be95532d016d113f6",
-      "covers": "coffee, tea, shakes, smoothies, juice, milk",
+      "covers": "coffee, latte, tea, juice, milk, soft drinks, beer, wine",
       "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO saucer, coaster, table, spoon, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a warm matte ivory ceramic coffee mug (matching the stoneware glaze of the reference bowl) filled with rich golden-brown latte coffee topped with creamy ivory steamed milk rosetta latte art foam.",
       "references": [
         {
@@ -105,7 +105,7 @@
     "sweet": {
       "file": "docs/food-art/sweet.jpg",
       "sha256": "c1ed47e16e0ba9508823db980830aada53ad122c63a69465907a2555b42ca536",
-      "covers": "biscuits, chocolate, cake, bars, crisps, nuts",
+      "covers": "biscuits, cookies, chocolate, cake, brownies, muffins, donuts, ice cream, desserts",
       "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single compact grouping centred with even black margins all around, completely inside the frame. Strictly NO plate, napkin, table, cast shadow, loose crumbs on background, border, or text. Pure solid #000000 black background edge to edge. Subject: two freshly baked golden-brown chocolate chip cookies stacked slightly overlapping at an angle, studded with melted dark-brown chocolate chunks and warm baked textures.",
       "references": [
         {
@@ -125,6 +125,238 @@
           "path": "docs/food-art/bowl.jpg",
           "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
           "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        }
+      ]
+    },
+    "shake": {
+      "file": "docs/food-art/shake.jpg",
+      "sha256": "f1835e8629036e13205b49a92b448d5031d8453416d731424ec5a0368217e465",
+      "covers": "protein shakes, whey, smoothies, meal replacements",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of height), and pure solid black background (#000000) of the reference images. One single subject centred with even black margins all around, completely inside the frame. Strictly NO table, coaster, cast shadow, water droplets on background, straw, border, text, numbers, or brand logos. Pure solid #000000 black background edge to edge. Subject: a clean modern gym protein shaker bottle with a matte warm-ivory and light-stoneware flip-top spout lid and carry loop, frosted translucent cup body with subtle unmarked tick lines, filled three-quarters full with a creamy milk-chocolate protein shake topped with light frothy foam.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        },
+        {
+          "path": "docs/food-art/drink.jpg",
+          "sha256": "01fe35af95e787eb6ab9a953d14a6068be4ed184c1eb9f7be95532d016d113f6",
+          "note": "ceramic lid tone and foam warmth anchor"
+        }
+      ]
+    },
+    "bar": {
+      "file": "docs/food-art/bar.jpg",
+      "sha256": "d109a8aa789a5b75d3e74daecfa798f145c389d4431f87c42549a93a5f7b4dc3",
+      "covers": "protein bars, granola bars, energy bars, flapjacks",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference images. One single subject centred with even black margins all around, completely inside the frame. Strictly NO plate, napkin, table, cast shadow, loose crumbs on background, border, brand logo, or text. Pure solid #000000 black background edge to edge. Subject: a thick appetizing protein bar angled diagonally, half peeled back out of a plain matte warm-ivory foil wrapper, showing a dense chewy oat-and-almond nougat centre, a golden caramel layer, and rich dark-chocolate coating with delicate chocolate drizzle on top.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        },
+        {
+          "path": "docs/food-art/sweet.jpg",
+          "sha256": "c1ed47e16e0ba9508823db980830aada53ad122c63a69465907a2555b42ca536",
+          "note": "baked texture and chocolate shading anchor"
+        }
+      ]
+    },
+    "nuts": {
+      "file": "docs/food-art/nuts.jpg",
+      "sha256": "cb1fdf2ad27013204766ba46286fd3db4c8adb3ea8fba902dad2e0dfebcb13a3",
+      "covers": "almonds, peanuts, cashews, walnuts, mixed nuts, trail mix",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference images. One single compact grouping centred with even black margins all around, completely inside the frame. Strictly NO bowl, plate, table, cast shadow, loose crumbs on background, border, or text. Pure solid #000000 black background edge to edge. Subject: a neat overlapping cluster of roasted mixed nuts resting closely together: whole warm reddish-brown textured almonds, plump pale-golden curved cashews, and rich tan walnut halves with crisp natural ridges.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        },
+        {
+          "path": "docs/food-art/sweet.jpg",
+          "sha256": "c1ed47e16e0ba9508823db980830aada53ad122c63a69465907a2555b42ca536",
+          "note": "warm roasted brown shading anchor"
+        }
+      ]
+    },
+    "crisps": {
+      "file": "docs/food-art/crisps.jpg",
+      "sha256": "e5bae3357b4d9a18750ed1c749632ce5240e7cf56cd313e023c131a9d40923d4",
+      "covers": "crisps, potato chips, tortilla chips, popcorn, rice cakes, savoury snacks",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO table, napkin, cast shadow, loose crumbs on background, border, or text. Pure solid #000000 black background edge to edge. Subject: a warm matte ivory ceramic snack bowl (matching the stoneware shape and glaze of the reference bowl) filled with ruffled golden-yellow kettle-cooked potato crisps with lightly toasted amber edges and fine sea-salt flecks.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        }
+      ]
+    },
+    "fish": {
+      "file": "docs/food-art/fish.jpg",
+      "sha256": "0a12b3117eacb9274f135f48942af7c0d61218971fe9491ca7524485ffd280de",
+      "covers": "salmon, tuna, cod, haddock, fish, prawns, shrimp, sushi, seafood",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference images. One single subject centred with even black margins all around, completely inside the frame. Strictly NO plate, board, table, cutlery, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a pan-seared Atlantic salmon fillet angled diagonally with crisp golden-brown skin along the bottom edge, rich natural coral-pink flaky tender flesh with light golden-brown sear marks across the top, and a small fresh green dill sprig resting neatly on top.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        },
+        {
+          "path": "docs/food-art/protein.jpg",
+          "sha256": "9ac3e520e28209ce5eee13c698f01c6606b9675cb51804f1dc49b366a5d697e5",
+          "note": "seared fillet angle and herb detail anchor"
+        }
+      ]
+    },
+    "yogurt": {
+      "file": "docs/food-art/yogurt.jpg",
+      "sha256": "d9475a0ca9be806cda93f67f316c2cf940baabbd978177da14b735cc0f0d9277",
+      "covers": "Greek yogurt, yoghurt, skyr, quark, kefir, cottage cheese",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO table, cloth, spoon, cutlery, cast shadow, border, or text. Pure solid #000000 black background edge to edge. Subject: a warm matte ivory ceramic bowl (matching the exact stoneware shape and glaze of the reference bowl) filled with thick swirled creamy white Greek yogurt topped with halved ruby-red strawberries, plump deep indigo blueberries, crunchy golden-brown granola clusters, and a subtle warm amber honey drizzle.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        }
+      ]
+    },
+    "curry": {
+      "file": "docs/food-art/curry.jpg",
+      "sha256": "7611fb9da398e75fb3f680308c3fd34cef14b237f2b503bc79a551600fba9414",
+      "covers": "curry, tikka masala, korma, biryani, dhal, katsu, rice bowls, poke bowls",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO table, cloth, spoon, cutlery, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a warm matte ivory ceramic bowl (matching the exact stoneware shape and glaze of the reference bowl) neatly divided half with fluffy steamed white basmati rice and half with rich golden-spiced chicken tikka curry sauce and tender glazed chicken pieces, garnished with two small fresh green coriander leaves.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        }
+      ]
+    },
+    "burger": {
+      "file": "docs/food-art/burger.jpg",
+      "sha256": "b4c472a2541bf74afbb15fd78c876197580fbe706fccddec7ec2f6407c93c34d",
+      "covers": "burgers, cheeseburgers, hamburgers, sliders",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference images. One single subject centred with even black margins all around, completely inside the frame. Strictly NO plate, board, napkin, fries, table, cast shadow, toothpick, border, or text. Pure solid #000000 black background edge to edge. Subject: a freshly made brioche burger seen in three-quarter view showing crisp distinct layers: golden-brown toasted sesame-seed top bun, vibrant green ruffled lettuce leaf, ripe ruby-red tomato slice, melted warm golden cheddar cheese draped over a thick seared brown beef patty, and a lightly toasted bottom bun.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        },
+        {
+          "path": "docs/food-art/bread.jpg",
+          "sha256": "d62c0a6a99619b4ef8f7798f74c005a29c546037e001682ef4f528d6b3216836",
+          "note": "toasted bun, lettuce, and tomato layer anchor"
+        }
+      ]
+    },
+    "soup": {
+      "file": "docs/food-art/soup.jpg",
+      "sha256": "a5785dec8bf29b7eabc587bb959887e6cee094147d17be1470d720fbdfa1b464",
+      "covers": "soup, broth, chowder, stew, casserole, chilli",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference image. One single subject centred with even black margins all around, completely inside the frame. Strictly NO table, cloth, spoon, cutlery, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a warm matte ivory ceramic bowl (matching the exact stoneware shape and glaze of the reference bowl) filled with velvety roasted red-orange tomato soup, topped with a delicate swirl of ivory cream, two small fresh green basil leaves, and three tiny toasted golden croutons.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        }
+      ]
+    },
+    "pizza": {
+      "file": "docs/food-art/pizza.jpg",
+      "sha256": "c53b46f315ed31d88380d7e7c0c85bdd01211f0889449a89c8cc79f778af66f9",
+      "covers": "pizza, margherita, pepperoni, calzone",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference images. One single subject centred with even black margins all around, completely inside the frame. Strictly NO plate, pizza box, board, table, cast shadow, cheese drip off the edge, border, or text. Pure solid #000000 black background edge to edge. Subject: a single generous triangular slice of artisan wood-fired pizza seen in three-quarter view, with a blistered golden-brown puffy crust, rich red tomato sauce, melted ivory mozzarella cheese, three crispy curled pepperoni rounds, and two small fresh green basil leaves.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        },
+        {
+          "path": "docs/food-art/bread.jpg",
+          "sha256": "d62c0a6a99619b4ef8f7798f74c005a29c546037e001682ef4f528d6b3216836",
+          "note": "baked crust and warm tomato colour anchor"
+        }
+      ]
+    },
+    "steak": {
+      "file": "docs/food-art/steak.jpg",
+      "sha256": "e42e69c705f74563a8c4320ef63bac6781b7c715d1ab3f15041b1dca9fc04a2a",
+      "covers": "steak, beef, lamb, brisket, mince, bolognese, meatballs",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference images. One single subject centred with even black margins all around, completely inside the frame. Strictly NO plate, board, table, cutlery, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a seared sirloin beef steak angled diagonally with a deep rich mahogany-brown caramelized crust and light grill marks, cleanly sliced at one end to reveal a juicy warm rosy medium-rare interior, topped with a tiny sprig of fresh green thyme.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        },
+        {
+          "path": "docs/food-art/protein.jpg",
+          "sha256": "9ac3e520e28209ce5eee13c698f01c6606b9675cb51804f1dc49b366a5d697e5",
+          "note": "angled sliced sear silhouette and herb anchor"
+        }
+      ]
+    },
+    "pancakes": {
+      "file": "docs/food-art/pancakes.jpg",
+      "sha256": "c25bd05c830b7b65df227cd7b7044773fb07f309fe6d4d3b28775d71fa50e254",
+      "covers": "pancakes, waffles, french toast, crepes",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference images. One single subject centred with even black margins all around, completely inside the frame. Strictly NO plate, table, cutlery, cast shadow, syrup puddle on background, border, or text. Pure solid #000000 black background edge to edge. Subject: a neat stack of three fluffy golden-brown buttermilk pancakes topped with a small melting pat of pale-yellow butter, a glossy amber maple syrup drizzle running neatly down the sides, and three plump deep indigo blueberries on top.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        },
+        {
+          "path": "docs/food-art/sweet.jpg",
+          "sha256": "c1ed47e16e0ba9508823db980830aada53ad122c63a69465907a2555b42ca536",
+          "note": "warm golden baked crumb shading anchor"
+        }
+      ]
+    },
+    "noodles": {
+      "file": "docs/food-art/noodles.jpg",
+      "sha256": "f35b098a42047d9ccf6ed389dc56cc8ce5d36a5ff49258a5735d3fe497a4a1e1",
+      "covers": "noodles, ramen, udon, pho, pad thai, chow mein, stir fry",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference images. One single subject centred with even black margins all around, completely inside the frame. Strictly NO table, cloth, chopsticks, spoon, cast shadow, steam, border, or text. Pure solid #000000 black background edge to edge. Subject: a warm matte ivory ceramic bowl (matching the exact stoneware shape and glaze of the reference bowl) filled with glossy golden-amber stir-fried noodles and savoury broth, topped with a halved soft-boiled jammy egg, crisp green bok choy leaves, sliced green spring onions, and a tiny scatter of white sesame seeds.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        },
+        {
+          "path": "docs/food-art/grains.jpg",
+          "sha256": "ca08d59ba3706b8eb6964f67b05705965f2ce9e35f2b958fb7c22099e90e0a74",
+          "note": "ceramic bowl fill level and sauce gloss anchor"
+        }
+      ]
+    },
+    "wrap": {
+      "file": "docs/food-art/wrap.jpg",
+      "sha256": "fb616ccc28915233a9e260fdabcbdae7b440a170d303be76d4291007f7205d98",
+      "covers": "wraps, burritos, fajitas, quesadillas, tacos, kebabs, tortillas",
+      "prompt": "Food icon illustration for a modern iOS fitness app, matching the exact rendering style, fine warm-charcoal contour line weight (#3A332F), soft editorial shading, camera angle (three-quarter view from slightly above), calm realistic colour warmth, object scale (about 76% of width), and pure solid black background (#000000) of the reference images. One single subject centred with even black margins all around, completely inside the frame. Strictly NO plate, foil, napkin, table, cast shadow, loose crumbs on background, border, or text. Pure solid #000000 black background edge to edge. Subject: a lightly toasted golden-beige tortilla wrap cut cleanly in half on the diagonal with the two halves resting side by side to reveal the tightly rolled filling: grilled chicken strips, crisp green lettuce, diced ruby-red tomatoes, creamy green avocado, and golden shredded cheddar.",
+      "references": [
+        {
+          "path": "docs/food-art/bowl.jpg",
+          "sha256": "ae92c4b8a77e50f4f19f27424d968ebfc82966af4e80ca96684d4708568366e5",
+          "note": "style, line weight, ceramic glaze, camera angle, and pure black backdrop anchor"
+        },
+        {
+          "path": "docs/food-art/bread.jpg",
+          "sha256": "d62c0a6a99619b4ef8f7798f74c005a29c546037e001682ef4f528d6b3216836",
+          "note": "split-half diagonal presentation and fresh filling anchor"
         }
       ]
     }

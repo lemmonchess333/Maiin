@@ -23,34 +23,55 @@ describe("emptyDiaryLine", () => {
 describe("foodArtKindFor", () => {
   it.each<[string, FoodArtKind]>([
     ["Oats & berries", "bowl"],
-    ["Greek yogurt", "bowl"],
+    ["Greek yogurt", "yogurt"],
     ["Chicken & rice", "grains"],
-    ["Salmon & veg", "protein"],
+    ["Salmon & veg", "fish"],
     ["Chicken salad", "salad"],
     ["Egg sandwich", "bread"],
+    ["Avocado toast", "bread"],
     ["Scrambled eggs", "eggs"],
     ["Flat white", "drink"],
-    ["Protein shake", "drink"],
-    ["Protein bar", "sweet"],
+    ["Protein shake", "shake"],
+    ["Chocolate protein shake", "shake"],
+    ["Protein bar", "bar"],
+    ["Chocolate flapjack", "bar"],
+    ["Mixed nuts", "nuts"],
+    ["Potato crisps", "crisps"],
+    ["Chicken curry", "curry"],
+    ["Beef burger", "burger"],
+    ["Tomato soup", "soup"],
+    ["Pepperoni pizza", "pizza"],
+    ["Sirloin steak", "steak"],
+    ["Protein pancakes", "pancakes"],
+    ["Chicken stir fry", "noodles"],
+    ["Ramen", "noodles"],
+    ["Chicken wrap", "wrap"],
+    ["Grilled chicken breast", "protein"],
+    ["Chocolate chip cookie", "sweet"],
     ["Banana", "fruit"],
-    ["Fish and chips", "grains"],
-    ["Steak", "protein"],
+    ["Fish and chips", "fish"],
+    ["Steak", "steak"],
     ["Quick add", "plate"],
   ])("%s gets the %s drawing", (name, kind) => {
     expect(foodArtKindFor([name])).toBe(kind);
   });
 
-  it("matches whole words only", () => {
+  it("matches whole words only and lets dishes beat ingredients", () => {
     expect(foodArtKindFor(["Steak"])).not.toBe("drink");
-    expect(foodArtKindFor(["Pancakes"])).toBe("bread");
+    expect(foodArtKindFor(["Pancakes"])).toBe("pancakes");
+    expect(foodArtKindFor(["Peanut butter toast"])).toBe("bread");
+    expect(foodArtKindFor(["Tuna sandwich"])).toBe("bread");
+    expect(foodArtKindFor(["Egg noodles"])).toBe("noodles");
   });
 
   it("serves the cut-out under the app's base path", () => {
     expect(foodArtUrl("bowl")).toMatch(/\/food-art\/bowl\.webp$/);
+    expect(foodArtUrl("shake")).toMatch(/\/food-art\/shake\.webp$/);
   });
 
   it("falls back to the items' names, then the plate", () => {
-    expect(foodArtKindFor(["Lunch", "Tuna"])).toBe("protein");
+    expect(foodArtKindFor(["Lunch", "Tuna"])).toBe("fish");
+    expect(foodArtKindFor(["Dinner", "Chicken"])).toBe("protein");
     expect(foodArtKindFor([])).toBe("plate");
   });
 });

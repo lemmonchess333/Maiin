@@ -31,6 +31,20 @@ const KINDS = [
   "drink",
   "sweet",
   "plate",
+  "shake",
+  "bar",
+  "nuts",
+  "crisps",
+  "fish",
+  "yogurt",
+  "curry",
+  "burger",
+  "soup",
+  "pizza",
+  "steak",
+  "pancakes",
+  "noodles",
+  "wrap",
 ] as const;
 const SIDE = 192;
 
