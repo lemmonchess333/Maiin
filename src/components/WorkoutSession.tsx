@@ -161,6 +161,7 @@ import {
   validateSet,
   type SetValidationWarn,
 } from "@/lib/setValidation";
+import Tooltip from "@/components/ui/Tooltip";
 import { getExerciseById, isBodyweightExerciseId } from "@/lib/exercises";
 import {
   clampExerciseIndex,
@@ -3313,11 +3314,22 @@ export default function WorkoutSession({
                   </span>
                 </p>
               )}
-              {effortCue && (
-                <p className="text-sm text-muted-foreground">
-                  {effortCue.text}
-                </p>
-              )}
+              {effortCue &&
+                (effortCue.tooltip ? (
+                  <Tooltip content={<p>{effortCue.tooltip}</p>}>
+                    {/* One line tall, with a 44 px reach. */}
+                    <button
+                      type="button"
+                      className="relative block rounded-md text-left text-sm text-muted-foreground underline decoration-dotted underline-offset-2 after:absolute after:-inset-y-3 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                    >
+                      {effortCue.text}
+                    </button>
+                  </Tooltip>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {effortCue.text}
+                  </p>
+                ))}
             </div>
             {currentExercise?.name && (
               <IconButton

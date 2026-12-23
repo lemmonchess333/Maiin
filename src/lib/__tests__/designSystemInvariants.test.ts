@@ -437,7 +437,9 @@ describe("DS ratchets — surface-level drift", () => {
   // 217 → 218: Home's "Runs from Apple Health" row (Run31, 18 December
   // 2026), the same pressable row with a chevron between the badge row
   // and the recap row; its ✕ is an IconButton.
-  const RAW_BUTTON_BASELINE = 218;
+  // 219: the workout's exercise drawing, a picture that opens how to do it
+  // (December 2026); it took the place of an IconButton, so the count rose.
+  const RAW_BUTTON_BASELINE = 219;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length
