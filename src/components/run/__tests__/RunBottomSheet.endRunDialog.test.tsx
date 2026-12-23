@@ -1,5 +1,5 @@
 /**
- * The End-run dialog reads the pace in the runner's unit. Its caption was
+ * The Finish-run dialog reads the pace in the runner's unit. Its caption was
  * a hardcoded "/km", so a miles runner saw a per-mile pace labelled per
  * kilometre, over the bar behind it that said "/mi".
  */
@@ -44,11 +44,11 @@ function openEndRunDialog(unit: DistanceUnit) {
       weightKg={72}
     />
   );
-  fireEvent.click(screen.getByRole("button", { name: "Hold to stop run" }));
-  return screen.getByRole("alertdialog", { name: "End run?" });
+  fireEvent.click(screen.getByRole("button", { name: "Hold to finish run" }));
+  return screen.getByRole("alertdialog", { name: "Finish run?" });
 }
 
-describe("RunBottomSheet — the End-run dialog's pace", () => {
+describe("RunBottomSheet — the Finish-run dialog's pace", () => {
   it("is per mile for a miles runner, and says so", () => {
     const dialog = openEndRunDialog("mi");
     const pace = within(dialog).getByText("9:27");
@@ -63,10 +63,10 @@ describe("RunBottomSheet — the End-run dialog's pace", () => {
   });
 });
 
-describe("RunBottomSheet — the End-run dialog's buttons", () => {
-  it("gives End run the run's own fill and keeps red for Discard", () => {
+describe("RunBottomSheet — the Finish-run dialog's buttons", () => {
+  it("gives Finish run the run's own fill and keeps red for Discard", () => {
     const dialog = openEndRunDialog("km");
-    const end = within(dialog).getByRole("button", { name: "End run" });
+    const end = within(dialog).getByRole("button", { name: "Finish run" });
     expect(end).toHaveClass("bg-running-fill");
     expect(end).not.toHaveClass("bg-destructive");
     expect(end).toHaveClass("focus-visible:ring-2");
@@ -93,8 +93,8 @@ describe("RunBottomSheet — the End-run dialog's buttons", () => {
         weightKg={72}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Hold to stop run" }));
-    const dialog = screen.getByRole("alertdialog", { name: "End run?" });
+    fireEvent.click(screen.getByRole("button", { name: "Hold to finish run" }));
+    const dialog = screen.getByRole("alertdialog", { name: "Finish run?" });
     const discard = within(dialog).getByRole("button", { name: "Discard run" });
     const keepGoing = within(dialog).getByRole("button", {
       name: "Keep going",

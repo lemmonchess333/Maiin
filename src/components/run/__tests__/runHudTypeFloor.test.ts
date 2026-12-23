@@ -7,6 +7,7 @@ import {
   HUD_DESTRUCTIVE,
   HUD_SECONDARY,
   HUD_MIN_FONT_PX,
+  heroFontSize,
 } from "../runHudTypography";
 
 /**
@@ -176,5 +177,27 @@ describe("run HUD typography — D18 floors", () => {
         `HUD_SECONDARY — they are the two roles this sheet has, and they are ` +
         `the reason D18 could be closed.`
     ).toEqual([]);
+  });
+});
+
+describe("the run's big figure", () => {
+  // Barlow Bold's figures are 0.6 em wide at most, its colons 0.3 em.
+  const widthAt = (value: string, phone: number) => {
+    const [, min, vw, max] = /clamp\((\d+)px, (\d+)vw, (\d+)px\)/
+      .exec(heroFontSize(value))!
+      .map(Number);
+    const px = Math.min(max, Math.max(min, (phone * vw) / 100));
+    return [...value].reduce((w, c) => w + px * (c === ":" ? 0.3 : 0.6), 0);
+  };
+
+  it.each([
+    ["59:59", 320],
+    ["9:59:59", 320],
+    ["9:59:59", 393],
+    ["23:59:59", 320],
+    ["23:59:59", 393],
+    ["42.20", 320],
+  ])("%s fits a %i px phone inside its margins", (value, phone) => {
+    expect(widthAt(value, phone)).toBeLessThanOrEqual(phone - 40);
   });
 });

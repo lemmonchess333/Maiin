@@ -20,6 +20,9 @@ import {
  * longer intervals-only. Tempo (warmup → blocks → cooldown) and strided
  * easy runs render through exactly the same shell.
  *
+ * No box of its own: it is the top of the run's panel, as the exercises are
+ * the top of a workout.
+ *
  *  - segmented per-step strip (whole session at a glance, current filling)
  *  - the live segment's PRESCRIPTION as the headline, re-suffixed with the
  *    personalized BAND when the runner has one (#18's band-first rule)
@@ -56,6 +59,18 @@ function countdownLabel(remainingS: number): string {
 
 /** The prescription line, shared with the Watch (`stepHeadline`). */
 const headlineFor = stepHeadline;
+
+/** The step's line as the run's other words are written: the plans, the
+ *  Watch and the coach share "HARD · REP 3/5"; here it reads "Hard · Rep 3
+ *  of 5". */
+function eyebrowLine(eyebrow: string): string {
+  return eyebrow
+    .toLowerCase()
+    .replace(/(^|· )([a-z])/g, (_, lead: string, c: string) =>
+      lead.concat(c.toUpperCase())
+    )
+    .replace(/(\d+)\/(\d+)/, "$1 of $2");
+}
 
 export default function IntervalStepShell({
   player,
@@ -97,13 +112,7 @@ export default function IntervalStepShell({
 
   if (isComplete) {
     return (
-      <div
-        className="mx-4 p-4 rounded-2xl text-center"
-        style={{
-          background: "rgba(255,255,255,0.06)",
-          border: "1px solid rgba(255,255,255,0.12)",
-        }}
-      >
+      <div className="text-center">
         <p className="inline-flex items-center gap-1.5 text-lg font-bold text-white">
           <Check
             className="size-5 shrink-0"
@@ -112,7 +121,7 @@ export default function IntervalStepShell({
           />
           All steps complete
         </p>
-        <p className="text-xs mt-1 text-white/70">
+        <p className="mt-1 text-sm text-white/70">
           {manualDistance
             ? "Finish the run and enter the distance covered to save it."
             : "Cruise home at an easy effort, then finish the run to save it."}
@@ -134,19 +143,13 @@ export default function IntervalStepShell({
     : Math.min(1, state.phaseElapsed / Math.max(1, targetValue));
 
   return (
-    <div
-      className="mx-4 rounded-2xl overflow-hidden"
-      style={{
-        background: `${THEME.bg}F7`,
-        border: "1px solid rgba(255, 255, 255, 0.06)",
-      }}
-    >
+    <div>
       {/* Segmented per-step strip — the whole session at a glance. */}
-      <div className="flex gap-1 px-3 pt-3" aria-hidden="true">
+      <div className="flex gap-1.5" aria-hidden="true">
         {segments.map((s, i) => (
           <div
             key={i}
-            className="h-1 flex-1 rounded-full overflow-hidden"
+            className="h-[4px] flex-1 rounded-full overflow-hidden"
             style={{ background: "rgba(255,255,255,0.10)" }}
           >
             <div
@@ -170,10 +173,10 @@ export default function IntervalStepShell({
         ))}
       </div>
 
-      <div className="p-4 pt-3 space-y-1">
+      <div className="space-y-1 pt-3">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
           {flash ? (
-            <p className="inline-flex items-center gap-1 text-micro font-bold text-white min-w-0 truncate">
+            <p className="inline-flex items-center gap-1 text-sm font-semibold text-white min-w-0 truncate">
               <Check
                 className="size-3.5 shrink-0"
                 style={{ color: THEME.success }}
@@ -183,14 +186,15 @@ export default function IntervalStepShell({
             </p>
           ) : (
             <p
-              className="text-micro font-bold"
+              data-step-eyebrow=""
+              className="text-sm font-semibold"
               style={{ color: TYPE_EYEBROW[current.type] }}
             >
-              {stepEyebrow(current)}
+              {eyebrowLine(stepEyebrow(current))}
             </p>
           )}
           <p
-            className={`${manualDistance && isDistanceBased ? "text-lg" : "text-2xl"} font-extrabold font-figure tabular-nums text-white shrink-0 leading-none`}
+            className={`${manualDistance && isDistanceBased ? "text-lg" : "text-[length:clamp(24px,7.6vw,32px)]"} font-extrabold font-figure tabular-nums text-white shrink-0 leading-none`}
           >
             {isDistanceBased
               ? (() => {
@@ -250,7 +254,7 @@ export default function IntervalStepShell({
               const slow = toBelt(band[1]).toFixed(1);
               const fast = toBelt(band[0]).toFixed(1);
               return (
-                <p className="text-xs font-mono tabular-nums text-white/75">
+                <p className="text-sm font-mono tabular-nums text-white/75">
                   Treadmill belt · {slow === fast ? fast : `${slow}–${fast}`}{" "}
                   {beltUnit}
                 </p>
@@ -258,7 +262,7 @@ export default function IntervalStepShell({
             }
             if (current.paceTarget && current.paceTarget > 0) {
               return (
-                <p className="text-xs font-mono tabular-nums text-white/75">
+                <p className="text-sm font-mono tabular-nums text-white/75">
                   Treadmill belt · {toBelt(current.paceTarget).toFixed(1)}{" "}
                   {beltUnit}
                 </p>
@@ -269,7 +273,7 @@ export default function IntervalStepShell({
 
         {manualDistance && isDistanceBased && (
           <div className="space-y-3 pt-2">
-            <p className="text-xs text-white/70">
+            <p className="text-sm text-white/70">
               Distance isn’t tracked live. Mark this step complete when you’ve
               covered its target; enter the full run distance below when
               finished.
@@ -291,8 +295,8 @@ export default function IntervalStepShell({
             skip to, and its only step is not a closing stretch: "Last
             step — bring it home." read from the first second. */}
         {segments.length > 1 && (
-          <div className="flex items-center justify-between gap-3 pt-0.5">
-            <p className="text-xs text-white/50 min-w-0 truncate">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-0.5">
+            <p className="min-w-0 text-sm text-white/55">
               {next ? (
                 <>
                   Up next:{" "}
@@ -308,7 +312,7 @@ export default function IntervalStepShell({
               type="button"
               onClick={onSkip}
               disabled={manualDistance && paused}
-              className="shrink-0 min-h-[44px] px-3 -my-2 text-xs font-semibold text-white/70 transition-transform active:scale-[0.97]"
+              className="ml-auto shrink-0 min-h-[44px] -my-[8px] -mr-[12px] px-[12px] text-sm font-semibold text-white/80 transition-transform active:scale-[0.97]"
               aria-label="Skip to the next step"
             >
               Skip step

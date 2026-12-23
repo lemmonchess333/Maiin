@@ -1,42 +1,33 @@
 /**
  * Tropos design-system RunControlButton primitive.
  *
- * Sprint 7 — dedicated control button for the active-run surface
- * (RunBottomSheet pause/resume/stop/lock). Distinct from the
- * regular Button + IconButton primitives because the run screen
- * has different design constraints:
+ * The buttons of a run under way: Pause and Resume, Lock, Lap and Finish.
+ * They are the workout's buttons (one shape, the word inside), and separate
+ * from `Button` for three things a run needs:
  *
- *   - Larger touch targets (active-use surface where the user is
- *     moving, eyes off-screen). Sizes are 56px (sm, lock + tray
- *     toggles) and 76px (lg, pause / resume / stop).
- *   - Circular shape (rounded-full), NOT the app's rounded-xl.
- *     The visual language is iOS Workout / Apple Music control —
- *     big translucent puck on a dark background.
- *   - Calmer press scale (0.92) rather than the regular Button's
- *     0.97. The user is operating mid-activity; bouncy 0.97 +
- *     transform-spring feels wrong here.
- *   - Compile-time-required aria-label. Pre-Sprint-7 the run
- *     controls had no aria-labels — the "LOCK" / "PAUSE" / "STOP"
- *     visible text underneath each button was decorative (a
- *     separate <p>, not associated). Screen readers announced
- *     "button" with no name. RunControlButton makes the label a
- *     required TypeScript prop.
+ *   - Size in px. A control keeps its size when the phone's text grows, so
+ *     the row still fits at double text. `lg` is 64px tall (Pause, Resume:
+ *     hit without looking), `sm` 52px (the row above it).
+ *   - Its own ground. The run is dark in both themes, so the fills and
+ *     edges are the stage's, not the theme's.
+ *   - A required aria-label. It names the action in full ("Pause run");
+ *     the word on the button is the short form and is hidden from screen
+ *     readers, so nothing is read twice.
  *
- * Variants encode the run screen's existing colour vocabulary:
- *   - neutral   translucent white surface (lock, pause, stop)
- *   - primary   THEME.running filled (resume — go-action)
+ * Until December 2026 these were round pucks in two sizes with the word
+ * under each, the only round buttons in the app.
  *
- * The optional visible label below the button (e.g. "Lock", "Pause")
- * is rendered when `label` is provided. The button's aria-label is
- * still required separately so screen readers get a clear action
- * name independent of visible decoration.
+ * Variants:
+ *   - neutral   the quiet one: Lock, Lap, Finish
+ *   - filled    white on the dark stage, as the workout's Log set is in dark:
+ *               Pause
+ *   - primary   the run's coral: Resume, the go
  */
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
-import { HUD_CAPTION } from "@/components/run/runHudTypography";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
-export type RunControlVariant = "neutral" | "primary";
+export type RunControlVariant = "neutral" | "filled" | "primary";
 export type RunControlSize = "sm" | "lg";
 
 type RunControlButtonProps = Omit<
@@ -46,116 +37,87 @@ type RunControlButtonProps = Omit<
   "aria-label": string;
   variant?: RunControlVariant;
   size?: RunControlSize;
-  /** Visible label below the button (e.g. "Pause"), sentence case like
-   *  every caption on the run screen. Decorative —
-   *  the aria-label remains the screen-reader source of truth. */
+  /** The word on the button ("Pause"). Decorative: the aria-label is what
+   *  a screen reader says. */
   label?: string;
-  /** The icon / glyph rendered inside the circle. Sized by the
-   *  caller because run-control glyphs vary (lucide icons, raw
-   *  SVG, two-rect pause symbol). */
-  icon: ReactNode;
+  icon?: ReactNode;
+  /** Drawn under the word, over the fill: a hold's progress. */
+  underlay?: ReactNode;
   ref?: Ref<HTMLButtonElement>;
 };
 
 const BASE_BUTTON = [
-  "rounded-full flex items-center justify-center",
-  "select-none shrink-0",
-  // Calmer press feedback for active-run use — 0.92 instead of the
-  // regular Button's 0.97 + 150ms.
-  "active:scale-[0.92] transition-transform duration-150",
-  // Focus ring matches the rest of the design system so keyboard
-  // users (rare on Run but possible via Bluetooth keyboard) get a
-  // visible indicator.
+  "relative flex w-full items-center justify-center gap-[6px] overflow-hidden",
+  "rounded-xl border px-[8px] font-bold leading-none",
+  "select-none",
+  "active:scale-[0.97] transition-transform duration-150",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stage-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-stage",
-  // Disabled state for guarded transitions (e.g. mid-save).
   "disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none",
 ].join(" ");
 
-const SIZE_CLASSES: Record<RunControlSize, string> = {
-  // sm = 56px. Lock + tray toggles + spacer placeholders. In px, as lg
-  // is: a control keeps its size when the phone's text grows, and at
-  // double text a rem size pushed LOCK and HOLD off the screen.
-  sm: "size-[56px]",
-  // lg = 76px. Pause / resume / stop — the dominant action.
-  lg: "size-[76px]",
+/** In px, as the padding and gap are: a control keeps its size at larger
+ *  text, so three still fit across a small phone. */
+const SIZE_STYLE: Record<RunControlSize, React.CSSProperties> = {
+  sm: { height: 52, fontSize: 15 },
+  lg: { height: 64, fontSize: 18 },
 };
 
-/**
- * Variant → inline-style shapes. These intentionally use inline
- * style not Tailwind because the run surface relies on specific
- * rgba(white) alphas + custom box-shadows that don't translate
- * cleanly to design-system tokens (the run screen is the one
- * deliberately-dark surface in the app regardless of OS theme).
- */
+/** Inline: the stage's own white steps have no token. */
 function variantStyle(variant: RunControlVariant): React.CSSProperties {
   switch (variant) {
     case "primary":
-      // THEME.running filled: Resume, the go-action. The fill is the
-      // emphasis; its shadow is neutral, with no coloured glow
-      // (DESIGN_GUIDE §14o).
       return {
         background: THEME.running,
-        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.4)",
+        borderColor: "transparent",
+        color: "white",
+      };
+    case "filled":
+      return {
+        background: "hsl(var(--stage-foreground))",
+        borderColor: "transparent",
+        color: "hsl(var(--stage))",
       };
     case "neutral":
     default:
-      // Translucent white pill on the dark sheet surface. Used on
-      // Lock + Pause.
       return {
-        background: "rgba(255, 255, 255, 0.10)",
-        border: "2.5px solid rgba(255, 255, 255, 0.28)",
-        boxShadow:
-          "0 0 0 1px rgba(255, 255, 255, 0.06), 0 8px 32px rgba(0, 0, 0, 0.4)",
+        background: "rgba(255, 255, 255, 0.08)",
+        borderColor: "rgba(255, 255, 255, 0.16)",
+        color: "hsl(var(--stage-foreground))",
       };
   }
 }
-
-const LABEL_CLASSES = "leading-none select-none";
 
 function RunControlButton({
   variant = "neutral",
   size = "lg",
   label,
   icon,
+  underlay,
   type,
   className,
   ref,
   ...rest
 }: RunControlButtonProps) {
   return (
-    <div className="flex flex-col items-center gap-2">
-      <button
-        ref={ref}
-        type={type ?? "button"}
-        className={cn(BASE_BUTTON, SIZE_CLASSES[size], className)}
-        style={variantStyle(variant)}
-        {...rest}
-      >
-        {/* Glyph is supplied by the caller. The wrapper is
-              aria-hidden so the button's aria-label (required) is
-              the only thing screen readers see. */}
-        <span aria-hidden="true" className="inline-flex">
+    <button
+      ref={ref}
+      type={type ?? "button"}
+      className={cn(BASE_BUTTON, className)}
+      style={{ ...SIZE_STYLE[size], ...variantStyle(variant) }}
+      {...rest}
+    >
+      {underlay}
+      {icon ? (
+        <span aria-hidden="true" className="relative inline-flex shrink-0">
           {icon}
         </span>
-      </button>
-      {label ? (
-        <p
-          aria-hidden="true"
-          className={LABEL_CLASSES}
-          style={{
-            /* D18. These are the Lock / Pause / Finish captions, and they
-               measured 2.22:1 at 9px on `run-hud-active.png` — the same
-               defect as the sheet's own captions, missed on the first pass
-               because this component lives in `ui/` rather than `run/`,
-               which is where both the transform and the guard were looking.
-               Same role, same treatment. */
-            ...HUD_CAPTION,
-          }}
-        >
-          {label}
-        </p>
       ) : null}
-    </div>
+      {label ? (
+        <span aria-hidden="true" className="relative truncate py-0.5">
+          {label}
+        </span>
+      ) : null}
+    </button>
   );
 }
 

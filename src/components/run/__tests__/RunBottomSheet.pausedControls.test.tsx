@@ -1,12 +1,13 @@
 /**
- * The paused run screen's two controls. Resume is the coral fill; Stop is
- * a grey ring like Pause and Lock. It was a red ring, which put red beside
- * the coral and called stopping destructive, though stopping keeps the run
- * (red belongs to Discard, inside Stop's confirm).
+ * The paused run screen's two buttons. Resume stands where Pause was and is
+ * the coral fill; Finish is the grey one it is while running, in the same
+ * row. It was a red ring, which called finishing destructive, though
+ * finishing keeps the run (red belongs to Discard, in its dialog).
  *
- * Stop is a hold, as Finish is on the running screen (RunFast1 (6)): a
- * hold ends the run, and a tap, a key or a screen reader's activation
- * opens "End run?", which keeps Discard and Keep going.
+ * Finish is a hold (RunFast1 (6)): a hold ends the run, and a tap, a key or
+ * a screen reader's activation opens "Finish run?", which keeps Discard and
+ * Keep going. Until December 2026 it was called Stop here and Finish on the
+ * running screen.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -23,7 +24,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const STOP = "Hold to stop run";
+const FINISH = "Hold to finish run";
 
 function renderPaused() {
   const onStop = vi.fn();
@@ -48,12 +49,14 @@ function renderPaused() {
 }
 
 describe("RunBottomSheet — the paused controls", () => {
-  it("draws Stop as a grey ring, with no red", () => {
+  it("draws Finish grey, with no red", () => {
     renderPaused();
-    const stop = screen.getByRole("button", { name: STOP });
-    const style = stop.getAttribute("style") ?? "";
+    const finish = screen.getByRole("button", { name: FINISH });
+    const style = finish.getAttribute("style") ?? "";
     expect(style).toMatch(/rgba\(255,\s*255,\s*255/);
-    expect(stop.outerHTML).not.toMatch(/239,\s*68,\s*68|#EF4444|destructive/i);
+    expect(finish.outerHTML).not.toMatch(
+      /239,\s*68,\s*68|#EF4444|destructive/i
+    );
   });
 
   it("greys the clock and says it is paused", () => {
@@ -73,19 +76,21 @@ describe("RunBottomSheet — the paused controls", () => {
     renderPaused();
     const resume = screen.getByRole("button", { name: "Resume run" });
     expect(resume.getAttribute("style")).toContain("rgb(212, 99, 122)");
-    const stop = screen.getByRole("button", { name: STOP });
-    expect(stop.getAttribute("style")).not.toContain("rgb(212, 99, 122)");
+    const finish = screen.getByRole("button", { name: FINISH });
+    expect(finish.getAttribute("style")).not.toContain("rgb(212, 99, 122)");
   });
 });
 
-describe("RunBottomSheet — the paused Stop is a hold", () => {
+describe("RunBottomSheet — the paused Finish is a hold", () => {
   it("names the gesture and keeps the word on screen in its name", () => {
     renderPaused();
-    const stop = screen.getByRole("button", { name: STOP });
-    // The caption under it says Stop, and the name holds the word.
-    expect(screen.getByText("Stop")).toBeInTheDocument();
-    expect(stop.getAttribute("aria-label")?.toLowerCase()).toContain("stop");
-    expect(screen.queryByRole("button", { name: "Stop run" })).toBeNull();
+    const finish = screen.getByRole("button", { name: FINISH });
+    // The word on it is Finish, and the name holds the word.
+    expect(screen.getByText("Finish")).toBeInTheDocument();
+    expect(finish.getAttribute("aria-label")?.toLowerCase()).toContain(
+      "finish"
+    );
+    expect(screen.queryByText("Stop")).toBeNull();
   });
 
   it("ends the run on a full hold, with no dialog", () => {
@@ -98,22 +103,22 @@ describe("RunBottomSheet — the paused Stop is a hold", () => {
     });
     vi.stubGlobal("cancelAnimationFrame", () => {});
     const { onStop } = renderPaused();
-    const stop = screen.getByRole("button", { name: STOP });
-    fireEvent.pointerDown(stop);
+    const finish = screen.getByRole("button", { name: FINISH });
+    fireEvent.pointerDown(finish);
     now = 1600;
     frames.shift()?.(0);
     expect(onStop).toHaveBeenCalledTimes(1);
-    fireEvent.pointerUp(stop);
-    fireEvent.click(stop);
-    expect(screen.queryByText("End run?")).toBeNull();
+    fireEvent.pointerUp(finish);
+    fireEvent.click(finish);
+    expect(screen.queryByText("Finish run?")).toBeNull();
   });
 
-  it("opens End run? on a tap, as it always has", () => {
+  it("opens Finish run? on a tap, as it always has", () => {
     const { onStop } = renderPaused();
-    fireEvent.click(screen.getByRole("button", { name: STOP }));
-    expect(screen.getByText("End run?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: FINISH }));
+    expect(screen.getByText("Finish run?")).toBeInTheDocument();
     expect(onStop).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "End run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Finish run" }));
     expect(onStop).toHaveBeenCalledTimes(1);
   });
 });
