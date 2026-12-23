@@ -486,4 +486,32 @@ describe("the league's own rule on top", () => {
     ).toBe(server.DEFAULT_PLANNED);
     expect(server.DEFAULT_PLANNED).toBe(3);
   });
+
+  // D1: the app's week stops planning a run taken out of it. A score that
+  // strangers see must not go up on a tap with no session done.
+  it("keeps a run taken out of a crowded week in the score", () => {
+    const profile = { weekSchedule: schedule({ 1: "run", 4: "run" }) };
+    const programState = {
+      runDays: [
+        runDay({ id: "r1", date: dayIn(THIS_WEEK, 0), dayIndex: 1 }),
+        runDay({
+          id: "r2",
+          date: dayIn(THIS_WEEK, 3),
+          dayIndex: 4,
+          status: "skipped",
+          skipReason: "crowded",
+        }),
+      ],
+    };
+    expect(server.leaguePlanned(profile, programState, THIS_WEEK).runs).toBe(2);
+    expect(
+      trainingWeek({
+        weekKey: THIS_WEEK,
+        profile: profile as never,
+        programState,
+        workouts: [],
+        runs: [],
+      }).runs.planned
+    ).toBe(1);
+  });
 });

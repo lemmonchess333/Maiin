@@ -72,7 +72,10 @@ import {
 } from "@/lib/heatAdjustment";
 import { deviceTemperatureUnit } from "@/lib/temperature";
 import { useHotDay } from "@/hooks/useHotDay";
-import { isScheduledRunStartable } from "@/lib/scheduledRunStatus";
+import {
+  isScheduledRunStartable,
+  skippedRunLabel,
+} from "@/lib/scheduledRunStatus";
 
 /* Closed when Home first draws, and it brings the bottom sheet (vaul and
    Radix) with it: it loads once the card has drawn, as Home's
@@ -811,7 +814,10 @@ export default function DayPeekCard({
                           ) : resolved.run.status === "skipped" ? (
                             <span className="text-muted-foreground">
                               {" "}
-                              · skipped
+                              ·{" "}
+                              {skippedRunLabel(
+                                resolved.run.runDay
+                              ).toLowerCase()}
                             </span>
                           ) : resolved.run.status === "race_no_show" ? (
                             <span className="text-muted-foreground">

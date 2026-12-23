@@ -100,13 +100,24 @@ function _accountStartKey(profile) {
   return localDateKeyInTz(began, profile.timezone) || utcDateString(began);
 }
 
+/** A run taken out of a crowded week (D1), the server copy of
+ *  scheduledRunStatus.ts isNotThisWeek. */
+function _isNotThisWeek(rd) {
+  return rd.status === "skipped" && rd.skipReason === "crowded";
+}
+
 /** Pure: the runs a week planned, counted from the day the account began
  *  when it began that week (F16b). A plan made partway through a week plans
  *  no run before that day (Run19), so the full weekly target read a
- *  Thursday start as behind on its first Monday. The week's run days, while
- *  the plan still holds them; for an account that began that week, the
- *  schedule's run days from then if not; null otherwise, and the weekly
- *  target stands. */
+ *  Thursday start as behind on its first Monday. The week's run days, from
+ *  the plan while it holds them, or from the week as the rollover kept it
+ *  (`runWeekHistory`), which the app has already written for anyone who
+ *  opened it on their Monday before this runs; for an account that began
+ *  that week, the schedule's run days from then if not; null otherwise, and
+ *  the weekly target stands. A run the person took out of a crowded week
+ *  (D1, `skipReason: "crowded"`) is not one the week planned: read as
+ *  missed, someone who cut a week to two runs and did both was told on
+ *  Monday that it didn't go to plan. */
 function _plannedRunsInWeek(profile, programState, weekKey) {
   if (typeof weekKey !== "string") return null;
   const weekStart = parseUtcDate(weekKey);
@@ -118,15 +129,24 @@ function _plannedRunsInWeek(profile, programState, weekKey) {
   const weekEnd = utcDateString(dayOf(6));
   const start = _accountStartKey(profile);
   const from = start && start > weekKey && start <= weekEnd ? start : weekKey;
-  const runDays = (programState && programState.runDays) || [];
-  const planned = runDays.filter(
-    (rd) =>
-      rd &&
-      typeof rd.date === "string" &&
-      rd.date >= weekKey &&
-      rd.date <= weekEnd
-  );
-  if (planned.length > 0) return planned.filter((rd) => rd.date >= from).length;
+  const inWeek = (runDays) =>
+    (Array.isArray(runDays) ? runDays : []).filter(
+      (rd) =>
+        rd &&
+        typeof rd.date === "string" &&
+        rd.date >= weekKey &&
+        rd.date <= weekEnd
+    );
+  const live = inWeek(programState && programState.runDays);
+  const kept = programState && programState.runWeekHistory;
+  const ended = Array.isArray(kept)
+    ? kept.find((week) => week && week.weekKey === weekKey)
+    : null;
+  const planned = live.length > 0 ? live : inWeek(ended && ended.runDays);
+  if (planned.length > 0) {
+    return planned.filter((rd) => rd.date >= from && !_isNotThisWeek(rd))
+      .length;
+  }
   if (from === weekKey) return null;
   const schedule = Array.isArray(profile && profile.weekSchedule)
     ? profile.weekSchedule

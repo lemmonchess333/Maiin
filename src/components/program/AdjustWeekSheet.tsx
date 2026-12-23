@@ -9,8 +9,10 @@
  * scheduler math:
  *   - intent chips are LANGUAGE + TELEMETRY only; they resolve to exactly two
  *     mutations: an easier week (quality→easy swaps, previewed day-by-day)
- *     or a re-plan from today (the existing realignRacePlan, previewed via
- *     classifyRaceTiming copy)
+ *     or a crowded one (D1: as many runs as fit, the rest "Not this week",
+ *     `CrowdedWeekStep`). A crowded week used to re-plan the race from
+ *     today, which gave back the same week; that stays on the fell-behind
+ *     sheet
  *   - every change is PREVIEWED and applied only on an explicit tap
  *   - the race date is NEVER changed here
  *   - not a medical feature: copy is scheduling control, no diagnoses
@@ -21,16 +23,16 @@
  * snapshots the pre-ease runs, so Undo is a row on this sheet for the rest
  * of the week rather than an 8-second toast holding the only copy.
  *
- * Mounted by ProgrammeRunSection, opened from the race card's Adjust this
- * week row, which shows only for race_prep, not in recovery and not after
- * the race, and from the ease-week nudge on every plan with runs (Eng1
- * call 17). Without a race (a plan with no race date, the starter goal)
- * it offers the easier week alone: re-planning from today is a race
- * plan's. The sheet owns the A6 eased-week marker itself, so a caller
- * cannot forget it.
+ * Mounted by ProgrammeRunSection, opened from the Adjust this week row on
+ * the race card (not in recovery and not after the race) and on the card of
+ * a plan with no race date (D1), and from the ease-week nudge on every plan
+ * with runs (Eng1 call 17). The crowded week is offered where there are two
+ * or more runs left, never in race week or a week back from a long break,
+ * which the plan has already cut. The sheet owns the A6 eased-week marker
+ * itself, so a caller cannot forget it.
  */
-import { useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarClock, Feather } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, CalendarMinus, Feather } from "lucide-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 import { toast } from "@/lib/toast";
@@ -38,30 +40,31 @@ import { logger } from "@/lib/logger";
 import { localDateString, localWeekKey } from "@/lib/dateHelpers";
 import { clearEasedWeekKey, setEasedWeekKey } from "@/lib/easeWeekNudgeMarkers";
 import {
+  crowdedWeekChoices,
   planEasierWeek,
+  runsCounted,
+  type CrowdedWeek,
+  type CrowdedWeekContext,
   type EasySwap,
   type HeldLongRun,
 } from "@/lib/adjustWeek";
+import { isNotThisWeek } from "@/lib/scheduledRunStatus";
 import { runTemplateName } from "@/lib/runLabels";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { track } from "@/lib/programAnalytics";
+import type { ScheduleDay } from "@/lib/scheduleUtils";
+import type { ScheduledRunDay } from "@/features/program/programTypes";
 import {
-  classifyRaceTiming,
-  raceTrainingWeeks,
-  type RaceTiming,
-} from "@/features/program/runPlanTiming";
-import { realignResultMessage } from "@/lib/realignCopy";
-import type {
-  RaceDistance,
-  ScheduledRunDay,
-} from "@/features/program/programTypes";
-import type { RealignOutcome } from "@/features/program/programOutcome";
+  changeStands,
+  type ProgramOutcome,
+} from "@/features/program/programOutcome";
+import CrowdedWeekStep from "./CrowdedWeekStep";
 
 type Intent = "not_100" | "crowded" | "easier";
 type Step =
   | { kind: "intent" }
   | { kind: "preview-easier"; intent: Intent; swaps: EasySwap[] }
-  | { kind: "preview-realign"; intent: Intent; timing: RaceTiming };
+  | { kind: "crowded" };
 
 interface AdjustWeekSheetProps {
   open: boolean;
@@ -69,12 +72,16 @@ interface AdjustWeekSheetProps {
   unit: DistanceUnit;
   onClose: () => void;
   runDays: ScheduledRunDay[];
-  /** The race a race plan is building to; null on a plan with no race
-   *  date or the starter goal, which have no re-plan to offer. */
-  raceGoal: {
-    distance: RaceDistance;
-    targetDate: string;
-  } | null;
+  /** The plan builds to a race, whose date the sheet says stays put. */
+  hasRace: boolean;
+  /** What the crowded week's cut is read with (`planCrowdedWeek`). */
+  crowdedWeek: CrowdedWeekContext;
+  /** The person's week, for a day a run could move to. */
+  weekSchedule: ScheduleDay[];
+  /** D1: take the runs that don't fit out of the week, in one command, and
+   *  put them back. A refusal is said by the writer. */
+  applyCrowdedWeek: (runDayIds: readonly string[]) => Promise<ProgramOutcome>;
+  revertCrowdedWeek: () => Promise<ProgramOutcome>;
   /**
    * Apply the whole easier week as ONE command; resolves to the number of
    * runs the SERVER actually changed, or null if it failed.
@@ -102,9 +109,6 @@ interface AdjustWeekSheetProps {
    * Tuesday had no way back at all.
    */
   easedThisWeek?: boolean;
-  /** Existing re-anchor writer (keeps the race date). A refusal or a
-   *  failed save comes back as such, already said by the writer. */
-  realignRacePlan: () => Promise<RealignOutcome>;
   /** Run14: when the sheet is opened FROM the ease-week nudge, skip the
    *  intent chooser and land straight on the easier-week preview (the
    *  nudge already established the intent). Omitted for the normal
@@ -141,7 +145,11 @@ const INTENTS: Array<{ id: Intent; label: string; hint: string }> = [
     label: "I’m not feeling 100%",
     hint: "Take it easy while you recover",
   },
-  { id: "crowded", label: "My week is crowded", hint: "Re-plan from today" },
+  {
+    id: "crowded",
+    label: "My week is crowded",
+    hint: "Keep the runs that fit",
+  },
   {
     id: "easier",
     label: "I need easier running",
@@ -165,9 +173,8 @@ interface StepInputs {
  * The step once the sheet's inputs have been applied to it.
  *
  * Run14: opened from the ease-week nudge → jump past the chooser to the
- * easier-week preview. Only the easier intents skip the chooser; a realign
- * ("crowded") still deserves its own preview step, so it isn't pre-jumped
- * here (the nudge never sends it). A week that is already eased has no ease
+ * easier-week preview. Only the easier intents skip the chooser; the nudge
+ * never sends "crowded". A week that is already eased has no ease
  * left to preview, so an open preview falls back to the chooser, where the
  * Undo row is.
  */
@@ -188,11 +195,14 @@ export default function AdjustWeekSheet({
   unit,
   onClose,
   runDays,
-  raceGoal,
+  hasRace,
+  crowdedWeek,
+  weekSchedule,
+  applyCrowdedWeek,
+  revertCrowdedWeek,
   applyEaseWeek,
   revertEaseWeek,
   easedThisWeek = false,
-  realignRacePlan,
   initialIntent,
   uid,
   newRunnerUntil = null,
@@ -229,6 +239,8 @@ export default function AdjustWeekSheet({
     setStepInputs(inputs);
     setStep((current) => applyStepInputs(current, inputs));
   }
+  const canCut = crowdedWeekChoices(runDays, todayKey, crowdedWeek).length > 0;
+  const cutRuns = runDays.filter(isNotThisWeek).length;
   const [applying, setApplying] = useState(false);
   const [undoing, setUndoing] = useState(false);
   // Toast callbacks outlive the render that created them. A shared ref also
@@ -248,21 +260,7 @@ export default function AdjustWeekSheet({
     if (pendingRef.current || (easedThisWeek && intent !== "crowded")) return;
     track("adjust_week_intent_selected", { intent });
     if (intent === "crowded") {
-      if (!raceGoal) return;
-      // Preview the realign OUTCOME before writing anything, classified on
-      // the same weeks the generator judges `compressed` / `belowFloor` on.
-      // This was its own `ceil(daysLeft / 7)`, a from-today count the
-      // generator no longer uses; the two disagreed by a week whenever the
-      // race sat earlier in its week than today does in this one, so the
-      // sheet previewed one timing and the realign landed on another.
-      const timing = classifyRaceTiming({
-        distance: raceGoal.distance,
-        weeksRemaining: raceTrainingWeeks({
-          currentDate: todayKey,
-          targetDate: raceGoal.targetDate,
-        }),
-      });
-      setStep({ kind: "preview-realign", intent, timing });
+      setStep({ kind: "crowded" });
       return;
     }
     setStep({ kind: "preview-easier", intent, swaps });
@@ -374,27 +372,58 @@ export default function AdjustWeekSheet({
     }
   };
 
-  const applyRealign = async (intent: Intent) => {
-    if (pendingRef.current || !raceGoal) return;
+  /** Put the runs of a crowded week back on their days. */
+  const undoCrowded = async () => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    setUndoing(true);
+    try {
+      // A refusal or a failed save has already been said by the writer.
+      if (!changeStands(await revertCrowdedWeek())) return;
+      track("adjust_week_applied", {
+        intent: "crowded",
+        action: "crowded_week_undone",
+      });
+      toast.success("Your runs are back in the week.");
+      close(false);
+    } catch (err) {
+      logger.error("[adjustWeek] crowded-week undo failed", err);
+      toast.error("Couldn’t put those runs back. Try again.");
+    } finally {
+      pendingRef.current = false;
+      setUndoing(false);
+    }
+  };
+
+  // The toast's Undo is tapped renders after it was made, on a plan the cut
+  // has changed since: it takes the newest undo, whose writer holds the
+  // week as it stands and rolls back to it when the save is refused.
+  const undoCrowdedRef = useRef(undoCrowded);
+  useEffect(() => {
+    undoCrowdedRef.current = undoCrowded;
+  });
+
+  const applyCrowded = async (week: CrowdedWeek) => {
+    if (pendingRef.current) return;
     pendingRef.current = true;
     setApplying(true);
     try {
-      const result = await realignRacePlan();
-      // Refused or not saved: the writer has said why, and the sheet stays
-      // open so the athlete can pick something else.
-      if (result.status !== "applied") return;
-      track("adjust_week_applied", { intent, action: "realign" });
-      toast.success(
-        realignResultMessage({
-          timing: result.timing,
-          totalWeeks: result.totalWeeks,
-          distance: raceGoal.distance,
-        })
-      );
+      const out = [...week.out, ...week.missed];
+      const outcome = await applyCrowdedWeek(out.map((run) => run.id));
+      if (!changeStands(outcome)) return;
+      track("adjust_week_applied", {
+        intent: "crowded",
+        action: "crowded_week",
+        swapCount: out.length,
+      });
+      toast.success(`${runsCounted(out.length)} taken out of this week.`, {
+        duration: 8000,
+        action: { label: "Undo", onClick: () => void undoCrowdedRef.current() },
+      });
       close(false);
     } catch (err) {
-      logger.error("[adjustWeek] realign apply failed", err);
-      toast.error("Couldn’t re-plan. Try again.");
+      logger.error("[adjustWeek] crowded-week apply failed", err);
+      toast.error("Couldn’t change this week. Try again.");
     } finally {
       pendingRef.current = false;
       setApplying(false);
@@ -410,7 +439,7 @@ export default function AdjustWeekSheet({
       }}
       title="Adjust this week"
       description={
-        raceGoal
+        hasRace
           ? "Your race date stays put. This only shapes the week."
           : "This only shapes the week."
       }
@@ -461,8 +490,36 @@ export default function AdjustWeekSheet({
                 </Button>
               </div>
             )}
+            {cutRuns > 0 && (
+              <div className="rounded-xl bg-running/[0.08] px-4 py-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <CalendarMinus
+                    className="size-4 text-running shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="text-sm font-semibold text-foreground">
+                    {`${runsCounted(cutRuns)} out of this week`}
+                  </span>
+                </div>
+                <p className="text-micro text-muted-foreground">
+                  More time after all? They go back on their own days.
+                </p>
+                <Button
+                  variant="sport-tinted"
+                  fullWidth
+                  loading={undoing}
+                  aria-label={
+                    cutRuns === 1 ? "Put the run back" : "Put the runs back"
+                  }
+                  disabled={busy}
+                  onClick={() => void undoCrowded()}
+                >
+                  {cutRuns === 1 ? "Put the run back" : "Put the runs back"}
+                </Button>
+              </div>
+            )}
             {INTENTS.filter((i) =>
-              i.id === "crowded" ? raceGoal !== null : !easedThisWeek
+              i.id === "crowded" ? canCut : !easedThisWeek
             ).map((i) => (
               <button
                 key={i.id}
@@ -548,44 +605,18 @@ export default function AdjustWeekSheet({
           </>
         )}
 
-        {step.kind === "preview-realign" && (
-          <>
-            <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <CalendarClock
-                className="size-4 text-running"
-                aria-hidden="true"
-              />
-              Re-plan from today: preview
-            </div>
-            <p className="text-sm text-muted-foreground">
-              {step.timing === "healthy" &&
-                "Your remaining weeks re-plan from today with room to spare. The race date stays put."}
-              {step.timing === "compressible" &&
-                "The remaining time is tight, so the re-planned block will be compressed toward your race date."}
-              {step.timing === "below-floor" &&
-                "There isn’t enough time left for a full build, so the plan will switch to a mostly-easy shape (all easy running, no big jumps)."}
-            </p>
-            <div className="flex gap-2 pt-1">
-              <Button
-                variant="outline"
-                fullWidth
-                onClick={() => setStep({ kind: "intent" })}
-                disabled={busy}
-              >
-                Back
-              </Button>
-              <Button
-                variant="sport"
-                fullWidth
-                loading={applying}
-                aria-label="Re-plan from today"
-                disabled={busy}
-                onClick={() => void applyRealign(step.intent)}
-              >
-                Re-plan from today
-              </Button>
-            </div>
-          </>
+        {step.kind === "crowded" && (
+          <CrowdedWeekStep
+            runDays={runDays}
+            todayKey={todayKey}
+            context={crowdedWeek}
+            weekSchedule={weekSchedule}
+            unit={unit}
+            busy={busy}
+            saving={applying}
+            onBack={() => setStep({ kind: "intent" })}
+            onSave={(week) => void applyCrowded(week)}
+          />
         )}
       </div>
     </BottomSheet>

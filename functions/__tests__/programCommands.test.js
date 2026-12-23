@@ -672,6 +672,10 @@ describe("every declared client kind round-trips", () => {
         // calls onto one atomic command that snapshots what it replaced.
         "applyEaseWeek",
         "revertEaseWeek",
+        // D1: "My week is crowded" takes runs out of the week, one command
+        // each way.
+        "applyCrowdedWeek",
+        "revertCrowdedWeek",
       ])
     );
   });
@@ -3865,6 +3869,162 @@ describe("undo preserves decisions made after the reduction", () => {
       2000
     ).state;
     expect(s.runDays.map((r) => r.templateId)).toEqual(["tempo_40", "6x1k"]);
+  });
+});
+
+/**
+ * D1: a crowded week takes the named runs out and changes none of them, so
+ * putting them back needs no snapshot. What it must keep hold of: a run
+ * done or skipped by hand since, the day a run was moved to, the session it
+ * was swapped to, and the order it is undone in beside an easier week.
+ */
+describe("crowded week commands (D1)", () => {
+  const run = (id, over) => ({
+    id,
+    dayIndex: 2,
+    templateId: "easy_30",
+    type: "easy",
+    status: "planned",
+    completed: false,
+    date: "2999-01-02",
+    weekKey: WEEK_KEY,
+    ...over,
+  });
+  const week = () => ({
+    ...baseState(),
+    runDays: [
+      run("run-1", {
+        userOverride: "easy_40",
+        templateId: "easy_40",
+        movedFromDate: "2999-01-01",
+      }),
+      run("run-2", { templateId: "tempo_40", type: "tempo" }),
+      run("run-3", { templateId: "long_16k", type: "long" }),
+    ],
+  });
+  let ids = 0;
+  const at = (state, kind, over) =>
+    applyProgramCommand({
+      state,
+      profile: {},
+      command: {
+        kind,
+        commandId: `cmd_crowded_${String(++ids).padStart(6, "0")}`,
+        ...(kind.endsWith("Week")
+          ? { expectedWeekNumber: 5, expectedWeekKey: WEEK_KEY }
+          : {}),
+        ...over,
+      },
+      now: NOW + ids,
+    }).state;
+  const cut = (state, ...runDayIds) =>
+    at(state, "applyCrowdedWeek", { runDayIds });
+  const statuses = (state) => state.runDays.map((rd) => rd.status);
+
+  it("skips the named runs with the reason, and leaves the rest", () => {
+    const state = cut(week(), "run-1");
+    expect(state.runDays[0]).toEqual({
+      ...week().runDays[0],
+      status: "skipped",
+      skipReason: "crowded",
+    });
+    expect(state.runDays.slice(1)).toEqual(week().runDays.slice(1));
+  });
+
+  it("puts them back with their move and their swap", () => {
+    const back = at(cut(week(), "run-1", "run-2"), "revertCrowdedWeek");
+    expect(back.runDays).toEqual(week().runDays);
+  });
+
+  it("leaves a run done by hand, or skipped on the day, as it is", () => {
+    const skipped = at(week(), "transitionRunDay", {
+      runDayId: "run-2",
+      to: "skipped",
+    });
+    const done = {
+      ...skipped,
+      manualCompletions: { "run-1": { completedAt: "2999-01-02T08:00:00Z" } },
+    };
+    const state = cut(done, "run-1", "run-2", "run-3");
+    expect(state.runDays[0].status).toBe("planned");
+    expect(state.runDays[1]).not.toHaveProperty("skipReason");
+    expect(state.runDays[2].skipReason).toBe("crowded");
+    // The undo is of this cut: the run skipped on the day stays skipped.
+    expect(statuses(at(state, "revertCrowdedWeek"))).toEqual([
+      "planned",
+      "skipped",
+      "planned",
+    ]);
+  });
+
+  it("refuses race week, another week, a cut of nothing and an empty undo", () => {
+    const race = week();
+    race.runDays[2] = run("race", { templateId: "half_race", type: "race" });
+    expect(() => cut(race, "run-1")).toThrow(/Race week/);
+    expect(() =>
+      at(week(), "applyCrowdedWeek", {
+        runDayIds: ["run-1"],
+        expectedWeekKey: "2020-01-06",
+      })
+    ).toThrow();
+    expect(() => cut(week(), "nobody")).toThrow(/None of those runs/);
+    expect(() => at(week(), "revertCrowdedWeek")).toThrow(/no runs to put/);
+    for (const runDayIds of [undefined, [], "run-1", [1]]) {
+      expectRejected({
+        kind: "applyCrowdedWeek",
+        commandId: CMD_ID,
+        expectedWeekNumber: 5,
+        expectedWeekKey: "2026-11-30",
+        runDayIds,
+      });
+    }
+  });
+
+  it("drops the reason when one run is put back from its own day", () => {
+    const state = at(cut(week(), "run-1"), "transitionRunDay", {
+      runDayId: "run-1",
+      to: "planned",
+    });
+    expect(state.runDays[0]).toEqual(week().runDays[0]);
+    // Skipped on the day after that, it is a skip like any other.
+    expect(
+      at(state, "transitionRunDay", { runDayId: "run-1", to: "skipped" })
+        .runDays[0]
+    ).not.toHaveProperty("skipReason");
+  });
+
+  it("drops it too when the run is done after all", () => {
+    const state = at(cut(week(), "run-1"), "setManualRunCompletion", {
+      runDayId: "run-1",
+      completed: true,
+    });
+    expect(state.runDays[0]).toMatchObject({ status: "planned" });
+    expect(state.runDays[0]).not.toHaveProperty("skipReason");
+    expect(state.manualCompletions).toHaveProperty("run-1");
+  });
+
+  it("an easier week undone around a cut keeps the cut, and the plan's own run", () => {
+    const swaps = [{ runDayId: "run-2", templateId: "easy_30" }];
+    const eased = at(week(), "applyEaseWeek", { runSwaps: swaps });
+    const undone = at(cut(eased, "run-2"), "revertEaseWeek");
+    expect(undone.runDays[1]).toMatchObject({
+      templateId: "tempo_40",
+      status: "skipped",
+      skipReason: "crowded",
+    });
+    expect(at(undone, "revertCrowdedWeek").runDays).toEqual(week().runDays);
+  });
+
+  it("an easier week undone does not bring back a cut already undone", () => {
+    const swaps = [{ runDayId: "run-3", templateId: "long_10k" }];
+    const eased = at(cut(week(), "run-2"), "applyEaseWeek", {
+      runSwaps: swaps,
+    });
+    const back = at(eased, "revertCrowdedWeek");
+    const undone = at(back, "revertEaseWeek");
+    expect(statuses(undone)).toEqual(["planned", "planned", "planned"]);
+    expect(undone.runDays[1]).not.toHaveProperty("skipReason");
+    expect(undone.runDays[2].templateId).toBe("long_16k");
   });
 });
 

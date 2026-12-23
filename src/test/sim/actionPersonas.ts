@@ -6,7 +6,7 @@
  * Replace exercise, "Easier today" on dumbbells and on a light barbell, a
  * lighter week taken after a bad one (alone and with a race plan), and a
  * runner who moves the long run to Sunday, skips the runs they miss and
- * says "Not now" to falling behind.
+ * says "Not now" to falling behind, and one who says a week is crowded.
  */
 import {
   DUMBBELL_BEGINNER,
@@ -117,6 +117,30 @@ export const HALF_MOVES_LONG_RUN: LiftPersona = {
   actions: { longRunOn: 0, skipsRuns: 1, dismissesFellBehind: true },
 };
 
+/** The half marathoner on five days, with a week in three, from the third,
+ *  that only two runs fit in (D1). They say so, and run the two the week
+ *  keeps. */
+export const HALF_CROWDED_WEEKS: LiftPersona = {
+  ...HALF_ON_3_DAYS,
+  name: "half-crowded-weeks",
+  answers: { ...HALF_ON_3_DAYS.answers, weeklyRunDays: 5 },
+  running: {
+    ...HALF_ON_3_DAYS.running!,
+    runner: { vdot: 42, weeklyMinutes: 240, runningWeeks: 100 },
+    runShare: 1,
+  },
+  actions: { crowdedWeeks: { weeks: [3, 6, 9, 12], runs: 2 } },
+};
+
+/** The same person and the same weeks, skipping any three runs instead. */
+export const HALF_SKIPS_AT_RANDOM: LiftPersona = {
+  ...HALF_CROWDED_WEEKS,
+  name: "half-skips-at-random",
+  actions: {
+    crowdedWeeks: { weeks: [3, 6, 9, 12], runs: 2, atRandom: true },
+  },
+};
+
 export const ACTION_PERSONAS: readonly {
   persona: LiftPersona;
   weeks: number;
@@ -130,4 +154,5 @@ export const ACTION_PERSONAS: readonly {
   { persona: LIGHTER_AFTER_MISSES, weeks: 26 },
   { persona: HYBRID_LIGHTER_WEEK, weeks: 22 },
   { persona: HALF_MOVES_LONG_RUN, weeks: 20 },
+  { persona: HALF_CROWDED_WEEKS, weeks: 20 },
 ];

@@ -130,6 +130,7 @@ import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   getScheduledRunStatus,
   isScheduledRunStartable,
+  skippedRunLabel,
 } from "@/lib/scheduledRunStatus";
 import { isRunDayComplete } from "@/lib/scheduledRunCompletion";
 import { resolveRunPlan } from "@/lib/runPlanResolver";
@@ -267,6 +268,10 @@ interface ProgrammeRunSectionProps {
     swaps: ReadonlyArray<{ key: string | number; toTemplateId: string }>
   ) => Promise<number | null>;
   revertEaseWeek: () => Promise<{ ok: boolean; message?: string }>;
+  /** D1: the runs that don't fit a crowded week, taken out in one command,
+   *  and put back. */
+  applyCrowdedWeek: (runDayIds: readonly string[]) => Promise<ProgramOutcome>;
+  revertCrowdedWeek: () => Promise<ProgramOutcome>;
   /** PR-C + Run9 ENG(j): atomic writer to exit the recovery phase
    *  early. Resolves the exit via `resolveRecoveryExit` — the race is
    *  done, so the user returns to FREEFORM (plan + raceGoal cleared),
@@ -334,6 +339,8 @@ export default function ProgrammeRunSection({
   runsTarget,
   applyEaseWeek,
   revertEaseWeek,
+  applyCrowdedWeek,
+  revertCrowdedWeek,
   skipRecoveryEarly,
   realignRacePlan,
   dismissFellBehindPrompt,
@@ -835,6 +842,16 @@ export default function ProgrammeRunSection({
     () => ({ km: heldLongKm, minutes: heldLongMinutes }),
     [heldLongKm, heldLongMinutes]
   );
+  // D1: what a crowded week's cut is read with. A run a saved run covers is
+  // done, whatever its own status says; and the first weeks back from three
+  // or more off are already cut by the plan.
+  const crowdedWeek = useMemo(
+    () => ({
+      isDone: (runDayId: string) => isRunDayComplete(runDayId, claimMap),
+      returning: recentLayoff === "detrained",
+    }),
+    [claimMap, recentLayoff]
+  );
   // Eng1 call 17: every plan with runs can be eased, not only a race plan.
   const hasRunPlan =
     (currentMode === "race_prep" && !!raceGoal && !raceElapsed) ||
@@ -1279,7 +1296,7 @@ export default function ProgrammeRunSection({
           realignResultMessage({
             timing: result.timing,
             distance: raceGoal.distance as RaceDistance,
-            totalWeeks: result.totalWeeks,
+            weeksLeft: result.weeksLeft,
           })
         );
       }
@@ -1297,6 +1314,16 @@ export default function ProgrammeRunSection({
   // mode pills + race-goal form lived on this surface. With both
   // removed, `currentMode` (the last-saved profile.runMode) is the
   // only source of truth for reads on this page.
+
+  /** The race card's and the ongoing plan's "Adjust this week". */
+  function openAdjustWeek(): void {
+    if (contextualPrompt === "fell-behind") void dismissFellBehindPrompt();
+    // Opens on the intent chooser, not the nudge's preselected easier
+    // preview.
+    setAdjustInitialIntent(undefined);
+    trackProgram("adjust_week_opened", { source: "cockpit" });
+    setAdjustOpen(true);
+  }
 
   // The week's notices, drawn under the session card in every mode (DS4).
   const weekNotices = (
@@ -2162,7 +2189,7 @@ export default function ProgrammeRunSection({
                         selectedRun.isCompleted
                           ? "Done"
                           : selectedRun.status === "skipped"
-                            ? "Skipped"
+                            ? skippedRunLabel(selectedRun.runDay)
                             : selectedDateLabel
                       }
                       title={
@@ -2250,6 +2277,7 @@ export default function ProgrammeRunSection({
               recentLayoff={recentLayoff}
               recentRuns={recentRuns}
               today={todayKeyDerivation}
+              onAdjustWeek={openAdjustWeek}
             />
           )}
 
@@ -2310,20 +2338,7 @@ export default function ProgrammeRunSection({
                    a pending fell-behind prompt first (Run9c, one primary
                    action). */
               onAdjustWeek={
-                !inRecovery && !recoveryEnded
-                  ? () => {
-                      if (contextualPrompt === "fell-behind") {
-                        void dismissFellBehindPrompt();
-                      }
-                      // Opens on the intent chooser, not the nudge's
-                      // preselected easier preview.
-                      setAdjustInitialIntent(undefined);
-                      trackProgram("adjust_week_opened", {
-                        source: "cockpit",
-                      });
-                      setAdjustOpen(true);
-                    }
-                  : undefined
+                !inRecovery && !recoveryEnded ? openAdjustWeek : undefined
               }
               onEdit={() => {
                 haptic();
@@ -2490,7 +2505,8 @@ export default function ProgrammeRunSection({
 
       {/* Run13 (RUN-02): proactive week-adjustment sheet. Eng1 call 17:
           a plan with no race date and the starter goal open it from the
-          ease-week nudge too, for the easier week alone. */}
+          ease-week nudge too. D1: a plan with no race date has its own row
+          for it, since a week is crowded with or without a race. */}
       {(raceGoal || hasRunPlan) && (
         <AdjustWeekSheet
           open={adjustOpen}
@@ -2500,14 +2516,11 @@ export default function ProgrammeRunSection({
           heldLong={heldLong}
           initialIntent={adjustInitialIntent}
           runDays={runDays}
-          raceGoal={
-            currentMode === "race_prep" && raceGoal
-              ? {
-                  distance: raceGoal.distance as RaceDistance,
-                  targetDate: raceGoal.targetDate,
-                }
-              : null
-          }
+          hasRace={currentMode === "race_prep" && !!raceGoal}
+          crowdedWeek={crowdedWeek}
+          weekSchedule={profile.weekSchedule ?? []}
+          applyCrowdedWeek={applyCrowdedWeek}
+          revertCrowdedWeek={revertCrowdedWeek}
           applyEaseWeek={applyEaseWeek}
           revertEaseWeek={revertEaseWeek}
           // The snapshot's own week guard is the truth about whether Undo
@@ -2518,7 +2531,6 @@ export default function ProgrammeRunSection({
           // quiet week held the number and kept the old Undo, and "Start
           // next week" moved it and lost this week's (`reductionWeek.ts`).
           easedThisWeek={!!programState && easeIsThisWeeks(programState)}
-          realignRacePlan={realignRacePlan}
           // A6's eased-week marker is the sheet's own job, keyed by uid.
           uid={profile.uid}
         />

@@ -29,8 +29,13 @@ export interface ProgramEventMetadata {
    *  8s toast undo, tracked as its own action so a high undo rate reads
    *  as "the suggestion was wrong" instead of being indistinguishable
    *  from the applied count it would otherwise inflate. */
-  action?: "easier_week" | "realign" | "easier_week_undone";
-  /** adjust_week_applied (easier_week): number of days swapped. */
+  action?:
+    | "easier_week"
+    | "easier_week_undone"
+    | "crowded_week"
+    | "crowded_week_undone";
+  /** adjust_week_applied (easier_week, crowded_week): number of runs
+   *  swapped or taken out. */
   swapCount?: number;
   /** adjust_week_opened: which entry point. */
   source?: "cockpit";

@@ -52,7 +52,10 @@ import type { OnboardingDraft } from "@/lib/onboardingDraft";
 import { todaySession, type TodaySession } from "@/lib/todaySession";
 import { layOutWeek, nextPlanLiftIndex } from "@/lib/layOutWeek";
 import type { SavedRun } from "@/lib/savedRuns";
-import type { ClaimState } from "@/lib/scheduledRunCompletion";
+import {
+  isRunDayComplete,
+  type ClaimState,
+} from "@/lib/scheduledRunCompletion";
 import {
   markDayDone,
   workoutCompletionDayIdentity,
@@ -82,6 +85,7 @@ import { easeBackIn } from "@/features/program/programEngine";
 import {
   deloadIsThisWeeks,
   deloadWeekKey,
+  easeWeekKey,
 } from "@/features/program/reductionWeek";
 import {
   normalizeProgramState,
@@ -122,6 +126,7 @@ import {
 import { raceWeekNeedsBuilding } from "@/features/program/programMaintenance";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import { sequentialInstanceIds } from "@/test/instanceIds";
+import { mulberry32 } from "@/test/prng";
 import {
   BASE_VARIANT,
   VirtualLifter,
@@ -141,6 +146,7 @@ import {
 } from "./runSeason";
 import type { RunningBaseline } from "@/features/program/runningBaseline";
 import { trainingBands } from "@/lib/runPaces";
+import { crowdedWeekLine, planCrowdedWeek } from "@/lib/adjustWeek";
 import { planDeloadWeek } from "@/lib/planDeloadWeek";
 import { resolveRunMoveOptions, canRescheduleRun } from "@/lib/runReschedule";
 import { buildEasierSession } from "@/features/program/easierToday";
@@ -219,6 +225,14 @@ export interface PersonActions {
   /** "Skip this run" on this share of the planned runs Home offers that
    *  they don't go out for (`transitionRunDay`). */
   skipsRuns?: number;
+  /** In these weeks only this many runs fit. They tell "My week is crowded"
+   *  on the Monday (`applyCrowdedWeek`), or, `atRandom`, skip as many runs
+   *  without saying so, any of them (`transitionRunDay`). */
+  crowdedWeeks?: {
+    weeks: readonly number[];
+    runs: number;
+    atRandom?: boolean;
+  };
   /** They move each week's long run to this weekday (0 = Sunday) where the
    *  move sheet allows it (`moveRunDay`). */
   longRunOn?: number;
@@ -1484,6 +1498,8 @@ export function simulateLiftSeason(
           );
         }
       }
+      const crowded = actions.crowdedWeeks;
+      if (crowded?.weeks.includes(week)) cutTheWeek(crowded, date);
       const target = actions.longRunOn;
       if (target !== undefined) {
         const long = (state.runDays ?? []).find(
@@ -1508,6 +1524,43 @@ export function simulateLiftSeason(
             `moved the long run from ${DAY_NAMES[long.dayIndex]} to ${DAY_NAMES[target]}`
           );
       }
+    }
+
+    /** A week only some of the runs fit in, told to the app or not. */
+    function cutTheWeek(
+      crowded: NonNullable<PersonActions["crowdedWeeks"]>,
+      date: string
+    ): void {
+      const claims = runSide!.claims(state, date);
+      const cut = planCrowdedWeek(state.runDays ?? [], date, crowded.runs, {
+        isDone: (id) => isRunDayComplete(id, claims),
+        returning: false,
+      });
+      if (!cut) return;
+      if (!crowded.atRandom) {
+        send(
+          date,
+          {
+            kind: "applyCrowdedWeek",
+            expectedWeekNumber: state.weekNumber,
+            expectedWeekKey: easeWeekKey(state) ?? weekOf(date),
+            runDayIds: [...cut.out, ...cut.missed].map((run) => run.id),
+          },
+          `said the week is crowded. ${crowdedWeekLine(cut)}`
+        );
+        return;
+      }
+      // Its own draws, so the runner's days are the same either way.
+      const draw = mulberry32(options.seed * 1009 + week);
+      const runs = [...cut.kept, ...cut.out]
+        .map((run) => ({ run, at: draw() }))
+        .sort((a, b) => a.at - b.at);
+      for (const { run } of runs.slice(crowded.runs))
+        send(
+          date,
+          { kind: "transitionRunDay", runDayId: run.id, to: "skipped" },
+          `skipped the ${run.template.id}`
+        );
     }
 
     /** The plan's runs in a week, what Home counted, and the runner then. */

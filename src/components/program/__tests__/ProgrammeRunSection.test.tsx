@@ -255,6 +255,8 @@ function commonProps() {
     overrideRunDay: vi.fn(),
     // RUN-EASE-01: the easier week is one command now, not N per-day
     // overrides. Resolves to how many runs the server actually changed.
+    applyCrowdedWeek: vi.fn(async () => ({ status: "applied" as const })),
+    revertCrowdedWeek: vi.fn(async () => ({ status: "applied" as const })),
     applyEaseWeek: vi.fn(async () => 0),
     revertEaseWeek: vi.fn(async () => ({ ok: true })),
     // PR-J Q2 chunk B2: completeRunDay deleted; replaced by
@@ -275,7 +277,7 @@ function commonProps() {
     realignRacePlan: vi.fn(async (): Promise<RealignOutcome> => ({
       status: "applied",
       timing: "compressible",
-      totalWeeks: 4,
+      weeksLeft: 4,
     })),
     dismissFellBehindPrompt: vi.fn(async () => APPLIED),
     // R23: the race plan's weeks ahead are built with today's layoff
@@ -2166,7 +2168,7 @@ describe("ProgrammeRunSection — Run9 phase-3 fell-behind realign slot", () => 
     await realignWith({
       status: "applied",
       timing: "compressible",
-      totalWeeks: 4,
+      weeksLeft: 4,
     });
     expect(toastSuccessMock).toHaveBeenCalledTimes(1);
   });

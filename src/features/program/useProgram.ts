@@ -209,18 +209,24 @@ export interface CompletedSessionData {
    *  workout. */
   moments?: LiftMomentFacts;
 }
-import { weekendHoldsBackToBacks, type RaceTiming } from "./runPlanTiming";
+import {
+  raceTrainingWeeks,
+  weekendHoldsBackToBacks,
+  type RaceTiming,
+} from "./runPlanTiming";
 import { plannedQualityRunDays } from "./runPlacement";
 import type { RunTuning } from "./runScheduler";
 import { localWeekKey, localDateString, addLocalDays } from "@/lib/dateHelpers";
 import { getDeviceTimezone } from "@/lib/captureTimezone";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
+import { cutCrowdedRuns, restoreCrowdedRuns } from "@/lib/adjustWeek";
 import { planDeloadWeek, type DeloadSwap } from "@/lib/planDeloadWeek";
 import { CURRENT_PROGRAM_SCHEMA_VERSION } from "./programTypes";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import {
   getScheduledRunStatus,
   isScheduledRunEditable,
+  plannedAgain,
 } from "@/lib/scheduledRunStatus";
 import { isScheduledRaceRunDay } from "@/lib/workoutTemplates";
 import {
@@ -1928,11 +1934,7 @@ export function useProgram() {
           return declineStale("Couldn’t mark that complete.");
         }
         updatedDays = programState.runDays.slice();
-        updatedDays[targetIndex] = {
-          ...targetDay,
-          status: "planned" as ScheduledRunStatus,
-          completed: false,
-        };
+        updatedDays[targetIndex] = plannedAgain(targetDay);
       }
 
       const updatedMap: Record<string, ManualCompletion> = {
@@ -2108,11 +2110,7 @@ export function useProgram() {
       }
 
       const updatedDays = programState.runDays.slice();
-      updatedDays[targetIndex] = {
-        ...targetDay,
-        status: "planned" as ScheduledRunStatus,
-        completed: false,
-      };
+      updatedDays[targetIndex] = plannedAgain(targetDay);
       return runProgramCommand(
         {
           kind: "transitionRunDay",
@@ -3465,6 +3463,52 @@ export function useProgram() {
     [user, programState, awaitProgramState]
   );
 
+  /**
+   * D1 — "My week is crowded": the runs that don't fit come out of the week
+   * in one command, skipped with `skipReason: "crowded"`. Queued offline,
+   * unlike the easier week: it changes a status and no session, and the
+   * server refuses it once the week it was made for has ended.
+   */
+  const applyCrowdedWeek = useCallback(
+    async (runDayIds: readonly string[]): Promise<ProgramOutcome> => {
+      if (!programState || runDayIds.length === 0) return FAILED;
+      const out = new Set(runDayIds);
+      return runProgramCommand(
+        {
+          kind: "applyCrowdedWeek",
+          commandId: generateInstanceId(),
+          expectedWeekNumber: programState.weekNumber,
+          expectedWeekKey: easeWeekKey(programState) ?? localWeekKey(),
+          runDayIds: [...runDayIds],
+        },
+        (state) => ({
+          ...state,
+          runDays: cutCrowdedRuns(state.runDays ?? [], out),
+        }),
+        "Couldn’t change this week."
+      );
+    },
+    [programState, runProgramCommand]
+  );
+
+  /** D1 — the runs taken out of a crowded week, put back on their days. */
+  const revertCrowdedWeek = useCallback(async (): Promise<ProgramOutcome> => {
+    if (!programState) return FAILED;
+    return runProgramCommand(
+      {
+        kind: "revertCrowdedWeek",
+        commandId: generateInstanceId(),
+        expectedWeekNumber: programState.weekNumber,
+        expectedWeekKey: easeWeekKey(programState) ?? localWeekKey(),
+      },
+      (state) => ({
+        ...state,
+        runDays: restoreCrowdedRuns(state.runDays ?? []),
+      }),
+      "Couldn’t put those runs back."
+    );
+  }, [programState, runProgramCommand]);
+
   /** RUN-EASE-01 — restore the pre-ease week from the server snapshot. */
   const revertEaseWeek = useCallback(async (): Promise<{
     ok: boolean;
@@ -3711,7 +3755,7 @@ export function useProgram() {
    *  works WITHOUT it too, since the in-tab Realign banner can be triggered
    *  any time the user feels behind.
    *
-   *  Returns what happened. When it landed, the timing + totalWeeks, so the
+   *  Returns what happened. When it landed, the timing + weeks left, so the
    *  caller can toast the right copy; a refusal is said here, once, and the
    *  caller says nothing. A refusal carries no timing, so no screen can
    *  announce it as a realigned plan. */
@@ -3781,7 +3825,14 @@ export function useProgram() {
       `[realign] re-anchored race plan from today — timing=${timing}, ` +
         `totalWeeks=${planned.totalWeeks}, belowFloor=${!!planned.belowFloor}`
     );
-    return { status: "applied", timing, totalWeeks: planned.totalWeeks ?? 0 };
+    return {
+      status: "applied",
+      timing,
+      weeksLeft: raceTrainingWeeks({
+        currentDate: localDateString(),
+        targetDate: raceGoal.targetDate,
+      }),
+    };
   }, [programState, profile, saveProgram, resolveLayoff]);
 
   // Week navigation
@@ -3853,6 +3904,8 @@ export function useProgram() {
     revertDeloadWeek,
     applyEaseWeek,
     revertEaseWeek,
+    applyCrowdedWeek,
+    revertCrowdedWeek,
     realignRacePlan,
     /** Run15 packet — exposed so the FellBehindSheet copy can match the
      *  plan realign will actually produce (the answer to the same read

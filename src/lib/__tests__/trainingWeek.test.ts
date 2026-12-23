@@ -191,6 +191,36 @@ describe("runs planned", () => {
 
 /* Engine audit, 30 November 2026, C6: the weekly review counts last week
    on Monday, after the rollover gave the plan the new week's run days. */
+describe("a crowded week (D1)", () => {
+  const out = { status: "skipped", skipReason: "crowded" } as const;
+
+  it("doesn't plan the runs taken out of it, that week or once it is kept", () => {
+    const runDays = [runDay(TUE, out), runDay(THU), runDay(SAT)];
+    expect(week({ programState: { runDays } }).runs.planned).toBe(2);
+    expect(
+      week({
+        programState: {
+          runDays: [runDay("2026-09-22")],
+          runWeekHistory: [{ weekKey: WEEK, runDays }],
+        },
+        now: new Date(2026, 8, 21, 9, 0),
+      }).runs.planned
+    ).toBe(2);
+  });
+
+  it("still plans a run skipped on the day", () => {
+    const runDays = [runDay(TUE, { status: "skipped" }), runDay(THU)];
+    expect(week({ programState: { runDays } }).runs.planned).toBe(2);
+  });
+
+  it("counts one that was run after all", () => {
+    const runDays = [runDay(TUE, out), runDay(THU)];
+    expect(
+      week({ programState: { runDays }, runs: [run(TUE)] }).runs.done
+    ).toBe(1);
+  });
+});
+
 describe("a week the plan has rolled past", () => {
   const NEXT = weekDays("2026-09-21");
   /** The plan on the Monday after, with this week kept as it ended. */

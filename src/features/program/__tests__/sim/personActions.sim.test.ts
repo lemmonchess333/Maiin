@@ -12,7 +12,12 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
 
-import { ACTION_PERSONAS } from "@/test/sim/actionPersonas";
+import { addLocalDays, localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import {
+  ACTION_PERSONAS,
+  HALF_CROWDED_WEEKS,
+  HALF_SKIPS_AT_RANDOM,
+} from "@/test/sim/actionPersonas";
 import { coachingFindings } from "@/test/sim/liftCoaching";
 import {
   describeFailure,
@@ -126,6 +131,9 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
     "volume-jump",
   ],
   "half-moves-long-run": ["spike"],
+  /* D1: the plan's own, with or without the crowded weeks. The check reads
+     what the plan held, so the cut moves neither. */
+  "half-crowded-weeks": ["spike", "volume-jump"],
 };
 
 const seasons = new Map<string, Season>();
@@ -195,3 +203,52 @@ describe.each(ACTION_PERSONAS.map((p) => [p.persona.name, p] as const))(
     );
   }
 );
+
+/**
+ * D1: which runs the crowded week keeps. The same runner has the same four
+ * weeks that only two runs fit in, once told to the app and once skipping
+ * any three. Over the seeds, the race is no slower for having said so (a
+ * median 1:46:29 against 1:47:07 when this was written), no more seasons
+ * hold an injury, and the Monday check says nothing about a week whose two
+ * runs were done, where it flags the same week skipped at random.
+ */
+describe("a crowded week, told to the app or skipped at random", () => {
+  const SEEDS = Array.from({ length: 7 }, (_, i) => i + 1);
+  const seasonsOf = (persona: LiftPersona) =>
+    SEEDS.map((seed) => simulateLiftSeason(persona, { weeks: 20, seed }));
+  const median = (values: number[]) =>
+    [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+  const finish = (seasons: Season[]) =>
+    median(seasons.flatMap((s) => s.runs.flatMap((r) => r.raceTimeS ?? [])));
+  const injured = (seasons: Season[]) =>
+    seasons.filter((s) => s.runs.some((r) => r.done.injury)).length;
+  /** Crowded weeks with the two runs that fit both done, which the Monday
+   *  check called falling behind. */
+  const flagged = (seasons: Season[]) =>
+    seasons.flatMap((s) =>
+      HALF_CROWDED_WEEKS.actions!.crowdedWeeks!.weeks.filter((week) => {
+        const { weekStart } = s.runWeeks[week - 1];
+        const next = localWeekKey(addLocalDays(parseLocalDate(weekStart), 7));
+        return (
+          s.runs.filter((r) => r.date >= weekStart && r.date < next).length >=
+            2 &&
+          s.events.some((e) =>
+            e.includes(`flagged the week of ${weekStart} as fallen behind`)
+          )
+        );
+      })
+    ).length;
+
+  it(
+    "is no slower and no riskier, and is never called falling behind",
+    () => {
+      const told = seasonsOf(HALF_CROWDED_WEEKS);
+      const random = seasonsOf(HALF_SKIPS_AT_RANDOM);
+      expect(finish(told)).toBeLessThanOrEqual(finish(random));
+      expect(injured(told)).toBeLessThanOrEqual(injured(random));
+      expect(flagged(told)).toBe(0);
+      expect(flagged(random)).toBeGreaterThan(0);
+    },
+    TIMEOUT * 2
+  );
+});

@@ -4873,7 +4873,7 @@ describe("#2422 — an action computed before another write landed still commits
     expect(caught).toBeUndefined();
     expect(outcome?.status).toBe("applied");
     expect(
-      outcome?.status === "applied" ? outcome.totalWeeks : 0
+      outcome?.status === "applied" ? outcome.weeksLeft : 0
     ).toBeGreaterThan(0);
 
     const stored = readDoc(PROGRAM) as unknown as ProgramState;

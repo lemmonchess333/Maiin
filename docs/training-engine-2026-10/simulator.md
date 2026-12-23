@@ -536,6 +536,7 @@ first, as the client's last write stored it.
 | Take a lighter week      | Train's menu, where `lighterWeekAllowed` offers it: `applyDeloadWeek`, with `planDeloadWeek`'s run swaps | lighter-after-misses (3 misses the week before), hybrid-lighter-week (2)  |
 | Move the long run        | `moveRunDay`, to a day `resolveRunMoveOptions` allows                                                    | half-moves-long-run: to Sunday each week                                  |
 | Skip a run               | `transitionRunDay` to skipped                                                                            | half-moves-long-run: each run they miss                                   |
+| My week is crowded       | `planCrowdedWeek`, then `applyCrowdedWeek`                                                               | half-crowded-weeks: two runs in weeks 3, 6, 9 and 12                      |
 | Not now                  | the fell-behind sheet's `dismissFellBehindPrompt`                                                        | half-moves-long-run, the Monday after the week it misses                  |
 
 The app's own race-rest skips (`raceRestSkips`, Lift4 (10)) run for

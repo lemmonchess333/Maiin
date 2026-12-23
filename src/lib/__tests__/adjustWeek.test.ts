@@ -1,9 +1,19 @@
 import { describe, it, expect } from "vitest";
 import {
+  crowdedWeekChoices,
+  crowdedWeekLine,
+  crowdedWeekMove,
+  cutCrowdedRuns,
   easierLongRunId,
+  planCrowdedWeek,
   planEasierWeek,
+  restoreCrowdedRuns,
+  runsCounted,
   EASY_TEMPLATE_ID,
+  type CrowdedWeekContext,
 } from "../adjustWeek";
+import { isNotThisWeek } from "../scheduledRunStatus";
+import { RUN_TEMPLATES } from "../workoutTemplates";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 
 /* Run13 (RUN-02) — the "take it easier" planner. Only THIS week's remaining,
@@ -184,5 +194,158 @@ describe("planEasierWeek — the long run is kept, a rung under the highest", ()
     );
     expect(easierLongRunId("long_time_150", { minutes: 180 })).toBeNull();
     expect(easierLongRunId("long_time_45")).toBeNull();
+  });
+});
+
+/* D1: "My week is crowded". */
+describe("a crowded week", () => {
+  // Monday 6 to Sunday 12 July 2026.
+  const [MON, TUE, WED, THU, FRI, SAT, SUN] = [6, 7, 8, 9, 10, 11, 12].map(
+    (d) => `2026-07-${String(d).padStart(2, "0")}`
+  );
+  const open: CrowdedWeekContext = { isDone: () => false, returning: false };
+  const run = (
+    date: string,
+    templateId: string,
+    over: Partial<ScheduledRunDay> = {}
+  ) =>
+    day({
+      id: date,
+      date,
+      templateId,
+      weekKey: MON,
+      dayIndex: new Date(`${date}T12:00:00`).getDay(),
+      type: RUN_TEMPLATES.find((t) => t.id === templateId)!.type,
+      status: "planned",
+      ...over,
+    });
+  /** Five runs: easy 30, tempo, easy 40, hill repeats beside the long run. */
+  const FIVE = [
+    run(MON, "easy_30"),
+    run(TUE, "tempo_40"),
+    run(THU, "easy_40"),
+    run(SAT, "8x400"),
+    run(SUN, "long_16k"),
+  ];
+  const kept = (days: ScheduledRunDay[], keep: number, today = MON) =>
+    planCrowdedWeek(days, today, keep, open)?.kept.map((r) => r.date);
+
+  it("keeps the long run, then a faster one, then the longest easy run", () => {
+    expect(kept(FIVE, 1)).toEqual([SUN]);
+    expect(kept(FIVE, 2)).toEqual([TUE, SUN]);
+    expect(kept(FIVE, 3)).toEqual([TUE, THU, SUN]);
+    // The second faster session is the last to be kept.
+    expect(kept(FIVE, 4)).toEqual([MON, TUE, THU, SUN]);
+  });
+
+  it("keeps the faster session with a day clear of the long run", () => {
+    // Tuesday's tempo over Saturday's 400s, whichever comes first.
+    expect(kept([FIVE[4], FIVE[3], FIVE[1]], 2)).toEqual([TUE, SUN]);
+    // With only the one beside the long run, that one stays.
+    expect(kept([FIVE[0], FIVE[3], FIVE[4]], 2)).toEqual([SAT, SUN]);
+  });
+
+  it("keeps an ultra's second long run before a second easy one", () => {
+    const ultra = [
+      run(TUE, "easy_40"),
+      run(THU, "easy_30"),
+      run(SAT, "long_20k"),
+      run(SUN, "long_16k"),
+    ];
+    expect(kept(ultra, 1)).toEqual([SAT]);
+    expect(kept(ultra, 3)).toEqual([TUE, SAT, SUN]);
+  });
+
+  it("offers 1 up to one fewer than are left", () => {
+    const choices = (days: ScheduledRunDay[], today = MON, context = open) =>
+      crowdedWeekChoices(days, today, context);
+    expect(choices(FIVE)).toEqual([1, 2, 3, 4]);
+    // By Friday two are left.
+    expect(choices(FIVE, FRI)).toEqual([1]);
+    expect(choices(FIVE, SUN)).toEqual([]);
+    // A saved run covers Saturday's: the claim says so, not the status.
+    expect(choices(FIVE, FRI, { ...open, isDone: (id) => id === SAT })).toEqual(
+      []
+    );
+    expect(planCrowdedWeek(FIVE, MON, 5, open)).toBeNull();
+    expect(planCrowdedWeek(FIVE, MON, 0, open)).toBeNull();
+  });
+
+  it("offers nothing in race week, or back from a long break", () => {
+    const race = [...FIVE.slice(0, 4), run(SUN, "half_race")];
+    expect(crowdedWeekChoices(race, MON, open)).toEqual([]);
+    expect(planCrowdedWeek(race, MON, 2, open)).toBeNull();
+    expect(crowdedWeekChoices(FIVE, MON, { ...open, returning: true })).toEqual(
+      []
+    );
+  });
+
+  it("takes a run missed earlier in the week out too, and names it apart", () => {
+    const week = planCrowdedWeek(FIVE, WED, 1, {
+      ...open,
+      isDone: (id) => id === MON,
+    });
+    expect(week?.missed.map((r) => r.date)).toEqual([TUE]);
+    expect(week?.kept.map((r) => r.date)).toEqual([SUN]);
+    expect(week?.out.map((r) => r.date)).toEqual([THU, SAT]);
+  });
+
+  it("puts moved and swapped runs back as they were", () => {
+    const days = [
+      run(TUE, "easy_40", { userOverride: "easy_40", movedFromDate: MON }),
+      run(THU, "easy_30", { status: "skipped" }),
+      run(SUN, "long_16k"),
+    ];
+    const week = planCrowdedWeek(days, MON, 1, open)!;
+    const cut = cutCrowdedRuns(days, new Set(week.out.map((r) => r.id)));
+    expect(cut.map(isNotThisWeek)).toEqual([true, false, false]);
+    expect(restoreCrowdedRuns(cut)).toEqual(days);
+  });
+
+  it("says when the two hard runs kept meet, and a day that is clear", () => {
+    const days = [FIVE[0], FIVE[3], FIVE[4]];
+    const schedule = [0, 1, 2, 3, 4, 5, 6].map((d) => ({
+      day: d,
+      type: [1, 6, 0].includes(d) ? ("run" as const) : ("rest" as const),
+    }));
+    const moveFor = (all: ScheduledRunDay[], keep: number, today = MON) =>
+      crowdedWeekMove(
+        all,
+        planCrowdedWeek(all, today, keep, open)!,
+        schedule,
+        today
+      );
+    const move = moveFor(days, 2);
+    expect(move?.run.date).toBe(SAT);
+    expect(move?.beside.date).toBe(SUN);
+    // Monday holds the run just taken out; Tuesday is the first day free.
+    expect(move?.to).toBe(TUE);
+    // Apart already, one run alone, and on Saturday with nowhere to go.
+    expect(moveFor(FIVE, 2)).toBeNull();
+    expect(moveFor(FIVE, 1)).toBeNull();
+    expect(
+      moveFor(
+        [
+          run(SAT, "8x400"),
+          run(SUN, "long_16k"),
+          run(SAT, "easy_30", { id: "x" }),
+        ],
+        2,
+        SAT
+      )
+    ).toBeNull();
+  });
+
+  it("names the week in a line", () => {
+    const line = (keep: number, days = FIVE) =>
+      crowdedWeekLine(planCrowdedWeek(days, MON, keep, open)!);
+    expect(line(2)).toBe(
+      "Kept: long run, tempo. Not this week: intervals, two easy runs."
+    );
+    expect(line(1, [FIVE[0], FIVE[4]])).toBe(
+      "Kept: long run. Not this week: easy run."
+    );
+    expect(runsCounted(1)).toBe("One run");
+    expect(runsCounted(2)).toBe("Two runs");
   });
 });

@@ -18,7 +18,9 @@
  *   - an anniversary's 50th and 100th session (`anniversaries.ts`):
  *     `countedSessions`, the sessions the week's done counts count, ever;
  *   - the league's planned sessions: `functions/lib/leaguePlanned.js`, a
- *     server copy pinned by leaguePlanned.cross.test.ts. The league's done
+ *     server copy pinned by leaguePlanned.cross.test.ts, but for one rule
+ *     of its own: a run taken out of a crowded week stays in it, or a tap
+ *     would raise a score among strangers (D1). The league's done
  *     count (`functions/lib/weekTally.js`) counts recorded sessions only,
  *     and weekTally.cross.test.ts pins it to `weekDone` for them.
  *
@@ -41,7 +43,9 @@
  *   runs planned   the plan's run days in the week, from the start day,
  *                  and for a week the plan has rolled past, its run days
  *                  as it ended (`runWeekHistory`), so Monday's review says
- *                  what Sunday's Home said. A free runner's plan has none,
+ *                  what Sunday's Home said. A run the person took out of a
+ *                  crowded week is not one the week plans (D1,
+ *                  `isNotThisWeek`). A free runner's plan has none,
  *                  so their week is done-only (Run9a, Rev1): there is no
  *                  target to count against
  *   km             the runs that count
@@ -63,7 +67,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "./dateHelpers";
-import { isLegacyCompleted } from "./scheduledRunStatus";
+import { isLegacyCompleted, isNotThisWeek } from "./scheduledRunStatus";
 import { beforeStart, scheduledDaysSinceStart, startDayKey } from "./startDay";
 import { resolveRunDayForDate, weekScheduleFor } from "./trainingResolver";
 import { isVolumeEligible, type RunRecord } from "./runStatsEligibility";
@@ -399,6 +403,9 @@ export function trainingWeek({
   const done = countDone(days, workouts, runs, plannedRuns, runWeek.manual);
 
   const liftsPlanned = liftsAsked(liftDays, programState, weekKey, now);
+  const runsPlanned = plannedRuns.filter(
+    ({ runDay }) => !isNotThisWeek(runDay)
+  ).length;
   return {
     weekKey,
     lifts: {
@@ -407,7 +414,7 @@ export function trainingWeek({
     },
     runs: {
       done: done.runs,
-      planned: plannedRuns.length > 0 ? plannedRuns.length : null,
+      planned: runsPlanned > 0 ? runsPlanned : null,
       km: Math.round(done.metres / 100) / 10,
     },
   };

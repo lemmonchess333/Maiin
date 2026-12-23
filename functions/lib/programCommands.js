@@ -136,6 +136,8 @@ const CLIENT_COMMAND_KINDS = Object.freeze([
   "revertDeloadWeek",
   "applyEaseWeek",
   "revertEaseWeek",
+  "applyCrowdedWeek",
+  "revertCrowdedWeek",
   "restoreExercise",
   "clearNextWorkout",
   "restoreWorkoutDay",
@@ -999,6 +1001,58 @@ const KIND_VALIDATORS = {
     );
     validateExpectedWeekKey(command, out);
   },
+
+  // D1: "My week is crowded". The client works out which runs the week
+  // keeps (the templates it ranks them by live in RUN_TEMPLATES, which this
+  // side cannot read) and names the ones that come out. One command for the
+  // week, as the easier week's is, so a half-cut week can't be reached.
+  applyCrowdedWeek(command, out) {
+    assertKeys(
+      command,
+      "applyCrowdedWeek",
+      [
+        "kind",
+        "commandId",
+        "expectedWeekNumber",
+        "expectedWeekKey",
+        "runDayIds",
+      ],
+      []
+    );
+    out.expectedWeekNumber = assertBoundedInt(
+      command.expectedWeekNumber,
+      "expectedWeekNumber",
+      1,
+      MAX_WEEK_NUMBER
+    );
+    validateExpectedWeekKey(command, out);
+    if (
+      !Array.isArray(command.runDayIds) ||
+      command.runDayIds.length === 0 ||
+      command.runDayIds.length > MAX_DELOAD_RUN_SWAPS
+    ) {
+      invalidCommand("runDayIds must name the runs that come out.");
+    }
+    out.runDayIds = command.runDayIds.map((id, i) =>
+      assertString(id, `runDayIds[${i}]`, MAX_ID_LEN)
+    );
+  },
+
+  revertCrowdedWeek(command, out) {
+    assertKeys(
+      command,
+      "revertCrowdedWeek",
+      ["kind", "commandId", "expectedWeekNumber", "expectedWeekKey"],
+      []
+    );
+    out.expectedWeekNumber = assertBoundedInt(
+      command.expectedWeekNumber,
+      "expectedWeekNumber",
+      1,
+      MAX_WEEK_NUMBER
+    );
+    validateExpectedWeekKey(command, out);
+  },
 };
 
 /**
@@ -1131,6 +1185,21 @@ function transitionStatus(from, to) {
 function getScheduledRunStatus(rd) {
   if (rd && rd.status) return rd.status;
   return rd && rd.completed ? "completed_exact" : "planned";
+}
+
+// Mirror of scheduledRunStatus.ts isNotThisWeek (D1): a run the person took
+// out of a crowded week, which is not one they missed or skipped on the day.
+function isNotThisWeek(rd) {
+  return (
+    getScheduledRunStatus(rd) === "skipped" && rd.skipReason === "crowded"
+  );
+}
+
+/** A run day back on the plan, without the reason it was skipped for:
+ *  deleted, never `undefined`, which the Admin SDK refuses to write. */
+function plannedAgain(rd) {
+  const { skipReason: _reason, ...rest } = rd;
+  return { ...rest, status: "planned", completed: false };
 }
 
 // Mirror of scheduledRunStatus.ts isScheduledRunEditable — only planned edits.
@@ -1511,11 +1580,7 @@ function setManualRunCompletion(state, command, now) {
       if (!transitionStatus("skipped", "planned")) {
         failedPrecondition("That run can't be marked complete.");
       }
-      next = mapRunDay(state, idx, (rd) => ({
-        ...rd,
-        status: "planned",
-        completed: false,
-      }));
+      next = mapRunDay(state, idx, plannedAgain);
     }
     return {
       ...next,
@@ -1558,12 +1623,13 @@ function transitionRunDay(state, command) {
   // read-time repair. For `skipped` it is a no-op (the only legal `from` is
   // `planned`); for `planned` it is the restore path's explicit reset, and
   // matches what `setManualRunCompletion` already does on its own
-  // skipped → planned step.
-  return mapRunDay(state, idx, (rd) => ({
-    ...rd,
-    status: command.to,
-    completed: false,
-  }));
+  // skipped → planned step. Restoring takes the reason a crowded week gave
+  // the run with it (D1).
+  return mapRunDay(state, idx, (rd) =>
+    command.to === "planned"
+      ? plannedAgain(rd)
+      : { ...rd, status: command.to, completed: false }
+  );
 }
 
 /**
@@ -2011,6 +2077,11 @@ function revertDeloadWeekCommand(state, command) {
  * hand-swapped while it was still planned is NOT distinguishable from one
  * the reduction swapped — both carry `userOverride` — so that case keeps
  * the existing behaviour (the undo wins) rather than being guessed at.
+ *
+ * A run taken out of a crowded week (D1) gets its own session back and
+ * stays out of the week: "Put them back" returns the run, and it has to be
+ * the plan's. And the undo gives back sessions, never a status: a run that
+ * was out of the week when it was eased, and is on it again now, stays on.
  */
 function restoreRunDays(current, snapshot) {
   if (!Array.isArray(current)) return snapshot;
@@ -2022,10 +2093,18 @@ function restoreRunDays(current, snapshot) {
     if (!isPlainObject(rd)) return rd;
     const before = was.get(key(rd));
     if (before === undefined) return rd;
+    if (isNotThisWeek(rd)) {
+      return {
+        ...before,
+        status: "skipped",
+        completed: false,
+        skipReason: "crowded",
+      };
+    }
     // The athlete has moved this day on since. Their decision outranks the
     // undo, exactly as it outranks the apply.
     if (!isScheduledRunEditable(getScheduledRunStatus(rd))) return rd;
-    return before;
+    return isNotThisWeek(before) ? plannedAgain(before) : before;
   });
 }
 
@@ -2097,6 +2176,60 @@ function revertEaseWeekCommand(state, command) {
   // tx.set replaces the whole doc, so omitting the key deletes it.
   delete next.easeSnapshot;
   return next;
+}
+
+// ---------------------------------------------------------------------------
+// D1 — a crowded week (apply / revert).
+//
+// The runs that don't fit are skipped with `skipReason: "crowded"`, and the
+// weekly check leaves them out of what the week planned (`fellBehindWeek.js`).
+// No snapshot, unlike the easier week: a skip changes the run's status and
+// nothing else, so its day, a move and a swap are still on it, and Undo is
+// the status back. The run rollover replaces the run days, so the cut ends
+// with its week.
+// ---------------------------------------------------------------------------
+
+function applyCrowdedWeekCommand(state, command) {
+  requireWeekCursor(state, command, easeWeekKey);
+  if (!Array.isArray(state.runDays) || state.runDays.length === 0) {
+    failedPrecondition("There are no scheduled runs this week.");
+  }
+  // Race week is already cut, and its runs are there for the race.
+  if (state.runDays.some(isRaceRunDay)) {
+    failedPrecondition("Race week stays as it is planned.");
+  }
+  const out = new Set(command.runDayIds);
+  // A run done by hand, or skipped since the phone last read the plan, is a
+  // fact: it is left alone and the rest of the cut stands.
+  const done = isPlainObject(state.manualCompletions)
+    ? state.manualCompletions
+    : {};
+  const runDays = state.runDays.map((rd) =>
+    isPlainObject(rd) &&
+    out.has(rd.id) &&
+    !(rd.id in done) &&
+    transitionStatus(getScheduledRunStatus(rd), "skipped")
+      ? { ...rd, status: "skipped", completed: false, skipReason: "crowded" }
+      : rd
+  );
+  if (!runDays.some((rd, i) => rd !== state.runDays[i])) {
+    failedPrecondition("None of those runs can be changed now.");
+  }
+  return { ...state, runDays };
+}
+
+function revertCrowdedWeekCommand(state, command) {
+  requireWeekCursor(state, command, easeWeekKey);
+  const runDays = Array.isArray(state.runDays) ? state.runDays : [];
+  if (!runDays.some((rd) => isPlainObject(rd) && isNotThisWeek(rd))) {
+    failedPrecondition("There are no runs to put back this week.");
+  }
+  return {
+    ...state,
+    runDays: runDays.map((rd) =>
+      isPlainObject(rd) && isNotThisWeek(rd) ? plannedAgain(rd) : rd
+    ),
+  };
 }
 
 // Build the exercise catalog lookup + validation for add/replace. Rejects an
@@ -2634,6 +2767,12 @@ function applyProgramCommand({ state, profile, command, now }) {
       break;
     case "revertEaseWeek":
       next = revertEaseWeekCommand(current, validated);
+      break;
+    case "applyCrowdedWeek":
+      next = applyCrowdedWeekCommand(current, validated);
+      break;
+    case "revertCrowdedWeek":
+      next = revertCrowdedWeekCommand(current, validated);
       break;
     default:
       invalidCommand(`Unsupported programme command "${validated.kind}".`);

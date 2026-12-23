@@ -19,7 +19,8 @@ import {
 import AdjustWeekSheet from "../AdjustWeekSheet";
 import { getEasedWeekKey, setEasedWeekKey } from "@/lib/easeWeekNudgeMarkers";
 import { localDateString, localWeekKey } from "@/lib/dateHelpers";
-import type { RealignOutcome } from "@/features/program/programOutcome";
+import type { ScheduledRunDay } from "@/features/program/programTypes";
+import type { ProgramOutcome } from "@/features/program/programOutcome";
 
 vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
@@ -33,27 +34,35 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
+function crowdedProps() {
+  return {
+    hasRace: true,
+    crowdedWeek: { isDone: () => false, returning: false },
+    weekSchedule: [],
+    applyCrowdedWeek: vi.fn(async (): Promise<ProgramOutcome> => ({
+      status: "applied",
+    })),
+    revertCrowdedWeek: vi.fn(async (): Promise<ProgramOutcome> => ({
+      status: "applied",
+    })),
+  };
+}
+
 function setup() {
   const applyEaseWeek = vi.fn(async () => 0);
-  const realignRacePlan = vi.fn(async (): Promise<RealignOutcome> => ({
-    status: "applied",
-    timing: "healthy",
-    totalWeeks: 15,
-  }));
   render(
     <AdjustWeekSheet
       unit="km"
       open
       onClose={vi.fn()}
-      runDays={[]}
-      raceGoal={{ distance: "marathon", targetDate: "2026-10-17" }}
+      runDays={RUN_DAYS}
+      {...crowdedProps()}
       applyEaseWeek={applyEaseWeek}
       revertEaseWeek={vi.fn(async () => ({ ok: true }))}
       uid={UID}
-      realignRacePlan={realignRacePlan}
     />
   );
-  return { applyEaseWeek, realignRacePlan };
+  return { applyEaseWeek };
 }
 
 describe("AdjustWeekSheet — intent list", () => {
@@ -64,7 +73,7 @@ describe("AdjustWeekSheet — intent list", () => {
     ).toHaveTextContent("Take it easy while you recover");
     expect(
       screen.getByRole("button", { name: /My week is crowded/ })
-    ).toHaveTextContent("Re-plan from today");
+    ).toHaveTextContent("Keep the runs that fit");
     expect(
       screen.getByRole("button", { name: /I need easier running/ })
     ).toHaveTextContent("Swap quality runs to easy pace");
@@ -82,59 +91,6 @@ describe("AdjustWeekSheet — intent list", () => {
       screen.getByRole("button", { name: /I’m not feeling 100%/ })
     );
     expect(screen.getByText(/Easier week preview/)).toBeInTheDocument();
-  });
-});
-
-/**
- * The crowded-intent preview classifies with the weeks the GENERATOR judges
- * `compressed` / `belowFloor` on (`raceTrainingWeeks`), not with its own
- * `ceil(daysLeft / 7)`. The two disagree by a week whenever the race sits
- * earlier in its week than today does in this one; the sheet then previewed
- * "mostly-easy" and the realign landed on a compressed build. Pinned on a
- * date pair where they differ, with an agreeing pair beside it so the
- * assertion cannot pass on copy that ignores the date altogether.
- */
-describe("AdjustWeekSheet — crowded intent previews the generator's timing", () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  function openCrowded(today: Date, targetDate: string) {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(today);
-    render(
-      <AdjustWeekSheet
-        unit="km"
-        open
-        onClose={vi.fn()}
-        runDays={[]}
-        raceGoal={{ distance: "marathon", targetDate }}
-        applyEaseWeek={vi.fn(async () => 0)}
-        revertEaseWeek={vi.fn(async () => ({ ok: true }))}
-        uid={UID}
-        realignRacePlan={vi.fn()}
-      />
-    );
-    fireEvent.click(screen.getByRole("button", { name: /My week is crowded/ }));
-    expect(screen.getByText(/Re-plan from today: preview/)).toBeInTheDocument();
-  }
-
-  it("a Tuesday marathon 20 days from a Wednesday is a compressed build, not mostly-easy", () => {
-    // ceil(20 / 7) = 3 < the marathon floor of 4 → the old preview said
-    // mostly-easy. The block runs Mon 1 Jun through the race's week with a
-    // Monday to train on before the race: four weeks, and that is what the
-    // generator builds.
-    openCrowded(new Date(2026, 5, 3, 12, 0, 0), "2026-06-23");
-    expect(
-      screen.getByText(/compressed toward your race date/)
-    ).toBeInTheDocument();
-    expect(screen.queryByText(/mostly-easy shape/)).toBeNull();
-  });
-
-  it("a Sunday marathon 20 days from a Monday is mostly-easy — three weeks either way", () => {
-    openCrowded(new Date(2026, 5, 1, 12, 0, 0), "2026-06-21");
-    expect(screen.getByText(/mostly-easy shape/)).toBeInTheDocument();
-    expect(screen.queryByText(/compressed toward your race date/)).toBeNull();
   });
 });
 
@@ -164,7 +120,6 @@ function openEaser(props: {
   revertEaseWeek?: () => Promise<{ ok: boolean; message?: string }>;
   easedThisWeek?: boolean;
   onClose?: () => void;
-  realignRacePlan?: () => Promise<RealignOutcome>;
 }) {
   render(
     <AdjustWeekSheet
@@ -172,12 +127,11 @@ function openEaser(props: {
       open
       onClose={props.onClose ?? vi.fn()}
       runDays={RUN_DAYS}
-      raceGoal={{ distance: "marathon", targetDate: "2999-10-17" }}
+      {...crowdedProps()}
       applyEaseWeek={props.applyEaseWeek ?? vi.fn(async () => 2)}
       revertEaseWeek={props.revertEaseWeek ?? vi.fn(async () => ({ ok: true }))}
       easedThisWeek={props.easedThisWeek}
       uid={UID}
-      realignRacePlan={props.realignRacePlan ?? vi.fn()}
     />
   );
 }
@@ -376,42 +330,6 @@ describe("AdjustWeekSheet — pending changes", () => {
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(revertEaseWeek).toHaveBeenCalledTimes(2);
   });
-
-  it("keeps the re-plan preview stable until the request completes", async () => {
-    const request = deferred<RealignOutcome>();
-    const onClose = vi.fn();
-    openEaser({ realignRacePlan: () => request.promise, onClose });
-    fireEvent.click(screen.getByRole("button", { name: /My week is crowded/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Re-plan from today" }));
-    expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
-    expect(screen.getByRole("status")).toHaveTextContent("Saving changes…");
-    await act(async () =>
-      request.resolve({ status: "applied", timing: "healthy", totalWeeks: 12 })
-    );
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("status")).toBeNull();
-  });
-
-  it("announces nothing and stays open when the re-plan is refused", async () => {
-    // The writer says why ("Your race date has passed."). The sheet used to
-    // toast "Re-planned" over it and close, because a refusal came back as
-    // a healthy plan of 0 weeks.
-    const onClose = vi.fn();
-    const realignRacePlan = vi.fn(async (): Promise<RealignOutcome> => ({
-      status: "declined",
-      reason: "Your race date has passed.",
-    }));
-    openEaser({ realignRacePlan, onClose });
-    fireEvent.click(screen.getByRole("button", { name: /My week is crowded/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Re-plan from today" }));
-    await vi.waitFor(() => expect(realignRacePlan).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() =>
-      expect(screen.getByRole("button", { name: "Back" })).toBeEnabled()
-    );
-    const { toast } = await import("@/lib/toast");
-    expect(toast.success).not.toHaveBeenCalled();
-    expect(onClose).not.toHaveBeenCalled();
-  });
 });
 
 /**
@@ -444,8 +362,8 @@ describe("AdjustWeekSheet — undoing an easier week", () => {
     ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /My week is crowded/ }));
     expect(
-      screen.getByRole("button", { name: "Re-plan from today" })
-    ).toBeEnabled();
+      screen.getByText("How many runs fit this week?")
+    ).toBeInTheDocument();
   });
 
   it("offers nothing when this week has not been eased", () => {
@@ -595,10 +513,9 @@ describe("AdjustWeekSheet — preview safety", () => {
       open: true,
       onClose: vi.fn(),
       runDays: RUN_DAYS,
-      raceGoal: { distance: "marathon" as const, targetDate: "2999-10-17" },
+      ...crowdedProps(),
       applyEaseWeek: vi.fn(async () => 2),
       revertEaseWeek: vi.fn(async () => ({ ok: true })),
-      realignRacePlan: vi.fn(),
       uid: UID,
     };
   }
@@ -692,11 +609,10 @@ describe("AdjustWeekSheet — a new runner's week", () => {
             status: "planned",
           },
         ]}
-        raceGoal={{ distance: "5k", targetDate: "2999-10-17" }}
+        {...crowdedProps()}
         applyEaseWeek={applyEaseWeek}
         revertEaseWeek={vi.fn(async () => ({ ok: true }))}
         uid={UID}
-        realignRacePlan={vi.fn()}
         // The six weeks ended as this week began: the first week after.
         newRunnerUntil={weekKey}
       />
@@ -734,23 +650,25 @@ describe("AdjustWeekSheet — a plan with no race date, and its long run", () =>
     },
   ] as never;
 
-  it("offers the easier week alone, without a race to re-plan to", () => {
+  // D1: a week is crowded with or without a race. It was a race plan's
+  // alone while it re-planned the race.
+  it("offers the easier week and the crowded one, with no race to name", () => {
     render(
       <AdjustWeekSheet
         unit="km"
         open
         onClose={vi.fn()}
         runDays={week}
-        raceGoal={null}
+        {...crowdedProps()}
+        hasRace={false}
         applyEaseWeek={vi.fn(async () => 2)}
         revertEaseWeek={vi.fn(async () => ({ ok: true }))}
         uid={UID}
-        realignRacePlan={vi.fn()}
       />
     );
     expect(
-      screen.queryByRole("button", { name: /My week is crowded/ })
-    ).toBeNull();
+      screen.getByRole("button", { name: /My week is crowded/ })
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /I need easier running/ })
     ).toBeInTheDocument();
@@ -765,16 +683,232 @@ describe("AdjustWeekSheet — a plan with no race date, and its long run", () =>
         open
         onClose={vi.fn()}
         runDays={week}
-        raceGoal={null}
+        {...crowdedProps()}
+        hasRace={false}
         heldLong={{ km: 12 }}
         applyEaseWeek={vi.fn(async () => 2)}
         revertEaseWeek={vi.fn(async () => ({ ok: true }))}
         uid={UID}
-        realignRacePlan={vi.fn()}
         initialIntent="easier"
       />
     );
     expect(screen.getByText("Long 10K")).toBeInTheDocument();
     expect(screen.getByText("Easy 30")).toBeInTheDocument();
+  });
+});
+
+/* D1: "My week is crowded" asks how many runs fit and takes the rest out.
+   It re-planned the race from today, which gave back the same week. */
+describe("AdjustWeekSheet: a crowded week", () => {
+  const run = (
+    id: string,
+    date: string,
+    templateId: string,
+    over: Partial<ScheduledRunDay> = {}
+  ): ScheduledRunDay =>
+    ({
+      id,
+      date,
+      templateId,
+      dayIndex: 0,
+      status: "planned",
+      ...over,
+    }) as ScheduledRunDay;
+  // Tuesday 1 January 2999 to Sunday the 6th.
+  const WEEK = [
+    run("tue", "2999-01-01", "easy_30"),
+    run("wed", "2999-01-02", "tempo_40"),
+    run("fri", "2999-01-04", "easy_30"),
+    run("sun", "2999-01-06", "long_16k"),
+  ];
+
+  function open(over: Record<string, unknown> = {}, runDays = WEEK) {
+    const props = { ...crowdedProps(), onClose: vi.fn(), ...over };
+    render(
+      <AdjustWeekSheet
+        unit="km"
+        open
+        runDays={runDays}
+        applyEaseWeek={vi.fn(async () => 0)}
+        revertEaseWeek={vi.fn(async () => ({ ok: true }))}
+        uid={UID}
+        {...props}
+      />
+    );
+    return props;
+  }
+  const toCrowded = () =>
+    fireEvent.click(screen.getByRole("button", { name: /My week is crowded/ }));
+
+  it("asks how many fit, 1 up to one fewer than are left", () => {
+    open();
+    toCrowded();
+    expect(
+      screen
+        .getAllByRole("button", { name: /^\d runs?$/ })
+        .map((b) => b.textContent)
+    ).toEqual(["1 run", "2 runs", "3 runs"]);
+    expect(screen.queryByRole("button", { name: "Save my week" })).toBeNull();
+  });
+
+  it("shows the week it would leave, saves it, and offers the way back", async () => {
+    const props = open();
+    toCrowded();
+    fireEvent.click(screen.getByRole("button", { name: "2 runs" }));
+    expect(
+      screen.getByText("Kept: long run, tempo. Not this week: two easy runs.")
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Not this week")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Save my week" }));
+    await vi.waitFor(() =>
+      expect(props.applyCrowdedWeek).toHaveBeenCalledWith(["tue", "fri"])
+    );
+    const { toast } = await import("@/lib/toast");
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Two runs taken out of this week.",
+        expect.objectContaining({
+          action: expect.objectContaining({ label: "Undo" }),
+        })
+      )
+    );
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when the two hard runs kept meet, and leaves the move to them", () => {
+    const beside = [
+      WEEK[0],
+      { ...WEEK[1], date: "2999-01-05", type: "tempo" },
+      { ...WEEK[3], type: "long" },
+    ].map((rd) => ({ ...rd, weekKey: "2998-12-31" })) as ScheduledRunDay[];
+    open(
+      {},
+      beside.map((rd) => ({
+        ...rd,
+        dayIndex: new Date(`${rd.date}T12:00:00`).getDay(),
+      }))
+    );
+    toCrowded();
+    fireEvent.click(screen.getByRole("button", { name: "2 runs" }));
+    expect(
+      screen.getByText(
+        /Saturday’s run is the day before your long run\. \w+ is free if you want to move it\./
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "1 run" }));
+    expect(screen.queryByText(/is free if you want to move it/)).toBeNull();
+  });
+
+  it("counts a run missed earlier in the week among the runs taken out", async () => {
+    const props = open({}, [
+      run("past", "2020-01-01", "easy_30"),
+      ...WEEK.slice(1),
+    ]);
+    toCrowded();
+    fireEvent.click(screen.getByRole("button", { name: "2 runs" }));
+    expect(
+      screen.getByText(/run wasn’t done, so it comes out too/)
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Save my week" }));
+    await vi.waitFor(() =>
+      expect(props.applyCrowdedWeek).toHaveBeenCalledWith(["fri", "past"])
+    );
+    const { toast } = await import("@/lib/toast");
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Two runs taken out of this week.",
+        expect.anything()
+      )
+    );
+  });
+
+  it("the toast's Undo takes the newest undo, on the week as it is now", async () => {
+    const props = { ...crowdedProps(), onClose: vi.fn() };
+    const sheet = (revertCrowdedWeek = props.revertCrowdedWeek) => (
+      <AdjustWeekSheet
+        unit="km"
+        open
+        runDays={WEEK}
+        applyEaseWeek={vi.fn(async () => 0)}
+        revertEaseWeek={vi.fn(async () => ({ ok: true }))}
+        uid={UID}
+        {...props}
+        revertCrowdedWeek={revertCrowdedWeek}
+      />
+    );
+    const { rerender } = render(sheet());
+    toCrowded();
+    fireEvent.click(screen.getByRole("button", { name: "3 runs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save my week" }));
+    const { toast } = await import("@/lib/toast");
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+    const opts = (toast.success as ReturnType<typeof vi.fn>).mock.calls[0][1];
+    // The plan has been read again since the toast was made.
+    const later = vi.fn(async (): Promise<ProgramOutcome> => ({
+      status: "applied",
+    }));
+    rerender(sheet(later));
+    (opts.action.onClick as () => void)();
+    await vi.waitFor(() => expect(later).toHaveBeenCalledTimes(1));
+    expect(props.revertCrowdedWeek).not.toHaveBeenCalled();
+  });
+
+  it("says nothing and stays open when the save is refused", async () => {
+    // The writer says why.
+    const props = open({
+      applyCrowdedWeek: vi.fn(async () => ({
+        status: "declined",
+        reason: "This week has ended.",
+      })),
+    });
+    toCrowded();
+    fireEvent.click(screen.getByRole("button", { name: "1 run" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save my week" }));
+    await vi.waitFor(() =>
+      expect(props.applyCrowdedWeek).toHaveBeenCalledTimes(1)
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Back" })).toBeEnabled()
+    );
+    const { toast } = await import("@/lib/toast");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  it("is not offered in race week, back from a long break, or with one run left", () => {
+    const gone = () =>
+      expect(
+        screen.queryByRole("button", { name: /My week is crowded/ })
+      ).toBeNull();
+    open({}, [...WEEK.slice(0, 3), run("race", "2999-01-06", "half_race")]);
+    gone();
+    cleanup();
+    open({ crowdedWeek: { isDone: () => false, returning: true } });
+    gone();
+    cleanup();
+    open({}, WEEK.slice(0, 1));
+    gone();
+  });
+
+  it("puts the runs back while any is out of the week", async () => {
+    const props = open(
+      {},
+      WEEK.map((rd) =>
+        rd.id === "tue"
+          ? { ...rd, status: "skipped", skipReason: "crowded" }
+          : rd
+      ) as ScheduledRunDay[]
+    );
+    expect(screen.getByText("One run out of this week")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Put the run back" }));
+    await vi.waitFor(() =>
+      expect(props.revertCrowdedWeek).toHaveBeenCalledTimes(1)
+    );
+    const { toast } = await import("@/lib/toast");
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        "Your runs are back in the week."
+      )
+    );
   });
 });

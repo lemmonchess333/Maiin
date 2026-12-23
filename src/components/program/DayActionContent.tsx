@@ -81,6 +81,7 @@ import {
   resolveTrainingDayForDate,
   type ResolvedLift,
 } from "@/lib/trainingResolver";
+import { skippedRunLabel } from "@/lib/scheduledRunStatus";
 import { hasHybridInterference } from "@/lib/runProgrammeViewModel";
 import {
   getCompletionKind,
@@ -546,7 +547,7 @@ export default function DayActionContent({
                 })()}
               {run.status === "skipped" && (
                 <span className="text-xs font-medium text-muted-foreground">
-                  Skipped
+                  {skippedRunLabel(run.runDay)}
                 </span>
               )}
               {run.status === "race_no_show" && (

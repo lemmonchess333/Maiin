@@ -589,3 +589,57 @@ describe("_decideFellBehindFlag — idempotency + clear path", () => {
     expect(result.action).toBe("noop");
   });
 });
+
+/* D1: a run taken out of a crowded week is not one the week planned. */
+describe("_fellBehindRatio: a crowded week", () => {
+  const MONDAY = "2026-09-28";
+  const DATES = [
+    "2026-09-28",
+    "2026-09-29",
+    "2026-10-01",
+    "2026-10-02",
+    "2026-10-04",
+  ];
+  const runner = profile({
+    runMode: "race_prep",
+    weeklyRunDaysTarget: 5,
+    timezone: "Europe/London",
+  });
+  /** Five runs, all but the last two out of the week. */
+  const cut = (skipReason) =>
+    DATES.map((date, i) => ({
+      id: `run-${i}`,
+      date,
+      weekKey: MONDAY,
+      ...(i < 3
+        ? { status: "skipped", ...(skipReason ? { skipReason } : {}) }
+        : { status: "planned" }),
+    }));
+  const done = (...at) => at.map((i) => realRun({ date: DATES[i] }));
+  const ratio = (state, runs) =>
+    _fellBehindRatio(runner, programState(state), runs, MONDAY);
+
+  it("kept in full raises no flag", () => {
+    const status = ratio({ runDays: cut("crowded") }, done(3, 4));
+    expect(status).toMatchObject({ weeklyTarget: 2, fellBehind: false });
+  });
+
+  it("is read from the week the rollover kept once the app has moved on", () => {
+    const state = {
+      runDays: [{ id: "next", date: "2026-10-06", weekKey: "2026-10-05" }],
+      runWeekHistory: [{ weekKey: MONDAY, runDays: cut("crowded") }],
+    };
+    expect(ratio(state, done(3, 4))).toMatchObject({
+      weeklyTarget: 2,
+      fellBehind: false,
+    });
+  });
+
+  it("not run at all is still behind", () => {
+    expect(ratio({ runDays: cut("crowded") }, []).fellBehind).toBe(true);
+  });
+
+  it("a run skipped on the day still counts, until the check learns to read it", () => {
+    expect(ratio({ runDays: cut(null) }, done(3, 4)).weeklyTarget).toBe(5);
+  });
+});

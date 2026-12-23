@@ -38,11 +38,17 @@ export function changeStands(outcome: ProgramOutcome): boolean {
 
 /**
  * What a realign did. When it landed, the plan it built, so the screen can
- * say which ("compressed to 4 weeks", or the finish-safely line). A realign
+ * say which ("4 weeks to your 10K", or the mostly-easy line). A realign
  * is a direct save, not a command, so it is never queued: offline, the save
  * fails and says so itself.
  */
 export type RealignOutcome =
-  | { status: "applied"; timing: RaceTiming; totalWeeks: number }
+  | {
+      status: "applied";
+      timing: RaceTiming;
+      /** From today's week to the race's (`raceTrainingWeeks`), not the
+       *  length of the block. */
+      weeksLeft: number;
+    }
   | { status: "declined"; reason: string | null }
   | { status: "failed" };

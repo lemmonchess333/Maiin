@@ -649,6 +649,14 @@ export interface ScheduledRunDay {
    *  `scheduledRunStatus.ts` per Q2 P27's derivation formula. */
   status?: ScheduledRunStatus | LegacyScheduledRunStatus;
 
+  /** Why a `skipped` run is off the week, when the person said so for the
+   *  week and not for the day (D1): "crowded", the runs they took out of a
+   *  crowded week. Such a run is "Not this week", never one they missed: it
+   *  leaves the week's planned count (`trainingWeek`) and the Monday check
+   *  (`functions/lib/fellBehindWeek.js`). Goes when the run is put back.
+   *  Read it through `isNotThisWeek`. */
+  skipReason?: "crowded";
+
   // PR-J Q1 P9: `linkedRunId` removed. The "navigation hook from
   // completed runDay → saved run" the field was reserved for is
   // deferred until needed; the link is recomputable at click time

@@ -508,7 +508,7 @@ function WeekAgreement({
             ? realignResultMessage({
                 timing: result.timing,
                 distance: profile.raceGoal.distance,
-                totalWeeks: result.totalWeeks,
+                weeksLeft: result.weeksLeft,
               })
             : "Plan realigned.";
           if (offer.kind === "race-check") raceCheckNotice.dismiss();

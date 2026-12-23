@@ -152,6 +152,8 @@ function ProgramInner() {
     viewedWeekNumber,
     applyEaseWeek,
     revertEaseWeek,
+    applyCrowdedWeek,
+    revertCrowdedWeek,
     refreshRunSchedule,
     skipRecoveryEarly,
     realignRacePlan,
@@ -1236,6 +1238,8 @@ function ProgramInner() {
           runsTarget={runsTarget}
           applyEaseWeek={applyEaseWeek}
           revertEaseWeek={revertEaseWeek}
+          applyCrowdedWeek={applyCrowdedWeek}
+          revertCrowdedWeek={revertCrowdedWeek}
           skipRecoveryEarly={skipRecoveryEarly}
           realignRacePlan={realignRacePlan}
           dismissFellBehindPrompt={dismissFellBehindPrompt}
@@ -1370,6 +1374,8 @@ function ProgramInner() {
           runsTarget={runsTarget}
           applyEaseWeek={applyEaseWeek}
           revertEaseWeek={revertEaseWeek}
+          applyCrowdedWeek={applyCrowdedWeek}
+          revertCrowdedWeek={revertCrowdedWeek}
           skipRecoveryEarly={skipRecoveryEarly}
           realignRacePlan={realignRacePlan}
           dismissFellBehindPrompt={dismissFellBehindPrompt}

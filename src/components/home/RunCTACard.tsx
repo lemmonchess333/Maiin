@@ -16,6 +16,7 @@ import {
   getScheduledRunStatus,
   isScheduledRunCompleted,
   isScheduledRunStartable,
+  skippedRunLabel,
 } from "@/lib/scheduledRunStatus";
 import InProgressStrip from "@/components/session/InProgressStrip";
 import ReadinessStrip from "@/components/home/ReadinessStrip";
@@ -110,7 +111,7 @@ export default function RunCTACard({
   const statusLabel = isCompleted
     ? "Completed"
     : status === "skipped"
-      ? "Skipped"
+      ? skippedRunLabel(todayRun)
       : "Needs review";
 
   // The hero opens today's run in Train's Run tab to look it over; Start

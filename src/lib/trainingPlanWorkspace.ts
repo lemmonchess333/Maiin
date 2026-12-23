@@ -10,6 +10,7 @@ import type { SavedRun } from "./savedRuns";
 import type { ClaimState } from "./scheduledRunCompletion";
 import { getCompletionKind } from "./scheduledRunCompletion";
 import { localWeekKey, parseLocalDate } from "./dateHelpers";
+import { skippedRunLabel } from "./scheduledRunStatus";
 import { resolveTrainingWindow } from "./trainingResolver";
 import { beforeStart, planStartDayKey } from "./startDay";
 import { LIFT_DAY_STATUS_LABEL } from "@/features/program/liftDayStatus";
@@ -253,7 +254,7 @@ export function buildTrainingPlanWorkspace({
             ? "Marked complete"
             : "Completed"
         : day.run.status === "skipped"
-          ? "Skipped"
+          ? skippedRunLabel(planned)
           : day.run.status === "race_no_show"
             ? "Race not recorded"
             : isPast
