@@ -735,3 +735,49 @@ describe("FoodSuggestionsDropdown — recipes and My foods & recipes", () => {
     expect(onOpenMyFoods).toHaveBeenCalledOnce();
   });
 });
+
+describe("FoodSuggestionsDropdown — the online search failed", () => {
+  const show = (
+    offFailure: "failed" | "retrying",
+    pantryResults: PantrySuggestion[],
+    onRetryOff = vi.fn()
+  ) => {
+    render(
+      <FoodSuggestionsDropdown
+        suggestions={[]}
+        offResults={[]}
+        pantryResults={pantryResults}
+        offFailure={offFailure}
+        onRetryOff={onRetryOff}
+        offEmpty={false}
+        offSearchQuery="oats"
+        onSelectSuggestion={vi.fn()}
+        onSelectOff={vi.fn()}
+        onSelectPantry={vi.fn()}
+        onLogManually={vi.fn()}
+      />
+    );
+    return onRetryOff;
+  };
+
+  it("says so under the foods it found, with Retry", () => {
+    const onRetryOff = show("failed", [makePantry()]);
+    expect(screen.getByText("Oats")).toBeInTheDocument();
+    expect(
+      screen.getByText("Couldn’t search online for more.")
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetryOff).toHaveBeenCalledOnce();
+  });
+
+  it("holds Retry while it is searching again", () => {
+    show("retrying", [makePantry()]);
+    expect(screen.getByText("Searching online…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Retry" })).toBeDisabled();
+  });
+
+  it("leaves it to the page's toast when no foods were found", () => {
+    show("failed", []);
+    expect(screen.queryByText("Couldn’t search online for more.")).toBeNull();
+  });
+});
