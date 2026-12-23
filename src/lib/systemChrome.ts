@@ -14,7 +14,8 @@
  *
  * Home's photograph is dark in both themes and runs behind the status bar,
  * so while it is there (`data-cover`, usePhotoCover.ts) the text is light
- * whatever the theme.
+ * whatever the theme. So it is under a full-screen dark stage, such as the
+ * flyover (`data-stage`, useDarkStage.ts).
  */
 import { isNativePlatform } from "./platform";
 
@@ -70,7 +71,10 @@ function syncSystemChrome(): void {
     if (meta && ground) meta.content = ground;
   }
 
-  const lightText = dark || root.dataset.cover !== undefined;
+  const lightText =
+    dark ||
+    root.dataset.cover !== undefined ||
+    root.dataset.stage !== undefined;
   if (lightText === lastLightText) return;
   lastLightText = lightText;
   if (!isNativePlatform()) return;
@@ -89,7 +93,7 @@ export function startSystemChromeSync(): () => void {
   const observer = new MutationObserver(syncSystemChrome);
   observer.observe(document.documentElement, {
     attributes: true,
-    attributeFilter: ["class", "data-cover"],
+    attributeFilter: ["class", "data-cover", "data-stage"],
   });
   return () => observer.disconnect();
 }

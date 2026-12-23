@@ -1,7 +1,13 @@
 import { useEffect, useRef } from "react";
 
+/**
+ * `start` is where focus goes as the overlay opens: its first control, or
+ * the overlay itself (which then needs `tabIndex={-1}`), for one that plays
+ * by itself and is heard by its name rather than by its way out.
+ */
 export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
-  enabled = true
+  enabled = true,
+  start: "first" | "overlay" = "first"
 ) {
   const ref = useRef<T>(null);
 
@@ -16,9 +22,8 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
 
     const previouslyFocused = document.activeElement as HTMLElement;
 
-    // Focus first focusable element
-    const focusables = el.querySelectorAll<HTMLElement>(focusableSelector);
-    if (focusables.length > 0) focusables[0].focus();
+    if (start === "overlay") el.focus();
+    else el.querySelector<HTMLElement>(focusableSelector)?.focus();
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Tab") return;
@@ -30,7 +35,9 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
       const first = currentFocusables[0];
       const last = currentFocusables[currentFocusables.length - 1];
 
-      if (e.shiftKey && document.activeElement === first) {
+      const atStart =
+        document.activeElement === first || document.activeElement === el;
+      if (e.shiftKey && atStart) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && document.activeElement === last) {
@@ -44,7 +51,7 @@ export function useFocusTrap<T extends HTMLElement = HTMLDivElement>(
       document.removeEventListener("keydown", handleKeyDown);
       previouslyFocused?.focus?.();
     };
-  }, [enabled]);
+  }, [enabled, start]);
 
   return ref;
 }

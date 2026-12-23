@@ -1055,3 +1055,14 @@ Benchmarked against Runna, Hevy, and Strava:
 - **Readable on any of them.** Two shades, one under the header and one as tall as the words, hold 4.5:1 (3:1 for the title) over the brightest spot of each photograph. `homePhotos.test.ts` reads the shades from the stylesheet and measures every file, so a new photograph that breaks this fails there.
 - **Dark in both themes.** The words on it are the dark theme's, and the phone's clock is white while the photograph is under it (`data-cover`, `systemChrome.ts`). In light it is a dark picture on a light page with rounded lower corners; in dark it fades into the page.
 - **From 768 px it is a card** in its column, and the header is the page's again.
+
+### 14ae. A finished run opens on its flight (owner, 22 December 2026)
+
+- **Why.** The same words, "a bit boring" and "a series of dashboards", about the moment that should be the best of the week. A finished run opened on a page of figures, and the flyover, the one picture of the run itself, sat behind a button.
+- **What it is.** The camera flies the route over a dusk city while the distance counts up, then pulls back over the whole of it, with Share video and Save run. It lasts 6.5 to 10.5 seconds by distance, and the pull-back; Skip is there from the first moment. The owner approved it as a mockup.
+- **When.** Straight after an outdoor GPS run of 1 km or more, once per run, with the app on screen and a signal, and the map ready within 4 seconds. Anything else, and Reduce Motion, opens on the finish screen as before (`finishFlight.ts`). There is no switch in Settings: Skip and Reduce Motion are the ways out.
+- **Its own colours, in both themes.** Indigo ground, plum water, buildings warmer as they get taller, and the run from coral to amber (`flyoverStyle.ts`). The place is quiet and the run is the light in it. Everything over it is the dark theme's, and the phone's clock is white (`data-stage`).
+- **The city or the hills, never both.** MapLibre lays the line on the hills but under the buildings, which then hide it. A route with 120 m between its lowest and highest points opens on the hills; the player's hills button swaps the two.
+- **The count is the run's.** It ends on the distance the finish screen says, even where the route was cut short to hide a home.
+- **No record is claimed on it.** Bests and medals are decided when the run is saved, so they stay on the finish screen, one tap later.
+- **The video is the same flight,** at 720 × 1280 with the same figure and colours, made on the phone.

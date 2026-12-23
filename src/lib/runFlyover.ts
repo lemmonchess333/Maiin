@@ -17,6 +17,8 @@ export interface FlyoverPoint {
   /** The point on its run's moving clock (`movingClockMs`), ms: what the
    *  ghost (`runGhost.ts`) is raced by. */
   clockMs: number;
+  /** How much of the route's climbing was done by here, 0 to 1. */
+  climbShare: number;
   breakBefore?: boolean;
 }
 
@@ -25,6 +27,8 @@ export interface FlyoverTrack {
   totalDistM: number;
   totalDurationSec: number;
   hasAltitude: boolean;
+  /** Lowest point to highest, metres; 0 with no altitude. */
+  reliefM: number;
   bounds: [[number, number], [number, number]];
   /** Cinematic default flyover length in ms at 1x speed. */
   defaultDurationMs: number;
@@ -43,6 +47,8 @@ export interface FlyoverSample {
   bearing: number;
   /** The run's moving clock at this place, ms (`movingClockMs`). */
   clockMs: number;
+  /** How much of the route's climbing was done by here, 0 to 1. */
+  climbShare: number;
   /** Multi-line GeoJSON coordinates covered up to `progress` (interpolated tip). */
   trailLines: [number, number][][];
 }
@@ -63,17 +69,6 @@ export function lerpAngleDeg(a: number, b: number, t: number): number {
   return (((a + delta * t) % 360) + 360) % 360;
 }
 
-/** Frame-rate independent exponential bearing smoothing for 3D camera yaw. */
-export function smoothBearing(
-  currentDeg: number,
-  targetDeg: number,
-  dtSec: number,
-  responsiveness = 4.2
-): number {
-  const alpha = 1 - Math.exp(-Math.max(0, dtSec) * responsiveness);
-  return lerpAngleDeg(currentDeg, targetDeg, alpha);
-}
-
 /** Whole completed laps (km or miles) at distance `distM`. */
 export function completedLapsAt(distM: number, unit: DistanceUnit): number {
   const lap = lapMetresFor(unit);
@@ -85,6 +80,9 @@ export function completedLapsAt(distM: number, unit: DistanceUnit): number {
  *
  * - Normalizes elapsed timestamps onto `totalDurationSec` (when given) so the
  *   ticking clock lands cleanly on the run's saved duration.
+ * - Normalizes distance onto `totalDistanceM` (when given) the same way: the
+ *   route is flown with its private ends cut off, and a 5 km run must still
+ *   land on 5.00, not on what is left of the line.
  * - Smooths local pace over a ~100 m window and forward heading over a ~55 m
  *   look-ahead chord so the 3D camera glides around corners without snapping.
  * - Returns `null` for routes with fewer than 2 points or under 15 m.
@@ -92,7 +90,8 @@ export function completedLapsAt(distM: number, unit: DistanceUnit): number {
 export function buildFlyoverTrack(
   points: GPSPoint[],
   totalDurationSec?: number,
-  fallbackAvgPaceSecPerKm?: number
+  fallbackAvgPaceSecPerKm?: number,
+  totalDistanceM?: number
 ): FlyoverTrack | null {
   if (!points || points.length < 2) return null;
 
@@ -103,6 +102,15 @@ export function buildFlyoverTrack(
   let minLat = points[0].lat;
   let maxLat = points[0].lat;
   let hasAltitude = points[0].altitude != null;
+  const climbs: number[] = [0];
+  let climbM = 0;
+  let low = Infinity;
+  let high = -Infinity;
+  for (const { altitude } of points) {
+    if (altitude == null) continue;
+    low = Math.min(low, altitude);
+    high = Math.max(high, altitude);
+  }
 
   for (let i = 1; i < points.length; i++) {
     const p = points[i];
@@ -111,6 +119,9 @@ export function buildFlyoverTrack(
       totalDistM += haversine(prev.lat, prev.lon, p.lat, p.lon);
     }
     dists.push(totalDistM);
+    if (p.altitude != null && prev.altitude != null)
+      climbM += Math.max(0, p.altitude - prev.altitude);
+    climbs.push(climbM);
     if (p.lon < minLon) minLon = p.lon;
     if (p.lon > maxLon) maxLon = p.lon;
     if (p.lat < minLat) minLat = p.lat;
@@ -119,6 +130,12 @@ export function buildFlyoverTrack(
   }
 
   if (totalDistM < 15) return null;
+
+  if (totalDistanceM && totalDistanceM > 0) {
+    const scale = totalDistanceM / totalDistM;
+    for (let i = 0; i < dists.length; i++) dists[i] *= scale;
+    totalDistM = totalDistanceM;
+  }
 
   const firstTs = points[0].timestamp;
   const lastTs = points[points.length - 1].timestamp;
@@ -220,6 +237,12 @@ export function buildFlyoverTrack(
     paceSecPerKm: paces[i],
     bearing: bearings[i],
     clockMs: movingClockMs(p),
+    climbShare:
+      climbM > 0
+        ? climbs[i] / climbM
+        : totalDistM > 0
+          ? dists[i] / totalDistM
+          : 0,
     breakBefore: p.breakBefore,
   }));
 
@@ -234,6 +257,7 @@ export function buildFlyoverTrack(
     totalDistM,
     totalDurationSec: effectiveDuration,
     hasAltitude,
+    reliefM: high > low ? high - low : 0,
     bounds: [
       [minLon, minLat],
       [maxLon, maxLat],
@@ -241,6 +265,37 @@ export function buildFlyoverTrack(
     defaultDurationMs,
     chaseZoom,
   };
+}
+
+/** The stretch of the track `distM` falls in: the vertex before it, and how
+ *  far on to the next one it is. */
+function stretchAt(track: FlyoverTrack, distM: number) {
+  const pts = track.points;
+  // Binary search for largest index with distM <= the target.
+  let lo = 0;
+  let hi = pts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (pts[mid].distM <= distM) lo = mid;
+    else hi = mid - 1;
+  }
+  const a = pts[lo];
+  const b = pts[Math.min(pts.length - 1, lo + 1)];
+  const segDist = b.distM - a.distM;
+  const t =
+    segDist > 0 && !b.breakBefore
+      ? Math.max(0, Math.min(1, (distM - a.distM) / segDist))
+      : 0;
+  return { lo, a, b, t };
+}
+
+/** The place `distM` along the track, held to its two ends. */
+function locate(
+  track: FlyoverTrack,
+  distM: number
+): { lat: number; lon: number } {
+  const { a, b, t } = stretchAt(track, distM);
+  return { lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t };
 }
 
 /**
@@ -255,22 +310,7 @@ export function sampleFlyover(
   const targetDist = progress * track.totalDistM;
   const pts = track.points;
 
-  // Binary search for largest index with distM <= targetDist.
-  let lo = 0;
-  let hi = pts.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (pts[mid].distM <= targetDist) lo = mid;
-    else hi = mid - 1;
-  }
-
-  const a = pts[lo];
-  const b = pts[Math.min(pts.length - 1, lo + 1)];
-  const segDist = b.distM - a.distM;
-  const t =
-    segDist > 0 && !b.breakBefore
-      ? Math.max(0, Math.min(1, (targetDist - a.distM) / segDist))
-      : 0;
+  const { lo, a, b, t } = stretchAt(track, targetDist);
 
   const lat = a.lat + (b.lat - a.lat) * t;
   const lon = a.lon + (b.lon - a.lon) * t;
@@ -283,6 +323,7 @@ export function sampleFlyover(
       : (a.altitude ?? b.altitude);
   const bearing = lerpAngleDeg(a.bearing, b.bearing, t);
   const clockMs = a.clockMs + (b.clockMs - a.clockMs) * t;
+  const climbShare = a.climbShare + (b.climbShare - a.climbShare) * t;
 
   // Build covered MultiLineString stretches ending at the interpolated tip.
   const trailLines: [number, number][][] = [];
@@ -312,6 +353,133 @@ export function sampleFlyover(
     altitude,
     bearing,
     clockMs,
+    climbShare,
     trailLines,
   };
+}
+
+/** The last stretch behind the runner, drawn in warm light: the end of the
+ *  line in hand, back to its last break or `share` of the route. */
+export function flyoverTip(
+  trailLines: [number, number][][],
+  totalDistM: number,
+  share = 0.4
+): [number, number][] {
+  const line = trailLines[trailLines.length - 1];
+  if (!line || line.length < 2) return [];
+  const reach = totalDistM * share;
+  let covered = 0;
+  let i = line.length - 1;
+  while (i > 0 && covered < reach) {
+    covered += haversine(
+      line[i][1],
+      line[i][0],
+      line[i - 1][1],
+      line[i - 1][0]
+    );
+    i--;
+  }
+  return line.slice(i);
+}
+
+/** Where the chase camera looks, and which way, at one moment. */
+export interface FlyoverCamera {
+  lat: number;
+  lon: number;
+  /** Degrees, unwrapped: it may pass 360, so two moments always turn the
+   *  short way between them. */
+  bearing: number;
+}
+
+const CAMERA_STEPS = 240;
+/** The zoom the camera's windows were tuned at; further out, it looks
+ *  proportionally further ahead. */
+const CAMERA_BASE_ZOOM = 15.6;
+
+/**
+ * The chase camera's whole path, worked out before the flight. The runner
+ * is on the GPS line; the camera is on a calmer one: it looks a little
+ * ahead of the runner at the average of the road around them, and turns
+ * with the shape of the next half kilometre rather than with each corner.
+ * A camera that turned with the line itself swung at every street.
+ */
+export function buildFlyoverCamera(
+  track: FlyoverTrack
+): (progress: number) => FlyoverCamera {
+  const reach = 2 ** (CAMERA_BASE_ZOOM - track.chaseZoom);
+  const total = track.totalDistM;
+  const at = (distM: number) => locate(track, distM);
+  const around = (distM: number, spread: number) => {
+    let lat = 0;
+    let lon = 0;
+    const n = 6;
+    for (let k = -n; k <= n; k++) {
+      const p = at(distM + (k / n) * spread);
+      lat += p.lat;
+      lon += p.lon;
+    }
+    return { lat: lat / (2 * n + 1), lon: lon / (2 * n + 1) };
+  };
+
+  const raw: number[] = [];
+  for (let i = 0; i <= CAMERA_STEPS; i++) {
+    const d = (i / CAMERA_STEPS) * total;
+    const back = around(d - 260 * reach, 200 * reach);
+    const ahead = around(d + 520 * reach, 200 * reach);
+    const still = haversine(back.lat, back.lon, ahead.lat, ahead.lon) < 5;
+    const before = raw[i - 1];
+    const heading = still
+      ? (before ?? track.points[0].bearing)
+      : gpsBearing(back.lat, back.lon, ahead.lat, ahead.lon);
+    raw.push(
+      before === undefined
+        ? heading
+        : before + shortestAngleDelta(before, heading)
+    );
+  }
+  const window = Math.max(
+    3,
+    Math.round(((640 * reach) / total) * CAMERA_STEPS)
+  );
+  const calm = raw.map((_, i) => {
+    let sum = 0;
+    for (let k = -window; k <= window; k++)
+      sum += raw[Math.max(0, Math.min(raw.length - 1, i + k))];
+    return sum / (2 * window + 1);
+  });
+
+  return (progress) => {
+    const p = Math.max(0, Math.min(1, progress));
+    const step = p * CAMERA_STEPS;
+    const i = Math.min(CAMERA_STEPS - 1, Math.floor(step));
+    const look = around(p * total + 60 * reach, 150 * reach);
+    return {
+      ...look,
+      bearing: calm[i] + (calm[i + 1] - calm[i]) * (step - i),
+    };
+  };
+}
+
+/** The flight's speed along the route, against its cruising speed: it
+ *  leaves and arrives gently. Never zero, or it would never arrive. */
+export function flyoverPaceAt(progress: number): number {
+  const edge = Math.min(progress, 1 - progress) / 0.08;
+  return 0.25 + 0.75 * Math.max(0, Math.min(1, edge));
+}
+
+/** The distance's size on the flight and in its video, against the display
+ *  register. Four characters and the unit fit a 320 px screen at 1
+ *  ("9.77 km"). A longer count takes the size its last value needs from
+ *  the start, so it never changes size as it goes. */
+export function flightFigureScale(finalText: string): number {
+  return finalText.length <= 4 ? 1 : finalText.length === 5 ? 0.84 : 0.7;
+}
+
+/** How long the flight that opens a run's finish lasts, ms: short enough to
+ *  watch every time. The one opened from the map takes its own time
+ *  (`defaultDurationMs`). */
+export function finishFlightMs(totalDistM: number): number {
+  return Math.round(
+    Math.max(6_500, Math.min(10_500, 6_000 + (totalDistM / 1000) * 350))
+  );
 }

@@ -255,7 +255,9 @@ reference at `/dev/ui`):
   3.5 s auto-clear); full PR celebration cards appear post-workout on
   `SessionCompleteScreen`.
 - **Moments that matter:** Firsts, new bests, streak milestones, and finished
-  plans get a full-screen reward; routine saves get a calm summary with art.
+  plans get a full-screen reward; routine saves get a calm summary with art. An
+  outdoor run of 1 km or more opens on the flight over its route first,
+  skippable from the start (`docs/DESIGN_DECISIONS.md` §14ae).
 - **Wide screens (iPhone Duo):** a touch screen 800 px or wider (`split:`)
   lays a page out in `ui/TwoPanes`, equal halves with the gap on the fold;
   every other page keeps the phone's column, centred. Full-screen layers and

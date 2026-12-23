@@ -28,14 +28,23 @@ import {
   addBasemapCredit,
   applyFlyoverTerrain,
   basemapCreditText,
-  basemapStyle,
 } from "@/lib/basemap";
+import {
+  FLYOVER_BUILDINGS,
+  FLYOVER_INK,
+  flyoverStyle,
+} from "@/lib/flyoverStyle";
 import { splitRouteSegments } from "@/lib/routeSegments";
 import {
+  buildFlyoverCamera,
   buildFlyoverTrack,
   completedLapsAt,
+  finishFlightMs,
+  flightFigureScale,
+  flyoverPaceAt,
+  flyoverTip,
   sampleFlyover,
-  smoothBearing,
+  type FlyoverSample,
 } from "@/lib/runFlyover";
 import { canRecordFlyoverVideo } from "@/lib/flyoverVideoSupport";
 import {
@@ -55,11 +64,17 @@ import { shareFile } from "@/lib/shareFile";
 import { toast } from "@/lib/toast";
 import { formatClock } from "@/utils/formatters";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { useDarkStage } from "@/hooks/useDarkStage";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { haptic } from "@/lib/haptic";
+import { logger } from "@/lib/logger";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
+import FinishFlightHud, {
+  type FlightVideo,
+} from "@/components/run/FinishFlightHud";
 
 /** The ghost in the flyover (Run32): a past run of yours on this route
  *  or an earlier edition of the same catalogue race. */
@@ -71,18 +86,31 @@ export interface FlyoverGhost {
   onSwitch?: () => void;
 }
 
+/** The flyover as a run's finish opens on it (`useFinishFlight`): it plays
+ *  once, under the finish's own words, and ends on Save run. */
+export interface FlyoverFinish {
+  /** The run's climb, metres; none without one. */
+  climbM: number;
+  /** The map is drawn and the flight is starting. */
+  onReady: () => void;
+  onSave: () => void;
+}
+
 interface RunFlyoverModalProps {
   points: GPSPoint[];
   title: string;
+  /** The run's distance, metres: what the count lands on. The route is
+   *  flown without its private ends, so its own length is less. */
+  distanceM: number;
   durationSec: number;
   avgPaceSecPerKm: number;
   unit: DistanceUnit;
-  darkMode: boolean;
   onClose: () => void;
   /** The ghost, raced along the line as a faded dot with the gap in the
    *  HUD. Never drawn into the exported video: a video is made to be
    *  shared, and nobody else sees your ghost (Run32 call 4). */
   ghost?: FlyoverGhost | null;
+  finish?: FlyoverFinish;
 }
 
 const NO_GHOST = {
@@ -90,21 +118,85 @@ const NO_GHOST = {
   features: [],
 };
 
+/** Puts the flight over the real hills or over the city. False when this
+ *  device cannot draw the hills: it stays over the city. */
+function layGround(map: maplibregl.Map, hills: boolean): boolean {
+  const applied = applyFlyoverTerrain(map, {
+    enabled: hills,
+    darkMode: true,
+    beforeLayerId: "flyover-ghost-line",
+  });
+  map.setLayoutProperty(
+    FLYOVER_BUILDINGS.id,
+    "visibility",
+    hills && applied ? "none" : "visible"
+  );
+  return applied;
+}
+
+/** What the map draws of the run at one moment: the line behind the
+ *  runner, its last stretch in warm light, and the runner. */
+function runSoFar(sample: FlyoverSample, totalDistM: number) {
+  const part = <G,>(name: string, geometry: G) => ({
+    type: "Feature" as const,
+    geometry,
+    properties: { part: name },
+  });
+  return {
+    type: "FeatureCollection" as const,
+    features: [
+      part("trail", {
+        type: "MultiLineString" as const,
+        coordinates: sample.trailLines,
+      }),
+      part("tip", {
+        type: "LineString" as const,
+        coordinates: flyoverTip(sample.trailLines, totalDistM),
+      }),
+      part("runner", {
+        type: "Point" as const,
+        coordinates: [sample.lon, sample.lat],
+      }),
+    ],
+  };
+}
 const SPEEDS = [1, 2, 4] as const;
 type SpeedMultiplier = (typeof SPEEDS)[number];
 type CameraMode = "follow" | "overview";
 
-const CHASE_PITCH_DEG = 58;
+const CHASE_PITCH_DEG = 63;
 const OVERVIEW_PITCH_DEG = 40;
+/** How far the camera rises over the middle of the flight, zoom levels. */
+const CRUISE_RISE = 0.5;
+/** The finish's words stand over the foot of the map, so its camera holds
+ *  the runner above the middle, px. The player's runner is in the middle. */
+const FINISH_CAMERA_PADDING = { top: 60, bottom: 240, left: 0, right: 0 };
+const NO_PADDING = { top: 0, bottom: 0, left: 0, right: 0 };
+/** A route this hilly, metres from its lowest point to its highest, opens on
+ *  the real hills; any other on the city. Never both: MapLibre lays the line
+ *  on the hills under the buildings, which then hide the run. The hills
+ *  button swaps them. */
+const HILLY_M = 120;
+/** A clip rests on the whole route this long before it ends, ms. */
+const CLIP_HOLD_MS = 500;
+/** And waits this long at most for a slow phone's camera to get there. */
+const CLIP_WAIT_MS = 3_000;
+/** A phone's third pixel is lost on a moving map, and costs twice the work. */
+const MAX_PIXEL_RATIO = 2;
 
 /**
  * Full-screen interactive MapLibre 3D Flyover replay for any outdoor run.
  *
- * Flies a tilted 3D camera (`pitch: 58°`) along the GPS trace with smoothed
- * bearing anticipation, live ticking distance/clock/pace/elevation HUD,
- * split milestone callouts, speed controls (`1× / 2× / 4×`), follow/overview
- * camera toggle, and an interactive timeline scrubber. Ends on a 3D overview
- * pull-out across the entire completed route.
+ * Flies a tilted 3D camera along the GPS trace over the city at dusk
+ * (`flyoverStyle`), on its own calm line (`buildFlyoverCamera`), with live
+ * ticking distance/clock/pace/elevation HUD, split milestone callouts,
+ * speed controls (`1× / 2× / 4×`), follow/overview camera toggle, and an
+ * interactive timeline scrubber. Ends on a 3D overview pull-out across the
+ * entire completed route. It starts when the map has drawn.
+ *
+ * With `finish` it is the flight a run's finish opens on: no player, the
+ * distance counting up as the screen's figure (`FinishFlightHud`), and
+ * Share video and Save run where it lands.
  *
  * Under Reduce Motion, opens directly in the tilted overview with the full
  * route drawn and manual timeline scrubbing (no continuous camera swooping).
@@ -114,22 +206,33 @@ const OVERVIEW_PITCH_DEG = 40;
  * ("12 s ahead of your best"). It is left out while a video is made.
  */
 export default function RunFlyoverModal({
-  points,
-  title,
-  durationSec,
-  avgPaceSecPerKm,
-  unit,
-  darkMode,
   onClose,
+  title,
+  unit,
   ghost = null,
+  finish,
+  ...run
 }: RunFlyoverModalProps) {
   const reducedMotion = useReducedMotion();
-  const dialogRef = useFocusTrap<HTMLDivElement>(true);
-
-  const track = useMemo(
-    () => buildFlyoverTrack(points, durationSec, avgPaceSecPerKm),
-    [points, durationSec, avgPaceSecPerKm]
+  const dialogRef = useFocusTrap<HTMLDivElement>(
+    true,
+    finish ? "overlay" : "first"
   );
+  useDarkStage();
+
+  /* The run as it stood when this opened. The page under it works its
+     points out again on every render, and a new array here would build the
+     map again and start the flight over. */
+  const [{ points, distanceM, durationSec, avgPaceSecPerKm }] = useState(run);
+  const [track] = useState(() =>
+    buildFlyoverTrack(points, durationSec, avgPaceSecPerKm, distanceM)
+  );
+  const cameraAt = useMemo(() => track && buildFlyoverCamera(track), [track]);
+  const flightMs = !track
+    ? 0
+    : finish
+      ? finishFlightMs(track.totalDistM)
+      : track.defaultDurationMs;
 
   const [progress, setProgress] = useState(reducedMotion ? 1 : 0);
   const [playing, setPlaying] = useState(!reducedMotion);
@@ -138,7 +241,13 @@ export default function RunFlyoverModal({
     reducedMotion ? "overview" : "follow"
   );
   const [splitBadge, setSplitBadge] = useState<number | null>(null);
-  const [terrainEnabled, setTerrainEnabled] = useState(true);
+  const [mapReady, setMapReady] = useState(false);
+  /* The flight has reached the end once: from here on the finish offers
+     what comes next, whatever the timeline is doing. */
+  const [landed, setLanded] = useState(false);
+  const [terrainEnabled, setTerrainEnabled] = useState(
+    (track?.reliefM ?? 0) >= HILLY_M
+  );
   const [terrainFailed, setTerrainFailed] = useState(false);
   const [recording, setRecording] = useState(false);
   const [exportPercent, setExportPercent] = useState(0);
@@ -149,7 +258,6 @@ export default function RunFlyoverModal({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const progressRef = useRef(progress);
-  const cameraBearingRef = useRef(track?.points[0]?.bearing ?? 0);
   const playingRef = useRef(playing);
   const speedRef = useRef<SpeedMultiplier>(speed);
   const cameraModeRef = useRef<CameraMode>(cameraMode);
@@ -164,9 +272,12 @@ export default function RunFlyoverModal({
   const exportingRef = useRef(false);
   /* Read by the frame loop, which outlives a render. */
   const ghostRef = useRef(ghost);
+  const finishRef = useRef(finish);
   useEffect(() => {
     ghostRef.current = ghost;
-  }, [ghost]);
+    finishRef.current = finish;
+  }, [ghost, finish]);
+  const followPadding = finish ? FINISH_CAMERA_PADDING : NO_PADDING;
 
   useEffect(() => {
     playingRef.current = playing;
@@ -203,6 +314,10 @@ export default function RunFlyoverModal({
   }, [cancelExport, onClose]);
 
   useBackDismiss(true, handleClose);
+  const closeRef = useRef(handleClose);
+  useEffect(() => {
+    closeRef.current = handleClose;
+  }, [handleClose]);
 
   // Escape key closes cleanly (cancelling any in-flight video export).
   useEffect(() => {
@@ -232,43 +347,44 @@ export default function RunFlyoverModal({
     (animate: boolean) => {
       const map = mapRef.current;
       if (!map || !track) return;
+      /* The words at the foot, as tall as this phone's text makes them,
+         and the rest of the screen for the route. MapLibre adds this to
+         the padding the camera already has. */
+      const foot = finishRef.current
+        ? (dialogRef.current?.querySelector<HTMLElement>("[data-flight-foot]")
+            ?.offsetHeight ?? 0)
+        : 0;
+      const height = dialogRef.current?.clientHeight ?? 0;
       map.fitBounds(track.bounds, {
-        padding: { top: 150, bottom: 200, left: 36, right: 36 },
+        padding: finishRef.current
+          ? {
+              top: 60,
+              bottom: Math.max(
+                0,
+                Math.min(foot, height * 0.55) - followPadding.bottom
+              ),
+              left: 36,
+              right: 36,
+            }
+          : { top: 150, bottom: 200, left: 36, right: 36 },
         pitch: OVERVIEW_PITCH_DEG,
         bearing: 0,
-        duration: animate && !reducedMotion ? 900 : 0,
+        duration:
+          !animate || reducedMotion ? 0 : finishRef.current ? 1800 : 900,
       });
     },
-    [track, reducedMotion]
+    [track, reducedMotion, dialogRef, followPadding]
   );
 
   const renderFrameToMap = useCallback(
-    (p: number, dtSec: number, moveCamera: boolean) => {
+    (p: number, moveCamera: boolean) => {
       const map = mapRef.current;
       if (!map || !track) return;
       const sample = sampleFlyover(track, p);
 
-      const trailSrc = map.getSource("flyover-trail") as
+      const runSrc = map.getSource("flyover-run") as
         maplibregl.GeoJSONSource | undefined;
-      trailSrc?.setData({
-        type: "Feature",
-        geometry: {
-          type: "MultiLineString",
-          coordinates: sample.trailLines,
-        },
-        properties: {},
-      });
-
-      const runnerSrc = map.getSource("flyover-runner") as
-        maplibregl.GeoJSONSource | undefined;
-      runnerSrc?.setData({
-        type: "Feature",
-        geometry: {
-          type: "Point",
-          coordinates: [sample.lon, sample.lat],
-        },
-        properties: {},
-      });
+      runSrc?.setData(runSoFar(sample, track.totalDistM));
 
       // The ghost, on the line where you were when you had covered what it
       // had. Not on a part of the line the flyover leaves off, and never
@@ -294,43 +410,49 @@ export default function RunFlyoverModal({
       );
 
       if (moveCamera && cameraModeRef.current === "follow" && !reducedMotion) {
-        cameraBearingRef.current =
-          dtSec > 0
-            ? smoothBearing(cameraBearingRef.current, sample.bearing, dtSec)
-            : sample.bearing;
+        const look = cameraAt!(p);
         map.jumpTo({
-          center: [sample.lon, sample.lat],
-          bearing: cameraBearingRef.current,
+          center: [look.lon, look.lat],
+          bearing: look.bearing,
           pitch: CHASE_PITCH_DEG,
-          zoom: track.chaseZoom,
+          zoom: track.chaseZoom - CRUISE_RISE * Math.sin(p * Math.PI),
+          padding: followPadding,
         });
       }
     },
-    [track, points, reducedMotion]
+    [track, cameraAt, points, reducedMotion, followPadding]
   );
 
   // Initialize MapLibre 3D canvas once per modal lifecycle.
   useEffect(() => {
-    if (!mapContainerRef.current || !track || mapRef.current) return;
+    if (!mapContainerRef.current || !track || !cameraAt || mapRef.current)
+      return;
     const initialSample = sampleFlyover(track, progressRef.current);
-    cameraBearingRef.current = initialSample.bearing;
+    const look = cameraAt(progressRef.current);
+    const following = cameraModeRef.current === "follow";
 
-    const map = new maplibregl.Map({
-      container: mapContainerRef.current,
-      style: basemapStyle(darkMode),
-      center: [initialSample.lon, initialSample.lat],
-      zoom: track.chaseZoom,
-      pitch:
-        cameraModeRef.current === "follow"
-          ? CHASE_PITCH_DEG
-          : OVERVIEW_PITCH_DEG,
-      bearing: cameraModeRef.current === "follow" ? initialSample.bearing : 0,
-      maxPitch: 68,
-      attributionControl: false,
-      interactive: true,
-      // Retain WebGL drawing buffer so 9:16 flyover video export composites crisp frames.
-      canvasContextAttributes: { preserveDrawingBuffer: true },
-    });
+    let map: maplibregl.Map;
+    try {
+      map = new maplibregl.Map({
+        container: mapContainerRef.current,
+        style: flyoverStyle(),
+        center: [look.lon, look.lat],
+        zoom: track.chaseZoom,
+        pitch: following ? CHASE_PITCH_DEG : OVERVIEW_PITCH_DEG,
+        bearing: following ? look.bearing : 0,
+        maxPitch: 68,
+        attributionControl: false,
+        interactive: true,
+        pixelRatio: Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO),
+        // Retain WebGL drawing buffer so 9:16 flyover video export composites crisp frames.
+        canvasContextAttributes: { preserveDrawingBuffer: true },
+      });
+    } catch (error) {
+      // No WebGL to draw with. The page under this is whole without it.
+      logger.warn("[RunFlyover] map not made", error);
+      closeRef.current();
+      return;
+    }
     const removeCredit = addBasemapCredit(map, "top-right");
     mapRef.current = map;
 
@@ -353,42 +475,61 @@ export default function RunFlyoverModal({
         source: "flyover-ghost",
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": darkMode
-            ? "rgba(255,255,255,0.22)"
-            : "rgba(0,0,0,0.18)",
+          "line-color": FLYOVER_INK.ahead,
           "line-width": 3,
         },
       });
+      map.addLayer(FLYOVER_BUILDINGS);
 
-      map.addSource("flyover-trail", {
+      // The line so far, its warm end and the runner, in one source: from
+      // two, the dot reached the screen a frame apart from its line.
+      map.addSource("flyover-run", {
         type: "geojson",
-        data: {
-          type: "Feature",
-          geometry: {
-            type: "MultiLineString",
-            coordinates: initialSample.trailLines,
-          },
-          properties: {},
-        },
+        lineMetrics: true,
+        data: runSoFar(initialSample, track.totalDistM),
       });
       map.addLayer({
-        id: "flyover-trail-casing",
+        id: "flyover-trail-glow",
         type: "line",
-        source: "flyover-trail",
+        source: "flyover-run",
+        filter: ["==", ["get", "part"], "trail"],
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": "rgba(0,0,0,0.45)",
-          "line-width": 7,
+          "line-color": FLYOVER_INK.trail,
+          "line-width": 22,
+          "line-blur": 18,
+          "line-opacity": 0.7,
         },
       });
       map.addLayer({
         id: "flyover-trail-line",
         type: "line",
-        source: "flyover-trail",
+        source: "flyover-run",
+        filter: ["==", ["get", "part"], "trail"],
         layout: { "line-cap": "round", "line-join": "round" },
         paint: {
-          "line-color": THEME.running,
-          "line-width": 4.5,
+          "line-color": FLYOVER_INK.trail,
+          "line-width": 6.5,
+        },
+      });
+      // Warm light on the last stretch, running up to the runner.
+      map.addLayer({
+        id: "flyover-tip-line",
+        type: "line",
+        source: "flyover-run",
+        filter: ["==", ["get", "part"], "tip"],
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-width": 6.5,
+          "line-gradient": [
+            "interpolate",
+            ["linear"],
+            ["line-progress"],
+            0,
+            FLYOVER_INK.trail,
+            1,
+            FLYOVER_INK.tip,
+          ],
         },
       });
 
@@ -412,57 +553,45 @@ export default function RunFlyoverModal({
       // The runner, drawn once, by the map itself: on the ground with the
       // line, and in the exported video. A second marker over the map
       // floated apart from it on the 3D ground and showed two dots.
-      map.addSource("flyover-runner", {
-        type: "geojson",
-        data: {
-          type: "Feature",
-          geometry: {
-            type: "Point",
-            coordinates: [initialSample.lon, initialSample.lat],
-          },
-          properties: {},
-        },
-      });
       map.addLayer({
         id: "flyover-runner-halo",
         type: "circle",
-        source: "flyover-runner",
+        source: "flyover-run",
+        filter: ["==", ["get", "part"], "runner"],
         paint: {
-          "circle-radius": 13,
-          "circle-color": THEME.running,
-          "circle-opacity": 0.28,
+          "circle-radius": 22,
+          "circle-color": FLYOVER_INK.tip,
+          "circle-blur": 1,
+          "circle-opacity": 0.8,
         },
       });
       map.addLayer({
         id: "flyover-runner-dot",
         type: "circle",
-        source: "flyover-runner",
+        source: "flyover-run",
+        filter: ["==", ["get", "part"], "runner"],
         paint: {
-          "circle-radius": 6.5,
-          "circle-color": THEME.running,
-          "circle-stroke-color": THEME.neutral[50],
-          "circle-stroke-width": 2.5,
+          "circle-radius": 8,
+          "circle-color": FLYOVER_INK.runner,
+          "circle-stroke-color": FLYOVER_INK.trail,
+          "circle-stroke-width": 3.5,
         },
       });
 
-      if (terrainEnabledRef.current) {
-        const applied = applyFlyoverTerrain(map, {
-          enabled: true,
-          darkMode,
-          beforeLayerId: "flyover-ghost-line",
-        });
-        if (!applied) setTerrainFailed(true);
-      }
+      if (terrainEnabledRef.current && !layGround(map, true))
+        setTerrainFailed(true);
 
       if (cameraModeRef.current === "overview" || reducedMotion) {
         fitOverview(false);
       }
+      setMapReady(true);
+      finishRef.current?.onReady();
     };
 
     const onMapError = (e: maplibregl.ErrorEvent) => {
       if ((e as { sourceId?: string }).sourceId !== TERRAIN_DEM_SOURCE_ID)
         return;
-      applyFlyoverTerrain(map, { enabled: false, darkMode });
+      layGround(map, false);
       setTerrainEnabled(false);
       setTerrainFailed(true);
     };
@@ -478,24 +607,13 @@ export default function RunFlyoverModal({
       map.remove();
       mapRef.current = null;
     };
-  }, [track, points, darkMode, reducedMotion, fitOverview]);
-
-  // Toggle 3D hills live without re-initializing the MapLibre canvas.
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map || !map.loaded()) return;
-    applyFlyoverTerrain(map, {
-      enabled: terrainEnabled,
-      darkMode,
-      beforeLayerId: "flyover-ghost-line",
-    });
-  }, [terrainEnabled, darkMode]);
+  }, [track, cameraAt, points, reducedMotion, fitOverview]);
 
   // The ghost drawn again where it now is: a switch between your best and
   // last time, and the end of a video, which left it out.
   useEffect(() => {
     if (recording) return;
-    renderFrameToMap(progressRef.current, 0, false);
+    renderFrameToMap(progressRef.current, false);
   }, [ghost, recording, renderFrameToMap]);
 
   // Out of the video from its first frame: the layer is hidden in the
@@ -511,27 +629,32 @@ export default function RunFlyoverModal({
     );
   }, [recording]);
 
-  // Animate playback via requestAnimationFrame.
+  // Animate playback via requestAnimationFrame, once there is a map to fly over.
   useEffect(() => {
-    if (!playing || recording || !track || reducedMotion) return;
+    if (!playing || !mapReady || recording || !track || reducedMotion) return;
     let rafId = 0;
     let lastTime = performance.now();
 
     const tick = (now: number) => {
       const dtMs = Math.min(80, Math.max(0, now - lastTime));
       lastTime = now;
-      const step = (dtMs / track.defaultDurationMs) * speedRef.current;
+      const step =
+        (dtMs / flightMs) *
+        speedRef.current *
+        flyoverPaceAt(progressRef.current);
       const nextP = Math.min(1, progressRef.current + step);
       progressRef.current = nextP;
 
-      renderFrameToMap(nextP, dtMs / 1000, true);
+      renderFrameToMap(nextP, true);
       setProgress(nextP);
 
       const sample = sampleFlyover(track, nextP);
       const lap = completedLapsAt(sample.distM, unit);
       if (lap > lastLapRef.current) {
         lastLapRef.current = lap;
-        haptic("tick");
+        // Not on the finish: a marathon there is a kilometre every quarter
+        // second, which is a buzz.
+        if (!finishRef.current) haptic("tick");
         setSplitBadge(lap);
         if (splitTimerRef.current) clearTimeout(splitTimerRef.current);
         splitTimerRef.current = setTimeout(() => setSplitBadge(null), 1600);
@@ -539,6 +662,7 @@ export default function RunFlyoverModal({
 
       if (nextP >= 1) {
         setPlaying(false);
+        setLanded(true);
         haptic("light");
         fitOverview(true);
         return;
@@ -550,8 +674,10 @@ export default function RunFlyoverModal({
     return () => cancelAnimationFrame(rafId);
   }, [
     playing,
+    mapReady,
     recording,
     track,
+    flightMs,
     unit,
     reducedMotion,
     renderFrameToMap,
@@ -560,7 +686,10 @@ export default function RunFlyoverModal({
 
   const shareRecordedFile = useCallback(async (file: File) => {
     const outcome = await shareFile(file);
-    if (outcome === "shared") {
+    if (outcome !== "failed" && finishRef.current) {
+      // Its own foot says so (`FinishFlightHud`): a toast there would stand
+      // over Save run.
+    } else if (outcome === "shared") {
       toast.success("Flyover video shared");
     } else if (outcome === "downloaded") {
       toast.success("Flyover video saved");
@@ -595,8 +724,9 @@ export default function RunFlyoverModal({
 
     let recorder: FlyoverVideoRecorder | null = null;
     try {
-      const { createFlyoverVideoRecorder } =
+      const { createFlyoverVideoRecorder, loadFlyoverVideoFonts } =
         await import("@/lib/flyoverVideoExport");
+      await loadFlyoverVideoFonts();
       if (!exportCancelledRef.current) {
         recorder = createFlyoverVideoRecorder(title);
       }
@@ -628,19 +758,22 @@ export default function RunFlyoverModal({
     setSplitBadge(null);
     progressRef.current = 0;
     setProgress(0);
-    renderFrameToMap(0, 0, !reducedMotion);
+    renderFrameToMap(0, !reducedMotion);
 
     const runMs = Math.min(
       9_500,
       Math.max(6_500, track.defaultDurationMs * 0.65)
     );
-    const finaleMs = reducedMotion ? 800 : 1_400;
+    const finaleMs = reducedMotion ? 800 : finish ? 2_300 : 1_400;
     const totalMs = runMs + finaleMs;
     const creditText = basemapCreditText(map);
 
     let startTs = 0;
-    let lastTs = 0;
     let finaleStarted = false;
+    /* When the camera came to rest over the whole route. The map times the
+       pull-back itself and starts it late on a slow frame, so a clip that
+       ended on the clock alone could cut it off with the route half shown. */
+    let restedAt: number | null = null;
     let splitUntilMs = 0;
     let lastReportedPct = -1;
 
@@ -668,18 +801,13 @@ export default function RunFlyoverModal({
 
     const stepFrame = (now: number) => {
       if (recorderRef.current !== recorder) return;
-      if (startTs === 0) {
-        startTs = now;
-        lastTs = now;
-      }
+      if (startTs === 0) startTs = now;
       const elapsed = now - startTs;
-      const dtSec = Math.min(0.08, Math.max(0, (now - lastTs) / 1000));
-      lastTs = now;
 
       const p = Math.min(1, elapsed / runMs);
       if (!finaleStarted) {
         progressRef.current = p;
-        renderFrameToMap(p, dtSec, !reducedMotion);
+        renderFrameToMap(p, !reducedMotion);
         setProgress(p);
 
         const current = sampleFlyover(track, p);
@@ -707,12 +835,20 @@ export default function RunFlyoverModal({
         typeof map.getCanvas === "function" ? map.getCanvas() : null;
       recorder.drawFrame(mapCanvas, {
         title,
-        distanceValue: distanceValue(hudSample.distM, unit),
+        distanceValue: distanceValue(hudSample.distM, unit, 2),
         distanceUnit: unitWord,
+        figureScale: flightFigureScale(
+          distanceValue(track.totalDistM, unit, 2)
+        ),
         elapsedClock: formatClock(Math.round(hudSample.elapsedSec)),
-        paceText: `${paceMinSec(hudSample.paceSecPerKm, unit)} ${paceUnitLabel(unit)}`,
-        elevationText:
-          track.hasAltitude && hudSample.altitude != null
+        // The finish's clip says what its flight says: the run's own pace
+        // and the climb so far. The player's follows the runner.
+        paceText: `${paceMinSec(finish ? avgPaceSecPerKm : hudSample.paceSecPerKm, unit)} ${paceUnitLabel(unit)}`,
+        elevationText: finish
+          ? finish.climbM >= 1
+            ? `${elevationLabel(finish.climbM * hudSample.climbShare, unit)} up`
+            : undefined
+          : track.hasAltitude && hudSample.altitude != null
             ? elevationLabel(Math.round(hudSample.altitude), unit)
             : undefined,
         splitLabel:
@@ -720,7 +856,6 @@ export default function RunFlyoverModal({
             ? `${activeSplitRef.current} ${unitWord} split`
             : null,
         progress: p,
-        darkMode,
         creditText,
       });
 
@@ -730,7 +865,10 @@ export default function RunFlyoverModal({
         setExportPercent(pct);
       }
 
-      if (elapsed >= totalMs) {
+      if (finaleStarted && restedAt === null && !map.isMoving())
+        restedAt = elapsed;
+      const held = restedAt !== null && elapsed >= restedAt + CLIP_HOLD_MS;
+      if (elapsed >= totalMs + (held ? 0 : CLIP_WAIT_MS)) {
         void finishExport();
         return;
       }
@@ -747,7 +885,7 @@ export default function RunFlyoverModal({
     const nextSample = sampleFlyover(track, clamped);
     lastLapRef.current = completedLapsAt(nextSample.distM, unit);
     setProgress(clamped);
-    renderFrameToMap(clamped, 0, true);
+    renderFrameToMap(clamped, true);
   };
 
   const togglePlay = () => {
@@ -758,7 +896,7 @@ export default function RunFlyoverModal({
       setSplitBadge(null);
       progressRef.current = 0;
       setProgress(0);
-      renderFrameToMap(0, 0, true);
+      renderFrameToMap(0, true);
       setPlaying(true);
       return;
     }
@@ -775,7 +913,7 @@ export default function RunFlyoverModal({
     if (nextMode === "overview") {
       fitOverview(true);
     } else {
-      renderFrameToMap(progressRef.current, 0, true);
+      renderFrameToMap(progressRef.current, true);
     }
   };
 
@@ -815,6 +953,71 @@ export default function RunFlyoverModal({
     }
   };
 
+  // Full-bleed MapLibre 3D stage, up out of the dark once it has drawn.
+  const mapStage = (
+    <div
+      className={cn(
+        "absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none",
+        mapReady ? "opacity-100" : "opacity-0"
+      )}
+    >
+      <div ref={mapContainerRef} data-map-theme="dark" className="size-full" />
+    </div>
+  );
+
+  if (finish) {
+    const video: FlightVideo = recording
+      ? { state: "making", percent: exportPercent }
+      : recordedFile
+        ? { state: "ready" }
+        : exportSupported
+          ? { state: "offered" }
+          : { state: "none" };
+    return (
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${title}, your route`}
+        data-testid="finish-flight"
+        className="fixed inset-0 z-50 flex flex-col bg-stage text-stage-foreground outline-none pl-[var(--safe-left)] pr-[var(--safe-right)]"
+      >
+        {mapStage}
+        <FinishFlightHud
+          title={title}
+          unit={unit}
+          distanceM={track.totalDistM}
+          durationSec={track.totalDurationSec}
+          avgPaceSecPerKm={avgPaceSecPerKm}
+          climbM={finish.climbM}
+          progress={progress}
+          distanceSoFarM={sample.distM}
+          elapsedSoFarSec={sample.elapsedSec}
+          climbShare={sample.climbShare}
+          landed={landed && !recording}
+          video={video}
+          onVideo={() =>
+            recordedFile
+              ? void shareRecordedFile(recordedFile)
+              : void startExport()
+          }
+          onCancelVideo={() => {
+            // Back to where it landed: the clip had started the route again.
+            cancelExport();
+            seekTo(1);
+            fitOverview(false);
+          }}
+          onLeave={handleClose}
+          onSave={() => {
+            cancelExport();
+            finish.onSave();
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       ref={dialogRef}
@@ -824,12 +1027,7 @@ export default function RunFlyoverModal({
       data-testid="run-flyover-modal"
       className="fixed inset-0 z-50 flex flex-col bg-stage text-stage-foreground pl-[var(--safe-left)] pr-[var(--safe-right)]"
     >
-      {/* Full-bleed MapLibre 3D stage */}
-      <div
-        ref={mapContainerRef}
-        data-map-theme={darkMode ? "dark" : "light"}
-        className="absolute inset-0 size-full"
-      />
+      {mapStage}
 
       {/* Top HUD scrim + live ticking metrics */}
       <div className="pointer-events-none relative z-10 bg-gradient-to-b from-black/80 via-black/45 to-transparent px-4 pt-[calc(var(--safe-top)+12px)] pb-8">
@@ -1061,7 +1259,10 @@ export default function RunFlyoverModal({
                 onClick={() => {
                   if (recording) return;
                   haptic("select");
-                  setTerrainEnabled((prev) => !prev);
+                  setTerrainEnabled(!terrainEnabled);
+                  // Before the map has drawn, it opens on the choice.
+                  if (mapRef.current && mapReady)
+                    layGround(mapRef.current, !terrainEnabled);
                 }}
                 className={
                   terrainEnabled

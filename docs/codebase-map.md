@@ -101,7 +101,7 @@ its test: add the row with the route, and remove it with the page.
 | `WorkoutDetail.tsx`                    | `/workout/:workoutId`              | Saved lift session detail; the delete action lives here (ADR-0012)              |
 | `Run.tsx`                              | `/run`                             | Active GPS run tracking (full-screen, no nav)                                   |
 | `Circuit.tsx`                          | `/circuit`                         | Circuit mode (Circ1): pick a built-in circuit, run it on the clock, save it     |
-| `RunSummary.tsx`                       | `/run-summary`                     | Post-run stats & map review                                                     |
+| `RunSummary.tsx`                       | `/run-summary`                     | Post-run stats and map; a run just done opens on its flight (`FinishFlight`)    |
 | `RunDetail.tsx`                        | `/run/:runId`                      | Historical run detail view                                                      |
 | `WeeklyReview.tsx`                     | `/review`                          | Last week’s recap, ending where the week ahead is agreed (App1 Q36)             |
 | `Social.tsx`                           | `/social`                          | Social feed, Circles/Spaces, leaderboards                                       |

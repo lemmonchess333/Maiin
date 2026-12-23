@@ -48,12 +48,32 @@ function Modal({
   );
 }
 
+function PlaysItself() {
+  const ref = useFocusTrap<HTMLDivElement>(true, "overlay");
+  return (
+    <div ref={ref} tabIndex={-1} data-testid="overlay">
+      <button type="button">Skip</button>
+      <button type="button" data-testid="last">
+        Save
+      </button>
+    </div>
+  );
+}
+
 describe("useFocusTrap — initial focus", () => {
   afterEach(() => cleanup());
 
   it("focuses the first focusable element on mount", () => {
     const { getByTestId } = render(<Modal />);
     expect(document.activeElement).toBe(getByTestId("first"));
+  });
+
+  it("focuses the overlay itself when asked to, and Tab stays inside", () => {
+    const { getByTestId } = render(<PlaysItself />);
+    const overlay = getByTestId("overlay");
+    expect(document.activeElement).toBe(overlay);
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(getByTestId("last"));
   });
 
   it("does NOT auto-focus when enabled=false", () => {

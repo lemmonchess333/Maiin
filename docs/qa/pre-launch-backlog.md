@@ -9089,3 +9089,35 @@ phone has shown it.
       the words are there from the first moment, and nothing under them moves.
 - [ ] **Pull to refresh over the photograph.** The chip shows on it, and the
       photograph does not come away from the top of the screen.
+
+## A finished run opens on its flight (2026-12-23)
+
+Affects: the run's finish (`RunSummary`, `FinishFlight`, `useFinishFlight`)
+and the 3D flyover (`RunFlyoverModal`, `flyoverStyle.ts`,
+`flyoverVideoExport.ts`). An outdoor GPS run of 1 km or more, finished with
+the app on screen, a signal and Reduce Motion off, opens on the camera
+flying its route. Unit-tested and driven in Chromium at 320, 393 and 932 px
+in both themes, on a software renderer, which says nothing about how
+smoothly a phone draws it; no phone has shown it.
+
+- [ ] **Smooth on an iPhone.** Finish an outdoor run of 3 km or more with a
+      signal. Passing: within 4 seconds the map fades in and the camera
+      follows the route without a stutter, the distance counting up with
+      the line; it then pulls back over the whole route, on the run's own
+      distance, with Share video and Save run. Try it on the oldest iPhone
+      to hand too, and note how warm the phone gets.
+- [ ] **Skip, and no signal.** Tap Skip mid-flight: the finish screen shows
+      at once with nothing left over it. Finish another run in Airplane
+      Mode, and one with Reduce Motion on: both open on the finish screen.
+- [ ] **Save run and Share video.** On the last frame tap Share video:
+      iOS's share sheet opens with a video of 12 seconds or so that plays
+      in Photos and Messages. Then Save run: the run saves, and the back
+      swipe does not bring the flight back.
+- [ ] **The status bar.** In the light theme the clock is white over the
+      flight and dark again on the finish screen.
+- [ ] **A hilly run.** On a route with 120 m or more between its lowest and
+      highest points the flight shows the hills and no buildings, and the
+      runner stays in view throughout. On any other, 3D Flyover opens over
+      the buildings, and its hills button swaps the two.
+- [ ] **From the Watch.** End a run on the Watch with the phone locked in a
+      pocket, then open the phone: the finish screen, not the flight.

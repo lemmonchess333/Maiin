@@ -42,6 +42,7 @@ beforeEach(() => {
 afterEach(() => {
   stop();
   delete document.documentElement.dataset.cover;
+  delete document.documentElement.dataset.stage;
 });
 
 describe("systemChrome", () => {
@@ -86,6 +87,25 @@ describe("systemChrome", () => {
     expect(setStyle).not.toHaveBeenCalled();
 
     delete document.documentElement.dataset.cover;
+    await settle();
+    await settle();
+    expect(setStyle).toHaveBeenLastCalledWith({ style: "LIGHT" });
+  });
+
+  it("turns light over a full-screen dark stage in the light theme", async () => {
+    native.value = true;
+    document.documentElement.classList.remove("dark");
+    stop = startSystemChromeSync();
+    await settle();
+    await settle();
+    expect(setStyle).toHaveBeenLastCalledWith({ style: "LIGHT" });
+
+    document.documentElement.dataset.stage = "";
+    await settle();
+    await settle();
+    expect(setStyle).toHaveBeenLastCalledWith({ style: "DARK" });
+
+    delete document.documentElement.dataset.stage;
     await settle();
     await settle();
     expect(setStyle).toHaveBeenLastCalledWith({ style: "LIGHT" });

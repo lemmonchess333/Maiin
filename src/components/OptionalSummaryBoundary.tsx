@@ -9,13 +9,17 @@ import { Component, type ReactNode } from "react";
  * there is no Retry that could only fail again.
  */
 export default class OptionalSummaryBoundary extends Component<
-  { children: ReactNode },
+  { children: ReactNode; onFail?: () => void },
   { failed: boolean }
 > {
   state = { failed: false };
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onFail?.();
   }
 
   render() {

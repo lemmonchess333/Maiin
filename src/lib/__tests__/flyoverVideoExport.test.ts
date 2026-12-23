@@ -35,7 +35,11 @@ function makeMockCtx() {
     measureText: vi.fn((text: string) => ({ width: text.length * 10 })),
     fillText: vi.fn((text: string) => fillTexts.push(text)),
   };
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, fillTexts, drawImages };
+  return {
+    ctx: ctx as unknown as CanvasRenderingContext2D,
+    fillTexts,
+    drawImages,
+  };
 }
 
 afterEach(() => {
@@ -119,18 +123,17 @@ describe("flyoverVideoExport — MIME detection, layout & compositing", () => {
         title: "Tempo 8K",
         distanceValue: "5.00",
         distanceUnit: "km",
+        figureScale: 1,
         elapsedClock: "22:15",
         paceText: "4:27 /km",
         elevationText: "84 m",
         splitLabel: "5 km split",
         progress: 0.62,
-        darkMode: true,
         creditText: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
       }
     );
 
     expect(drawImages).toHaveLength(1);
-    expect(fillTexts).toContain("3D FLYOVER");
     expect(fillTexts).toContain("Tempo 8K");
     expect(fillTexts).toContain("TROPOS");
     expect(fillTexts).toContain("5 km split");
@@ -188,10 +191,10 @@ describe("flyoverVideoExport — MIME detection, layout & compositing", () => {
       title: "Evening 5K",
       distanceValue: "2.50",
       distanceUnit: "km",
+      figureScale: 1,
       elapsedClock: "12:00",
       paceText: "4:48 /km",
       progress: 0.5,
-      darkMode: true,
     });
 
     const file = await recorder!.stop();

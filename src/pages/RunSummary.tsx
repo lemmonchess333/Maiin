@@ -27,6 +27,11 @@ import {
   flushQueue,
 } from "@/lib/offlineQueue";
 import EditDistance from "@/components/run/EditDistance";
+import FinishFlight from "@/components/run/FinishFlight";
+import { useFinishFlight } from "@/hooks/useFinishFlight";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { routeCarriesFlight } from "@/lib/finishFlight";
+import { afterOverlayLeaves } from "@/lib/backDismiss";
 import { auth, db } from "../lib/firebase";
 import { localDateString } from "../lib/dateHelpers";
 import { racePlanWeek, racePlanWeekLabel } from "../lib/racePlanWeek";
@@ -643,6 +648,23 @@ export default function RunSummary() {
   const [selectedSplitKm, setSelectedSplitKm] = useState<number | null>(null);
   const [scrubPoint, setScrubPoint] = useState<GPSPoint | null>(null);
   const [flyoverOpen, setFlyoverOpen] = useState(false);
+  /* The flight the finish opens on (`useFinishFlight`), decided from the
+     run as it arrived. */
+  const reducedMotion = useReducedMotion();
+  const flight = useFinishFlight(() =>
+    state
+      ? {
+          finishedAt: state.finishedAt,
+          now: openedAt,
+          saved: !!receipt,
+          outdoorGps: isOutdoorGpsRun(state.runConfig),
+          distanceM: state.distance,
+          isOnline,
+          reducedMotion,
+          visible: document.visibilityState === "visible",
+        }
+      : null
+  );
   const mapContainerRef = useRef<HTMLDivElement>(null);
   /* The finish screen's share action. A chain resumed after a failure sets
      it again for the same run id, and sessionPost remembers a run's post
@@ -1447,6 +1469,15 @@ export default function RunSummary() {
       })
     : null;
   const isInvalid = invalidReason !== null;
+  /* The flight stands over this screen while its route waits for the
+     privacy zones, and flies what they leave of it. A route they cut most
+     of, or could not be read for, opens on the finish. */
+  const flightOn =
+    flight.phase !== "over" &&
+    !isInvalid &&
+    !privacyZonesError &&
+    (privacyZonesLoading || routeCarriesFlight(flyoverPoints, distance));
+  if (flight.phase !== "over" && !flightOn) flight.end();
   const outdoorGps = activityType ? isOutdoorGpsRun(runConfig) : false;
 
   /* Run13 item 4 — grade-adjusted pace, DISPLAY-ONLY. Outdoor GPS runs
@@ -2126,7 +2157,9 @@ export default function RunSummary() {
                       data-finish-band
                       className="absolute inset-y-0 -inset-x-4 overflow-hidden"
                     >
-                      {renderRouteMap("band")}
+                      {/* After the flight, so its map draws the route in as
+                          the flight lifts, and one map works at a time. */}
+                      {!flightOn && renderRouteMap("band")}
                     </div>
                   ) : undefined
                 }
@@ -2955,7 +2988,7 @@ export default function RunSummary() {
               ? historyRead.runs
               : null
           }
-          held={shareOpen || flyoverOpen}
+          held={shareOpen || flyoverOpen || flightOn}
         />
       )}
 
@@ -2964,13 +2997,31 @@ export default function RunSummary() {
           <RunFlyoverModal
             points={flyoverPoints}
             title={runName}
+            distanceM={distance}
             durationSec={elapsed}
             avgPaceSecPerKm={avgPaceSeconds}
             unit={unit}
-            darkMode={darkTheme}
             onClose={() => setFlyoverOpen(false)}
           />
         </Suspense>
+      )}
+
+      {flightOn && (
+        <FinishFlight
+          points={privacyZonesLoading ? null : flyoverPoints}
+          title={runName}
+          distanceM={distance}
+          durationSec={elapsed}
+          avgPaceSecPerKm={avgPaceSeconds}
+          climbM={elevationGain ?? 0}
+          unit={unit}
+          onReady={flight.onReady}
+          onLeave={flight.end}
+          onSave={() => {
+            flight.end();
+            afterOverlayLeaves(() => void handleSave());
+          }}
+        />
       )}
 
       {/* S1 share-card system — customization sheet + new renderer */}

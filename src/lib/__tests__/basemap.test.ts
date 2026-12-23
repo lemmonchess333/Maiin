@@ -64,6 +64,7 @@ import {
   basemapStyle,
   burnBasemapCredit,
 } from "../basemap";
+import { FLYOVER_TILES, flyoverStyle } from "../flyoverStyle";
 
 const repoRoot = resolve(__dirname, "../../..");
 const indexHtml = readFileSync(resolve(repoRoot, "index.html"), "utf8");
@@ -88,6 +89,17 @@ describe("the basemap's origin and the CSP", () => {
     );
     expect(basemapStyle(true)).toBe(BASEMAP_STYLES.dark);
     expect(basemapStyle(false)).toBe(BASEMAP_STYLES.light);
+  });
+
+  it("takes the flyover's own style from the same origin", () => {
+    expect(FLYOVER_TILES.startsWith(`${BASEMAP_ORIGIN}/`)).toBe(true);
+    const { sources, glyphs, sprite } = flyoverStyle();
+    expect(sources).toEqual({
+      basemap: { type: "vector", url: FLYOVER_TILES },
+    });
+    // No words on it, so nothing more to load.
+    expect(glyphs).toBeUndefined();
+    expect(sprite).toBeUndefined();
   });
 
   it("allows the origin for fetches (style, TileJSON, tiles, glyphs, sprites)", () => {
@@ -209,7 +221,12 @@ describe("every map carries the credit", () => {
     builders.map((f) => [relative(repoRoot, f).replaceAll("\\", "/"), f])
   )("%s draws the basemap and adds its credit", (name, file) => {
     const src = readFileSync(file, "utf8");
-    expect(src).toMatch(/style:\s*basemapStyle\(/);
+    // The flyover draws the same data in its own style (flyoverStyle.ts).
+    expect(src).toMatch(
+      name === "src/components/run/RunFlyoverModal.tsx"
+        ? /style:\s*flyoverStyle\(/
+        : /style:\s*basemapStyle\(/
+    );
     if (IMAGE_MAPS.includes(name)) {
       expect(src).not.toMatch(/addBasemapCredit\(/);
       expect(src).toMatch(/attributionControl:\s*false/);

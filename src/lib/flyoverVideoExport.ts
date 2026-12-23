@@ -1,5 +1,6 @@
-import "@fontsource-variable/archivo/wght.css";
+import "@fontsource-variable/archivo/wdth-italic.css";
 import { burnBasemapCredit } from "@/lib/basemap";
+import { FLYOVER_INK } from "@/lib/flyoverStyle";
 import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
 import { THEME } from "@/lib/theme";
 import { pickFlyoverVideoMimeType } from "@/lib/flyoverVideoSupport";
@@ -9,7 +10,9 @@ export {
   type FlyoverMimeChoice,
 } from "@/lib/flyoverVideoSupport";
 
-const ARCHIVO = "'Archivo Variable', ui-sans-serif, system-ui, sans-serif";
+/** The display figure, as the flight itself draws it (`.ds-display-figure`). */
+const figureFont = (px: number) =>
+  `italic 900 expanded ${px}px 'Archivo Variable', ui-sans-serif, system-ui, sans-serif`;
 const TEXT_FACE = "'Barlow', ui-sans-serif, system-ui, sans-serif";
 
 /** 9:16 portrait export resolution tuned for Stories, Messages, and smooth mobile encoding. */
@@ -53,12 +56,13 @@ export interface FlyoverHudFrame {
   title: string;
   distanceValue: string;
   distanceUnit: string;
+  /** `flightFigureScale` of the run's whole distance. */
+  figureScale: number;
   elapsedClock: string;
   paceText: string;
   elevationText?: string;
   splitLabel?: string | null;
   progress: number;
-  darkMode: boolean;
   creditText?: string;
 }
 
@@ -117,7 +121,7 @@ export function drawFlyoverExportFrame(
   hud: FlyoverHudFrame
 ): void {
   // Base backdrop behind map tiles
-  ctx.fillStyle = hud.darkMode ? THEME.bg : THEME.neutral[100];
+  ctx.fillStyle = THEME.bg;
   ctx.fillRect(0, 0, width, height);
 
   // Cover-draw live MapLibre WebGL frame
@@ -143,27 +147,23 @@ export function drawFlyoverExportFrame(
   ctx.fillStyle = topScrim;
   ctx.fillRect(0, 0, width, 240);
 
-  const bottomScrim = ctx.createLinearGradient(0, height - 300, 0, height);
+  const bottomScrim = ctx.createLinearGradient(0, height - 420, 0, height);
   bottomScrim.addColorStop(0, "rgba(0, 0, 0, 0)");
   bottomScrim.addColorStop(0.45, "rgba(0, 0, 0, 0.56)");
   bottomScrim.addColorStop(1, "rgba(0, 0, 0, 0.88)");
   ctx.fillStyle = bottomScrim;
-  ctx.fillRect(0, height - 300, width, 300);
+  ctx.fillRect(0, height - 420, width, 420);
 
   const padX = 44;
 
-  // Top header: kicker + run title + Tropos watermark
+  // Top header: run title + Tropos watermark
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.font = `700 18px ${TEXT_FACE}`;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.68)";
-  ctx.fillText("3D FLYOVER", padX, 54);
-
   ctx.font = `800 32px ${TEXT_FACE}`;
   ctx.fillStyle = THEME.neutral[50];
   const maxTitleWidth = width - padX * 2 - 150;
-  ctx.fillText(hud.title, padX, 82, maxTitleWidth);
+  ctx.fillText(hud.title, padX, 54, maxTitleWidth);
   ctx.restore();
 
   drawBrandWatermark(ctx, width - padX, 56);
@@ -175,7 +175,7 @@ export function drawFlyoverExportFrame(
     const labelW = ctx.measureText(hud.splitLabel).width;
     const pillW = labelW + 32;
     const pillH = 38;
-    const pillY = 136;
+    const pillY = 108;
 
     drawRoundedRect(ctx, padX, pillY, pillW, pillH, pillH / 2);
     ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
@@ -199,23 +199,20 @@ export function drawFlyoverExportFrame(
   ctx.save();
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.font = `800 72px ${ARCHIVO}`;
+  ctx.font = figureFont(Math.round(168 * hud.figureScale));
   ctx.fillStyle = THEME.neutral[50];
-  ctx.fillText(hud.distanceValue, padX, barY - 64);
+  ctx.fillText(hud.distanceValue, padX, barY - 92);
 
   const figW = ctx.measureText(hud.distanceValue).width;
-  ctx.font = `700 28px ${TEXT_FACE}`;
-  ctx.fillStyle = "rgba(255, 255, 255, 0.72)";
-  ctx.fillText(` ${hud.distanceUnit}`, padX + figW, barY - 64);
+  ctx.font = `700 36px ${TEXT_FACE}`;
+  ctx.fillText(` ${hud.distanceUnit}`, padX + figW + 8, barY - 92);
 
-  const metaParts = [
-    hud.elapsedClock,
-    hud.paceText,
-    hud.elevationText,
-  ].filter(Boolean);
-  ctx.font = `600 24px ${TEXT_FACE}`;
+  const metaParts = [hud.elapsedClock, hud.paceText, hud.elevationText].filter(
+    Boolean
+  );
+  ctx.font = `600 28px ${TEXT_FACE}`;
   ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
-  ctx.fillText(metaParts.join("  ·  "), padX, barY - 24);
+  ctx.fillText(metaParts.join("  ·  "), padX, barY - 32);
 
   // Progress rail
   drawRoundedRect(ctx, padX, barY, barW, 8, 4);
@@ -224,7 +221,10 @@ export function drawFlyoverExportFrame(
 
   const fillW = Math.max(8, barW * clamped);
   drawRoundedRect(ctx, padX, barY, fillW, 8, 4);
-  ctx.fillStyle = THEME.running;
+  const line = ctx.createLinearGradient(padX, 0, padX + fillW, 0);
+  line.addColorStop(0, FLYOVER_INK.trail);
+  line.addColorStop(1, FLYOVER_INK.tip);
+  ctx.fillStyle = line;
   ctx.fill();
   ctx.restore();
 
@@ -237,6 +237,12 @@ export function drawFlyoverExportFrame(
       dark: true,
     });
   }
+}
+
+/** The figure's face, ready to draw: a canvas draws what is loaded, and
+ *  falls back without a word. */
+export async function loadFlyoverVideoFonts(): Promise<void> {
+  await document.fonts?.load(figureFont(100), "0123456789.").catch(() => []);
 }
 
 export interface FlyoverVideoRecorder {
