@@ -644,6 +644,8 @@ export const FEATURES: Feature[] = [
       { see: { role: "heading", level: 1 } },
       /* The muscles it worked, main work and helping (Hist7 call 2). */
       { see: { role: "heading", name: "Muscles worked", exact: true } },
+      // Equal sets in a row, said once.
+      { see: { text: /^\d × [\d.]+ kg × \d+$/ } },
     ],
     expected:
       "A saved lift: its name, date, exercises and sets, with the delete " +
