@@ -1104,7 +1104,7 @@ Benchmarked against Runna, Hevy, and Strava:
 - **Intervals** open the panel: the steps, then what to do now and what is left of it at the figures' size, in sentence case. It was a box above the buttons.
 - **The locked screen and the treadmill** take the same time, figures and buttons.
 
-### 14ah. Guided runs: the coach talks you through (owner, 23 December 2026)
+### 14ai. Guided runs: the coach talks you through (owner, 23 December 2026)
 
 - **Why.** The owner asked for the coach to talk a person through "a whole run, not just the splits", as an answer to people finding the app "a bit boring".
 - **It is a voice, not a run type.** Trim1 call 8 took three fixed guided workouts out of the setup because the plan already makes sessions with steps. These have no steps: the run is an easy or a free one, and is recorded, judged and saved as that.
