@@ -114,7 +114,11 @@ import {
 import { getPhaseForWeek } from "@/features/program/runPlanTiming";
 import { isLowerBodyDay } from "@/features/program/easierToday";
 import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
-import { rollLiftWeeks, rollRunWeeks } from "@/features/program/weekRollover";
+import {
+  rebuiltOnReturn,
+  rollLiftWeeks,
+  rollRunWeeks,
+} from "@/features/program/weekRollover";
 import { raceWeekNeedsBuilding } from "@/features/program/programMaintenance";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import { sequentialInstanceIds } from "@/test/instanceIds";
@@ -596,6 +600,11 @@ function rollOver(
     const run = rollRunWeeks(state, profile, today, layoff, recentRuns);
     if (run.weeks > 0) {
       state = { ...run.state, updatedAt: Date.now() };
+      continue;
+    }
+    const returned = rebuiltOnReturn(state, profile, today, layoff, recentRuns);
+    if (returned) {
+      state = { ...returned, updatedAt: Date.now() };
       continue;
     }
     const lift = rollLiftWeeks(state, profile, todayKey);

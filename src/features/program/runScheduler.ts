@@ -55,6 +55,7 @@ import type {
   ScheduledRunDay,
 } from "./programTypes";
 import { HARD_RUN_TYPES } from "./programTypes";
+import { returnEasyMinutes, returnLongCap, returnLongRung } from "./returnWeek";
 import {
   keptBeginnerQualityWeek,
   newRunnerLongRungCap,
@@ -1233,10 +1234,6 @@ export function pickUpsVariantOf(easyId: string): string {
   }
 }
 
-/** A race plan's easy runs in the week a runner comes back after a layoff
- *  (Run15, deep dive D11): ten under the base 30. */
-const RETURN_EASY_MINUTES = 20;
-
 /** An easy tier's minutes, by its id (the base 30 for anything else). */
 function tierMinutesOfEasy(id: string): number {
   return (
@@ -2401,11 +2398,11 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       qualityWaits && !newRunnerWeek && holdsNoQuality(w) && w % 2 === 1
         ? pickUpsVariantOf(id)
         : stridesVariantOf(id);
-    /** Whole weeks since the runner came back (`returnWeek`), in a base or
-     *  build week from that one on; null otherwise. */
+    /** Whole weeks since the runner came back (`returnWeek`), in a week
+     *  from that one on, the taper's among them (A1); null otherwise, and in
+     *  race week, which is short already. */
     const weeksBack = (() => {
-      if (returnWeek === null || (phase !== "base" && phase !== "build"))
-        return null;
+      if (returnWeek === null || phase === "race") return null;
       const back = wholeWeeksBetween(returnWeek, localWeekKey(weekStart));
       return back >= 0 ? back : null;
     })();
@@ -2452,7 +2449,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     // Back from a layoff: easy runs of 20 minutes in the week back, ten
     // more each week after, never past the ramp's own (`returnWeek`).
     const backEasyMinutes =
-      weeksBack === null ? null : RETURN_EASY_MINUTES + 10 * weeksBack;
+      weeksBack === null ? null : returnEasyMinutes(weeksBack);
     const easyId =
       backEasyMinutes === null ||
       backEasyMinutes >= tierMinutesOfEasy(rampEasyId)
@@ -2540,6 +2537,16 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       );
     }
 
+    /** Back from a layoff: a rung under base in the week back, a rung a week
+     *  after it, never past the ramp's own or the taper's (`returnLongRung`). */
+    const heldOnReturn = (longRunId: string): string => {
+      const rung = ladder.tiers.findIndex((t) => t.id === longRunId);
+      return weeksBack !== null && rung >= 0 && baseLongRung >= 0
+        ? ladder.tiers[Math.min(rung, returnLongRung(weeksBack, baseLongRung))]
+            .id
+        : longRunId;
+    };
+
     // Run9 phase-3 (Slice B) — finish-safely shape. Below the taper-safe
     // floor we DON'T silently compress quality into a doomed plan; we keep the
     // race date and emit an honest risk-managed week: the race day stays the
@@ -2551,7 +2558,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       // With a running starting point (`taperStart`), a taper week keeps a
       // long run at its share of the person's own longest, a share of what
       // they already run rather than a jump toward anything.
-      const floorLongId = pickLongTemplateId({
+      const rampFloorLongId = pickLongTemplateId({
         weekIndex: w,
         totalWeeks: blockWeeks,
         phase,
@@ -2579,6 +2586,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         fromStart: taperStart !== null,
         ladder,
       });
+      const floorLongId = heldOnReturn(rampFloorLongId);
       week.push(
         buildRunDayV2({
           dayIndex: longSlot,
@@ -2629,15 +2637,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       ladder,
       heldRung: newRunnerLongRung,
     });
-    // Back from a layoff: a rung under base in the week back, a rung a week
-    // after it, never past the ramp's own (`returnWeek`).
-    const rampRung = ladder.tiers.findIndex((t) => t.id === rampLongId);
-    const longId =
-      weeksBack !== null && rampRung >= 0 && baseLongRung >= 0
-        ? ladder.tiers[
-            Math.min(rampRung, Math.max(0, baseLongRung - 1 + weeksBack))
-          ].id
-        : rampLongId;
+    const longId = heldOnReturn(rampLongId);
     // A long run held under the ramp's on the way back from a gap keeps
     // easy, with no race-pace blocks (Run24 (5), `racePaceWeeks`).
     if (longId !== rampLongId) longHeldBack.add(w);
@@ -3381,9 +3381,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   /* The long-run cap, one rule for the week given and every week shown
      ahead (Pgm9 STATUS, owner): for a runner coming back from a gap, a
      week's long run is no more than 2 km (15 minutes on a time ladder) over
-     the longest run of the 30 days before it, and never under the return's
-     opening rung, so a long run before which nothing was run in those days
-     (a first week back after a long gap) opens at that rung. Run24 (6)'s
+     the longest run of the 30 days before it, and opens at the return's
+     opening rung only where nothing was run in those days (a first week
+     back after a long gap; `returnLongCap`). Run24 (6)'s
      rung, counted from what was run (Frandsen 2025's single-run finding, in
      running-evidence) instead of from where the ladder had reached; the 30
      days are the evidence's, counted back from the long run's own day
@@ -3396,13 +3396,15 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      be given if the plan is followed, coming back included and ending when
      the read stops showing the gap, as the week given's does. A week before
      the runs were read is history, and the taper and race week cut their
-     running already. A runner with a running starting point is held to it
+     running already, except after a break of three weeks or more, whose
+     taper would take its share of a build that was never run (A1). A runner
+     with a running starting point is held to it
      too: their climb from it is a rung a week, so it binds only where the
      runs done fall short of it. */
   const runsReadWeek = localWeekKey(parseLocalDate(runsReadOn));
-  const returnFloorSize =
+  const returnOpeningSize =
     baseLongRung >= 0
-      ? (ladder.tiers[Math.max(0, baseLongRung - 1)]?.size ?? 0)
+      ? (ladder.tiers[returnLongRung(0, baseLongRung)]?.size ?? 0)
       : 0;
   /** Each week's runs as the plan holds it, as if run, by week key. */
   const heldRuns = new Map<string, DatedRun[]>();
@@ -3460,10 +3462,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       : returnWeek !== null || input.recentLayoff !== "none";
     if (!returning) return null;
     const done = longestCompletedRunInWindow(read, weekKey, longRunOn);
-    return {
-      km: Math.max(returnFloorSize, (done?.longestKm ?? 0) + 2),
-      minutes: Math.max(returnFloorSize, (done?.longestMinutes ?? 0) + 15),
-    };
+    return returnLongCap(done, returnOpeningSize);
   };
   /** A week of the block as the plan holds it: every fit applied, and the
    *  clash flag. */
@@ -3541,7 +3540,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     // The long-run cap (`longRunCapFor`): one rung over the longest run of
     // the 30 days before the long run, for a runner coming back from a gap.
     const recentCap =
-      isCuttingWeek || !weekKey
+      !weekKey || (isCuttingWeek && returnWeek === null)
         ? null
         : longRunCapFor(weekKey, longRunDayOf(fitted, weekKey));
     const capped = recentCap

@@ -13,6 +13,7 @@ import { catalogueName } from "@/lib/exerciseNames";
    function, so the inference module must not import back from here. */
 import type { MovementCategory } from "@/lib/exerciseMovementCategory";
 export type { MovementCategory } from "@/lib/exerciseMovementCategory";
+import type { ComingBack } from "./layoffDetection";
 
 export type SplitType =
   | "full_body"
@@ -843,6 +844,11 @@ export interface RunPlan {
    *  starting point and runs change. Absent: the plan's base is
    *  `BASE_SHARE`, as every plan without it reads. */
   shortBase?: boolean;
+  /** A1: the return from a break this week was built for (`comingBackOn`),
+   *  so a week already built when the runs come to show one is built again
+   *  from that day, once (`rebuiltOnReturn`). Absent for anyone who hasn't
+   *  been away. */
+  comingBack?: ComingBack;
 }
 
 /* ================================

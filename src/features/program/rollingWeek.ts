@@ -7,7 +7,11 @@ import {
 import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { getWeeklyRunTarget, type ScheduleDay } from "@/lib/scheduleUtils";
-import type { DatedRun, LayoffClass } from "./layoffDetection";
+import {
+  comingBackOn,
+  type DatedRun,
+  type LayoffClass,
+} from "./layoffDetection";
 import {
   cameThroughStarter,
   keptBeginnerQualityWeek,
@@ -20,6 +24,7 @@ import type {
   ScheduledRunDay,
 } from "./programTypes";
 import { raceWeekFromToday } from "./racePlanContinuation";
+import { noLongerThanReplaced } from "./returnWeek";
 import type { RollingGoal } from "./rollingPlan";
 import type { RunningBaseline } from "./runningBaseline";
 import type { RunTimeLimits } from "./runTimeLimits";
@@ -307,6 +312,10 @@ export function regenerateRollingPlan(input: {
       recentRunsAsOf: input.recentRunsAsOf,
     }),
   });
+  /** The return from a break the runs show, which the week is built for. */
+  const comingBack = input.recentRuns
+    ? comingBackOn(input.recentRuns, input.recentRunsAsOf ?? input.currentDate)
+    : null;
   let runDays: ScheduledRunDay[];
   let weekStart = input.weekStart;
   let manualCompletions: Record<string, ManualCompletion> | undefined;
@@ -326,6 +335,9 @@ export function regenerateRollingPlan(input: {
     // The days kept keep their ids, so their completions stay keyed to them.
     if (input.prior)
       manualCompletions = input.prior.manualCompletions ?? undefined;
+    // A1: coming back, a rebuilt week's long run is never the longer one.
+    if (input.prior && comingBack)
+      runDays = noLongerThanReplaced(runDays, input.prior.runDays);
   } else {
     runDays =
       generate({ currentDate: input.currentDate, weekStart }).weeks[0] ?? [];
@@ -350,6 +362,7 @@ export function regenerateRollingPlan(input: {
     runPlan: {
       ...rollingRunPlan(input.goal, planWeekOf(weekStart), weekStart),
       ...(runWalk ? { runWalk } : {}),
+      ...(comingBack ? { comingBack } : {}),
       ...(qualityWaits && qualityFrom !== null ? { qualityFrom } : {}),
     },
     ...(manualCompletions ? { manualCompletions } : {}),

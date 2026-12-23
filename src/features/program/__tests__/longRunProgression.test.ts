@@ -753,11 +753,12 @@ describe("degenerate plans stay safe", () => {
         });
       // 25 days before the Monday is 30 before the Saturday: capped at one
       // rung over the 14 km, the plan's own 14 km stands. The 21 days
-      // before the Monday read only the 6 km, and held it to the return's
-      // opening 12 km.
+      // before the Monday read only the 6 km.
       expect(longKmOf(plan(-25).weeks[0])).toBe(14);
-      // A day earlier is outside the month before the long run.
-      expect(longKmOf(plan(-26).weeks[0])).toBe(12);
+      // A day earlier is outside the month before the long run: a rung over
+      // the 6 km in it (A1). The return's opening 12 km stood in for the
+      // cap before, twice the month's longest run.
+      expect(longKmOf(plan(-26).weeks[0])).toBe(8);
     });
 
     it("shows a week ahead with the long run it will be given, when the plan is followed", () => {

@@ -287,6 +287,29 @@ describe("the layoff reaches the plan the runner is given", () => {
     expect(longestKm(week)).toBeGreaterThan(16);
   });
 
+  it("builds this week's runs again when a break passes three weeks inside it (A1)", async () => {
+    // Monday: 18 days since the last run, and the week rolls over whole.
+    const week = await weekAfterRollover(18);
+    expect(longestKm(week)).toBeGreaterThan(12);
+    // Friday, still away: 22 days. The app opens on the week it has.
+    const friday = parseLocalDate(shift(TODAY, 4));
+    friday.setHours(12);
+    vi.setSystemTime(friday);
+    renderHook(() => useProgram());
+    await waitFor(() =>
+      expect(
+        (
+          readDoc("users/userA/programState/current") as {
+            runPlan?: { comingBack?: { back: string } };
+          }
+        ).runPlan?.comingBack?.back
+      ).toBe(shift(TODAY, 4))
+    );
+    const rebuilt = persistedRunDays("userA");
+    expect(longestKm(rebuilt)).toBeGreaterThan(0);
+    expect(longestKm(rebuilt)).toBeLessThanOrEqual(12);
+  });
+
   it("retains saved time limits when a real hook rolls into a build week", async () => {
     const limits = { sessionMinutes: 30, longRunMinutes: 45 };
     mockProfile = { ...raceProfile(), runTimeLimits: limits };

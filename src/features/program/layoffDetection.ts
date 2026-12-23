@@ -354,6 +354,40 @@ export function inFirstWeeksBack(
   );
 }
 
+/** A runner's return from a break of `LAYOFF_DETRAINED_DAYS` or more, as
+ *  their runs show it on a day (A1, 23 December 2026). Kept on the plan its
+ *  week was built for (`RunPlan.comingBack`). */
+export interface ComingBack {
+  /** The last day run before the break, "YYYY-MM-DD". */
+  lastRun: string;
+  /** The day of the first run after it, or the day asked about while they
+   *  are still away: the plan reads them as coming back that day. */
+  back: string;
+}
+
+/**
+ * The return the runs show on `asOfKey`: the latest gap of
+ * `LAYOFF_DETRAINED_DAYS` or more between their days, the one still running
+ * among them, while its re-entry lasts (`LAYOFF_REENTRY_DAYS` from the day
+ * back). Null for anyone else, and with no run before the gap to count it
+ * from.
+ */
+export function comingBackOn(
+  runs: readonly DatedRun[] | null | undefined,
+  asOfKey: string
+): ComingBack | null {
+  const days = [...new Set(runSessionDays(runs ?? []))]
+    .filter((day) => day <= asOfKey)
+    .sort();
+  for (let i = days.length - 1; i >= 0; i--) {
+    const back = days[i + 1] ?? asOfKey;
+    if (wholeDaysTo(back, asOfKey) > LAYOFF_REENTRY_DAYS) return null;
+    if (wholeDaysTo(days[i], back) >= LAYOFF_DETRAINED_DAYS)
+      return { lastRun: days[i], back };
+  }
+  return null;
+}
+
 /*
  * What the recent runs say was done, for a running starting point that
  * climbs from what was done rather than from the calendar
