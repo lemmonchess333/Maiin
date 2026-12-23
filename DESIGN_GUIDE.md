@@ -63,9 +63,9 @@ or coloured `rgba()` into components.
 - **Colour lives on data, not chrome.** Everyday screens keep colour to <= 8%
   area on dark and <= 15% on light, with one leading domain hue and at most
   three hues. A screen's largest patch of colour is user data (ring, segments,
-  route, lit muscles, or colour-bleed hero wash), never a generic button.
-  Home's photograph is outside the budget: its colour is skin, clothes and
-  light on a dark ground.
+  route, lit muscles), never a generic button. The photograph behind a day's
+  session on Home and Train is outside the budget: its colour is skin,
+  clothes and light on a dark ground.
 - **Filled `bg-primary` pairs with `text-primary-foreground`**, never
   `text-white` (dark-mode primary is near-white). Small domain text (< 24 px)
   uses `-strong` tokens (`text-lifting-strong`, `text-running-strong`,
@@ -249,6 +249,11 @@ reference at `/dev/ui`):
   4.5:1 (3:1 for the title) over its brightest spot, which
   `homePhotos.test.ts` measures. What may be in the picture:
   `src/assets/home/README.md`.
+- **Train shows the same session the same way** (§14ad): Home's photograph as
+  a card under the week, with the same name, line and button. One photograph a
+  screen: a double day's second session is the small washed card with its
+  drawing. The exercise rows keep their drawings, which show what a photograph
+  cannot: the muscles at work.
 - **Live workout & PRs:** Live logging keeps steppers unobstructed at all
   times. Mid-workout PRs fire `haptic("newBest")`, mark the set chip gold, and
   show a compact, tap-to-dismiss top-bar pill (`NewBestMoment` `variant="pill"`,

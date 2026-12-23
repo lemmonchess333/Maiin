@@ -435,7 +435,6 @@ export default function TrainingPlan() {
             />
           ) : model.nextLift && !runStrip && !pendingFinish && !oldWeek ? (
             <SessionCommandCard
-              compact
               eyebrow="Next lift"
               title={model.nextLiftName ?? model.nextLift.dayName}
               // What follows wraps as a sentence: day names run long, and a

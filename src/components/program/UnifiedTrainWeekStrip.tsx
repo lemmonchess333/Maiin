@@ -157,11 +157,15 @@ export default function UnifiedTrainWeekStrip({
                     );
                   buttons?.[next]?.focus();
                 }}
-                className="flex min-h-[44px] w-full flex-col items-center justify-center gap-1.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.95] transition-transform"
+                className="@container flex min-h-[44px] w-full flex-col items-center justify-center gap-1.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.95] transition-transform"
               >
                 <span
                   className={cn(
-                    "flex size-9 items-center justify-center rounded-full font-mono text-sm font-semibold tabular-nums transition-colors",
+                    // A seventh of the row at most, and the number half of
+                    // that: at the largest text size on a small phone the
+                    // circles ran into each other and the picked day's white
+                    // number ran past its circle.
+                    "flex aspect-square w-9 max-w-full items-center justify-center rounded-full font-mono text-[min(0.875rem,50cqi)] font-semibold tabular-nums transition-colors",
                     isSelected
                       ? "bg-segment-selected text-segment-selected-foreground"
                       : allDone
@@ -175,7 +179,7 @@ export default function UnifiedTrainWeekStrip({
                 >
                   {allDone && !isSelected ? (
                     <Check
-                      className="size-4 text-foreground"
+                      className="size-4 max-w-[60%] text-foreground"
                       strokeWidth={2.75}
                       aria-hidden="true"
                     />

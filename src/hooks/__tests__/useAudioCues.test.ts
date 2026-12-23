@@ -1,16 +1,10 @@
 /**
- * Split cues say a number out loud and then judge it. Both halves were
- * wrong, and nothing tested either.
+ * A split cue says a number out loud, and it was once the wrong one.
  *
- * `checkDistanceCue` was handed `calculatePace(gps.distance, elapsed)` —
- * the CUMULATIVE average — and `splitCue` announced it as "Pace 5:44 per
- * kilometre" alongside "That split was quicker". The announcement was
- * simply the wrong number; the comparison was wrong in a way that got
- * worse the further you ran, because consecutive cumulative averages
- * differ by roughly (split − average) / N. A kilometre a full minute off
- * pace moves the average 12s at km 5 and 6s at km 10 — under the ±10s
- * threshold — so from about halfway the cue told a fading runner "Right on
- * rhythm".
+ * `checkDistanceCue` was handed `calculatePace(gps.distance, elapsed)`, the
+ * CUMULATIVE average, and announced it as that kilometre's pace. It measures
+ * each split between its own markers now, and says the facts and nothing
+ * about them.
  *
  * The tests drive the hook the way the run loop does: cumulative metres
  * and cumulative seconds, tick by tick. Speech is asserted through a
@@ -66,8 +60,7 @@ import { EASY_HR_MARGIN_BPM, EASY_HR_SUSTAIN_S } from "@/lib/hrZones";
 /* The cue hook now speaks in the listener's unit, which resolves from the
    auth profile — and `useAuth` throws outside an AuthProvider, which this
    suite doesn't render. Mocked to metric so every existing assertion about
-   kilometre markers and "per kilometre" phrasing still describes what the
-   hook is being asked to do; the miles behaviour is pinned in
+   kilometre markers still describes what the hook is being asked to do; the miles behaviour is pinned in
    runCueCopy.test.ts against the pure copy functions. */
 vi.mock("@/hooks/useDistanceUnit", () => ({
   useDistanceUnit: () => "km" as const,
@@ -107,48 +100,17 @@ describe("split cues announce the split, not the running average", () => {
     expect(spoken[1]).not.toContain("5:30");
   });
 
-  it("still names the distance reached", () => {
+  it("says the distance and the pace, and has no opinion on them", () => {
+    /* A slower kilometre, a faster one and a steady one: a hill or a set of
+       lights makes a verdict on them wrong half the time. */
     const { result } = mountCues();
-    runKms(result.current, [300, 300, 300]);
-    expect(spoken[0]).toContain("1 kilometre");
-    expect(spoken[2]).toContain("3 kilometres");
-  });
-
-  it("calls a slower kilometre slower — deep into a long run", () => {
-    /* THE regression. Eight steady kilometres, then one a minute slower.
-       On cumulative averages that ninth split moved the number by ~7s,
-       under the ±10s threshold, so the runner was told they were on
-       rhythm. */
-    const { result } = mountCues();
-    runKms(result.current, [300, 300, 300, 300, 300, 300, 300, 300, 360]);
-
-    const last = spoken[spoken.length - 1];
-    expect(last).toContain("6:00");
-    expect(last).toMatch(/slower|Settle back in|rhythm again/i);
-    expect(last).not.toMatch(/Right on rhythm|Steady as you like|Locked in/i);
-  });
-
-  it("calls a faster kilometre faster, equally late in the run", () => {
-    // The mirror case, so "always says slower" cannot pass the test above.
-    const { result } = mountCues();
-    runKms(result.current, [360, 360, 360, 360, 360, 360, 360, 360, 300]);
-
-    const last = spoken[spoken.length - 1];
-    expect(last).toMatch(/[Qq]uicker|building speed/i);
-  });
-
-  it("calls an unchanged kilometre steady", () => {
-    const { result } = mountCues();
-    runKms(result.current, [300, 300, 300]);
-    expect(spoken[2]).toMatch(/Right on rhythm|Steady as you like|Locked in/i);
-  });
-
-  it("passes no judgement on the very first split", () => {
-    // Nothing to compare against; the cue is the distance and pace only.
-    const { result } = mountCues();
-    runKms(result.current, [300]);
-    expect(spoken[0]).toContain("1 kilometre");
-    expect(spoken[0]).not.toMatch(/quicker|slower|rhythm|Locked in/i);
+    runKms(result.current, [300, 360, 300, 300]);
+    expect(spoken).toEqual([
+      "1K. Pace 5:00.",
+      "2K. Pace 6:00.",
+      "3K. Pace 5:00.",
+      "4K. Pace 5:00.",
+    ]);
   });
 });
 
@@ -164,7 +126,7 @@ describe("marker bookkeeping", () => {
       });
     }
     expect(spoken).toHaveLength(1);
-    expect(spoken[0]).toContain("1 kilometre");
+    expect(spoken[0]).toMatch(/^1K\./);
   });
 
   it("measures a 500m split over 500m, not over a kilometre", () => {
@@ -174,8 +136,7 @@ describe("marker bookkeeping", () => {
     act(() => {
       result.current.checkDistanceCue(500, 150);
     });
-    expect(spoken[0]).toContain("0.5 kilometres");
-    expect(spoken[0]).toContain("5:00");
+    expect(spoken[0]).toBe("500 metres. Pace 5:00.");
   });
 
   it("starts the next run from scratch after reset", () => {
@@ -191,10 +152,7 @@ describe("marker bookkeeping", () => {
 
     runKms(result.current, [360]);
     expect(spoken).toHaveLength(1);
-    expect(spoken[0]).toContain("1 kilometre");
-    expect(spoken[0]).toContain("6:00");
-    // First split of a fresh run — no comparison to the old run's splits.
-    expect(spoken[0]).not.toMatch(/quicker|slower|rhythm|Locked in/i);
+    expect(spoken[0]).toBe("1K. Pace 6:00.");
   });
 
   it("says nothing before the first full marker", () => {
@@ -296,28 +254,53 @@ describe("pace alerts have a nag budget", () => {
 });
 
 describe("per-run variant seed", () => {
-  it("two runs with different seeds phrase the same split differently", () => {
-    /* Deterministic rotation with no seed replays the identical script
-       every run. The seed shifts the starting point of every pool. */
-    const first = renderHook(() =>
-      useAudioCues(true, "every_km", { variantSeed: 0 })
-    );
-    runKms(first.result.current, [300, 300]);
-    const a = [...spoken];
-    spoken = [];
-    cleanup();
+  it("two runs with different seeds open their alerts with a different line", () => {
+    const alertAt = (variantSeed: number) => {
+      const { result } = renderHook(() =>
+        useAudioCues(true, "every_km", { variantSeed })
+      );
+      act(() => result.current.checkPaceAlert(330, 300, 35));
+      cleanup();
+      return spoken.pop();
+    };
+    expect(alertAt(0)).not.toBe(alertAt(1));
+  });
 
-    const second = renderHook(() =>
-      useAudioCues(true, "every_km", { variantSeed: 1 })
-    );
-    runKms(second.result.current, [300, 300]);
-    const b = [...spoken];
+  it("a stretch off pace never hears the same line twice running", () => {
+    const { result } = mountCues();
+    for (let t = 0; t <= 900; t += 5)
+      act(() => {
+        result.current.checkPaceAlert(330, 300, t);
+        // The splits in between do not take a turn from the pool.
+        result.current.checkDistanceCue((t / 330) * 1000, t);
+      });
+    const alerts = spoken.filter((line) => !/Pace \d/.test(line));
+    expect(alerts).toHaveLength(3);
+    expect(alerts[0]).not.toBe(alerts[1]);
+    expect(alerts[1]).not.toBe(alerts[2]);
+  });
+});
 
-    expect(a.length).toBe(2);
-    expect(b.length).toBe(2);
-    // Same facts spoken (distance + pace), different steady clause.
-    expect(a[1]).not.toBe(b[1]);
-    expect(first).toBeTruthy();
+describe("halfway", () => {
+  it("says to hold it steady on its own, and only the fact while racing", () => {
+    const { result } = mountCues();
+    act(() => result.current.checkHalfway(5000, 10000));
+    expect(spoken).toEqual(["Halfway. Hold it steady."]);
+    act(() => {
+      result.current.reset();
+      result.current.checkHalfway(5000, 10000, true);
+    });
+    expect(spoken[1]).toBe("Halfway.");
+  });
+
+  it("does not say steady to an easy run just told to back off", () => {
+    const { result } = mountCues();
+    act(() => {
+      result.current.checkEasyCeiling(330, 360, 35);
+      result.current.checkHalfway(5000, 10000);
+    });
+    expect(spoken).toHaveLength(2);
+    expect(spoken[1]).toBe("Halfway.");
   });
 });
 
@@ -511,7 +494,29 @@ describe("useAudioCues — live ghost voice cues (Run32 step 2)", () => {
       });
     });
     expect(spoken).toHaveLength(2);
-    expect(spoken[1]).toContain("9 seconds ahead of your best.");
+    expect(spoken[1]).toBe("1K. Pace 5:00. 9 seconds ahead of your best.");
+  });
+
+  it("names the ghost once, then says the gap alone", () => {
+    const { result } = mountCues();
+    const at = (km: number, gapSec: number) =>
+      act(() =>
+        result.current.checkDistanceCue(km * 1000, km * 300, {
+          gapSec,
+          choice: "last",
+        })
+      );
+    // Off the route for the first kilometre: named when first heard.
+    act(() => result.current.checkDistanceCue(1000, 300, null));
+    at(2, -12);
+    at(3, 8);
+    at(4, 0);
+    expect(spoken).toEqual([
+      "1K. Pace 5:00.",
+      "2K. Pace 5:00. 12 seconds ahead of last time.",
+      "3K. Pace 5:00. 8 seconds behind.",
+      "4K. Pace 5:00. Level.",
+    ]);
   });
 
   it("omits the ghost clause when off route (null ghost)", () => {
@@ -544,7 +549,7 @@ describe("useAudioCues — live ghost voice cues (Run32 step 2)", () => {
         choice: "last",
       });
     });
-    expect(spoken).toEqual(["1 kilometre. 12 seconds behind last time."]);
+    expect(spoken).toEqual(["1K. 12 seconds behind last time."]);
 
     act(() => {
       result.current.reset();
@@ -554,8 +559,8 @@ describe("useAudioCues — live ghost voice cues (Run32 step 2)", () => {
       });
     });
     expect(spoken).toEqual([
-      "1 kilometre. 12 seconds behind last time.",
-      "1 kilometre. Level with your best.",
+      "1K. 12 seconds behind last time.",
+      "1K. Level with your best.",
     ]);
 
     spoken = [];

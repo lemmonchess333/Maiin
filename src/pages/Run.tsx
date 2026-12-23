@@ -90,15 +90,17 @@ import {
 } from "@/lib/sessionPlayerCheckpoint";
 import {
   judgesEasyNow,
+  speaksSplitsNow,
   judgesPaceNow,
   livePaceTarget,
   pinnedWorkPace,
   segmentsFromGuided,
   segmentsFromIntervals,
 } from "../lib/runSegments";
-import { sessionCompleteCue } from "../lib/runCueCopy";
+import { sessionCompleteCue, START_CUE } from "../lib/runCueCopy";
 import IntervalStepShell from "../components/run/IntervalStepShell";
 import TreadmillMode from "../components/run/TreadmillMode";
+import CoachVoiceSheet from "../components/run/CoachVoiceSheet";
 import RunBottomSheet from "../components/run/RunBottomSheet";
 import { RunControlButton } from "@/components/ui/RunControlButton";
 import BackToStartChip from "../components/run/BackToStartChip";
@@ -127,6 +129,12 @@ import { useHeartRateSensor } from "@/hooks/useHeartRateSensor";
 import { easyHeartRateCeiling } from "@/lib/hrZones";
 import { useConnectedTrainingPrefs } from "@/hooks/useConnectedTrainingPrefs";
 import { useWatchRunSwitch } from "@/hooks/useWatchRunSwitch";
+import {
+  chosenCoachVoice,
+  coachVoiceOf,
+  type CoachVoice,
+} from "@/lib/coachVoice";
+import { PHONE_VOICE_RATE } from "@/lib/phoneVoice";
 import { isWatchRunLocallyDisabled } from "@/lib/connectedTrainingPrefs";
 import {
   beginMoving,
@@ -373,7 +381,7 @@ export default function Run() {
   const clockSeconds = useCallback(() => Math.floor(readClock()), [readClock]);
   const gps = useGPS(timer.elapsed);
   const wakeLock = useWakeLock();
-  const { user, profile } = useAuth();
+  const { user, profile, updateProfile } = useAuth();
   const { prefs: connectedPrefs } = useConnectedTrainingPrefs();
   // The account's privacy zones, from the server, before the run starts
   // (usually at home, with a signal). A run is saved only with its zones
@@ -791,21 +799,28 @@ export default function Run() {
     enabled: phase === "active",
   });
 
-  /* Per-run cue-rotation seed. The variation pools in runCueCopy rotate
-     deterministically, so without a seed every run replays the same
-     script (same first split line, same session bookends). One draw per
+  /* Per-run cue-rotation seed. The pools in runCueCopy turn
+     deterministically, so without a seed every run opens and closes with
+     the same lines. One draw per
      mount — /run mounts fresh per run — varies it across runs while
      staying fixed within one. Plan-prefilled segments carry their own
      date-derived seed from runPlanMetadata; this one covers the cues
      built or spoken on this page. */
   const [cueSeed] = useState(() => Math.floor(Date.now() / 1000) % 9973);
 
+  /* Who calls the run. Not chosen yet: the first run with voice cues on asks
+     before it starts (`coachAsk`, the run waiting on the answer), and the
+     answer is used from then on, whatever its write does. */
+  const [coachPicked, setCoachPicked] = useState<CoachVoice | null>(null);
+  const [coachAsk, setCoachAsk] = useState<RunConfig | null>(null);
+  const coachVoice = coachPicked ?? chosenCoachVoice(profile?.coachVoice);
   const audioCues = useAudioCues(
     runConfig?.audioCues ?? true,
     runConfig?.audioCueFrequency ?? "every_km",
     {
       paceAlerts: runConfig?.paceAlerts ?? true,
-      voiceRate: runConfig?.voiceRate ?? 0.9,
+      voiceRate: runConfig?.voiceRate ?? PHONE_VOICE_RATE,
+      voice: coachVoiceOf(coachVoice),
       variantSeed: cueSeed,
     }
   );
@@ -860,6 +875,12 @@ export default function Run() {
   const judgingEasy =
     judgesEasyNow(runConfig?.activityType, player.segments, player.current) &&
     !runsByEffort(runTemplateIdOf(runConfig?.planMetadata));
+  // Repeats are counted by their reps, not by kilometres.
+  const speakingSplits = speaksSplitsNow(
+    runConfig?.activityType,
+    player.segments,
+    player.state.index
+  );
   // The bar's pace: none until the run has one to judge (Run20).
   const barPace = runConfig ? livePaceTarget(runConfig) : null;
   // A run-walk session (Run20 (5)) is running its steps. A run type picked
@@ -1413,7 +1434,7 @@ export default function Run() {
     if (recordingStartedAtRef.current !== null) return;
     stampRunStart(at);
     timer.start(at);
-    audioCues.speak("Go!");
+    audioCues.speak(START_CUE);
     haptic("go");
   };
 
@@ -1428,7 +1449,7 @@ export default function Run() {
       dispatch({ type: "START_MANUAL" });
       stampRunStart(at);
       timer.start(at);
-      audioCues.speak("Go!");
+      audioCues.speak(START_CUE);
       haptic("go");
       return;
     }
@@ -1439,8 +1460,18 @@ export default function Run() {
   const countdown = useStartCountdown(handleGo);
 
   const startingRef = useRef(false);
-  const handleStart = async (config: RunConfig) => {
+  const handleStart = async (
+    config: RunConfig,
+    coach: CoachVoice | null = coachVoice
+  ) => {
     if (startingRef.current) return;
+    if (config.audioCues && coach === null) {
+      setCoachAsk(config);
+      // A start from Home has drawn nothing yet: the page shows itself
+      // behind the question, and is what is left if it is closed.
+      setArrival("done");
+      return;
+    }
     const uid = user?.uid ?? profile?.uid;
     if (!uid || (user && auth.currentUser?.uid !== uid)) return;
     startingRef.current = true;
@@ -1554,6 +1585,16 @@ export default function Run() {
     } finally {
       startingRef.current = false;
     }
+  };
+
+  const handleCoachChosen = (voice: CoachVoice) => {
+    if (!coachAsk) return;
+    setCoachPicked(voice);
+    setCoachAsk(null);
+    void updateProfile({ coachVoice: voice });
+    handleStart(coachAsk, voice).catch((err) =>
+      logger.error("[Run] Start after choosing a coach failed", err)
+    );
   };
 
   /* Start anyway, on "Finding GPS": the clock starts at the tap, and the
@@ -2067,13 +2108,14 @@ export default function Run() {
        — and then announced it as that kilometre's pace. Same mistake the
        pace alert below already documents, on the other cue. */
     // Run20 (5): not on a run-walk, whose pace is an average over its runs
-    // and its walks, and whose every step speaks its own line.
+    // and its walks, and whose every step speaks its own line; nor among
+    // repeats, for the same reason (`speaksSplitsNow`).
     const snap = liveGhostSnapRef.current;
     const ghostCue =
       activeGhost && snap?.onRoute && snap.gapSec !== null
         ? { gapSec: snap.gapSec, choice: activeGhost.choice }
         : null;
-    if (!runWalkSession) {
+    if (!runWalkSession && speakingSplits) {
       if (ghostCue) {
         audioCues.checkDistanceCue(gps.distance, seconds, ghostCue);
         audioCues.checkGhostKmCue?.(gps.distance, ghostCue);
@@ -2165,7 +2207,7 @@ export default function Run() {
     // because templateToPrefill converts km→m at the bridge.
     const targetMeters = getDistanceTargetMeters(runConfig?.target);
     if (targetMeters > 0) {
-      audioCues.checkHalfway(gps.distance, targetMeters);
+      audioCues.checkHalfway(gps.distance, targetMeters, !!ghostCue);
       audioCues.checkFinal500(gps.distance, targetMeters);
     }
   }, [
@@ -2178,6 +2220,7 @@ export default function Run() {
     runConfig,
     judgingPace,
     runWalkSession,
+    speakingSplits,
     paceTable,
     judgingEasy,
     hr.bpm,
@@ -3196,6 +3239,7 @@ export default function Run() {
                   }
                   heat={setupHeat}
                   onShoeChange={setLaunchShoeId}
+                  phoneVoice={coachVoice === "phone"}
                   savedPreferences={{
                     autoPause: true,
                     audioCues: profile?.audioCues !== false,
@@ -3809,6 +3853,12 @@ export default function Run() {
             onBack={leaveSetup}
           />
         )}
+
+        <CoachVoiceSheet
+          open={coachAsk !== null}
+          onStart={handleCoachChosen}
+          onDismiss={() => setCoachAsk(null)}
+        />
 
         <ConfirmDialog
           open={showDiscardConfirm}

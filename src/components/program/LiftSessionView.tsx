@@ -57,6 +57,8 @@ import MiniMuscleFigure, {
   hasMuscleFigure,
 } from "@/components/social/MiniMuscleFigure";
 import { aboutMinutes, liftHeroLine } from "@/lib/homeHero";
+import { liftPhoto } from "@/lib/homePhotos";
+import { muscleGroupsOf } from "@/lib/todaySession";
 import { resolveLiftUnit } from "@/lib/liftLoad";
 import { loadContextFrom } from "@/features/program/startingLoads";
 import SkipConfirmSheet from "@/components/program/SkipConfirmSheet";
@@ -599,13 +601,13 @@ export default function LiftSessionView({
     }
   }
 
-  /* The session card's words and picture (DS3). A generated day is titled
-     with its name in the week ("Pull B", Lift19) under the day's status. A
-     name the person gave it splits at its dash, the category joining the
-     status in the eyebrow, since set whole it broke at the dash on a
-     phone. The picture is the day's main lift in its drawing, the one
-     Home's Today card shows, and opens that lift's form guide; a day with
-     no drawn lift falls back to the muscles it works. */
+  /* The session card's words and picture. A generated day is titled with
+     its name in the week ("Pull B", Lift19) under the day's status. A name
+     the person gave it splits at its dash, the category joining the status,
+     since set whole it broke at the dash on a phone. The picture is Home's
+     photograph of the same session; the small card, a day's second session,
+     draws its main lift, or the muscles it works when no lift of it is
+     drawn. */
   const sessionTitle =
     selectedWorkout && generatedDayType(selectedWorkout.dayName)
       ? { category: null, title: weekDayNames[idx] }
@@ -614,6 +616,12 @@ export default function LiftSessionView({
      lift, unless the person has moved another to the top. */
   const sessionFirstLift = selectedWorkout?.exercises[0]?.name;
   const sessionStatusLabel = LIFT_DAY_STATUS_LABEL[status];
+  /* Home's photograph of the same session (`LiftCTACard`). */
+  const sessionPhoto = liftPhoto({
+    dayType: selectedWorkout?.dayType ?? "",
+    title: sessionTitle.title,
+    muscleGroups: muscleGroupsOf(selectedWorkout ?? null),
+  });
   const sessionArt = sessionLeadArt(selectedWorkout?.exercises ?? []);
   const sessionMuscleCategories = (selectedWorkout?.exercises ?? []).map(
     (ex) => ex.movementCategory
@@ -674,7 +682,7 @@ export default function LiftSessionView({
                     editable exercise list stays its own body below. */}
               <SessionCommandCard
                 sport="lift"
-                compact={secondarySession}
+                photo={secondarySession ? null : sessionPhoto}
                 eyebrow={[sessionTitle.category, sessionStatusLabel]
                   .filter(Boolean)
                   .join(" · ")}
@@ -687,36 +695,14 @@ export default function LiftSessionView({
                       draggable={false}
                       decoding="async"
                       data-session-art={sessionArt.exerciseName}
-                      className={
-                        secondarySession
-                          ? "h-20 w-20 object-contain object-right"
-                          : "h-28 w-28 object-contain object-right @max-[19em]:h-20 @max-[19em]:w-20"
-                      }
+                      className="h-20 w-20 object-contain object-right"
                     />
                   ) : hasMuscleFigure(sessionMuscleCategories) ? (
                     <MiniMuscleFigure
                       categories={sessionMuscleCategories}
-                      className={
-                        secondarySession ? "h-16 w-auto" : "h-24 w-auto"
-                      }
+                      className="h-16 w-auto"
                     />
                   ) : undefined
-                }
-                onFigurePress={
-                  sessionArt
-                    ? () => {
-                        haptic("light");
-                        setFormGuide({
-                          name: sessionArt.exerciseName,
-                          open: true,
-                        });
-                      }
-                    : undefined
-                }
-                figureLabel={
-                  sessionArt
-                    ? `How to do ${sessionArt.exerciseName}`
-                    : undefined
                 }
                 /* Home's numbers line for the same session: the main
                    lift's weight and reps against last time, or a first
@@ -767,6 +753,7 @@ export default function LiftSessionView({
                     <InProgressStrip
                       session={liftStrip}
                       onCard
+                      raised={!secondarySession}
                       onResume={() => session.resume(resumable)}
                     />
                   ) : undefined

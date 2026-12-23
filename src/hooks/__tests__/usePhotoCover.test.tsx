@@ -1,7 +1,7 @@
 /**
- * `usePhotoCover`: how far Home's photograph runs past its hero, and the
- * mark on <html> that the status bar follows while the photograph is
- * under it.
+ * `usePhotoCover`: how far Home's photograph runs past its hero, the mark
+ * on <html> that the status bar follows while the photograph is under it,
+ * and Train's, which stays in its card.
  */
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,10 +12,10 @@ const root = document.documentElement;
 let wide = false;
 let scroll = 0;
 
-function Hero() {
+function Hero({ card }: { card?: boolean }) {
   const hero = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
-  usePhotoCover(hero, words);
+  usePhotoCover(hero, words, card);
   return (
     <div ref={hero} data-testid="hero">
       <div ref={words} data-testid="words" />
@@ -103,6 +103,28 @@ describe("usePhotoCover", () => {
     const style = getByTestId("hero").style;
     for (const side of ["top", "left", "right"])
       expect(style.getPropertyValue(`--cover-${side}`)).toBe("0px");
+    expect(root.dataset.cover).toBeUndefined();
+  });
+
+  it("keeps a card's photograph in its box on a phone, its words measured", () => {
+    const { getByTestId } = render(<Hero card />);
+    const style = getByTestId("hero").style;
+    for (const side of ["top", "left", "right"])
+      expect(style.getPropertyValue(`--cover-${side}`)).toBe("0px");
+    expect(style.getPropertyValue("--cover-words")).toBe("199px");
+  });
+
+  /* Home stays mounted behind Train: Train's card must not clear the mark
+     Home left, nor leave one of its own. */
+  it("leaves the status bar's mark to Home", () => {
+    root.dataset.cover = "top";
+    const { unmount } = render(<Hero card />);
+    scrollTo(200);
+    unmount();
+    expect(root.dataset.cover).toBe("top");
+    delete root.dataset.cover;
+    render(<Hero card />);
+    scrollTo(0);
     expect(root.dataset.cover).toBeUndefined();
   });
 });

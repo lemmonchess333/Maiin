@@ -33,8 +33,10 @@ import {
 } from "./distanceUnits";
 import type { RepeatsAt } from "./runPaces";
 import {
+  BACK_TO_EASY_CUE,
+  blockCue,
   cooldownCue,
-  floatCue,
+  FLOAT_CUE,
   hillDownCue,
   hillRepCue,
   climbCue,
@@ -111,6 +113,30 @@ export function judgesEasyNow(
 ): boolean {
   if (activityType !== "easy" && activityType !== "long") return false;
   return segments.length === 0 || current?.type === "easy";
+}
+
+/**
+ * Whether the kilometre (or mile, or five-minute) update speaks now. A
+ * session of repeats is told by its reps: a split there mixes work with
+ * rest, so its pace is of neither, and it lands on top of "Recover.". So
+ * intervals, hills, climbs, descents and a fartlek have none, and an easy
+ * run closing with strides or pick-ups has them until the first one.
+ * Continuous running keeps them: a tempo, a progression, a long run's
+ * race-pace blocks, and a time trial, which is typed `intervals` and has one
+ * piece of work with no count. A run-walk is the Run screen's to silence
+ * (Run20 (5)). `index` is the step being run.
+ */
+export function speaksSplitsNow(
+  activityType: string | undefined,
+  segments: readonly Pick<SessionSegment, "type" | "totalReps">[],
+  index: number
+): boolean {
+  const firstWork = segments.findIndex((s) => isWorkSegment(s));
+  if (firstWork === -1) return true;
+  if (activityType === "intervals")
+    return segments[firstWork].totalReps === undefined;
+  if (activityType === "easy") return index < firstWork;
+  return true;
 }
 
 /** How far past the fast end of the easy band a run goes before the easy
@@ -359,7 +385,7 @@ export function segmentsFromIntervals(
         target: { kind: "duration", seconds: shape.workDuration ?? 0 },
         rep,
         totalReps: shape.reps,
-        cue: climbCue(rep, shape.reps, seed + rep),
+        cue: climbCue(rep, shape.reps),
       });
     } else if (style.downhill) {
       // Run26 (2): downhill repeats at a controlled, easy effort.
@@ -371,7 +397,7 @@ export function segmentsFromIntervals(
         target: { kind: "duration", seconds: shape.workDuration ?? 0 },
         rep,
         totalReps: shape.reps,
-        cue: downhillCue(rep, shape.reps, seed + rep),
+        cue: downhillCue(rep, shape.reps),
       });
     } else if (style.uphill) {
       out.push({
@@ -382,7 +408,7 @@ export function segmentsFromIntervals(
         target: { kind: "duration", seconds: shape.workDuration ?? 0 },
         rep,
         totalReps: shape.reps,
-        cue: hillRepCue(rep, shape.reps, seed + rep),
+        cue: hillRepCue(rep, shape.reps),
       });
     } else if (byFeel) {
       out.push({
@@ -395,7 +421,7 @@ export function segmentsFromIntervals(
           : { kind: "duration", seconds: shape.workDuration ?? 0 },
         rep,
         totalReps: shape.reps,
-        cue: pickUpCue(rep, shape.reps, seed + rep),
+        cue: pickUpCue(rep, shape.reps),
       });
     } else {
       // Run24 (5): repeats at repetition pace or a race's pace keep their
@@ -414,7 +440,7 @@ export function segmentsFromIntervals(
         rep,
         totalReps: shape.reps,
         effort: workLabel(shape),
-        cue: intervalRepCue(rep, shape.reps, seed + rep),
+        cue: intervalRepCue(rep, shape.reps, seed),
       });
     }
     if (rep < shape.reps) {
@@ -427,7 +453,7 @@ export function segmentsFromIntervals(
               target: { kind: "duration", seconds: shape.restDuration },
               rep,
               totalReps: shape.reps,
-              cue: walkUpCue(seed + rep),
+              cue: walkUpCue(rep, shape.reps),
               eyebrow: `${EFFORT_EYEBROW.easy} · WALK UP`,
             }
           : style.uphill
@@ -438,7 +464,7 @@ export function segmentsFromIntervals(
                 target: { kind: "duration", seconds: shape.restDuration },
                 rep,
                 totalReps: shape.reps,
-                cue: hillDownCue(seed + rep),
+                cue: hillDownCue(rep, shape.reps),
                 eyebrow: `${EFFORT_EYEBROW.easy} · JOG DOWN`,
               }
             : byFeel
@@ -449,7 +475,7 @@ export function segmentsFromIntervals(
                   target: { kind: "duration", seconds: shape.restDuration },
                   rep,
                   totalReps: shape.reps,
-                  cue: pickUpEaseCue(seed + rep),
+                  cue: pickUpEaseCue(rep, shape.reps),
                   eyebrow: `${EFFORT_EYEBROW.easy} · AFTER ${rep}/${shape.reps}`,
                 }
               : {
@@ -459,7 +485,7 @@ export function segmentsFromIntervals(
                   target: { kind: "duration", seconds: shape.restDuration },
                   rep,
                   totalReps: shape.reps,
-                  cue: intervalRecoveryCue(rep, shape.reps, seed + rep),
+                  cue: intervalRecoveryCue(rep, shape.reps),
                   eyebrow: `${EFFORT_EYEBROW.easy} · AFTER REP ${rep}/${shape.reps}`,
                 }
       );
@@ -498,7 +524,7 @@ export function segmentsFromProgression(
       label: `Easy ${min(shape.easySec)} min`,
       instruction: "Conversational pace, the faster finish comes at the end",
       target: { kind: "duration", seconds: shape.easySec },
-      cue: "Easy running. Settle in, the faster finish comes at the end.",
+      cue: "Easy start. The faster finish comes later.",
       eyebrow: EFFORT_EYEBROW.easy,
     },
     {
@@ -509,7 +535,7 @@ export function segmentsFromProgression(
       ...(paceTarget ? { paceTarget } : {}),
       effort: `${min(shape.finishSec)} min to finish`,
       eyebrow: EFFORT_EYEBROW.comfortablyHard,
-      cue: "Pick it up to comfortably hard, and hold it to the finish.",
+      cue: "Pick it up. Comfortably hard to the finish.",
     },
   ];
 }
@@ -549,7 +575,7 @@ export function segmentsFromTempo(
         label: "Float",
         instruction: `${min(shape.floatSec)} min easy between tempo blocks`,
         target: { kind: "duration", seconds: shape.floatSec },
-        cue: floatCue(seed + i),
+        cue: FLOAT_CUE,
         eyebrow: EFFORT_EYEBROW.easy,
       });
     }
@@ -579,15 +605,18 @@ export function segmentsFromTempo(
         shape.workSecs.length > 1
           ? `${blockEffort} · BLOCK ${i + 1}/${shape.workSecs.length}`
           : blockEffort,
-      cue: atGoal
-        ? shape.workSecs.length > 1
-          ? `Block ${i + 1} of ${shape.workSecs.length} at ${opts?.marathonBand ? "marathon pace" : "goal race pace"}. Settle into your race rhythm.`
-          : opts?.marathonBand
-            ? "Marathon pace. Settle into your race rhythm."
-            : "Goal race pace. Settle into your race rhythm."
-        : shape.workSecs.length > 1
-          ? `Tempo block ${i + 1} of ${shape.workSecs.length}. Comfortably hard. Settle into the rhythm.`
-          : "Tempo. Comfortably hard. Settle into the rhythm.",
+      cue:
+        shape.workSecs.length === 1 && !atGoal
+          ? "Tempo. Comfortably hard."
+          : blockCue(
+              i + 1,
+              shape.workSecs.length,
+              !atGoal
+                ? "Comfortably hard."
+                : opts?.marathonBand
+                  ? "Into marathon pace."
+                  : "Into goal race pace."
+            ),
     });
   });
   out.push({
@@ -630,7 +659,7 @@ export function segmentsFromTimeTrial(
       eyebrow: "TIME TRIAL",
       target: { kind: "distance", meters: shape.distanceKm * 1000 },
       noPace: true,
-      cue: `${km} time trial. Start a little slower than feels right, then hold it to the end.`,
+      cue: `${shape.distanceKm}K time trial. Start controlled, then hold it.`,
     },
     {
       type: "cooldown",
@@ -656,7 +685,7 @@ export function segmentsFromEasy(minutes: number): SessionSegment[] {
       label: `Easy ${minutes} min`,
       instruction: "Conversational pace",
       target: { kind: "duration", seconds: minutes * 60 },
-      cue: `Easy running for ${minutes} minutes. Keep it conversational.`,
+      cue: `${minutes} minutes easy. Slow enough to talk.`,
     },
   ];
 }
@@ -668,9 +697,7 @@ export function segmentsFromEasy(minutes: number): SessionSegment[] {
  */
 export function segmentsFromEasyWithStrides(
   totalMinutes: number,
-  strides: StridesShape,
-  /** Same cross-run rotation contract as segmentsFromIntervals. */
-  seed: number = 0
+  strides: StridesShape
 ): SessionSegment[] {
   const stridesBlockSec =
     strides.reps * (strides.workSeconds + STRIDE_RECOVERY_SECONDS);
@@ -681,7 +708,7 @@ export function segmentsFromEasyWithStrides(
       label: `Easy ${min(easySec)} min`,
       instruction: "Conversational pace",
       target: { kind: "duration", seconds: easySec },
-      cue: "Easy running. Conversational pace, with strides at the end.",
+      cue: "Easy running. Strides at the end.",
       eyebrow: EFFORT_EYEBROW.easy,
     },
   ];
@@ -694,7 +721,7 @@ export function segmentsFromEasyWithStrides(
       rep,
       totalReps: strides.reps,
       effort: `Stride ${rep} of ${strides.reps}`,
-      cue: strideRepCue(rep, strides.reps, seed + rep),
+      cue: strideRepCue(rep, strides.reps),
       eyebrow: EFFORT_EYEBROW.quick,
     });
     out.push({
@@ -704,7 +731,7 @@ export function segmentsFromEasyWithStrides(
       target: { kind: "duration", seconds: STRIDE_RECOVERY_SECONDS },
       rep,
       totalReps: strides.reps,
-      cue: walkBackCue(seed + rep),
+      cue: walkBackCue(rep, strides.reps),
       eyebrow: "WALK",
     });
   }
@@ -754,7 +781,7 @@ export function segmentsFromLongWithRacePaceBlocks(
       label: `Easy ${compact(easyKm)} ${u}`,
       instruction: `Conversational pace, the ${raceName} pace blocks come later`,
       target: { kind: "distance", meters: Math.round(easyKm * 1000) },
-      cue: `Easy running. Settle in, the ${raceName} pace blocks come later.`,
+      cue: "Easy running. The harder blocks come later.",
       eyebrow: EFFORT_EYEBROW.easy,
     },
   ];
@@ -774,7 +801,7 @@ export function segmentsFromLongWithRacePaceBlocks(
       totalReps: blocks.reps,
       effort: `${compact(blocks.blockKm)} ${u} @ ${named}`,
       eyebrow: `${heading} · BLOCK ${rep}/${blocks.reps}`,
-      cue: `Block ${rep} of ${blocks.reps} at ${named}. Settle into your race rhythm.`,
+      cue: blockCue(rep, blocks.reps, `Into ${named}.`),
     });
     if (rep < blocks.reps) {
       out.push({
@@ -784,7 +811,7 @@ export function segmentsFromLongWithRacePaceBlocks(
         target: { kind: "distance", meters: Math.round(blocks.floatKm * 1000) },
         rep,
         totalReps: blocks.reps,
-        cue: "Easy now. Let your breathing settle before the next block.",
+        cue: BACK_TO_EASY_CUE,
         eyebrow: `${EFFORT_EYEBROW.easy} · AFTER BLOCK ${rep}/${blocks.reps}`,
       });
     }
@@ -794,7 +821,7 @@ export function segmentsFromLongWithRacePaceBlocks(
     label: `Easy ${compact(blocks.finishKm)} ${u}`,
     instruction: "Easy to the finish",
     target: { kind: "distance", meters: Math.round(blocks.finishKm * 1000) },
-    cue: "Easy running to the finish. The blocks are done.",
+    cue: "Blocks done. Easy home.",
     eyebrow: EFFORT_EYEBROW.easy,
   });
   return out;
@@ -814,9 +841,7 @@ export function segmentsFromEasyWithPickUps(
     workSeconds: number;
     easySeconds: number;
     warmupSeconds: number;
-  },
-  /** Same cross-run rotation contract as segmentsFromIntervals. */
-  seed: number = 0
+  }
 ): SessionSegment[] {
   const blockSec =
     pickUps.reps * pickUps.workSeconds +
@@ -836,7 +861,7 @@ export function segmentsFromEasyWithPickUps(
       label: `Easy ${min(warmupSec)} min`,
       instruction: "Conversational pace, the pick-ups come after",
       target: { kind: "duration", seconds: warmupSec },
-      cue: "Easy running. Settle in, the pick-ups come after.",
+      cue: "Easy running. Pick-ups come later.",
       eyebrow: EFFORT_EYEBROW.easy,
     },
   ];
@@ -850,7 +875,7 @@ export function segmentsFromEasyWithPickUps(
       totalReps: pickUps.reps,
       effort: `${work} pick-up`,
       eyebrow: `${EFFORT_EYEBROW.comfortablyHard} · ${rep}/${pickUps.reps}`,
-      cue: pickUpCue(rep, pickUps.reps, seed + rep),
+      cue: pickUpCue(rep, pickUps.reps),
     });
     if (rep < pickUps.reps) {
       out.push({
@@ -860,7 +885,7 @@ export function segmentsFromEasyWithPickUps(
         target: { kind: "duration", seconds: pickUps.easySeconds },
         rep,
         totalReps: pickUps.reps,
-        cue: pickUpEaseCue(seed + rep),
+        cue: pickUpEaseCue(rep, pickUps.reps),
         eyebrow: `${EFFORT_EYEBROW.easy} · AFTER ${rep}/${pickUps.reps}`,
       });
     }
@@ -871,7 +896,7 @@ export function segmentsFromEasyWithPickUps(
       label: `Easy ${min(finishSec)} min`,
       instruction: "Conversational pace to the end",
       target: { kind: "duration", seconds: finishSec },
-      cue: "Easy running to the end. The pick-ups are done.",
+      cue: "Pick-ups done. Easy to the end.",
       eyebrow: EFFORT_EYEBROW.easy,
     });
   }
@@ -884,11 +909,7 @@ export function segmentsFromEasyWithPickUps(
  * carries a pace. The running is easy, by feel, and an average over runs
  * and walks is not a running pace anyone could aim at.
  */
-export function segmentsFromRunWalk(
-  shape: RunWalkShape,
-  /** Same cross-run rotation contract as segmentsFromIntervals. */
-  seed: number = 0
-): SessionSegment[] {
+export function segmentsFromRunWalk(shape: RunWalkShape): SessionSegment[] {
   const runs = shape.runSecs.length;
   const out: SessionSegment[] = [
     {
@@ -897,7 +918,7 @@ export function segmentsFromRunWalk(
       instruction: "Brisk walk to warm up",
       target: { kind: "duration", seconds: shape.warmupWalkSec },
       eyebrow: "WARM-UP",
-      cue: runWalkWarmupCue(shape.warmupWalkSec, seed),
+      cue: runWalkWarmupCue(shape.warmupWalkSec),
     },
   ];
   shape.runSecs.forEach((seconds, i) => {
@@ -909,7 +930,7 @@ export function segmentsFromRunWalk(
       target: { kind: "duration", seconds },
       ...(runs > 1 ? { rep, totalReps: runs } : {}),
       eyebrow: runs > 1 ? `RUN ${rep}/${runs}` : "RUN",
-      cue: runWalkRunCue(rep, runs, seconds, seed + rep),
+      cue: runWalkRunCue(rep, runs, seconds),
     });
     const walk = shape.walkSecs[i];
     if (rep < runs && walk) {
@@ -921,7 +942,7 @@ export function segmentsFromRunWalk(
         rep,
         totalReps: runs,
         eyebrow: "WALK",
-        cue: runWalkWalkCue(rep, runs, walk, seed + rep),
+        cue: runWalkWalkCue(rep, runs, walk),
       });
     }
   });
@@ -931,7 +952,7 @@ export function segmentsFromRunWalk(
     instruction: "Easy walk to finish",
     target: { kind: "duration", seconds: shape.cooldownWalkSec },
     eyebrow: "COOL-DOWN",
-    cue: runWalkCooldownCue(shape.cooldownWalkSec, seed),
+    cue: runWalkCooldownCue(shape.cooldownWalkSec),
   });
   return out;
 }

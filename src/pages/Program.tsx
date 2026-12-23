@@ -30,11 +30,11 @@ import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import OpenDayCard from "@/components/program/OpenDayCard";
 import ProgrammeRunSection from "@/components/program/ProgrammeRunSection";
 import ProgramOfflineBanner from "@/components/program/ProgramOfflineBanner";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
-import Card from "@/components/ui/Card";
 import { IconButton } from "@/components/ui/IconButton";
 import { Collapse } from "@/components/ui/Collapse";
 import { buttonClasses } from "@/components/ui/buttonClasses";
@@ -71,7 +71,6 @@ import {
 } from "@/lib/layOutWeek";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { runSessionName } from "@/lib/runSessionAbout";
-import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 const ScheduleLayoutSheet = lazyRetry(
   () => import("@/components/program/ScheduleLayoutSheet")
 );
@@ -101,7 +100,7 @@ import { toast } from "@/lib/toast";
 import { resolveDayPagerDelta } from "@/lib/dayPagerSwipe";
 import { useRunFitnessAutoDerive } from "@/hooks/useRunFitnessAutoDerive";
 import { useRacePredictionCapture } from "@/hooks/useRacePredictionLog";
-import { ProgramSkeleton } from "@/components/LoadingSkeleton";
+import { TrainSkeleton } from "@/components/LoadingSkeleton";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { track as trackProgrammeEvent } from "@/lib/programmeAnalytics";
 import TrackProgrammeSectionView from "@/components/program/TrackProgrammeSectionView";
@@ -443,7 +442,7 @@ function ProgramInner() {
   });
 
   if (loading) {
-    return <ProgramSkeleton />;
+    return <TrainSkeleton />;
   }
 
   if (!programState || !prescription) {
@@ -1019,12 +1018,6 @@ function ProgramInner() {
     return null;
   })();
 
-  const bleed: "lift" | "run" | null = hasLiftOnView
-    ? "lift"
-    : hasRunOnView || (liftDayCount === 0 && !isRestDay)
-      ? "run"
-      : null;
-
   const deloadBannerNode = (
     <TrackProgrammeSectionView section="deload_banner">
       <DeloadBanner
@@ -1065,7 +1058,6 @@ function ProgramInner() {
     <PageShell
       {...pullBindProps}
       title="Train"
-      bleed={bleed}
       banner={<ProgramOfflineBanner />}
       subtitle={unifiedSubtitle}
       subtitleBelow
@@ -1331,7 +1323,7 @@ function ProgramInner() {
         </TrackProgrammeSectionView>
       )}
 
-      {/* ── Calm Rest Day card when selected calendar day has no Lift or Run ── */}
+      {/* ── A day with nothing of the plan on it: rest, or what was done ── */}
       {isRestDay && selectedLayoutDay && (
         <div
           className="space-y-3"
@@ -1341,49 +1333,24 @@ function ProgramInner() {
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
         >
-          <Card tone="flat" className="space-y-3">
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-muted-foreground">
-                {formatShortWeekdayDayMonth(parseLocalDate(selectedDate))}
-              </p>
-              <h2 className="text-h2 font-extrabold leading-tight text-foreground">
-                {selectedLayoutDay.rest === "race"
-                  ? "Rest before your race"
-                  : "Rest day"}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {selectedLayoutDay.rest === "race"
-                  ? "Legs off today so you arrive fresh on the start line."
-                  : "Recovery is part of the plan. Jump ahead or log a light session if you want to move."}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {liftDayCount > 0 && todayIndex >= 0 && !allComplete && (
-                <Button
-                  variant="secondary"
-                  size="md"
-                  onClick={() => {
-                    haptic("light");
-                    const nextDate = dateHoldingLift(todayIndex);
-                    if (nextDate) selectDate(nextDate);
-                    else selectOverflowLift(todayIndex);
-                  }}
-                >
-                  Next lift ({weekDayNames[todayIndex]})
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="md"
-                onClick={() => {
-                  haptic("light");
-                  openQuickStart();
-                }}
-              >
-                Quick start
-              </Button>
-            </div>
-          </Card>
+          <OpenDayCard
+            day={selectedLayoutDay}
+            workouts={recentWorkouts}
+            runs={claims.runs}
+            nextLift={
+              liftDayCount > 0 && todayIndex >= 0 && !allComplete
+                ? {
+                    name: weekDayNames[todayIndex],
+                    onOpen: () => {
+                      const nextDate = dateHoldingLift(todayIndex);
+                      if (nextDate) selectDate(nextDate);
+                      else selectOverflowLift(todayIndex);
+                    },
+                  }
+                : null
+            }
+            onQuickStart={openQuickStart}
+          />
           {!shouldMountRunSection && deloadBannerNode}
         </div>
       )}
@@ -1404,7 +1371,9 @@ function ProgramInner() {
           refreshRef={runSectionRefreshRef}
           controlledDateKey={selectedDate}
           unifiedMode
-          secondarySession={runSecondaryOnDoubleDay}
+          secondarySession={
+            runSecondaryOnDoubleDay || (hasLiftOnView && !hasRunOnView)
+          }
           hideNonRunDayCard={
             (hasLiftOnView || isRestDay) && !explicitRunDeepLink
           }

@@ -105,6 +105,7 @@ vi.mock("@/lib/auth", () => ({
     profile: {
       uid: "recording-test",
       runMode: "freeform",
+      coachVoice: "phone",
       ...(h.runFitness ? { runFitness: h.runFitness } : {}),
     },
   }),
@@ -942,6 +943,30 @@ describe("a run-walk's announcements", () => {
     expect(h.timeCue).not.toHaveBeenCalled();
   });
 
+  /* Repeats, for the same reason: a kilometre with a rest jog in it has a
+     pace of neither. A time trial is typed as intervals and is one piece of
+     running, so it keeps them. */
+  it.each([
+    ["5x1k", false],
+    ["hills_8x60s", false],
+    ["time_trial_5k", true],
+  ])("on %s: spoken %s", async (id, spoken) => {
+    const { config } = RUN_TEMPLATES.find((t) => t.id === id)!;
+    await resumeFromSnapshot("active", {
+      activityType: "intervals",
+      segments: config.timeTrial
+        ? segmentsFromTimeTrial(config.timeTrial)
+        : segmentsFromIntervals(config.intervals!, "km", 0, config),
+      planMetadata: {
+        ...freeformPlanMetadata("freeform"),
+        planSource: "url_template",
+        actualTemplateId: id,
+      },
+    });
+    expect(h.distanceCue.mock.calls.length > 0).toBe(spoken);
+    expect(h.timeCue.mock.calls.length > 0).toBe(spoken);
+  });
+
   it("are an easy run's as before", async () => {
     await resumeFromSnapshot("active");
     expect(h.distanceCue).toHaveBeenCalled();
@@ -1083,7 +1108,7 @@ describe("the trace's clock follows the run's", () => {
     await skipCountdown();
     expect(h.gpsCalls).toEqual(["start", "resume"]);
     expect(h.timerStart).toHaveBeenCalledExactlyOnceWith(T0 - 400);
-    expect(h.speak).toHaveBeenCalledWith("Go!");
+    expect(h.speak).toHaveBeenCalledWith("Go.");
     act(() => {
       vi.advanceTimersByTime(3000);
     });
