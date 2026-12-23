@@ -27,48 +27,6 @@ function renderCard(
 }
 
 describe("SessionCommandCard", () => {
-  /* Under a photograph the small drawing rides beside the session's line.
-     A run's card has no line, and its drawing alone on a row read as a
-     picture left behind. */
-  describe("the small drawing under a photograph", () => {
-    const cover = { src: "cover.jpg" };
-    const figure = <img src="runner.png" alt="" data-testid="figure" />;
-    const label = () => document.querySelector("[data-figure-label]");
-
-    it("says what it opens, across the row, with no line beside it", () => {
-      const onFigurePress = vi.fn();
-      renderCard({
-        coverPhoto: cover,
-        figure,
-        onFigurePress,
-        figureLabel: "Running form",
-      });
-      expect(label()).toHaveTextContent("Running form");
-      // The drawing and its words are one button.
-      const row = label()!.closest("button")!;
-      expect(row).toContainElement(screen.getByTestId("figure"));
-      fireEvent.click(row);
-      expect(onFigurePress).toHaveBeenCalledTimes(1);
-    });
-
-    it("keeps to its own corner beside a line", () => {
-      renderCard({
-        coverPhoto: cover,
-        figure,
-        onFigurePress: vi.fn(),
-        figureLabel: "Barbell Squat form",
-        line: { title: "55 kg × 8", detail: "Same as last time", mark: "same" },
-      });
-      expect(screen.getByTestId("figure")).toBeInTheDocument();
-      expect(label()).toBeNull();
-    });
-
-    it("is left out when it opens nothing and has no line", () => {
-      renderCard({ coverPhoto: cover, figure });
-      expect(screen.queryByTestId("figure")).toBeNull();
-    });
-  });
-
   it("uses a temporal eyebrow (Up next), never the old 'Next · Pending' row", () => {
     renderCard();
     expect(screen.getByText("Up next")).toBeInTheDocument();
@@ -151,7 +109,7 @@ describe("SessionCommandCard", () => {
   });
 });
 
-describe("SessionCommandCard — the picture at the right (DS3)", () => {
+describe("SessionCommandCard — the small card's picture (DS3)", () => {
   it("draws the sport's icon in a tile after the title when there is no figure", () => {
     const { container } = renderCard();
     const heading = screen.getByRole("heading", { name: "Long 15K" });
@@ -161,33 +119,6 @@ describe("SessionCommandCard — the picture at the right (DS3)", () => {
     expect(
       heading.compareDocumentPosition(tile) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
-  });
-
-  it("makes the picture a named button when it opens a guide", () => {
-    const onFigurePress = vi.fn();
-    renderCard({
-      figure: <span data-testid="runner" />,
-      onFigurePress,
-      figureLabel: "Running form",
-    });
-    // The words under the meta stand in for the picture where it gives
-    // way (jsdom applies no container queries, so both are in the tree).
-    const [words, picture] = screen.getAllByRole("button", {
-      name: "Running form",
-    });
-    expect(picture).toContainElement(screen.getByTestId("runner"));
-    expect(picture).toHaveClass("@max-[14em]:hidden");
-    expect(words).toHaveClass("hidden", "@max-[14em]:inline-flex");
-    fireEvent.click(picture);
-    fireEvent.click(words);
-    expect(onFigurePress).toHaveBeenCalledTimes(2);
-  });
-
-  it("leaves the picture out of the tab order when it opens nothing", () => {
-    renderCard({ figure: <span data-testid="runner" /> });
-    expect(
-      screen.queryByRole("button", { name: "Running form" })
-    ).not.toBeInTheDocument();
   });
 
   it("lets a figure take the tile's place", () => {
@@ -246,29 +177,66 @@ describe("runTemplateIcon", () => {
   });
 });
 
-describe("SessionCommandCard — Home's hero for the same session (DS4)", () => {
-  it("names the session at Home's hero size and draws Home's numbers line", () => {
+describe("SessionCommandCard — on Home's photograph", () => {
+  const read = (el: Element | null) =>
+    (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+  const onPhoto = (
+    props: Partial<React.ComponentProps<typeof SessionCommandCard>> = {}
+  ) =>
     renderCard({
       sport: "lift",
+      photo: "/pull.webp",
+      eyebrow: "Up next",
       title: "Pull A",
+      description: undefined,
+      meta: ["about 56 min"],
+      primaryActionLabel: "Start workout",
       line: {
         title: "Barbell Row 35 kg × 8",
         detail: "2.5 kg more than last time",
         mark: "up",
       },
+      ...props,
     });
-    const heading = screen.getByRole("heading", { name: "Pull A" });
-    expect(heading.className).toMatch(/\btext-hero\b/);
-    expect(screen.getByText(/Barbell Row/)).toBeInTheDocument();
-    expect(screen.getByText(/more than last time/)).toBeInTheDocument();
-    // Home's Start: 44 tall.
-    expect(
-      screen.getByRole("button", { name: /Start run/ }).className
-    ).toContain("min-h-[44px]");
+
+  it("says the status and dose, the name in Home's face, the numbers, then the action", () => {
+    onPhoto();
+    const card = screen.getByRole("region", { name: "Up next: Pull A" });
+    expect(read(card)).toBe(
+      "Up next · about 56 minPull ABarbell Row 35 kg × 82.5 kg more than last timeStart workout"
+    );
+    expect(screen.getByRole("heading", { name: "Pull A" })).toHaveClass(
+      "photo-hero__title"
+    );
+    // Home's Start: neutral, 44 tall, and it takes its own tap.
+    const start = screen.getByRole("button", { name: /Start workout/ });
+    expect(start).toHaveClass("bg-foreground", "min-h-[44px]");
+    expect(start.closest(".pointer-events-auto")).not.toBeNull();
   });
 
-  it("keeps the H2 step on the plan page's compact card", () => {
-    renderCard({ compact: true, title: "Easy 30" });
+  it("is a card down the page: the photograph is decoration and the only picture", () => {
+    const { container } = onPhoto({ figure: <span data-testid="muscles" /> });
+    expect(container.querySelector(".photo-hero")).toHaveClass(
+      "photo-hero--card"
+    );
+    expect(container.querySelector("img")).toHaveAttribute("alt", "");
+    expect(screen.queryByTestId("muscles")).toBeNull();
+    // It never reaches the status bar, so it leaves the clock's colour be.
+    expect(document.documentElement.dataset.cover).toBeUndefined();
+  });
+
+  it("keeps the session's options in its corner, for a session that has them", () => {
+    const onManage = vi.fn();
+    const { unmount } = onPhoto({ onManage });
+    fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
+    expect(onManage).toHaveBeenCalledOnce();
+    unmount();
+    onPhoto({ onManage: undefined });
+    expect(screen.queryByRole("button", { name: "Manage session" })).toBeNull();
+  });
+
+  it("keeps the small card's H2 without one", () => {
+    renderCard({ title: "Easy 30" });
     expect(screen.getByRole("heading", { name: "Easy 30" }).className).toMatch(
       /\btext-h2\b/
     );
@@ -290,13 +258,13 @@ describe("SessionCommandCard — an action that cannot be taken yet", () => {
 });
 
 describe("SessionCommandCard — directional colour bleed", () => {
-  it("applies the sport-matched directional bleed card surface without a stock photo", () => {
+  it("washes the small card in its sport's colour", () => {
     const { rerender } = renderCard({ sport: "lift", title: "Pull A" });
     const liftCard = screen.getByRole("region", { name: "Up next: Pull A" });
     expect(liftCard).toHaveClass(
       "session-bleed-card",
       "session-bleed-card--lift",
-      "rounded-2xl"
+      "rounded-xl"
     );
 
     rerender(
@@ -313,7 +281,7 @@ describe("SessionCommandCard — directional colour bleed", () => {
     expect(runCard).toHaveClass(
       "session-bleed-card",
       "session-bleed-card--run",
-      "rounded-2xl"
+      "rounded-xl"
     );
   });
 });

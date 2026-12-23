@@ -28,7 +28,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   act,
-  cleanup,
   render,
   screen,
   fireEvent,
@@ -419,7 +418,7 @@ describe("ProgrammeRunSection — the no-run card names the day it is on", () =>
     }));
 
   /* The day is the card's title, on the same SessionCommandCard as a
-     planned run: the 25px heading and the full-width Start. It was a
+     planned run: its photograph and the full-width Start. It was a
      hand-built small card, a 14px bold "No run scheduled" over a 12px
      line, beside the Lift tab's full-size card. */
   it("says lift day on a lift-only day, not rest day", () => {
@@ -433,8 +432,8 @@ describe("ProgrammeRunSection — the no-run card names the day it is on", () =>
       makeProgramState([])
     );
     const title = screen.getByRole("heading", { name: "Lift day" });
-    // Home's hero size for a session's name (DS4).
-    expect(title.className).toContain("text-hero");
+    // Home's face and size for a session's name.
+    expect(title).toHaveClass("photo-hero__title");
     expect(
       screen.getByText("Head out for a free run if you like.")
     ).toBeInTheDocument();
@@ -462,50 +461,25 @@ describe("ProgrammeRunSection — the no-run card names the day it is on", () =>
     expect(screen.queryByRole("heading", { name: "Lift day" })).toBeNull();
   });
 
-  it("opens the running form guide from the runner", async () => {
-    renderSection(
-      {
-        ...commonProps(),
-        profile: makeProfile({
-          weekSchedule: scheduleWithTodayAs("rest"),
-        } as Partial<UserProfile>),
-      },
-      makeProgramState([])
-    );
-    // The words under the card's lines stand in for the runner where it
-    // gives way.
-    const [words, runner] = screen.getAllByRole("button", {
-      name: "Running form",
-    });
-    expect(runner).toHaveClass("@max-[14em]:hidden");
-    expect(words).toHaveClass("hidden", "@max-[14em]:inline-flex");
-    fireEvent.click(runner);
-    expect(
-      await screen.findByRole("region", { name: "Running form guide" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("Land under your hips, not out front.")
-    ).toBeInTheDocument();
-  });
-
-  it("draws the easy runner beside the words", () => {
-    const { container } = renderSection(
-      {
-        ...commonProps(),
-        profile: makeProfile({
-          weekSchedule: scheduleWithTodayAs("rest"),
-        } as Partial<UserProfile>),
-      },
-      makeProgramState([])
-    );
-    expect(
-      screen.getByRole("heading", { name: "Rest day" })
-    ).toBeInTheDocument();
-    expect(
-      container
-        .querySelector('img[src$="/form-art/run-easy.webp"]')
-        ?.closest('[aria-hidden="true"]')
-    ).not.toBeNull();
+  it("shows a rest photograph on a rest day and a run's on a lift day", () => {
+    const photo = (type: "lift" | "rest") => {
+      const { container, unmount } = renderSection(
+        {
+          ...commonProps(),
+          profile: makeProfile({
+            weekSchedule: scheduleWithTodayAs(type),
+          } as Partial<UserProfile>),
+        },
+        makeProgramState([])
+      );
+      const src = container
+        .querySelector(".photo-hero--card img")
+        ?.getAttribute("src");
+      unmount();
+      return src;
+    };
+    expect(photo("rest")).toMatch(/home-rest-/);
+    expect(photo("lift")).toMatch(/home-run-/);
   });
 });
 
@@ -979,19 +953,64 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("draws the runner on the run card, the fast stride for a tempo", () => {
-    const runnerOnCard = () =>
-      screen
-        .getByRole("button", { name: "Start run" })
-        .closest("section")!
-        .querySelector('img[src*="/form-art/"]')
-        ?.getAttribute("src");
-    const props = commonProps();
+  /* One picture a card: the photograph on the day's card, the runner on
+     the small one, a day's second session. */
+  it("shows the run's photograph by its kind, and the runner on the small card", () => {
+    const today = (
+      templateId: string,
+      type: "easy" | "tempo",
+      secondarySession = false
+    ) => {
+      const { container, unmount } = renderWith(
+        <ProgrammeRunSection
+          {...commonProps()}
+          secondarySession={secondarySession}
+          programState={makeProgramState([
+            makeRunDay({
+              id: `runday_${templateId}`,
+              templateId,
+              type,
+              status: "planned",
+              date: TODAY_KEY,
+              dayIndex: TODAY_DOW,
+            }),
+          ])}
+        />
+      );
+      const card = within(container).getByRole("region", {
+        name: /^Due today: /,
+      });
+      const pictures = [...card.querySelectorAll("img")].map((img) =>
+        img.getAttribute("src")
+      );
+      unmount();
+      return pictures;
+    };
+    expect(today("easy_30", "easy")).toEqual([
+      expect.stringMatching(/home-run-(city|stone|street|night)/),
+    ]);
+    expect(today("tempo_20", "tempo")).toEqual([
+      expect.stringMatching(/home-run-tempo/),
+    ]);
+    expect(today("easy_30", "easy", true)).toEqual([
+      expect.stringMatching(/\/form-art\/run-easy\.webp$/),
+    ]);
+    expect(today("tempo_20", "tempo", true)).toEqual([
+      expect.stringMatching(/\/form-art\/run-fast\.webp$/),
+    ]);
+  });
+
+  /* The runner on the card opened it; a photograph of someone else does
+     not say it would, so it has its own words under the card. */
+  it("opens the running form guide from under the day's run", async () => {
     renderWith(
       <ProgrammeRunSection
-        {...props}
+        {...commonProps()}
+        unifiedMode
+        controlledDateKey={TODAY_KEY}
         programState={makeProgramState([
           makeRunDay({
+            id: "runday_today",
             status: "planned",
             date: TODAY_KEY,
             dayIndex: TODAY_DOW,
@@ -999,24 +1018,13 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
         ])}
       />
     );
-    expect(runnerOnCard()).toMatch(/\/form-art\/run-easy\.webp$/);
-    cleanup();
-    renderWith(
-      <ProgrammeRunSection
-        {...props}
-        programState={makeProgramState([
-          makeRunDay({
-            id: "runday_tempo_20",
-            templateId: "tempo_20",
-            type: "tempo",
-            status: "planned",
-            date: TODAY_KEY,
-            dayIndex: TODAY_DOW,
-          }),
-        ])}
-      />
-    );
-    expect(runnerOnCard()).toMatch(/\/form-art\/run-fast\.webp$/);
+    fireEvent.click(screen.getByRole("button", { name: "Running form" }));
+    expect(
+      await screen.findByRole("region", { name: "Running form guide" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Land under your hips, not out front.")
+    ).toBeInTheDocument();
   });
 
   it("says a recovery week is easy runs, in words", () => {
@@ -1075,12 +1083,14 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
         pendingConfirmation: false,
       },
     } as Partial<UserProfile>);
-    // The meta line sets each token in its own span; read it whole. It
-    // opens with the dose: the plan position is not on the card.
+    // The facts line sets each token in its own span; read it whole. It
+    // opens with the day's status, then the dose: the plan position is not
+    // on the card.
     const metaLine = () =>
       Array.from(document.querySelectorAll("p"))
         .map((el) => el.textContent ?? "")
-        .find((text) => /^\d+ min\b/.test(text));
+        .find((text) => /^Due today · \d+ min\b/.test(text))
+        ?.replace("Due today · ", "");
     const renderToday = (templateId: string) =>
       renderWith(
         <ProgrammeRunSection
@@ -1137,7 +1147,7 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
       );
       const metaLine = Array.from(document.querySelectorAll("p"))
         .map((el) => el.textContent ?? "")
-        .find((text) => /^about \d+ min\b/.test(text));
+        .find((text) => /^Due today · about \d+ min\b/.test(text));
       // On main: "about 40 min · 4:45–4:53 /km", the interval band.
       expect(metaLine).toBeDefined();
       expect(metaLine).not.toMatch(/\/km/);
@@ -1248,7 +1258,8 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
     const metaLine = () =>
       Array.from(document.querySelectorAll("p"))
         .map((el) => el.textContent ?? "")
-        .find((text) => /^15 km\b/.test(text));
+        .find((text) => /^Due today · 15 km\b/.test(text))
+        ?.replace("Due today · ", "");
     const renderToday = (extra: Partial<UserProfile>) =>
       renderWith(
         <ProgrammeRunSection
@@ -2506,7 +2517,7 @@ describe("ProgrammeRunSection — the selector is a CALENDAR week", () => {
       "false"
     );
     expect(
-      screen.getByRole("region", { name: /^Up next · Sat\s12\sSep: Easy 30$/ })
+      screen.getByRole("region", { name: "Up next: Easy 30" })
     ).toBeInTheDocument();
     const viewBtn = screen.getByRole("button", { name: "View run" });
     expect(viewBtn).toBeInTheDocument();
@@ -2558,8 +2569,8 @@ describe("ProgrammeRunSection — the run card's one short meta line", () => {
     );
     const meta = Array.from(document.querySelectorAll("p"))
       .map((el) => el.textContent ?? "")
-      .find((text) => /^30 min\b/.test(text));
-    expect(meta).toBe("30 min · Z2 120–140 bpm");
+      .find((text) => /^Due today · 30 min\b/.test(text));
+    expect(meta).toBe("Due today · 30 min · Z2 120–140 bpm");
   });
 });
 
@@ -2721,22 +2732,22 @@ describe("ProgrammeRunSection — one run is up next", () => {
   it("calls the runs after the next one upcoming", () => {
     renderSection(commonProps(), week());
     expect(
-      screen.getByRole("region", { name: /^Up next · Tue\s20\sOct/ })
+      screen.getByRole("region", { name: "Up next: Easy 30" })
     ).toBeVisible();
     open("Easy 30");
-    expect(screen.getByRole("region", { name: /^Up next · / })).toBeVisible();
+    expect(screen.getByRole("region", { name: /^Up next: / })).toBeVisible();
     open("Easy 30 + strides");
-    expect(screen.getByRole("region", { name: /^Upcoming · / })).toBeVisible();
+    expect(screen.getByRole("region", { name: /^Upcoming: / })).toBeVisible();
     open("Long 15K");
-    expect(screen.getByRole("region", { name: /^Upcoming · / })).toBeVisible();
+    expect(screen.getByRole("region", { name: /^Upcoming: / })).toBeVisible();
   });
 
   it("moves Up next on when the run before is skipped", () => {
     renderSection(commonProps(), week("skipped"));
     open("Easy 30 + strides");
-    expect(screen.getByRole("region", { name: /^Up next · / })).toBeVisible();
+    expect(screen.getByRole("region", { name: /^Up next: / })).toBeVisible();
     open("Long 15K");
-    expect(screen.getByRole("region", { name: /^Upcoming · / })).toBeVisible();
+    expect(screen.getByRole("region", { name: /^Upcoming: / })).toBeVisible();
   });
 });
 

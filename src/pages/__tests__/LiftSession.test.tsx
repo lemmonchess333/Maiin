@@ -140,7 +140,7 @@ describe("a lift's own page", () => {
       screen.getByRole("heading", { level: 1, name: names()[0] })
     ).toHaveClass("sr-only");
     expect(
-      screen.getByRole("heading", { level: 3, name: names()[0] })
+      screen.getByRole("heading", { level: 2, name: names()[0] })
     ).toBeInTheDocument();
     for (const exercise of state.workouts[0].exercises) {
       expect(

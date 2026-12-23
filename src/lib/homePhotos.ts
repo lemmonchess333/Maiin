@@ -21,7 +21,8 @@ import { parseLocalDate } from "@/lib/dateHelpers";
 import type { RunTemplate } from "@/lib/workoutTemplates";
 
 /**
- * The photograph behind Home's session (owner, 22 December 2026).
+ * The photograph behind a day's session, on Home and on Train (owner, 22
+ * December 2026). Both ask here, so one session has one picture.
  *
  * Which one is decided by the session, not at random: a lift by what the
  * day trains and its letter in the week ("Pull B" keeps its own picture

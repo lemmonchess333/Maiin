@@ -93,6 +93,7 @@ import {
 } from "@/lib/crossTraining";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { restPhoto, runPhoto } from "@/lib/homePhotos";
 import { runPoseFor, runPoseUrl } from "@/lib/runPoses";
 import RunFormSheet from "@/components/run/RunFormSheet";
 import FreeRunRecent from "@/components/run/FreeRunRecent";
@@ -308,8 +309,8 @@ interface ProgrammeRunSectionProps {
   /** In unified mode on a lift-only or rest day, let Program.tsx own the
    *  day's card rather than rendering a duplicate Lift day / Rest day run card. */
   hideNonRunDayCard?: boolean;
-  /** Hybrid double day where a lift leads above: render the run command card
-   *  compact with a secondary Start button so one primary CTA leads the screen. */
+  /** A lift leads above: draw the run's card small, with a secondary Start,
+   *  so one photograph and one primary button lead the screen. */
   secondarySession?: boolean;
 }
 
@@ -449,12 +450,21 @@ export default function ProgrammeRunSection({
   const raceElapsedDismissKey = `${storageUid}:tropos.dismiss.raceElapsed.${thisWeekKeyForDismissal}`;
   // Run13 (RUN-02): the proactive Adjust-this-week sheet.
   const [adjustOpen, setAdjustOpen] = useState(false);
-  // The running form guide, opened from the runner on the run cards.
+  // The running form guide, opened from under the day's run.
   const [runFormOpen, setRunFormOpen] = useState(false);
-  const openRunForm = () => {
-    haptic();
-    setRunFormOpen(true);
-  };
+  const runFormLink = (
+    <Button
+      variant="ghost"
+      className="gap-2 px-0 text-xs font-normal text-muted-foreground hover:bg-transparent"
+      onClick={() => {
+        haptic();
+        setRunFormOpen(true);
+      }}
+    >
+      <Footprints className="size-3.5 shrink-0" aria-hidden="true" />
+      Running form
+    </Button>
+  );
   // Run14: when the sheet is opened from the ease-week nudge it lands
   // straight on the easier preview; the normal "Adjust this week" entry
   // clears this so it still opens on the intent chooser.
@@ -1150,9 +1160,9 @@ export default function ProgrammeRunSection({
 
   // Selected-day card eyebrow — temporal status relative to the SELECTED
   // date (Due today / Tomorrow / Pending for a past-but-startable slot / Up
-  // next for the first run still to do / Upcoming after it). The card
-  // always leads with the calendar date too (selectedDateLabel), so the
-  // user never loses their place after tapping around the selector.
+  // next for the first run still to do / Upcoming after it). The date is
+  // the week's, above the card, where the day is picked and stays marked;
+  // only a day with no run is named by it (selectedDateLabel).
   const selectedEyebrow = runCardStatus(
     selectedDateKey,
     { today: todayKeyDerivation, tomorrow: tomorrowKeyDerivation },
@@ -1566,25 +1576,24 @@ export default function ProgrammeRunSection({
             title="Pick your pace today"
             description="Easy, tempo, long or just go."
             meta={[]}
-            /* Home's free run draws the easy runner; so does this card,
-               as a planned run's does, where it had the icon tile. */
+            photo={secondarySession ? null : runPhoto(null, todayKeyDerivation)}
             figure={
               <img
                 src={runPoseUrl(runPoseFor(undefined))}
                 alt=""
                 draggable={false}
                 decoding="async"
-                className="h-28 w-auto"
+                className="h-20 w-auto"
               />
             }
-            onFigurePress={openRunForm}
-            figureLabel="Running form"
             primaryActionLabel="Start run"
+            primaryActionVariant={secondarySession ? "secondary" : undefined}
             onPrimaryAction={() => {
               haptic();
               navigate("/run");
             }}
           />
+          <div className="px-3">{runFormLink}</div>
           {weekNotices}
           <NonRaceGoalProgress
             goal={profile.nonRaceGoal}
@@ -1958,21 +1967,21 @@ export default function ProgrammeRunSection({
                     <div className="space-y-2">
                       <SessionCommandCard
                         sport="run"
-                        compact={secondarySession}
+                        photo={
+                          secondarySession
+                            ? null
+                            : runPhoto(selectedTemplate?.type, selectedDateKey)
+                        }
                         figure={
                           <img
                             src={runPoseUrl(runPoseFor(selectedTemplate?.type))}
                             alt=""
                             draggable={false}
                             decoding="async"
-                            className={
-                              secondarySession ? "h-20 w-auto" : "h-28 w-auto"
-                            }
+                            className="h-20 w-auto"
                           />
                         }
-                        onFigurePress={openRunForm}
-                        figureLabel="Running form"
-                        eyebrow={`${selectedEyebrow} · ${selectedDateLabel}`}
+                        eyebrow={selectedEyebrow}
                         title={selectedName}
                         /* Run21 (2): the session's one feel line. Its shape
                      is "What it is", in "Why this run" below. */
@@ -2044,7 +2053,7 @@ export default function ProgrammeRunSection({
                         }}
                       />
                       {unifiedMode ? (
-                        <div className="px-3">
+                        <div className="flex flex-wrap items-start gap-x-5 px-3 [&>details[open]]:basis-full">
                           <RunPlanPurpose
                             purpose={selectedPurpose.purpose}
                             template={
@@ -2058,6 +2067,7 @@ export default function ProgrammeRunSection({
                             run={selectedRun.runDay}
                             runDays={runDays}
                           />
+                          {runFormLink}
                         </div>
                       ) : (
                         <div className="divide-y divide-border/40 rounded-2xl border border-border/50 bg-card px-3.5 surface-flat dark:border-transparent">
@@ -2106,25 +2116,30 @@ export default function ProgrammeRunSection({
                     // offers a free run.
                     <SessionCommandCard
                       sport="run"
-                      compact={secondarySession}
+                      photo={
+                        secondarySession
+                          ? null
+                          : selectedRun.isCompleted ||
+                              selectedRun.status === "skipped"
+                            ? runPhoto(selectedTemplate?.type, selectedDateKey)
+                            : selectedDay.scheduleType === "lift"
+                              ? runPhoto(null, selectedDateKey)
+                              : restPhoto(selectedDateKey)
+                      }
                       figure={
                         <img
                           src={runPoseUrl("run-easy")}
                           alt=""
                           draggable={false}
                           decoding="async"
-                          className={
-                            secondarySession ? "h-20 w-auto" : "h-28 w-auto"
-                          }
+                          className="h-20 w-auto"
                         />
                       }
-                      onFigurePress={openRunForm}
-                      figureLabel="Running form"
                       eyebrow={
                         selectedRun.isCompleted
-                          ? `Done · ${selectedDateLabel}`
+                          ? "Done"
                           : selectedRun.status === "skipped"
-                            ? `Skipped · ${selectedDateLabel}`
+                            ? "Skipped"
                             : selectedDateLabel
                       }
                       title={
@@ -2168,8 +2183,8 @@ export default function ProgrammeRunSection({
                         selectedRun.isCompleted && selectedSavedRunId ? (
                           <div className="space-y-2">
                             <Button
-                              variant="sport"
-                              size="lg"
+                              variant="secondary"
+                              className="text-base"
                               fullWidth
                               onClick={() => {
                                 haptic();

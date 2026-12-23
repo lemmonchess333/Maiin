@@ -39,10 +39,14 @@ export function usePhotoIsCard(): boolean {
  * The cover over the status bar (`.ds-safe-top-occluder`) and its text
  * colour (`systemChrome.ts`) both follow it. A tab kept mounted out of
  * sight cleans its effects up, so the mark leaves with the page.
+ *
+ * `card`: the photograph is a card down the page (Train's), so it stays in
+ * its box, never reaches the status bar, and only its words are measured.
  */
 export function usePhotoCover(
   ref: RefObject<HTMLElement | null>,
-  words: RefObject<HTMLElement | null>
+  words: RefObject<HTMLElement | null>,
+  card = false
 ): void {
   useLayoutEffect(() => {
     const hero = ref.current;
@@ -52,6 +56,7 @@ export function usePhotoCover(
     let foot = 0;
 
     const mark = () => {
+      if (card) return;
       const next =
         foot <= 0 || window.scrollY >= foot
           ? null
@@ -65,7 +70,7 @@ export function usePhotoCover(
     const measure = () => {
       const box = hero.getBoundingClientRect();
       if (box.width === 0) return;
-      const full = !wide?.matches;
+      const full = !card && !wide?.matches;
       const set = (name: string, px: number) =>
         hero.style.setProperty(name, `${full ? Math.max(0, px) : 0}px`);
       set("--cover-top", box.top + window.scrollY);
@@ -97,7 +102,7 @@ export function usePhotoCover(
       observer?.disconnect();
       window.removeEventListener("resize", measure);
       window.removeEventListener("scroll", mark);
-      delete root.dataset.cover;
+      if (!card) delete root.dataset.cover;
     };
-  }, [ref, words]);
+  }, [ref, words, card]);
 }

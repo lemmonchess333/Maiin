@@ -1,7 +1,8 @@
 /**
- * The photographs behind Home's session (src/assets/home/README.md): which
- * one a day gets, that every file is recorded and shown, and that the words
- * and the header stay readable over the brightest spot of each.
+ * The photographs behind a day's session on Home and Train
+ * (src/assets/home/README.md): which one a day gets, that every file is
+ * recorded and shown, and that the words stay readable over the brightest
+ * spot of each, at the size each page draws it.
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -125,12 +126,13 @@ function shade(selector: string): { alpha: number; px: number | null }[] {
   }));
 }
 
-/* A 390 pt iPhone: the photograph is 65% of 844 pt tall, under a 47 pt
-   status bar, with a two-line hero's words on it. */
-const W = 390;
-const H = 549;
+/* A 390 pt iPhone. Home's photograph is 65% of 844 pt tall, under a 47 pt
+   status bar, with a two-line hero's words on it. Train's is a card in the
+   page's 16 pt margins, 46% of the height, its own shade under the header
+   left out; its words are a run's, whose facts take two lines. */
+const HOME = { W: 390, H: 549, WORDS: 197 };
+const CARD = { W: 358, H: 388, WORDS: 245 };
 const SAFE_TOP = 47;
-const WORDS = 197;
 const GROUND = [14, 14, 17];
 
 const channel = (v: number) => {
@@ -164,15 +166,33 @@ describe("the words on them", () => {
   const white = luminance([244, 244, 246]);
   /** `--muted-foreground` on a photograph, 240 6% 88%. */
   const quiet = luminance([223, 223, 226]);
-  const words = H - WORDS;
-  /* [what, its colour, the ratio it needs, top, foot, left, right] */
-  const LINES = [
-    ["the date", white, 4.5, 86, 108, 16, 112],
-    ["the plan's week", quiet, 4.5, 86, 108, 112, 250],
-    ["the facts", white, 4.5, words - 1, words + 22, 16, 360],
-    ["the title", white, 3, words + 28, words + 88, 16, 330],
-    ["the numbers", white, 4.5, words + 90, words + 140, 16, 300],
-  ] as const;
+  /** Where a page's words start, and [what, its colour, the ratio it
+   *  needs, top, foot, left, right] of each line. */
+  type Line = readonly [string, number, number, number, number, number, number];
+  const homeWords = HOME.H - HOME.WORDS;
+  const cardWords = CARD.H - CARD.WORDS;
+  const PAGES: [string, typeof HOME, Line[]][] = [
+    [
+      "Home",
+      HOME,
+      [
+        ["the date", white, 4.5, 86, 108, 16, 112],
+        ["the plan's week", quiet, 4.5, 86, 108, 112, 250],
+        ["the facts", white, 4.5, homeWords - 1, homeWords + 22, 16, 360],
+        ["the title", white, 3, homeWords + 28, homeWords + 88, 16, 330],
+        ["the numbers", white, 4.5, homeWords + 90, homeWords + 140, 16, 300],
+      ],
+    ],
+    [
+      "Train",
+      CARD,
+      [
+        ["the facts", white, 4.5, cardWords - 1, cardWords + 46, 16, 342],
+        ["the title", white, 3, cardWords + 50, cardWords + 110, 16, 342],
+        ["what it is", quiet, 4.5, cardWords + 112, cardWords + 160, 16, 342],
+      ],
+    ],
+  ];
 
   it("reads the shades' stops from the stylesheet", () => {
     expect(top).toHaveLength(3);
@@ -182,48 +202,62 @@ describe("the words on them", () => {
     expect(css).toContain("height: calc(var(--cover-words, 230px) + 150px);");
   });
 
-  it.each(files)("are readable over the brightest of %s", async (file) => {
-    const image = sharp(resolve(DIR, file));
-    const { width, height } = await image.metadata();
-    const scale = Math.max(W / width!, H / height!);
-    const w = Math.round(width! * scale);
-    const h = Math.round(height! * scale);
-    const { data, info } = await image
-      .resize(w, h)
-      .extract({
-        left: Math.floor((w - W) / 2),
-        // `object-position: 50% 30%`
-        top: Math.round((h - H) * 0.3),
-        width: W,
-        height: H,
-      })
-      .removeAlpha()
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    expect([info.width, info.height, info.channels]).toEqual([W, H, 3]);
-
-    for (const [what, colour, needs, y0, y1, x0, x1] of LINES) {
-      const under: number[] = [];
-      for (let y = y0; y < y1; y += 1) {
-        const shades = [
-          alphaAt(foot, WORDS + 150, y - (H - WORDS - 150)),
-          alphaAt(top, SAFE_TOP + 170, y),
-        ];
-        for (let x = x0; x < x1; x += 1) {
-          const i = (y * W + x) * 3;
-          under.push(
-            luminance(
-              GROUND.map((g, c) =>
-                shades.reduce((v, a) => v * (1 - a) + g * a, data[i + c])
-              )
-            )
-          );
-        }
-      }
-      // The brightest fiftieth of what is under the line.
-      under.sort((a, b) => a - b);
-      const bright = under[Math.floor(under.length * 0.98)];
-      expect(contrast(colour, bright), what).toBeGreaterThanOrEqual(needs);
-    }
+  it("draws Train's card at the size measured here, with no header shade", () => {
+    expect(css).toContain("min-height: clamp(340px, 46svh, 420px);");
+    expect(css).toMatch(
+      /\.photo-hero--card > \.photo-hero__photo::after \{[^}]*background: none;/
+    );
   });
+
+  const cases = PAGES.flatMap(([page, size, lines]) =>
+    files.map((file) => [page, file, size, lines] as const)
+  );
+  it.each(cases)(
+    "on %s are readable over the brightest of %s",
+    async (page, file, size, lines) => {
+      const { W, H, WORDS } = size;
+      const image = sharp(resolve(DIR, file));
+      const { width, height } = await image.metadata();
+      const scale = Math.max(W / width!, H / height!);
+      const w = Math.round(width! * scale);
+      const h = Math.round(height! * scale);
+      const { data, info } = await image
+        .resize(w, h)
+        .extract({
+          left: Math.floor((w - W) / 2),
+          // `object-position: 50% 30%`
+          top: Math.round((h - H) * 0.3),
+          width: W,
+          height: H,
+        })
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      expect([info.width, info.height, info.channels]).toEqual([W, H, 3]);
+
+      for (const [what, colour, needs, y0, y1, x0, x1] of lines) {
+        const under: number[] = [];
+        for (let y = y0; y < y1; y += 1) {
+          const shades = [
+            alphaAt(foot, WORDS + 150, y - (H - WORDS - 150)),
+            page === "Home" ? alphaAt(top, SAFE_TOP + 170, y) : 0,
+          ];
+          for (let x = x0; x < x1; x += 1) {
+            const i = (y * W + x) * 3;
+            under.push(
+              luminance(
+                GROUND.map((g, c) =>
+                  shades.reduce((v, a) => v * (1 - a) + g * a, data[i + c])
+                )
+              )
+            );
+          }
+        }
+        // The brightest fiftieth of what is under the line.
+        under.sort((a, b) => a - b);
+        const bright = under[Math.floor(under.length * 0.98)];
+        expect(contrast(colour, bright), what).toBeGreaterThanOrEqual(needs);
+      }
+    }
+  );
 });

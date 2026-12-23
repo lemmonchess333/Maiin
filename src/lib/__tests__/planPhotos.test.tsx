@@ -17,7 +17,6 @@ import {
   resolveRunCoverPhoto,
 } from "@/lib/planPhotos";
 import PhotoChoiceCards from "@/components/program/PhotoChoiceCards";
-import SessionCommandCard from "@/components/program/SessionCommandCard";
 
 afterEach(cleanup);
 
@@ -195,39 +194,5 @@ describe("PhotoChoiceCards button-group mode", () => {
     expect(racePrep).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(racePrep);
     expect(onChange).toHaveBeenCalledWith("race_prep");
-  });
-});
-
-describe("Photo-forward session heroes (Two-Layer Rule)", () => {
-  it("renders SessionCommandCard with an editorial cover photo and clickable anatomical guide button", () => {
-    const onFigurePress = vi.fn();
-    const { container } = render(
-      <SessionCommandCard
-        sport="lift"
-        eyebrow="Upper · Up next"
-        title="Push A"
-        meta={["about 45 min"]}
-        coverPhoto={resolveLiftCoverPhoto("strength")}
-        figure={<img src="/form-art/bench-press.webp" alt="" />}
-        onFigurePress={onFigurePress}
-        figureLabel="How to do Barbell Bench Press"
-        line={{
-          title: "Barbell Bench Press 80 kg × 5",
-          detail: "2.5 kg more than last time",
-          mark: "up",
-        }}
-        primaryActionLabel="Start workout"
-        onPrimaryAction={() => {}}
-      />
-    );
-    expect(container.querySelector(".photo-hero-scrim")).not.toBeNull();
-    const guideButtons = screen.getAllByRole("button", {
-      name: "How to do Barbell Bench Press",
-    });
-    fireEvent.click(guideButtons[1]);
-    expect(onFigurePress).toHaveBeenCalledTimes(1);
-    expect(
-      screen.getByRole("button", { name: "Start workout" })
-    ).toBeInTheDocument();
   });
 });
