@@ -29,8 +29,10 @@ state="$(git rev-parse --absolute-git-dir 2>/dev/null)/claude-check" || exit 0
 mkdir -p "$state"
 
 # The working tree as git would commit it, new files included: written from
-# a copy of the index, so nothing is staged.
-cp "$(git rev-parse --git-path index)" "$state/index" 2>/dev/null || true
+# a copy of the index, so nothing is staged. `-p` keeps the index's own time:
+# git reads a same-size file again only when it is no older than the index,
+# and a copy stamped now hid an edit made in the second git last wrote it.
+cp -p "$(git rev-parse --git-path index)" "$state/index" 2>/dev/null || true
 tree=$(GIT_INDEX_FILE="$state/index" git add -A . 2>/dev/null && GIT_INDEX_FILE="$state/index" git write-tree 2>/dev/null)
 tree="${tree:-none}@$(git merge-base HEAD origin/main 2>/dev/null)"
 [ "$(cat "$state/settled" 2>/dev/null)" = "$tree" ] && exit 0
