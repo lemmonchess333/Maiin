@@ -1,0 +1,1390 @@
+{
+  "about": [
+    "The exercises whose form guide still steps through drawings, ordered by how likely a clip is to come out right.",
+    "tier: 1 one simple path, 2 a big change of position or floor work, 3 several positions or a walk, \"still\" stays drawings.",
+    "down goes from first to last and up comes back. With via, down is a list, one prompt for each hop first, via…, last, and up closes the loop (null: it does not come back).",
+    "Add style to the end of every prompt. Paths are under public/."
+  ],
+  "style": "It is one single movement: it starts at once from the first picture, goes straight to the last picture, and never dips first, goes past the end or comes back. The camera is locked: no zoom, pan or cut, and the person and equipment stay exactly the same size and in the same place. The background stays pure black. It is the same clean white anatomical illustration throughout: the same single person with the same body and proportions, the same line work, the same purple muscles in the same places. The head stays a plain blank shape with no eyes, nose, mouth or hair, as in the picture. Nothing is added that is not in the picture. Smooth, controlled, even speed, no text.",
+  "clips": [
+    {
+      "id": "lateral-raise",
+      "tier": 1,
+      "first": "form-frames/lateral-raise/3.webp",
+      "last": "form-frames/lateral-raise/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with a dumbbell in each hand lowers both arms until the dumbbells are at the sides, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
+      "up": "A person standing with a dumbbell in each hand raises both arms out to the sides to shoulder height, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
+      "note": "Its purple is pinker than most sets (hue 254; most are 244)."
+    },
+    {
+      "id": "lat-pulldown",
+      "tier": 1,
+      "first": "form-frames/lat-pulldown/4.webp",
+      "last": "form-frames/lat-pulldown/1.webp",
+      "aspect": "9:16",
+      "down": "A person sitting at a lat pulldown machine with the bar at the chest lets the bar rise until the arms are straight overhead, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The seat, hips and legs do not move.",
+      "up": "A person sitting at a lat pulldown machine with both arms straight overhead on the bar pulls the bar straight down to the top of the chest, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The seat, hips and legs do not move.",
+      "note": ""
+    },
+    {
+      "id": "barbell-curl",
+      "tier": 1,
+      "first": "form-frames/barbell-curl/4.webp",
+      "last": "form-frames/barbell-curl/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with a barbell held in both hands, palms up, lowers the bar from the shoulders until the arms are straight, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "up": "A person standing with a barbell held in both hands, palms up, curls the bar from straight arms up to the shoulders, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "note": ""
+    },
+    {
+      "id": "db-curl",
+      "tier": 1,
+      "first": "form-frames/db-curl/3.webp",
+      "last": "form-frames/db-curl/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with a dumbbell in each hand, palms up, lowers both dumbbells until the arms are straight, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "up": "A person standing with a dumbbell in each hand, palms up, curls both dumbbells up to the shoulders, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "note": "Its purple is pinker than most sets (hue 252; most are 244)."
+    },
+    {
+      "id": "hammer-curl",
+      "tier": 1,
+      "first": "form-frames/hammer-curl/3.webp",
+      "last": "form-frames/hammer-curl/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with a dumbbell in each hand, palms facing in, lowers both dumbbells until the arms are straight, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "up": "A person standing with a dumbbell in each hand, palms facing in, curls both dumbbells up to the shoulders, palms still facing in, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "note": "Its purple is deeper than most sets (hue 250; most are 244)."
+    },
+    {
+      "id": "ez-bar-curl",
+      "tier": 1,
+      "first": "form-frames/ez-bar-curl/3.webp",
+      "last": "form-frames/ez-bar-curl/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with an EZ bar in both hands lowers the bar until the arms are straight, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "up": "A person standing with an EZ bar in both hands curls the bar up to the shoulders, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "note": "Its purple is much pinker than most sets (hue 273; most are 244)."
+    },
+    {
+      "id": "reverse-barbell-curl",
+      "tier": 1,
+      "first": "form-frames/reverse-barbell-curl/3.webp",
+      "last": "form-frames/reverse-barbell-curl/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with a barbell held palms down lowers the bar until the arms are straight, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "up": "A person standing with a barbell held palms down curls the bar up to the shoulders, palms still down, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "note": "Its purple is much pinker than most sets (hue 273; most are 244)."
+    },
+    {
+      "id": "cable-curl",
+      "tier": 1,
+      "first": "form-frames/cable-curl/3.webp",
+      "last": "form-frames/cable-curl/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing at a low cable with a straight bar lowers the bar until the arms are straight, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "up": "A person standing at a low cable with a straight bar curls the bar up to the shoulders, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "note": "Its purple is much pinker than most sets (hue 270; most are 244)."
+    },
+    {
+      "id": "front-raise",
+      "tier": 1,
+      "first": "form-frames/front-raise/3.webp",
+      "last": "form-frames/front-raise/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with a dumbbell in each hand lowers both straight arms until the dumbbells are at the thighs, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
+      "up": "A person standing with a dumbbell in each hand raises both straight arms in front to shoulder height, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
+      "note": "Its purple is deeper than most sets (hue 250; most are 244)."
+    },
+    {
+      "id": "overhead-extension",
+      "tier": 1,
+      "first": "form-frames/overhead-extension/3.webp",
+      "last": "form-frames/overhead-extension/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with one dumbbell held behind the head in both hands straightens the arms until the dumbbell is overhead, stops exactly there as in the last picture and goes no further. The upper arms stay upright; feet, legs and torso do not move.",
+      "up": "A person standing with one dumbbell held overhead in both hands bends the elbows until the dumbbell is behind the head, stops exactly there as in the last picture and goes no further. The upper arms stay upright; feet, legs and torso do not move.",
+      "note": ""
+    },
+    {
+      "id": "preacher-curl",
+      "tier": 1,
+      "first": "form-frames/preacher-curl/3.webp",
+      "last": "form-frames/preacher-curl/1.webp",
+      "aspect": "9:16",
+      "down": "A person sitting at a preacher bench with a barbell curled up lowers the bar until the arms are almost straight on the pad, stops exactly there as in the last picture and goes no further. The upper arms stay on the pad; bench, torso and legs do not move.",
+      "up": "A person sitting at a preacher bench with a barbell, arms almost straight on the pad, curls the bar up towards the shoulders, stops exactly there as in the last picture and goes no further. The upper arms stay on the pad; bench, torso and legs do not move.",
+      "note": "Its purple is much pinker than most sets (hue 272; most are 244)."
+    },
+    {
+      "id": "concentration-curl",
+      "tier": 1,
+      "first": "form-frames/concentration-curl/3.webp",
+      "last": "form-frames/concentration-curl/1.webp",
+      "aspect": "9:16",
+      "down": "A person sitting with one elbow against the inner thigh and a dumbbell in that hand lowers the dumbbell until the arm is straight, stops exactly there as in the last picture and goes no further. The elbow stays on the thigh; the torso, legs and other arm do not move.",
+      "up": "A person sitting with one elbow against the inner thigh and a dumbbell in that hand curls the dumbbell up to the shoulder, stops exactly there as in the last picture and goes no further. The elbow stays on the thigh; the torso, legs and other arm do not move.",
+      "note": "Its purple is much pinker than most sets (hue 274; most are 244)."
+    },
+    {
+      "id": "cross-body-hammer-curl",
+      "tier": 1,
+      "first": "form-frames/cross-body-hammer-curl/3.webp",
+      "last": "form-frames/cross-body-hammer-curl/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with a dumbbell in each hand lowers one dumbbell from the opposite shoulder until the arm is straight, stops exactly there as in the last picture and goes no further. The other arm, feet, legs and torso do not move.",
+      "up": "A person standing with a dumbbell in each hand curls one dumbbell across the chest to the opposite shoulder, stops exactly there as in the last picture and goes no further. The other arm, feet, legs and torso do not move.",
+      "note": "Its purple is much pinker than most sets (hue 279; most are 244)."
+    },
+    {
+      "id": "barbell-upright-row",
+      "tier": 1,
+      "first": "form-frames/barbell-upright-row/3.webp",
+      "last": "form-frames/barbell-upright-row/1.webp",
+      "aspect": "16:9",
+      "down": "A person standing with a barbell held in front lowers the bar from the chest until the arms are straight, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
+      "up": "A person standing with a barbell held in front pulls the bar straight up to the chest, elbows leading and high, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
+      "note": "Its purple is much pinker than most sets (hue 271; most are 244)."
+    },
+    {
+      "id": "reverse-grip-cable-pushdown",
+      "tier": 1,
+      "first": "form-frames/reverse-grip-cable-pushdown/4.webp",
+      "last": "form-frames/reverse-grip-cable-pushdown/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing at a high cable with a short bar held palms up lets the bar rise until the forearms are level with the floor, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "up": "A person standing at a high cable with a short bar held palms up pushes the bar down until the arms are straight, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "note": "The card's drawing (3) is not the end of the rep; 4 is."
+    },
+    {
+      "id": "rope-tricep-pushdown",
+      "tier": 1,
+      "first": "form-frames/rope-tricep-pushdown/1.webp",
+      "last": "form-frames/rope-tricep-pushdown/5.webp",
+      "aspect": "9:16",
+      "down": "A person standing at a high cable with a rope in both hands pushes the rope down until the arms are straight and the ends spread apart, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "up": "A person standing at a high cable with a rope in both hands lets the rope rise until the forearms are level with the floor, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "note": ""
+    },
+    {
+      "id": "single-arm-cable-pushdown",
+      "tier": 1,
+      "first": "form-frames/single-arm-cable-pushdown/1.webp",
+      "last": "form-frames/single-arm-cable-pushdown/3.webp",
+      "aspect": "9:16",
+      "down": "A person standing at a high cable with a handle in one hand pushes the handle down until the arm is straight, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arm, other arm and feet do not move.",
+      "up": "A person standing at a high cable with a handle in one hand lets the handle rise until the forearm is level with the floor, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arm, other arm and feet do not move.",
+      "note": "Its purple is much pinker than most sets (hue 284; most are 244)."
+    },
+    {
+      "id": "cable-lateral-raise",
+      "tier": 1,
+      "first": "form-frames/cable-lateral-raise/4.webp",
+      "last": "form-frames/cable-lateral-raise/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing beside a low cable with the handle in the far hand lowers the arm until the hand is in front of the thigh, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The other arm, feet and tower do not move.",
+      "up": "A person standing beside a low cable with the handle in the far hand raises the straight arm out to shoulder height, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The other arm, feet and tower do not move.",
+      "note": "Its purple is much pinker than most sets (hue 269; most are 244)."
+    },
+    {
+      "id": "bayesian-cable-curl",
+      "tier": 1,
+      "first": "form-frames/bayesian-cable-curl/3.webp",
+      "last": "form-frames/bayesian-cable-curl/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with their back to a low cable, one hand on the handle, lowers the handle until the arm is straight behind the body, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The other arm and the feet do not move.",
+      "up": "A person standing with their back to a low cable, one hand on the handle, curls the handle up to the shoulder, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The other arm and the feet do not move.",
+      "note": "Its purple is much pinker than most sets (hue 267; most are 244)."
+    },
+    {
+      "id": "overhead-cable-tricep-extension",
+      "tier": 1,
+      "first": "form-frames/overhead-cable-tricep-extension/1.webp",
+      "last": "form-frames/overhead-cable-tricep-extension/3.webp",
+      "aspect": "9:16",
+      "down": "A person facing away from a cable with the rope behind the head straightens the arms up and forward overhead, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms, feet and tower do not move.",
+      "up": "A person facing away from a cable, arms straight, the rope overhead, bends the elbows until the rope is behind the head, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms, feet and tower do not move.",
+      "note": ""
+    },
+    {
+      "id": "pallof-press",
+      "tier": 1,
+      "first": "form-frames/pallof-press/3.webp",
+      "last": "form-frames/pallof-press/1.webp",
+      "aspect": "16:9",
+      "down": "A person standing side on to a cable with both hands on the handle, arms straight in front, brings the handle back to the chest, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The torso does not turn; feet and tower do not move.",
+      "up": "A person standing side on to a cable with both hands on the handle at the chest presses the handle straight out from the chest, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The torso does not turn; feet and tower do not move.",
+      "note": "Has a lit floor strip, which most sets do not. Its purple is pinker than most sets (hue 259; most are 244)."
+    },
+    {
+      "id": "seated-row",
+      "tier": 1,
+      "first": "form-frames/seated-row/2026-10-27/3.webp",
+      "last": "form-frames/seated-row/2026-10-27/1.webp",
+      "aspect": "9:16",
+      "down": "A person sitting at a low cable row with the handle at the ribs lets the handle go forward until the arms are straight, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The seat, legs and feet do not move.",
+      "up": "A person sitting at a low cable row with straight arms on the handle rows the handle to the ribs, elbows close to the body, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The seat, legs and feet do not move.",
+      "note": ""
+    },
+    {
+      "id": "leg-extension",
+      "tier": 1,
+      "first": "form-frames/leg-extension/3.webp",
+      "last": "form-frames/leg-extension/1.webp",
+      "aspect": "16:9",
+      "down": "A person sitting in a leg extension machine with straight legs lowers the feet until the knees are bent to a right angle, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and thighs do not move.",
+      "up": "A person sitting in a leg extension machine with bent knees straightens both legs until the feet are level with the knees, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and thighs do not move.",
+      "note": ""
+    },
+    {
+      "id": "smith-shoulder-press",
+      "tier": 1,
+      "first": "form-frames/smith-shoulder-press/4.webp",
+      "last": "form-frames/smith-shoulder-press/1.webp",
+      "aspect": "9:16",
+      "down": "A person sitting in a Smith machine with the bar overhead lowers the bar straight down to the upper chest, stops exactly there as in the last picture and goes no further. The bar moves only up and down its rails. The seat, torso and legs do not move.",
+      "up": "A person sitting in a Smith machine with the bar at the upper chest presses the bar straight up until the arms are straight, stops exactly there as in the last picture and goes no further. The bar moves only up and down its rails. The seat, torso and legs do not move.",
+      "note": "The posts run off the top and bottom of the drawing. Its purple is much pinker than most sets (hue 268; most are 244)."
+    },
+    {
+      "id": "smith-machine-squat",
+      "tier": 1,
+      "first": "form-frames/smith-machine-squat/3.webp",
+      "last": "form-frames/smith-machine-squat/1.webp",
+      "aspect": "9:16",
+      "down": "A person deep in a squat under the bar of a Smith machine stands up until the hips and knees are straight, stops exactly there as in the last picture and goes no further. The bar moves only up and down its rails. The frame and feet do not move.",
+      "up": "A person standing under the bar of a Smith machine lowers into the deep squat, stops exactly there as in the last picture and goes no further. The bar moves only up and down its rails. The frame and feet do not move.",
+      "note": "Its purple is much pinker than most sets (hue 272; most are 244)."
+    },
+    {
+      "id": "smith-bench-press",
+      "tier": 1,
+      "first": "form-frames/smith-bench-press/2026-10-27/1.webp",
+      "last": "form-frames/smith-bench-press/2026-10-27/3.webp",
+      "aspect": "9:16",
+      "down": "A person lying on a bench in a Smith machine lowers the bar straight down to the chest, stops exactly there as in the last picture and goes no further. The bar moves only up and down its rails. The bench, head, hips and feet do not move.",
+      "up": "A person lying on a bench in a Smith machine presses the bar straight up until the arms are straight, stops exactly there as in the last picture and goes no further. The bar moves only up and down its rails. The bench, head, hips and feet do not move.",
+      "note": "Whiter and flatter than most sets, with fewer muscle lines. Its purple is much pinker than most sets (hue 273; most are 244)."
+    },
+    {
+      "id": "incline-bench",
+      "tier": 1,
+      "first": "form-frames/incline-bench/1.webp",
+      "last": "form-frames/incline-bench/3.webp",
+      "aspect": "16:9",
+      "down": "A person lying on an incline bench with a barbell lowers the bar to the upper chest, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "up": "A person lying on an incline bench with a barbell presses the bar up until the arms are straight, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "note": "Its purple is much pinker than most sets (hue 273; most are 244)."
+    },
+    {
+      "id": "barbell-floor-press",
+      "tier": 1,
+      "first": "form-frames/barbell-floor-press/1.webp",
+      "last": "form-frames/barbell-floor-press/4.webp",
+      "aspect": "16:9",
+      "down": "A person lying on the floor under a barbell, knees bent, lowers the bar until the upper arms rest on the floor, stops exactly there as in the last picture and goes no further. The head, hips, feet and rack do not move.",
+      "up": "A person lying on the floor under a barbell, knees bent, presses the bar up until the arms are straight, stops exactly there as in the last picture and goes no further. The head, hips, feet and rack do not move.",
+      "note": "Its purple is much pinker than most sets (hue 271; most are 244)."
+    },
+    {
+      "id": "decline-db-press",
+      "tier": 1,
+      "first": "form-frames/decline-db-press/1.webp",
+      "last": "form-frames/decline-db-press/3.webp",
+      "aspect": "16:9",
+      "down": "A person lying on a decline bench with a dumbbell in each hand presses both dumbbells up until the arms are straight, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "up": "A person lying on a decline bench with a dumbbell in each hand lowers both dumbbells to the sides of the chest, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "note": "Its purple is much pinker than most sets (hue 267; most are 244)."
+    },
+    {
+      "id": "decline-bench",
+      "tier": 1,
+      "first": "form-frames/decline-bench/3.webp",
+      "last": "form-frames/decline-bench/1.webp",
+      "aspect": "16:9",
+      "down": "A person lying on a decline bench with a barbell presses the bar up until the arms are straight, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "up": "A person lying on a decline bench with a barbell lowers the bar to the lower chest, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "note": ""
+    },
+    {
+      "id": "close-grip-bench",
+      "tier": 1,
+      "first": "form-frames/close-grip-bench/2026-10-27/1.webp",
+      "last": "form-frames/close-grip-bench/2026-10-27/3.webp",
+      "aspect": "16:9",
+      "down": "A person lying on a bench holding a barbell with a narrow grip lowers the bar to the lower chest, elbows close to the body, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "up": "A person lying on a bench holding a barbell with a narrow grip presses the bar up until the arms are straight, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "note": "Whiter and flatter than most sets, with fewer muscle lines. Its purple is deeper than most sets (hue 251; most are 244)."
+    },
+    {
+      "id": "skull-crushers",
+      "tier": 1,
+      "first": "form-frames/skull-crushers/4.webp",
+      "last": "form-frames/skull-crushers/1.webp",
+      "aspect": "9:16",
+      "down": "A person lying on a bench with a barbell lowered above the forehead straightens the elbows until the bar is over the chest, stops exactly there as in the last picture and goes no further. The upper arms do not move. The bench, head, hips and feet do not move.",
+      "up": "A person lying on a bench with a barbell over the chest on straight arms bends only the elbows to lower the bar to the forehead, stops exactly there as in the last picture and goes no further. The upper arms do not move. The bench, head, hips and feet do not move.",
+      "note": "The card's drawing (3) is half way down; 4 is the bottom. Whiter and flatter than most sets, with fewer muscle lines."
+    },
+    {
+      "id": "jm-press",
+      "tier": 1,
+      "first": "form-frames/jm-press/1.webp",
+      "last": "form-frames/jm-press/3.webp",
+      "aspect": "9:16",
+      "down": "A person lying on a bench holding a barbell with a narrow grip lowers the bar towards the throat, elbows forward, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "up": "A person lying on a bench holding a barbell with a narrow grip presses the bar up until the arms are straight, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "note": "Whiter and flatter than most sets, with fewer muscle lines."
+    },
+    {
+      "id": "db-flyes",
+      "tier": 1,
+      "first": "form-frames/db-flyes/3.webp",
+      "last": "form-frames/db-flyes/1.webp",
+      "aspect": "16:9",
+      "down": "A person lying on a bench with a dumbbell in each hand brings both dumbbells up and together over the chest, elbows softly bent, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "up": "A person lying on a bench with a dumbbell in each hand opens both arms wide until the dumbbells are level with the chest, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "note": "Its purple is pinker than most sets (hue 252; most are 244)."
+    },
+    {
+      "id": "cable-crossover",
+      "tier": 1,
+      "first": "form-frames/cable-crossover/1.webp",
+      "last": "form-frames/cable-crossover/3.webp",
+      "aspect": "16:9",
+      "down": "A person standing between two cable towers with a handle in each hand sweeps both arms down and together until the hands meet in front of the hips, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The feet and towers do not move.",
+      "up": "A person standing between two cable towers with a handle in each hand opens both arms back out to the sides under control, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The feet and towers do not move.",
+      "note": "Its purple is much pinker than most sets (hue 270; most are 244)."
+    },
+    {
+      "id": "cable-fly",
+      "tier": 1,
+      "first": "form-frames/cable-fly/1.webp",
+      "last": "form-frames/cable-fly/3.webp",
+      "aspect": "16:9",
+      "down": "A person standing between two cable towers, one foot forward, a handle in each hand, brings both hands together in front of the chest with softly bent elbows, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The feet and towers do not move.",
+      "up": "A person standing between two cable towers, one foot forward, a handle in each hand, opens both arms back out to the sides, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The feet and towers do not move.",
+      "note": ""
+    },
+    {
+      "id": "machine-chest-fly",
+      "tier": 1,
+      "first": "form-frames/machine-chest-fly/3.webp",
+      "last": "form-frames/machine-chest-fly/1.webp",
+      "aspect": "16:9",
+      "down": "A person sitting in a chest fly machine with the handles together in front opens both arms out to the sides, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
+      "up": "A person sitting in a chest fly machine with both arms open to the sides brings the handles together in front of the chest, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
+      "note": "Its purple is much pinker than most sets (hue 268; most are 244)."
+    },
+    {
+      "id": "pec-deck",
+      "tier": 1,
+      "first": "form-frames/pec-deck/1.webp",
+      "last": "form-frames/pec-deck/3.webp",
+      "aspect": "16:9",
+      "down": "A person sitting in a pec deck with the forearms on the pads squeezes both pads together in front of the chest, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
+      "up": "A person sitting in a pec deck with the forearms on the pads lets both pads open out to the sides, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
+      "note": "The machine looks narrower with the pads together, and the pads cover part of the face plate. Its purple is much pinker than most sets (hue 268; most are 244)."
+    },
+    {
+      "id": "incline-db-curl",
+      "tier": 1,
+      "first": "form-frames/incline-db-curl/3.webp",
+      "last": "form-frames/incline-db-curl/1.webp",
+      "aspect": "16:9",
+      "down": "A person lying back on an incline bench with a dumbbell in each hand lowers both dumbbells until the arms hang straight, stops exactly there as in the last picture and goes no further. The upper arms hang still. The bench, head, hips and feet do not move.",
+      "up": "A person lying back on an incline bench with a dumbbell in each hand curls both dumbbells up to the shoulders, stops exactly there as in the last picture and goes no further. The upper arms hang still. The bench, head, hips and feet do not move.",
+      "note": ""
+    },
+    {
+      "id": "spider-db-curl",
+      "tier": 1,
+      "first": "form-frames/spider-db-curl/3.webp",
+      "last": "form-frames/spider-db-curl/1.webp",
+      "aspect": "16:9",
+      "down": "A person lying chest down on an incline bench with a dumbbell in each hand lowers both dumbbells until the arms hang straight, stops exactly there as in the last picture and goes no further. The upper arms hang still; bench, torso and legs do not move.",
+      "up": "A person lying chest down on an incline bench with a dumbbell in each hand curls both dumbbells up to the shoulders, stops exactly there as in the last picture and goes no further. The upper arms hang still; bench, torso and legs do not move.",
+      "note": "Its purple is pinker than most sets (hue 262; most are 244)."
+    },
+    {
+      "id": "tricep-kickback",
+      "tier": 1,
+      "first": "form-frames/tricep-kickback/3.webp",
+      "last": "form-frames/tricep-kickback/1.webp",
+      "aspect": "16:9",
+      "down": "A person with one hand and knee on a bench, a dumbbell held straight back, bends the elbow until the forearm hangs down, stops exactly there as in the last picture and goes no further. The upper arm, torso, legs and bench do not move.",
+      "up": "A person with one hand and knee on a bench, a dumbbell hanging from a bent elbow, straightens the elbow until the whole arm is level with the torso, stops exactly there as in the last picture and goes no further. The upper arm, torso, legs and bench do not move.",
+      "note": "Its purple is much pinker than most sets (hue 283; most are 244)."
+    },
+    {
+      "id": "reverse-flyes",
+      "tier": 1,
+      "first": "form-frames/reverse-flyes/4.webp",
+      "last": "form-frames/reverse-flyes/1.webp",
+      "aspect": "16:9",
+      "down": "A person bent forward at the hips with a dumbbell in each hand lowers both arms until the dumbbells hang under the chest, stops exactly there as in the last picture and goes no further. The torso, legs and feet do not move.",
+      "up": "A person bent forward at the hips with a dumbbell in each hand raises both arms out to the sides to shoulder height, stops exactly there as in the last picture and goes no further. The torso, legs and feet do not move.",
+      "note": ""
+    },
+    {
+      "id": "t-bar-row",
+      "tier": 1,
+      "first": "form-frames/t-bar-row/3.webp",
+      "last": "form-frames/t-bar-row/1.webp",
+      "aspect": "9:16",
+      "down": "A person bent over a T-bar with the handle at the chest lowers the bar until the arms are straight, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
+      "up": "A person bent over a T-bar with straight arms rows the handle up to the chest, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
+      "note": ""
+    },
+    {
+      "id": "pendlay-row",
+      "tier": 1,
+      "first": "form-frames/pendlay-row/3.webp",
+      "last": "form-frames/pendlay-row/1.webp",
+      "aspect": "16:9",
+      "down": "A person bent over with a flat back, a barbell at the lower chest, lowers the bar until the plates rest on the floor, stops exactly there as in the last picture and goes no further. The torso stays level; legs and feet do not move.",
+      "up": "A person bent over with a flat back, straight arms on a barbell on the floor, rows the bar from the floor to the lower chest, stops exactly there as in the last picture and goes no further. The torso stays level; legs and feet do not move.",
+      "note": ""
+    },
+    {
+      "id": "meadows-row",
+      "tier": 1,
+      "first": "form-frames/meadows-row/3.webp",
+      "last": "form-frames/meadows-row/1.webp",
+      "aspect": "16:9",
+      "down": "A person bent over beside a landmine barbell, one hand on its end, lowers the bar until the arm is straight, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
+      "up": "A person bent over beside a landmine barbell, one hand on its end, rows the end of the bar up to the hip, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
+      "note": "Its purple is much pinker than most sets (hue 271; most are 244)."
+    },
+    {
+      "id": "rack-pull",
+      "tier": 1,
+      "first": "form-frames/rack-pull/1.webp",
+      "last": "form-frames/rack-pull/3.webp",
+      "aspect": "9:16",
+      "down": "A person bent over a barbell resting at knee height in a rack stands up with the bar until the hips and knees are straight, stops exactly there as in the last picture and goes no further. The rack and feet do not move; the arms stay straight.",
+      "up": "A person standing tall in a rack, a barbell in straight arms, lowers the bar back to the knees, hips going back, stops exactly there as in the last picture and goes no further. The rack and feet do not move; the arms stay straight.",
+      "note": ""
+    },
+    {
+      "id": "sumo-deadlift",
+      "tier": 1,
+      "first": "form-frames/sumo-deadlift/1.webp",
+      "last": "form-frames/sumo-deadlift/3.webp",
+      "aspect": "9:16",
+      "down": "A person with a wide stance gripping a barbell on the floor between the legs stands up with the bar until the hips and knees are straight, stops exactly there as in the last picture and goes no further. The feet do not move; the arms stay straight.",
+      "up": "A person standing tall in a wide stance, a barbell in straight arms, lowers the bar to the floor, stops exactly there as in the last picture and goes no further. The feet do not move; the arms stay straight.",
+      "note": ""
+    },
+    {
+      "id": "zercher-squat",
+      "tier": 1,
+      "first": "form-frames/zercher-squat/3.webp",
+      "last": "form-frames/zercher-squat/1.webp",
+      "aspect": "9:16",
+      "down": "A person deep in a squat with a barbell held in the crooks of the elbows stands up until the hips and knees are straight, stops exactly there as in the last picture and goes no further. The feet do not move; the bar stays level.",
+      "up": "A person standing with a barbell held in the crooks of the elbows lowers into the deep squat, stops exactly there as in the last picture and goes no further. The feet do not move; the bar stays level.",
+      "note": "Its purple is much pinker than most sets (hue 269; most are 244)."
+    },
+    {
+      "id": "landmine-squat",
+      "tier": 1,
+      "first": "form-frames/landmine-squat/3.webp",
+      "last": "form-frames/landmine-squat/1.webp",
+      "aspect": "16:9",
+      "down": "A person deep in a squat holding the end of a landmine barbell at the chest stands up until the hips and knees are straight, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The feet do not move.",
+      "up": "A person standing with the end of a landmine barbell held at the chest lowers into the deep squat, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The feet do not move.",
+      "note": "Its purple is much pinker than most sets (hue 270; most are 244)."
+    },
+    {
+      "id": "hack-squat",
+      "tier": 1,
+      "first": "form-frames/hack-squat/2026-10-27/3.webp",
+      "last": "form-frames/hack-squat/2026-10-27/1.webp",
+      "aspect": "9:16",
+      "down": "A person deep in a hack squat machine, back on the pad, drives the sled up along the rails until the legs are straight, stops exactly there as in the last picture and goes no further. The frame and rails do not move; the feet stay on the plate.",
+      "up": "A person standing in a hack squat machine with straight legs, back on the pad, lowers the sled along the rails into the deep squat, stops exactly there as in the last picture and goes no further. The frame and rails do not move; the feet stay on the plate.",
+      "note": "Its purple is deeper than most sets (hue 248; most are 244)."
+    },
+    {
+      "id": "seated-leg-curl",
+      "tier": 1,
+      "first": "form-frames/seated-leg-curl/3.webp",
+      "last": "form-frames/seated-leg-curl/1.webp",
+      "aspect": "9:16",
+      "down": "A person sitting in a leg curl machine with the knees bent lets the feet rise until the legs are straight, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and thighs do not move.",
+      "up": "A person sitting in a leg curl machine with straight legs curls the heels down and back under the seat, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and thighs do not move.",
+      "note": ""
+    },
+    {
+      "id": "leg-press",
+      "tier": 1,
+      "first": "form-frames/leg-press/1.webp",
+      "last": "form-frames/leg-press/3.webp",
+      "aspect": "16:9",
+      "down": "A person in a seated leg press with the knees bent to the chest pushes the plate away until the legs are almost straight, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and hips do not move; the feet stay on the plate.",
+      "up": "A person in a seated leg press with the legs almost straight lets the plate come back until the knees are near the chest, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and hips do not move; the feet stay on the plate.",
+      "note": "The machine changes between its drawings: a weight disc and a longer arm show only with straight legs."
+    },
+    {
+      "id": "barbell-shrug",
+      "tier": 1,
+      "first": "form-frames/barbell-shrug/3.webp",
+      "last": "form-frames/barbell-shrug/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with a barbell in straight arms lets the shoulders sink all the way down, stops exactly there as in the last picture and goes no further. It is a small movement. The arms stay straight; feet, legs and hips do not move.",
+      "up": "A person standing with a barbell in straight arms lifts the shoulders straight up towards the ears, stops exactly there as in the last picture and goes no further. It is a small movement. The arms stay straight; feet, legs and hips do not move.",
+      "note": "A small movement: the model may overdo it. Its purple is pinker than most sets (hue 259; most are 244)."
+    },
+    {
+      "id": "shrugs",
+      "tier": 1,
+      "first": "form-frames/shrugs/3.webp",
+      "last": "form-frames/shrugs/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with a dumbbell in each hand lets the shoulders sink all the way down, stops exactly there as in the last picture and goes no further. It is a small movement. The arms stay straight; feet, legs and hips do not move.",
+      "up": "A person standing with a dumbbell in each hand lifts the shoulders straight up towards the ears, stops exactly there as in the last picture and goes no further. It is a small movement. The arms stay straight; feet, legs and hips do not move.",
+      "note": "A small movement: the model may overdo it. Its purple is much pinker than most sets (hue 268; most are 244)."
+    },
+    {
+      "id": "seated-calf-raise",
+      "tier": 1,
+      "first": "form-frames/seated-calf-raise/1.webp",
+      "last": "form-frames/seated-calf-raise/3.webp",
+      "aspect": "9:16",
+      "down": "A person sitting at a seated calf machine with the pad on the knees rises onto the toes and lifts the pad, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The machine's frame and seat do not move. The torso does not move.",
+      "up": "A person sitting at a seated calf machine with the pad on the knees lowers the heels below the step, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The machine's frame and seat do not move. The torso does not move.",
+      "note": "A small movement: the model may overdo it."
+    },
+    {
+      "id": "donkey-calf-raise",
+      "tier": 1,
+      "first": "form-frames/donkey-calf-raise/3.webp",
+      "last": "form-frames/donkey-calf-raise/1.webp",
+      "aspect": "16:9",
+      "down": "A person bent forward on a donkey calf machine lowers the heels below the step, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The knees stay straight. The machine's frame and seat do not move.",
+      "up": "A person bent forward on a donkey calf machine rises onto the toes as high as they go, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The knees stay straight. The machine's frame and seat do not move.",
+      "note": "A small movement: the model may overdo it. Its purple is much pinker than most sets (hue 274; most are 244)."
+    },
+    {
+      "id": "hip-adduction-machine",
+      "tier": 1,
+      "first": "form-frames/hip-adduction-machine/1.webp",
+      "last": "form-frames/hip-adduction-machine/3.webp",
+      "aspect": "16:9",
+      "down": "A person sitting in a hip adduction machine with the pads inside the knees squeezes the knees together, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and hands do not move.",
+      "up": "A person sitting in a hip adduction machine with the pads inside the knees lets the knees open under control, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and hands do not move.",
+      "note": "The safety filter may refuse the open legs. Its purple is much pinker than most sets (hue 275; most are 244)."
+    },
+    {
+      "id": "hip-abduction-machine",
+      "tier": 1,
+      "first": "form-frames/hip-abduction-machine/2026-10-27/3.webp",
+      "last": "form-frames/hip-abduction-machine/2026-10-27/1.webp",
+      "aspect": "9:16",
+      "down": "A person sitting in a hip abduction machine with the pads outside the knees brings the knees together under control, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and hands do not move.",
+      "up": "A person sitting in a hip abduction machine with the pads outside the knees pushes the knees apart against the pads, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and hands do not move.",
+      "note": "The safety filter may refuse the open legs. Whiter and flatter than most sets, with fewer muscle lines."
+    },
+    {
+      "id": "rear-delt-machine-fly",
+      "tier": 1,
+      "first": "form-frames/rear-delt-machine-fly/3.webp",
+      "last": "form-frames/rear-delt-machine-fly/1.webp",
+      "aspect": "9:16",
+      "down": "A person sitting facing a rear delt machine, seen from behind, lets the handles come together in front, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
+      "up": "A person sitting facing a rear delt machine, seen from behind, opens both arms wide until they are in line with the shoulders, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
+      "note": "Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown."
+    },
+    {
+      "id": "reverse-pec-deck",
+      "tier": 1,
+      "first": "form-frames/reverse-pec-deck/3.webp",
+      "last": "form-frames/reverse-pec-deck/1.webp",
+      "aspect": "9:16",
+      "down": "A person sitting facing a reverse pec deck, seen from behind, lets the handles come together in front, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
+      "up": "A person sitting facing a reverse pec deck, seen from behind, opens both arms wide until they are in line with the shoulders, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
+      "note": "Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown."
+    },
+    {
+      "id": "single-arm-lat-pulldown",
+      "tier": 1,
+      "first": "form-frames/single-arm-lat-pulldown/1.webp",
+      "last": "form-frames/single-arm-lat-pulldown/4.webp",
+      "aspect": "9:16",
+      "down": "A person sitting on a bench under a high cable, one arm straight overhead on the handle, pulls the handle down to the shoulder, elbow to the side, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The bench, hips, legs and other arm do not move.",
+      "up": "A person sitting on a bench under a high cable, the handle in one hand at the shoulder, lets the handle rise until the arm is straight overhead, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The bench, hips, legs and other arm do not move.",
+      "note": "Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown. Its purple is much pinker than most sets (hue 272; most are 244)."
+    },
+    {
+      "id": "face-pulls",
+      "tier": 1,
+      "first": "form-frames/face-pulls/3.webp",
+      "last": "form-frames/face-pulls/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing at a high cable, seen from behind, a rope in both hands, lets the rope go forward until the arms are straight, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The feet and tower do not move.",
+      "up": "A person standing at a high cable, seen from behind, a rope in both hands, pulls the rope to the face, elbows high and wide, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The feet and tower do not move.",
+      "note": "Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown."
+    },
+    {
+      "id": "standing-calf-raise",
+      "tier": 1,
+      "first": "form-frames/standing-calf-raise/3.webp",
+      "last": "form-frames/standing-calf-raise/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing on the step of a calf machine, seen from behind, lowers the heels below the step, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The knees stay straight. The machine's frame and seat do not move.",
+      "up": "A person standing on the step of a calf machine, seen from behind, rises onto the toes as high as they go, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The knees stay straight. The machine's frame and seat do not move.",
+      "note": "A small movement: the model may overdo it. Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown."
+    },
+    {
+      "id": "calf-raise",
+      "tier": 1,
+      "first": "form-frames/calf-raise/3.webp",
+      "last": "form-frames/calf-raise/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing on the step of a calf machine, seen from behind, lowers the heels below the step, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The knees stay straight. The machine's frame and seat do not move.",
+      "up": "A person standing on the step of a calf machine, seen from behind, rises onto the toes as high as they go, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The knees stay straight. The machine's frame and seat do not move.",
+      "note": "A small movement: the model may overdo it. Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown."
+    },
+    {
+      "id": "bodyweight-squat",
+      "tier": 2,
+      "first": "form-frames/bodyweight-squat/3.webp",
+      "last": "form-frames/bodyweight-squat/1.webp",
+      "aspect": "9:16",
+      "down": "A person squatting with the arms held straight out in front stands up until the hips and knees are straight, stops exactly there as in the last picture and goes no further. The feet do not move and the arms stay level.",
+      "up": "A person standing with the arms held straight out in front lowers into the deep squat, stops exactly there as in the last picture and goes no further. The feet do not move and the arms stay level.",
+      "note": "Its purple is deeper than most sets (hue 251; most are 244)."
+    },
+    {
+      "id": "push-ups",
+      "tier": 2,
+      "first": "form-frames/push-ups/1.webp",
+      "last": "form-frames/push-ups/3.webp",
+      "aspect": "16:9",
+      "down": "A person in a high plank lowers the chest until it is just above the floor, stops exactly there as in the last picture and goes no further. The hands and feet do not move and the body stays in one straight line.",
+      "up": "A person at the bottom of a push-up pushes up until the arms are straight, stops exactly there as in the last picture and goes no further. The hands and feet do not move and the body stays in one straight line.",
+      "note": "Its purple is deeper than most sets (hue 252; most are 244)."
+    },
+    {
+      "id": "weighted-push-ups",
+      "tier": 2,
+      "first": "form-frames/weighted-push-ups/1.webp",
+      "last": "form-frames/weighted-push-ups/3.webp",
+      "aspect": "16:9",
+      "down": "A person in a high plank with a plate on the upper back lowers the chest until it is just above the floor, stops exactly there as in the last picture and goes no further. The hands and feet do not move, the plate stays on the back and the body stays in one straight line.",
+      "up": "A person at the bottom of a push-up with a plate on the upper back pushes up until the arms are straight, stops exactly there as in the last picture and goes no further. The hands and feet do not move, the plate stays on the back and the body stays in one straight line.",
+      "note": "Its purple is much pinker than most sets (hue 268; most are 244)."
+    },
+    {
+      "id": "diamond-push-ups",
+      "tier": 2,
+      "first": "form-frames/diamond-push-ups/1.webp",
+      "last": "form-frames/diamond-push-ups/3.webp",
+      "aspect": "9:16",
+      "down": "A person in a high plank with the hands together under the chest lowers the chest to the hands, stops exactly there as in the last picture and goes no further. The hands and feet do not move and the body stays in one straight line.",
+      "up": "A person at the bottom of a push-up with the hands together under the chest pushes up until the arms are straight, stops exactly there as in the last picture and goes no further. The hands and feet do not move and the body stays in one straight line.",
+      "note": "Its purple is much pinker than most sets (hue 265; most are 244)."
+    },
+    {
+      "id": "pike-push-up",
+      "tier": 2,
+      "first": "form-frames/pike-push-up/1.webp",
+      "last": "form-frames/pike-push-up/3.webp",
+      "aspect": "16:9",
+      "down": "A person in a pike with the hips high and hands on the mat bends the arms until the head is near the mat between the hands, stops exactly there as in the last picture and goes no further. The hands, feet and mat do not move and the hips stay high.",
+      "up": "A person in a pike with the hips high, arms bent and head near the mat, presses back up until the arms are straight, stops exactly there as in the last picture and goes no further. The hands, feet and mat do not move and the hips stay high.",
+      "note": ""
+    },
+    {
+      "id": "chin-ups",
+      "tier": 2,
+      "first": "form-frames/chin-ups/1.webp",
+      "last": "form-frames/chin-ups/4.webp",
+      "aspect": "9:16",
+      "down": "A person hanging from a bar with straight arms, palms facing them, pulls up until the chin is over the bar, stops exactly there as in the last picture and goes no further. The bar does not move and the hands stay where they are.",
+      "up": "A person at the top of a chin-up, chin over the bar, palms facing them, lowers until the arms are straight, stops exactly there as in the last picture and goes no further. The bar does not move and the hands stay where they are.",
+      "note": "Its purple is pinker than most sets (hue 263; most are 244)."
+    },
+    {
+      "id": "dips",
+      "tier": 2,
+      "first": "form-frames/dips/4.webp",
+      "last": "form-frames/dips/1.webp",
+      "aspect": "9:16",
+      "down": "A person on parallel bars with bent arms, leaning forward, presses up until the arms are straight, stops exactly there as in the last picture and goes no further. The bars do not move and the hands stay where they are.",
+      "up": "A person on parallel bars with straight arms lowers until the shoulders are level with the elbows, stops exactly there as in the last picture and goes no further. The bars do not move and the hands stay where they are.",
+      "note": ""
+    },
+    {
+      "id": "tricep-dips",
+      "tier": 2,
+      "first": "form-frames/tricep-dips/1.webp",
+      "last": "form-frames/tricep-dips/3.webp",
+      "aspect": "9:16",
+      "down": "A person on parallel bars with straight arms, body upright, lowers until the elbows are bent to a right angle, stops exactly there as in the last picture and goes no further. The bars do not move and the hands stay where they are.",
+      "up": "A person low between parallel bars with bent arms, body upright, presses up until the arms are straight, stops exactly there as in the last picture and goes no further. The bars do not move and the hands stay where they are.",
+      "note": ""
+    },
+    {
+      "id": "weighted-chest-dip",
+      "tier": 2,
+      "first": "form-frames/weighted-chest-dip/1.webp",
+      "last": "form-frames/weighted-chest-dip/3.webp",
+      "aspect": "16:9",
+      "down": "A person on parallel bars with straight arms, a plate hanging from the waist, leans forward and lowers until the elbows are bent to a right angle, stops exactly there as in the last picture and goes no further. The bars do not move and the hands stay where they are. The plate hangs still.",
+      "up": "A person low between parallel bars with bent arms, a plate hanging from the waist, presses up until the arms are straight, stops exactly there as in the last picture and goes no further. The bars do not move and the hands stay where they are. The plate hangs still.",
+      "note": "Its purple is much pinker than most sets (hue 274; most are 244)."
+    },
+    {
+      "id": "bench-dips",
+      "tier": 2,
+      "first": "form-frames/bench-dips/2026-10-27/4.webp",
+      "last": "form-frames/bench-dips/2026-10-27/1.webp",
+      "aspect": "16:9",
+      "down": "A person with both hands on a bench behind them and the legs out in front presses up until the arms are straight, stops exactly there as in the last picture and goes no further. The bench, hands and heels do not move.",
+      "up": "A person with both hands on a bench behind them and the legs out in front lowers the hips until the elbows are bent to a right angle, stops exactly there as in the last picture and goes no further. The bench, hands and heels do not move.",
+      "note": "Its purple is much pinker than most sets (hue 268; most are 244)."
+    },
+    {
+      "id": "crunches",
+      "tier": 2,
+      "first": "form-frames/crunches/3.webp",
+      "last": "form-frames/crunches/1.webp",
+      "aspect": "16:9",
+      "down": "A person lying on their back with bent knees and hands behind the head lowers the shoulders to the floor, stops exactly there as in the last picture and goes no further. It is a small movement. The lower back, hips and feet do not move.",
+      "up": "A person lying on their back with bent knees and hands behind the head curls the shoulders up off the floor, stops exactly there as in the last picture and goes no further. It is a small movement. The lower back, hips and feet do not move.",
+      "note": "A small movement: the model may overdo it. Its purple is much pinker than most sets (hue 269; most are 244)."
+    },
+    {
+      "id": "toe-touches",
+      "tier": 2,
+      "first": "form-frames/toe-touches/1.webp",
+      "last": "form-frames/toe-touches/3.webp",
+      "aspect": "16:9",
+      "down": "A person lying on a mat with the legs straight up and arms reaching up curls the shoulders off the mat until the hands reach the feet, stops exactly there as in the last picture and goes no further. The legs stay straight up; hips and mat do not move.",
+      "up": "A person lying on a mat with the legs straight up and arms reaching up lowers the shoulders back to the mat, stops exactly there as in the last picture and goes no further. The legs stay straight up; hips and mat do not move.",
+      "note": "Its purple is much pinker than most sets (hue 271; most are 244)."
+    },
+    {
+      "id": "decline-sit-up",
+      "tier": 2,
+      "first": "form-frames/decline-sit-up/3.webp",
+      "last": "form-frames/decline-sit-up/1.webp",
+      "aspect": "16:9",
+      "down": "A person on a decline bench with the feet hooked and arms crossed lowers the back until it rests on the bench, stops exactly there as in the last picture and goes no further. The bench, feet and knees do not move.",
+      "up": "A person on a decline bench with the feet hooked and arms crossed curls up until the torso is upright, stops exactly there as in the last picture and goes no further. The bench, feet and knees do not move.",
+      "note": "Its purple is much pinker than most sets (hue 287; most are 244)."
+    },
+    {
+      "id": "cable-crunch",
+      "tier": 2,
+      "first": "form-frames/cable-crunch/3.webp",
+      "last": "form-frames/cable-crunch/1.webp",
+      "aspect": "16:9",
+      "down": "A person kneeling at a high cable with the rope held beside the head uncurls the spine until the torso is upright, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The hips, knees and tower do not move.",
+      "up": "A person kneeling at a high cable with the rope held beside the head curls the ribs down towards the hips, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The hips, knees and tower do not move.",
+      "note": "Its purple is pinker than most sets (hue 262; most are 244)."
+    },
+    {
+      "id": "leg-raise",
+      "tier": 2,
+      "first": "form-frames/leg-raise/3.webp",
+      "last": "form-frames/leg-raise/1.webp",
+      "aspect": "9:16",
+      "down": "A person hanging from a bar with the legs straight out in front lowers both legs until the body hangs straight, stops exactly there as in the last picture and goes no further. The bar, hands and arms do not move; the body does not swing.",
+      "up": "A person hanging straight from a bar raises both straight legs until they are level with the hips, stops exactly there as in the last picture and goes no further. The bar, hands and arms do not move; the body does not swing.",
+      "note": "The bar and posts run off the edge of the drawing. Its purple is much pinker than most sets (hue 271; most are 244)."
+    },
+    {
+      "id": "ab-wheel",
+      "tier": 2,
+      "first": "form-frames/ab-wheel/1.webp",
+      "last": "form-frames/ab-wheel/4.webp",
+      "aspect": "16:9",
+      "down": "A person kneeling on a pad with both hands on an ab wheel rolls the wheel forward until the arms and torso are stretched out low over the floor, stops exactly there as in the last picture and goes no further. The knees and feet do not move.",
+      "up": "A person kneeling on a pad with both hands on an ab wheel pulls the wheel back until the arms are upright under the shoulders, stops exactly there as in the last picture and goes no further. The knees and feet do not move.",
+      "note": ""
+    },
+    {
+      "id": "nordic-hamstring-curl",
+      "tier": 2,
+      "first": "form-frames/nordic-hamstring-curl/4.webp",
+      "last": "form-frames/nordic-hamstring-curl/1.webp",
+      "aspect": "16:9",
+      "down": "A person kneeling with the ankles held, body leaning far forward in one line, pulls the body upright over the knees, stops exactly there as in the last picture and goes no further. The knees, shins and strap do not move.",
+      "up": "A person kneeling upright with the ankles held leans forward slowly in one straight line from knees to head, stops exactly there as in the last picture and goes no further. The knees, shins and strap do not move.",
+      "note": ""
+    },
+    {
+      "id": "dragon-flag",
+      "tier": 2,
+      "first": "form-frames/dragon-flag/1.webp",
+      "last": "form-frames/dragon-flag/3.webp",
+      "aspect": "16:9",
+      "down": "A person lying on a bench gripping it behind the head, body straight up on the shoulders, lowers the straight body until it is just above the bench, stops exactly there as in the last picture and goes no further. The body stays one straight line from shoulders to feet. The bench does not move.",
+      "up": "A person lying on a bench gripping it behind the head, straight body held just above the bench, raises the straight body back up, stops exactly there as in the last picture and goes no further. The body stays one straight line from shoulders to feet. The bench does not move.",
+      "note": "Has a lit floor strip, which most sets do not. Its purple is much pinker than most sets (hue 266; most are 244)."
+    },
+    {
+      "id": "sissy-squat",
+      "tier": 2,
+      "first": "form-frames/sissy-squat/4.webp",
+      "last": "form-frames/sissy-squat/1.webp",
+      "aspect": "9:16",
+      "down": "A person holding a post, leaning back with the knees far forward and heels up, rises until standing tall, stops exactly there as in the last picture and goes no further. The post and hand do not move; hips stay in line with the knees and shoulders.",
+      "up": "A person holding a post, standing tall, leans back and bends the knees forward, heels lifting, stops exactly there as in the last picture and goes no further. The post and hand do not move; hips stay in line with the knees and shoulders.",
+      "note": ""
+    },
+    {
+      "id": "single-leg-calf-raise",
+      "tier": 2,
+      "first": "form-frames/single-leg-calf-raise/3.webp",
+      "last": "form-frames/single-leg-calf-raise/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing on one foot on a block, one hand on a rail, lowers the heel below the block, stops exactly there as in the last picture and goes no further. It is a small movement at the ankle. The knee stays straight; block and rail do not move.",
+      "up": "A person standing on one foot on a block, one hand on a rail, rises onto the toes as high as they go, stops exactly there as in the last picture and goes no further. It is a small movement at the ankle. The knee stays straight; block and rail do not move.",
+      "note": "A small movement: the model may overdo it."
+    },
+    {
+      "id": "pistol-squat",
+      "tier": 2,
+      "first": "form-frames/pistol-squat/3.webp",
+      "last": "form-frames/pistol-squat/1.webp",
+      "aspect": "9:16",
+      "down": "A person at the bottom of a one-legged squat, other leg straight out in front, stands up on the one leg until it is straight, stops exactly there as in the last picture and goes no further. The standing foot does not move; the other leg stays off the floor.",
+      "up": "A person standing on one leg, the other leg straight out in front, lowers on the one leg into the deep squat, stops exactly there as in the last picture and goes no further. The standing foot does not move; the other leg stays off the floor.",
+      "note": "Its purple is much pinker than most sets (hue 275; most are 244)."
+    },
+    {
+      "id": "ski-erg",
+      "tier": 2,
+      "first": "form-frames/ski-erg/1.webp",
+      "last": "form-frames/ski-erg/4.webp",
+      "aspect": "9:16",
+      "down": "A person at a ski erg with both hands on the handles, arms high, pulls both handles down past the hips, folding at the hips, stops exactly there as in the last picture and goes no further. The machine, its cables and the feet stay in place; exactly two cables.",
+      "up": "A person at a ski erg folded forward at the hips, both handles past the hips, stands tall and lets both handles rise overhead, stops exactly there as in the last picture and goes no further. The machine, its cables and the feet stay in place; exactly two cables.",
+      "note": ""
+    },
+    {
+      "id": "lunges",
+      "tier": 2,
+      "first": "form-frames/lunges/3.webp",
+      "last": "form-frames/lunges/1.webp",
+      "aspect": "9:16",
+      "down": "A person in a deep lunge with a dumbbell in each hand pushes back from the front foot until standing tall with the feet together, stops exactly there as in the last picture and goes no further. Only the front foot moves; the back foot stays in place and its heel lifts. The arms hang straight.",
+      "up": "A person standing tall with a dumbbell in each hand steps one leg forward and lowers into the deep lunge, stops exactly there as in the last picture and goes no further. Only the front foot moves; the back foot stays in place and its heel lifts. The arms hang straight.",
+      "note": "The same leg must step both ways: the first test swapped them."
+    },
+    {
+      "id": "bodyweight-lunge",
+      "tier": 2,
+      "first": "form-frames/bodyweight-lunge/3.webp",
+      "last": "form-frames/bodyweight-lunge/1.webp",
+      "aspect": "9:16",
+      "down": "A person in a deep lunge, hands on the hips, pushes back from the front foot until standing tall with the feet together, stops exactly there as in the last picture and goes no further. Only the front foot moves; the back foot stays in place and its heel lifts. The torso stays upright.",
+      "up": "A person standing tall, hands on the hips, steps one leg forward and lowers into the deep lunge, stops exactly there as in the last picture and goes no further. Only the front foot moves; the back foot stays in place and its heel lifts. The torso stays upright.",
+      "note": "The same leg must step both ways: watch for a swap."
+    },
+    {
+      "id": "barbell-step-ups",
+      "tier": 2,
+      "first": "form-frames/barbell-step-ups/1.webp",
+      "last": "form-frames/barbell-step-ups/3.webp",
+      "aspect": "9:16",
+      "down": "A person with a barbell across the shoulders and one foot on a box steps up until standing tall with both feet on the box, stops exactly there as in the last picture and goes no further. The foot on the box stays there the whole time. The box does not move.",
+      "up": "A person standing on a box with a barbell across the shoulders steps down until one foot is back on the floor, stops exactly there as in the last picture and goes no further. The foot on the box stays there the whole time. The box does not move.",
+      "note": "The same leg must lead both ways: watch for a swap."
+    },
+    {
+      "id": "glute-ham-raise",
+      "tier": 2,
+      "first": "form-frames/glute-ham-raise/4.webp",
+      "last": "form-frames/glute-ham-raise/1.webp",
+      "aspect": "16:9",
+      "down": "A person on a glute ham bench, feet hooked, body level with the floor, pulls the body up until the torso is upright over the knees, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The feet stay hooked.",
+      "up": "A person kneeling upright on a glute ham bench, feet hooked, lowers the straight body until it is level with the floor, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The feet stay hooked.",
+      "note": ""
+    },
+    {
+      "id": "cable-woodchopper",
+      "tier": 2,
+      "first": "form-frames/cable-woodchopper/1.webp",
+      "last": "form-frames/cable-woodchopper/3.webp",
+      "aspect": "16:9",
+      "down": "A person standing beside a high cable, both hands on the handle, turns and pulls the handle down across the body to the far hip, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The arms stay straight; the tower does not move.",
+      "up": "A person standing beside a high cable, both hands on the handle, turns back and lets the handle rise to the start, high beside the tower, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The arms stay straight; the tower does not move.",
+      "note": "Its purple is much pinker than most sets (hue 272; most are 244)."
+    },
+    {
+      "id": "russian-twist",
+      "tier": 2,
+      "first": "form-frames/russian-twist/3.webp",
+      "last": "form-frames/russian-twist/5.webp",
+      "aspect": "16:9",
+      "down": "A person sitting back on a mat with the knees bent and hands together turns the ribs and hands through the middle to the other side, stops exactly there as in the last picture and goes no further. The legs, feet, hips and mat do not move.",
+      "up": "A person sitting back on a mat with the knees bent and hands together turns the ribs and hands through the middle back to the first side, stops exactly there as in the last picture and goes no further. The legs, feet, hips and mat do not move.",
+      "note": "Runs side to side, not from the card's drawing, which is the middle. Its purple is pinker than most sets (hue 264; most are 244)."
+    },
+    {
+      "id": "lu-raise",
+      "tier": 2,
+      "first": "form-frames/lu-raise/4.webp",
+      "last": "form-frames/lu-raise/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing with a dumbbell in each hand, arms straight overhead, lowers both straight arms out and down through the sides to the thighs, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move. The arms travel out to the sides, never in front.",
+      "up": "A person standing with a dumbbell in each hand, arms at the sides, raises both straight arms out through the sides and up overhead, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move. The arms travel out to the sides, never in front.",
+      "note": "The arms must go out through the sides, not in front."
+    },
+    {
+      "id": "handstand-push-ups",
+      "tier": 2,
+      "first": "form-frames/handstand-push-ups/1.webp",
+      "last": "form-frames/handstand-push-ups/3.webp",
+      "aspect": "9:16",
+      "down": "A person upside down in a handstand against a wall lowers the head to the floor by bending the arms, stops exactly there as in the last picture and goes no further. The hands and wall do not move; the heels slide on the wall.",
+      "up": "A person upside down against a wall, arms bent and head at the floor, presses up until the arms are straight, stops exactly there as in the last picture and goes no further. The hands and wall do not move; the heels slide on the wall.",
+      "note": ""
+    },
+    {
+      "id": "thrusters",
+      "tier": 2,
+      "first": "form-frames/thrusters/5.webp",
+      "last": "form-frames/thrusters/2.webp",
+      "aspect": "9:16",
+      "down": "A person standing with a barbell pressed overhead lowers the bar to the shoulders and keeps going down into a deep squat, stops exactly there as in the last picture and goes no further. The feet do not move; the bar stays level.",
+      "up": "A person deep in a squat with a barbell on the shoulders stands up out of the squat and presses the bar overhead in one movement, stops exactly there as in the last picture and goes no further. The feet do not move; the bar stays level.",
+      "note": "One smooth path through the shoulders. Heavier ink and darker shading than most sets. Its purple is pinker than most sets (hue 262; most are 244)."
+    },
+    {
+      "id": "rowing-machine",
+      "tier": 2,
+      "first": "form-frames/rowing-machine/3.webp",
+      "last": "form-frames/rowing-machine/1.webp",
+      "aspect": "16:9",
+      "down": "A person on a rowing machine leaning back with straight legs, handle at the ribs, reaches the handle forward, then slides the seat in until the knees are bent, stops exactly there as in the last picture and goes no further. The rail and flywheel frame do not move; the feet stay on the plates.",
+      "up": "A person on a rowing machine with bent knees, arms reaching forward to the handle, pushes the legs straight, then pulls the handle to the ribs, stops exactly there as in the last picture and goes no further. The rail and flywheel frame do not move; the feet stay on the plates.",
+      "note": "The order matters: arms then legs forward, legs then arms back."
+    },
+    {
+      "id": "cable-glute-kickback",
+      "tier": 2,
+      "first": "form-frames/cable-glute-kickback/3.webp",
+      "last": "form-frames/cable-glute-kickback/1.webp",
+      "aspect": "16:9",
+      "down": "A person holding a cable machine with a strap round one ankle lowers the strapped leg until the foot is just behind the standing foot, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The standing leg, arms and torso do not move.",
+      "up": "A person holding a cable machine with a strap round one ankle drives the strapped leg straight back and up, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The standing leg, arms and torso do not move.",
+      "note": "Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown. Its purple is much pinker than most sets (hue 279; most are 244)."
+    },
+    {
+      "id": "mountain-climbers",
+      "tier": 3,
+      "first": "form-frames/mountain-climbers/2.webp",
+      "via": [
+        "form-frames/mountain-climbers/3.webp",
+        "form-frames/mountain-climbers/5.webp"
+      ],
+      "last": "form-frames/mountain-climbers/6.webp",
+      "aspect": "16:9",
+      "down": [
+        "A person in a high plank drives the forward knee back until both legs are straight, stops exactly there as in the last picture and goes no further. The hands, shoulders and mat do not move. Exactly two legs.",
+        "A person in a high plank brings the other knee forward under the chest, stops exactly there as in the last picture and goes no further. The hands, shoulders and mat do not move. Exactly two legs.",
+        "A person in a high plank drives the forward knee back until both legs are straight, stops exactly there as in the last picture and goes no further. The hands, shoulders and mat do not move. Exactly two legs."
+      ],
+      "up": "A person in a high plank brings the first knee forward under the chest, stops exactly there as in the last picture and goes no further. The hands, shoulders and mat do not move. Exactly two legs.",
+      "note": "The legs pass each other: watch for a third leg or a swap. Its purple is much pinker than most sets (hue 269; most are 244)."
+    },
+    {
+      "id": "zottman-curl",
+      "tier": 3,
+      "first": "form-frames/zottman-curl/1.webp",
+      "via": [
+        "form-frames/zottman-curl/3.webp",
+        "form-frames/zottman-curl/4.webp"
+      ],
+      "last": "form-frames/zottman-curl/6.webp",
+      "aspect": "9:16",
+      "down": [
+        "A person standing with a dumbbell in each hand curls both dumbbells up to the shoulders with the palms up, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+        "A person standing with a dumbbell in each hand turns both wrists until the palms face down, the elbows staying bent, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+        "A person standing with a dumbbell in each hand lowers both dumbbells with the palms facing down until the arms are straight, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move."
+      ],
+      "up": "A person standing with a dumbbell in each hand turns both wrists until the palms face forward, the arms staying straight, stops exactly there as in the last picture and goes no further. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "note": ""
+    },
+    {
+      "id": "cuban-press",
+      "tier": 3,
+      "first": "form-frames/cuban-press/1.webp",
+      "via": [
+        "form-frames/cuban-press/2.webp",
+        "form-frames/cuban-press/3.webp",
+        "form-frames/cuban-press/4.webp",
+        "form-frames/cuban-press/5.webp"
+      ],
+      "last": "form-frames/cuban-press/6.webp",
+      "aspect": "9:16",
+      "down": [
+        "A person standing with a light dumbbell in each hand pulls the elbows up and out to shoulder height, forearms hanging down, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
+        "A person standing with a light dumbbell in each hand turns the forearms up until the dumbbells are above the elbows, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
+        "A person standing with a light dumbbell in each hand presses both dumbbells up until the arms are straight, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
+        "A person standing with a light dumbbell in each hand lowers both dumbbells until the elbows are at shoulder height, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
+        "A person standing with a light dumbbell in each hand turns the forearms down until they hang below the elbows, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move."
+      ],
+      "up": "A person standing with a light dumbbell in each hand lowers both elbows until the arms are straight at the sides, stops exactly there as in the last picture and goes no further. Feet, legs and hips do not move.",
+      "note": "Its purple is much pinker than most sets (hue 274; most are 244)."
+    },
+    {
+      "id": "dead-bug",
+      "tier": 3,
+      "first": "form-frames/dead-bug/1.webp",
+      "via": ["form-frames/dead-bug/2.webp", "form-frames/dead-bug/3.webp"],
+      "last": "form-frames/dead-bug/4.webp",
+      "aspect": "16:9",
+      "down": [
+        "A person lying on their back on a mat lowers one arm behind the head and straightens the opposite leg low over the mat, stops exactly there as in the last picture and goes no further. The back, hips and mat do not move. Exactly two legs and two arms.",
+        "A person lying on their back on a mat lifts the low arm and leg back until both arms point straight up and both knees are bent above the hips, stops exactly there as in the last picture and goes no further. The back, hips and mat do not move. Exactly two legs and two arms.",
+        "A person lying on their back on a mat lowers the other arm behind the head and straightens the other leg low over the mat, stops exactly there as in the last picture and goes no further. The back, hips and mat do not move. Exactly two legs and two arms."
+      ],
+      "up": "A person lying on their back on a mat lifts the low arm and leg back until both arms point straight up and both knees are bent above the hips, stops exactly there as in the last picture and goes no further. The back, hips and mat do not move. Exactly two legs and two arms.",
+      "note": "Its two sides look almost the same: check that the arm and leg really swap. Its purple is much pinker than most sets (hue 279; most are 244)."
+    },
+    {
+      "id": "bicycle-crunch",
+      "tier": 3,
+      "first": "form-frames/bicycle-crunch/1.webp",
+      "via": [
+        "form-frames/bicycle-crunch/2.webp",
+        "form-frames/bicycle-crunch/3.webp"
+      ],
+      "last": "form-frames/bicycle-crunch/4.webp",
+      "aspect": "16:9",
+      "down": [
+        "A person lying on a mat with the hands behind the head straightens one leg and turns that side's elbow away as the other knee comes to the opposite elbow, stops exactly there as in the last picture and goes no further. The mat and hips do not move. Exactly two legs and two arms.",
+        "A person lying on a mat with the hands behind the head brings both knees back above the hips and faces the ceiling, stops exactly there as in the last picture and goes no further. The mat and hips do not move. Exactly two legs and two arms.",
+        "A person lying on a mat with the hands behind the head straightens the other leg and turns the ribs the other way, elbow to the bent knee, stops exactly there as in the last picture and goes no further. The mat and hips do not move. Exactly two legs and two arms."
+      ],
+      "up": "A person lying on a mat with the hands behind the head brings both knees back above the hips and faces the ceiling, stops exactly there as in the last picture and goes no further. The mat and hips do not move. Exactly two legs and two arms.",
+      "note": "Its two sides look almost the same: check that the legs really swap. Its purple is much pinker than most sets (hue 265; most are 244)."
+    },
+    {
+      "id": "stairmaster",
+      "tier": 3,
+      "first": "form-frames/stairmaster/1.webp",
+      "last": "form-frames/stairmaster/4.webp",
+      "aspect": "9:16",
+      "down": "A person climbing a stair machine, seen from behind, hands on the rails, steps up with the lower leg onto the next stair as the other leg goes down with its stair, stops exactly there as in the last picture and goes no further. The hands, rails and frame do not move. Exactly two legs.",
+      "up": "A person climbing a stair machine, seen from behind, hands on the rails, steps up with the other leg onto the next stair in the same way, stops exactly there as in the last picture and goes no further. The hands, rails and frame do not move. Exactly two legs.",
+      "note": "Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown."
+    },
+    {
+      "id": "treadmill",
+      "tier": 3,
+      "first": "form-frames/treadmill/1.webp",
+      "last": "form-frames/treadmill/4.webp",
+      "aspect": "16:9",
+      "down": "A person walking on a treadmill takes one step: the back leg lifts, swings through and lands in front as the belt carries the other foot back, stops exactly there as in the last picture and goes no further. The walk stays on the spot. Exactly two legs and two arms, each arm swinging with the opposite leg. The treadmill does not move.",
+      "up": "A person walking on a treadmill takes the next step with the other leg: it lifts, swings through and lands in front, stops exactly there as in the last picture and goes no further. The walk stays on the spot. Exactly two legs and two arms, each arm swinging with the opposite leg. The treadmill does not move.",
+      "note": "If the legs cross wrongly, go through 2 and 3, then 5 and 6. Its purple is pinker than most sets (hue 264; most are 244)."
+    },
+    {
+      "id": "incline-treadmill-walk",
+      "tier": 3,
+      "first": "form-frames/incline-treadmill-walk/1.webp",
+      "last": "form-frames/incline-treadmill-walk/4.webp",
+      "aspect": "16:9",
+      "down": "A person walking up a sloped treadmill takes one step: the back leg lifts, swings through and lands in front as the belt carries the other foot back, stops exactly there as in the last picture and goes no further. The walk stays on the spot. Exactly two legs and two arms, each arm swinging with the opposite leg. The treadmill does not move or change its slope.",
+      "up": "A person walking up a sloped treadmill takes the next step with the other leg: it lifts, swings through and lands in front, stops exactly there as in the last picture and goes no further. The walk stays on the spot. Exactly two legs and two arms, each arm swinging with the opposite leg. The treadmill does not move or change its slope.",
+      "note": "If the legs cross wrongly, go through 2 and 3, then 5 and 6. Its purple is much pinker than most sets (hue 271; most are 244)."
+    },
+    {
+      "id": "bike",
+      "tier": 3,
+      "first": "form-frames/bike/1.webp",
+      "last": "form-frames/bike/3.webp",
+      "aspect": "9:16",
+      "down": "A person cycling on an upright exercise bike turns the pedals half a turn forwards, one foot rising as the other goes down, stops exactly there as in the last picture and goes no further. The bike, seat, hands and torso do not move; each foot stays on its pedal.",
+      "up": "A person cycling on an upright exercise bike turns the pedals the other half turn forwards, never backwards, stops exactly there as in the last picture and goes no further. The bike, seat, hands and torso do not move; each foot stays on its pedal.",
+      "note": "Both halves turn forwards. Its body is greyer than in most sets."
+    },
+    {
+      "id": "battle-ropes",
+      "tier": 3,
+      "first": "form-frames/battle-ropes/1.webp",
+      "last": "form-frames/battle-ropes/4.webp",
+      "aspect": "16:9",
+      "down": "A person in a half squat with a heavy rope in each hand lifts one arm as the other goes down, sending a wave along each rope, stops exactly there as in the last picture and goes no further. The anchor on the floor, the feet and the legs do not move; exactly two ropes.",
+      "up": "A person in a half squat with a heavy rope in each hand swaps the arms, sending the next wave along each rope, stops exactly there as in the last picture and goes no further. The anchor on the floor, the feet and the legs do not move; exactly two ropes.",
+      "note": "Its purple is pinker than most sets (hue 262; most are 244)."
+    },
+    {
+      "id": "farmers-carry",
+      "tier": 3,
+      "first": "form-frames/farmers-carry/1.webp",
+      "last": "form-frames/farmers-carry/3.webp",
+      "aspect": "9:16",
+      "down": "A person walking with a heavy dumbbell in each hand takes one step forward with the back leg, staying on the spot in the picture, stops exactly there as in the last picture and goes no further. The dumbbells hang still at the sides and the torso stays upright. Exactly two legs.",
+      "up": "A person walking with a heavy dumbbell in each hand takes the next step with the other leg, staying on the spot in the picture, stops exactly there as in the last picture and goes no further. The dumbbells hang still at the sides and the torso stays upright. Exactly two legs.",
+      "note": "Drawings 4, 5 and 6 show nearly the same step as 1. Its purple is much pinker than most sets (hue 273; most are 244)."
+    },
+    {
+      "id": "muscle-ups",
+      "tier": 3,
+      "first": "form-frames/muscle-ups/1.webp",
+      "via": [
+        "form-frames/muscle-ups/2.webp",
+        "form-frames/muscle-ups/3.webp",
+        "form-frames/muscle-ups/4.webp",
+        "form-frames/muscle-ups/5.webp"
+      ],
+      "last": "form-frames/muscle-ups/6.webp",
+      "aspect": "9:16",
+      "down": [
+        "A person on a high bar pulls up fast from a straight-arm hang until the chest is at the bar, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar.",
+        "A person on a high bar leans over and turns the elbows above the bar, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar.",
+        "A person on a high bar presses up until the arms are straight above the bar, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar.",
+        "A person on a high bar bends the elbows and lowers the chest to the bar, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar.",
+        "A person on a high bar turns the elbows back under the bar, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar."
+      ],
+      "up": "A person on a high bar lowers until hanging with straight arms, stops exactly there as in the last picture and goes no further. The bar and posts do not move and the hands stay on the bar.",
+      "note": ""
+    },
+    {
+      "id": "walking-dumbbell-lunges",
+      "tier": 3,
+      "first": "form-frames/walking-dumbbell-lunges/1.webp",
+      "via": [
+        "form-frames/walking-dumbbell-lunges/3.webp",
+        "form-frames/walking-dumbbell-lunges/4.webp"
+      ],
+      "last": "form-frames/walking-dumbbell-lunges/6.webp",
+      "aspect": "9:16",
+      "down": [
+        "A person doing walking lunges with a dumbbell in each hand stands up on the front leg and lifts the back knee through to the front, stops exactly there as in the last picture and goes no further. The person stays on the spot in the picture, torso upright, dumbbells hanging. Exactly two legs.",
+        "A person doing walking lunges with a dumbbell in each hand puts the lifted foot down in front and lowers into a deep lunge, stops exactly there as in the last picture and goes no further. The person stays on the spot in the picture, torso upright, dumbbells hanging. Exactly two legs.",
+        "A person doing walking lunges with a dumbbell in each hand stands up on the front leg as the back foot leaves the floor, stops exactly there as in the last picture and goes no further. The person stays on the spot in the picture, torso upright, dumbbells hanging. Exactly two legs."
+      ],
+      "up": "A person doing walking lunges with a dumbbell in each hand brings the back leg through to the front and lowers into a deep lunge, stops exactly there as in the last picture and goes no further. The person stays on the spot in the picture, torso upright, dumbbells hanging. Exactly two legs.",
+      "note": ""
+    },
+    {
+      "id": "spin-bike",
+      "tier": 3,
+      "first": "form-frames/spin-bike/1.webp",
+      "via": ["form-frames/spin-bike/2.webp"],
+      "last": "form-frames/spin-bike/4.webp",
+      "aspect": "9:16",
+      "down": [
+        "A person cycling on a spin bike sitting, turns the pedals half a turn forwards, stops exactly there as in the last picture and goes no further. The bike and hands do not move; each foot stays on its pedal.",
+        "A person cycling on a spin bike turns the pedals on forwards and rises off the seat, stops exactly there as in the last picture and goes no further. The bike and hands do not move; each foot stays on its pedal."
+      ],
+      "up": "A person cycling on a spin bike sits back down as the pedals keep turning forwards, stops exactly there as in the last picture and goes no further. The bike and hands do not move; each foot stays on its pedal.",
+      "note": ""
+    },
+    {
+      "id": "clean-and-press",
+      "tier": 3,
+      "first": "form-frames/clean-and-press/2026-10-27/1.webp",
+      "via": [
+        "form-frames/clean-and-press/2026-10-27/2.webp",
+        "form-frames/clean-and-press/2026-10-27/3.webp",
+        "form-frames/clean-and-press/2026-10-27/4.webp",
+        "form-frames/clean-and-press/2026-10-27/5.webp"
+      ],
+      "last": "form-frames/clean-and-press/2026-10-27/6.webp",
+      "aspect": "16:9",
+      "down": [
+        "A person with a barbell lifts the bar from the floor to just above the knees, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level.",
+        "A person with a barbell pulls the bar up fast close to the body and catches it on the shoulders, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level.",
+        "A person with a barbell presses the bar up until the arms are straight, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level.",
+        "A person with a barbell lowers the bar back to the shoulders, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level.",
+        "A person with a barbell lowers the bar to the thighs with straight arms, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level."
+      ],
+      "up": "A person with a barbell goes down and puts the bar on the floor, stops exactly there as in the last picture and goes no further. The feet do not move and the bar stays level.",
+      "note": "Heavier ink and darker shading than most sets, and the figure is small in the drawing. Its purple is much pinker than most sets (hue 270; most are 244)."
+    },
+    {
+      "id": "turkish-get-up",
+      "tier": 3,
+      "first": "form-frames/turkish-get-up/1.webp",
+      "via": [
+        "form-frames/turkish-get-up/2.webp",
+        "form-frames/turkish-get-up/3.webp",
+        "form-frames/turkish-get-up/4.webp",
+        "form-frames/turkish-get-up/5.webp"
+      ],
+      "last": "form-frames/turkish-get-up/6.webp",
+      "aspect": "9:16",
+      "down": [
+        "A person holding one kettlebell straight up in one hand lying on the back, rolls up onto the other elbow, stops exactly there as in the last picture and goes no further. The kettlebell arm stays straight and points at the ceiling the whole time. The mat does not move.",
+        "A person holding one kettlebell straight up in one hand pushes up from the elbow onto the hand, stops exactly there as in the last picture and goes no further. The kettlebell arm stays straight and points at the ceiling the whole time. The mat does not move.",
+        "A person holding one kettlebell straight up in one hand lifts the hips high off the mat, stops exactly there as in the last picture and goes no further. The kettlebell arm stays straight and points at the ceiling the whole time. The mat does not move.",
+        "A person holding one kettlebell straight up in one hand sweeps one leg back under the body into a half kneel, stops exactly there as in the last picture and goes no further. The kettlebell arm stays straight and points at the ceiling the whole time. The mat does not move.",
+        "A person holding one kettlebell straight up in one hand stands up tall with the feet together, stops exactly there as in the last picture and goes no further. The kettlebell arm stays straight and points at the ceiling the whole time. The mat does not move."
+      ],
+      "up": null,
+      "note": "Only goes up: no way back, and the guide stops at the top. Its blue is darker and covers more of the body than in most sets."
+    },
+    {
+      "id": "box-jumps",
+      "tier": 3,
+      "first": "form-frames/box-jumps/1.webp",
+      "via": [
+        "form-frames/box-jumps/2.webp",
+        "form-frames/box-jumps/3.webp",
+        "form-frames/box-jumps/4.webp",
+        "form-frames/box-jumps/5.webp"
+      ],
+      "last": "form-frames/box-jumps/6.webp",
+      "aspect": "9:16",
+      "down": [
+        "A person doing a box jump bends the hips and knees and swings the arms back, stops exactly there as in the last picture and goes no further. The box does not move.",
+        "A person doing a box jump jumps up and forward, knees tucked, arms swinging forward, stops exactly there as in the last picture and goes no further. The box does not move.",
+        "A person doing a box jump lands softly with both feet on top of the box, knees bent, stops exactly there as in the last picture and goes no further. The box does not move.",
+        "A person doing a box jump stands up tall on the box, stops exactly there as in the last picture and goes no further. The box does not move.",
+        "A person doing a box jump steps one foot back down to the floor, stops exactly there as in the last picture and goes no further. The box does not move."
+      ],
+      "up": "A person doing a box jump brings the other foot down beside it and stands tall in front of the box, stops exactly there as in the last picture and goes no further. The box does not move.",
+      "note": "Its purple is much pinker than most sets (hue 267; most are 244)."
+    },
+    {
+      "id": "burpees",
+      "tier": 3,
+      "first": "form-frames/burpees/2026-10-27/1.webp",
+      "via": [
+        "form-frames/burpees/2026-10-27/2.webp",
+        "form-frames/burpees/2026-10-27/3.webp",
+        "form-frames/burpees/2026-10-27/4.webp",
+        "form-frames/burpees/2026-10-27/5.webp"
+      ],
+      "last": "form-frames/burpees/2026-10-27/6.webp",
+      "aspect": "9:16",
+      "down": [
+        "A person doing a burpee puts the hands on the floor and kicks both feet back to a high plank, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor.",
+        "A person doing a burpee lowers the chest to the floor, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor.",
+        "A person doing a burpee pushes up to a high plank, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor.",
+        "A person doing a burpee jumps both feet in under the hips, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor.",
+        "A person doing a burpee jumps straight up with the arms overhead, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor."
+      ],
+      "up": "A person doing a burpee lands softly and bends down into a squat, hands reaching for the floor, stops exactly there as in the last picture and goes no further. The person stays in the same place on the floor.",
+      "note": "Greyer, more rounded shading than most sets. Its purple is much pinker than most sets (hue 268; most are 244)."
+    },
+    {
+      "id": "man-maker",
+      "tier": 3,
+      "first": "form-frames/man-maker/1.webp",
+      "via": [
+        "form-frames/man-maker/2.webp",
+        "form-frames/man-maker/3.webp",
+        "form-frames/man-maker/2026-10-27/4.webp",
+        "form-frames/man-maker/2026-10-27/5.webp"
+      ],
+      "last": "form-frames/man-maker/2026-10-27/6.webp",
+      "aspect": "9:16",
+      "down": [
+        "A person with a dumbbell in each hand at the bottom of a push-up pushes up and rows one dumbbell to the ribs, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand.",
+        "A person with a dumbbell in each hand puts one dumbbell down and rows the other one to the ribs, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand.",
+        "A person with a dumbbell in each hand jumps both feet in and lifts both dumbbells to the shoulders in a deep squat, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand.",
+        "A person with a dumbbell in each hand stands up and presses both dumbbells overhead, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand.",
+        "A person with a dumbbell in each hand lowers both dumbbells to the floor and steps one foot back, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand."
+      ],
+      "up": "A person with a dumbbell in each hand steps the other foot back and lowers the chest between the dumbbells, stops exactly there as in the last picture and goes no further. Exactly two dumbbells, one in each hand.",
+      "note": "Greyer shading than most sets. Drawings 5 and 6 are patched in the app (formArtComposites.ts), so clips from the bare files show the unpatched shoes and dumbbell ends. Its purple is much pinker than most sets (hue 275; most are 244)."
+    },
+    {
+      "id": "swimming",
+      "tier": 3,
+      "first": "form-frames/swimming/2026-10-27/1.webp",
+      "via": [
+        "form-frames/swimming/2026-10-27/2.webp",
+        "form-frames/swimming/2026-10-27/3.webp",
+        "form-frames/swimming/2026-10-27/4.webp",
+        "form-frames/swimming/2026-10-27/5.webp"
+      ],
+      "last": "form-frames/swimming/2026-10-27/6.webp",
+      "aspect": "9:16",
+      "down": [
+        "A person swimming front crawl, seen from above, pulls the front arm down under the body as the other arm lifts out over the water, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long. Exactly two arms and two legs.",
+        "A person swimming front crawl, seen from above, turns the head to breathe as the lifted arm reaches forward, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long. Exactly two arms and two legs.",
+        "A person swimming front crawl, seen from above, turns the face back down with that arm stretched out in front, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long. Exactly two arms and two legs.",
+        "A person swimming front crawl, seen from above, pulls that arm under the body as the other arm lifts out over the water, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long. Exactly two arms and two legs.",
+        "A person swimming front crawl, seen from above, reaches the lifted arm forward, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long. Exactly two arms and two legs."
+      ],
+      "up": "A person swimming front crawl, seen from above, stretches that arm out in front, starting the next stroke, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long. Exactly two arms and two legs.",
+      "note": "The pool edge runs along the top of every drawing. Its purple is deeper than most sets (hue 248; most are 244)."
+    },
+    {
+      "id": "jump-rope",
+      "tier": 3,
+      "first": "form-frames/jump-rope/1.webp",
+      "via": [
+        "form-frames/jump-rope/2.webp",
+        "form-frames/jump-rope/3.webp",
+        "form-frames/jump-rope/4.webp",
+        "form-frames/jump-rope/5.webp"
+      ],
+      "last": "form-frames/jump-rope/6.webp",
+      "aspect": "9:16",
+      "down": [
+        "A person skipping with a thin rope turns the wrists so the rope comes down in front from overhead, stops exactly there as in the last picture and goes no further. The rope is one thin line from hand to hand and never breaks or doubles. The elbows stay by the sides.",
+        "A person skipping with a thin rope jumps just off the floor as the rope passes under the feet, stops exactly there as in the last picture and goes no further. The rope is one thin line from hand to hand and never breaks or doubles. The elbows stay by the sides.",
+        "A person skipping with a thin rope starts to come down as the rope swings up behind, stops exactly there as in the last picture and goes no further. The rope is one thin line from hand to hand and never breaks or doubles. The elbows stay by the sides.",
+        "A person skipping with a thin rope lands on the balls of the feet as the rope rises behind the back, stops exactly there as in the last picture and goes no further. The rope is one thin line from hand to hand and never breaks or doubles. The elbows stay by the sides.",
+        "A person skipping with a thin rope lets the rope rise over the head, stops exactly there as in the last picture and goes no further. The rope is one thin line from hand to hand and never breaks or doubles. The elbows stay by the sides."
+      ],
+      "up": "A person skipping with a thin rope brings the rope directly overhead, ready to jump, stops exactly there as in the last picture and goes no further. The rope is one thin line from hand to hand and never breaks or doubles. The elbows stay by the sides.",
+      "note": "Least likely to work: the rope is one hairline that a video model loses."
+    },
+    {
+      "id": "plank",
+      "tier": "still",
+      "note": "A hold. A clip would make it look like reps."
+    },
+    {
+      "id": "side-plank",
+      "tier": "still",
+      "note": "A hold. A clip would make it look like reps."
+    },
+    {
+      "id": "weighted-plank",
+      "tier": "still",
+      "note": "A hold. A clip would make it look like reps."
+    },
+    {
+      "id": "l-sit",
+      "tier": "still",
+      "note": "A hold. The drawings lift the legs into it, so a loop would look like leg raises."
+    },
+    {
+      "id": "superman-hold",
+      "tier": "still",
+      "note": "A hold. The drawings lift into it, so a loop would look like reps."
+    },
+    {
+      "id": "straight-arm-pulldown",
+      "tier": "still",
+      "note": "The safety filter refused it: drawn from behind, and the figure wears nothing."
+    },
+    {
+      "id": "sled-push-pull",
+      "tier": "still",
+      "note": "Two exercises in one set, a push and then a rope pull, and the three push drawings barely differ."
+    },
+    {
+      "id": "front-squat",
+      "tier": "still",
+      "note": "Redraw first. Still the old mannequin on navy: another head, a smooth body with no line work, faint blue muscles."
+    },
+    {
+      "id": "elliptical",
+      "tier": "still",
+      "note": "Redraw first. Still the old mannequin on navy, and it wears grey leggings."
+    },
+    {
+      "id": "assault-bike",
+      "tier": "still",
+      "note": "Redraw first. Still the old mannequin on navy: another head, a smooth body with no line work, no muscle colour."
+    }
+  ]
+}
