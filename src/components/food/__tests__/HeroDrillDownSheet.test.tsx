@@ -20,6 +20,7 @@ import HeroDrillDownSheet from "../HeroDrillDownSheet";
 import { setCalorieRingMode } from "@/hooks/useCalorieRingMode";
 import { groupRe, groupTextRe } from "@/test/localeGrouping";
 import { THEME } from "@/lib/theme";
+import { group } from "@/test/localeGrouping";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import type { TrainingFuelAdjustment } from "@/hooks/useEffectiveTargets";
 
@@ -86,6 +87,7 @@ function targets(o: Partial<EffectiveTargets> = {}): EffectiveTargets {
     targetInfeasible: false,
     minFeasibleKcal: 0,
     taperActive: false,
+    calorieMove: null,
     trainingFuel: fuel({ eligible: false, applied: false }),
     ...o,
   };
@@ -176,6 +178,47 @@ describe("HeroDrillDownSheet — training-aware fuel", () => {
     expect(
       screen.getByRole("button", { name: /See training-aware macros/i })
     ).toBeInTheDocument();
+  });
+
+  it("free carb-load day: the shift is theirs, so it is shown and nothing is sold", () => {
+    render(
+      <Harness
+        dailyTargets={targets({
+          finalTarget: 2917,
+          calorieMove: { kcal: 139, usual: 2778, reason: "carb_load" },
+          trainingFuel: fuel({
+            intensity: "REST",
+            carbDeltaG: 70,
+            fatDeltaG: 31,
+          }),
+        })}
+      />
+    );
+    expect(screen.getByTestId("calorie-move").textContent).toBe(
+      `139 kcal over the usual ${group(2778)} kcal, to load carbs for the race.`
+    );
+    const section = screen.getByLabelText("Training-aware fuel");
+    expect(section.textContent).toContain("+70g carbs");
+    expect(section.textContent).not.toMatch(/Calories stay at/);
+    expect(
+      screen.queryByRole("button", { name: /training-aware macros/i })
+    ).toBeNull();
+  });
+
+  it("free rest day in the taper: says why the target is lower, and does not call it a training day", () => {
+    render(
+      <Harness
+        dailyTargets={targets({
+          finalTarget: 2592,
+          calorieMove: { kcal: -186, usual: 2778, reason: "taper" },
+          trainingFuel: fuel({ intensity: "REST", applied: false }),
+        })}
+      />
+    );
+    expect(screen.getByTestId("calorie-move").textContent).toBe(
+      `186 kcal under the usual ${group(2778)} kcal, because you run less in the taper.`
+    );
+    expect(screen.queryByLabelText("Training-aware fuel")).toBeNull();
   });
 
   it("free CTA opens ProModal (adaptive_macros) only after the sheet closes", async () => {

@@ -60,6 +60,7 @@ const FORMULA = {
   finalTarget: 2380,
   adaptiveSource: "formula",
   taperActive: false,
+  calorieMove: null,
   protein: 150,
   carbs: 250,
   fat: 70,

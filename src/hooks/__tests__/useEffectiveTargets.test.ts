@@ -196,7 +196,13 @@ describe("useEffectiveTargets — race taper (the only forward calorie move)", (
   });
 });
 
-describe("useEffectiveTargets — training label gating (free→Pro conversion hook)", () => {
+describe("useEffectiveTargets — what a free account's day moves", () => {
+  const reconcile = (t: {
+    finalTarget: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+  }) => Math.abs(t.protein * 4 + t.carbs * 4 + t.fat * 9 - t.finalTarget);
   // High-volume lift on an all-lift week → classifier HARD on any date, so the
   // gate is exercised without date alignment.
   const hardProgram = () =>
@@ -305,18 +311,68 @@ describe("useEffectiveTargets — training label gating (free→Pro conversion h
     ).toBe("");
   });
 
-  it("free race-prep user sees the race-week label but no calorie move (conversion hook)", () => {
-    const free = {
-      ...PRO_TAPER({ daysToRace: 1 }).profile, // final days → carb-load label
-      subscriptionTier: "free" as const,
+  /* Race-week food is free (it protects the person, App1 Q45/Q46). The
+     server scores a free account against these same numbers. */
+  const onTier = (tier: "free" | "pro", daysToRace: number) => {
+    h.profile = {
+      ...PRO_TAPER({ daysToRace }).profile,
+      subscriptionTier: tier,
     };
-    h.profile = free;
-    // no programState doc — legacy fallback branch
+    return renderHook(() => useEffectiveTargets()).result.current;
+  };
+
+  it("a free account's carb load is the Pro one: calories, macros and label", () => {
+    const free = onTier("free", 1);
+    const pro = onTier("pro", 1);
+    expect(free.fuelLabel).toBe("Race week, carb load");
+    expect(free.taperActive).toBe(true);
+    expect(free.finalTarget).toBeGreaterThan(2500);
+    expect(free.finalTarget).toBe(pro.finalTarget);
+    expect([free.protein, free.carbs, free.fat]).toEqual([
+      pro.protein,
+      pro.carbs,
+      pro.fat,
+    ]);
+    // The split really moved, so Details may say so.
+    expect(free.trainingFuel.applied).toBe(true);
+    expect(free.calorieMove).toEqual({
+      kcal: free.finalTarget - 2500,
+      usual: 2500,
+      reason: "carb_load",
+    });
+  });
+
+  it("a free account's taper week has the taper's calories and an even split", () => {
+    const free = onTier("free", 6);
+    expect(free.finalTarget).toBe(onTier("pro", 6).finalTarget);
+    expect(free.finalTarget).toBeLessThan(2500);
+    expect(free.trainingFuel.applied).toBe(false);
+    expect(free.fat).toBe(Math.round((0.25 * free.finalTarget) / 9));
+    expect(free.calorieMove).toMatchObject({ usual: 2500, reason: "taper" });
+    expect(reconcile(free)).toBeLessThanOrEqual(2);
+  });
+
+  it("a manual target wins in a race week on a free account too", () => {
+    h.profile = {
+      ...PRO_TAPER({ daysToRace: 1 }).profile,
+      subscriptionTier: "free",
+      customCalorieTarget: 2300,
+    };
     const t = renderHook(() => useEffectiveTargets()).result.current;
-    expect(t.annotation).toBe("Race week, carb load"); // label shown to free
-    expect(t.fuelLabel).toBe("Race week, carb load"); // and said on Food and Home
-    expect(t.taperActive).toBe(false); // but the calorie move is NOT applied
-    expect(t.finalTarget).toBe(free.targetCalories); // flat, uncut
+    expect(t.finalTarget).toBe(2300);
+    expect(t.calorieMove).toBeNull();
+  });
+
+  it("says a cutter's deficit is paused, not that they eat less", () => {
+    h.profile = {
+      ...PRO_TAPER({ daysToRace: 6 }).profile,
+      subscriptionTier: "free",
+      targetCalories: 1900,
+      program: { currentPhase: "base", goal: "cut" },
+    };
+    const t = renderHook(() => useEffectiveTargets()).result.current;
+    expect(t.finalTarget).toBeGreaterThan(1900);
+    expect(t.calorieMove?.reason).toBe("deficit_paused");
   });
 });
 
@@ -437,7 +493,7 @@ describe("useEffectiveTargets — same-day ≥2 h long-run refuel on a cut (N3)"
     resetFirestore();
   });
 
-  it("adds a bounded carb refuel on ≥120-min scheduled long runs for Pro cutters, keeps Free flat with the fuel label, and leaves rest days untouched", () => {
+  it("adds a bounded carb refuel on ≥120-min scheduled long runs on a cut, the same for free and Pro, and leaves rest days untouched", () => {
     const cutThursday = makeProgram({
       primaryGoal: "running",
       goal: "cut",
@@ -458,7 +514,8 @@ describe("useEffectiveTargets — same-day ≥2 h long-run refuel on a cut (N3)"
       program: { currentPhase: "base" as const, goal: "cut" as const },
     };
 
-    // Free user on the long-run day: label shows, calories & macros stay flat
+    // A free account on the long-run day: the refuel is theirs, since it
+    // protects someone training in a deficit.
     h.profile = makeProfile({
       ...baseCutProfile,
       subscriptionTier: "free",
@@ -469,7 +526,12 @@ describe("useEffectiveTargets — same-day ≥2 h long-run refuel on a cut (N3)"
     const thursday = fixtureDateFor(4);
     const freeLong = renderHook(() => useEffectiveTargets(thursday)).result
       .current;
-    expect(freeLong.finalTarget).toBe(1800);
+    expect(freeLong.finalTarget).toBeGreaterThan(1800);
+    expect(freeLong.calorieMove).toEqual({
+      kcal: freeLong.finalTarget - 1800,
+      usual: 1800,
+      reason: "long_run",
+    });
     expect(freeLong.fuelLabel).toBe("Long 24K · long-run fuel");
     expect(freeLong.annotation).not.toMatch(/up|down|increase|loaded/i);
 
@@ -485,7 +547,8 @@ describe("useEffectiveTargets — same-day ≥2 h long-run refuel on a cut (N3)"
       .current;
     expect(proLong.finalTarget).toBeGreaterThan(1800);
     expect(proLong.finalTarget).toBeLessThanOrEqual(2250);
-    expect(proLong.carbs).toBeGreaterThan(freeLong.carbs + 80);
+    expect(proLong.finalTarget).toBe(freeLong.finalTarget);
+    expect(proLong.carbs).toBe(freeLong.carbs);
     expect(
       Math.abs(
         proLong.protein * 4 +
@@ -500,6 +563,8 @@ describe("useEffectiveTargets — same-day ≥2 h long-run refuel on a cut (N3)"
     const proRest = renderHook(() => useEffectiveTargets(tuesday)).result
       .current;
     expect(proRest.finalTarget).toBe(1800);
+    expect(proRest.calorieMove).toBeNull();
+    expect(proLong.carbs).toBeGreaterThan(proRest.carbs + 80);
   });
 
   it("honours customCalorieTarget over a stale targetCalories so Food and Settings agree", () => {

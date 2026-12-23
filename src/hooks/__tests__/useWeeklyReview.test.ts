@@ -188,6 +188,29 @@ describe("useWeeklyReview assembly", () => {
     expect(result.current.review?.nutrition).toMatchObject({ target: 2400 });
   });
 
+  it("reviews a free account's race week against the carb load Food told it", async () => {
+    // Race on the reviewed Sunday; only the two days before it are logged.
+    // 2400 a day plus the 5 % carb load is 2520.
+    mockProfile = {
+      ...mockProfile,
+      runMode: "race_prep",
+      raceGoal: { distance: "half", targetDate: "2026-07-12" },
+    };
+    seedFirestore({
+      "users/u1/meals/m1": { date: "2026-07-10", totalCalories: 2520 },
+      "users/u1/meals/m2": { date: "2026-07-11", totalCalories: 2520 },
+      // A coffee is not a food day, so its taper number is not averaged in.
+      "users/u1/meals/m3": { date: "2026-07-07", totalCalories: 60 },
+    });
+
+    const { result } = renderHook(() => useWeeklyReview());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.review?.nutrition).toMatchObject({
+      avgCalories: 2520,
+      target: 2520,
+    });
+  });
+
   it("treats the epoch seed anchor as never-applied", async () => {
     // applyWeeklyCap's first-engage seed — a Pro user mid-warmup still
     // sees (and must be reviewed against) the formula target.

@@ -1,6 +1,7 @@
 import { Suspense, useMemo, useState } from "react";
 import type { CalorieRingMode } from "./CalorieRing";
 import { ringFill } from "@/lib/calorieRingFill";
+import { calorieMoveWords } from "@/lib/calorieMoveWords";
 import { useCalorieRingMode } from "@/hooks/useCalorieRingMode";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { CalendarDays, Check, ChevronDown, Lock } from "lucide-react";
@@ -273,6 +274,11 @@ export default function HeroDrillDownSheet({
   const [showMacroPaywall, setShowMacroPaywall] = useState(false);
   const [macroPaywallQueued, setMacroPaywallQueued] = useState(false);
   const fuel = dailyTargets.trainingFuel;
+  const showsShift = isPro || fuel.applied;
+  // "Stay at" is only true on a day whose calories nothing moved.
+  const caloriesLead = dailyTargets.calorieMove
+    ? "Today’s target is"
+    : "Calories stay at";
 
   // The CTA only asks the parent to close the sheet, so it queues the
   // paywall, and ProModal mounts once the controlled `open` prop is observed
@@ -344,6 +350,16 @@ export default function HeroDrillDownSheet({
                   ? `${formatCalories(remaining)} ${CALORIE_UNIT} left`
                   : `${formatCalories(-remaining)} ${CALORIE_UNIT} over target`}
             </p>
+            {/* Why this day's number is not the usual one: a taper, a carb
+                load or a long run on a cut moved it (every account). */}
+            {dailyTargets.calorieMove && (
+              <p
+                data-testid="calorie-move"
+                className="text-xs text-muted-foreground"
+              >
+                {calorieMoveWords(dailyTargets.calorieMove)}
+              </p>
+            )}
           </section>
 
           {/* Weekly calorie bank across completed logged days — reframes
@@ -460,10 +476,11 @@ export default function HeroDrillDownSheet({
 
           {/* Training-aware fuel — explains WHY today's grams differ. Only when
             a real training/taper context exists. Placed after Macros so the
-            user's own numbers lead the sheet. Pro shows the exact applied
-            delta at steady calories; free gets an honest capability gate that
-            never claims an unapplied change. */}
-          {fuel.eligible && (
+            user's own numbers lead the sheet. A split that moved shows the
+            exact delta, on a free account's carb-load and long-run days too;
+            otherwise free gets an honest capability gate that never claims an
+            unapplied change, and only on a day with a session in it. */}
+          {fuel.eligible && (showsShift || fuel.intensity !== "REST") && (
             <section
               aria-label="Training-aware fuel"
               className="rounded-xl bg-muted/50 p-3 space-y-2"
@@ -472,7 +489,7 @@ export default function HeroDrillDownSheet({
                 <p className="text-sm font-semibold text-foreground">
                   Fuel for today’s training
                 </p>
-                {!isPro && (
+                {!showsShift && (
                   <span className="inline-flex items-center gap-1 text-micro font-semibold text-foreground">
                     <Lock className="size-3.5" aria-hidden="true" />
                     Pro
@@ -480,10 +497,10 @@ export default function HeroDrillDownSheet({
                 )}
               </div>
 
-              {isPro ? (
+              {showsShift ? (
                 fuel.carbDeltaG > 0 ? (
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Calories stay at{" "}
+                    {caloriesLead}{" "}
                     <span className="font-mono tabular-nums">
                       {formatCalories(dailyTargets.finalTarget)}
                     </span>
@@ -508,7 +525,7 @@ export default function HeroDrillDownSheet({
                   </p>
                 ) : fuel.proteinDeltaG > 0 && fuel.fatDeltaG > 0 ? (
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Calories stay at{" "}
+                    {caloriesLead}{" "}
                     <span className="font-mono tabular-nums">
                       {formatCalories(dailyTargets.finalTarget)}
                     </span>
