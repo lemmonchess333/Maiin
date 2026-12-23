@@ -1,10 +1,16 @@
-import type { WorkoutDay, ProgramExercise } from "./programTypes";
+import type {
+  MovementCategory,
+  ProgramExercise,
+  WorkoutDay,
+} from "./programTypes";
 import { getExerciseById } from "@/lib/exercises";
 import {
+  areaList,
   CONTRAINDICATED,
   contraindicatedFor,
   findSafeSubstitute,
   INJURY_SWAP_LOAD_SHARE,
+  suitsLevel,
 } from "./injurySubstitutions";
 import { repUnitForExerciseId } from "./repUnits";
 import { loadGridFor, noLighterThanTheBar } from "./loadSteps";
@@ -20,7 +26,6 @@ import {
   type StartingLoadContext,
 } from "./startingLoads";
 import { MAX_WEEKLY_LIFT_EXPOSURES } from "./overlapModel";
-import { primaryJudgementForExercise } from "./volumeModel";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
   NO_EQUIPMENT_LAST_RESORT,
@@ -216,14 +221,13 @@ export function restoreSwappedLifts(
  * each swap records).
  */
 /**
- * NOT experience-gated, deliberately (2026-07-28). Its sibling
- * `applyEquipmentFilterToWorkouts` IS, because an equipment swap has many
- * candidates and no safety stake. An injury swap has neither property: the
- * substitute is chosen from a curated safety map, and if the only movement
- * that spares an injured knee happens to be a technical one, an injured
- * novice still needs it. Safety outranks simplicity, so a beginner CAN
- * receive an above-level movement by this route — the one documented
- * exception to the complexity gate.
+ * NOT gated by level, deliberately (2026-07-28), unlike its sibling
+ * `applyEquipmentFilterToWorkouts`: the substitute comes from a curated
+ * safety map, and if the only movement that spares an injured knee is a
+ * technical one, an injured novice still needs it. Safety outranks
+ * simplicity, the one documented exception to the complexity gate. The level
+ * only ranks the squat's substitutes, among those safe and in the kit
+ * (`suitsLevel`, H1).
  */
 export function applyInjuryFiltersToWorkouts(
   workouts: readonly WorkoutDay[],
@@ -234,7 +238,10 @@ export function applyInjuryFiltersToWorkouts(
   /** A barbell and a rack at home, beside the tier's kit. */
   barbellAtHome?: boolean,
   /** A pull-up bar at home (`hasPullUpBar`). */
-  pullUpBar?: boolean
+  pullUpBar?: boolean,
+  /** Ranks the squat's substitutes by level (`suitsLevel`); absent, their
+   *  order alone decides. */
+  experience?: Experience
 ): WorkoutDay[] {
   const cloneDay = (d: WorkoutDay): WorkoutDay => ({
     ...d,
@@ -277,7 +284,8 @@ export function applyInjuryFiltersToWorkouts(
       relevant,
       new Set([...usedIds, ...unsafe]),
       isAvailable,
-      week.underCap
+      week.underCap,
+      experience === undefined ? undefined : (id) => suitsLevel(id, experience)
     );
     if (safe) {
       usedIds.add(safe.id);
@@ -286,7 +294,7 @@ export function applyInjuryFiltersToWorkouts(
         ex,
         safe.id,
         loadCtx,
-        `Swapped from ${ex.name} (${relevant.join(", ")}): ${safe.rationale}.`,
+        `In place of ${ex.name}, for your ${areaList(relevant)}.`,
         INJURY_SWAP_LOAD_SHARE
       );
       continue;
@@ -295,8 +303,8 @@ export function applyInjuryFiltersToWorkouts(
     out[d].exercises[e] = {
       ...ex,
       notes:
-        `No safe substitute for ${ex.name} given your ${relevant.join(" + ")} ` +
-        `limitation. Replace it yourself or lower the weight.`,
+        `Nothing here stands in for ${ex.name} with your ` +
+        `${areaList(relevant)}. Replace it yourself or lower the weight.`,
     };
   }
   return out;
@@ -604,26 +612,23 @@ export function applyEquipmentFilterToWorkouts(
 }
 
 /**
- * Lift14 — a new plan drops a supporting lift the person's kit can't do when
- * its day already trains the same muscle with one it can.
+ * A new plan drops a supporting lift the person's kit can't do (Lift14,
+ * widened by H1 in December 2026).
  *
- * The equipment filter keeps a lift with no fitting alternative and flags it
- * ("needs equipment you don't have — replace it manually"). With an injury
- * and home or minimal kit that happens where the one safe lift the kit
- * allows is already on the day: an elbow keeps a cable pushdown beside its
- * kickbacks and a cable pulldown beside its inverted rows, a knee and back a
- * barbell hip thrust beside a glute bridge. A lift the person can't do is no
- * part of the session, and the day's other lift already gives the muscle its
- * work. A main lift, or a supporting lift whose muscle nothing else on the
- * day trains, keeps the flag.
+ * The equipment filter has already looked for a lift that fits the kit and
+ * every sore area, and flags the slot when there is none. Lift14 dropped it
+ * only when another lift on the day trained the same muscle. That left a
+ * landmine press or a shoulder press machine, "needs equipment you don't
+ * have", in every home plan of four days at 45 minutes or more, and every
+ * five-day one, for a sore shoulder with a sore back or wrist. A lift the
+ * person can't do trains nothing, so it goes whatever the day holds, and the
+ * time fit gives its minutes to the lifts that stay.
  *
- * With no equipment a supporting lift goes whatever the day trains: the
- * equipment filter has tried the setup's stand-ins, so nothing in the
- * catalogue does its job without kit (a curl, a lateral raise, a second row
- * beside the inverted row). A main lift stays for `standInForMissingKit`.
+ * A main lift stays for `standInForMissingKit`, and so does the last lift of
+ * a day that would be left empty.
  *
  * New plans only (`generateProgram`): a plan the person has is matched to
- * its saved state slot by slot, so a kit change there keeps the flag rather
+ * its saved state slot by slot, so there the slot takes a stand-in rather
  * than move every later lift's history up a place.
  */
 export function dropUnavailableAccessories(
@@ -635,66 +640,110 @@ export function dropUnavailableAccessories(
 ): WorkoutDay[] {
   const owned = ownedKit(equipment, barbellAtHome, pullUpBar);
   if (!owned) return [...workouts];
-  const nothing = equipment === "no_equipment";
   return workouts.map((day) => {
-    const kept = day.exercises.filter((ex) => {
-      if (!ex.isAccessory || owned(ex.exerciseId)) return true;
-      if (nothing) return false;
-      const muscle = primaryJudgementForExercise(ex);
-      return !day.exercises.some(
-        (other) =>
-          other !== ex &&
-          owned(other.exerciseId) &&
-          muscle !== null &&
-          primaryJudgementForExercise(other) === muscle
-      );
-    });
-    return kept.length === day.exercises.length
+    const kept = day.exercises.filter(
+      (ex) => !ex.isAccessory || owned(ex.exerciseId)
+    );
+    return kept.length === day.exercises.length || kept.length === 0
       ? day
       : { ...day, exercises: kept };
   });
 }
 
 /**
- * With no equipment, a lift still left needing kit after the swaps takes
- * the setup's last resort (`NO_EQUIPMENT_LAST_RESORT`): the first hold or
- * floor lift that isn't on its day and that the person's injuries allow.
- * That is a main lift whose whole movement the injuries rule out (a sore
- * shoulder, elbow and wrist leave a push day no push), or, in a plan the
- * person has, any lift with nothing in its movement to stand in for it.
+ * The movements nearest to each, in order: where a slot looks when the kit
+ * and the sore areas leave nothing in its own. An overhead press the
+ * shoulder and the kit rule out becomes a dumbbell bench press. A Tropos
+ * heuristic: the same half of the body, the shared muscles first.
+ */
+const NEAREST_MOVEMENTS: Readonly<
+  Record<MovementCategory, readonly MovementCategory[]>
+> = {
+  horizontal_push: ["vertical_push", "arms_triceps"],
+  vertical_push: ["horizontal_push", "arms_triceps"],
+  horizontal_pull: ["vertical_pull", "arms_biceps"],
+  vertical_pull: ["horizontal_pull", "arms_biceps"],
+  knee_dominant: ["hip_dominant"],
+  hip_dominant: ["knee_dominant"],
+  arms_biceps: ["arms_triceps"],
+  arms_triceps: ["arms_biceps"],
+  core: [],
+};
+
+/**
+ * A lift still left needing kit after the swaps takes the nearest one that
+ * fits: the person's kit, every sore area and their level, and not on its
+ * day already. At home that is a lift from the movements nearest to its own
+ * (`NEAREST_MOVEMENTS`), then a hold or floor lift; with no equipment, the
+ * setup's holds and floor lifts (`NO_EQUIPMENT_LAST_RESORT`). So no plan
+ * holds a lift marked as needing kit the person doesn't have (H1).
+ *
+ * It meets a main lift whose whole movement the injuries rule out (a sore
+ * shoulder, elbow and wrist leave a floor push day no push), or, in a plan
+ * the person has, any lift with nothing in its movement to stand in for it.
  *
  * In a plan the person has, this stands where Lift14's drop does in a new
  * one: the slot keeps its place, the lift its swap came from is recorded
  * (`swappedFrom`), and a save with the kit back brings it back
  * (`restoreSwappedLifts`), so a week away from the gym costs no lifts.
- * A lift with no last resort left keeps the equipment filter's flag.
+ * A lift with nothing left keeps the equipment filter's flag.
  */
 export function standInForMissingKit(
   workouts: readonly WorkoutDay[],
   equipment: string | undefined,
   injuries: readonly string[] = [],
   loadCtx?: StartingLoadContext,
-  /** A doorway pull-up bar (`hasPullUpBar`): its lifts aren't missing. */
-  pullUpBar?: boolean
+  /** A pull-up bar (`hasPullUpBar`): its lifts aren't missing. */
+  pullUpBar?: boolean,
+  experience?: Experience,
+  /** A barbell and a rack at home, beside the tier's kit. */
+  barbellAtHome?: boolean,
+  /** The plan is being built, so a slot can go: a main lift may take the
+   *  place of the same lift further down its day, rather than a hold. */
+  building = false
 ): WorkoutDay[] {
-  if (equipment !== "no_equipment") return [...workouts];
-  const owned = ownedKit(equipment, false, pullUpBar);
+  const owned = ownedKit(equipment, barbellAtHome, pullUpBar);
   if (!owned) return [...workouts];
+  const nearest = (category: MovementCategory): readonly string[] =>
+    equipment === "no_equipment"
+      ? []
+      : NEAREST_MOVEMENTS[category].flatMap((near) =>
+          exerciseBank[near]
+            .filter((option) => offerableTo(experience, option))
+            .map((option) => option.id)
+        );
   const out = workouts.map((day) => ({
     ...day,
     exercises: day.exercises.map((e) => ({ ...e })),
   }));
   const week = weekLifts(out);
+  const emptied = new Set<ProgramExercise>();
   for (const [d, e] of swapOrder(out)) {
     const ex = out[d].exercises[e];
     if (owned(ex.exerciseId)) continue;
-    const onDay = new Set(out[d].exercises.map((x) => x.exerciseId));
-    const fits = NO_EQUIPMENT_LAST_RESORT.filter(
-      (id) => !onDay.has(id) && contraindicatedFor(id, injuries).length === 0
+    const day = out[d].exercises;
+    const holds = (id: string) => day.some((x) => x.exerciseId === id);
+    const allowed = (id: string) =>
+      owned(id) && contraindicatedFor(id, injuries).length === 0;
+    const near = nearest(ex.movementCategory).filter(allowed);
+    // In a plan being built, a supporting lift further down the day moves
+    // up into the main slot: a push day whose third lift is the dumbbell
+    // bench press presses that second, and holds it once.
+    const lower = (id: string) =>
+      day.findIndex((x) => x.exerciseId === id && x.isAccessory === true);
+    const moves = (id: string) =>
+      building && ex.isAccessory !== true && lower(id) >= 0;
+    const free = [...near, ...NO_EQUIPMENT_LAST_RESORT.filter(allowed)].filter(
+      (id) => !holds(id)
     );
-    const id = fits.find((f) => week.underCap(f)) ?? fits[0];
+    const id =
+      near.find((n) => moves(n) || (!holds(n) && week.underCap(n))) ??
+      free.find((f) => week.underCap(f)) ??
+      free[0];
     if (!id) continue;
-    week.swapped(ex.exerciseId, id);
+    // A moved lift is on as many days as before.
+    if (moves(id)) emptied.add(day[lower(id)]);
+    else week.swapped(ex.exerciseId, id);
     out[d].exercises[e] = replaceExercise(
       ex,
       id,
@@ -702,5 +751,9 @@ export function standInForMissingKit(
       `Swapped from ${ex.name}${KIT_SWAP_NOTE_TAIL}`
     );
   }
-  return out;
+  if (emptied.size === 0) return out;
+  return out.map((day) => ({
+    ...day,
+    exercises: day.exercises.filter((ex) => !emptied.has(ex)),
+  }));
 }

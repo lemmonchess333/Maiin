@@ -2430,7 +2430,8 @@ export function generateProgram(
       limits.equipment,
       loadCtx,
       limits.barbellAtHome,
-      limits.pullUpBar
+      limits.pullUpBar,
+      experience
     );
     workouts = applyEquipmentFilterToWorkouts(
       workouts,
@@ -2441,23 +2442,26 @@ export function generateProgram(
       limits.barbellAtHome,
       limits.pullUpBar
     );
-    // Lift14: a supporting lift the kit can't do goes when its day trains
-    // the muscle with one it can.
+    // Lift14 and H1: a supporting lift the kit can't do goes, and the time
+    // fit below gives its minutes to the lifts that stay.
     workouts = dropUnavailableAccessories(
       workouts,
       limits.equipment,
       limits.barbellAtHome,
       limits.pullUpBar
     );
-    // With no equipment, a main lift nothing in its movement can stand in
-    // for takes a hold or floor lift, so no day is left with one it can't
-    // do, or with none (Lift4 (11)).
+    // A main lift nothing in its movement can stand in for takes the nearest
+    // that fits the kit and every sore area, or a hold or floor lift, so no
+    // day is left with one it can't do, or with none (Lift4 (11), H1).
     workouts = standInForMissingKit(
       workouts,
       limits.equipment,
       injuries,
       loadCtx,
-      limits.pullUpBar
+      limits.pullUpBar,
+      experience,
+      limits.barbellAtHome,
+      true
     );
     // The kit swaps of a plan being built name lifts it never gave.
     workouts = withoutKitSwapNotes(workouts);

@@ -216,10 +216,9 @@ export interface ProgramExercise {
   };
   /**
    * Optional free-text note surfaced in the UI. Currently used by
-   * `applyInjuryFilters` to explain a substitution ("Swapped from
-   * Barbell Squat (knee limitation): ...") or flag an exercise with no
-   * safe substitute ("No safe substitute found — consider reducing
-   * load"). Carried from `TemplateExercise.notes` through
+   * `applyInjuryFiltersToWorkouts` to say what a lift stands in for ("In
+   * place of Barbell Squat, for your knee.") or that nothing does
+   * ("Nothing here stands in for ..."). Carried from `TemplateExercise.notes` through
    * `templateExToProgEx` so the warning survives the template →
    * program-state conversion.
    */

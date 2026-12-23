@@ -637,13 +637,13 @@ function buildLiftProgram(
     input.equipment,
     loadCtx,
     input.barbellAtHome,
-    input.pullUpBar
+    input.pullUpBar,
+    toExperience(input.experience)
   );
   // A lift the swaps bring in takes its own role's numbers; a new plan's
-  // were swapped in the generator, before its role table. With no
-  // equipment, a lift nothing in its movement can stand in for takes a hold
-  // or floor lift in its slot, and comes back with the kit
-  // (`standInForMissingKit`).
+  // were swapped in the generator, before its role table. A lift nothing in
+  // its movement can stand in for takes the nearest that fits in its slot,
+  // and comes back with the kit (`standInForMissingKit`).
   const swapped = represcribeSwapped(
     levelled,
     standInForMissingKit(
@@ -659,7 +659,9 @@ function buildLiftProgram(
       input.equipment,
       input.injuries,
       loadCtx,
-      input.pullUpBar
+      input.pullUpBar,
+      toExperience(input.experience),
+      input.barbellAtHome
     ),
     input.primaryGoal,
     toExperience(input.experience),

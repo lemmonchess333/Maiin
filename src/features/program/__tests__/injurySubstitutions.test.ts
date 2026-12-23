@@ -27,12 +27,17 @@
 import { describe, it, expect } from "vitest";
 import { getExerciseById } from "@/lib/exercises";
 import { buildPlan } from "../planBuilder";
-import { normalizeProgramState, type ProgramState } from "../programTypes";
+import {
+  normalizeProgramState,
+  type Experience,
+  type ProgramState,
+} from "../programTypes";
 import {
   CONTRAINDICATED,
   INJURY_SUBSTITUTIONS,
   contraindicatedFor,
   findSafeSubstitute,
+  suitsLevel,
 } from "../injurySubstitutions";
 
 describe("findSafeSubstitute — happy path", () => {
@@ -163,6 +168,36 @@ describe("findSafeSubstitute — a preference below equipment (the week's cap)",
       () => false
     );
     expect(result?.id).toBe("trap-bar-deadlift");
+  });
+});
+
+describe("findSafeSubstitute, a level between equipment and the week's cap (H1)", () => {
+  it("gives a beginner the squat to a bench and a lifter past that the split squat", () => {
+    const forLevel = (experience: Experience) =>
+      findSafeSubstitute(
+        "squat",
+        ["knee"],
+        undefined,
+        undefined,
+        undefined,
+        (id) => suitsLevel(id, experience)
+      )?.id;
+    expect(forLevel("beginner")).toBe("goblet-box-squat");
+    expect(forLevel("intermediate")).toBe("bulgarian-split");
+    expect(forLevel("advanced")).toBe("bulgarian-split");
+  });
+
+  it("is never a filter: a safe lift above the level beats none", () => {
+    expect(
+      findSafeSubstitute(
+        "squat",
+        ["knee"],
+        undefined,
+        undefined,
+        undefined,
+        () => false
+      )?.id
+    ).toBe("bulgarian-split");
   });
 });
 
