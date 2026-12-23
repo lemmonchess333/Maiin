@@ -58,7 +58,7 @@ export default function RollingPlanCard({
           className="inline-flex items-center gap-1.5 font-bold text-stage-foreground/85"
         >
           <Footprints className="size-3.5" aria-hidden="true" />
-          Plan, no race
+          Ongoing plan
         </SectionLabel>
         <h3 className="text-xl font-extrabold tracking-tight leading-tight text-stage-foreground">
           {ROLLING_GOAL_NAMES[goal]}

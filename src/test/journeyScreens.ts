@@ -37,7 +37,7 @@ export const SETUP = {
   liftDays: "Lift sessions per week",
   liftMinutes: "Minutes per lift session",
   runningPlan: "Running plan",
-  racePrep: "Race prep",
+  racePrep: "Race plan",
   runsPerWeek: "Runs per week",
   raceDistance: "Race distance",
   raceDate: "Race target date",
@@ -314,7 +314,7 @@ export type TabName = (typeof TABS)[Exclude<keyof typeof TABS, "navigation">];
  *  (`StarterDoneCard`), with what comes next: the 5K, and the plans with
  *  no race date (Run24 (3)). */
 export const STARTER = {
-  setupOption: "30 minutes",
+  setupOption: "Build to 30 min",
   goal: "30 minutes without stopping",
   done: "Done",
   offer: "Train for a 5K",

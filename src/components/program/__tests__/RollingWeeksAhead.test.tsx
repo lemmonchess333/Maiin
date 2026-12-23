@@ -217,7 +217,7 @@ describe("RollingPlanCard", () => {
       />
     );
     const card = screen.getByRole("region", { name: "Run plan" });
-    expect(within(card).getByText("Plan, no race")).toBeInTheDocument();
+    expect(within(card).getByText("Ongoing plan")).toBeInTheDocument();
     expect(
       within(card).getByRole("heading", { name: "Build to 10K" })
     ).toBeInTheDocument();

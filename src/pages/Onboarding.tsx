@@ -1772,7 +1772,7 @@ export default function Onboarding() {
       : (savedRollingGoal
           ? `${ROLLING_GOAL_NAMES[savedRollingGoal]} · ${effectiveRunDays} runs per week`
           : effectiveRunMode === "freeform"
-            ? "Free running · no scheduled runs"
+            ? "Just log runs · no scheduled runs"
             : effectiveRunMode === "starter"
               ? `${STARTER_GOAL_NAME} · ${effectiveRunDays} runs per week`
               : `${raceEventName ? `${raceEventName} · ` : ""}${racePreview.distanceLabel} · ${effectiveRunDays} runs per week${raceTargetDate ? ` · ${formatDayMonthYear(parseLocalDate(raceTargetDate))}` : ""}`) +
@@ -2211,13 +2211,18 @@ export default function Onboarding() {
                     value={runMode}
                     onChange={setRunMode}
                     options={[
-                      { value: "freeform", label: "Free running" },
+                      { value: "freeform", label: "Just log runs" },
                       ...(starterOffered
-                        ? [{ value: "starter" as const, label: "30 minutes" }]
+                        ? [
+                            {
+                              value: "starter" as const,
+                              label: "Build to 30 min",
+                            },
+                          ]
                         : []),
                       // Run24 (3): a plan with no race date.
-                      { value: "rolling", label: "Plan, no race" },
-                      { value: "race_prep", label: "Race prep" },
+                      { value: "rolling", label: "Ongoing plan" },
+                      { value: "race_prep", label: "Race plan" },
                     ]}
                   />
                   {runMode === "starter" && (
@@ -2878,7 +2883,7 @@ export default function Onboarding() {
                         ? `${racePreview.distanceLabel} plan`
                         : savedRollingGoal
                           ? ROLLING_GOAL_NAMES[savedRollingGoal]
-                          : "Free running")}
+                          : "Just log runs")}
                   </h2>
                   <p className="text-sm text-muted-foreground">
                     <InlineNumerals>

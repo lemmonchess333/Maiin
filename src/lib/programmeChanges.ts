@@ -101,7 +101,7 @@ const INJURY_LABELS: Record<string, string> = {
 };
 
 const RUN_MODE_LABELS: Record<string, string> = {
-  freeform: "Freeform",
+  freeform: "Just log runs",
   race_prep: "Race prep",
 };
 

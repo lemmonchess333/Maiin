@@ -212,7 +212,7 @@ export default function SettingsIndex() {
         <span className="font-mono tabular-nums">{runDays}×/wk</span>
       );
     } else if (profile.runMode === "freeform") {
-      rowValues["run-plan"] = "Freeform";
+      rowValues["run-plan"] = "Just log runs";
     }
     const customKcal =
       typeof profile.customCalorieTarget === "number" &&
