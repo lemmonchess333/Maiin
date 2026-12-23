@@ -477,7 +477,8 @@ screen's one full-width main action. It landed with the Home hero build:
 the `neutral` variant (`bg-foreground text-background`), and
 `designSystemInvariants.test.ts`, which pins the variants and names the
 screens' one full-width neutral button (`NEUTRAL_MAIN_ACTIONS`: Home's
-Start workout and Start run). A day's second session, on its compact card
+Start workout and Start run, and since §14ac Log a meal on a new person's
+rest day). A day's second session, on its compact card
 under the hero, keeps its sport's filled Start at its own size. The live
 workout's bar (Log set, Next exercise, Finish workout) is the same
 neutral button, at 64 pt since the owner made it the screen's one big
@@ -1044,3 +1045,13 @@ Benchmarked against Runna, Hevy, and Strava:
 - **One ring on a focused field.** Food's search box drew the white focus ring round its own orange one. It has the orange one alone, 2 px, in the step that holds AA as text.
 - **A food in Log again** is its drawing from the diary, its name, its portion and calories on one line, and Log at the end of the row. It was three lines of words with Log in the middle of the second.
 - **Three columns start and end together.** When one macro's figure is long enough to wrap, the names stay on one line across the row and the bars stay on another.
+
+### 14ac. Home's session is a photograph (owner, 22 December 2026)
+
+- **Why.** People who tried the app called it "a bit boring" and "a series of dashboards". Set beside Strava, Runna and Nike Run Club, Home was the screen with no people in it. The owner saw it with photographs before anything was built, turned down a first set (muted, mostly runners' backs), and chose this one. On the rules it changes: "I don't care if we have to change our design rules".
+- **What it is.** Today's kind of session, from the top of the screen down behind the status bar and the header, about 65% of a phone's height. On its dark lower half: the facts, the session's name in Archivo italic (58 px for "Pull A", less for a longer name), one line against last time, and Start. `src/assets/home/README.md` says what may be in the picture.
+- **It replaces** the drawn figure, its floor and its flipbook on Home (§14m rule 24's "our own art" there), §14v's hero, and the colour bleed behind Home. Train, the finish screen and the widgets keep the drawings: they show which muscles work, which a photograph cannot.
+- **A day with no session no longer leads with the week's count** (owner's call of 28 November 2026, changed here): a rest day and a free run are photographs like every other day, and the count and the next session are in the week's card right under them, as on every other day.
+- **Readable on any of them.** Two shades, one under the header and one as tall as the words, hold 4.5:1 (3:1 for the title) over the brightest spot of each photograph. `homePhotos.test.ts` reads the shades from the stylesheet and measures every file, so a new photograph that breaks this fails there.
+- **Dark in both themes.** The words on it are the dark theme's, and the phone's clock is white while the photograph is under it (`data-cover`, `systemChrome.ts`). In light it is a dark picture on a light page with rounded lower corners; in dark it fades into the page.
+- **From 768 px it is a card** in its column, and the header is the page's again.

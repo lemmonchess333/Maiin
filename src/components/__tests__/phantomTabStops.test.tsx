@@ -183,7 +183,9 @@ describe("shipped surfaces put no unnamed stop in the tab order", () => {
   });
 
   it("the rest-day card", () => {
-    const { container } = render(<RestDayCard />, { wrapper: MotionRoot });
+    const { container } = render(<RestDayCard todayKey="2026-09-30" />, {
+      wrapper: MotionRoot,
+    });
     expect(phantomStops(container)).toEqual([]);
   });
 

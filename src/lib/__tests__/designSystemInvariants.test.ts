@@ -1561,10 +1561,13 @@ describe("an action takes its domain's colour wherever it appears", () => {
      patch of colour on Home, where the largest colour is the person's
      data. Named, so a neutral domain action anywhere else still fails;
      the domain keeps its colour on these screens' smaller controls (the
-     compact card's Start, "Log food"). */
+     compact card's Start, "Log food"). "Log a meal" is the hero's one
+     button for a new person whose first day is a rest day, on the same
+     photograph as Start (§14ac). */
   const NEUTRAL_MAIN_ACTIONS = new Set([
     "src/components/home/LiftCTACard.tsx Start workout",
     "src/components/home/RunCTACard.tsx Start run",
+    "src/components/home/FirstMealCard.tsx Log a meal",
   ]);
   function neutralMain(c: Control): boolean {
     return (

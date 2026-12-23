@@ -1,7 +1,7 @@
 /**
- * Home's run card draws a runner at the right, as the lift card draws the
- * session's lead lift: the fast stride for a tempo, intervals or a race,
- * the easy one for the rest.
+ * Home's run card stands on a photograph of its kind of run
+ * (`homePhotos.ts`): a tempo, intervals, a long run and a race each have
+ * their own, and an easy or a free run takes one of the easy set.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -28,17 +28,10 @@ function runDay(templateId: string, type: ScheduledRunDay["type"]) {
   } as ScheduledRunDay;
 }
 
-function runner(container: HTMLElement) {
-  return container.querySelector("img");
-}
+const photo = (container: HTMLElement) =>
+  container.querySelector("img")?.getAttribute("src");
 
-/** The easy stride moves (heroMotion.data.ts): the hero draws its
- *  flipbook, a sheet of the easy runner's frames, in place of the still. */
-function flipbook(container: HTMLElement) {
-  return container.querySelector<HTMLElement>("[data-hero-motion]");
-}
-
-describe("RunCTACard — the runner", () => {
+describe("RunCTACard — the run's photograph", () => {
   it("distinguishes Home Start from Resume in the activation path", () => {
     const navigate = vi.fn();
     render(
@@ -96,34 +89,30 @@ describe("RunCTACard — the runner", () => {
     expect(navigate).toHaveBeenCalledWith("/program?tab=run&rday=2026-12-16");
   });
 
-  it("draws the fast stride for a tempo run", () => {
+  it.each([
+    ["tempo_20", "tempo", /home-run-tempo/],
+    ["5k_pace_6x800", "intervals", /home-run-intervals/],
+    ["long_16k", "long", /home-run-long-forest/],
+    ["10k_race", "race", /home-run-race-day/],
+    [
+      "easy_30",
+      "easy",
+      /home-run-(city-night|street-crew|stone-steps|night-crew)/,
+    ],
+  ] as const)("stands %s on its own kind of photograph", (id, type, src) => {
     const { container } = render(
       <RunCTACard
         unit="km"
-        todayRun={runDay("tempo_20", "tempo")}
-        startTarget={runStartTarget(runDay("tempo_20", "tempo"))}
+        todayRun={runDay(id, type)}
+        startTarget={runStartTarget(runDay(id, type))}
         navigate={vi.fn()}
       />
     );
-    expect(runner(container)?.getAttribute("src")).toMatch(
-      /\/form-art\/run-fast\.webp$/
-    );
+    expect(photo(container)).toMatch(src);
   });
 
-  it("draws the easy stride for an easy run and for a free run", () => {
+  it("gives a free run one of the easy runs' photographs", () => {
     const { container } = render(
-      <RunCTACard
-        unit="km"
-        todayRun={runDay("easy_30", "easy")}
-        startTarget={runStartTarget(runDay("easy_30", "easy"))}
-        navigate={vi.fn()}
-      />
-    );
-    expect(flipbook(container)?.style.backgroundImage).toMatch(
-      /\/form-art\/motion\/run-easy\.webp"?\)$/
-    );
-    cleanup();
-    const free = render(
       <RunCTACard
         unit="km"
         todayRun={null}
@@ -131,13 +120,13 @@ describe("RunCTACard — the runner", () => {
         navigate={vi.fn()}
       />
     );
-    expect(flipbook(free.container)?.style.backgroundImage).toMatch(
-      /\/form-art\/motion\/run-easy\.webp"?\)$/
+    expect(photo(container)).toMatch(
+      /home-run-(city-night|street-crew|stone-steps|night-crew)/
     );
   });
 
-  it("keeps the runner from screen readers and in place of the icon tile", () => {
-    const { container } = render(
+  it("keeps the photograph from screen readers", () => {
+    render(
       <RunCTACard
         unit="km"
         todayRun={runDay("easy_30", "easy")}
@@ -145,26 +134,6 @@ describe("RunCTACard — the runner", () => {
         navigate={vi.fn()}
       />
     );
-    expect(flipbook(container)).toHaveAttribute("aria-hidden", "true");
-    expect(screen.queryByRole("img")).toBeNull();
-    // The type's glyph tile is gone: the only drawing is in Start.
-    expect(container.querySelectorAll("svg")).toHaveLength(1);
-    expect(
-      screen.getByRole("button", { name: "Start run" }).querySelector("svg")
-    ).not.toBeNull();
-    cleanup();
-    // The fast stride has no flipbook: its still is decoration too.
-    const fast = render(
-      <RunCTACard
-        unit="km"
-        todayRun={runDay("tempo_20", "tempo")}
-        startTarget={runStartTarget(runDay("tempo_20", "tempo"))}
-        navigate={vi.fn()}
-      />
-    );
-    const image = runner(fast.container)!;
-    expect(image).toHaveAttribute("alt", "");
-    expect(image).toHaveAttribute("aria-hidden", "true");
     expect(screen.queryByRole("img")).toBeNull();
   });
 });

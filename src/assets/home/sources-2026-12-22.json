@@ -1,0 +1,390 @@
+{
+  "updatedOn": "2026-12-22",
+  "notes": "The photographs behind Home's session. The set was chosen by the owner on 22 December 2026, over two rounds: the first (muted, mostly runners' backs) was turned down, and Race day and the resting man were each picked from four.",
+  "licenseUrl": "https://unsplash.com/plus/license",
+  "download": "Registered through the Unsplash API's download endpoint on 2026-12-21 and 2026-12-22, while the owner's Unsplash+ subscription was active; the licence is perpetual for images downloaded during it.",
+  "markCheck": "Every file at its full size, brightened 1.9 times, and twenty close-ups of shoes, straps, plates and handles at 1.7 times.",
+  "size": "1200 x 1680 WebP",
+  "images": [
+    {
+      "asset": "home-push-incline-press.webp",
+      "sourceUrl": "https://unsplash.com/photos/athlete-tensing-her-hands-muscles-while-lifting-a-weight-over-her-head-on-a-gym-press-bench-DTUesyu9yyM",
+      "unsplashId": "DTUesyu9yyM",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "content": "A woman pressing a barbell on a bench, her face in profile",
+      "crop": {
+        "sourceSize": [6571, 4381],
+        "box": [2509, 0, 5639, 4381]
+      },
+      "grade": {
+        "surround": 0.8,
+        "gamma": 1.08,
+        "webpQuality": 80
+      },
+      "marks": "None.",
+      "sourceSha256": "60fc8a337d609f38537ae83180a3dcddb369cc248a8a6574fb0d15b575d5d4af",
+      "sha256": "29fb47949c2498133b2f747a683249ec1a37142a513632324e8943a99dee8a99"
+    },
+    {
+      "asset": "home-push-dumbbell-press.webp",
+      "sourceUrl": "https://unsplash.com/photos/man-lifting-dumbbells-on-a-weight-bench-NeWhNgkDuFI",
+      "unsplashId": "NeWhNgkDuFI",
+      "photographer": "Stephanie Berbec",
+      "license": "Unsplash+ License",
+      "content": "A man pressing dumbbells on a bench",
+      "crop": {
+        "sourceSize": [3945, 5918],
+        "box": [0, 449, 3586, 5469]
+      },
+      "grade": {
+        "surround": 0.8,
+        "gamma": 1.08,
+        "webpQuality": 80
+      },
+      "marks": "A weight (25 KG) moulded on the dumbbell, a number, not a mark.",
+      "sourceSha256": "c19519f39cf4d4e1cd9d3d49f7df869c72e081211e186eae3973ca13da5613e6",
+      "sha256": "8056fe26a916cdf2987f08c4f5e7b51ba8641c58ee3e8115052ccd9735a6385c"
+    },
+    {
+      "asset": "home-pull-dumbbell-row.webp",
+      "sourceUrl": "https://unsplash.com/photos/woman-does-a-dumbbell-row-exercise-in-the-gym-UkLqaN0LzR8",
+      "unsplashId": "UkLqaN0LzR8",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "content": "A woman rowing a dumbbell, looking ahead",
+      "crop": {
+        "sourceSize": [7008, 4196],
+        "box": [3057, 0, 6054, 4196]
+      },
+      "grade": {
+        "surround": 0.5,
+        "gamma": 1.08,
+        "webpQuality": 74
+      },
+      "marks": "Faint moulded lettering on the dumbbell in the full-size original; not visible in this file, even brightened 2.2 times, so nothing was painted out.",
+      "sourceSha256": "0dfb0a9d4df88bf8d0084b08d9096b251ec21a0015fbb61f71468ffd040c33bb",
+      "sha256": "b418ccef41caa665d2c7aeb45f968d2e9939d392d439d6bdb06767047aa63920"
+    },
+    {
+      "asset": "home-pull-pull-up.webp",
+      "sourceUrl": "https://unsplash.com/photos/woman-doing-pull-ups-at-the-gym-agOqiIgM46M",
+      "unsplashId": "agOqiIgM46M",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "content": "A woman at the top of a pull-up, from behind: the set's one back",
+      "crop": {
+        "sourceSize": [4340, 4811],
+        "box": [452, 0, 3888, 4811]
+      },
+      "grade": {
+        "surround": 0.9,
+        "gamma": 1.08,
+        "webpQuality": 74
+      },
+      "marks": "Wrist wraps with white lines, no lettering.",
+      "sourceSha256": "659344a1870bb63d17d37db78928b7bfa85ea35f6ecf8a78dc9c05756429073c",
+      "sha256": "ea6fb500bfb4ffea6d5562f667e54b4809eb124661d8746f85f5499bdae558f8"
+    },
+    {
+      "asset": "home-legs-front-squat.webp",
+      "sourceUrl": "https://unsplash.com/photos/muscular-man-in-gym-doing-heavy-weight-exercises-young-man-doing-weight-lifting-at-health-club-wJkvAVdAQbg",
+      "unsplashId": "wJkvAVdAQbg",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "content": "A man under a barbell in a front squat",
+      "crop": {
+        "sourceSize": [4368, 2912],
+        "box": [1231, 0, 3311, 2912]
+      },
+      "grade": {
+        "surround": 1,
+        "gamma": 1.08,
+        "webpQuality": 80
+      },
+      "marks": "A shoe's pattern, no wordmark.",
+      "sourceSha256": "35646f6041a1e910cc392bb8e62415fb8128614492c0ae8e8f327706c6d7a025",
+      "sha256": "b35bc9d2c5abb7a5a87aaa374f3d2b956c75d768b850276679d56b559f4bcb43"
+    },
+    {
+      "asset": "home-legs-back-squat.webp",
+      "sourceUrl": "https://unsplash.com/photos/woman-lifting-heavy-barbell-in-a-gym-YuYoTjMl6Ws",
+      "unsplashId": "YuYoTjMl6Ws",
+      "photographer": "Stephanie Berbec",
+      "license": "Unsplash+ License",
+      "content": "A woman under a loaded barbell",
+      "crop": {
+        "sourceSize": [6000, 4000],
+        "box": [2178, 0, 4662, 3478]
+      },
+      "grade": {
+        "surround": 0.7,
+        "gamma": 1.08,
+        "webpQuality": 80
+      },
+      "marks": "Faint moulded letters on the plate, not readable.",
+      "sourceSha256": "a1478f4da9ee605e83914feae22443d63fa483cd9c86203d4572a51e63627589",
+      "sha256": "a27e240b5f663b5302d13e5e94536a46daa285aa37e2b437707a3e3a5ec6c794"
+    },
+    {
+      "asset": "home-legs-deadlift.webp",
+      "sourceUrl": "https://unsplash.com/photos/male-athlete-exercising-with-barbell-during-cross-training-in-a-gym-CaC-neJwypA",
+      "unsplashId": "CaC-neJwypA",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "content": "A man setting up over a barbell",
+      "crop": {
+        "sourceSize": [4000, 6000],
+        "box": [280, 1480, 3480, 5960]
+      },
+      "grade": {
+        "surround": 0.45,
+        "gamma": 1.08,
+        "webpQuality": 80
+      },
+      "marks": "A shoe's pattern, no wordmark.",
+      "sourceSha256": "e9d2e14c7aa13959994f2d5928549df90aba91bff48cdd4517490ca1c77e04d3",
+      "sha256": "dc2a022537fb0ce5e30fa35d93008b2fe6948bc589891f8f4ade976e29927609"
+    },
+    {
+      "asset": "home-full-body-kettlebell.webp",
+      "sourceUrl": "https://unsplash.com/photos/a-young-african-american-sportsman-standing-and-lifting-a-kettle-bell-indoors-training-concept-JzECYx6mths",
+      "unsplashId": "JzECYx6mths",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "content": "A man lifting a kettlebell",
+      "crop": {
+        "sourceSize": [7600, 5021],
+        "box": [1475, 0, 5061, 5021]
+      },
+      "grade": {
+        "surround": 0.65,
+        "gamma": 1.08,
+        "webpQuality": 80
+      },
+      "marks": "None.",
+      "sourceSha256": "6fd2ac8cc3d4f5e12b2971e3e5b732caea707bb9b73c10f923cb79595c84b1fe",
+      "sha256": "0f6d67d79a40ccc675257651b81ffe62497f387fe7b4a5f7ff5ba23385d72b75"
+    },
+    {
+      "asset": "home-run-street-crew.webp",
+      "sourceUrl": "https://unsplash.com/photos/three-women-running-workout-lfDpgAP5_Ao",
+      "unsplashId": "lfDpgAP5_Ao",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "content": "Three women running down a stone street",
+      "crop": {
+        "sourceSize": [4672, 7008],
+        "box": [1076, 778, 4670, 5809]
+      },
+      "grade": {
+        "surround": 0.7,
+        "gamma": 1.08,
+        "webpQuality": 62
+      },
+      "marks": "RUN woven on a top's straps: a word, not a brand.",
+      "sourceSha256": "b3faf3031aab8bdf089fe073ace4317b8570859401268d5f204e6ebc809920e2",
+      "sha256": "8aa60d3aeb62dda10f7e7e220769ae60f974dc99beedd5ebfdf3c3bc02a89218"
+    },
+    {
+      "asset": "home-run-city-night.webp",
+      "sourceUrl": "https://unsplash.com/photos/two-women-running-at-night-with-blurred-city-lights-VWK0aNZ6JaM",
+      "unsplashId": "VWK0aNZ6JaM",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "content": "Two women running at night, the city's lights behind",
+      "crop": {
+        "sourceSize": [7008, 4672],
+        "box": [2957, 0, 6294, 4672]
+      },
+      "grade": {
+        "surround": 0.9,
+        "gamma": 1.08,
+        "webpQuality": 80
+      },
+      "marks": "A shoe's pattern, no wordmark.",
+      "sourceSha256": "fc0503158ca85ac9fa1a0100ac5b71ef12d49aa0bb78b98b87d1d1b296ff6c9a",
+      "sha256": "f0626590435714e681fdf33774e03a9c70a65c40cfb8d3fea396c6cf29f0f5ca"
+    },
+    {
+      "asset": "home-run-stone-steps.webp",
+      "sourceUrl": "https://unsplash.com/photos/Ut_aRXqkark",
+      "unsplashId": "Ut_aRXqkark",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "content": "A runner on stone steps",
+      "crop": {
+        "sourceSize": [4060, 5245],
+        "box": [0, 0, 3568, 4995]
+      },
+      "grade": {
+        "surround": 0.65,
+        "gamma": 1.08,
+        "webpQuality": 62
+      },
+      "marks": "RUN woven on a top's straps: a word, not a brand.",
+      "sourceSha256": "4f9f5feb5776384f7cf3f089cba02b4284e5221eec6fdc2c7d1ddf2f3203c08f",
+      "sha256": "c927ec057b2f9860322b8f39fea31ef79507d4dd727ee39e5ad48a97739c23da"
+    },
+    {
+      "asset": "home-run-night-crew.webp",
+      "sourceUrl": "https://unsplash.com/photos/people-running-at-night-with-blurred-lights-Lul2FtS85sU",
+      "unsplashId": "Lul2FtS85sU",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "content": "Runners stopped at night, one crouched",
+      "crop": {
+        "sourceSize": [7008, 4672],
+        "box": [1875, 16, 4656, 3909]
+      },
+      "grade": {
+        "surround": 0.9,
+        "gamma": 1.08,
+        "webpQuality": 80
+      },
+      "marks": "None.",
+      "sourceSha256": "1a2dc543a4f46a0b9d8caf629d0eeda04e717d1d394e33407995265ac70f66d0",
+      "sha256": "2999d02a8c00f1d0a5ef7d6e470c990e8fc87f977cd047cc9cfb96904b26b1c7"
+    },
+    {
+      "asset": "home-run-tempo.webp",
+      "sourceUrl": "https://unsplash.com/photos/sporty-woman-jogging-in-a-dark-alley-4cn1HTqxXEA",
+      "unsplashId": "4cn1HTqxXEA",
+      "photographer": "Curated Lifestyle",
+      "license": "Unsplash+ License",
+      "content": "A woman running hard down a dark alley",
+      "crop": {
+        "sourceSize": [6634, 4423],
+        "box": [2584, 885, 5111, 4423]
+      },
+      "grade": {
+        "surround": 0.9,
+        "gamma": 1.08,
+        "webpQuality": 80
+      },
+      "marks": "None.",
+      "sourceSha256": "e8e13e8f7752bb23836debffa92479c3a1a40622f5ce25d3cfb3757001140de4",
+      "sha256": "df0824de5ed42cd74104189f2f36ed2f7e3ed04f4f5ae9186b6edd179dfb3dae"
+    },
+    {
+      "asset": "home-run-intervals.webp",
+      "sourceUrl": "https://unsplash.com/photos/a-woman-kneeling-down-on-a-running-track-LvAmkjtYbtk",
+      "unsplashId": "LvAmkjtYbtk",
+      "photographer": "Getty Images",
+      "license": "Unsplash+ License",
+      "content": "A woman kneeling on a running track before a repeat",
+      "crop": {
+        "sourceSize": [5635, 3756],
+        "box": [1542, 171, 3981, 3585]
+      },
+      "grade": {
+        "surround": 0.5,
+        "gamma": 1.08,
+        "webpQuality": 68
+      },
+      "marks": "None. The track's grit away from her is softened, which took 170 KB off the file.",
+      "sourceSha256": "0436f33187ff9a96299302a889ff99edd7ef53e8f54a6601ba4cdf0466720bc5",
+      "sha256": "11429d7622e885ca4fa3fed086d7e8c5e08e9f045adf9393a739087156dc20ec"
+    },
+    {
+      "asset": "home-run-long-forest.webp",
+      "sourceUrl": "https://unsplash.com/photos/a-man-in-a-gray-shirt-and-black-shorts-running-3VQH6k-Wv6w",
+      "unsplashId": "3VQH6k-Wv6w",
+      "photographer": "Johannes Kopf",
+      "license": "Unsplash+ License",
+      "content": "A man running through a dark wood",
+      "crop": {
+        "sourceSize": [5729, 8592],
+        "box": [374, 10, 5355, 6984]
+      },
+      "grade": {
+        "surround": 0.55,
+        "gamma": 1.08,
+        "webpQuality": 74
+      },
+      "marks": "None.",
+      "sourceSha256": "615405fc72c8936158318a848c300531c9b8e489e472938252714a9803e939d9",
+      "sha256": "b7d9e32818cb35fc525f812ce672ceb9c5804d84c63098df16ae9b0b619b12fe"
+    },
+    {
+      "asset": "home-run-race-day.webp",
+      "sourceUrl": "https://unsplash.com/photos/two-men-standing-by-a-metal-fence-at-night-zNL08K2MaQI",
+      "unsplashId": "zNL08K2MaQI",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "content": "Two men at a metal fence at night, ready to run",
+      "crop": {
+        "sourceSize": [7008, 4672],
+        "box": [1275, 0, 4612, 4672]
+      },
+      "grade": {
+        "surround": 0.9,
+        "gamma": 1.08,
+        "webpQuality": 62
+      },
+      "marks": "None.",
+      "sourceSha256": "658991b91f89d3d6b9622c0ff053ea8082c01fa7264ffebe5edfb7e20aaf8ec5",
+      "sha256": "e802bda3b9357c16105d170bca6b93777caff5ac3dd11c32e54fbdbba355cf4c"
+    },
+    {
+      "asset": "home-rest-coffee.webp",
+      "sourceUrl": "https://unsplash.com/photos/women-in-athletic-wear-walking-RTZFLV-PH34",
+      "unsplashId": "RTZFLV-PH34",
+      "photographer": "A. C.",
+      "license": "Unsplash+ License",
+      "content": "Women in training clothes walking, talking",
+      "crop": {
+        "sourceSize": [7008, 4672],
+        "box": [1030, 0, 4367, 4672]
+      },
+      "grade": {
+        "surround": 0.6,
+        "gamma": 1.08,
+        "webpQuality": 74
+      },
+      "marks": "RUN woven on a top's straps: a word, not a brand.",
+      "sourceSha256": "0bddc294634c2a9a4b29dc5be7fb6e0149b5ece5d9b8b23629f99ccb7449738d",
+      "sha256": "877f5b6ec896813069d3fe7d2bb461c2e28851ca83e2e72e2670735af65283ba"
+    },
+    {
+      "asset": "home-rest-bench.webp",
+      "sourceUrl": "https://unsplash.com/photos/man-wiping-sweat-with-towel-after-workout-Qqol_gtWcSk",
+      "unsplashId": "Qqol_gtWcSk",
+      "photographer": "Stephanie Berbec",
+      "license": "Unsplash+ License",
+      "content": "A man on a bench wiping his face with a towel after training",
+      "crop": {
+        "sourceSize": [4000, 6000],
+        "box": [421, 1249, 3179, 5111]
+      },
+      "grade": {
+        "surround": 0.6,
+        "gamma": 1.08,
+        "webpQuality": 80
+      },
+      "marks": "None.",
+      "sourceSha256": "3631660a800128cac0de6f473c03031aaff44ae3c5c92f902771a99793004fcb",
+      "sha256": "35ca935f48ea5e29e881c028faecc225b49f0cef7f3575904663d89a4d25e073"
+    },
+    {
+      "asset": "home-rest-laugh.webp",
+      "sourceUrl": "https://unsplash.com/photos/smiling-woman-with-sweat-shows-joy-from-exercising-8EZNdYe2zgI",
+      "unsplashId": "8EZNdYe2zgI",
+      "photographer": "Daniel Neuhaus",
+      "license": "Unsplash+ License",
+      "content": "A woman laughing, her skin wet from training",
+      "crop": {
+        "sourceSize": [5504, 8256],
+        "box": [0, 275, 5504, 7981]
+      },
+      "grade": {
+        "surround": 1,
+        "gamma": 0.88,
+        "webpQuality": 80
+      },
+      "marks": "None.",
+      "sourceSha256": "46345309574eaf2cf562e05dd672da2675b4a6d326ff79a03b2330e5d469602e",
+      "sha256": "2fbdd027268acfb4be80fcdbb2971a7974a4b502c6f6effff56bdbcd6d24d236"
+    }
+  ]
+}

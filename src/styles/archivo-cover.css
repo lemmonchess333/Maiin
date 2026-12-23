@@ -1,0 +1,23 @@
+/*
+ * The hero title's face on Home: Archivo's wide heavy italic (weight 900,
+ * width 125%), the display register's cut (DESIGN_GUIDE §4).
+ *
+ * The register's own file is the variable font, 101 KB, which finish and
+ * run screens load when they open. Home is the first screen, so this is
+ * that one cut and the Latin letters a session's name uses, 11 KB. Made
+ * with fonttools from @fontsource-variable/archivo: `varLib.instancer`
+ * at wght 900 and wdth 125, then `pyftsubset` to Latin-1, the dashes, the
+ * curly quotes and the ellipsis. A letter outside it falls back to Barlow.
+ * SIL OFL 1.1; the licence ships as public/legal/fonts/Archivo-OFL.txt.
+ */
+@font-face {
+  font-family: "Archivo Cover";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 900;
+  src: url("../assets/fonts/archivo-cover-latin-900-italic.woff2")
+    format("woff2");
+  unicode-range:
+    U+0020-007E, U+00A0-00FF, U+0152-0153, U+2013-2014, U+2018-201D, U+2026,
+    U+2212;
+}

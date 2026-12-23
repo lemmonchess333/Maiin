@@ -1,0 +1,161 @@
+/**
+ * Home's hero: a photograph of the day's kind of session with the session
+ * written on it (owner, 22 December 2026). What it says and in what order,
+ * and that the words are dark-theme words in both themes.
+ */
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import SessionHero, { PhotoHeroFrame } from "../SessionHero";
+
+afterEach(cleanup);
+
+const read = (el: Element | null) =>
+  (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+
+describe("the photograph", () => {
+  it("is decoration, and fades in once it has arrived", () => {
+    const { container } = render(
+      <SessionHero sport="lift" title="Pull A" photo="/pull.webp" />
+    );
+    const img = container.querySelector("img")!;
+    expect(img).toHaveAttribute("src", "/pull.webp");
+    expect(img).toHaveAttribute("alt", "");
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(img).not.toHaveAttribute("data-shown");
+    fireEvent.load(img);
+    expect(img).toHaveAttribute("data-shown");
+  });
+
+  it("holds the hero's place with no photograph and no words while the plan is read", () => {
+    const { container } = render(
+      <PhotoHeroFrame photo={null} data-hero-pending="" />
+    );
+    expect(container.querySelector("[data-hero-pending]")).not.toBeNull();
+    expect(container.querySelector("img")).toBeNull();
+    expect(read(container)).toBe("");
+  });
+});
+
+describe("the words", () => {
+  it("says the facts, the name, the numbers, then the action", () => {
+    const { container } = render(
+      <SessionHero
+        sport="run"
+        title="Long 16K"
+        meta={["16 km", "about 100 min"]}
+        photo="/long.webp"
+        line={{
+          title: "About 6:11 /km",
+          detail: "Your confirmed easy pace",
+          mark: "run",
+        }}
+        action={<button type="button">Start run</button>}
+      />
+    );
+    expect(read(container)).toBe(
+      "Run · 16 km · about 100 minLong 16KAbout 6:11 /kmYour confirmed easy paceStart run"
+    );
+    expect(screen.getByRole("heading", { name: "Long 16K" })).toHaveClass(
+      "photo-hero__title"
+    );
+  });
+
+  it("always has a line above the name", () => {
+    const { container, rerender } = render(
+      <SessionHero sport="rest" title="Rest day" />
+    );
+    expect(read(container)).toBe("TodayRest day");
+    rerender(<SessionHero sport="lift" title="Pull A" />);
+    expect(read(container)).toBe("StrengthPull A");
+  });
+
+  it("sizes a name by its length, and never past the line", () => {
+    const size = (title: string) => {
+      const { unmount } = render(<SessionHero sport="lift" title={title} />);
+      const style = screen.getByRole("heading").style;
+      const at = {
+        size: Number.parseFloat(style.getPropertyValue("--title-size")),
+        fit: Number.parseFloat(style.getPropertyValue("--title-fit")),
+      };
+      unmount();
+      return at;
+    };
+    expect(size("Pull A").size).toBeGreaterThan(size("Free run").size);
+    expect(size("Free run").size).toBeGreaterThan(
+      size("6×800m at 5K pace").size
+    );
+    // One long word takes the size its width allows (a letter is 0.76 em).
+    expect(size("Schulterdrücken").fit * 0.76 * 15).toBeCloseTo(100, 0);
+  });
+
+  it("opens the session from anywhere but the action", () => {
+    const onOpen = vi.fn();
+    const onStart = vi.fn();
+    render(
+      <SessionHero
+        sport="lift"
+        title="Pull A"
+        preview={{ label: "Look over Pull A", onOpen }}
+        action={
+          <button type="button" onClick={onStart}>
+            Start workout
+          </button>
+        }
+      />
+    );
+    const preview = screen.getByRole("button", { name: "Look over Pull A" });
+    expect(within(preview).queryByRole("button")).toBeNull();
+    fireEvent.click(preview);
+    expect(onOpen).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole("button", { name: "Start workout" }));
+    expect(onStart).toHaveBeenCalledOnce();
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it("is a small card with no photograph for a day's second session", () => {
+    const { container } = render(
+      <SessionHero sport="run" variant="compact" title="Easy 30" photo="/a" />
+    );
+    expect(container.querySelector("img, .photo-hero")).toBeNull();
+    expect(read(container)).toContain("Also today");
+  });
+});
+
+describe("words on a photograph are dark-theme words in both themes", () => {
+  const css = (path: string) =>
+    readFileSync(resolve(process.cwd(), path), "utf8");
+  const colours = (block: string) =>
+    [...block.matchAll(/^\s*(--color-[\w-]+): hsl\(var\(--[\w-]+\)\);/gm)].map(
+      (m) => m[1]
+    );
+
+  it("works out every theme colour again, bar the workout stage's", () => {
+    const index = css("src/index.css");
+    const theme = index.slice(index.indexOf("@theme"));
+    const all = colours(theme.slice(0, theme.indexOf("\n}"))).filter(
+      (name) => !name.startsWith("--color-stage")
+    );
+    const styles = css("src/styles/components.css");
+    const onPhoto = styles.slice(styles.indexOf("\n.dark.on-photo {"));
+    expect(all.length).toBeGreaterThan(20);
+    expect(colours(onPhoto.slice(0, onPhoto.indexOf("\n}"))).sort()).toEqual(
+      all.sort()
+    );
+  });
+
+  it("the words carry both classes", () => {
+    const { container } = render(<SessionHero sport="lift" title="Pull A" />);
+    expect(container.querySelector(".photo-hero__words")).toHaveClass(
+      "dark",
+      "on-photo"
+    );
+  });
+});

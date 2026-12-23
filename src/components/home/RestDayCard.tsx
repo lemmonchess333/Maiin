@@ -4,33 +4,25 @@ import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
-import { runPoseUrl } from "@/lib/runPoses";
-import { RUN_POSE_CUTOUTS } from "@/lib/runPoses.data";
-import type { HeroWeek } from "@/lib/homeHero";
+import { restPhoto } from "@/lib/homePhotos";
 
 /**
  * Home's hero on a rest day (DS4; `SessionHero` draws it).
  *
  * Without it, a rest day showed no lead card at all and users could not
  * tell scheduled rest from a broken programme. It names the day ("Rest
- * day"), offers the one suggestion that fits a rest day, and, when a
- * session is coming, names it with a way to look at it. There is no
- * Start: rest days have nothing to begin, and a hero with a dead button
- * would say otherwise.
+ * day") and, when a session is coming, the session and a way to look at
+ * it; with none coming, the one suggestion that fits a rest day. There is
+ * no Start: rest days have nothing to begin, and a hero with a dead button
+ * would say otherwise. The week's count is the week card's, under it.
  *
- * Its picture is the suggestion drawn: the canonical athlete on an easy
- * walk (`rest-walk`, DS4 §14m rules 24 and 26), with one soft highlight,
- * because a rest day is calm, not a reward.
- *
- * With the week (owner, 28 November 2026), the hero leads with it: the
- * sessions done of those planned and the next session with its day, the
- * day's name a label over them and the walker smaller beside them; the
- * next session is then the week's line, not a line of its own.
+ * Its photograph is people resting well, laughing or getting their breath
+ * back, never an empty room (`src/assets/home/README.md`).
  */
 export default function RestDayCard({
   tomorrow = null,
   navigate,
-  week = null,
+  todayKey,
 }: {
   /** Tomorrow's session, when there is one: its name and where it opens. */
   tomorrow?: {
@@ -40,8 +32,8 @@ export default function RestDayCard({
     sport?: "lift" | "run";
   } | null;
   navigate?: (path: string) => void;
-  /** The week the hero leads with (`heroWeek`). */
-  week?: HeroWeek | null;
+  /** Local "yyyy-MM-dd": which of the rest day's photographs it is. */
+  todayKey: string;
 }) {
   const upcomingDay = tomorrow?.dateKey
     ? formatShortWeekdayDayMonth(parseLocalDate(tomorrow.dateKey))
@@ -52,16 +44,10 @@ export default function RestDayCard({
     <SessionHero
       sport="rest"
       title="Rest day"
-      description="A walk or some mobility helps."
-      picture={{
-        src: runPoseUrl("rest-walk"),
-        className: "exercise-drawing",
-        width: RUN_POSE_CUTOUTS["rest-walk"].width,
-        height: RUN_POSE_CUTOUTS["rest-walk"].height,
-      }}
-      week={week}
+      description={tomorrow ? undefined : "A walk or some mobility helps."}
+      photo={restPhoto(todayKey)}
       line={
-        tomorrow && !week
+        tomorrow
           ? {
               title: tomorrow.label,
               detail: upcomingDay ? `Next session, ${upcomingDay}` : "Tomorrow",
@@ -73,7 +59,7 @@ export default function RestDayCard({
         tomorrow && navigate ? (
           <Button
             variant="secondary"
-            className="pointer-events-auto w-full"
+            className="pointer-events-auto w-full text-base"
             onClick={function () {
               haptic();
               trackHomeEvent("home_card_tapped", {

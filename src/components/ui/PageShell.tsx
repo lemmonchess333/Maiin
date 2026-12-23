@@ -45,6 +45,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import Button from "@/components/ui/Button";
+import { usePhotoIsCard } from "@/hooks/usePhotoCover";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { haptic } from "@/lib/haptic";
 import { DURATION_FAST, EASE_OUT, SPRING_SNAP } from "@/lib/motion";
@@ -106,6 +107,10 @@ export interface PageShellProps extends RootProps {
   /** Subtle single-hue top-right atmospheric bleed behind the status bar,
    *  header and hero ("lift" purple or "run" coral). Null omits it. */
   bleed?: "lift" | "run" | null;
+  /** The page opens on a photograph that runs up behind this header
+   *  (Home's hero, `PhotoHeroFrame`): the header is then dark in both
+   *  themes below 768 px, where the photograph is full width. */
+  overPhoto?: boolean;
   /** Optional compact pill rendered beside the title in the scrolled sticky
    *  header bar (e.g. Train's Resume / Start CTA while scrolling exercises). */
   compactAction?: ReactNode;
@@ -128,6 +133,7 @@ export default function PageShell({
   controlsAbove = false,
   banner,
   bleed = null,
+  overPhoto = false,
   compactAction,
   children,
   className,
@@ -136,6 +142,7 @@ export default function PageShell({
   const titleRef = useRef<HTMLHeadingElement>(null);
   const [scrolledPastTitle, setScrolledPastTitle] = useState(false);
   const prefersReducedMotion = useReducedMotion();
+  const photoIsCard = usePhotoIsCard();
 
   useEffect(() => {
     if (titleHidden || typeof IntersectionObserver === "undefined") return;
@@ -274,7 +281,10 @@ export default function PageShell({
     >
       {compactBar}
       {banner}
-      <m.header variants={pageItemVariant}>
+      <m.header
+        variants={pageItemVariant}
+        className={overPhoto && !photoIsCard ? "dark on-photo" : undefined}
+      >
         {/* The title's column is never narrower than its longest word,
             and the row wraps: at large text, actions that no longer fit
             beside the title (Food's date switcher) move under it rather

@@ -9072,3 +9072,20 @@ events; no phone has shown it.
 - [ ] **Your plan names each lift.** On a plan with lifts, Train › Your
       plan shows each day's lift by name with its drawing, the same lift
       Home and Train give that day; tapping one opens that lift.
+
+## Home's session on a photograph (2026-12-22)
+
+Affects: Home's header and hero (`SessionHero`, `usePhotoCover`,
+`homePhotos.ts`) and the status bar's text (`systemChrome.ts`). Unit-tested
+and driven in Chromium at 320, 375, 390, 393 and 932 px in both themes; no
+phone has shown it.
+
+- [ ] **The top of Home on an iPhone.** In light and in dark, the photograph
+      starts at the very top of the screen, behind the clock and the Dynamic
+      Island, and the clock is white over it. Scroll down in light: the clock
+      turns dark as the photograph's foot passes it, and white again on the
+      way up. Change tab and come back: the same.
+- [ ] **Opening the app.** From a cold start the photograph fades in once,
+      the words are there from the first moment, and nothing under them moves.
+- [ ] **Pull to refresh over the photograph.** The chip shows on it, and the
+      photograph does not come away from the top of the screen.

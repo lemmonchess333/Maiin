@@ -149,6 +149,7 @@ function renderCards(session: TodaySession = bothDay(), navigate = vi.fn()) {
         unit="km"
         session={session}
         navigate={navigate}
+        todayKey="2026-09-27"
         lastSetsOf={() => undefined}
       />
     </MemoryRouter>
@@ -324,14 +325,10 @@ describe("StackedCTACards", function () {
       expect(screen.queryByText("Log your first meal")).not.toBeInTheDocument();
     });
 
-    it("pictures a rest day with the walker, Tropos's own art", function () {
-      // DS4 §14m rules 24 and 26: Home's hero carries one picture of at
-      // least a tenth of the screen, from our own art; the leaf icon the
-      // rest day drew was neither.
+    it("stands a rest day on a photograph of people resting", function () {
       const { container } = renderCards(restDay());
-      const picture = container.querySelector("img");
-      expect(picture?.getAttribute("src")).toMatch(
-        /\/form-art\/rest-walk\.webp$/
+      expect(container.querySelector("img")?.getAttribute("src")).toMatch(
+        /home-rest-/
       );
     });
   });
@@ -679,6 +676,7 @@ describe("rest day — what else it can offer", function () {
       <MemoryRouter>
         <StackedCTACards
           unit="km"
+          todayKey="2026-09-27"
           lastSetsOf={() => undefined}
           session={restDay({
             kind: "free-run",

@@ -1,0 +1,229 @@
+/**
+ * The photographs behind Home's session (src/assets/home/README.md): which
+ * one a day gets, that every file is recorded and shown, and that the words
+ * and the header stay readable over the brightest spot of each.
+ */
+import { createHash } from "node:crypto";
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, resolve } from "node:path";
+import sharp from "sharp";
+import { describe, expect, it } from "vitest";
+import { addLocalDays, localDateString } from "../dateHelpers";
+import { HOME_PHOTOS, liftPhoto, restPhoto, runPhoto } from "../homePhotos";
+
+const DIR = resolve(process.cwd(), "src/assets/home");
+const files = readdirSync(DIR).filter((f) => f.endsWith(".webp"));
+const name = (src: string) => basename(src).replace(/(-[\w-]{8})?\.webp$/, "");
+const shown = new Set(Object.values(HOME_PHOTOS).flat().map(name));
+
+describe("the set", () => {
+  const manifests = readdirSync(DIR).filter((f) => f.startsWith("sources-"));
+  const recorded = manifests.flatMap(
+    (f) =>
+      (
+        JSON.parse(readFileSync(resolve(DIR, f), "utf8")) as {
+          images: { asset: string; sha256: string; license: string }[];
+        }
+      ).images
+  );
+
+  it("shows every file it ships", () => {
+    expect(files.map(name).sort()).toEqual([...shown].sort());
+  });
+
+  it("records where each file came from, as the file that ships", () => {
+    expect(recorded.map((r) => r.asset).sort()).toEqual([...files].sort());
+    for (const { asset, sha256, license } of recorded) {
+      const bytes = readFileSync(resolve(DIR, asset));
+      expect(createHash("sha256").update(bytes).digest("hex"), asset).toBe(
+        sha256
+      );
+      // Only Unsplash+ comes with releases for the faces.
+      expect(license, asset).toBe("Unsplash+ License");
+    }
+  });
+});
+
+describe("which photograph a day gets", () => {
+  const days = Array.from({ length: 400 }, (_, i) =>
+    localDateString(addLocalDays(new Date(2026, 0, 1, 12), i))
+  );
+
+  it("never shows the same easy run or rest day two days running", () => {
+    for (let i = 1; i < days.length; i += 1) {
+      expect(runPhoto("easy", days[i])).not.toBe(runPhoto("easy", days[i - 1]));
+      expect(runPhoto(null, days[i])).not.toBe(runPhoto(null, days[i - 1]));
+      expect(restPhoto(days[i])).not.toBe(restPhoto(days[i - 1]));
+    }
+  });
+
+  it("gives each kind of run its own set", () => {
+    for (const kind of ["tempo", "intervals", "long", "race"] as const)
+      expect(HOME_PHOTOS[kind]).toContain(runPhoto(kind, days[0]));
+    expect(HOME_PHOTOS.easy).toContain(runPhoto(null, days[0]));
+  });
+
+  it("tells a week's two days of one split apart, the same every week", () => {
+    const a = liftPhoto({ dayType: "pull", title: "Pull A" });
+    const b = liftPhoto({ dayType: "pull", title: "Pull B" });
+    expect(a).not.toBe(b);
+    expect(liftPhoto({ dayType: "pull", title: "Pull B" })).toBe(b);
+  });
+
+  it("shows a deadlift on the programme's deadlift days", () => {
+    for (const [dayType, title] of [
+      ["legs", "Legs B"],
+      ["lower", "Lower B"],
+    ])
+      expect(liftPhoto({ dayType, title })).toMatch(/deadlift/);
+    expect(liftPhoto({ dayType: "legs", title: "Legs A" })).toMatch(/squat/);
+    expect(liftPhoto({ dayType: "lower", title: "Lower A" })).toMatch(/squat/);
+  });
+
+  it("shows five photographs in a week of push, pull, legs, upper and lower", () => {
+    const week = ["push", "pull", "legs", "upper", "lower"].map((dayType) =>
+      liftPhoto({ dayType, title: dayType })
+    );
+    expect(new Set(week).size).toBe(5);
+  });
+
+  it("reads a day a person named by what it trains", () => {
+    const photo = (muscleGroups?: string) =>
+      liftPhoto({ dayType: "custom", title: "Monday", muscleGroups });
+    expect(photo("Chest · Triceps")).toBe(HOME_PHOTOS.push[0]);
+    expect(photo("Back · Biceps")).toBe(HOME_PHOTOS.pull[0]);
+    expect(photo("Quads · Glutes")).toBe(HOME_PHOTOS.legs[0]);
+    expect(photo()).toBe(HOME_PHOTOS.full[0]);
+  });
+});
+
+/* ─── What is written on them ──────────────────────────────────── */
+
+const css = readFileSync(
+  resolve(process.cwd(), "src/styles/components.css"),
+  "utf8"
+);
+
+/** A shade's stops in the stylesheet: how dark, and how far down. */
+function shade(selector: string): { alpha: number; px: number | null }[] {
+  const block = new RegExp(
+    `\\n${selector.replace(/[.:]/g, "\\$&")} \\{([^}]*)\\}`
+  ).exec(css)?.[1];
+  if (!block) throw new Error(`no ${selector} in components.css`);
+  return [
+    ...block.matchAll(
+      /hsl\(var\(--cover-ground\)(?: \/ ([\d.]+))?\) (?:calc\(var\(--safe-top\) \+ (\d+)px\)|(\d+)(?:px)?(?!%|\d)|100%)/g
+    ),
+  ].map(([, alpha, afterSafeTop, px]) => ({
+    alpha: Number(alpha ?? 1),
+    px:
+      afterSafeTop !== undefined
+        ? SAFE_TOP + Number(afterSafeTop)
+        : px !== undefined
+          ? Number(px)
+          : null,
+  }));
+}
+
+/* A 390 pt iPhone: the photograph is 65% of 844 pt tall, under a 47 pt
+   status bar, with a two-line hero's words on it. */
+const W = 390;
+const H = 549;
+const SAFE_TOP = 47;
+const WORDS = 197;
+const GROUND = [14, 14, 17];
+
+const channel = (v: number) => {
+  const c = v / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+};
+const luminance = ([r, g, b]: number[]) =>
+  0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+const contrast = (a: number, b: number) =>
+  (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+function alphaAt(
+  stops: { alpha: number; px: number | null }[],
+  height: number,
+  y: number
+): number {
+  if (y < 0 || y > height) return 0;
+  const at = stops.map((s) => ({ alpha: s.alpha, px: s.px ?? height }));
+  const next = at.findIndex((s) => s.px >= y);
+  if (next <= 0) return at[0].alpha;
+  const [from, to] = [at[next - 1], at[next]];
+  return (
+    from.alpha +
+    ((to.alpha - from.alpha) * (y - from.px)) / (to.px - from.px || 1)
+  );
+}
+
+describe("the words on them", () => {
+  const top = shade(".photo-hero__photo::after");
+  const foot = shade(".photo-hero__photo::before");
+  const white = luminance([244, 244, 246]);
+  /** `--muted-foreground` on a photograph, 240 6% 88%. */
+  const quiet = luminance([223, 223, 226]);
+  const words = H - WORDS;
+  /* [what, its colour, the ratio it needs, top, foot, left, right] */
+  const LINES = [
+    ["the date", white, 4.5, 86, 108, 16, 112],
+    ["the plan's week", quiet, 4.5, 86, 108, 112, 250],
+    ["the facts", white, 4.5, words - 1, words + 22, 16, 360],
+    ["the title", white, 3, words + 28, words + 88, 16, 330],
+    ["the numbers", white, 4.5, words + 90, words + 140, 16, 300],
+  ] as const;
+
+  it("reads the shades' stops from the stylesheet", () => {
+    expect(top).toHaveLength(3);
+    expect(foot).toHaveLength(5);
+    expect(css).toContain("--muted-foreground: 240 6% 88%;");
+    expect(css).toContain("height: calc(var(--safe-top) + 170px);");
+    expect(css).toContain("height: calc(var(--cover-words, 230px) + 150px);");
+  });
+
+  it.each(files)("are readable over the brightest of %s", async (file) => {
+    const image = sharp(resolve(DIR, file));
+    const { width, height } = await image.metadata();
+    const scale = Math.max(W / width!, H / height!);
+    const w = Math.round(width! * scale);
+    const h = Math.round(height! * scale);
+    const { data, info } = await image
+      .resize(w, h)
+      .extract({
+        left: Math.floor((w - W) / 2),
+        // `object-position: 50% 30%`
+        top: Math.round((h - H) * 0.3),
+        width: W,
+        height: H,
+      })
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    expect([info.width, info.height, info.channels]).toEqual([W, H, 3]);
+
+    for (const [what, colour, needs, y0, y1, x0, x1] of LINES) {
+      const under: number[] = [];
+      for (let y = y0; y < y1; y += 1) {
+        const shades = [
+          alphaAt(foot, WORDS + 150, y - (H - WORDS - 150)),
+          alphaAt(top, SAFE_TOP + 170, y),
+        ];
+        for (let x = x0; x < x1; x += 1) {
+          const i = (y * W + x) * 3;
+          under.push(
+            luminance(
+              GROUND.map((g, c) =>
+                shades.reduce((v, a) => v * (1 - a) + g * a, data[i + c])
+              )
+            )
+          );
+        }
+      }
+      // The brightest fiftieth of what is under the line.
+      under.sort((a, b) => a - b);
+      const bright = under[Math.floor(under.length * 0.98)];
+      expect(contrast(colour, bright), what).toBeGreaterThanOrEqual(needs);
+    }
+  });
+});

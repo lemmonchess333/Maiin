@@ -1,3 +1,4 @@
+import { SkeletonText } from "@/components/LoadingSkeleton";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 
 /**
@@ -12,6 +13,7 @@ export default function WeekSessions({
   done,
   of,
   extra = 0,
+  counted = true,
   next,
 }: {
   done: number;
@@ -19,6 +21,9 @@ export default function WeekSessions({
   of: number | null;
   /** Unplanned or bonus sessions beyond the plan's total. */
   extra?: number;
+  /** False while the week's sessions are read: a zero then is a guess, so
+   *  the count's place is held rather than say none were done (§10a). */
+  counted?: boolean;
   /** The next session, or null. */
   next: string | null;
 }) {
@@ -27,13 +32,13 @@ export default function WeekSessions({
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <p className="text-sm text-muted-foreground">
         <span className="text-2xl font-extrabold leading-none font-figure tabular-nums tracking-tight text-foreground">
-          {done}
+          {counted ? done : <SkeletonText data-week-pending="">0</SkeletonText>}
         </span>{" "}
         {of !== null ? (
           <>
             of <span className="font-mono tabular-nums">{of}</span> {noun} this
             week
-            {extra > 0 && (
+            {counted && extra > 0 && (
               <>
                 {" · "}
                 <span className="font-mono tabular-nums">+{extra}</span> extra
