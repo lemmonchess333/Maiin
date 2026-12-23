@@ -137,6 +137,8 @@ async function ensureProfile(uid: string): Promise<void> {
     // Agreed to the storing of health details (Priv1 call 1), so the
     // account opens on the app rather than on the agreement.
     healthDataConsent: seededHealthConsent(),
+    // Has chosen a coach, so a run starts without the first run's question.
+    coachVoice: "bright",
     subscriptionTier: "free",
     program: { goal: "recomp", currentPhase: "base" },
     targetCalories: 2200,

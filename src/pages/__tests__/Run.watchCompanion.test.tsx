@@ -69,7 +69,7 @@ vi.mock("@/lib/firebase", async (importOriginal) => ({
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     user: { uid: "watch-test" },
-    profile: { uid: "watch-test", runMode: "freeform" },
+    profile: { uid: "watch-test", runMode: "freeform", coachVoice: "phone" },
   }),
   useUidForStorageKey: () => "watch-test",
   useUid: () => "watch-test",

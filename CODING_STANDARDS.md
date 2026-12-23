@@ -113,9 +113,17 @@ held to it, so it is now the APP-WIDE standard, not an insights-file local:
   trim was exactly this).
 - **No system-speak.** Users search for a food, not "accurate data"; a
   planned run is not a "scheduled slot"; nothing "occurred unexpectedly".
+- **A spoken cue says the useful thing, then stops** (owner, 23 December
+  2026). A fact ("3K. Pace 5:44."), a change of effort ("Recover."), or one
+  short instruction where it changes the next stretch: the first repeat,
+  the last, the final rest, the finish. No opinion on a split, no filler on
+  a middle repeat, eleven words at the longest, and no split among repeats
+  (`speaksSplitsNow`). `runCueCopy.ts` holds every run line and its test
+  holds the length. A line the coaches say is recorded, so new words need
+  recording: `src/assets/coach/README.md`.
 - **Genre exceptions are real and stay.** Spoken mid-run audio cues are
-  NRC-register coach speech ("Last one — leave nothing!" is correct
-  THERE); kudos quick-chips are the USER'S voice to a friend ("Nice
+  coach speech ("Last rep. Make it count." is correct THERE); kudos
+  quick-chips are the USER'S voice to a friend ("Nice
   run!" stays); share-card fun facts are playful by design. Do not flatten
   these into the calm-chrome register. Badge names are not one of them:
   they say what was done, as Apple Fitness and Strava name awards ("7 days

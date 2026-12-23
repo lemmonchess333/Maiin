@@ -877,19 +877,17 @@ function templateToPrefill(
   } else if (tmpl.config.strides) {
     prefill.segments = segmentsFromEasyWithStrides(
       tmpl.estimatedDuration,
-      tmpl.config.strides,
-      seed
+      tmpl.config.strides
     );
   } else if (tmpl.config.pickUps) {
     // Run24 (8): pick-ups by feel, no pace anywhere in them.
     prefill.segments = segmentsFromEasyWithPickUps(
       tmpl.estimatedDuration,
-      tmpl.config.pickUps,
-      seed
+      tmpl.config.pickUps
     );
   } else if (tmpl.config.runWalk) {
     // Run20 (5): a timed target (above) and no pace anywhere in it.
-    prefill.segments = segmentsFromRunWalk(tmpl.config.runWalk, seed);
+    prefill.segments = segmentsFromRunWalk(tmpl.config.runWalk);
   } else if (tmpl.type === "easy" && minutes) {
     // Use the same pause-corrected player, remaining-time display and finish
     // cue as every structured session. A completed target never auto-saves.

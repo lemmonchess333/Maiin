@@ -166,6 +166,9 @@ export const WORKOUT = {
  *  a run of another type than the plan's is asked, and Done. */
 export const RUN = {
   homeStart: "Start run",
+  /** The question a first run asks (`CoachVoiceSheet`), and its button. */
+  coachQuestion: "Who’s coaching you?",
+  coachStart: "Start run",
   /** A button on the GPS screen (`Run`). */
   gpsTreadmill: "On a treadmill",
   customise: "Customise",

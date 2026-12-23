@@ -76,6 +76,11 @@ test("a hybrid reaches Today and completes both first-week tasks", async ({
     await page
       .getByRole("button", { name: RUN.homeStart, exact: true })
       .click();
+    // The first run asks who is coaching, once.
+    await page
+      .getByRole("dialog", { name: RUN.coachQuestion })
+      .getByRole("button", { name: RUN.coachStart, exact: true })
+      .click();
     await page
       .getByRole("button", { name: RUN.gpsTreadmill, exact: true })
       .click();

@@ -119,6 +119,11 @@ test("a planned run, done on a treadmill, is the planned run", async ({
     await expect(page).toHaveURL(
       new RegExp(`scheduledRunId=${encodeURIComponent(planned!.id!)}`)
     );
+    // The first run asks who is coaching, once.
+    await page
+      .getByRole("dialog", { name: RUN.coachQuestion })
+      .getByRole("button", { name: RUN.coachStart, exact: true })
+      .click();
 
     // On the treadmill: the place changes, the type and the link stay
     // (checked on the saved run below).

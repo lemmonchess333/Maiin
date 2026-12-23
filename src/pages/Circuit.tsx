@@ -55,6 +55,7 @@ import { auth } from "@/lib/firebase";
 import { useProfileSelector, useUid } from "@/lib/auth";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { completeCircuit } from "@/lib/circuitCompletion";
+import { coachVoiceOf } from "@/lib/coachVoice";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
 import type { SessionShareAction } from "@/lib/sessionPost";
@@ -169,7 +170,10 @@ export default function Circuit() {
   const player = useSessionPlayer(segments, "manual");
   const { restore: restorePlayer } = player;
   const [voice, setVoice] = useState(true);
-  const audio = useAudioCues(voice, "off");
+  const coachVoice = useProfileSelector((p) => p?.coachVoice);
+  const audio = useAudioCues(voice, "off", {
+    voice: coachVoiceOf(coachVoice),
+  });
   const wakeLock = useWakeLock({ onNative: true });
   const completionIdRef = useRef(createWorkoutCompletionId());
   const [share, setShare] = useState<SessionShareAction | null>(null);

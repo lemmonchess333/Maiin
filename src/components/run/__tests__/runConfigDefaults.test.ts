@@ -263,7 +263,7 @@ describe("heatSwapConfig", () => {
         label: "Easy 40 min",
         instruction: "Conversational pace",
         target: { kind: "duration", seconds: 2400 },
-        cue: "Easy running for 40 minutes. Keep it conversational.",
+        cue: "40 minutes easy. Slow enough to talk.",
       },
     ]);
   });

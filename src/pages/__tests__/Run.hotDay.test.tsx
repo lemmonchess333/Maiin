@@ -124,6 +124,7 @@ vi.mock("@/lib/auth", () => ({
       raceGoal: RACE_GOAL,
       runFitness: h.runFitness,
       maxHeartRate: h.maxHeartRate,
+      coachVoice: "phone",
     },
   }),
   useUidForStorageKey: () => "arrival-test",
@@ -728,7 +729,7 @@ describe("a heart-rate ceiling, from a live source and a measured max", () => {
     await skipCountdown();
     fireEvent.click(screen.getByRole("button", { name: RUN.gpsTreadmill }));
     await vi.waitFor(() =>
-      expect(h.spoken).toContain("Heart rate over 171. Ease off in the heat.")
+      expect(h.spoken).toContain("Heart rate over 171. Ease off.")
     );
     await saveOnTheTreadmill("5");
     expect(
@@ -785,7 +786,7 @@ describe("an easy run on heart rate, on a hot day", () => {
     await skipCountdown();
     fireEvent.click(screen.getByRole("button", { name: RUN.gpsTreadmill }));
     await vi.waitFor(() =>
-      expect(h.spoken).toContain("Heart rate over 133. Ease off in the heat.")
+      expect(h.spoken).toContain("Heart rate over 133. Ease off.")
     );
     expect(h.easyHeartRate).not.toHaveBeenCalled();
   });

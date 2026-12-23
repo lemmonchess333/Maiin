@@ -86,7 +86,7 @@ vi.mock("@/lib/locationSource", () => ({
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     user: { uid: UID },
-    profile: { uid: UID, runMode: "freeform" },
+    profile: { uid: UID, runMode: "freeform", coachVoice: "phone" },
   }),
   useUidForStorageKey: () => UID,
   useUid: () => UID,
@@ -370,7 +370,7 @@ describe(
       deliver(fix(0, 15, T0 + 8000));
       expect(screen.queryByText("Finding GPS")).toBeNull();
       expect(clock()).toBe("0:00");
-      expect(h.spoken).toContain("Go!");
+      expect(h.spoken).toContain("Go.");
       // Ten of the screen's seconds on: ten seconds of running, counted from
       // the fix (Apple Health's start, below, is its time), not from the tap
       // of Start or the end of a 3-2-1.
@@ -689,7 +689,7 @@ describe("the countdown before the clock (Run27 (1))", () => {
     expect(clock()).toBe("0:00");
     expect(storedStart()).toBe(T0 + 4000);
     // The cue engine has no countdown, so the voice says Go only.
-    expect(h.spoken).toEqual(["Go!"]);
+    expect(h.spoken).toEqual(["Go."]);
     wait(5000);
     expect(clock()).toBe("0:05");
   });
@@ -709,7 +709,7 @@ describe("the countdown before the clock (Run27 (1))", () => {
     wait(3000);
     expect(clock()).toBe("0:03");
     expect(storedStart()).toBe(T0 + 1000);
-    expect(h.spoken).toEqual(["Go!"]);
+    expect(h.spoken).toEqual(["Go."]);
   });
 
   it("starts at Go on a good fix the screen's watch found during the countdown", async () => {
@@ -757,7 +757,7 @@ describe("the countdown before the clock (Run27 (1))", () => {
     deliver(fix(0, 15, T0 + 5000));
     expect(clock()).toBe("0:00");
     expect(storedStart()).toBe(T0 + 5000);
-    expect(h.spoken).toEqual(["Go!"]);
+    expect(h.spoken).toEqual(["Go."]);
   });
 
   it("a treadmill run counts down too, then starts", async () => {
@@ -775,6 +775,6 @@ describe("the countdown before the clock (Run27 (1))", () => {
     expect(screen.queryByText("Finding GPS")).toBeNull();
     expect(screen.getByLabelText("Elapsed time")).toBeInTheDocument();
     expect(storedStart()).toBe(T0 + 3000);
-    expect(h.spoken).toEqual(["Go!"]);
+    expect(h.spoken).toEqual(["Go."]);
   });
 });
