@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
+import InlineNumerals from "@/components/ui/InlineNumerals";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import LeagueJoin from "@/features/league/LeagueJoin";
 import LeagueJoinedBar from "@/features/league/LeagueJoinedBar";
@@ -28,6 +29,7 @@ import {
 } from "@/features/league/league";
 import {
   demotionCount,
+  LEAGUE_TIERS,
   promotionCount,
   tierName,
 } from "@/features/league/leagueRules";
@@ -114,17 +116,20 @@ export default function League() {
     });
     if (state.kind === "notJoined") {
       body = (
-        <div className={cardClasses()}>
-          <LeagueJoin
-            joined={state.joined}
-            needed={state.needed}
-            open={state.open}
-            restricted={isRestricted}
-            busy={sharing.busy === "join"}
-            onJoin={() => void sharing.join()}
-            headingLevel="h2"
-          />
-        </div>
+        <>
+          <div className={cardClasses()}>
+            <LeagueJoin
+              joined={state.joined}
+              needed={state.needed}
+              open={state.open}
+              restricted={isRestricted}
+              busy={sharing.busy === "join"}
+              onJoin={() => void sharing.join()}
+              headingLevel="h2"
+            />
+          </div>
+          <HowItWorks />
+        </>
       );
     } else if (state.kind === "locked" || state.kind === "waiting") {
       const locked = state.kind === "locked";
@@ -151,8 +156,7 @@ export default function League() {
             )}
             <p className="text-xs text-muted-foreground text-pretty">
               Groups of about 20 are made each Monday from people who trained in
-              the last 14 days. You score on the sessions you do against your
-              own plan.
+              the last 14 days.
             </p>
             {locked && (
               <Button
@@ -164,6 +168,7 @@ export default function League() {
               </Button>
             )}
           </div>
+          <HowItWorks />
           {leave}
         </>
       );
@@ -214,6 +219,51 @@ export default function League() {
         onCancel={() => setConfirmLeave(false)}
       />
     </div>
+  );
+}
+
+/**
+ * The tiers and how a week moves you between them, under the card of
+ * someone with no group yet: joined early or not at all, the page was that
+ * card and a blank screen. The rules are `leagueRules`' (a quarter up, a
+ * quarter down, and down for a week with no sessions).
+ */
+function HowItWorks() {
+  return (
+    <section
+      aria-labelledby="league-how"
+      className={cardClasses({ tone: "flat", className: "space-y-4" })}
+    >
+      <h2 id="league-how" className="text-base font-bold leading-snug">
+        How it works
+      </h2>
+      <ol
+        aria-label="The tiers, lowest first"
+        className="flex flex-wrap justify-between gap-x-[8px] gap-y-3"
+      >
+        {LEAGUE_TIERS.map((tier) => (
+          <li key={tier} className="flex flex-col items-center gap-1.5">
+            <TierBadge tier={tier} size={40} />
+            <span className="text-micro font-medium text-muted-foreground">
+              {tierName(tier)}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <ul className="space-y-2 text-sm leading-snug text-muted-foreground">
+        <li className="text-pretty">Everyone starts in Bronze.</li>
+        <li className="text-pretty">
+          <InlineNumerals>
+            You score by how much of your own plan you do in the week. All of it
+            is 100 points.
+          </InlineNumerals>
+        </li>
+        <li className="text-pretty">
+          Each Monday the top quarter of a group move up a tier and the bottom
+          quarter move down. A week with no sessions moves you down too.
+        </li>
+      </ul>
+    </section>
   );
 }
 

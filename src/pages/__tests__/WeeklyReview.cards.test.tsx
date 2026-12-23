@@ -227,6 +227,26 @@ describe("WeeklyReview — the recap as cards", () => {
     expect(screen.getByText("days with food logged")).toBeInTheDocument();
   });
 
+  it("says a new calorie target in the words Food uses, only in its week", () => {
+    const line =
+      "Your calorie target was updated this week, from your meals and weigh-ins.";
+    mockReview = normal();
+    const { unmount } = renderRecap();
+    expect(screen.queryByText(line)).toBeNull();
+    unmount();
+    mockReview = normal({
+      nutrition: {
+        daysLogged: 5,
+        avgCalories: 2150,
+        target: 2200,
+        retuned: true,
+      },
+    });
+    renderRecap();
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.queryByText(/expenditure/i)).toBeNull();
+  });
+
   it("counts the week's numbers up as it opens, when motion is allowed", async () => {
     motionPref.reduce = false;
     try {
