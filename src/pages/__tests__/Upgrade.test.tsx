@@ -377,7 +377,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
         .getAllByRole("listitem")
         .map((li) => li.textContent)
     ).toEqual([
-      "AI photo food logging, up to 15 scans a day",
+      "Meals read from a photo, a label or your own words, up to 10 a day",
       "A calorie target that adapts to you",
       "Macros that shift with your training",
       "Running paces that follow your fitness",

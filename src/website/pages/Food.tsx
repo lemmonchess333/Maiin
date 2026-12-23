@@ -63,10 +63,7 @@ export default function Food() {
             aria-hidden="true"
           >
             {FOODS.map((food) => (
-              <li
-                key={food}
-                className="grid place-items-center aspect-square"
-              >
+              <li key={food} className="grid place-items-center aspect-square">
                 <img
                   src={`/food-art/${food}.webp`}
                   alt=""
@@ -87,10 +84,7 @@ export default function Food() {
         flip
         title="A photo of the meal, with Pro"
         checkClass="text-nutrition-strong"
-        points={[
-          PRO_INCLUDES[0],
-          "Typed meals read by AI, which handles more than the built-in food list",
-        ]}
+        points={[PRO_INCLUDES[0]]}
         picture={
           <div className="border-l-2 border-nutrition/60 pl-5 py-1 space-y-3 max-w-[26rem]">
             <Camera

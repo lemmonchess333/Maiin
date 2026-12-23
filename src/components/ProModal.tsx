@@ -77,9 +77,9 @@ const PRO_FEATURE_BULLETS: {
   sub: string;
 }[] = [
   {
-    // Not "unlimited": the server caps Pro photo scans (DAILY_AI_LIMITS).
-    label: "AI food photo logging",
-    sub: `Log meals from a photo, up to ${DAILY_AI_LIMITS.pro.image_ai} scans a day. No manual searching.`,
+    // Not "unlimited": the server caps Pro's AI reads (DAILY_AI_LIMITS).
+    label: "AI food logging",
+    sub: `Meals read from a photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`,
   },
   {
     label: "Adaptive calorie target",

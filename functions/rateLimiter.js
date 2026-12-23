@@ -9,12 +9,12 @@
  * instance; tests pass an emulator-bound instance.
  *
  * `checkMonthlyQuota` and its `SCAN_LIMITS` table used to live here too.
- * Both were dead — the daily per-action quota in `lib/aiScanQuota.js`
+ * Both were dead — the daily quota in `lib/aiScanQuota.js`
  * (F1b) is what gates the AI endpoints. Deleting them also removed a
  * hazard: that function wrote `scanUsage/{uid}` with a NON-merging
  * `tx.set` in the old `{ count, month }` shape, which is the same
- * document the daily quota keeps `text_ai` / `image_ai` counters in. Any
- * future call site would have silently wiped a user's daily counters.
+ * document the daily quota keeps its `ai` counter in. Any future call
+ * site would have silently wiped a user's daily count.
  */
 
 const { pruneOldTimestamps } = require("./helpers");

@@ -125,23 +125,22 @@ describe("ProModal — visible copy (no white-on-white regression)", () => {
   it("renders the feature list labels as visible text", () => {
     renderModal({ onClose: () => {} });
     // #977: bullets reconciled to the two real, runtime-gated Pro features.
-    expect(screen.getByText("AI food photo logging")).toBeTruthy();
+    expect(screen.getByText("AI food logging")).toBeTruthy();
     expect(screen.getByText("Adaptive calorie target")).toBeTruthy();
     // Stripped vapor/free features must no longer be advertised.
     expect(screen.queryByText("Adaptive macros")).toBeNull();
     expect(screen.queryByText("Advanced insights")).toBeNull();
   });
 
-  it("states Pro's daily scan cap rather than promising unlimited scans", () => {
-    // The server stops Pro at DAILY_AI_LIMITS.pro.image_ai photo scans a
-    // day, so "Unlimited" was a claim the product does not keep.
+  it("states Pro's daily allowance rather than promising unlimited reads", () => {
+    // The server stops Pro at DAILY_AI_LIMITS.pro reads a day, so "Unlimited" was a claim the product does not keep.
     const { container } = renderModal({ onClose: () => {} });
     expect(
       screen.getByText(
-        `Log meals from a photo, up to ${DAILY_AI_LIMITS.pro.image_ai} scans a day. No manual searching.`
+        `Meals read from a photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`
       )
     ).toBeInTheDocument();
-    expect(DAILY_AI_LIMITS.pro.image_ai).toBe(15);
+    expect(DAILY_AI_LIMITS.pro).toBe(10);
     expect(container.ownerDocument.body.textContent).not.toMatch(/unlimited/i);
   });
 });

@@ -153,6 +153,19 @@ describe("FoodAnalyzer — scan outcome routing", () => {
     );
   });
 
+  it("the day's reads used → failure beat 'limit', with when they come back", async () => {
+    analyzeFoodMock.mockResolvedValue({
+      data: null,
+      errorMessage: "You’ve used today’s 10 AI reads. They come back at 01:00.",
+      limitReached: true,
+    });
+    await openAndCapture();
+    await waitFor(() => expect(modal().dataset.failure).toBe("limit"));
+    expect(modal().dataset.detail).toBe(
+      "You’ve used today’s 10 AI reads. They come back at 01:00."
+    );
+  });
+
   it("a no-food verdict carries no error detail — the copy is the verdict", async () => {
     analyzeFoodMock.mockResolvedValue({
       data: {

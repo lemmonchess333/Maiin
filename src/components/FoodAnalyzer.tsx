@@ -1068,7 +1068,7 @@ export default function FoodAnalyzer({
       return;
     }
 
-    const { data, errorMessage } = await analyzeFood(base64);
+    const { data, errorMessage, limitReached } = await analyzeFood(base64);
     /* The user may have X-ed out during the round-trip (the escape
        hatch exists precisely for slow scans), which abandons the scan.
        A late outcome must not act on a closed modal: no failure parked
@@ -1092,7 +1092,7 @@ export default function FoodAnalyzer({
       setCameraOpen(false);
     } else {
       setScanFailureDetail(data ? null : errorMessage);
-      setScanFailure(data ? "no-food" : "error");
+      setScanFailure(data ? "no-food" : limitReached ? "limit" : "error");
     }
   };
 

@@ -10,14 +10,15 @@ import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
  *  (`useBodySignals`), which reads only for Pro. It was Pro and missing from this list until
  *  13 November 2026. The activity level offer from a week of steps
  *  (`stepsFeedTheTarget`, Q31) is Pro too, and is the calorie target's
- *  line. The server caps Pro scans (`DAILY_AI_LIMITS`), so the
- *  photo line names the cap, not "unlimited". */
-const PHOTO_LOGGING = `AI photo food logging, up to ${DAILY_AI_LIMITS.pro.image_ai} scans a day`;
+ *  line. The server caps Pro's AI reads (`DAILY_AI_LIMITS`), so
+ *  the first line names the cap, not "unlimited", and names every kind of
+ *  read, since photos, labels and typed meals share the one count. */
+const AI_MEALS = `Meals read from a photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day`;
 export const TRAINING_MACROS = "Macros that shift with your training";
 const READINESS = "Readiness from your sleep and heart rate in Apple Health";
 
 export const PRO_INCLUDES: readonly string[] = [
-  PHOTO_LOGGING,
+  AI_MEALS,
   "A calorie target that adapts to you",
   TRAINING_MACROS,
   "Running paces that follow your fitness",
@@ -32,13 +33,9 @@ export const PRO_INCLUDES: readonly string[] = [
  *  7 earlier nights in Apple Health (`MIN_BASELINE_DAYS`, `bodySignals.ts`);
  *  paces wait on races and sessions, and old charts on old data. A typed
  *  meal is read by Gemini for Pro alone (`Food.tsx`'s `handleNLParse`,
- *  the server's `analyzeFoodText`, 15 a day), from the first meal; a free
- *  account's is read on the phone. */
-export const PRO_FROM_DAY_ONE: readonly string[] = [
-  PHOTO_LOGGING,
-  `Natural-language meal logging with AI, up to ${DAILY_AI_LIMITS.pro.text_ai} a day`,
-  TRAINING_MACROS,
-];
+ *  the server's `analyzeFoodText`), from the first meal; a free account's
+ *  is read on the phone. */
+export const PRO_FROM_DAY_ONE: readonly string[] = [AI_MEALS, TRAINING_MACROS];
 
 /** What stays free, said once under the list on the offer. Each is
  *  ungated: the plan and the run tracker read no tier (a plan for a half

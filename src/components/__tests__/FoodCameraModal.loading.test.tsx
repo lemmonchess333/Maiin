@@ -442,6 +442,30 @@ describe("FoodCameraModal — the failure beat", () => {
     expect(failureText).not.toContain("Might be the connection");
   });
 
+  it("with the day's reads used, says so and offers typing first", async () => {
+    // Another photo cannot work until the reads come back, so Retake is
+    // not the button to lead with. Nothing here offers Pro: a Pro account
+    // is the only one that can run out.
+    render(
+      <FoodCameraModal
+        {...props}
+        loading={false}
+        failure="limit"
+        failureDetail="You’ve used today’s 10 AI reads. They come back at 01:00."
+        onRequestTypedInput={vi.fn()}
+      />
+    );
+    await armPhoto();
+    const beat = screen.getByTestId("scan-failure");
+    expect(beat).toHaveTextContent(
+      "You’ve used today’s 10 AI reads. They come back at 01:00. Typing it in still works."
+    );
+    expect(beat).not.toHaveTextContent(/upgrade|pro\b/i);
+    expect(beat.querySelectorAll("button")[0]).toHaveTextContent(
+      "Type it instead"
+    );
+  });
+
   it("falls back to the generic line when no reason came back", () => {
     render(<FoodCameraModal {...props} loading={false} failure="error" />);
     expect(screen.getByTestId("scan-failure").textContent).toContain(

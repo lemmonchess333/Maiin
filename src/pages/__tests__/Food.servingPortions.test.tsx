@@ -73,7 +73,7 @@ vi.mock("@/hooks/useEffectiveTargets", () => ({
 vi.mock("@/hooks/useScanUsage", () => ({
   useScanUsage: () => ({
     remaining: 10,
-    isUnlimited: true,
+    isPro: true,
     loading: false,
     limit: 10,
   }),

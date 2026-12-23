@@ -177,158 +177,204 @@ describe.each([
 /* A scan the service failed, not the person, is given back. It cost the
    day's scan all the same, and answered "AI service error". */
 describe.each([
-  ["analyzeFood", analyzeFood, { imageBase64: "aGVsbG8=" }, "image_ai"],
-  ["analyzeFoodText", analyzeFoodText, { text: "2 eggs and toast" }, "text_ai"],
-])(
-  "%s — a scan the service failed costs nothing",
-  (_name, handler, good, action) => {
-    const model = (status, body) =>
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => ({
-          ok: status >= 200 && status < 300,
-          status,
-          text: async () => JSON.stringify(body),
-          json: async () => body,
-        }))
-      );
-    const spent = (db) => db.data.get("scanUsage/u1")?.[action]?.count;
-    const answer = {
-      candidates: [
-        {
-          content: {
-            parts: [
-              {
-                text: '{"foodName":"Eggs","items":[],"totalCalories":150,"totalProtein":12,"totalCarbs":1,"totalFat":10,"confidence":"high"}',
-              },
-            ],
-          },
+  ["analyzeFood", analyzeFood, { imageBase64: "aGVsbG8=" }],
+  ["analyzeFoodText", analyzeFoodText, { text: "2 eggs and toast" }],
+])("%s — a scan the service failed costs nothing", (_name, handler, good) => {
+  const model = (status, body) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: status >= 200 && status < 300,
+        status,
+        text: async () => JSON.stringify(body),
+        json: async () => body,
+      }))
+    );
+  const spent = (db) => db.data.get("scanUsage/u1")?.ai?.count;
+  const answer = {
+    candidates: [
+      {
+        content: {
+          parts: [
+            {
+              text: '{"foodName":"Eggs","items":[],"totalCalories":150,"totalProtein":12,"totalCarbs":1,"totalFat":10,"confidence":"high"}',
+            },
+          ],
         },
-      ],
-    };
+      },
+    ],
+  };
 
-    it("keeps the charge for a scan that worked (the anchor)", async () => {
-      model(200, answer);
-      const db = seed();
-      installAdmin(db);
-      const res = await post(handler, good);
-      expect(res.statusCode).toBe(200);
-      expect(spent(db)).toBe(1);
+  it("keeps the charge for a scan that worked (the anchor)", async () => {
+    model(200, answer);
+    const db = seed();
+    installAdmin(db);
+    const res = await post(handler, good);
+    expect(res.statusCode).toBe(200);
+    expect(spent(db)).toBe(1);
+  });
+
+  it("says the model is busy, and gives the scan back", async () => {
+    model(429, { error: { status: "RESOURCE_EXHAUSTED" } });
+    const db = seed();
+    installAdmin(db);
+    const res = await post(handler, good);
+    expect(res.statusCode).toBe(503);
+    expect(res.body).toEqual({
+      error: "ai-busy",
+      message:
+        "Food analysis is busy right now. Try again in a minute. This one didn't use an AI read.",
+      modelStatus: 429,
     });
+    expect(spent(db)).toBe(0);
+  });
 
-    it("says the model is busy, and gives the scan back", async () => {
-      model(429, { error: { status: "RESOURCE_EXHAUSTED" } });
+  it.each([
+    ["a model error", () => model(500, {})],
+    ["an answer with nothing to read", () => model(200, { candidates: [] })],
+  ])("gives the scan back after %s", async (_label, arrange) => {
+    arrange();
+    const db = seed();
+    installAdmin(db);
+    const res = await post(handler, good);
+    expect(res.statusCode).toBe(500);
+    expect(res.body.message).toMatch(/didn't use an AI read/);
+    expect(spent(db)).toBe(0);
+  });
+
+  it("keeps the charge when the model refused the request itself", async () => {
+    model(400, { error: { status: "INVALID_ARGUMENT" } });
+    const db = seed();
+    installAdmin(db);
+    const res = await post(handler, good);
+    expect(res.statusCode).toBe(500);
+    expect(res.body.modelStatus).toBe(400);
+    expect(res.body.message).not.toMatch(/didn't use an AI read/);
+    expect(spent(db)).toBe(1);
+  });
+
+  /* The first TestFlight scans: the model asked for in a region that
+       does not serve it. Nothing the person sent caused that. */
+  it.each([
+    [404, "NOT_FOUND"],
+    [403, "PERMISSION_DENIED"],
+    [401, "UNAUTHENTICATED"],
+  ])(
+    "gives the scan back when the model answers %i (%s)",
+    async (status, name) => {
+      model(status, { error: { code: status, status: name } });
       const db = seed();
       installAdmin(db);
       const res = await post(handler, good);
-      expect(res.statusCode).toBe(503);
+      expect(res.statusCode).toBe(500);
       expect(res.body).toEqual({
-        error: "ai-busy",
+        error: "ai-failed",
         message:
-          "Food analysis is busy right now. Try again in a minute. This one didn't use a scan.",
-        modelStatus: 429,
+          "Couldn't analyse this. Try again. This one didn't use an AI read.",
+        modelStatus: status,
       });
       expect(spent(db)).toBe(0);
-    });
+    }
+  );
 
-    it.each([
-      ["a model error", () => model(500, {})],
-      ["an answer with nothing to read", () => model(200, { candidates: [] })],
-    ])("gives the scan back after %s", async (_label, arrange) => {
-      arrange();
-      const db = seed();
-      installAdmin(db);
-      const res = await post(handler, good);
-      expect(res.statusCode).toBe(500);
-      expect(res.body.message).toMatch(/didn't use a scan/);
-      expect(spent(db)).toBe(0);
-    });
-
-    it("keeps the charge when the model refused the request itself", async () => {
-      model(400, { error: { status: "INVALID_ARGUMENT" } });
-      const db = seed();
-      installAdmin(db);
-      const res = await post(handler, good);
-      expect(res.statusCode).toBe(500);
-      expect(res.body.modelStatus).toBe(400);
-      expect(res.body.message).not.toMatch(/didn't use a scan/);
-      expect(spent(db)).toBe(1);
-    });
-
-    /* The first TestFlight scans: the model asked for in a region that
-       does not serve it. Nothing the person sent caused that. */
-    it.each([
-      [404, "NOT_FOUND"],
-      [403, "PERMISSION_DENIED"],
-      [401, "UNAUTHENTICATED"],
-    ])(
-      "gives the scan back when the model answers %i (%s)",
-      async (status, name) => {
-        model(status, { error: { code: status, status: name } });
-        const db = seed();
-        installAdmin(db);
-        const res = await post(handler, good);
-        expect(res.statusCode).toBe(500);
-        expect(res.body).toEqual({
-          error: "ai-failed",
-          message:
-            "Couldn't analyse this. Try again. This one didn't use a scan.",
-          modelStatus: status,
-        });
-        expect(spent(db)).toBe(0);
-      }
-    );
-
-    /* A wrong host answers with Google's HTML 404, not JSON. Before, the
+  /* A wrong host answers with Google's HTML 404, not JSON. Before, the
        parse threw first and the status was lost: the person read "didn't
        use a scan" with nothing to say why. */
-    it("keeps the model's status when its answer is not JSON", async () => {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => ({
-          ok: false,
-          status: 404,
-          text: async () => "<html>404. That's an error.</html>",
-          json: async () => {
-            throw new SyntaxError("Unexpected token '<'");
-          },
-        }))
-      );
-      const db = seed();
-      installAdmin(db);
-      const res = await post(handler, good);
-      expect(res.statusCode).toBe(500);
-      expect(res.body.modelStatus).toBe(404);
-      expect(spent(db)).toBe(0);
-    });
+  it("keeps the model's status when its answer is not JSON", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 404,
+        text: async () => "<html>404. That's an error.</html>",
+        json: async () => {
+          throw new SyntaxError("Unexpected token '<'");
+        },
+      }))
+    );
+    const db = seed();
+    installAdmin(db);
+    const res = await post(handler, good);
+    expect(res.statusCode).toBe(500);
+    expect(res.body.modelStatus).toBe(404);
+    expect(spent(db)).toBe(0);
+  });
 
-    it("fails a 200 that is not JSON as unreadable, and gives the scan back", async () => {
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => ({
-          ok: true,
-          status: 200,
-          text: async () => "not json",
-          json: async () => {
-            throw new SyntaxError("Unexpected token 'o'");
-          },
-        }))
-      );
-      const db = seed();
-      installAdmin(db);
-      const res = await post(handler, good);
-      expect(res.statusCode).toBe(500);
-      expect(res.body.message).toMatch(/didn't use a scan/);
-      expect(res.body).not.toHaveProperty("modelStatus");
-      expect(spent(db)).toBe(0);
-    });
+  it("fails a 200 that is not JSON as unreadable, and gives the scan back", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        text: async () => "not json",
+        json: async () => {
+          throw new SyntaxError("Unexpected token 'o'");
+        },
+      }))
+    );
+    const db = seed();
+    installAdmin(db);
+    const res = await post(handler, good);
+    expect(res.statusCode).toBe(500);
+    expect(res.body.message).toMatch(/didn't use an AI read/);
+    expect(res.body).not.toHaveProperty("modelStatus");
+    expect(spent(db)).toBe(0);
+  });
 
-    it("sends no model status when no model answered", async () => {
-      model(200, { candidates: [] });
-      const db = seed();
-      installAdmin(db);
-      const res = await post(handler, good);
-      expect(res.body).not.toHaveProperty("modelStatus");
-    });
-  }
-);
+  it("sends no model status when no model answered", async () => {
+    model(200, { candidates: [] });
+    const db = seed();
+    installAdmin(db);
+    const res = await post(handler, good);
+    expect(res.body).not.toHaveProperty("modelStatus");
+  });
+});
+
+/* One allowance for both kinds of read (23 December 2026). Each had its
+   own fifteen, so the most one account could cost was both together. */
+describe("the day's ten reads are shared by photos and typed meals", () => {
+  const answers = () =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: '{"foodName":"Eggs","items":[],"totalCalories":150,"totalProtein":12,"totalCarbs":1,"totalFat":10,"confidence":"high"}',
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      }))
+    );
+  const photo = () => post(analyzeFood, { imageBase64: "aGVsbG8=" });
+  const typed = () => post(analyzeFoodText, { text: "2 eggs and toast" });
+
+  it("a photo, then nine typed meals, and the eleventh read is refused either way", async () => {
+    answers();
+    const db = seed();
+    installAdmin(db);
+    expect((await photo()).statusCode).toBe(200);
+    for (let i = 0; i < 9; i++) expect((await typed()).statusCode).toBe(200);
+    expect(db.data.get("scanUsage/u1").ai.count).toBe(10);
+
+    for (const refused of [await typed(), await photo()]) {
+      expect(refused.statusCode).toBe(429);
+      expect(refused.body).toMatchObject({
+        error: "You've used today's 10 AI reads.",
+        reason: "ai-daily-limit",
+        limit: 10,
+      });
+    }
+    // Refused before the model was asked, and nothing more counted.
+    expect(fetch).toHaveBeenCalledTimes(10);
+    expect(db.data.get("scanUsage/u1").ai.count).toBe(10);
+  });
+});

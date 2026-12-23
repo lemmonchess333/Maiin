@@ -124,6 +124,8 @@ type CameraState = "idle" | "granted" | "denied" | "unavailable";
  *  - `no-food`  — the AI answered but found nothing identifiable
  *                 (a photo of the dog, the desk, your parents…)
  *  - `error`    — the request itself failed (network, server, auth)
+ *  - `limit`    — the day's AI reads are used, so another photo cannot
+ *                 work until they come back
  *  - `offline`  — pre-empted before the request: scanning needs a
  *                 connection, so we say so instantly instead of
  *                 burning the sweep on a fetch that must fail
@@ -131,6 +133,7 @@ type CameraState = "idle" | "granted" | "denied" | "unavailable";
 export type ScanFailureKind =
   | "no-food"
   | "error"
+  | "limit"
   | "offline"
   /* A barcode the food database does not have. The scanner resolves on
      F2d's choice, Describe it or Type details, instead of a toast. */
@@ -1025,6 +1028,10 @@ export default function FoodCameraModal({
             failureDetail ??
             "Might be the connection. Try again, or type it in.",
         },
+        limit: {
+          title: "No AI reads left",
+          sub: `${failureDetail ?? "You’ve used today’s AI reads."} Typing it in still works.`,
+        },
         offline: {
           title: "You’re offline",
           sub: "Scanning needs a connection. Typing it in still works.",
@@ -1052,8 +1059,8 @@ export default function FoodCameraModal({
      branch the user came in through. The buttons follow this surface's
      own chrome idiom (the blocked-branch fallback pair): h-12 ≥ the
      44px floor. The PRIMARY slot goes to the action that can actually
-     succeed: normally Retake — but offline, retaking lands on the same
-     dead end, while typing works fully offline (local NL parser +
+     succeed: normally Retake — but offline, or with the day's reads used,
+     retaking lands on the same dead end, while typing works fully offline (local NL parser +
      queue-routed write), so Type-it-instead takes the orange. */
   type FailureActionKey =
     "retake" | "typed" | "describe" | "details" | "rescan";
@@ -1089,7 +1096,10 @@ export default function FoodCameraModal({
         ]
       : []),
   ];
-  if (failure === "offline" && failureButtons.length > 1)
+  if (
+    (failure === "offline" || failure === "limit") &&
+    failureButtons.length > 1
+  )
     failureButtons.reverse();
   /* A barcode with no match: F2d's two choices lead, Describe it in the
      primary slot. Most products missing from the database are home or

@@ -7,8 +7,7 @@
  * 1. It returned a bare `FoodAnalysis | null`, so the CALLER could not
  *    tell "the AI found nothing" from "the request failed", and could
  *    not surface WHY it failed. The server's own copy ("Rate limit
- *    reached. Wait a few minutes…", "Daily image-AI limit reached.
- *    Upgrade to Pro…") was computed, stored in hook state, and shown
+ *    reached. Wait a few minutes…") was computed, stored in hook state, and shown
  *    NOWHERE — a rate-limited user read a generic connection line
  *    telling them to retry a window that was still closed.
  * 2. A 200 response was trusted verbatim. The Cloud Function forwards
@@ -147,13 +146,49 @@ describe("useFoodAnalysis — the outcome contract", () => {
       })
     );
     const { result } = renderHook(() => useFoodAnalysis());
-    let parsed: Awaited<ReturnType<typeof result.current.analyzeFoodText>> =
-      GOOD;
+    let parsed: Awaited<ReturnType<typeof result.current.analyzeFoodText>> = {
+      data: GOOD,
+    };
     await act(async () => {
       parsed = await result.current.analyzeFoodText("2 eggs");
     });
-    expect(parsed).toBeNull();
+    expect(parsed).toEqual({ data: null });
     expect(vi.mocked(fetch)).toHaveBeenCalledOnce();
+  });
+
+  it("at the day's limit, says how many were used and when they come back, and sells nothing", async () => {
+    // The server's sentence has no time in it: it does not know the
+    // phone's zone. 00:00 UTC, on this device's clock.
+    const back = new Date();
+    back.setUTCHours(24, 0, 0, 0);
+    const at = [back.getHours(), back.getMinutes()]
+      .map((n) => String(n).padStart(2, "0"))
+      .join(":");
+    stubFetch(async () =>
+      reply(429, {
+        error: "You've used today's 10 AI reads.",
+        reason: "ai-daily-limit",
+        remaining: 0,
+        limit: 10,
+      })
+    );
+    const { result } = renderHook(() => useFoodAnalysis());
+    let outcome!: Awaited<ReturnType<typeof result.current.analyzeFood>>;
+    await act(async () => {
+      outcome = await result.current.analyzeFood("QUJD");
+    });
+    expect(outcome).toEqual({
+      data: null,
+      errorMessage: `You’ve used today’s 10 AI reads. They come back at ${at}.`,
+      limitReached: true,
+    });
+
+    // A typed meal says so too, for the composer to pass on.
+    let parsed!: Awaited<ReturnType<typeof result.current.analyzeFoodText>>;
+    await act(async () => {
+      parsed = await result.current.analyzeFoodText("2 eggs");
+    });
+    expect(parsed).toEqual({ data: null, limitReached: true });
   });
 
   it("a status with no server message still gets actionable copy", async () => {
@@ -241,12 +276,13 @@ describe("useFoodAnalysis — the outcome contract", () => {
     });
     const { result } = renderHook(() => useFoodAnalysis());
     const before = new Set(bootSteps());
-    let parsed: Awaited<ReturnType<typeof result.current.analyzeFoodText>> =
-      GOOD;
+    let parsed: Awaited<ReturnType<typeof result.current.analyzeFoodText>> = {
+      data: GOOD,
+    };
     await act(async () => {
       parsed = await result.current.analyzeFoodText("2 eggs");
     });
-    expect(parsed).toBeNull();
+    expect(parsed).toEqual({ data: null });
     expect(stepsSince(before)).toEqual([
       "Typed meal: sending",
       expect.stringMatching(/^Typed meal: signed the request in \d+ ms$/),
@@ -264,7 +300,7 @@ describe("useFoodAnalysis — the outcome contract", () => {
       reply(500, {
         error: "ai-failed",
         message:
-          "Couldn't analyse this. Try again. This one didn't use a scan.",
+          "Couldn't analyse this. Try again. This one didn't use an AI read.",
         modelStatus: 404,
       })
     );
@@ -274,7 +310,7 @@ describe("useFoodAnalysis — the outcome contract", () => {
     await act(async () => {
       outcome = await result.current.analyzeFood("QUJD");
     });
-    expect(outcome.errorMessage).toMatch(/didn't use a scan/);
+    expect(outcome.errorMessage).toMatch(/didn't use an AI read/);
     expect(stepsSince(before)).toEqual([
       expect.stringMatching(/^Scan: sending a \d+ KB photo$/),
       expect.stringMatching(/^Scan: signed the request in \d+ ms$/),

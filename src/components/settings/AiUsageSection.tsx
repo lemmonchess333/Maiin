@@ -8,13 +8,13 @@ import { formatTimeOfDay } from "@/utils/formatters";
 /**
  * F1b lock pin #6 — Settings page daily-usage pill.
  *
- * Shows the user's per-action AI scan counters (text_ai +
- * image_ai). Free users have no AI, so they see a line saying
- * it is part of Pro instead of counters; the row is tappable and
- * routes to /upgrade. Pro users see both counters with no upgrade CTA.
+ * Shows how many of the day's AI reads a Pro account has used: one count
+ * for photos, labels and typed meals. Free users have no AI, so they see
+ * a line saying it is part of Pro instead; the row is tappable and routes
+ * to /upgrade. Pro users see the count with no upgrade CTA.
  *
  * The hook (`useScanUsage`) is the source of truth for the
- * limit + remaining values; the row only renders the display.
+ * limit and the count; the row only renders the display.
  * The server-side counter (`functions/lib/aiScanQuota.js`) is
  * authoritative for the actual gate — this pill is informational.
  *
@@ -22,25 +22,17 @@ import { formatTimeOfDay } from "@/utils/formatters";
  * they see the Pro view here as well — the trial experience
  * showcases the value Sub1a P1 set up for them.
  *
- * The counts are for the UTC day (src/lib/scanQuotaDay.ts), so the row
- * names the local time they start again rather than calling them
- * "today", which for most people they are not.
+ * The count is for the UTC day (src/lib/scanQuotaDay.ts), so the row
+ * names the local time it starts again.
  */
 export default function AiUsageSection() {
   const navigate = useNavigate();
-  const textAi = useScanUsage("text_ai");
-  const imageAi = useScanUsage("image_ai");
-
-  // isUnlimited === Pro or trial. Hook handles the resolution; we
-  // don't re-derive here so the trial bypass stays single-source.
-  const isPro = textAi.isUnlimited;
-
-  /* The plan, the limits and the reset time come from the profile, which
-     is in hand before the page draws. Only the two counts wait on a read.
-     So the row is drawn at once, at its own height, and a Pro row holds
-     its counts' places until they arrive; a free row shows no count and
-     waits on nothing. */
-  const counting = textAi.loading || imageAi.loading;
+  /* The plan, the limit and the reset time come from the profile, which
+     is in hand before the page draws. Only the count waits on a read. So
+     the row is drawn at once, at its own height, and a Pro row holds its
+     count's place until it arrives; a free row shows no count and waits
+     on nothing. */
+  const { isPro, used, limit, resetDate, loading: counting } = useScanUsage();
 
   if (isPro) {
     return (
@@ -56,19 +48,15 @@ export default function AiUsageSection() {
           {/* The figures take the numeral face; the words beside them
               keep the text face (numeralFaceWords.test.ts). */}
           <p className="text-xs text-muted-foreground">
-            Text:{" "}
+            AI reads:{" "}
             <span className="font-mono tabular-nums">
-              <Held on={counting}>{textAi.used}</Held> / {textAi.limit}
-            </span>{" "}
-            · Image:{" "}
-            <span className="font-mono tabular-nums">
-              <Held on={counting}>{imageAi.used}</Held> / {imageAi.limit}
+              <Held on={counting}>{used}</Held> / {limit}
             </span>
           </p>
           <p className="text-xs text-muted-foreground">
             Resets at{" "}
             <span className="font-mono tabular-nums">
-              {formatTimeOfDay(textAi.resetDate)}
+              {formatTimeOfDay(resetDate)}
             </span>
           </p>
         </div>

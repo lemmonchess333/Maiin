@@ -196,12 +196,9 @@ describe("App Store listing: claims the code can contradict", () => {
   });
 
   it("never says unlimited while Pro has a daily cap", () => {
-    // The paywall's own "Unlimited AI photo food logging" is the copy
+    // The paywall once said "Unlimited AI photo food logging", the copy
     // this guards against repeating: Pro is capped per day.
-    const cap = read("../dailyAiLimits.ts").match(
-      /pro:\s*\{\s*text_ai:\s*(\d+),\s*image_ai:\s*(\d+)\s*\}/
-    );
-    expect(cap).not.toBeNull();
+    expect(read("../dailyAiLimits.ts")).toMatch(/pro:\s*\d+/);
     expect(everything).not.toMatch(/unlimited/i);
   });
 
@@ -228,11 +225,9 @@ describe("App Store listing: claims the code can contradict", () => {
   it("names every Pro gate in the description's Pro list (Guideline 2.3.2)", () => {
     // PRO_INCLUDES is the paywall's list of Pro gates. A gate added there
     // and missing here sells a free-looking feature that asks for money.
-    // AI reading of typed meals (the `text_ai` cap, dailyAiLimits.ts) is a
-    // gate the list leaves out, so it is asserted on its own. Read as
-    // source: the module imports the subscription caps. A gate is a line
-    // of the list: its words, or a named line the trial offer shares
-    // (`PHOTO_LOGGING,`), which A6 (#3487) moved three of them to.
+    // Read as source: the module imports the subscription caps. A gate is
+    // a line of the list: its words, or a named line the trial offer
+    // shares (`AI_MEALS,`), which A6 (#3487) moved three of them to.
     const copy = read("../../components/paywall/proIncludesCopy.ts");
     const list = copy
       .split("export const PRO_INCLUDES")[1]
@@ -245,17 +240,15 @@ describe("App Store listing: claims the code can contradict", () => {
     const pro = field("description").split("\nTropos Pro\n")[1];
     expect(pro, "the description has a Tropos Pro list").toBeTruthy();
     for (const gate of [
-      /meal from a photo/,
+      /Meals read from a photo, a label or your own words/,
       /calorie target that adapts/,
       /shift with each day's training/,
       /paces that move with/,
       /Readiness from your sleep and heart rate/,
       /beyond 3 months, plus your score's 12-week trend and breakdown/,
       /half marathon or longer, after their first week/,
-      /Typed meals read by AI/,
     ])
       expect(pro).toMatch(gate);
-    expect(read("../dailyAiLimits.ts")).toMatch(/pro:\s*\{\s*text_ai:/);
     // The charts line in the paywall's own words, so the two say one thing.
     // #3750 reworded the paywall's line; the description follows it.
     expect(copy).toContain(
@@ -263,15 +256,13 @@ describe("App Store listing: claims the code can contradict", () => {
     );
   });
 
-  it("gives the photo scan cap the server enforces (2.3.1)", () => {
+  it("gives the daily allowance the server enforces (2.3.1)", () => {
     // DAILY_AI_LIMITS is the server's cap; a pack that says more promises
-    // scans the server refuses. Read as source, as above.
-    const cap = /pro:\s*\{\s*text_ai:\s*\d+,\s*image_ai:\s*(\d+)\s*\}/.exec(
-      read("../dailyAiLimits.ts")
-    );
-    expect(cap, "DAILY_AI_LIMITS.pro.image_ai").toBeTruthy();
+    // reads the server refuses. Read as source, as above.
+    const cap = /pro:\s*(\d+)/.exec(read("../dailyAiLimits.ts"));
+    expect(cap, "DAILY_AI_LIMITS.pro").toBeTruthy();
     expect(field("description")).toContain(
-      `Log a meal from a photo, up to ${cap![1]} a day.`
+      `Meals read from a photo, a label or your own words, up to ${cap![1]} a day.`
     );
   });
 

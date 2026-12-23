@@ -551,25 +551,21 @@ export default function Food() {
   const scanUsage = useScanUsage();
   // #978 — at the AI-scan gate, open the inline ProModal (contextual, at the
   // moment of intent) instead of a hard /upgrade redirect. Only free users
-  // reach this (trial/Pro have unlimited scans → the gate never fires). The
+  // reach this: a trial or Pro account's scanner has no offer in it. The
   // full /upgrade comparison page stays reachable from elsewhere.
   const [showProModal, setShowProModal] = useState(false);
   const handleUpgrade = () => {
     setShowProModal(true);
   };
-  const scanOverrides = useScanButtonOverrides(
-    scanUsage.remaining,
-    scanUsage.isUnlimited,
-    (origin) => {
-      haptic();
-      setScannerShown(false);
-      setScanGrowFrom(origin && !reducedMotion ? origin : null);
-      setScanForkCode(null);
-      setDescribeHint(false);
-      setScanSession((n) => n + 1);
-      setScanOpen(true);
-    }
-  );
+  const scanOverrides = useScanButtonOverrides(scanUsage.isPro, (origin) => {
+    haptic();
+    setScannerShown(false);
+    setScanGrowFrom(origin && !reducedMotion ? origin : null);
+    setScanForkCode(null);
+    setDescribeHint(false);
+    setScanSession((n) => n + 1);
+    setScanOpen(true);
+  });
 
   /* The read starts the day before the week in view: that covers the week
      strip's seven days and the day before any day in the week (Copy
@@ -1208,7 +1204,15 @@ export default function Food() {
     }
     if (consent === "allowed") {
       try {
-        const result = await analyzeFoodText(nlInput);
+        const { data: result, limitReached } = await analyzeFoodText(nlInput);
+        /* The meal is read on the phone from here and logged as usual. Said
+           here rather than once it is logged, because the phone's reader
+           knows fewer foods, and a meal it cannot read needs this too. */
+        if (limitReached)
+          toast.info(
+            "You’ve used today’s AI reads, so this was read on your phone.",
+            { id: "food-ai-limit" }
+          );
         // Every item needs a calorie figure to log. One the model wrote as
         // words is read as the local parser would read the meal; a macro it
         // left out is 0, as the scan path counts it, never the NaN total
@@ -2753,7 +2757,6 @@ export default function Food() {
             listening: voiceInput.listening,
             onToggle: () => voiceInput.toggle(nlInput),
           }}
-          onUpgrade={handleUpgrade}
           onManualOpen={() => setManualOpen(true)}
         />
         {/* The guide's hint on a first visit (FV1). */}
@@ -2897,7 +2900,7 @@ export default function Food() {
                threshold scales with the user's planned day. */
             effectiveDailyTarget={dailyTargets.finalTarget}
             day={dayBudget}
-            /* No photo scans on this tier: the scanner opens on Barcode,
+            /* No AI on this plan: the scanner opens on Barcode,
                which is free, and its photo tabs carry the Pro offer. The
                offer closes the scanner before opening the Pro sheet, the
                same hand-off as onRequestManualLog below. */

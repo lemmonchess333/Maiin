@@ -84,7 +84,7 @@ vi.mock("@/hooks/useEffectiveTargets", () => ({
 vi.mock("@/hooks/useScanUsage", () => ({
   useScanUsage: () => ({
     remaining: 10,
-    isUnlimited: true,
+    isPro: true,
     loading: false,
     limit: 10,
   }),
@@ -678,6 +678,56 @@ describe("a typed meal, kept and recovered", () => {
     } finally {
       warning.mockRestore();
     }
+  });
+});
+
+describe("a typed meal once the day's AI reads are used", () => {
+  const typeWith = (refusal: { status: number; body: unknown }) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        url.includes("analyzeFoodText")
+          ? {
+              ok: false,
+              status: refusal.status,
+              json: async () => refusal.body,
+            }
+          : { ok: true, json: async () => ({ products: [] }) }
+      )
+    );
+    render(
+      <MemoryRouter>
+        <Food />
+      </MemoryRouter>
+    );
+    fireEvent.change(screen.getByLabelText("What did you eat"), {
+      target: { value: "2 eggs" },
+    });
+    fireEvent.click(screen.getByLabelText("Log meal"));
+  };
+
+  it("is read on the phone, logged, and says why", async () => {
+    const info = vi.spyOn(toast, "info");
+    typeWith({
+      status: 429,
+      body: { reason: "ai-daily-limit", remaining: 0, limit: 10 },
+    });
+    await waitFor(() => expect(api.createMealEntry).toHaveBeenCalledOnce());
+    expect(api.createMealEntry).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ confidence: "nl-parse" })
+    );
+    expect(info).toHaveBeenCalledWith(
+      "You’ve used today’s AI reads, so this was read on your phone.",
+      expect.objectContaining({ id: "food-ai-limit" })
+    );
+  });
+
+  it("does not blame the limit for another failure", async () => {
+    const info = vi.spyOn(toast, "info");
+    typeWith({ status: 429, body: { error: "Rate limit reached." } });
+    await waitFor(() => expect(api.createMealEntry).toHaveBeenCalledOnce());
+    expect(info).not.toHaveBeenCalled();
   });
 });
 
