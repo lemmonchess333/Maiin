@@ -1,4 +1,3 @@
-import "@fontsource-variable/archivo/wdth-italic.css";
 import { burnBasemapCredit } from "@/lib/basemap";
 import { FLYOVER_INK } from "@/lib/flyoverStyle";
 import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
@@ -11,8 +10,7 @@ export {
 } from "@/lib/flyoverVideoSupport";
 
 /** The display figure, as the flight itself draws it (`.ds-display-figure`). */
-const figureFont = (px: number) =>
-  `italic 900 expanded ${px}px 'Archivo Variable', ui-sans-serif, system-ui, sans-serif`;
+const figureFont = (px: number) => `700 ${px}px ${TEXT_FACE}`;
 const TEXT_FACE = "'Barlow', ui-sans-serif, system-ui, sans-serif";
 
 /** 9:16 portrait export resolution tuned for Stories, Messages, and smooth mobile encoding. */

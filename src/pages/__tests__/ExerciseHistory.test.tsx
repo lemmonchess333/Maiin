@@ -192,12 +192,12 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
     } as any;
     renderAt("Plank");
     expect(screen.getByText("Longest hold")).toBeInTheDocument();
-    expect(screen.getAllByText("45s")).toHaveLength(2);
+    expect(screen.getAllByText("45 s")).toHaveLength(2);
     expect(
       screen.getByText(
         (_, element) =>
           element?.tagName === "P" &&
-          element.textContent?.includes("75s total") === true
+          element.textContent?.includes("75 s total") === true
       )
     ).toBeInTheDocument();
     expect(screen.queryByText("Personal bests by reps")).toBeNull();
@@ -333,7 +333,7 @@ describe("ExerciseHistory — comparisons belong to the session", () => {
 
   it.each([
     ["Push-Ups", undefined, "Last: BW × 6"],
-    ["Plank", "seconds", "Last: 6s"],
+    ["Plank", "seconds", "Last: 6 s"],
   ])(
     "shows the previous %s result in its own unit",
     (name, repUnit, previous) => {

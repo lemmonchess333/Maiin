@@ -13,9 +13,6 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, m, useMotionValue, animate } from "framer-motion";
-// Wide heavy italic + upright Archivo for the live run's Arena HUD (DESIGN_GUIDE §4).
-import "@fontsource-variable/archivo/wght.css";
-import "@fontsource-variable/archivo/wdth-italic.css";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { formatClock } from "@/utils/formatters";
 import { THEME } from "../../lib/theme";
@@ -867,7 +864,7 @@ export default function RunBottomSheet({
 
                 {/* Primary cockpit stage */}
                 <div className="flex flex-col items-center justify-center flex-1 gap-3.5 min-h-0">
-                  {/* Giant wide-italic Archivo swappable hero figure */}
+                  {/* The hero figure, swapped by tapping a tile */}
                   <m.div
                     key={hero.key}
                     data-testid={`run-hero-${hero.key}`}
@@ -889,14 +886,12 @@ export default function RunBottomSheet({
                         }
                         style={{
                           fontSize: "clamp(44px, 16vw, 70px)",
-                          fontWeight: 900,
-                          fontStyle: "italic",
-                          fontStretch: "125%",
+                          fontWeight: 700,
                           fontVariantNumeric: "tabular-nums",
-                          fontFamily: "var(--font-arena)",
+                          fontFamily: "var(--font-figure)",
                           color: isPaused ? HUD_SECONDARY.color : THEME.running,
                           lineHeight: 0.96,
-                          letterSpacing: "-2px",
+                          letterSpacing: "-0.02em",
                         }}
                       >
                         {hero.value}
@@ -984,7 +979,7 @@ export default function RunBottomSheet({
                                 ? HUD_SECONDARY.color
                                 : "hsl(var(--stage-foreground))",
                             fontVariantNumeric: "tabular-nums",
-                            fontFamily: "var(--font-arena)",
+                            fontFamily: "var(--font-figure)",
                             lineHeight: 1.02,
                           }}
                         >
@@ -1052,7 +1047,7 @@ export default function RunBottomSheet({
                         fontWeight: 600,
                         color: "rgba(255,255,255,0.65)",
                         fontVariantNumeric: "tabular-nums",
-                        fontFamily: "var(--font-arena)",
+                        fontFamily: "var(--font-figure)",
                       }}
                     >
                       {calories}
@@ -1081,7 +1076,7 @@ export default function RunBottomSheet({
                         fontWeight: 600,
                         color: "rgba(255,255,255,0.65)",
                         fontVariantNumeric: "tabular-nums",
-                        fontFamily: "var(--font-arena)",
+                        fontFamily: "var(--font-figure)",
                       }}
                     >
                       {elevationLabel(elevation, unit, false)}{" "}
@@ -1118,7 +1113,7 @@ export default function RunBottomSheet({
                         fontWeight: 600,
                         color: "rgba(255,255,255,0.65)",
                         fontVariantNumeric: "tabular-nums",
-                        fontFamily: "var(--font-arena)",
+                        fontFamily: "var(--font-figure)",
                       }}
                     >
                       {splits.length}
@@ -1315,7 +1310,7 @@ export default function RunBottomSheet({
                   fontWeight: 700,
                   color: isPaused ? HUD_SECONDARY.color : "white",
                   fontVariantNumeric: "tabular-nums",
-                  fontFamily: "var(--font-arena)",
+                  fontFamily: "var(--font-figure)",
                 }}
               >
                 {formatTime(elapsed)}
@@ -1335,7 +1330,7 @@ export default function RunBottomSheet({
                   fontWeight: 700,
                   color: THEME.running,
                   fontVariantNumeric: "tabular-nums",
-                  fontFamily: "var(--font-arena)",
+                  fontFamily: "var(--font-figure)",
                 }}
               >
                 {distanceValue(distance, unit, 2)}
@@ -1355,7 +1350,7 @@ export default function RunBottomSheet({
                   fontWeight: 700,
                   color: "white",
                   fontVariantNumeric: "tabular-nums",
-                  fontFamily: "var(--font-arena)",
+                  fontFamily: "var(--font-figure)",
                 }}
               >
                 {livePace}

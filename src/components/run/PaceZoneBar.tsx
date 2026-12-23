@@ -41,12 +41,12 @@ export default function PaceZoneBar({
             "On pace"
           ) : diff > 0 ? (
             <>
-              <span className="font-mono tabular-nums">+{roundedDiff}s</span>{" "}
+              <span className="font-mono tabular-nums">+{roundedDiff}</span> s{" "}
               slow
             </>
           ) : (
             <>
-              <span className="font-mono tabular-nums">−{roundedDiff}s</span>{" "}
+              <span className="font-mono tabular-nums">−{roundedDiff}</span> s{" "}
               fast
             </>
           )}

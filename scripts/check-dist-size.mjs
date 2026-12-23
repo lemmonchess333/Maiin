@@ -135,7 +135,7 @@ for (const name of baseline.coldStart ?? []) {
 
 /* The first-paint fonts (scripts/first-paint-fonts.ts): Barlow's four
    Latin weights (400–700), each preloaded from index.html and each a file
-   the build emitted. Archivo Variable loads lazily on Arena/share chunks. */
+   the build emitted. Archivo Variable loads lazily, with medals and share cards. */
 const html = readFileSync(indexPath, "utf8");
 const fontPreloads = [...html.matchAll(/<link\b[^>]*\bas="font"[^>]*>/g)].map(
   ([tag]) => tag

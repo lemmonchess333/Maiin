@@ -42,7 +42,7 @@ const TIER_CLASSES: Record<SectionLabelTier, string> = {
  * Caption: 12px semibold muted, in SENTENCE case. DS3 (2026-09-27) took
  * the capitals and letter-spacing off: with every stat name, eyebrow and
  * field label in tracked capitals, a screen read as a wall of small
- * shouting labels, and capitals are now kept for table column headers.
+ * shouting labels, and no label in the app is in capitals now.
  * Write the label the way it is said ("Total volume", not "TOTAL
  * VOLUME") — the text renders as written.
  *

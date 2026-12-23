@@ -71,11 +71,11 @@ describe("formatRepTarget — the range a lift climbs, or its fixed target (Lift
           progressionType: "double",
         })
       )
-    ).toBe("30–45s");
+    ).toBe("30–45 s");
   });
 
   it("shows a single duration when there is no range", () => {
-    expect(formatRepTarget(ex({ reps: 45, repUnit: "seconds" }))).toBe("45s");
+    expect(formatRepTarget(ex({ reps: 45, repUnit: "seconds" }))).toBe("45 s");
   });
 
   it("a plank no longer reads as thirty repetitions", () => {
@@ -87,6 +87,6 @@ describe("formatRepTarget — the range a lift climbs, or its fixed target (Lift
       repUnit: "seconds",
       progressionType: "double",
     });
-    expect(formatRepTarget(plank)).toBe("30–45s");
+    expect(formatRepTarget(plank)).toBe("30–45 s");
   });
 });

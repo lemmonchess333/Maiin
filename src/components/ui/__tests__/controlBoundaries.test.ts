@@ -129,7 +129,8 @@ describe("controls draw that boundary", () => {
   it("the set row's fields and pills take the shared edges", () => {
     const src = read("src/components/WorkoutSession.tsx");
     expect(src.match(/cn\(\s*FIELD_EDGE,/g)?.length).toBe(2);
-    expect(src.match(/SECONDARY_ON_CARD_EDGE/g)?.length).toBe(3);
+    // Finish and Undo beside the table's three, and the import.
+    expect(src.match(/SECONDARY_ON_CARD_EDGE/g)?.length).toBe(6);
     expect(read("src/components/workout/CompactRestTimer.tsx")).toContain(
       "SECONDARY_ON_CARD_EDGE"
     );

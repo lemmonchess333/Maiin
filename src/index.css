@@ -191,18 +191,16 @@
      Everyday screens — words, inline numbers (`font-mono`), and standalone
      stat/tile figures (`font-figure`) — all share Barlow with tabular figures
      for zero grotesque-on-grotesque drift and -39% first-paint font payload.
-     `--font-arena` reserves Archivo Variable (wide heavy italic, lazy-loaded)
-     for finish screens, live countdowns, rest rings, load steppers, medals,
-     and share cards. */
+     Clocks and finish figures are this face too (`.ds-display-figure`);
+     Archivo is for words over a photograph, medals and share cards, which
+     name it themselves. */
   --font-display: "Barlow", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Barlow", ui-sans-serif, system-ui, sans-serif;
   --font-figure: "Barlow", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Barlow", ui-sans-serif, system-ui, sans-serif;
-  --font-arena: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
   /* Calmer weight ceiling for UI chrome & everyday KPIs (Option B): maps
      `font-extrabold` cleanly to real Barlow 700 (preventing synthetic faux-bold
-     after dropping barlow-800) while Arena display classes set explicit 900 in
-     Archivo Variable. */
+     after dropping barlow-800). */
   --font-weight-extrabold: 700;
 
   /* Typography scale — bridged from design tokens (use: text-display, text-h1, etc.).

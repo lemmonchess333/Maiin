@@ -513,7 +513,7 @@ export default function ExerciseHistory() {
               <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground">
                 {isTimed
                   ? headerStats.longestHold
-                    ? `${headerStats.longestHold}s`
+                    ? `${headerStats.longestHold} s`
                     : "—"
                   : isBodyweight
                     ? headerStats.maxReps || "—"
@@ -774,7 +774,7 @@ export default function ExerciseHistory() {
                       .slice(0, 6)
                       .map((set) =>
                         isTimed
-                          ? `${set.reps}s`
+                          ? `${set.reps} s`
                           : `${formatBodyweightOrLoad(set.weightKg, false)}×${set.reps}`
                       );
                     const extraSetCount = s.sets.length - inlineSets.length;
@@ -800,7 +800,7 @@ export default function ExerciseHistory() {
                             {s.sets.length} set{s.sets.length !== 1 ? "s" : ""}
                             {" · "}
                             {isTimed
-                              ? `${s.totalReps}s total`
+                              ? `${s.totalReps} s total`
                               : isBodyweight
                                 ? `${s.totalReps} reps total`
                                 : `${Math.round(liftVolumeIn(s.volume, liftUnit)).toLocaleString()} ${unitLabel} volume`}
@@ -816,7 +816,7 @@ export default function ExerciseHistory() {
                           <p className="text-sm font-bold font-mono tabular-nums text-foreground">
                             {s.topSet
                               ? isTimed
-                                ? `${s.topSet.reps}s`
+                                ? `${s.topSet.reps} s`
                                 : `${formatBodyweightOrLoad(s.topSet.weightKg, true)} × ${s.topSet.reps}`
                               : "—"}
                           </p>
@@ -824,7 +824,7 @@ export default function ExerciseHistory() {
                             <p className="text-xs font-medium font-mono tabular-nums text-muted-foreground mt-0.5">
                               Last:{" "}
                               {isTimed
-                                ? `${previous.reps}s`
+                                ? `${previous.reps} s`
                                 : `${formatBodyweightOrLoad(previous.weightKg, true)} × ${previous.reps}`}
                             </p>
                           )}

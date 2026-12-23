@@ -1395,22 +1395,21 @@ html.launching [data-brand-mark] {
   filter: none;
 }
 
-/* The display register (DS4, DESIGN_GUIDE §4, §14m rule 6): one figure on
-   a finish, new-best, streak or live screen, in Archivo's wide heavy
-   italic cut (the installed package's wdth-italic.css, imported by the one
-   component that sets it, FinishHero). 64-96 px, sized by the screen's
-   width rather than the text size, so a six-figure number still fits a
-   320 px screen at double text; a longer figure steps down
-   (`--display-scale`). Never above the 120 px the register allows. A
-   finish sets its figure smaller (`.ds-display-finish`). */
+/* The display register (DESIGN_GUIDE §4, §14m rule 6): one figure on a
+   finish, new-best, streak or live screen, in the app's own upright face, as
+   every other number is. It was Archivo's wide heavy italic until 23 December
+   2026, when the owner saw a lift, a run and a finish as other apps' screens;
+   that cut is for words over a photograph and the share card. 56-96 px, sized
+   by the screen's width rather than the text size, so a six-figure number
+   still fits a 320 px screen at double text; a longer figure steps down
+   (`--display-scale`). Never above the 120 px the register allows. A finish
+   sets its figure smaller (`.ds-display-finish`). */
 .ds-display-figure {
-  font-family: var(--font-arena);
-  font-style: italic;
-  font-stretch: 125%;
-  font-weight: 900;
+  font-family: var(--font-figure);
+  font-weight: 700;
   font-size: calc(clamp(56px, 24vw, 96px) * var(--display-scale, 1));
   line-height: 0.95;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1430,13 +1429,6 @@ html.launching [data-brand-mark] {
    register's 120 px on a 393 px phone and 96 px on a 320 px one. */
 .ds-display-figure.ds-display-countdown {
   font-size: clamp(96px, 32vw, 120px);
-}
-
-/* The live workout's rest countdown (DS4 rule 6: a live screen's one
-   display element). Compact 28-34 px wide italic keeps the rest dock slim
-   so active set rows stay clear behind it while still reading at a glance. */
-.ds-display-figure.ds-display-rest {
-  font-size: clamp(28px, 8vw, 34px);
 }
 
 /* The hold timer's countdown in the middle of its ring (`IsometricHoldTimer`),

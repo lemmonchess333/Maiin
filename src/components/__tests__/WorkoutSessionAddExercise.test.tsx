@@ -259,7 +259,7 @@ describe("Add exercise", () => {
     ).toBeInTheDocument();
     // Its role's working sets and reps, not Train's old 3 × 10.
     expect(
-      screen.getByText(new RegExp(`^Target: ${raiseRole.sets}×`))
+      screen.getByText(new RegExp(`^${raiseRole.sets} × `))
     ).toBeInTheDocument();
   });
 
@@ -512,7 +512,7 @@ describe("an exercise added before last time is read", () => {
     });
     await vi.waitFor(() => expect(firstSet()).toHaveValue(9));
     // The exercise follows it too, as one added after the read does.
-    expect(screen.getByText(/^Target: .*@ 9 kg$/)).toBeInTheDocument();
+    expect(screen.getByText(/^\d+ × .* · 9 kg$/)).toBeInTheDocument();
   });
 });
 
