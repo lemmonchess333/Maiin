@@ -39,6 +39,56 @@ export function basemapStyle(darkMode: boolean): string {
   return darkMode ? BASEMAP_STYLES.dark : BASEMAP_STYLES.light;
 }
 
+/**
+ * What the dark style's own layers are repainted with. As served, its
+ * roads are within a few steps of its black ground (#181818 on #0C0C0C),
+ * which a phone outdoors shows as an empty rectangle. Roads and names come
+ * up, water turns blue and parks green, all quiet enough that the coral
+ * route stays the brightest thing on the map. Lines and areas only: what is
+ * drawn, and at which zoom, is the style's.
+ */
+const DARK_PAINT: readonly [
+  layer: string,
+  property: "background-color" | "fill-color" | "line-color" | "text-color",
+  colour: string,
+][] = [
+  ["background", "background-color", "#151518"],
+  ["water", "fill-color", "#1B2C3A"],
+  ["waterway", "line-color", "#1B2C3A"],
+  ["landcover_wood", "fill-color", "#1F3327"],
+  ["landuse_park", "fill-color", "#1A2A21"],
+  ["building", "fill-color", "#1F1F24"],
+  ["highway_path", "line-color", "#3D3D45"],
+  ["highway_minor", "line-color", "#3D3D45"],
+  ["highway_major_inner", "line-color", "#4C4C56"],
+  ["highway_major_subtle", "line-color", "#4C4C56"],
+  ["highway_motorway_inner", "line-color", "#5A5A65"],
+  ["highway_motorway_subtle", "line-color", "#5A5A65"],
+  ["highway_name_other", "text-color", "#A0A0AA"],
+  ["highway_name_motorway", "text-color", "#A0A0AA"],
+  ["place_other", "text-color", "#A0A0AA"],
+  ["place_suburb", "text-color", "#A0A0AA"],
+  ["place_village", "text-color", "#A0A0AA"],
+  ["place_town", "text-color", "#A0A0AA"],
+  ["place_city", "text-color", "#A0A0AA"],
+  ["place_city_large", "text-color", "#A0A0AA"],
+];
+
+/**
+ * Repaint the dark basemap so its roads can be read (`DARK_PAINT`). Call it
+ * right after the map is built: it runs when the style arrives, before a
+ * tile is drawn, so nothing changes colour on screen. A layer the style no
+ * longer has is passed over. The light style is left as served.
+ */
+export function dressBasemap(map: MapLibreMap, darkMode: boolean): void {
+  if (!darkMode) return;
+  map.on("style.load", () => {
+    for (const [layer, property, colour] of DARK_PAINT) {
+      if (map.getLayer(layer)) map.setPaintProperty(layer, property, colour);
+    }
+  });
+}
+
 /** MapLibre's class for a compact credit that is open. */
 const CREDIT_OPEN_CLASS = "maplibregl-compact-show";
 

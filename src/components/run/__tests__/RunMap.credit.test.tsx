@@ -12,6 +12,7 @@ import { afterEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   options: [] as { style?: string; attributionControl?: unknown }[],
   corners: [] as string[],
+  moves: [] as { padding?: { bottom: number } }[],
 }));
 vi.mock("maplibre-gl", () => ({
   setWorkerUrl: vi.fn(),
@@ -36,6 +37,10 @@ vi.mock("maplibre-gl", () => ({
     loaded() {
       return false;
     }
+    easeTo(move: { padding?: { bottom: number } }) {
+      state.moves.push(move);
+      return this;
+    }
     remove() {}
   },
 }));
@@ -45,6 +50,7 @@ afterEach(() => {
   cleanup();
   state.options = [];
   state.corners = [];
+  state.moves = [];
 });
 
 it("draws the dark OpenFreeMap style with MapLibre's own credit off", () => {
@@ -68,6 +74,25 @@ it("draws the light style on a light map", () => {
 it("puts the live run's credit top-right, clear of the sheet", () => {
   render(<RunMap points={[]} currentPoint={null} interactive liveControls />);
   expect(state.corners).toEqual(["top-right"]);
+});
+
+it("keeps the runner in the part of the map the run's panel leaves", () => {
+  const live = (covered: number) => (
+    <RunMap
+      points={[]}
+      currentPoint={null}
+      interactive
+      liveControls
+      coveredBottom={covered}
+    />
+  );
+  const { rerender } = render(live(0));
+  expect(state.moves).toEqual([]);
+  rerender(live(480));
+  expect(state.moves.at(-1)?.padding?.bottom).toBe(480);
+  // Lowered: the map's middle comes down with the panel.
+  rerender(live(110));
+  expect(state.moves.at(-1)?.padding?.bottom).toBe(110);
 });
 
 it("puts a saved run's credit bottom-left, clear of Replay", () => {

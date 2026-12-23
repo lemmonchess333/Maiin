@@ -37,7 +37,7 @@ import {
   waypointsToRoute,
   type Waypoint,
 } from "@/lib/routePlanner";
-import { addBasemapCredit, basemapStyle } from "@/lib/basemap";
+import { addBasemapCredit, basemapStyle, dressBasemap } from "@/lib/basemap";
 
 interface RoutePlannerSheetProps {
   open: boolean;
@@ -100,6 +100,7 @@ export default function RoutePlannerSheet({
       setMapUnavailable(true);
       return;
     }
+    dressBasemap(map, darkMode);
     setMapUnavailable(false);
     mapRef.current = map;
     // The basemap's credit, bottom-left: the Locate button is top-right.

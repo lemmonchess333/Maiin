@@ -1,10 +1,8 @@
 /**
- * Sprint 7 — RunControlButton primitive tests.
- *
- * Pins the contract for the active-run surface: aria-label
- * required, calmer 0.92 press scale, 76px lg / 56px sm sizes,
- * label-below-button is decorative (aria-hidden), focus ring
- * present.
+ * RunControlButton: the buttons of a run under way. Pinned here: a required
+ * aria-label, the word inside hidden from screen readers, the app's one
+ * button shape and press, sizes in px that hold at larger text, the three
+ * fills, and no glow.
  */
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
@@ -27,16 +25,12 @@ describe("RunControlButton — base contract", () => {
     expect(screen.getByRole("button").getAttribute("type")).toBe("button");
   });
 
-  it("press scale is 0.92 (calmer than the regular Button's 0.97)", () => {
+  it("has the app's button shape and press, not a round one of its own", () => {
     render(<RunControlButton aria-label="X" icon={<svg />} />);
-    expect(screen.getByRole("button").className).toContain(
-      "active:scale-[0.92]"
-    );
-  });
-
-  it("circular shape — rounded-full (not the app's rounded-xl)", () => {
-    render(<RunControlButton aria-label="X" icon={<svg />} />);
-    expect(screen.getByRole("button").className).toContain("rounded-full");
+    const cls = screen.getByRole("button").className;
+    expect(cls).toContain("rounded-xl");
+    expect(cls).not.toContain("rounded-full");
+    expect(cls).toContain("active:scale-[0.97]");
   });
 
   it("focus ring is present for keyboard navigation", () => {
@@ -55,15 +49,16 @@ describe("RunControlButton — base contract", () => {
 });
 
 describe("RunControlButton — sizes", () => {
-  it("lg is the default (76px)", () => {
+  it("lg is the default: 64px tall, to hit without looking", () => {
     render(<RunControlButton aria-label="X" icon={<svg />} />);
-    expect(screen.getByRole("button").className).toContain("size-[76px]");
+    expect(screen.getByRole("button").style.height).toBe("64px");
   });
 
-  it("sm is 56px, in px so it keeps its size at larger text", () => {
+  it("sm is 52px, in px so it keeps its size at larger text", () => {
     render(<RunControlButton aria-label="X" icon={<svg />} size="sm" />);
-    const cls = screen.getByRole("button").className;
-    expect(cls).toContain("size-[56px]");
+    const { height, fontSize } = screen.getByRole("button").style;
+    expect(height).toBe("52px");
+    expect(fontSize).toBe("15px");
   });
 });
 
@@ -82,34 +77,41 @@ describe("RunControlButton — variants", () => {
     expect(style).toMatch(/rgba\(255,\s*255,\s*255/);
   });
 
-  it("draws no coloured glow on either variant, only a neutral shadow", () => {
+  it("filled is white on the dark stage", () => {
+    render(<RunControlButton aria-label="X" icon={<svg />} variant="filled" />);
+    expect(screen.getByRole("button").style.background).toBe(
+      "hsl(var(--stage-foreground))"
+    );
+  });
+
+  it("draws no glow or shadow on any variant", () => {
     // DESIGN_GUIDE §14o: the fill is the emphasis, never a light round it.
-    for (const variant of ["primary", "neutral"] as const) {
+    for (const variant of ["primary", "filled", "neutral"] as const) {
       const { unmount } = render(
         <RunControlButton aria-label="X" icon={<svg />} variant={variant} />
       );
-      const shadow = screen.getByRole("button").style.boxShadow;
-      expect(shadow).toMatch(/rgba\(0,\s*0,\s*0/);
-      expect(shadow).not.toMatch(/rgba\(212,\s*99,\s*122|#d4637a/i);
-      expect(shadow).not.toMatch(/\b0(px)? 0(px)? 32px/);
+      const btn = screen.getByRole("button");
+      expect(btn.style.boxShadow).toBe("");
+      expect(btn.className).not.toMatch(/shadow/);
       unmount();
     }
   });
 });
 
 describe("RunControlButton — visible label (decorative)", () => {
-  it("renders the visible label below the button when provided", () => {
+  it("renders the word inside the button", () => {
     render(
       <RunControlButton aria-label="Pause run" label="Pause" icon={<svg />} />
     );
-    expect(screen.getByText("Pause")).toBeTruthy();
+    expect(screen.getByRole("button")).toContainElement(
+      screen.getByText("Pause")
+    );
   });
 
   it("the visible label is aria-hidden (decorative — accessible name is aria-label)", () => {
     render(
       <RunControlButton aria-label="Pause run" label="Pause" icon={<svg />} />
     );
-    // The label <p> is aria-hidden so screen readers ignore it.
     const label = screen.getByText("Pause");
     expect(label.getAttribute("aria-hidden")).toBe("true");
   });

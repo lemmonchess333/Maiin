@@ -78,10 +78,10 @@ or coloured `rgba()` into components.
   `MacroDistribution`) take `split` — a 3-step monochrome luminance ramp
   inside the same warm Nutrition hue (`#D9884E` / `#F5D2B0` / `#A85924` dark;
   `#A34B08` / `#D47E3E` / `#5A2406` light).
-- **Data scales:** Live run pace uses `THEME.pace` (fast `#F9D86A`, target
-  `#D97706`, slow `#2975E0`). Finished run route/splits use `THEME.routePace`
-  within coral (`#A8344F`, `#D4637A`, `#EDA8B7`). HR Zone 5 uses
-  `THEME.hrZoneMax` (`#CD1D93`).
+- **Data scales:** Finished run route/splits use `THEME.routePace` within
+  coral (`#A8344F`, `#D4637A`, `#EDA8B7`). HR Zone 5 uses `THEME.hrZoneMax`
+  (`#CD1D93`). The live pace bar has no scale: it says fast or slow in
+  words, and its target range turns coral while the runner is inside it.
 - **Surfaces:** Dark mode is the runtime default (`#0E0E11` page, `#17171B`
   card, `#212127` raised, `#F4F4F6` text); light mode uses warm grouped
   surfaces. Always verify both themes.
@@ -267,7 +267,11 @@ reference at `/dev/ui`):
   skippable from the start (`docs/DESIGN_DECISIONS.md` §14ae).
 - **A session under way** (workout, circuit, run): each fact once, only the set
   in hand boxed, the row's buttons one shape, and progress as one thin line on
-  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af).
+  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). A run's panel is
+  as tall as what it holds, its buttons never scroll away, and the map keeps
+  the runner in the part still showing (§14ag).
+- **Maps:** every map built on the dark basemap calls `dressBasemap`
+  (`src/lib/basemap.ts`), which lifts its roads and names off the ground.
 - **Wide screens (iPhone Duo):** a touch screen 800 px or wider (`split:`)
   lays a page out in `ui/TwoPanes`, equal halves with the gap on the fold;
   every other page keeps the phone's column, centred. Full-screen layers and

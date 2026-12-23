@@ -9213,3 +9213,22 @@ themes, to double text.
 - [ ] **The flight's video.** Finish a run of 1 km or more and share the
       video. Passing: the distance in the video is the same upright figure
       as on the screen.
+
+## The run as the same product (2026-12-23)
+
+Affects: the live run (`RunBottomSheet`, `RunControlButton`,
+`HoldToFinishButton`, `PaceZoneBar`, `IntervalStepShell`), its map
+(`RunMap`, `dressBasemap`), the locked screen and the treadmill. Captured in
+Chromium at 393 and 320 px with a moving location.
+
+- [ ] **Pause without looking.** Run with the phone in a hand or an armband
+      and pause it at a crossing. Passing: the wide button is hit first
+      time, and Resume is under the same thumb.
+- [ ] **Hold Finish.** Hold it for a second and a half. Passing: the button
+      fills from the left as the phone buzzes, and the run ends. Let go
+      early: it runs back and nothing ends.
+- [ ] **The map while running.** Run a few streets. Passing: the dot stays in
+      the middle of the map showing above the panel, streets can be told
+      apart in daylight, and dragging the panel down moves the dot with it.
+- [ ] **Lock, then a pocket.** Lock the screen and put the phone away for a
+      minute. Passing: it is still locked, and two quick taps unlock it.
