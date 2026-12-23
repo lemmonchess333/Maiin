@@ -383,6 +383,14 @@ describe("weight sheet — what changed since last time", () => {
     expect(caption()).not.toContain("Same as your last weigh-in");
   });
 
+  it("compares with the profile when there is no weigh-in yet", () => {
+    render(
+      <WeightLogSheet uid="u1" unit="kg" initialKg={82} onClose={vi.fn()} />
+    );
+    expect(caption()).toBe("Same as your profile");
+    expect(screen.queryByText(/last weigh-in/)).toBeNull();
+  });
+
   it("says Logged today when editing the only weigh-in", () => {
     const today = localDateString();
     render(
