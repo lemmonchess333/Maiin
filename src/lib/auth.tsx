@@ -543,9 +543,9 @@ export interface UserProfileRunning {
   } | null;
   /** Whole-app grill Q85: the account has had the free week of a half,
    *  marathon or ultra plan, so a later one is Pro from its first week
-   *  (`racePlanLocked`). Written once, `true`, by the app the first time a
-   *  free account's plan passes that week (`useRacePlanLocked`); the rules
-   *  keep it once it is set. */
+   *  to its taper (`racePlanLocked`). Written once, `true`, by the app the
+   *  first time a free account's plan passes that week
+   *  (`useRacePlanLocked`); the rules keep it once it is set. */
   racePlanFreeWeekUsed?: boolean;
   weekSchedule?: { day: number; type: "lift" | "run" | "both" | "rest" }[];
   /**

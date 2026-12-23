@@ -37,8 +37,8 @@ export default function TrialEndedDialog({
 }: Props) {
   const pausedLine = racePlanLocked
     ? targetAdapted
-      ? "Photo logging, your race plan and adaptive calorie targets are paused."
-      : "Photo logging and your race plan are paused."
+      ? "Photo logging and adaptive calorie targets are paused, and your race plan is paused until the taper."
+      : "Photo logging is paused, and your race plan is paused until the taper."
     : targetAdapted
       ? "Photo logging is paused and your calorie target has stopped adapting."
       : "Photo logging is paused.";

@@ -17,6 +17,7 @@ import {
 } from "@/lib/subscription";
 import type { UserProfile } from "@/lib/auth";
 import { TRIAL_DAYS } from "@/lib/proPlans";
+import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
 import { PRO_FROM_DAY_ONE } from "@/components/paywall/proIncludesCopy";
 import {
   readSessionString,
@@ -48,6 +49,9 @@ export const TRIAL_OFFER_COPY = {
   /** With the trial, and where the App Store gives this Apple ID none. */
   title: (withTrial: boolean) =>
     withTrial ? `Try Pro free for ${TRIAL_DAYS} days` : "Add Pro to your plan",
+  /** What stays free, then what Pro adds. "Your plan stays free" is not
+   *  true of a runner whose race plan has weeks that are Pro
+   *  (`trialOfferLead`). */
   lead: "Your plan stays free. From day one, Pro adds:",
   /** The macros line said of the plan above it, which has sessions in it
    *  (`TrialPlanCard`): Pro moves fat to carbs on a training day and
@@ -57,6 +61,26 @@ export const TRIAL_OFFER_COPY = {
   start: "Start free trial",
   notNow: "Not now",
 } as const;
+
+/** The offer's lead for this account. `proRace` is the distance of a race
+ *  plan with weeks that wait on Pro (`racePlanHasProWeeks`), null for any
+ *  other plan; `lifts` whether the plan has lifting in it. */
+export function trialOfferLead(plan: {
+  proRace: string | null | undefined;
+  lifts: boolean;
+  freeWeekUsed: boolean;
+}): string {
+  if (!isProRaceDistance(plan.proRace)) return TRIAL_OFFER_COPY.lead;
+  const race = `your ${proRaceName(plan.proRace)} plan`;
+  const free = plan.freeWeekUsed
+    ? `the taper and race day of ${race}`
+    : `week 1 of ${race}`;
+  const verb = plan.freeWeekUsed ? "do" : "does";
+  const kept = plan.lifts
+    ? `Your lifting plan stays free, and so ${verb} ${free}.`
+    : `${free[0].toUpperCase()}${free.slice(1)} ${plan.freeWeekUsed ? "stay" : "stays"} free.`;
+  return `${kept} From day one, Pro adds:`;
+}
 
 /* The website's checkout leaves the app and returns to /upgrade, where its
    Web Purchase Link is set to send it, whatever began it. A checkout begun

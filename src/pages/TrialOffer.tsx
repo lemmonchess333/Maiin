@@ -45,6 +45,7 @@ import { trackTrialOfferViewed } from "@/lib/firstRunEvents";
 import {
   forgetTrialOfferWebCheckout,
   meetsTrialOffer,
+  trialOfferLead,
   TRIAL_OFFER_COPY,
 } from "@/lib/trialOffer";
 import {
@@ -64,7 +65,8 @@ import ProNotOnSale from "@/components/paywall/ProNotOnSale";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import TrialTimeline from "@/components/TrialTimeline";
 import StepDetails from "@/components/StepDetails";
-import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
+import { proRaceName, racePlanHasProWeeks } from "@/lib/racePlanAccess";
+import { trainingKind } from "@/lib/trainingKind";
 
 /** The analytics source of every paywall event this screen sends: the
  *  offer that follows setup. */
@@ -180,8 +182,20 @@ export default function TrialOffer() {
   };
 
   const canBuy = onSale && !!plans && !!selected;
-  const raceGoalBullet = isProRaceDistance(profile?.raceGoal?.distance)
-    ? `Your full ${proRaceName(profile.raceGoal.distance)} plan beyond week 1`
+  /* A race so close that its plan is all first week and taper is free
+     throughout, so Pro adds no week to it. */
+  const plan = weekRead.status === "ready" ? weekRead.programState : null;
+  const raceDistance = profile?.raceGoal?.distance;
+  const freeWeekUsed = profile?.racePlanFreeWeekUsed === true;
+  const proRace = racePlanHasProWeeks(
+    raceDistance,
+    plan?.runPlan?.totalWeeks,
+    freeWeekUsed
+  )
+    ? raceDistance
+    : null;
+  const raceGoalBullet = proRace
+    ? `Your full ${proRaceName(proRace)} plan${freeWeekUsed ? "" : " beyond week 1"}`
     : undefined;
   /* The macros line is said of the plan on the card while it has sessions
      in it, and while the week is read, which most plans do: a line that
@@ -215,7 +229,11 @@ export default function TrialOffer() {
             {TRIAL_OFFER_COPY.title(onSale && withTrial)}
           </h1>
           <p className="text-base text-muted-foreground">
-            {TRIAL_OFFER_COPY.lead}
+            {trialOfferLead({
+              proRace,
+              lifts: trainingKind(profile, plan).lifts,
+              freeWeekUsed,
+            })}
           </p>
           {/* The product beside its words (owner, 6 December 2026,
               DESIGN_GUIDE §14w): a meal photo being read, as tall as the

@@ -587,10 +587,10 @@ export default function Home() {
     storeTrialEligibility,
     DEFAULT_PLAN
   );
-  // A half, marathon or ultra plan past its free first week (whole-app
-  // grill Q85, Run27 (18)): its planned sessions are left out of today's
-  // stack, which offers only what can be started (`todaySession`); the
-  // race itself still starts, and Train keeps the Pro offer.
+  // A half, marathon or ultra plan between its free first week and its
+  // taper (whole-app grill Q85, Run27 (18)): today's planned run keeps its
+  // card, with Pro and a free run offered on it (`todaySession`); the race
+  // itself still starts.
   // The hook also records the account's free week as used, once.
   const runPlanLocked = useRacePlanLocked(programState?.runPlan);
   const proStripOffersTrial =
@@ -670,7 +670,8 @@ export default function Home() {
   // for Pro on the phone once Health is asked (Q76, as recommended).
   const heroLift = session.lift;
   const heroRun = session.run;
-  const heroRunHard = isScheduledHardRun(heroRun?.runDay);
+  // A run that waits on Pro is not one the day has to leave legs for.
+  const heroRunHard = !heroRun?.locked && isScheduledHardRun(heroRun?.runDay);
   const bodySignals = useBodySignals(isPro);
   const todayReadiness = useTodayReadiness(
     heroLift?.workout ?? undefined,
@@ -718,6 +719,7 @@ export default function Home() {
       !heroRun ||
       !heroRun.runDay ||
       heroRun.completed ||
+      heroRun.locked ||
       heroRun.inProgress ||
       !heroRunHard
     ) {

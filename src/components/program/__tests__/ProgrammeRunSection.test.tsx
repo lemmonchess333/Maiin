@@ -859,7 +859,7 @@ describe("ProgrammeRunSection — the race plan's free week (Q85, Run27 (18))", 
       expect(screen.queryByRole("button", { name: "Start run" })).toBeNull();
       expect(
         screen.getByText(
-          "After your free week, your race plan is part of Pro. Runs you record stay free."
+          "Your free week is over, so your race plan is part of Pro until the taper. Runs you record stay free."
         )
       ).toBeInTheDocument();
       /* It opens Pro, so it carries Pro's lock, not the play mark that
@@ -869,7 +869,27 @@ describe("ProgrammeRunSection — the race plan's free week (Q85, Run27 (18))", 
       expect(pro.querySelector("svg.lucide-play")).toBeNull();
       fireEvent.click(pro);
       expect(navigateMock).toHaveBeenLastCalledWith("/upgrade?from=race_plan");
+      // What the person can do without Pro stands beside it.
+      fireEvent.click(screen.getByRole("button", { name: "Free run" }));
+      expect(navigateMock).toHaveBeenLastCalledWith("/run?type=freerun");
+      expect(
+        screen.queryByRole("button", { name: "Start free run instead" })
+      ).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Change to a free plan" })
+      );
+      expect(navigateMock).toHaveBeenLastCalledWith("/settings/run-plan");
       week2.unmount();
+
+      // Week 17 of 20 is the taper of every one of them: it starts.
+      const taper = renderPlan(distance, 16);
+      expect(
+        screen.getByRole("button", { name: "Start run" })
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Change to a free plan" })
+      ).toBeNull();
+      taper.unmount();
     }
 
     renderPlan("10k", 1);

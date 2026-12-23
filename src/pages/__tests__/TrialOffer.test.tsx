@@ -249,6 +249,16 @@ describe("the trial offer at the end of setup", () => {
     }
   );
 
+  it("does not call a half marathon plan free, since only its first week is", () => {
+    phone();
+    h.profile = { ...h.profile, raceGoal: { distance: "half" } };
+    show();
+    expect(
+      screen.getByText(/so does week 1 of your half marathon plan\./)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(TRIAL_OFFER_COPY.lead)).toBeNull();
+  });
+
   it("a purchase waiting on approval goes Home and says so", async () => {
     phone();
     h.startCheckout.mockResolvedValue({ kind: "pending", pending: "approval" });

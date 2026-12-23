@@ -1150,8 +1150,9 @@ export default function ProgrammeRunSection({
   // Suppress the selected-day card when a race state-overlay hero already
   // owns today's slot AND today is what's selected — avoids a double CTA.
   const selectedIsToday = selectedDateKey === todayKeyDerivation;
-  /* Today's planned session on a locked plan offers Pro (Q85). Another
-     day's still opens to be looked over; the race itself still starts. */
+  /* Today's planned session on a locked plan offers Pro (Q85), with a free
+     run and a plan that is free beside it. Another day's still opens to be
+     looked over; the race itself still starts. */
   const selectedLocked =
     planLocked && selectedIsToday && !!selectedTemplate && !selectedIsRace;
   const heroOwnsSelectedToday =
@@ -1987,7 +1988,7 @@ export default function ProgrammeRunSection({
                      is "What it is", in "Why this run" below. */
                         description={
                           selectedLocked
-                            ? "After your free week, your race plan is part of Pro. Runs you record stay free."
+                            ? "Your free week is over, so your race plan is part of Pro until the taper. Runs you record stay free."
                             : selectedTemplate
                               ? runSessionAbout(selectedTemplate, {
                                   racePace: selectedRacePace,
@@ -2052,6 +2053,30 @@ export default function ProgrammeRunSection({
                           openRunPage(selectedDateKey);
                         }}
                       />
+                      {selectedLocked && (
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            variant="secondary"
+                            className="flex-auto max-w-full"
+                            onClick={() => {
+                              haptic();
+                              navigate(FREE_RUN_URL);
+                            }}
+                          >
+                            Free run
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            className="flex-auto max-w-full"
+                            onClick={() => {
+                              haptic();
+                              navigate("/settings/run-plan");
+                            }}
+                          >
+                            Change to a free plan
+                          </Button>
+                        </div>
+                      )}
                       {unifiedMode ? (
                         <div className="flex flex-wrap items-start gap-x-5 px-3 [&>details[open]]:basis-full">
                           <RunPlanPurpose
@@ -2084,28 +2109,31 @@ export default function ProgrammeRunSection({
                             run={selectedRun.runDay}
                             runDays={runDays}
                           />
-                          {/* Secondary: an ad-hoc run that does NOT fulfil the plan slot. */}
-                          <Button
-                            variant="ghost"
-                            fullWidth
-                            className="justify-between px-0 text-xs font-medium text-muted-foreground hover:text-foreground"
-                            onClick={() => {
-                              haptic();
-                              navigate(FREE_RUN_URL);
-                            }}
-                          >
-                            <span className="inline-flex items-center gap-2">
-                              <Footprints
-                                className="size-3.5 text-running-strong"
+                          {/* Secondary: an ad-hoc run that does NOT fulfil the
+                              plan slot. A locked day offers it above. */}
+                          {!selectedLocked && (
+                            <Button
+                              variant="ghost"
+                              fullWidth
+                              className="justify-between px-0 text-xs font-medium text-muted-foreground hover:text-foreground"
+                              onClick={() => {
+                                haptic();
+                                navigate(FREE_RUN_URL);
+                              }}
+                            >
+                              <span className="inline-flex items-center gap-2">
+                                <Footprints
+                                  className="size-3.5 text-running-strong"
+                                  aria-hidden="true"
+                                />
+                                Start free run instead
+                              </span>
+                              <ChevronRight
+                                className="size-4 shrink-0 text-muted-foreground"
                                 aria-hidden="true"
                               />
-                              Start free run instead
-                            </span>
-                            <ChevronRight
-                              className="size-4 shrink-0 text-muted-foreground"
-                              aria-hidden="true"
-                            />
-                          </Button>
+                            </Button>
+                          )}
                         </div>
                       )}
                     </div>

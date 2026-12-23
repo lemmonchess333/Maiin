@@ -889,8 +889,15 @@ describe("Upgrade — where 'not now' goes", () => {
     renderPage("/upgrade?from=race_plan");
     expect(
       screen.getByRole("heading", {
-        name: "Unlock your full race plan",
+        name: "Every week of your race plan",
       })
+    ).toBeInTheDocument();
+    // It names what Pro opens and what is free without it, and none of the
+    // food or pace changes that are not this plan's.
+    expect(
+      screen.getByText(
+        "Pro continues your half marathon, marathon or ultra plan past week 1. The taper, race day and recovery are free."
+      )
     ).toBeInTheDocument();
     cleanup();
     renderPage("/upgrade?from=paces");

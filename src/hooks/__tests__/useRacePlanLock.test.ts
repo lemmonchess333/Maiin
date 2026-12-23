@@ -82,6 +82,31 @@ describe("useRacePlanLocked: one free week per account", () => {
     expect(result.current).toBe(false);
   });
 
+  it("a plan that starts in its taper is open and leaves the free week for a later one", () => {
+    profile = { uid: "u1", raceGoal: { distance: "marathon" } };
+    const { result } = renderHook(() =>
+      useRacePlanLocked(marathonPlan(2, { totalWeeks: 4 }))
+    );
+    expect(result.current).toBe(false);
+    expect(updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("the taper opens for an account that used its free week", () => {
+    profile = {
+      uid: "u1",
+      raceGoal: { distance: "marathon" },
+      racePlanFreeWeekUsed: true,
+    };
+    const plan = (week: number) => marathonPlan(week, { totalWeeks: 16 });
+    const { result, rerender } = renderHook(
+      ({ week }) => useRacePlanLocked(plan(week)),
+      { initialProps: { week: 11 } }
+    );
+    expect(result.current).toBe(true);
+    rerender({ week: 12 });
+    expect(result.current).toBe(false);
+  });
+
   it("Pro and trials are never locked and never record it", () => {
     isPro = true;
     profile = { uid: "u1", raceGoal: { distance: "marathon" } };

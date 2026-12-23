@@ -587,8 +587,8 @@ export default function Upgrade() {
                 };
               case "race_plan":
                 return {
-                  heading: "Unlock your full race plan",
-                  sub: "Continue your half marathon, marathon, or ultra build beyond week 1, with adaptive paces and weekly fuel targets.",
+                  heading: "Every week of your race plan",
+                  sub: "Pro continues your half marathon, marathon or ultra plan past week 1. The taper, race day and recovery are free.",
                   feature: undefined,
                 };
               case "paces":

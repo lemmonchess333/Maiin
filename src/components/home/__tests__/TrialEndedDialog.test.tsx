@@ -86,7 +86,7 @@ describe("TrialEndedDialog", () => {
     );
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent(
-      "Photo logging and your race plan are paused. Typing, search, lifting and free runs work as before."
+      "Photo logging is paused, and your race plan is paused until the taper. Typing, search, lifting and free runs work as before."
     );
     expect(dialog.textContent).not.toMatch(/programme work as before/i);
   });
@@ -102,7 +102,7 @@ describe("TrialEndedDialog", () => {
     );
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent(
-      "Photo logging, your race plan and adaptive calorie targets are paused. Typing, search, lifting and free runs work as before."
+      "Photo logging and adaptive calorie targets are paused, and your race plan is paused until the taper. Typing, search, lifting and free runs work as before."
     );
   });
 

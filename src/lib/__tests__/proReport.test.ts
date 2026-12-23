@@ -238,6 +238,15 @@ describe("proRacePlan — a half or full marathon plan past its free week", () =
     ).toBeNull();
   });
 
+  it("keeps counting in the taper and race week, which are free", () => {
+    expect(proRacePlan(plan({ currentWeek: 12 }), "half")).toMatchObject({
+      week: 13,
+    });
+    expect(proRacePlan(plan({ currentWeek: 13 }), "half")).toMatchObject({
+      week: 14,
+    });
+  });
+
   it("is null where the plan is free", () => {
     expect(proRacePlan(plan({ currentWeek: 0 }), "half")).toBeNull();
     expect(proRacePlan(plan(), "10k")).toBeNull();
