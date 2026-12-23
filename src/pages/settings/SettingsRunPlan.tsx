@@ -7,7 +7,7 @@
  * the run days) so editing the run plan does not drop the user into the
  * full onboarding-style ProgrammeSettings editor. It is a row on the
  * Settings list since Trim1 call 2; it sat under a Programme page before.
- * Voice cues for runs, from Settings → Workouts, are here too (call 7).
+ * Who calls a run, and whether, is Settings › Coach voice.
  *
  * Adjust this week (Run13) is not here: it adjusts the race plan's week,
  * so its one entry is the race card on Train's Run tab, where that week
@@ -22,7 +22,6 @@ import RunPlanSettings from "@/components/program/RunPlanSettings";
 import RunFitnessSection from "@/components/settings/RunFitnessSection";
 import HeartRateZonesSection from "@/components/settings/HeartRateZonesSection";
 import HeartRateSensorSection from "@/components/settings/HeartRateSensorSection";
-import VoiceCuesPref from "@/components/settings/VoiceCuesPref";
 
 export default function SettingsRunPlan() {
   const location = useLocation();
@@ -59,11 +58,6 @@ export default function SettingsRunPlan() {
         recentLayoff={recentLayoff}
         refreshProfile={refreshProfile}
         isPro={isPro}
-      />
-      <VoiceCuesPref
-        key={`cues-${profile.uid}`}
-        profile={profile}
-        updateProfile={updateProfile}
       />
 
       {/*

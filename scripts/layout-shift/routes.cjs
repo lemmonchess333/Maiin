@@ -62,6 +62,7 @@ const signedIn = [
   "settings/notifications",
   "settings/privacy",
   "settings/hidden-posts",
+  "settings/coach-voice",
   "settings/units-appearance",
   "settings/support-legal",
 ].map(at);

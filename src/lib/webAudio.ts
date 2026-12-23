@@ -24,6 +24,18 @@ export function webAudio(): AudioContext | null {
   return null;
 }
 
+/** The context, given a moment to start: a line asked for in the same tap
+ *  that opened the sound comes before the browser has started it. */
+export async function webAudioSoon(): Promise<AudioContext | null> {
+  const ready = webAudio();
+  if (ready || !context) return ready;
+  await Promise.race([
+    context.resume().catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 300)),
+  ]);
+  return webAudio();
+}
+
 /** Test-only. */
 export function resetWebAudioForTests(): void {
   context = null;

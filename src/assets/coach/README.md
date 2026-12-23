@@ -1,6 +1,6 @@
 # The coaches' recordings
 
-Two voices say the run and circuit cues: `bright` (shown as Lottie) and
+Two voices say the run, circuit and workout cues: `bright` (shown as Lottie) and
 `warm` (shown as Adam). `src/lib/coachVoice.ts` holds their names and what
 is said about them, and a third choice is the phone's own voice.
 
@@ -27,7 +27,9 @@ python3 scripts/voice/pack.py list.json out/bright src/assets/coach/bright
 python3 scripts/voice/pack.py list.json out/warm src/assets/coach/warm
 ```
 
-Listen to each one before it ships. A bad take is recorded again with
+Listen to each one before it ships. A speech-to-text pass finds the bad ones
+in a long list; give it no hint of the words, or it hears the hint ("eighteen"
+came back as "eighty"). A bad take is recorded again with
 another `SEED` after its file in `out/` is deleted. Figures are read out as
 words (`scripts/voice/spokenForm.ts`): "5:04" is "five oh four".
 
@@ -43,12 +45,14 @@ Confident" (`DEFpwxCUkrj3WAbTDRTZ`). The owner chose them from a shortlist.
   ([help centre](https://elevenlabs.io/docs/help-center/account/general/what-happens-to-my-content-after-my-subscription-ends)).
   A library voice withdrawn later does not take back what was made with it
   ([voice library addendum](https://elevenlabs.io/vla)). Read on 22 December 2026.
-- **They are said to be AI voices**, in the question before a first run and
-  in Settings. Keep that line with any new coach.
+- **They are said to be AI voices**, in the question before a first session
+  and in Settings. Keep that line with any new coach.
 - **The app sends nothing to ElevenLabs.** The recordings ship inside it.
 
 ## Why this size
 
-About 15 MB a coach, an hour of speech each. At 32 kbps the voices score
+About 20 MB a coach, 80 minutes of speech each: 2,100 clips for runs and
+circuits, 550 for workouts (the exercises, the weights a gym's plates and
+stacks make, the reps, and the numbers to 30). At 32 kbps the voices score
 3.8 out of 4.6 against their originals (PESQ, 32 clips); at 24 kbps they
 drop to 3.1, and the saving is 4 MB.

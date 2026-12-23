@@ -388,16 +388,20 @@ export const FEATURES: Feature[] = [
       "src/components/workout/**",
       "src/components/session/**",
       "src/lib/liftCompletion.ts",
+      "src/hooks/useWorkoutCoach.ts",
+      "src/features/program/liftCues.ts",
     ],
     route: "/program",
     steps: [
       { goto: "program" },
       { click: { role: "button", name: WORKOUT.start, exact: true } },
       { see: { role: "button", name: WORKOUT.logSet }, timeoutMs: 20_000 },
+      { see: { role: "button", name: "Coach", exact: true } },
     ],
     expected:
       "The workout screen: the set in hand with its weight and reps and " +
-      "its Log set button, and the rest timer; nothing saved.",
+      "its Log set button, the rest timer, and the coach's button beside " +
+      "Close; nothing saved.",
   },
   {
     id: "lift-day-page",
@@ -865,6 +869,7 @@ export const FEATURES: Feature[] = [
       "src/pages/settings/SettingsRecentlyDeleted.tsx",
       "src/pages/settings/SettingsShoes.tsx",
       "src/pages/settings/SettingsSupportLegal.tsx",
+      "src/pages/settings/SettingsCoachVoice.tsx",
       "src/pages/settings/SettingsUnitsAppearance.tsx",
     ],
     route: "/settings/profile",
@@ -873,6 +878,7 @@ export const FEATURES: Feature[] = [
         ["profile", "Profile"],
         ["account", "Account"],
         ["notifications", "Notifications"],
+        ["coach-voice", "Coach voice"],
         ["units-appearance", "Units & appearance"],
         ["privacy", "Social & privacy"],
         ["hidden-posts", "Hidden posts"],
@@ -888,8 +894,8 @@ export const FEATURES: Feature[] = [
     ]),
     expected:
       "Each section opens on its own heading, with no error card: Profile, " +
-      "Account, Notifications, Units & appearance, Social & privacy, " +
-      "Hidden posts, Apple Health, Shoes, Your pantry, Recently deleted " +
+      "Account, Notifications, Coach voice, Units & appearance, " +
+      "Social & privacy, Hidden posts, Apple Health, Shoes, Your pantry, Recently deleted " +
       "meals, Support & legal.",
   },
   {

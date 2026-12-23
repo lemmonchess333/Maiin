@@ -68,6 +68,7 @@ const ROUTES = [
   "settings/run-plan",
   "settings/notifications",
   "settings/privacy",
+  "settings/coach-voice",
   "settings/units-appearance",
 ] as const;
 

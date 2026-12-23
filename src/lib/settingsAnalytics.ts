@@ -23,6 +23,7 @@ export type SettingsSection =
   | "training"
   | "nutrition"
   | "workout_prefs"
+  | "coach_voice"
   | "units_appearance"
   | "privacy"
   | "shoes"
@@ -38,6 +39,9 @@ export type SettingsSection =
  *  free-form keys. */
 export type SettingsToggle =
   | "auto_rest_timer"
+  /** Whether the coach speaks on a run, and in a workout. */
+  | "run_cues"
+  | "lift_cues"
   /** Sends the share TYPE ("run" | "workout") as `value`, like `theme`
    *  does. Replaces the retired `auto_post_runs` / `auto_post_workouts`
    *  toggles, whose profile fields nothing ever read (#1416 moved

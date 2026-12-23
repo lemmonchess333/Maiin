@@ -17,6 +17,9 @@ import Foundation
 /// (`speak`). Both wait in one queue, so a line the coach never recorded
 /// keeps its place between two that were.
 ///
+/// `saveClips` keeps a line as a sound file instead, for a notification to
+/// play once the app is asleep behind a locked screen (a workout's rest).
+///
 /// `src/lib/troposRunAudioPlugin.ts` is the TypeScript side; registered by
 /// `TroposBridgeViewController`.
 @objc(TroposRunAudioPlugin)
@@ -27,6 +30,7 @@ final class TroposRunAudioPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesiz
         CAPPluginMethod(name: "prime", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "speak", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "playClips", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveClips", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "stop", returnType: CAPPluginReturnPromise)
     ]
 
@@ -102,18 +106,11 @@ final class TroposRunAudioPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesiz
     /// length. Answers `played: false`, having played none of them, when the
     /// file or any clip cannot be read, so the caller can speak the line.
     @objc func playClips(_ call: CAPPluginCall) {
-        let file = call.getString("file") ?? ""
-        let numbers = (call.getArray("clips") ?? []).compactMap { ($0 as? NSNumber)?.intValue }
         let interrupt = call.getBool("interrupt") ?? false
-        guard
-            !file.isEmpty, !file.contains(".."),
-            !numbers.isEmpty, numbers.count % 2 == 0,
-            let folder = bridge?.config.appLocation
-        else {
+        guard let (url, numbers) = clipsAsked(call) else {
             call.resolve(["played": false])
             return
         }
-        let url = folder.appendingPathComponent(file)
 
         DispatchQueue.main.async {
             guard let players = self.clipPlayers(in: url, offsetsAndLengths: numbers) else {
@@ -123,6 +120,36 @@ final class TroposRunAudioPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesiz
             self.say(players.map { .clip($0) }, interrupt: interrupt)
             call.resolve(["played": true])
         }
+    }
+
+    /// Joins the same parts into one sound file a notification can play, and
+    /// answers with its name. No name when it could not be made: the
+    /// notification then uses the phone's own sound.
+    @objc func saveClips(_ call: CAPPluginCall) {
+        guard let (url, numbers) = clipsAsked(call) else {
+            call.resolve([:])
+            return
+        }
+        Self.saving.async {
+            if let name = try? Self.saveSound(from: url, offsetsAndLengths: numbers) {
+                call.resolve(["sound": name])
+            } else {
+                call.resolve([:])
+            }
+        }
+    }
+
+    /// The sound file a call names and the parts of it, or nil when the call
+    /// makes no sense.
+    private func clipsAsked(_ call: CAPPluginCall) -> (url: URL, numbers: [Int])? {
+        let file = call.getString("file") ?? ""
+        let numbers = (call.getArray("clips") ?? []).compactMap { ($0 as? NSNumber)?.intValue }
+        guard
+            !file.isEmpty, !file.contains(".."),
+            !numbers.isEmpty, numbers.count % 2 == 0,
+            let folder = bridge?.config.appLocation
+        else { return nil }
+        return (folder.appendingPathComponent(file), numbers)
     }
 
     @objc func stop(_ call: CAPPluginCall) {
@@ -190,6 +217,93 @@ final class TroposRunAudioPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesiz
             players.append(player)
         }
         return players
+    }
+
+    // MARK: - A line as a notification's sound
+
+    private static let savedPrefix = "coach-"
+    // One at a time and in order: saving a line clears the one before it, so
+    // two at once could clear the newer.
+    private static let saving = DispatchQueue(label: "tropos.coach-sound", qos: .userInitiated)
+
+    private enum SaveError: Error { case unreadable }
+
+    /// Writes the clips, one after another, to `Library/Sounds`, where iOS
+    /// looks for a notification's sound by name. It plays no mp3 there, so
+    /// they are written as plain audio. The name says which clips they are:
+    /// iOS may keep a sound it has played, so a new line needs a new name.
+    /// The line before it goes, as its rest is over.
+    private static func saveSound(from url: URL, offsetsAndLengths numbers: [Int]) throws -> String {
+        let manager = FileManager.default
+        let folder = try manager
+            .url(for: .libraryDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("Sounds", isDirectory: true)
+        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        let voice = url.deletingPathExtension().lastPathComponent
+        let name = savedPrefix + voice + "-" + numbers.map(String.init).joined(separator: "-") + ".caf"
+        let target = folder.appendingPathComponent(name)
+        if manager.fileExists(atPath: target.path) { return name }
+
+        let scratch = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let joined = scratch.appendingPathExtension("mp3")
+        let written = scratch.appendingPathExtension("caf")
+        defer {
+            try? manager.removeItem(at: joined)
+            try? manager.removeItem(at: written)
+        }
+        try clipData(in: url, offsetsAndLengths: numbers).write(to: joined)
+        try writePlainAudio(from: joined, to: written)
+
+        let saved = try manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+        for old in saved where old.lastPathComponent.hasPrefix(savedPrefix) {
+            try? manager.removeItem(at: old)
+        }
+        try manager.moveItem(at: written, to: target)
+        return name
+    }
+
+    private static func clipData(in url: URL, offsetsAndLengths numbers: [Int]) throws -> Data {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var data = Data()
+        for index in stride(from: 0, to: numbers.count, by: 2) {
+            guard numbers[index] >= 0, numbers[index + 1] > 0 else { throw SaveError.unreadable }
+            try handle.seek(toOffset: UInt64(numbers[index]))
+            guard
+                let part = try handle.read(upToCount: numbers[index + 1]),
+                part.count == numbers[index + 1]
+            else { throw SaveError.unreadable }
+            data.append(part)
+        }
+        return data
+    }
+
+    /// The file is finished as its `AVAudioFile` goes, on return.
+    private static func writePlainAudio(from source: URL, to target: URL) throws {
+        let input = try AVAudioFile(forReading: source)
+        let format = input.processingFormat
+        guard
+            input.length > 0,
+            let buffer = AVAudioPCMBuffer(
+                pcmFormat: format,
+                frameCapacity: AVAudioFrameCount(input.length)
+            )
+        else { throw SaveError.unreadable }
+        try input.read(into: buffer)
+        let output = try AVAudioFile(
+            forWriting: target,
+            settings: [
+                AVFormatIDKey: kAudioFormatLinearPCM,
+                AVSampleRateKey: format.sampleRate,
+                AVNumberOfChannelsKey: format.channelCount,
+                AVLinearPCMBitDepthKey: 16,
+                AVLinearPCMIsFloatKey: false,
+                AVLinearPCMIsBigEndianKey: false
+            ],
+            commonFormat: format.commonFormat,
+            interleaved: format.isInterleaved
+        )
+        try output.write(from: buffer)
     }
 
     /// A phone call or an alarm takes the sound away part way through a line,

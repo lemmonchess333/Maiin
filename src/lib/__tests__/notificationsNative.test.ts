@@ -23,6 +23,7 @@ vi.mock("@capacitor/local-notifications", () => ({
 import {
   cancelAllNotifications,
   cancelNotification,
+  DEFAULT_SOUND,
   getNotificationPermissionState,
   hasNotificationPermission,
   requestNotificationPermission,
@@ -84,6 +85,17 @@ describe("scheduling and cancelling", () => {
     expect(
       await scheduleNotification({ id: 7, title: "Lunch", body: "Log it" })
     ).toBe(false);
+  });
+
+  it("passes a sound on only when it is given one", async () => {
+    const lunch = { id: 7, title: "Lunch", body: "Log it" };
+    await scheduleNotification({ ...lunch, sound: DEFAULT_SOUND });
+    await scheduleNotification(lunch);
+    const sent = (plugin.schedule.mock.calls as unknown[][]).map(
+      ([call]) => (call as { notifications: object[] }).notifications[0]
+    );
+    expect(sent[0]).toMatchObject({ sound: "default" });
+    expect(sent[1]).not.toHaveProperty("sound");
   });
 
   it("cancels one reminder by its id", async () => {

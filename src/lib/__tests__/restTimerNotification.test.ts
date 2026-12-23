@@ -114,6 +114,21 @@ describe("scheduleRestEndNotification", () => {
     );
   });
 
+  /* The phone is locked or in a pocket: a banner alone is missed. It had no
+     sound until 23 December 2026. */
+  it("sounds: the coach's line when there is one, the phone's alert if not", async () => {
+    await scheduleRestEndNotification(60, "Bench Press");
+    expect(notificationsFake.at(REST_NOTIFICATION_ID)?.sound).toBe("default");
+    await scheduleRestEndNotification(
+      60,
+      "Bench Press",
+      "coach-bright-1-2.caf"
+    );
+    expect(notificationsFake.at(REST_NOTIFICATION_ID)?.sound).toBe(
+      "coach-bright-1-2.caf"
+    );
+  });
+
   it("does nothing on web", async () => {
     setNative(false);
     const ok = await scheduleRestEndNotification(90);

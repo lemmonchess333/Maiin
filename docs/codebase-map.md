@@ -118,7 +118,7 @@ its test: add the row with the route, and remove it with the page.
 | `settings/SettingsProfile.tsx`         | `/settings/profile`                | Profile — photo, name, body metrics in the chosen units                         |
 | `settings/SettingsAccount.tsx`         | `/settings/account`                | Account — plan, sign-in, exports, deleted meals, sign-out, account deletion     |
 | `settings/SettingsLiftPlan.tsx`        | `/settings/lift-plan`              | Lift-plan editor, or Add lifting; Stop lifting and the reset at its foot        |
-| `settings/SettingsRunPlan.tsx`         | `/settings/run-plan`               | Run-plan editor or Add running, voice cues (Train's Run tab deep-links here)    |
+| `settings/SettingsRunPlan.tsx`         | `/settings/run-plan`               | Run-plan editor or Add running (Train's Run tab deep-links here)                |
 | `settings/SettingsNutrition.tsx`       | `/settings/nutrition`              | Nutrition section — targets, adaptive TDEE, the way into Your pantry            |
 | `settings/SettingsPantry.tsx`          | `/settings/pantry`                 | Your pantry — edit or remove the saved foods Food offers again (F2d)            |
 | `settings/SettingsRecentlyDeleted.tsx` | `/settings/recently-deleted-meals` | Deleted meals, restorable until removed for good 30 days on (F5c, `mealPurge`)  |
@@ -127,6 +127,7 @@ its test: add the row with the route, and remove it with the page.
 | `settings/SettingsNotifications.tsx`   | `/settings/notifications`          | One switch and time per reminder, badges, and a switch per activity (S3)        |
 | `settings/SettingsPrivacy.tsx`         | `/settings/privacy`                | Privacy — visibility, blocked users, hidden posts, privacy zones                |
 | `settings/SettingsHiddenPosts.tsx`     | `/settings/hidden-posts`           | Hidden posts — the posts hidden from your feed, each with Unhide (App1 Q38)     |
+| `settings/SettingsCoachVoice.tsx`      | `/settings/coach-voice`            | Who the coach is, and whether they speak on runs and in workouts                |
 | `settings/SettingsUnitsAppearance.tsx` | `/settings/units-appearance`       | Units and theme                                                                 |
 | `settings/SettingsSupportLegal.tsx`    | `/settings/support-legal`          | Support, legal links, app version                                               |
 | `AdminModeration.tsx`                  | `/admin/moderation`                | Admin report queue — client gate `VITE_ADMIN_UIDS`, the callable re-checks      |

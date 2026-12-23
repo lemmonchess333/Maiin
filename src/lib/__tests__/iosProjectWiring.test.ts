@@ -968,7 +968,13 @@ describe("iOS project wiring — the app's own plugins", () => {
     );
     expect(iface).not.toBeNull();
     const called = [...iface![1].matchAll(/^\s{2}(\w+)\(/gm)].map((m) => m[1]);
-    expect(called.sort()).toEqual(["playClips", "prime", "speak", "stop"]);
+    expect(called.sort()).toEqual([
+      "playClips",
+      "prime",
+      "saveClips",
+      "speak",
+      "stop",
+    ]);
     for (const name of called) {
       expect(plugin).toContain(`CAPPluginMethod(name: "${name}"`);
       expect(plugin).toMatch(

@@ -12,7 +12,17 @@ import {
 import { formatClock } from "@/utils/formatters";
 import { showRestOutside } from "@/lib/restOutside";
 import { playRestChime, unlockRestAudio } from "@/lib/restAudio";
+import { saveCueSound } from "@/lib/coachPlayer";
+import type { CoachVoice } from "@/lib/coachVoice";
 import CompactRestTimer, { type RestNextSet } from "./CompactRestTimer";
+
+/** The coach, when they are on: what they say as the rest ends. */
+export interface RestCoach {
+  voice: CoachVoice;
+  /** "Set 2. 8 reps." */
+  line: string;
+  say: (line: string) => void;
+}
 
 /** One mounted instance per rest. Timer ticks and extensions stay inside
  * this row; only starting/ending a rest updates the workout editor.
@@ -22,7 +32,11 @@ import CompactRestTimer, { type RestNextSet } from "./CompactRestTimer";
  * every second, and the end is otherwise a buzz and a chime. The words go
  * to the session's live region through `onAnnounce`, since a region that
  * arrives with the card, its words already in it, is often not read at
- * all. A rest that goes takes its words with it. */
+ * all. A rest that goes takes its words with it.
+ *
+ * With the coach on, the end is their line for the next set in place of the
+ * chime; and with the phone locked, the notification that covers the end
+ * plays the same line. */
 export default function WorkoutRestTimer({
   startedAt,
   initialTarget,
@@ -31,6 +45,7 @@ export default function WorkoutRestTimer({
   onStop,
   onTargetChange,
   onAnnounce,
+  coach,
 }: {
   startedAt: number;
   initialTarget: number;
@@ -40,6 +55,7 @@ export default function WorkoutRestTimer({
   onStop: () => void;
   onTargetChange?: (nextTarget: number) => void;
   onAnnounce?: (words: string) => void;
+  coach?: RestCoach;
 }) {
   const seconds = useElapsedSeconds(startedAt);
   const [target, setTarget] = useState(initialTarget);
@@ -60,6 +76,28 @@ export default function WorkoutRestTimer({
     return () => announce("");
   }, [startedAt]);
 
+  /* The line is kept as a sound before it is needed: once the phone locks
+     there is no time left to make it. */
+  const lineSound = useRef<string | null>(null);
+  const coachVoice = coach?.voice;
+  const coachLine = coach?.line;
+  useEffect(() => {
+    lineSound.current = null;
+    if (!coachLine || !coachVoice || coachVoice === "phone") return;
+    let current = true;
+    void saveCueSound(coachVoice, coachLine).then((sound) => {
+      if (current) lineSound.current = sound;
+    });
+    return () => {
+      current = false;
+    };
+  }, [coachVoice, coachLine]);
+
+  const soundEnd = useEffectEvent(() => {
+    if (coach) coach.say(coach.line);
+    else playRestChime();
+  });
+
   useEffect(() => {
     const onVisibility = () => {
       if (document.hidden) {
@@ -70,7 +108,11 @@ export default function WorkoutRestTimer({
           chimeFired: chimeFired.current,
         });
         if (delay !== null)
-          void scheduleRestEndNotification(delay, exerciseName);
+          void scheduleRestEndNotification(
+            delay,
+            exerciseName,
+            lineSound.current
+          );
       } else {
         void cancelRestEndNotification();
         // A rest that ended while the app was away has said so already,
@@ -113,7 +155,7 @@ export default function WorkoutRestTimer({
     if (seconds >= target && !chimeFired.current) {
       chimeFired.current = true;
       haptic("restOver");
-      playRestChime();
+      soundEnd();
       announce("Rest over");
     }
   }, [seconds, target]);

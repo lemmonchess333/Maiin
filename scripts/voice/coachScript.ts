@@ -1,8 +1,8 @@
 /**
- * Everything the run and circuit coach can say, one sentence a clip, read
- * out of the code that says it rather than kept as a list beside it. A
- * changed cue changes the script, and `coachScript.test.ts` then fails until
- * the new sentence is recorded.
+ * Everything the coach can say on a run, in a circuit and in a workout, one
+ * sentence a clip, read out of the code that says it rather than kept as a
+ * list beside it. A changed cue changes the script, and
+ * `coachScript.test.ts` then fails until the new sentence is recorded.
  */
 import {
   CIRCUIT_MOVES,
@@ -12,8 +12,22 @@ import {
   CIRCUIT_DONE_CUE,
   CIRCUIT_SWITCH_CUE,
 } from "../../src/features/circuit/circuitCopy";
+import {
+  holdCue,
+  NEW_BEST_CUE,
+  NEW_WEIGHT_CUE,
+  NEXT_EXERCISE_CUE,
+  setCue,
+  setUpCue,
+  spokenLoad,
+  workoutDoneCue,
+  type CuedSet,
+} from "../../src/features/program/liftCues";
+import { gridForEquipment } from "../../src/features/program/loadSteps";
+import { EXERCISES } from "../../src/lib/exercises";
 import { heatHeartRateCue } from "../../src/lib/heatAdjustment";
 import { clipsForCue, sentencesOf } from "../../src/lib/coachLines";
+import { loadIn, wholeLoadIn, type LiftUnit } from "../../src/lib/liftLoad";
 import {
   easyCeilingCue,
   finalStretchCue,
@@ -120,6 +134,81 @@ function circuitCues(): string[] {
   ];
 }
 
+/** The reps and the set numbers recorded; past them the coach leaves the
+ *  number to the screen. */
+const LIFT_REPS = 30;
+const SET_NUMBERS = 12;
+/** A hold's length: every five seconds to a minute, then every fifteen. */
+const HOLD_SECONDS = [
+  ...range(1, 12).map((n) => n * 5),
+  ...range(5, 8).map((n) => n * 15),
+];
+/** Numbers on their own: a hold's last five seconds, and the rest of a set
+ *  for a rep counter. */
+const COUNT_TO = 30;
+
+/** The weights recorded, as the screen writes them: every step the gym's
+ *  kit makes, then fives, and the whole kilos a machine may be marked in.
+ *  Past them the coach says "New weight." */
+export const LIFT_LOADS: Record<LiftUnit, number[]> = {
+  kg: loads("kg", 200, 300, range(1, 100)),
+  lbs: loads("lbs", 300, 500, []),
+};
+
+function loads(unit: LiftUnit, by: number, to: number, more: number[]) {
+  const all = new Set(more);
+  for (const kit of ["Barbell", "Dumbbells", "Kettlebell", "Machine"]) {
+    const grid = gridForEquipment(kit, false, unit)!;
+    const read = kit === "Kettlebell" ? wholeLoadIn : loadIn;
+    for (let kg = grid.above(0); read(kg, unit) <= by; kg = grid.above(kg))
+      all.add(read(kg, unit));
+  }
+  for (let load = by; load <= to; load += 5) all.add(load);
+  return [...all].sort((a, b) => a - b);
+}
+
+/** Everything `liftCues.ts` says, asked of it one part at a time. */
+export function liftCues(): string[] {
+  const set: CuedSet = {
+    exerciseId: "",
+    name: "",
+    load: 0,
+    unit: "kg",
+    count: 8,
+    timed: false,
+    type: "working",
+    ordinal: 1,
+    last: null,
+  };
+  const all = () => true;
+  const same = { exerciseId: "", load: -1 };
+  return [
+    ...EXERCISES.filter((e) => e.category !== "Cardio").map(({ id, name }) =>
+      setUpCue(null, { ...set, exerciseId: id, name }, all)
+    ),
+    NEXT_EXERCISE_CUE,
+    NEW_WEIGHT_CUE,
+    ...(["kg", "lbs"] as const).flatMap((unit) =>
+      LIFT_LOADS[unit].map((load) =>
+        setUpCue(same, { ...set, unit, load }, all)
+      )
+    ),
+    ...range(1, LIFT_REPS).map((count) => setCue({ ...set, count }, all)),
+    ...HOLD_SECONDS.map((count) => setCue({ ...set, count, timed: true }, all)),
+    ...range(1, SET_NUMBERS).map((ordinal) => setCue({ ...set, ordinal }, all)),
+    setCue({ ...set, type: "warmup" }, all),
+    setCue({ ...set, type: "failure" }, all),
+    setUpCue(same, { ...set, load: 60, type: "failure" }, all),
+    setCue({ ...set, last: "exercise" }, all),
+    setCue({ ...set, last: "workout" }, all),
+    NEW_BEST_CUE,
+    workoutDoneCue(0),
+    workoutDoneCue(1),
+    ...range(0, 30).map((left) => holdCue(left, 60)),
+    ...range(1, COUNT_TO).map((n) => `${n}.`),
+  ].filter((cue) => cue !== null);
+}
+
 /** The parts of the sentences recorded in two (`coachLines.ts`). */
 function parts(): string[] {
   return [
@@ -134,6 +223,11 @@ function parts(): string[] {
     ),
     ...range(1, REPS_MOST - 1).map((r) => `Rep ${r}`),
     ...range(REPS_WHOLE + 1, REPS_MOST).map((t) => `of ${t}.`),
+    ...(["kg", "lbs"] as const).flatMap((unit) =>
+      LIFT_LOADS[unit].map((load) => `${spokenLoad(load, unit)},`)
+    ),
+    ...range(1, LIFT_REPS).map((r) => `${r} rep${r === 1 ? "" : "s"}.`),
+    "to failure.",
   ];
 }
 
@@ -175,6 +269,7 @@ export function coachCues(): string[] {
     ...HEART_RATES.map(heatHeartRateCue),
     ...sessionCues(),
     ...circuitCues(),
+    ...liftCues(),
   ];
 }
 
@@ -187,7 +282,7 @@ export function coachClips(): string[] {
       const reps = sentence.match(/^Rep \d+ of (\d+)\.$/);
       const long = reps
         ? Number(reps[1]) > REPS_WHOLE
-        : /^\d+ minutes? \d+ second/.test(sentence);
+        : /^(\d+ minutes? \d+ second|[\d.]+ (kilo|pound)s?,)/.test(sentence);
       if (long && clipsForCue(sentence, (c) => clips.has(c))) continue;
       clips.add(sentence);
     }

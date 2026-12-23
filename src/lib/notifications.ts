@@ -33,7 +33,16 @@ export interface NotificationPayload {
    * only the paths `localNotificationRoute` allows.
    */
   route?: string;
+  /**
+   * The sound an iPhone plays with it: a file in the app's
+   * `Library/Sounds`, or `DEFAULT_SOUND`. Without one the notification
+   * arrives in silence.
+   */
+  sound?: string;
 }
+
+/** The phone's own alert sound: iOS plays it for a name it has no file for. */
+export const DEFAULT_SOUND = "default";
 
 /** The window event a web notification's click sends its route on. */
 const ROUTE_EVENT = "tropos:notification-route";
@@ -218,6 +227,7 @@ export async function scheduleNotification(
             title: payload.title,
             body: payload.body,
             schedule,
+            ...(payload.sound ? { sound: payload.sound } : {}),
             ...(payload.route ? { extra: { route: payload.route } } : {}),
           },
         ],

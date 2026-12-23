@@ -23,6 +23,8 @@ export type {
   TestNotificationKind,
 } from "@/lib/notifications";
 
+export const DEFAULT_SOUND = "default";
+
 export async function requestNotificationPermission(): Promise<boolean> {
   return notificationsFake.requestPermission();
 }

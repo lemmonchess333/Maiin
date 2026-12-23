@@ -242,6 +242,7 @@ const routes = [
   ["settings_lift_plan", "/settings/lift-plan", false],
   ["settings_run_plan", "/settings/run-plan", false],
   ["settings_nutrition", "/settings/nutrition", false],
+  ["settings_coach_voice", "/settings/coach-voice", false],
   ["settings_units_appearance", "/settings/units-appearance", false],
   ["settings_privacy", "/settings/privacy", false],
   ["settings_shoes", "/settings/shoes", false],

@@ -128,9 +128,9 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // completeOnboarding and written by Settings → Profile; value-gated in
   // firestore.rules (`birthYearValid`).
   { field: "birthYear", sanitized: true },
-  // Who says the run and circuit cues (src/lib/coachVoice.ts). Value-gated
-  // in firestore.rules (`coachVoiceValid`). Setup never sends it: the first
-  // run asks.
+  // Who the coach is (src/lib/coachVoice.ts). Value-gated in
+  // firestore.rules (`coachVoiceValid`). Setup never sends it: the first
+  // session with a coach asks.
   { field: "coachVoice", sanitized: false },
   { field: "createdAt", sanitized: false, serverGuarded: true },
   { field: "customCalorieTarget", sanitized: true },
@@ -185,6 +185,9 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // setLeagueSharing callable, which keeps the membership
   // (leagueMembers/{uid}) in step with the answer.
   { field: "leagueOptIn", sanitized: false, serverOnly: true },
+  // Whether the coach speaks in a workout. Value-gated in firestore.rules
+  // (`liftCuesValid`). Setup never sends it: a workout's first rest asks.
+  { field: "liftCues", sanitized: false },
   { field: "liftTimeBudgetMinutes", sanitized: true },
   // Lift18: the unit lifting loads are shown in; loads stay stored in kg.
   { field: "liftingWeightUnit", sanitized: true },

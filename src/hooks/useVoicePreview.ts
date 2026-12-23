@@ -12,9 +12,10 @@ const PHONE_SAMPLE_SECONDS = 5;
 
 /**
  * Plays a voice's sample line, one voice at a time. `playing` is the voice
- * being heard; a second tap on it, another voice, or leaving stops it.
+ * being heard; a second tap on it, another voice, or leaving stops it. The
+ * line is a run's unless the caller has a better one.
  */
-export function useVoicePreview(): {
+export function useVoicePreview(sample?: string): {
   playing: CoachVoice | null;
   toggle: (voice: CoachVoice) => void;
 } {
@@ -43,7 +44,7 @@ export function useVoicePreview(): {
       }
       say(voice);
       void (async () => {
-        const line = coachSampleCue(unit);
+        const line = sample ?? coachSampleCue(unit);
         let seconds = PHONE_SAMPLE_SECONDS;
         if (voice === "phone") {
           speakAsPhone(line, { interrupt: true });
@@ -61,7 +62,7 @@ export function useVoicePreview(): {
         timer.current = setTimeout(() => say(null), seconds * 1000);
       })();
     },
-    [say, unit]
+    [say, unit, sample]
   );
 
   useEffect(

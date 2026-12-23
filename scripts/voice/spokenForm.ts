@@ -36,15 +36,26 @@ function beats(n: number): string {
   return `one ${inWords(n - 100)}`;
 }
 
+/** Names a voice misreads as they are written. */
+const NAMES: [string, string][] = [
+  ["EZ Bar", "easy bar"],
+  ["JM Press", "J M press"],
+  ["Lu Raise", "Loo raise"],
+  ["Push/Pull", "push and pull"],
+  ["T-Bar", "T bar"],
+  ["L-Sit", "L sit"],
+];
+
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export function spokenForm(clip: string): string {
-  const said = clip
+  const said = NAMES.reduce((s, [as, read]) => s.replace(as, read), clip)
     .replace(/^Pace (\d+):(\d+)\./, (_, m, s) => `Pace, ${paceWords(+m, +s)}.`)
     .replace(
       /^Heart rate over (\d+)\./,
       (_, n) => `Heart rate over ${beats(+n)}.`
     )
+    .replace(/\b(\d+)\.5\b/, (_, n) => `${inWords(+n)} and a half`)
     .replace(/\b(\d+)K\b/g, (_, n) => `${inWords(+n)} K`)
     .replace(/\d+/g, (n) => inWords(+n));
   return capital(said);
