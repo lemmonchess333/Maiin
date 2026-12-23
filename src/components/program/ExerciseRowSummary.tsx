@@ -145,7 +145,7 @@ export default function ExerciseRowSummary({
 
 /** "60 kg × 12, 12, 10"; "100 kg × 5 · 90 kg × 5, 5" where the weight
  *  changed; "BW × 12, 10" for a bodyweight lift, and "+10 kg × 8, 8" for
- *  one with load added; "45s, 40s" for a hold. Sets of a loaded lift saved
+ *  one with load added; "45 s, 40 s" for a hold. Sets of a loaded lift saved
  *  with no weight are their reps, "10, 10 reps", as the rest band names a
  *  set with no load: there is no figure to multiply, and a dash standing
  *  in for one read "— × 10, 10" (DS11 call 2). */
@@ -162,7 +162,7 @@ function LastSetsLine({
 }) {
   const liftUnit = useLiftUnit();
   const reps = sets.map((set) => set.reps);
-  if (timed) return <Numbers values={reps} unit="s" />;
+  if (timed) return <Numbers values={reps} unit=" s" />;
   return groupLastSets(sets).map((group, index) => (
     <Fragment key={index}>
       {index > 0 ? " · " : null}

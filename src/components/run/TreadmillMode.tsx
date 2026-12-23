@@ -1,5 +1,4 @@
 // The display register's wide italic cut, as FinishHero loads it.
-import "@fontsource-variable/archivo/wdth-italic.css";
 import { useState, type ReactNode } from "react";
 import { Pause, Play } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";

@@ -9193,3 +9193,23 @@ TestFlight build from this change onwards.
 - [ ] **A hold.** Turn the coach on and start a plank's timer. Passing:
       "Halfway", then five to one in time with the seconds on screen, then
       "Done".
+
+## The workout as one product (2026-12-23)
+
+Affects: the workout screen (`WorkoutSession`, `WorkoutProgress`,
+`CompactRestTimer`), and every live clock and finish figure, now upright
+Barlow (`.ds-display-figure`: circuit, hold, treadmill, live run, 3-2-1,
+finish, flyover and its video). Captured in Chromium at 393 and 320 px, both
+themes, to double text.
+
+- [ ] **A whole workout, at arm's length.** Lift through three exercises on
+      the phone. Passing: the time left in a rest reads from the bench, the
+      line along the top of the rest runs down smoothly and turns green when
+      it is over, and each exercise's bar fills as its sets are done.
+- [ ] **Tap a set that isn't boxed.** Tap the weight of a later set. Passing:
+      it can be edited at once, with no first tap to choose the set.
+- [ ] **The live run in sunlight.** Start a run outdoors. Passing: the time
+      reads at a glance while moving, as well as the slanted one did.
+- [ ] **The flight's video.** Finish a run of 1 km or more and share the
+      video. Passing: the distance in the video is the same upright figure
+      as on the screen.

@@ -2,8 +2,8 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import CompactRestTimer from "../CompactRestTimer";
 
-/** The rest row between sets (DS3): the time left as a clock beside a ring
- *  that empties, and a plain "done" once it is over. */
+/** The rest row between sets: the time left as a clock under a line that
+ *  shortens, and a plain "done" once it is over. */
 describe("CompactRestTimer", () => {
   function row(seconds: number, target: number) {
     const onExtend = vi.fn();
@@ -25,15 +25,12 @@ describe("CompactRestTimer", () => {
     expect(group).toHaveTextContent("1:24");
   });
 
-  it("empties the ring as the rest runs down", () => {
+  const line = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>("[data-rest-line]")!;
+
+  it("shortens the line as the rest runs down", () => {
     const { container, rerender } = row(0, 100);
-    const arc = () =>
-      Number(
-        container
-          .querySelectorAll("circle")[1]
-          .getAttribute("stroke-dashoffset")
-      );
-    const full = arc();
+    expect(line(container).style.transform).toBe("scaleX(1)");
     rerender(
       <CompactRestTimer
         seconds={50}
@@ -42,61 +39,57 @@ describe("CompactRestTimer", () => {
         onStop={() => {}}
       />
     );
-    expect(full).toBe(0);
-    expect(arc()).toBeCloseTo(Math.PI * 15, 5);
+    expect(line(container).style.transform).toBe("scaleX(0.5)");
   });
 
-  it("sweeps the arc through each second rather than stepping (Pol1)", () => {
-    // A one-second linear transition on the offset, which the global
-    // Reduce Motion rule in animations.css takes back to a step.
+  it("runs the line through each second rather than stepping (Pol1)", () => {
     const { container } = row(10, 90);
-    const arc = container.querySelectorAll("circle")[1];
-    expect(arc).toHaveClass(
-      "transition-[stroke-dashoffset]",
+    expect(line(container)).toHaveClass(
+      "transition-transform",
       "duration-1000",
-      "ease-linear"
+      "ease-linear",
+      "motion-reduce:transition-none"
     );
   });
 
-  it("says the rest is done once it is over, in the status green", () => {
-    const { container } = row(95, 90);
-    const group = screen.getByRole("group", { name: "Rest timer" });
-    expect(group).toHaveTextContent("Rest done");
-    expect(group).toHaveTextContent("0:00");
-    const arc = container.querySelectorAll("circle")[1];
-    expect(arc).toHaveClass("stroke-success");
-    // The green has to be drawn to be seen. An arc offset by its whole
-    // length paints nothing, which is where an emptied ring leaves it.
-    expect(Number(arc.getAttribute("stroke-dashoffset"))).toBe(0);
+  it("says the rest is done once it is over, with the whole line green", () => {
+    // From the second it runs out, not only past it.
+    for (const seconds of [90, 95]) {
+      const { container, unmount } = row(seconds, 90);
+      const group = screen.getByRole("group", { name: "Rest timer" });
+      expect(group).toHaveTextContent("Rest done");
+      expect(group).toHaveTextContent("0:00");
+      expect(line(container)).toHaveClass("bg-success");
+      expect(line(container)).not.toHaveClass("bg-lifting");
+      // An emptied line would paint no green at all.
+      expect(line(container).style.transform).toBe("scaleX(1)");
+      unmount();
+    }
   });
 
-  it("draws the full green ring on the second the rest runs out", () => {
-    const { container } = row(90, 90);
-    const arc = container.querySelectorAll("circle")[1];
-    expect(arc).toHaveClass("stroke-success");
-    expect(Number(arc.getAttribute("stroke-dashoffset"))).toBe(0);
-  });
-
-  it("draws the track in the rings' groove, which reads on the page", () => {
-    // `stroke-muted` is a near-white tile colour in the light theme, lighter
-    // than the workout page behind it, so the emptied part of the ring
-    // disappeared there. ProgressRing's track is the groove Home's rings use.
-    const { container } = row(10, 90);
-    const track = container.querySelectorAll("circle")[0];
-    expect(track).not.toHaveClass("stroke-muted");
-    expect(track).toHaveAttribute(
-      "stroke",
-      "hsl(var(--muted-foreground) / 0.22)"
-    );
-  });
-
-  it("draws the time left in the display register, the live screen's one (DS4)", () => {
+  it("sets the time left in the app's own face, as every other number", () => {
     row(6, 90);
     const time = screen.getByText("1:24");
-    expect(time).toHaveClass("ds-display-figure", "ds-display-rest");
-    // In the text colour while it runs and once it is over: green at this
-    // size would be the largest colour on the screen.
-    expect(time).toHaveClass("text-foreground");
+    expect(time).toHaveClass("font-figure", "tabular-nums", "text-foreground");
+    expect(time.className).not.toMatch(/ds-display|italic/);
+  });
+
+  it("gives −15 s, +15 s and End rest one shape", () => {
+    row(10, 90);
+    const shapes = [
+      "Remove 15 seconds of rest",
+      "Add 15 seconds of rest",
+      "End rest",
+    ].map((name) =>
+      screen
+        .getByRole("button", { name })
+        .className.split(/\s+/)
+        // How each behaves at the largest text differs; how it looks does not.
+        .filter((c) => !c.startsWith("@max-"))
+        .sort()
+        .join(" ")
+    );
+    expect(new Set(shapes).size).toBe(1);
   });
 
   it("names the set that comes next beside its exercise's drawing", () => {

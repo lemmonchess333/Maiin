@@ -1,5 +1,4 @@
 // The display register's wide italic cut, as FinishHero loads it.
-import "@fontsource-variable/archivo/wdth-italic.css";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, Check } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -28,7 +27,7 @@ function formatHoldClock(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
   const m = Math.floor(whole / 60);
   const s = whole % 60;
-  return m > 0 ? `${m}:${s.toString().padStart(2, "0")}` : `${s}s`;
+  return m > 0 ? `${m}:${s.toString().padStart(2, "0")}` : `${s} s`;
 }
 
 /**
@@ -181,7 +180,7 @@ export default function IsometricHoldTimer({
             ) : (
               <>
                 Target{" "}
-                <span className="font-mono tabular-nums">{safeTarget}s</span>
+                <span className="font-mono tabular-nums">{safeTarget}</span> s
               </>
             )}
           </span>
@@ -220,8 +219,8 @@ export default function IsometricHoldTimer({
               onClick={apply}
             >
               <span>
-                Use{" "}
-                <span className="font-mono tabular-nums">{elapsedSec}s</span>
+                Use <span className="font-mono tabular-nums">{elapsedSec}</span>{" "}
+                s
               </span>
             </Button>
             <IconButton

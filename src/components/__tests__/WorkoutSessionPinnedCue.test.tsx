@@ -2,7 +2,13 @@ import { resetFirestore } from "@/test/firestoreHarness";
 vi.mock("@/components/workout/SessionShareRow", () => ({
   default: () => null,
 }));
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProgramExercise } from "@/features/program/programTypes";
 import type { ComponentProps } from "react";
@@ -142,5 +148,16 @@ describe("WorkoutSession persistent pinned setup cues", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Unpin setup cue" }));
     expect(screen.queryByText("Seat notch 4, feet low and narrow")).toBeNull();
+  });
+
+  it("explains the effort line when it is tapped", async () => {
+    openSession();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Finish with 2 reps to spare" })
+    );
+    // It fades in.
+    await waitFor(() =>
+      expect(screen.getByText(/about 2 more clean reps/)).toBeVisible()
+    );
   });
 });

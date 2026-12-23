@@ -21,12 +21,14 @@ describe("PaceZoneBar — live target pace indicator", () => {
       "data-on-pace",
       "false"
     );
-    const slowFig = screen.getByText("+18s");
+    const slowFig = screen.getByText("+18");
     expect(slowFig).toHaveClass("font-mono", "tabular-nums");
+    expect(slowFig.parentElement).toHaveTextContent("+18 s slow");
 
     rerender(<PaceZoneBar currentPace={284} targetPace={300} tolerance={10} />);
-    const fastFig = screen.getByText("−16s");
+    const fastFig = screen.getByText("−16");
     expect(fastFig).toHaveClass("font-mono", "tabular-nums");
+    expect(fastFig.parentElement).toHaveTextContent("−16 s fast");
   });
 
   it("returns null when pace is unavailable", () => {

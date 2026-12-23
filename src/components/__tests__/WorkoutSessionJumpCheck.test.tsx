@@ -212,7 +212,7 @@ describe("a lifter who lifts in lb (Lift18)", () => {
   it("reads, types and is asked in lb, and the session keeps kg", async () => {
     const complete = openSession("lbs");
     // 12.5 kg (27.6 lb) dumbbell snaps to the loadable 30 lb rack step on screen.
-    expect(screen.getByText(/@ 30 lb/)).toBeInTheDocument();
+    expect(screen.getByText(/ × .* · 30 lb$/)).toBeInTheDocument();
     expect(setField("Set 1", "weight")).toHaveValue(30);
     tick("Warm-up 1");
     tick("Warm-up 2");

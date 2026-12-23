@@ -2,10 +2,6 @@ import { EASE_OUT, EASE_OVERSHOOT } from "@/lib/motion";
 import { useEffect, useId, type CSSProperties, type ReactNode } from "react";
 import { m } from "framer-motion";
 import { Flame, Trophy } from "lucide-react";
-// The display register's face: Archivo's wide heavy italic, from the
-// installed package, so the two-family rule holds (DESIGN_GUIDE §4). Only
-// the finish screens set it, so it loads with them and not on first paint.
-import "@fontsource-variable/archivo/wdth-italic.css";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { useReducedMotion } from "@/hooks/useReducedMotion";

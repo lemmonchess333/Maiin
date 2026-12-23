@@ -12,8 +12,8 @@
  * subsets (Vietnamese, Latin Extended) stay on demand through their
  * `unicode-range`. Barlow is the single UI face on first paint, one static
  * file for each of the four weights the calmer ladder sets (400–700,
- * src/styles/barlow.css). Archivo Variable (`--font-arena`) loads lazily
- * on Arena finish, live HUD, medal, and share-card chunks.
+ * src/styles/barlow.css). Archivo Variable loads lazily, with the
+ * medal and share-card chunks.
  */
 import type { HtmlTagDescriptor } from "vite";
 

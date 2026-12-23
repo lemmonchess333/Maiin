@@ -117,7 +117,7 @@ describe("Train's line for each exercise, as the journeys read it", () => {
         repUnit: "seconds",
         weight: 0,
       }),
-      "3 sets × 30s",
+      "3 sets × 30 s",
     ],
   ];
   for (const [what, row, words] of cases) {

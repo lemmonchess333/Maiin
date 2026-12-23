@@ -1877,7 +1877,7 @@ describe("WorkoutSession — warm-ups are optional", () => {
   it("shows warm-up rest duration on warm-up sets and collapses completed warm-ups once working sets start", () => {
     openSession(writer(), vi.fn(), squat);
     expect(
-      screen.getByRole("button", { name: "Rest timer for Barbell Squat: 45s" })
+      screen.getByRole("button", { name: "Rest timer for Barbell Squat: 45 s" })
     ).toBeInTheDocument();
     // Tick all three warm-ups in order.
     for (let i = 0; i < 3; i++) {
@@ -2488,9 +2488,7 @@ describe("the session's target (Lift4 (3))", () => {
       progressionType: "double",
       weight: 60,
     });
-    expect(screen.getByText(/^Target:/)).toHaveTextContent(
-      "Target: 3×8–12 @ 60 kg"
-    );
+    expect(screen.getByText("3 × 8–12 · 60 kg")).toBeInTheDocument();
   });
 
   it("names a bodyweight lift's load as weight added to it (Pgm8 L6)", () => {
@@ -2499,9 +2497,7 @@ describe("the session's target (Lift4 (3))", () => {
       name: "Pull-Ups",
       weight: 10,
     });
-    expect(screen.getByText(/^Target:/)).toHaveTextContent(
-      "Target: 3×8 @ Bodyweight + 10 kg"
-    );
+    expect(screen.getByText("3 × 8 · Bodyweight + 10 kg")).toBeInTheDocument();
   });
 
   it("names a bodyweight lift done with none as bodyweight", () => {
@@ -2510,9 +2506,7 @@ describe("the session's target (Lift4 (3))", () => {
       name: "Pull-Ups",
       weight: 0,
     });
-    expect(screen.getByText(/^Target:/)).toHaveTextContent(
-      "Target: 3×8 @ Bodyweight"
-    );
+    expect(screen.getByText("3 × 8 · Bodyweight")).toBeInTheDocument();
   });
 });
 
@@ -2645,7 +2639,7 @@ describe("the RPE row", () => {
       weight: 60,
       sets: 1,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show effort (RPE)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effort (RPE)" }));
     const row = rpeRow("Set 1");
     const chips = within(row).getAllByRole("radio");
     expect(chips.map((chip) => chip.textContent)).toEqual([
@@ -2676,7 +2670,7 @@ describe("the RPE row", () => {
       weight: 60,
       sets: 1,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show effort (RPE)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effort (RPE)" }));
     const row = rpeRow("Set 1");
     const first = within(row).getByRole("radio", { name: "6" });
     first.focus();
@@ -2709,7 +2703,7 @@ describe("the RPE row", () => {
       weight: 60,
       sets: 1,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show effort (RPE)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effort (RPE)" }));
     const row = rpeRow("Set 1");
     const first = within(row).getByRole("radio", { name: "6" });
     first.focus();
@@ -2736,7 +2730,7 @@ describe("an effort rating names the reps left and no weight", () => {
       weight: 60,
       sets: 3,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show effort (RPE)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effort (RPE)" }));
     const row = rpeRow("Set 1");
     fireEvent.click(within(row).getByRole("radio", { name: "6" }));
     expect(screen.getByText(/4\+ to spare/)).toBeInTheDocument();
@@ -2753,7 +2747,7 @@ describe("an effort rating names the reps left and no weight", () => {
       weight: 8,
       sets: 3,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show effort (RPE)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Effort (RPE)" }));
     // Each rated set says what it leaves inside its own RPE row.
     for (const set of [1, 3]) {
       const row = rpeRow(`Set ${set}`);
@@ -2808,28 +2802,27 @@ describe("the plate sheet's warm-ups are the session's", () => {
   });
 });
 
-describe("the plan's lines caption the set table", () => {
-  /* Target and plates sit together directly beneath the set-table card,
-     between the table's footer (+ Add set / Show RPE) and the exercise note. */
-  it("puts the target and plates under the table, before the note", () => {
+describe("the plan's lines sit where they are used", () => {
+  /* What to do is under the exercise's name, once; what to load is under
+     the set table, between its last row of buttons and the note. */
+  it("puts the target under the name and the plates under the table", () => {
     openSession(writer(), vi.fn(), {
       exerciseId: "bench-press",
       name: "Bench Press",
       weight: 62.5,
     });
-    const target = screen.getByText(/^Target:/);
+    const target = screen.getByText("3 × 8 · 62.5 kg");
     const plates = screen.getByText(/a side/);
     const note = screen.getByRole("textbox", { name: "Exercise notes" });
-    expect(target.parentElement).toBe(plates.parentElement);
-    expect(
-      target.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
-    expect(follows(document.querySelector("[data-set-row]")!, target)).toBe(
+    const row = document.querySelector("[data-set-row]")!;
+    expect(follows(screen.getByRole("heading", { level: 2 }), target)).toBe(
       true
     );
+    expect(follows(target, row)).toBe(true);
     expect(
-      follows(screen.getByRole("button", { name: "Show effort (RPE)" }), target)
+      follows(screen.getByRole("button", { name: "Effort (RPE)" }), plates)
     ).toBe(true);
+    expect(follows(plates, note)).toBe(true);
     expect(note).toHaveAttribute("placeholder", "Add a note for next time");
   });
 });
