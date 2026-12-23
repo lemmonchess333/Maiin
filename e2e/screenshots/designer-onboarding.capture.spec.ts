@@ -118,7 +118,7 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   const answers = page.locator("summary", { hasText: "Your answers" });
   await answers.click();
   await expect(
-    page.getByText("Free running · no scheduled runs")
+    page.getByText("Just log runs · no scheduled runs")
   ).toBeVisible();
   await capture(page, "review");
   await page

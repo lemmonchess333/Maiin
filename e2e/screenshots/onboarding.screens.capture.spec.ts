@@ -125,7 +125,7 @@ test.describe("onboarding screenshots", () => {
 
     // Step 3 — run frequency + mode → Race Prep → distance + date.
     await tap(page, /regular runner/i);
-    await page.getByRole("radio", { name: /race prep/i }).click();
+    await page.getByRole("radio", { name: /race plan/i }).click();
     /* Race distance is a `SegmentedControl` now, so its options carry an
        explicit role="radio" — which OVERRIDES the implicit button role, so
        the `tap` helper's getByRole("button") stops matching. And `tap` is

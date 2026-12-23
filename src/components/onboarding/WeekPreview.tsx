@@ -116,7 +116,7 @@ export default function WeekPreview({
         </h2>
         <p className="text-sm text-muted-foreground" aria-live="polite">
           {openWeek ? (
-            "Free running"
+            "Just log runs"
           ) : (
             <>
               {/* A week of runs alone says its runs, not "0 lifts" (the
@@ -134,7 +134,7 @@ export default function WeekPreview({
                   {runs === 1 ? "run" : "runs"}
                 </>
               )}
-              {freeRunning && " · free running"}
+              {freeRunning && " · run when you like"}
             </>
           )}
         </p>

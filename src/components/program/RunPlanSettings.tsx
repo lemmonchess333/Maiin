@@ -270,12 +270,12 @@ function raceOrNotOptions(
   return [
     {
       value: "freeform",
-      label: "No race",
+      label: "Just log runs",
       fact: "Run when you like",
     },
     {
       value: "rolling",
-      label: "Plan, no race",
+      label: "Ongoing plan",
       fact: "Keep fit, 5K or 10K",
     },
     ...(starterOffered

@@ -1693,7 +1693,7 @@ export default function ProgrammeRunSection({
               >
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold text-running-strong">
-                    Plan, no race
+                    Ongoing plan
                   </p>
                   <p className="text-base font-bold text-foreground">
                     Keep your running going

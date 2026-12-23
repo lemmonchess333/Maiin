@@ -591,7 +591,7 @@ describe("activity-relevant setup", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(
       screen.getByRole("region", { name: "First run preview" })
-    ).toHaveTextContent("Free running");
+    ).toHaveTextContent("Just log runs");
     expect(
       screen.queryByRole("region", { name: "First lift preview" })
     ).not.toBeInTheDocument();
@@ -599,7 +599,7 @@ describe("activity-relevant setup", () => {
       screen.queryByText("Next, save your plan to an account.")
     ).not.toBeInTheDocument();
     const openWeek = screen.getByRole("region", { name: "Your week shape" });
-    expect(openWeek).toHaveTextContent("Free running");
+    expect(openWeek).toHaveTextContent("Just log runs");
     expect(openWeek).not.toHaveTextContent("0 lifts");
     expect(
       within(openWeek).getAllByRole("button", { name: /: open day$/ })
@@ -664,7 +664,7 @@ describe("activity-relevant setup", () => {
     open();
     expect(
       screen.getByRole("region", { name: "First run preview" })
-    ).toHaveTextContent("Free running");
+    ).toHaveTextContent("Just log runs");
     fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     expect(complete.mock.calls[0][0].programState.workouts).toHaveLength(3);
@@ -932,13 +932,13 @@ describe("a race with or without its date", () => {
   it("holds the step while race prep is chosen and race or on your own isn't", () => {
     reachRunningPlan();
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
-    fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
     expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
 
   it("goes on with no date, saying the plan it builds until there is one (Eng1 call 18)", () => {
     reachRunningPlan();
-    fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
     fireEvent.click(screen.getByRole("radio", { name: "On my own" }));
     fireEvent.change(screen.getByLabelText("Minutes a week"), {
       target: { value: "90" },
@@ -956,7 +956,7 @@ describe("a race with or without its date", () => {
 
   it("releases it once a date, the race or on your own, and the running it starts from are given", () => {
     reachRunningPlan();
-    fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
     fireEvent.change(screen.getByLabelText("Race target date"), {
       target: { value: RACE_DATE },
     });
@@ -992,7 +992,7 @@ describe("a race with or without its date", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: /New to running/ }));
-    fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
     fireEvent.change(screen.getByLabelText("Race target date"), {
       target: { value: RACE_DATE },
     });
@@ -1083,7 +1083,7 @@ describe("a race with or without its date", () => {
 
   it("offers the ultras under the road races, and says 100 miles isn't one", () => {
     reachRunningPlan();
-    fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
     expect(screen.getByText("No 100-mile plan yet.")).toBeInTheDocument();
     fireEvent.click(
       within(
@@ -1150,15 +1150,15 @@ describe("a race with or without its date", () => {
   it("releases it by going back to free running", () => {
     // The other half of the choice.
     reachRunningPlan();
-    fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
     expect(screen.getByText(/^No date yet\?/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: "Free running" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Just log runs" }));
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
 
   it("no longer calls the date optional", () => {
     reachRunningPlan();
-    fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
     // Run26 (2): the race's climb is optional, and the one field that says
     // so (was: no field at all called optional).
     expect(
@@ -1176,7 +1176,7 @@ describe("a race chosen from the list", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: /New to running/ }));
-    fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
     fireEvent.click(screen.getByRole("radio", { name: "A race I’ve entered" }));
     // The list is its own chunk; the first test to open it loads it.
     fireEvent.click(
@@ -1200,7 +1200,7 @@ describe("a race chosen from the list", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: /New to running/ }));
-    fireEvent.click(screen.getByRole("radio", { name: "Race prep" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
     fireEvent.click(screen.getByRole("radio", { name: "On my own" }));
     expect(
       screen.queryByRole("button", { name: "Choose an upcoming race" })
@@ -1425,7 +1425,7 @@ describe("new runners", () => {
     // Race prep WITH a date, because freeform's target is 0 whatever tier
     // you pick (the freeform test below pins exactly that), and race prep
     // without a date resolves to the freeform substrate under Run9a.
-    fireEvent.click(screen.getByRole("radio", { name: /race prep/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /race plan/i }));
     fireEvent.change(screen.getByLabelText("Race target date"), {
       target: { value: RACE_DATE },
     });
@@ -1447,7 +1447,7 @@ describe("new runners", () => {
     fireEvent.click(screen.getByRole("button", { name: /New to running/ }));
     // New to running starts on the 30-minute goal (Run9); free running is
     // a tap away and plans none.
-    fireEvent.click(screen.getByRole("radio", { name: "Free running" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Just log runs" }));
     expect(
       builder.mock.results.at(-1)!.value.profileUpdates.weeklyRunDaysTarget
     ).toBe(0);
@@ -1466,8 +1466,8 @@ describe("new runners", () => {
     expect(
       screen.getByRole("radio", { name: STARTER.setupOption })
     ).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Free running" })).toBeEnabled();
-    expect(screen.getByRole("radio", { name: "Race prep" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "Just log runs" })).toBeEnabled();
+    expect(screen.getByRole("radio", { name: "Race plan" })).toBeEnabled();
     expect(
       screen.getByText(/Run 30 minutes without stopping in about nine weeks/)
     ).toBeInTheDocument();
@@ -1487,8 +1487,10 @@ describe("new runners", () => {
     localStorage.clear();
     reachRunStep();
     fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
-    expect(screen.getByRole("radio", { name: "30 minutes" })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Free running" })).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: "Build to 30 min" })
+    ).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Just log runs" })).toBeChecked();
   });
 
   it("does not offer it to someone who lifts and already runs", () => {
@@ -1502,11 +1504,13 @@ describe("new runners", () => {
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
     expect(
-      screen.queryByRole("radio", { name: "30 minutes" })
+      screen.queryByRole("radio", { name: "Build to 30 min" })
     ).not.toBeInTheDocument();
     // Someone who lifts and is new to running is offered it.
     fireEvent.click(screen.getByRole("button", { name: /New to running/ }));
-    expect(screen.getByRole("radio", { name: "30 minutes" })).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: "Build to 30 min" })
+    ).toBeChecked();
   });
 
   it("starts them at two runs a week, a race plan's least (Pgm7 A7)", () => {
@@ -1522,7 +1526,7 @@ describe("new runners", () => {
     localStorage.clear();
     reachRunStep();
     fireEvent.click(screen.getByRole("button", { name: /New to running/ }));
-    fireEvent.click(screen.getByRole("radio", { name: /race prep/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /race plan/i }));
     expect(screen.getByLabelText("Runs per week")).toHaveAttribute("min", "2");
   });
 
@@ -1531,7 +1535,7 @@ describe("new runners", () => {
     localStorage.clear();
     reachRunStep();
     fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
-    fireEvent.click(screen.getByRole("radio", { name: /race prep/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /race plan/i }));
     expect(
       screen.queryByText(/A marathon plan works best on three runs a week/)
     ).not.toBeInTheDocument();
@@ -1551,7 +1555,7 @@ describe("new runners", () => {
     localStorage.clear();
     reachRunStep();
     fireEvent.click(screen.getByRole("button", { name: tier }));
-    fireEvent.click(screen.getByRole("radio", { name: /race prep/i }));
+    fireEvent.click(screen.getByRole("radio", { name: /race plan/i }));
     fireEvent.click(screen.getByRole("radio", { name: distance }));
     fireEvent.change(screen.getByLabelText("Race target date"), {
       target: { value: localDateString(addLocalDays(new Date(), daysOut)) },

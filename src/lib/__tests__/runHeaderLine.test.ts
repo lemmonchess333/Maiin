@@ -82,7 +82,7 @@ describe("runHeaderLine", () => {
         raceGoal: null,
         todayKey: TODAY,
       })
-    ).toBe("Free running · Start whenever");
+    ).toBe("Just log runs · Start whenever");
   });
 });
 

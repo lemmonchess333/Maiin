@@ -138,7 +138,7 @@ function refusalSentence(refusal: SportRefusal, sport: Sport): string {
     case "last_sport":
       return `Your plan is ${sport} only. To stop ${sport}, add ${other} first.`;
     case "race_plan":
-      return "You’re training for a race. To stop running, choose No race first.";
+      return "You’re training for a race. To stop running, choose Just log runs first.";
     case "training_block":
       return "Your training block is still on. To stop lifting, end it on Train first.";
     case "on_plan":
