@@ -33,13 +33,12 @@
 
 /**
  * The caption under a figure (Time, km, kcal, Elev, Splits) and under a
- * control (Lock, Pause, Finish). Sentence case at the 12px word floor, as
- * every other caption in the app is (DESIGN_GUIDE §4), with no
- * letter-spacing. Units keep their symbols' own case: "km" and "kcal",
+ * control. Sentence case with no letter-spacing, at the workout's own 14px:
+ * it is read on the move. Units keep their symbols' own case: "km" and "kcal",
  * never "KM".
  */
 export const HUD_CAPTION = {
-  fontSize: 12,
+  fontSize: 14,
   color: "rgba(255,255,255,0.5)",
 } as const;
 
@@ -49,9 +48,20 @@ export const HUD_CAPTION = {
  * a value the athlete reads, rather than naming one.
  */
 export const HUD_SECONDARY = {
-  fontSize: 11,
+  fontSize: 13,
   color: "rgba(255,255,255,0.55)",
 } as const;
+
+/**
+ * The run's big figure, as wide as the phone allows: seven characters
+ * ("1:12:34") fill a line at 24% of the width. An ultra past ten hours has
+ * eight, and drops a size to stay inside the margins.
+ */
+export function heroFontSize(value: string): string {
+  return value.length > 7
+    ? "clamp(48px, 20vw, 88px)"
+    : "clamp(56px, 24vw, 104px)";
+}
 
 /** The floor these exist to respect, so a test can assert against it. */
 export const HUD_MIN_FONT_PX = 11;

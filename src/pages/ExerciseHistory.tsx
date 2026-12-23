@@ -21,6 +21,7 @@ import { formatDayMonth } from "@/utils/formatters";
 import { createdAtMs } from "@/lib/activityFeedItem";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn, wholeLoadIn } from "@/lib/liftLoad";
+import { sessionSetsLine } from "@/lib/setResult";
 import { formatKitLoad, kitLoadIn } from "@/features/program/loadSteps";
 import { THEME } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
@@ -288,18 +289,6 @@ export default function ExerciseHistory() {
     }
     return prs;
   }, [allSessions, displayMetric, isBodyweight, isTimed]);
-
-  // A whole top set keeps weight and reps together. Session IDs keep two
-  // workouts on one day from sharing a comparison or a PR marker.
-  const previousSets = useMemo(() => {
-    const map = new Map<string, SessionSummary["topSet"]>();
-    let previous: SessionSummary["topSet"] = null;
-    for (const s of allSessions) {
-      map.set(s.workoutId, previous);
-      previous = s.topSet;
-    }
-    return map;
-  }, [allSessions]);
 
   // Filter by time range. "All" passes everything through.
   const filteredSessions = useMemo(() => {
@@ -584,7 +573,8 @@ export default function ExerciseHistory() {
       ) : (
         <>
           {/* ── Bests by reps ───────────────────────────────── */}
-          {!isTimed && repRangePRs.length > 0 && (
+          {/* One best is the "Best est. 1RM" line over again. */}
+          {!isTimed && repRangePRs.length > 1 && (
             <div className="@container rounded-2xl bg-card p-4 space-y-3 surface-flat">
               <div className="flex items-center gap-2">
                 <Trophy className="size-4 text-achievement" />
@@ -738,7 +728,7 @@ export default function ExerciseHistory() {
           )}
 
           {/* ── Recent sessions list ────────────────────────────────── */}
-          <div className="rounded-2xl bg-card overflow-hidden surface-flat">
+          <div className="@container rounded-2xl bg-card overflow-hidden surface-flat">
             <div className="px-4 pt-4 pb-3 border-b border-border/30">
               <h3 className="text-base font-bold text-foreground">
                 Recent sessions
@@ -768,67 +758,50 @@ export default function ExerciseHistory() {
                   .reverse()
                   .slice(0, 20)
                   .map((s) => {
-                    const previous = previousSets.get(s.workoutId);
                     const isPR = prSessions.has(s.workoutId);
-                    const inlineSets = s.sets
-                      .slice(0, 6)
-                      .map((set) =>
-                        isTimed
-                          ? `${set.reps} s`
-                          : `${formatBodyweightOrLoad(set.weightKg, false)}×${set.reps}`
+                    const line =
+                      s.topSet &&
+                      sessionSetsLine(
+                        s.sets,
+                        s.topSet,
+                        isTimed,
+                        liftUnit,
+                        exercise?.id
                       );
-                    const extraSetCount = s.sets.length - inlineSets.length;
                     return (
+                      /* One line a session: its volume is the chart's, and
+                         every set is on the workout it opens. At larger
+                         text (a row under 15em) the sets drop under the
+                         date together, rather than running out of it. */
                       <Link
                         key={s.workoutId}
                         to={`/workout/${encodeURIComponent(s.workoutId)}`}
                         onClick={() => haptic("light")}
-                        className="flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                        className="flex min-h-[44px] items-center gap-x-[12px] px-[16px] py-3 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                       >
-                        <div className="min-w-[min(100%,8em)] flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <p className="text-xs font-medium text-foreground">
-                              {formatDayMonth(parseLocalDate(s.date))}
-                            </p>
+                        <span className="flex min-w-0 flex-1 items-baseline justify-between gap-x-[12px] gap-y-0.5 @max-[15em]:flex-wrap">
+                          <span className="shrink-0 text-sm text-muted-foreground">
+                            {formatDayMonth(parseLocalDate(s.date))}
+                          </span>
+                          <span className="flex min-w-0 items-baseline gap-x-[8px] @max-[15em]:flex-wrap">
+                            {/* Gold text alone, as a best is said
+                                everywhere else (DS3). */}
                             {isPR && (
-                              <span className="text-micro font-bold px-1.5 py-0.5 rounded-full bg-achievement/15 text-achievement-strong">
+                              <span className="text-xs font-semibold text-achievement-strong">
                                 Best
                               </span>
                             )}
-                          </div>
-                          <p className="text-xs font-mono tabular-nums text-muted-foreground mt-0.5">
-                            {s.sets.length} set{s.sets.length !== 1 ? "s" : ""}
-                            {" · "}
-                            {isTimed
-                              ? `${s.totalReps} s total`
-                              : isBodyweight
-                                ? `${s.totalReps} reps total`
-                                : `${Math.round(liftVolumeIn(s.volume, liftUnit)).toLocaleString()} ${unitLabel} volume`}
-                          </p>
-                          {inlineSets.length > 0 && (
-                            <p className="mt-1 text-micro font-mono tabular-nums text-muted-foreground break-words">
-                              {inlineSets.join(" · ")}
-                              {extraSetCount > 0 ? ` +${extraSetCount}` : ""}
-                            </p>
-                          )}
-                        </div>
-                        <div className="ml-auto max-w-full text-right flex-shrink-0">
-                          <p className="text-sm font-bold font-mono tabular-nums text-foreground">
-                            {s.topSet
-                              ? isTimed
-                                ? `${s.topSet.reps} s`
-                                : `${formatBodyweightOrLoad(s.topSet.weightKg, true)} × ${s.topSet.reps}`
-                              : "—"}
-                          </p>
-                          {previous && (
-                            <p className="text-xs font-medium font-mono tabular-nums text-muted-foreground mt-0.5">
-                              Last:{" "}
-                              {isTimed
-                                ? `${previous.reps} s`
-                                : `${formatBodyweightOrLoad(previous.weightKg, true)} × ${previous.reps}`}
-                            </p>
-                          )}
-                        </div>
+                            <span
+                              aria-hidden="true"
+                              className="text-sm font-semibold font-mono tabular-nums text-foreground"
+                            >
+                              {line ? line.shown : "—"}
+                            </span>
+                            {line && (
+                              <span className="sr-only">{line.spoken}</span>
+                            )}
+                          </span>
+                        </span>
                         <ChevronRight
                           aria-hidden="true"
                           className="size-4 shrink-0 text-muted-foreground"

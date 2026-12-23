@@ -24,6 +24,15 @@
  * A lighter week halves the sets and shortens each run left (the server's
  * `applyDeloadWeek`), so one offer covers both sports.
  *
+ * It is also read against the plan (audit, 23 December 2026). The engine
+ * compares a week with the usual week, and a week can be over that and
+ * still have missed most of its plan: 2 of 6 lifts and two runs of the
+ * person's own were told to ease off, by halving the sets. So an offer
+ * stands on a sport over its usual week that the plan holds, and that did
+ * more than half of what the plan asked; with neither sport over, on more
+ * than half of the whole plan. `easeOffFits` is the weekly review's half
+ * of it.
+ *
  * The two reasons are the engine's own branches, found by asking
  * `shouldRecommendDeload` (the client's pinned copy of the server's) one
  * branch at a time with the other held off, in the engine's order:
@@ -70,6 +79,7 @@ export interface LighterWeekDoc {
   };
   aggregates?: {
     liftSessions?: number;
+    circuitSessions?: number;
     liftTonnage?: number;
     runSessions?: number;
     runKm?: number;
@@ -121,39 +131,81 @@ export function lighterWeekTrigger(
 
 type Sport = "lifting" | "running";
 
-/** The sport furthest over its usual week, with its per cent; or, with no
- *  usual week to compare with, the sport the week was trained in. */
-function furthestOver(week: LighterWeekDoc): {
-  sport: Sport | "both";
-  pct: number | null;
-} {
+/** A sport's sessions in a week, done and planned. `done` is null when the
+ *  document has no count, `planned` null or 0 when the plan holds none. */
+export interface SportSessions {
+  done: number | null;
+  planned: number | null;
+}
+
+/** Whether half the planned sessions or more were missed. A session the
+ *  plan did not ask for makes up for none it did, and an unknown count is
+ *  never read as a miss. */
+function missedHalf(sports: readonly SportSessions[]): boolean {
+  let done = 0;
+  let planned = 0;
+  for (const sport of sports) {
+    if (!sport.planned) continue;
+    if (sport.done === null) return false;
+    planned += sport.planned;
+    done += Math.min(sport.done, sport.planned);
+  }
+  return planned > 0 && done * 2 <= planned;
+}
+
+interface WeekSessions {
+  lifts: SportSessions;
+  runs: SportSessions;
+}
+
+/** The sports over their usual week, furthest first, with their per cent. */
+function overUsual(week: LighterWeekDoc): { sport: Sport; pct: number }[] {
   const agg = week.aggregates ?? {};
   const base = week.baseline ?? {};
-  const lifted = (num(agg.liftSessions) ?? 0) > 0;
-  const ran = (num(agg.runSessions) ?? 0) > 0;
-  const comparable = (num(base.weeksUsed) ?? 0) >= 2;
-  const over: { sport: Sport; pct: number }[] = [];
-  const usualKg = num(base.liftTonnage) ?? 0;
-  const usualKm = num(base.runKm) ?? 0;
-  if (comparable && lifted && usualKg > 0) {
-    over.push({
-      sport: "lifting",
-      pct: Math.round(((num(agg.liftTonnage) ?? 0) / usualKg - 1) * 100),
-    });
-  }
-  if (comparable && ran && usualKm > 0) {
-    over.push({
-      sport: "running",
-      pct: Math.round(((num(agg.runKm) ?? 0) / usualKm - 1) * 100),
-    });
-  }
-  const top = over.filter((o) => o.pct > 0).sort((a, b) => b.pct - a.pct)[0];
-  if (top) return top;
-  return {
-    sport:
-      lifted && ran ? "both" : lifted ? "lifting" : ran ? "running" : "both",
-    pct: null,
-  };
+  if ((num(base.weeksUsed) ?? 0) < 2) return [];
+  const pct = (done: number | undefined, usual: number | undefined) =>
+    usual && usual > 0 ? Math.round(((done ?? 0) / usual - 1) * 100) : 0;
+  return [
+    {
+      sport: "lifting" as const,
+      pct: pct(num(agg.liftTonnage), num(base.liftTonnage)),
+    },
+    { sport: "running" as const, pct: pct(num(agg.runKm), num(base.runKm)) },
+  ]
+    .filter((o) => o.pct > 0)
+    .sort((x, y) => y.pct - x.pct);
+}
+
+/** The sports over their usual week that the plan holds and that did more
+ *  than half of what it asked. */
+function overAndOnPlan(week: LighterWeekDoc, sessions: WeekSessions) {
+  return overUsual(week).filter(({ sport }) => {
+    const count = sport === "lifting" ? sessions.lifts : sessions.runs;
+    return !!count.planned && !missedHalf([count]);
+  });
+}
+
+/**
+ * Whether "ease off" fits a week the engine flagged, as advice: the weekly
+ * review says it where Train offers to cut the plan. It fits unless half
+ * the planned sessions or more were missed, and then only for a planned
+ * sport that was done and went over its usual week.
+ */
+export function easeOffFits(
+  week: LighterWeekDoc,
+  sessions: WeekSessions
+): boolean {
+  return (
+    !missedHalf([sessions.lifts, sessions.runs]) ||
+    overAndOnPlan(week, sessions).length > 0
+  );
+}
+
+/** The sport a week was trained in, for a week with none over its usual. */
+function trainedIn(week: LighterWeekDoc): Sport | "both" {
+  const lifted = (num(week.aggregates?.liftSessions) ?? 0) > 0;
+  const ran = (num(week.aggregates?.runSessions) ?? 0) > 0;
+  return lifted === ran ? "both" : lifted ? "lifting" : "running";
 }
 
 const DID: Record<Sport | "both", string> = {
@@ -172,9 +224,8 @@ const HAVE_DONE: Record<Sport | "both", string> = {
  *  does the training, never "load"). */
 function whyLine(
   trigger: LighterWeekTrigger | null,
-  week: LighterWeekDoc
+  { sport, pct }: { sport: Sport | "both"; pct: number | null }
 ): string {
-  const { sport, pct } = furthestOver(week);
   const more =
     pct !== null ? `You ${DID[sport]} ${pct}% more than your usual week` : null;
   switch (trigger) {
@@ -190,7 +241,7 @@ function whyLine(
 }
 
 /** What taking one does, for the plan the person has. */
-function whatItDoes(plan: { lifts: boolean; runs: boolean }): string {
+function whatItDoes(plan: { lifts: number; runs: number }): string {
   if (plan.lifts && plan.runs) {
     return "A lighter week halves your sets and shortens your runs.";
   }
@@ -235,8 +286,8 @@ export function lighterWeekOffer(input: {
   /** The one 7 days before it, and 14 (the weekly series' picks). */
   previous?: LighterWeekDoc | null;
   before?: LighterWeekDoc | null;
-  /** What the plan holds this week, for what a lighter week does. */
-  plan: { lifts: boolean; runs: boolean };
+  /** The sessions the plan holds a week, in each sport. */
+  plan: { lifts: number; runs: number };
   /** `lighterWeekAllowed(programState)`: Train's menu offers one now. */
   lighterWeekAllowed: boolean;
   /** `programState.runPlan.currentWeek`; absent without a race plan. */
@@ -249,12 +300,31 @@ export function lighterWeekOffer(input: {
   const { week } = input;
   if (!week || !resolveDeloadRecommended(week)) return null;
   if (!lighterWeekOfferCanStand(input)) return null;
+  const agg = week.aggregates ?? {};
+  const lifts = num(agg.liftSessions);
+  const sessions: WeekSessions = {
+    lifts: {
+      done:
+        lifts === undefined ? null : lifts + (num(agg.circuitSessions) ?? 0),
+      planned: input.plan.lifts,
+    },
+    runs: { done: num(agg.runSessions) ?? null, planned: input.plan.runs },
+  };
+  const onPlan = overAndOnPlan(week, sessions);
+  const fits =
+    overUsual(week).length > 0
+      ? onPlan.length > 0
+      : !missedHalf([sessions.lifts, sessions.runs]);
+  if (!fits) return null;
   const trigger = lighterWeekTrigger(
     week,
     input.previous ?? null,
     input.before ?? null
   );
-  const why = whyLine(trigger, week);
+  const why = whyLine(
+    trigger,
+    onPlan[0] ?? { sport: trainedIn(week), pct: null }
+  );
   const reason = [why, whatItDoes(input.plan)].filter(Boolean).join(" ");
   return { trigger, why, reason };
 }

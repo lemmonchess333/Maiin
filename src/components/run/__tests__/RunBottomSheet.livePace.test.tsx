@@ -55,12 +55,16 @@ describe("RunBottomSheet — the live pace", () => {
   it("shows the last half-minute's pace while running", () => {
     sheet(false);
     expect(screen.getAllByText(/^6:0\d$/).length).toBeGreaterThan(0);
-    expect(screen.queryByText("--:--")).not.toBeInTheDocument();
+    expect(screen.getByTestId("run-metric-tile-pace")).toHaveTextContent(
+      /^6:0\d/
+    );
   });
 
   it("shows no pace while the clock is held", () => {
     sheet(true);
-    expect(screen.getAllByText("--:--").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("run-metric-tile-pace")).toHaveTextContent(
+      /^--:--/
+    );
     expect(screen.queryByText(/^6:0\d$/)).not.toBeInTheDocument();
   });
 });
