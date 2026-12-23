@@ -149,10 +149,11 @@ const programme = (overrides: Partial<ProgramState> = {}): ProgramState =>
     ...overrides,
   }) as ProgramState;
 
-/** The score's last week, recommending a lighter week from running. */
-const RUNNING_HARD = {
+/** The score's last week, its three lifts done, recommending a lighter
+ *  week. */
+const LIFTING_HARD = {
   deloadRecommended: true,
-  aggregates: { runSessions: 4, liftSessions: 0 },
+  aggregates: { runSessions: 0, liftSessions: 3 },
 };
 
 const onClose = vi.fn();
@@ -236,7 +237,7 @@ describe("WeekAheadEnding — nothing offered", () => {
   });
 
   it("before a first review it is the plan alone, with no button of its own", () => {
-    state.perfWeek = RUNNING_HARD;
+    state.perfWeek = LIFTING_HARD;
     renderEnding(true);
     expect(screen.getByRole("list", { name: "Your week" })).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
@@ -245,7 +246,7 @@ describe("WeekAheadEnding — nothing offered", () => {
 
 describe("WeekAheadEnding — a lighter week", () => {
   beforeEach(() => {
-    state.perfWeek = RUNNING_HARD;
+    state.perfWeek = LIFTING_HARD;
     // No runs, so what it changes does not hang on which runs are past.
     state.programState = programme({ runDays: [] });
   });
@@ -293,6 +294,15 @@ describe("WeekAheadEnding — a lighter week", () => {
     expect(
       screen.getByRole("button", { name: "Take a lighter week" })
     ).toBeEnabled();
+  });
+
+  it("is not offered after a week that missed most of the plan", () => {
+    state.perfWeek = {
+      ...LIFTING_HARD,
+      aggregates: { runSessions: 2, liftSessions: 1 },
+    };
+    renderEnding();
+    expect(screen.queryByRole("region", { name: "A lighter week" })).toBeNull();
   });
 
   it("is not offered in a week it was set aside in", () => {

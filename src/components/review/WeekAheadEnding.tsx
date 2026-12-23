@@ -375,8 +375,8 @@ function WeekAgreement({
               ? perfWeeks.at(-3)
               : null,
           plan: {
-            lifts: (programState.workouts?.length ?? 0) > 0,
-            runs: (programState.runDays?.length ?? 0) > 0,
+            lifts: programState.workouts?.length ?? 0,
+            runs: programState.runDays?.length ?? 0,
           },
           lighterWeekAllowed: lighterWeekAllowed(programState),
           currentWeek: programState.runPlan?.currentWeek,
