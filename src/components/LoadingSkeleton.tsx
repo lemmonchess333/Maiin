@@ -666,6 +666,38 @@ export function FoodSkeleton() {
   );
 }
 
+/** Train: its title, the week's seven days, then the day's card at its own
+ *  height, as dark as the photograph that lands on it (`SessionPhotoCard`),
+ *  so the page arriving moves nothing much and flashes nothing. */
+export function TrainSkeleton() {
+  return (
+    <div role="status" aria-label="Loading" className="space-y-4">
+      <div className="space-y-3">
+        <Bar className="h-9 w-24" />
+        <Bar className="h-4 w-56" />
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {Array.from({ length: 7 }).map((_, i) => (
+          <div key={i} className="flex flex-col items-center gap-1.5 pb-3">
+            <Bar className="h-2.5 w-3" />
+            <Bar className="size-9 rounded-full" />
+          </div>
+        ))}
+      </div>
+      <div data-skeleton-for="session" className="photo-hero photo-hero--card">
+        <div className="photo-hero__photo" />
+      </div>
+      {/* Exercise rows */}
+      <div className="space-y-2">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Bar key={i} className="h-16 w-full rounded-xl" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The plan page's, and a session's own page. */
 export function ProgramSkeleton() {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
@@ -775,6 +807,7 @@ export function PageContentSkeleton({
   if (pathname.startsWith("/food")) return <FoodSkeleton />;
   if (pathname.startsWith("/history"))
     return <HistorySkeleton dayOne={progressDayOne} />;
+  if (/^\/program\/?$/.test(pathname)) return <TrainSkeleton />;
   if (pathname.startsWith("/program")) return <ProgramSkeleton />;
   if (pathname.startsWith("/social")) return <SocialSkeleton />;
   if (pathname.startsWith("/settings")) return <SettingsSkeleton />;

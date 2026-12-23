@@ -112,7 +112,7 @@ async function expectTrainExplains(
   const card = page.getByRole("region", {
     name: sessionCardName(runSessionName(template, null, "km")),
   });
-  await expect(card.getByRole("heading", { level: 3 })).toHaveText(
+  await expect(card.getByRole("heading")).toHaveText(
     runSessionName(template, null, "km")
   );
   await expect(

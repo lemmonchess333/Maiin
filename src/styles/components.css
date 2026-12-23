@@ -1510,10 +1510,9 @@ html.launching [data-brand-mark] {
   );
 }
 
-/* Tall editorial session and plan-reveal covers (SessionHero,
-   SessionCommandCard, Onboarding Plan Reveal): deeper bottom stop so both
-   the 36 px hero headline and its 14-16 px meta line hold WCAG AA over
-   any photograph in light and dark themes alike. */
+/* Setup's plan-reveal cover: deeper bottom stop so both the 36 px hero
+   headline and its 14-16 px meta line hold WCAG AA over any photograph in
+   light and dark themes alike. */
 .photo-hero-scrim {
   position: absolute;
   inset: 0;
@@ -1572,58 +1571,12 @@ html.launching [data-brand-mark] {
   );
 }
 
-/* ─── ATMOSPHERIC COLOUR BLEED (Home & Train) ───────────────────
-   Asymmetric top-right page mist and directional right-corner card bleed
-   anchored behind Tropos's bespoke form art. Single sport hue only
-   (--lifting purple or --running coral), fading to 0% before left-aligned
-   copy so text sits on pure --card ground in both light and dark modes. */
-.page-bleed {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 360px;
-  z-index: -1;
-  pointer-events: none;
-}
-@media (min-width: 1024px) {
-  .page-bleed {
-    left: 14rem;
-  }
-}
-.page-bleed--lift {
-  background-image: radial-gradient(
-    ellipse 92% 42% at 92% -4%,
-    hsl(var(--lifting) / 0.14) 0%,
-    hsl(var(--lifting) / 0.05) 46%,
-    hsl(var(--lifting) / 0) 76%
-  );
-}
-.dark .page-bleed--lift {
-  background-image: radial-gradient(
-    ellipse 88% 42% at 92% -4%,
-    hsl(var(--lifting) / 0.22) 0%,
-    hsl(var(--lifting) / 0.08) 44%,
-    hsl(var(--lifting) / 0) 76%
-  );
-}
-.page-bleed--run {
-  background-image: radial-gradient(
-    ellipse 92% 42% at 92% -4%,
-    hsl(var(--running) / 0.14) 0%,
-    hsl(var(--running) / 0.05) 46%,
-    hsl(var(--running) / 0) 76%
-  );
-}
-.dark .page-bleed--run {
-  background-image: radial-gradient(
-    ellipse 88% 42% at 92% -4%,
-    hsl(var(--running) / 0.22) 0%,
-    hsl(var(--running) / 0.08) 44%,
-    hsl(var(--running) / 0) 76%
-  );
-}
-
+/* ─── A SESSION'S COLOUR WASH ───────────────────────────────────
+   The small session card's directional bleed, anchored behind Tropos's own
+   form art at its right (`SessionCommandCard`, `TrainingBlockCard`).
+   Single sport hue only (--lifting purple or --running coral), fading to 0%
+   before left-aligned copy so text sits on pure --card ground in both light
+   and dark modes. */
 .session-bleed-card {
   background-color: hsl(var(--card));
 }
@@ -1697,9 +1650,6 @@ html.launching [data-brand-mark] {
 }
 
 @media (forced-colors: active) {
-  .page-bleed {
-    display: none;
-  }
   .session-bleed-card {
     background-image: none;
     border: 1px solid CanvasText;
@@ -1821,6 +1771,29 @@ html.launching [data-brand-mark] {
   .photo-hero__photo::after {
     content: none;
   }
+}
+/* A card at every width: Train's day, under the week (`SessionPhotoCard`).
+   The room at its top is for the face, and for the manage button in its
+   corner, so large text never runs under either. */
+.photo-hero.photo-hero--card {
+  isolation: isolate;
+  min-height: clamp(340px, 46svh, 420px);
+  padding: 64px 16px 16px;
+  border-radius: 24px;
+}
+.photo-hero--card > .photo-hero__photo {
+  border-radius: 24px;
+}
+/* The card's edge, over the photograph: its dark foot and a dark page are
+   the same colour. */
+.photo-hero--card > .photo-hero__photo::after {
+  content: "";
+  z-index: 2;
+  inset: 0;
+  height: auto;
+  border-radius: inherit;
+  background: none;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.1);
 }
 
 /* Words on a photograph, dark in both themes. `dark` beside this class

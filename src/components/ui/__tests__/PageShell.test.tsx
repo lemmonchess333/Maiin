@@ -502,33 +502,7 @@ describe("PageShell collapsing compact header", () => {
   });
 });
 
-describe("PageShell atmospheric bleed", () => {
-  it("renders no bleed layer when bleed is omitted or null", () => {
-    const { container } = render(<PageShell title="Progress">x</PageShell>);
-    expect(container.querySelector("[data-page-bleed]")).toBeNull();
-  });
-
-  it("renders the matching decorative sport bleed layer for lift and run", () => {
-    const { container, rerender } = render(
-      <PageShell title="Train" bleed="lift">
-        x
-      </PageShell>
-    );
-    const liftBleed = container.querySelector("[data-page-bleed='lift']");
-    expect(liftBleed).not.toBeNull();
-    expect(liftBleed).toHaveAttribute("aria-hidden", "true");
-    expect(liftBleed).toHaveClass("page-bleed", "page-bleed--lift");
-
-    rerender(
-      <PageShell title="Train" bleed="run">
-        x
-      </PageShell>
-    );
-    const runBleed = container.querySelector("[data-page-bleed='run']");
-    expect(runBleed).not.toBeNull();
-    expect(runBleed).toHaveClass("page-bleed", "page-bleed--run");
-  });
-
+describe("PageShell over a photograph", () => {
   it("draws its header light over a photograph, and in the page's theme otherwise", () => {
     const header = (el: HTMLElement) => el.querySelector("header");
     const { container, rerender } = render(

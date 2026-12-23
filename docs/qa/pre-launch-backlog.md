@@ -9115,3 +9115,19 @@ phone has shown it.
       the words are there from the first moment, and nothing under them moves.
 - [ ] **Pull to refresh over the photograph.** The chip shows on it, and the
       photograph does not come away from the top of the screen.
+
+## Train's day on Home's photograph (2026-12-23)
+
+Built and driven in Chromium at 320, 393 and 951 px, both themes. A phone
+has yet to show:
+
+- [ ] **Tapping through the week.** On Train, tap each day of the week in
+      turn. Passing: the photograph changes with the day without a white or
+      black flash, the words are there at once, and the card stays the same
+      height from day to day unless its words need more.
+- [ ] **Swiping on the card.** Swipe left and right on the photograph.
+      Passing: the day moves as it did on the old card, and the page still
+      scrolls when the swipe is up or down.
+- [ ] **The clock over Train.** Go from Home, scrolled down, to Train and
+      back, in light. Passing: the clock is dark on Train and white over
+      Home's photograph, never white on Train's light page.

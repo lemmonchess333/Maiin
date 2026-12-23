@@ -97,7 +97,13 @@ export function HeroLineRow({
  * MetaLine's clipped-gutter pattern while allowing item 0 to wrap across
  * lines at large Dynamic Type without clipping its left edge.
  */
-function HeroMeta({ items, sport }: { items: string[]; sport: HeroSport }) {
+export function HeroMeta({
+  items,
+  sport,
+}: {
+  items: string[];
+  sport: HeroSport;
+}) {
   return (
     <div className="flex items-baseline gap-2">
       <span
@@ -160,7 +166,7 @@ function titleSize(title: string): number {
 /** The title, in the display face. It grows with the text size to a third
  *  over, and its longest word always fits the line: a letter of the cut is
  *  about 0.76 em wide. */
-function HeroTitle({ title }: { title: string }) {
+export function HeroTitle({ title }: { title: string }) {
   const size = titleSize(title);
   const longest = Math.max(...title.split(/\s+/).map((w) => w.length), 1);
   return (
@@ -183,7 +189,8 @@ function HeroTitle({ title }: { title: string }) {
  * The hero's frame: a photograph from the top of the screen down to the
  * foot of the hero, behind the page's header, with the words on its dark
  * lower half (`.photo-hero`, styles/components.css). From 768 px it is a
- * card in its column.
+ * card in its column. `card` makes it one at every width: Train's day card
+ * (`SessionPhotoCard`), which stands under the week's days.
  *
  * With no `photo` it is the frame alone, which holds the hero's place
  * while the plan is read, so nothing under it moves when the session
@@ -191,20 +198,26 @@ function HeroTitle({ title }: { title: string }) {
  */
 export function PhotoHeroFrame({
   photo,
+  card = false,
   preview,
   children,
   ...rest
 }: {
   photo: string | null;
+  card?: boolean;
   preview?: ReactNode;
   children?: ReactNode;
 } & Record<`data-${string}`, string | undefined>) {
   const ref = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<string | null>(null);
-  usePhotoCover(ref, words);
+  usePhotoCover(ref, words, card);
   return (
-    <div ref={ref} className="photo-hero" {...rest}>
+    <div
+      ref={ref}
+      className={cn("photo-hero", card && "photo-hero--card")}
+      {...rest}
+    >
       <div aria-hidden="true" className="photo-hero__photo">
         {photo && (
           <img

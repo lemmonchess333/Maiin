@@ -1055,3 +1055,15 @@ Benchmarked against Runna, Hevy, and Strava:
 - **Readable on any of them.** Two shades, one under the header and one as tall as the words, hold 4.5:1 (3:1 for the title) over the brightest spot of each photograph. `homePhotos.test.ts` reads the shades from the stylesheet and measures every file, so a new photograph that breaks this fails there.
 - **Dark in both themes.** The words on it are the dark theme's, and the phone's clock is white while the photograph is under it (`data-cover`, `systemChrome.ts`). In light it is a dark picture on a light page with rounded lower corners; in dark it fades into the page.
 - **From 768 px it is a card** in its column, and the header is the page's again.
+
+### 14ad. Train's day is Home's photograph (owner, 22 December 2026)
+
+- **Why.** With Home's photograph live (§14ac), the next tap led to a white card with a small drawing: the same session, looking like another app's. The owner: "Yeah, do it", to Train getting the same photo look. This replaces §14ac's "Train … keep the drawings" for the day's card; the finish screen and the widgets still do.
+- **What it is.** The day's photograph as a card under the week, 46% of a phone's height: the status and the dose, the name in Archivo italic, one line, and Home's button. `homePhotos.ts` chooses the picture for both pages, so a session looks the same on each. It covers a lift, a planned run, a free run, a rest day, a skipped or finished day, and a lift's own page.
+- **A card, not the top of the screen.** Train's title, its week and the plan button come first, because the week is how a day is chosen. The photograph changes with the day tapped.
+- **The muscles stay in the exercise rows.** The large lifter that opened the muscle guide went from the card; each exercise's own drawing opens its guide. The runner's guide has words of its own under the run ("Running form").
+- **One photograph and one filled Start a screen.** The second session of a double day, a free run under a lift, and the plan page's next lift are the small card: its sport's wash, its drawing, a quieter button.
+- **A day nothing was planned on says what was done.** The week ticked a Monday with a saved run while the card under it said "Rest day". It now names the run or the workout, with its time and a way to open it.
+- **The date is not on the card.** The week above says which day is open. Only a day with no session is named by its date.
+- **Gone with it:** the page's colour wash behind the title, and the card's cover-photo form, which no page used.
+- **Large text.** The room at the card's top is the options button's, so words never run under it, and the card grows with them. A day's circle in the week is a seventh of the row at most: at twice the text size on a 320 pt phone the circles ran into each other.
