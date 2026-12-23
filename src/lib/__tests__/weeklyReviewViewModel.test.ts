@@ -272,6 +272,37 @@ describe("verdict templates (no AI)", () => {
     expect(unproven).toBe("This is a good week to ease off.");
   });
 
+  it("never says ease off, or watch your recovery, to a week that missed its plan", () => {
+    /* "2 of 6 lifts" stood over "You trained more than your usual week, so
+       this is a good week to ease off." (audit, 23 December 2026). */
+    for (const loadBand of ["overreach", "high", "moderate"]) {
+      const args = { delta: 2, loadBand, deloadRecommended: true };
+      expect(verdictFor({ ...args, trainedMore: true, planMissed: true })).toBe(
+        "You trained more than your usual week. The plan picks up from here."
+      );
+      expect(verdictFor({ ...args, planMissed: true })).toBe(
+        "The plan picks up from here."
+      );
+    }
+    expect(
+      verdictFor({
+        delta: 2,
+        loadBand: "overreach",
+        deloadRecommended: false,
+        planMissed: true,
+      })
+    ).toBe("The plan picks up from here.");
+    // A week that says nothing about backing off keeps its own words.
+    expect(
+      verdictFor({
+        delta: 0,
+        loadBand: "high",
+        deloadRecommended: false,
+        planMissed: true,
+      })
+    ).toBe("A strong week.");
+  });
+
   it("uses only bands computeLoadBand can emit", () => {
     /* The guard that would have caught the impossible fixture. A verdict
        asserted against an unreachable (pi, band) pair is the accept-path

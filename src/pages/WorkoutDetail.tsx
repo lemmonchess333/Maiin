@@ -60,6 +60,7 @@ import {
   asSetType,
   setBadge,
   setName,
+  setOrdinal,
 } from "@/features/program/setLabels";
 import { EMPTY_WORKOUT_PATH } from "@/features/program/emptyWorkout";
 import { Button } from "@/components/ui/Button";
@@ -91,8 +92,7 @@ import { workoutExercisesToRoutine } from "@/lib/savedRoutines";
 
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, loadIn, type LiftUnit } from "@/lib/liftLoad";
-import { formatKitLoad } from "@/features/program/loadSteps";
-import { isBodyweightExerciseId } from "@/lib/exercises";
+import { groupInARow, setResult, timesSets } from "@/lib/setResult";
 import { useCustomExercises } from "@/lib/customExercises";
 import {
   workoutTonnageKg,
@@ -124,30 +124,26 @@ function workingSets(ex: Workout["exercises"][number]) {
     .map((s) => ({ ...s, type: s.type ?? "working" }));
 }
 
+type SavedSet = ReturnType<typeof workingSets>[number];
+
+/** The effort logged with a set, as written ("8", "8.5"), or null. */
+function rpeOf({ rpe }: SavedSet): string | null {
+  if (typeof rpe !== "number" || !Number.isFinite(rpe) || rpe <= 0) return null;
+  return Number.isInteger(rpe) ? String(rpe) : rpe.toFixed(1);
+}
+
 function warmupSets(ex: Workout["exercises"][number]) {
   return (ex.sets ?? []).filter((s) => s.type === "warmup");
 }
 
-/** What a set did, as the workout screen writes it: "60 kg × 8", "+10 kg × 8"
- *  for weighted bodyweight, a hold's seconds, or a bodyweight set's reps. */
-function setResult(
-  set: { reps: number; weightKg: number },
-  timed: boolean,
-  unit: LiftUnit,
-  exerciseId: string | undefined
-): { shown: string; spoken: string } {
-  const reps = set.reps || 0;
-  if (timed) return { shown: `${reps} s`, spoken: `${reps} seconds` };
-  const repWord = reps === 1 ? "rep" : "reps";
-  if (!(set.weightKg > 0)) {
-    return { shown: `${reps} ${repWord}`, spoken: `${reps} ${repWord}` };
-  }
-  const added = isBodyweightExerciseId(exerciseId) ? "+" : "";
-  const load = formatKitLoad(set.weightKg, unit, exerciseId);
-  return {
-    shown: `${added}${load} × ${reps}`,
-    spoken: `${added ? "plus " : ""}${load}, ${reps} ${repWord}`,
-  };
+/** Two sets a reader would read as the same line. */
+function sameSet(a: SavedSet, b: SavedSet): boolean {
+  return (
+    asSetType(a.type) === asSetType(b.type) &&
+    (a.weightKg || 0) === (b.weightKg || 0) &&
+    (a.reps || 0) === (b.reps || 0) &&
+    rpeOf(a) === rpeOf(b)
+  );
 }
 
 function formatComparisonDelta(
@@ -185,9 +181,10 @@ function formatComparisonDelta(
   return "Matched last session";
 }
 
-/** One exercise of the saved session: its drawing and name, then each set
- *  with the badge the workout screen gave it, so a drop set reads "D" here
- *  as it did there (setLabels). */
+/** One exercise of the saved session: its drawing and name, then its sets,
+ *  equal ones in a row on one line ("4 × 70 kg × 8"). A drop set and a set
+ *  to failure keep the badge the workout screen gave them (setLabels); the
+ *  others need no number once they are counted. */
 function ExerciseRecord({
   exercise,
   bests,
@@ -303,36 +300,42 @@ function ExerciseRecord({
       )}
       {sets.length > 0 && (
         <ol className="border-t border-border/40">
-          {sets.map((set, i) => {
+          {groupInARow(sets, sameSet).map(({ item: set, start, count }) => {
             const type = asSetType(set.type);
             const result = setResult(set, timed, liftUnit, exercise.exerciseId);
-            const kind =
-              type === "dropset" || type === "failure"
-                ? `, ${SET_TYPE_COPY[type].name.toLowerCase()}`
-                : "";
-            const rpe =
-              typeof set.rpe === "number" &&
-              Number.isFinite(set.rpe) &&
-              set.rpe > 0
-                ? Number.isInteger(set.rpe)
-                  ? String(set.rpe)
-                  : set.rpe.toFixed(1)
-                : null;
+            const typed = type === "dropset" || type === "failure";
+            const kind = typed
+              ? `, ${SET_TYPE_COPY[type].name.toLowerCase()}`
+              : "";
+            const rpe = rpeOf(set);
+            const best = [...(bests ?? [])].some(
+              (i) => i >= start && i < start + count
+            );
+            const name =
+              count > 1
+                ? `Sets ${setOrdinal(sets, start)} ${count === 2 ? "and" : "to"} ${setOrdinal(sets, start + count - 1)}`
+                : setName(sets, start);
             return (
-              /* The result drops under the set's badge when the two no
-                 longer fit (larger text), and wraps at its spaces, rather
-                 than stacking "60 kg × 8" a piece a line beside it. */
+              /* What follows the result drops under it when the two no
+                 longer fit (larger text), and the result wraps at its
+                 spaces. */
               <li
-                key={i}
-                className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/40 px-3 py-1.5 last:border-b-0"
+                key={start}
+                className="flex min-h-[44px] flex-wrap items-center gap-x-3 gap-y-1 border-b border-border/40 px-3 py-1.5 last:border-b-0"
               >
-                <SetTypeChip type={type} label={setBadge(sets, i)} />
                 <span
                   aria-hidden="true"
                   className="text-base font-semibold font-mono tabular-nums text-foreground"
                 >
-                  {result.shown}
+                  {timesSets(count, result.shown)}
                 </span>
+                {typed && (
+                  <SetTypeChip
+                    type={type}
+                    label={setBadge(sets, start)}
+                    className="size-6 rounded-md text-xs"
+                  />
+                )}
                 {rpe && (
                   <span
                     aria-hidden="true"
@@ -342,11 +345,11 @@ function ExerciseRecord({
                   </span>
                 )}
                 <span className="sr-only">
-                  {`${setName(sets, i)}${kind}: ${result.spoken}${rpe ? `, RPE ${rpe}` : ""}${bests?.has(i) ? ", a new best" : ""}`}
+                  {`${name}${kind}: ${result.spoken}${rpe ? `, RPE ${rpe}` : ""}${best ? ", a new best" : ""}`}
                 </span>
                 {/* Gold means a new best and nothing else (DS3), marked
                     as the workout screen's tick marks it. */}
-                {bests?.has(i) && (
+                {best && (
                   <span
                     aria-hidden="true"
                     className="ml-auto text-micro font-semibold text-achievement-strong"

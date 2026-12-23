@@ -164,13 +164,56 @@ describe("WorkoutDetail", () => {
     // Two working sets at 60kg. The 40kg warm-up is NOT work and must not
     // appear — counting it inflates every set total on the page, the same
     // boundary SessionCompleteScreen's sets figure enforces.
-    expect(screen.getAllByText("60 kg × 8")).toHaveLength(2);
+    expect(screen.getByText("2 × 60 kg × 8")).toBeTruthy();
     expect(screen.queryByText("40 kg × 10")).toBeNull();
     expect(screen.getByText("2 sets")).toBeTruthy();
     // Numbered among the sets that count, as the workout screen numbered
     // them, and named in words for a screen reader.
-    expect(screen.getByText("Set 1: 60 kg, 8 reps")).toBeTruthy();
-    expect(screen.getByText("Set 2: 60 kg, 8 reps")).toBeTruthy();
+    expect(screen.getByText("Sets 1 and 2: 60 kg, 8 reps")).toBeTruthy();
+  });
+
+  it("says equal sets in a row once, and keeps any set that differs", async () => {
+    /* Five sets were five lines of the same figures (audit, 23 December
+       2026). A logged effort is its own figure, so it splits a run. */
+    const set = (weightKg: number, reps: number, extra = {}) => ({
+      setNumber: 1,
+      weightKg,
+      reps,
+      type: "working",
+      ...extra,
+    });
+    seedFirestore({
+      "users/u1/workouts/w1": {
+        ...SAVED,
+        exercises: [
+          {
+            ...SAVED.exercises[0],
+            sets: [
+              set(70, 8),
+              set(70, 8),
+              set(70, 8, { rpe: 9 }),
+              set(70, 7),
+              set(70, 8),
+              set(50, 12, { type: "dropset" }),
+            ],
+          },
+        ],
+      },
+    });
+    const { container } = renderAt("w1");
+    await screen.findByText("2 × 70 kg × 8");
+    expect(
+      [...container.querySelectorAll("ol li")].map(
+        (row) => row.querySelector(".sr-only")?.textContent
+      )
+    ).toEqual([
+      "Sets 1 and 2: 70 kg, 8 reps",
+      "Set 3: 70 kg, 8 reps, RPE 9",
+      "Set 4: 70 kg, 7 reps",
+      "Set 5: 70 kg, 8 reps",
+      "Set 6, drop set: 50 kg, 12 reps",
+    ]);
+    expect(screen.getByText("6 sets")).toBeTruthy();
   });
 
   it("marks a drop set and a set to failure as the workout screen did", async () => {
@@ -197,7 +240,8 @@ describe("WorkoutDetail", () => {
       [...container.querySelectorAll("[data-set-type]")].map(
         (chip) => `${chip.getAttribute("data-set-type")} ${chip.textContent}`
       )
-    ).toEqual(["working 1", "working 2", "dropset D", "failure F"]);
+    ).toEqual(["dropset D", "failure F"]);
+    expect(screen.getByText("2 × 80 kg × 8")).toBeTruthy();
     expect(screen.getByText("Set 3, drop set: 60 kg, 10 reps")).toBeTruthy();
     expect(screen.getByText("Set 4, to failure: 45 kg, 6 reps")).toBeTruthy();
   });
@@ -469,6 +513,27 @@ describe("WorkoutDetail — the sets that were new bests", () => {
     await waitFor(() => expect(screen.getAllByText("Best")).toHaveLength(1));
     expect(screen.getByText("Set 2: 62.5 kg, 8 reps, a new best")).toBeTruthy();
     expect(screen.getByText("Set 1: 60 kg, 8 reps")).toBeTruthy();
+  });
+
+  it("marks a run of equal sets once when one of them was the best", async () => {
+    seedFirestore({
+      "users/u1/workouts/a": bench("2026-07-20", [[60, 8]]),
+      "users/u1/workouts/b": bench("2026-07-24", [[60, 8]]),
+      "users/u1/workouts/c": bench("2026-07-28", [[60, 8]]),
+      "users/u1/workouts/w1": bench("2026-08-01", [
+        [62.5, 8],
+        [62.5, 8],
+        [62.5, 8],
+      ]),
+    });
+    renderAt("w1");
+    await screen.findByText("3 × 62.5 kg × 8");
+    await waitFor(() =>
+      expect(
+        screen.getByText("Sets 1 to 3: 62.5 kg, 8 reps, a new best")
+      ).toBeTruthy()
+    );
+    expect(screen.getAllByText("Best")).toHaveLength(1);
   });
 
   it("marks nothing for an exercise without three sessions behind it", async () => {

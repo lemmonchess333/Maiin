@@ -351,11 +351,19 @@ describe("the load band is RESOLVED, not read raw", () => {
    *
    * Both cases below are chosen so the verdict can ONLY come from the
    * resolver: the delta is deliberately inside the +-5 dead zone, so a
-   * null or unmatched band falls through to "Steady week."
+   * null or unmatched band falls through to "Steady week." All three
+   * planned lifts are done, since a week that missed most of its plan says
+   * so before it says its band (`planMissed`).
    */
+  const ALL_LIFTS = {
+    "users/u1/workouts/w1": lift("2026-07-06", 100, 5),
+    "users/u1/workouts/w2": lift("2026-07-08", 100, 5),
+    "users/u1/workouts/w3": lift("2026-07-10", 100, 5),
+  };
+
   it("derives the band from PI when the doc never stored one", async () => {
     seedFirestore({
-      "users/u1/workouts/w1": lift("2026-07-06", 100, 5),
+      ...ALL_LIFTS,
       // No loadBand field at all — a doc from before the band was stored.
       "users/u1/performance/2026-07-13": {
         weekKey: "2026-07-13",
@@ -379,7 +387,7 @@ describe("the load band is RESOLVED, not read raw", () => {
 
   it("tolerates a stored band whose case differs", async () => {
     seedFirestore({
-      "users/u1/workouts/w1": lift("2026-07-06", 100, 5),
+      ...ALL_LIFTS,
       "users/u1/performance/2026-07-13": {
         weekKey: "2026-07-13",
         performanceIndex: 88,
@@ -437,6 +445,41 @@ describe("the load band is RESOLVED, not read raw", () => {
       expect(result.current.review!.headline!.verdict).toBe(verdict);
     }
   );
+
+  /* The same flagged week, one lift of three done and then all three: only
+     the one that missed its plan is spared "ease off" (audit, 23 December
+     2026). The two runs the schedule plans were missed in both. */
+  it.each([
+    [
+      "one of its three lifts",
+      ["2026-07-06"],
+      "You trained more than your usual week. The plan picks up from here.",
+    ],
+    [
+      "all three",
+      ["2026-07-06", "2026-07-08", "2026-07-10"],
+      "You trained more than your usual week, so this is a good week to ease off.",
+    ],
+  ])("a flagged week that did %s", async (_name, days, verdict) => {
+    seedFirestore({
+      ...Object.fromEntries(
+        days.map((day, i) => [`users/u1/workouts/w${i}`, lift(day, 100, 5)])
+      ),
+      "users/u1/performance/2026-07-13": {
+        weekKey: "2026-07-13",
+        performanceIndex: 88,
+        loadBand: "overreach",
+        deloadRecommended: true,
+        aggregates: { liftTonnage: 15000, runKm: 0 },
+        baseline: { liftTonnage: 12000, runKm: 0, weeksUsed: 4 },
+      },
+    });
+
+    const { result } = renderHook(() => useWeeklyReview());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.review!.headline!.verdict).toBe(verdict);
+  });
 
   it("a band-less week with a flat delta really does fall through", async () => {
     /* The control: proves the two assertions above are discriminating,
