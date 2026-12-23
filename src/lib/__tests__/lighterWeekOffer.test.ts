@@ -16,6 +16,7 @@
  */
 import { describe, it, expect } from "vitest";
 import {
+  easeOffFits,
   lighterWeekOffer,
   lighterWeekOfferCanStand,
   lighterWeekTrigger,
@@ -29,7 +30,8 @@ const NO_RACE = {
   totalWeeks: undefined,
   distance: undefined,
 };
-const HYBRID_PLAN = { lifts: true, runs: true };
+/** The sessions a week the plan holds: what `doc` does, unless it says. */
+const HYBRID_PLAN = { lifts: 3, runs: 3 };
 
 /** A writer-shaped document: the usual week is 10,000 kg and 20 km. */
 function doc(
@@ -78,7 +80,7 @@ function offer(
 describe("one decision for both sports (Q11)", () => {
   it("offers a lifting-only week one, which Lift4 (9) never did", () => {
     const lifted = doc({ recovery: 40, lift: [4, 13000], run: [0, 0] });
-    const answer = offer(lifted, { plan: { lifts: true, runs: false } });
+    const answer = offer(lifted, { plan: { lifts: 4, runs: 0 } });
     expect(answer).not.toBeNull();
     expect(answer!.reason).toBe(
       "You lifted 30% more than your usual week, and your recovery score is low. A lighter week halves your sets, at the same weights."
@@ -87,7 +89,7 @@ describe("one decision for both sports (Q11)", () => {
 
   it("offers a running-only week one, in running's words", () => {
     const ran = doc({ recovery: 40, lift: [0, 0], run: [4, 26] });
-    const answer = offer(ran, { plan: { lifts: false, runs: true } });
+    const answer = offer(ran, { plan: { lifts: 0, runs: 4 } });
     expect(answer!.reason).toBe(
       "You ran 30% more than your usual week, and your recovery score is low. A lighter week makes each run left a step shorter."
     );
@@ -108,7 +110,7 @@ describe("one decision for both sports (Q11)", () => {
         lift: [4, 13000],
         run: [0, 0],
       });
-      const answer = offer(lifted, { plan: { lifts: true, runs: false } });
+      const answer = offer(lifted, { plan: { lifts: 4, runs: 0 } });
       expect(answer!.reason).toMatch(/^You lifted/);
       expect(answer!.reason).not.toMatch(/\bran\b|\bruns?\b|running/);
     }
@@ -210,6 +212,85 @@ describe("its words match the reason that fired", () => {
         expect(sentence.split(" ").length, sentence).toBeLessThanOrEqual(15);
       }
     }
+  });
+});
+
+/* The audit's week (23 December 2026): 2 of 6 planned lifts and two runs
+   the plan never asked for, 25% over the usual kilometres. Train offered
+   to halve the sets, and the review said to ease off. The engine
+   compares a week with the usual one, so it is the offer that has to read
+   the plan. */
+describe("a week that missed its plan is not eased", () => {
+  const RECOVERY = { recovery: 40 };
+
+  it("is quiet when most of the lifts were missed and running went up", () => {
+    const week = doc({ ...RECOVERY, lift: [2, 9000], run: [2, 25] });
+    expect(offer(week, { plan: { lifts: 6, runs: 0 } })).toBeNull();
+  });
+
+  it("is quiet when the sport that went up missed most of its own plan", () => {
+    const week = doc({ ...RECOVERY, lift: [2, 13000], run: [0, 0] });
+    expect(offer(week, { plan: { lifts: 6, runs: 0 } })).toBeNull();
+    // Half is still most of a week to come; over half is a week trained.
+    const half = doc({ ...RECOVERY, lift: [3, 13000], run: [0, 0] });
+    expect(offer(half, { plan: { lifts: 6, runs: 0 } })).toBeNull();
+    const done = doc({ ...RECOVERY, lift: [4, 13000], run: [0, 0] });
+    expect(offer(done, { plan: { lifts: 6, runs: 0 } })).not.toBeNull();
+  });
+
+  it("never halves the sets for running the plan does not hold", () => {
+    const week = doc({ ...RECOVERY, lift: [4, 10000], run: [4, 30] });
+    expect(offer(week, { plan: { lifts: 4, runs: 0 } })).toBeNull();
+    // With lifting over its usual week too, the words are lifting's.
+    const both = doc({ ...RECOVERY, lift: [4, 12000], run: [4, 30] });
+    expect(offer(both, { plan: { lifts: 4, runs: 0 } })!.why).toMatch(
+      /^You lifted 20% more/
+    );
+  });
+
+  it("STILL offers one to a runner over their plan who skipped the lifts", () => {
+    const week = doc({ ...RECOVERY, lift: [0, 0], run: [4, 36] });
+    expect(offer(week, { plan: { lifts: 4, runs: 4 } })!.why).toMatch(
+      /^You ran 80% more/
+    );
+  });
+
+  it("with neither sport over its usual week, reads the whole plan", () => {
+    const week = doc({ ...RECOVERY, lift: [2, 10000], run: [1, 20] });
+    expect(offer(week, { plan: { lifts: 4, runs: 3 } })).toBeNull();
+    expect(offer(week, { plan: { lifts: 2, runs: 2 } })).not.toBeNull();
+  });
+
+  it("counts a circuit as a lift done, as adherence does", () => {
+    const week = doc({ ...RECOVERY, lift: [1, 13000], run: [0, 0] });
+    const circuits = {
+      ...week,
+      aggregates: { ...week.aggregates, circuitSessions: 2 },
+    };
+    expect(offer(week, { plan: { lifts: 4, runs: 0 } })).toBeNull();
+    expect(offer(circuits, { plan: { lifts: 4, runs: 0 } })).not.toBeNull();
+  });
+
+  it("does not guess at a document with no session counts", () => {
+    const week = doc({ ...RECOVERY, lift: [2, 13000] });
+    const uncounted = {
+      ...week,
+      aggregates: { liftTonnage: 13000, runKm: 20 },
+    };
+    expect(offer(uncounted, { plan: { lifts: 6, runs: 0 } })).not.toBeNull();
+  });
+
+  /* The review says "ease off" as advice, not as a cut to the plan, so it
+     stands for running the plan does not hold, once the plan was done. */
+  it("the review's own advice holds for a free runner who did the lifts", () => {
+    const week = doc({ ...RECOVERY, lift: [4, 10000], run: [4, 30] });
+    const lifts = (done: number) => ({ done, planned: 4 });
+    const runs = { done: 4, planned: null };
+    expect(easeOffFits(week, { lifts: lifts(4), runs })).toBe(true);
+    expect(easeOffFits(week, { lifts: lifts(1), runs })).toBe(false);
+    // Nothing planned is nothing missed.
+    const none = { done: 0, planned: null };
+    expect(easeOffFits(week, { lifts: none, runs })).toBe(true);
   });
 });
 

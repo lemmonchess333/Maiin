@@ -1266,14 +1266,14 @@ export default function RunMap({
         // map's own size (1em: MapLibre sets this element to 12px, and its
         // credit uses the same) with px padding, at the top right: clear of
         // the top-left back button and GPS chip at any text size, and no
-        // consumer puts a control top right. The chip beside it is the GPS
-        // status the long copy points to. Wide-first. The query is in rem,
+        // consumer puts a control top right. The long copy names the map
+        // alone: a live run has its own GPS chip, and a finished run opened
+        // from history has no GPS to report. Wide-first. The query is in rem,
         // not em: a container query's em is the container's own 12px, so
         // 20em never matched.
         <div className="absolute top-[var(--map-overlay-top,0.5rem)] left-1/2 -translate-x-1/2 z-10 w-max max-w-[calc(100%-8rem)] @max-[20rem]:left-auto @max-[20rem]:right-2 @max-[20rem]:translate-x-0 @max-[20rem]:max-w-none @max-[20rem]:whitespace-nowrap @max-[20rem]:px-[12px] @max-[20rem]:py-[8px] @max-[20rem]:text-[1em] rounded-lg bg-black/70 px-3 py-2 text-center text-xs text-white/90 backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-black">
           <span className="@max-[20rem]:hidden">
-            Map tiles unavailable. Check your connection. GPS status is shown
-            separately.
+            Map tiles unavailable. Check your connection.
           </span>
           <span className="hidden @max-[20rem]:inline">Map unavailable</span>
         </div>

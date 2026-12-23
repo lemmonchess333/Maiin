@@ -192,15 +192,9 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
     } as any;
     renderAt("Plank");
     expect(screen.getByText("Longest hold")).toBeInTheDocument();
-    expect(screen.getAllByText("45 s")).toHaveLength(2);
-    expect(
-      screen.getByText(
-        (_, element) =>
-          element?.tagName === "P" &&
-          element.textContent?.includes("75 s total") === true
-      )
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Personal bests by reps")).toBeNull();
+    expect(screen.getByText("45 s")).toBeInTheDocument();
+    expect(screen.getByText("45 s · 2 sets")).toBeInTheDocument();
+    expect(screen.queryByText("Bests by reps")).toBeNull();
   });
 
   it("keeps the highest-rep bodyweight set when opening saved history", () => {
@@ -227,7 +221,7 @@ describe("ExerciseHistory — empty states (shared hexagon EmptyState)", () => {
       ],
     } as any;
     renderAt("Push-Ups");
-    expect(screen.getByText("BW × 10")).toBeInTheDocument();
+    expect(screen.getByText("10 reps · 2 sets")).toBeInTheDocument();
   });
 });
 
@@ -267,7 +261,7 @@ describe("ExerciseHistory — a session leads back to its workout", () => {
   });
 });
 
-describe("ExerciseHistory — comparisons belong to the session", () => {
+describe("ExerciseHistory — one line a session", () => {
   const session = (
     id: string,
     hour: number,
@@ -292,7 +286,7 @@ describe("ExerciseHistory — comparisons belong to the session", () => {
     return link;
   }
 
-  it("orders same-day sessions by their timestamp and keeps comparisons and PRs separate", () => {
+  it("orders same-day sessions by their timestamp and marks the best alone", () => {
     workoutsMock.value = {
       loading: false,
       workouts: [
@@ -302,14 +296,17 @@ describe("ExerciseHistory — comparisons belong to the session", () => {
       ],
     } as any;
     renderAt("Bench Press");
-    expect(row("evening")).toHaveTextContent("Last: 62.5 kg × 8");
-    expect(row("morning")).toHaveTextContent("Last: 60 kg × 8");
-    expect(row("first")).not.toHaveTextContent("Last:");
+    expect(
+      screen
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"))
+        .filter((href) => href?.startsWith("/workout/"))
+    ).toEqual(["/workout/evening", "/workout/morning", "/workout/first"]);
     expect(within(row("evening")).queryByText("Best")).toBeNull();
     expect(within(row("morning")).getByText("Best")).toBeVisible();
   });
 
-  it("leaves warm-ups out of top sets, volume, set counts and comparison history", () => {
+  it("leaves warm-ups out of the sets it counts and the sessions it lists", () => {
     workoutsMock.value = {
       loading: false,
       workouts: [
@@ -325,27 +322,44 @@ describe("ExerciseHistory — comparisons belong to the session", () => {
       ],
     } as any;
     renderAt("Bench Press");
-    expect(row("working")).toHaveTextContent("1 set · 180 kg volume");
-    expect(row("working")).toHaveTextContent("60 kg × 3");
-    expect(row("working")).not.toHaveTextContent("Last:");
+    expect(within(row("working")).getByText("60 kg × 3")).toBeVisible();
     expect(screen.queryByRole("link", { name: /70 kg × 10/ })).toBeNull();
   });
 
   it.each([
-    ["Push-Ups", undefined, "Last: BW × 6"],
-    ["Plank", "seconds", "Last: 6 s"],
-  ])(
-    "shows the previous %s result in its own unit",
-    (name, repUnit, previous) => {
-      workoutsMock.value = {
+    ["Bench Press", undefined, 80, "3 × 80 kg × 8", "3 sets of 80 kg, 8 reps"],
+    ["Push-Ups", undefined, 0, "3 × 8 reps", "3 sets of 8 reps"],
+    ["Plank", "seconds", 0, "3 × 8 s", "3 sets of 8 seconds"],
+  ])("says %s's equal sets once", (name, repUnit, weightKg, shown, spoken) => {
+    const sets = Array.from({ length: 3 }, () => ({ weightKg, reps: 8 }));
+    workoutsMock.value = {
+      loading: false,
+      workouts: [session("w", 8, 0, 0, name, { repUnit, sets })],
+    } as any;
+    renderAt(name);
+    expect(within(row("w")).getByText(shown)).toBeVisible();
+    expect(within(row("w")).getByText(spoken)).toBeTruthy();
+    // Its volume is the chart's to show, and the last session is the row
+    // below.
+    expect(row("w")).not.toHaveTextContent(/volume|total|Last:/);
+  });
+
+  it("shows Bests by reps once there is more than one", () => {
+    const at = (reps: number[]) =>
+      ({
         loading: false,
         workouts: [
-          session("earlier", 8, 0, 6, name, { repUnit }),
-          session("later", 10, 0, 10, name, { repUnit }),
+          session("w", 8, 0, 0, "Bench Press", {
+            sets: reps.map((r) => ({ weightKg: 80, reps: r })),
+          }),
         ],
-      } as any;
-      renderAt(name);
-      expect(row("later")).toHaveTextContent(previous);
-    }
-  );
+      }) as any;
+    workoutsMock.value = at([8, 8, 8]);
+    const { unmount } = renderAt("Bench Press");
+    expect(screen.queryByText("Bests by reps")).toBeNull();
+    unmount();
+    workoutsMock.value = at([8, 5]);
+    renderAt("Bench Press");
+    expect(screen.getByText("Bests by reps")).toBeVisible();
+  });
 });
