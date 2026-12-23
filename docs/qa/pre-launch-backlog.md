@@ -6617,7 +6617,8 @@ has drawn it.
       for about five seconds (floor, lockout, back to the floor), and stops
       on the card with no jump.
 - [ ] **The form guide is unchanged.** Open the deadlift's form guide in a
-      workout. Passing: the six frames from behind, as before.
+      workout. Passing: the six frames from behind, as before. (Other lifts'
+      guides move since 23 December 2026; the deadlift's does not.)
 - [ ] **Reduce Motion.** With Reduce Motion on, open Home on a deadlift
       day. Passing: the front-view card shows and nothing moves.
 
@@ -9213,3 +9214,27 @@ themes, to double text.
 - [ ] **The flight's video.** Finish a run of 1 km or more and share the
       video. Passing: the distance in the video is the same upright figure
       as on the screen.
+
+## The form guide's moving reps (2026-12-23)
+
+Affects: the form guide (`ExerciseFormFrames`, `useFormClip`) in a workout,
+the exercise picker and an exercise's Form tab, for 23 lifts with a
+flipbook. Captured in Chromium at 393 and 320 px; no phone has played one.
+
+- [ ] **It moves smoothly.** In a workout, open the squat's guide. Passing:
+      one rep plays round and round with no flash, no jump where it starts
+      again and no black box round the figure; the step's name under it
+      keeps up.
+- [ ] **A finger moves the lift.** Drag slowly across the figure, then along
+      the bars under it. Passing: the lift follows the finger both ways, and
+      the page does not scroll sideways or close the sheet.
+- [ ] **It rests sharp.** Tap Pause, then Next. Passing: the lift moves on to
+      the next step, stops, and the picture sharpens with no jump in size or
+      place.
+- [ ] **No blink between drawings.** Open the leg press's guide, which steps
+      through its drawings. Passing: the stage is never empty as the step
+      changes (in Chromium it was, for up to 0.1 s, until this change).
+- [ ] **Memory.** Open ten lifts' guides one after another in the picker.
+      Passing: the app does not reload, and the last one still moves.
+- [ ] **Reduce Motion.** Turn it on and open the squat's guide. Passing: the
+      first drawing, still; Next steps through the six.

@@ -6,6 +6,7 @@ import {
   type PointerEvent,
 } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { useFormClip } from "@/hooks/useFormClip";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -14,12 +15,17 @@ import { cn } from "@/lib/utils";
 import type { FormBeat } from "@/lib/formGuides";
 import type { FormArtFraming } from "@/lib/formArtFraming";
 import type { FormArtComposite } from "@/lib/formArtComposites";
+import type { FormMotion } from "@/lib/formMotion";
+import { sheetSize } from "@/lib/heroMotion";
 
 interface Props {
   beats: readonly FormBeat[];
   name: string;
   framing?: FormArtFraming;
   composite?: FormArtComposite;
+  /** The rep as a flipbook, for a lift that has one: the guide then moves
+   *  instead of stepping. */
+  motion?: FormMotion | null;
   active?: boolean;
   compact?: boolean;
   initialIndex?: number;
@@ -34,12 +40,19 @@ const DRAG_LOCK_PX = 10;
 const frameUrl = (path: string) =>
   `${(import.meta.env.BASE_URL || "/").replace(/\/$/, "")}/${path.replace(/^\//, "")}`;
 
-/** Authored stills, in order. Never interpolate anatomy or fall back to a rig. */
+/**
+ * A lift's six authored drawings, in order, or its rep in motion where a
+ * reviewed flipbook of it exists (`motion`, scripts/art/form-motion.ts).
+ * The drawings are what the steps' words describe, so the guide rests on
+ * them either way. Never interpolate anatomy here or fall back to a rig: a
+ * lift moves only with frames somebody has looked at.
+ */
 export default function ExerciseFormFrames({
   beats,
   name,
   framing,
   composite,
+  motion = null,
   active = true,
   compact = false,
   initialIndex = 0,
@@ -89,7 +102,20 @@ export default function ExerciseFormFrames({
   const currentReady = ready(index);
   const nextReady = ready(next);
   const sequenceEnd = !loop && index === FRAME_COUNT - 1;
+  const { ref: clipRef, ...clip } = useFormClip({
+    motion: reducedMotion ? null : motion,
+    url: motion && frameUrl(motion.sheet.src),
+    open: active,
+    playing: complete && playing && active && visible,
+    slow,
+    initialBeat: index,
+    onBeat: setIndex,
+  });
+  // A clip still loading holds the first drawing; one that does not load
+  // leaves the guide stepping through them.
+  const moves = motion !== null && !reducedMotion && !clip.failed;
   const running =
+    !moves &&
     complete &&
     playing &&
     active &&
@@ -97,6 +123,11 @@ export default function ExerciseFormFrames({
     !reducedMotion &&
     !sequenceEnd &&
     failed === null;
+  // One missing drawing does not stop a rep whose clip is there.
+  const missing = clip.ready ? null : failed;
+  const drawing = `${clip.rest}-${index}`;
+  const [drawn, setDrawn] = useState("");
+  const showsClip = clip.ready && drawn !== drawing;
   useEffect(() => {
     if (!running || !currentReady || !nextReady) return;
     const timer = window.setTimeout(() => setIndex(next), slow ? 2400 : 1200);
@@ -111,10 +142,12 @@ export default function ExerciseFormFrames({
     );
 
   const clamp = (n: number) => Math.max(0, Math.min(FRAME_COUNT - 1, n));
-  const select = (value: number) => {
+  const select = (direction: 1 | -1) => {
+    const target = (index + direction + FRAME_COUNT) % FRAME_COUNT;
     setPlaying(false);
     setFailed(null);
-    setIndex((value + FRAME_COUNT) % FRAME_COUNT);
+    setIndex(target);
+    clip.stepTo(target, direction);
   };
   const jump = (value: number, from = index) => {
     const target = clamp(value);
@@ -122,19 +155,44 @@ export default function ExerciseFormFrames({
     setPlaying(false);
     setFailed(null);
     setIndex(target);
+    clip.restOn(target);
+    return target;
+  };
+  /** A finger moving through the rep: every frame of a clip, or the
+   *  nearest drawing. `place` counts positions, with the way between. */
+  const drag = (place: number, from: number) => {
+    if (!clip.ready) {
+      const target = clamp(Math.round(place));
+      return target === from ? from : jump(target, from);
+    }
+    setPlaying(false);
+    const target = clip.dragTo(clamp(place));
+    if (target !== from) haptic("tick");
+    setIndex(target);
     return target;
   };
   const fail = (value: number) => {
     setFailed(value);
-    setPlaying(false);
+    // A clip on its way plays without the drawing that did not come.
+    if (!moves) setPlaying(false);
   };
   const beatAt = (e: PointerEvent<HTMLDivElement>) => {
     const { left, width } = e.currentTarget.getBoundingClientRect();
-    return width > 0 ? clamp(Math.floor(((e.clientX - left) / width) * FRAME_COUNT)) : index;
+    return width > 0
+      ? clamp(Math.floor(((e.clientX - left) / width) * FRAME_COUNT))
+      : index;
   };
   const onStageDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.isPrimary)
-      dragRef.current = { kind: "stage", x: e.clientX, y: e.clientY, start: index, id: e.pointerId, locked: false, last: index };
+      dragRef.current = {
+        kind: "stage",
+        x: e.clientX,
+        y: e.clientY,
+        start: clip.ready ? clamp(clip.place()) : index,
+        id: e.pointerId,
+        locked: false,
+        last: index,
+      };
   };
   const onStageMove = (e: PointerEvent<HTMLDivElement>) => {
     const g = dragRef.current;
@@ -146,25 +204,41 @@ export default function ExerciseFormFrames({
         dragRef.current = null;
         return;
       }
-      if (Math.abs(dx) < (e.pointerType === "mouse" ? 6 : DRAG_LOCK_PX) || Math.abs(dx) < Math.abs(dy)) return;
+      if (
+        Math.abs(dx) < (e.pointerType === "mouse" ? 6 : DRAG_LOCK_PX) ||
+        Math.abs(dx) < Math.abs(dy)
+      )
+        return;
       g.locked = true;
       e.currentTarget.setPointerCapture?.(e.pointerId);
     }
-    const span = Math.max(120, e.currentTarget.getBoundingClientRect().width * 0.72);
-    const target = clamp(g.start + Math.round((dx / span) * 5));
-    if (target !== g.last) g.last = jump(target, g.last);
+    const span = Math.max(
+      120,
+      e.currentTarget.getBoundingClientRect().width * 0.72
+    );
+    g.last = drag(g.start + (dx / span) * 5, g.last);
   };
   const onTrackDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!e.isPrimary) return;
     e.currentTarget.setPointerCapture?.(e.pointerId);
     const target = jump(beatAt(e));
-    dragRef.current = { kind: "track", x: 0, y: 0, start: target, id: e.pointerId, locked: true, last: target };
+    dragRef.current = {
+      kind: "track",
+      x: 0,
+      y: 0,
+      start: target,
+      id: e.pointerId,
+      locked: true,
+      last: target,
+    };
   };
   const onTrackMove = (e: PointerEvent<HTMLDivElement>) => {
     const g = dragRef.current;
     if (!g || g.kind !== "track" || e.pointerId !== g.id) return;
-    const target = beatAt(e);
-    if (target !== g.last) g.last = jump(target, g.last);
+    const { left, width } = e.currentTarget.getBoundingClientRect();
+    // The middle of a step's bar is that step: the ends lie half a bar in.
+    if (width > 0)
+      g.last = drag(((e.clientX - left) / width) * FRAME_COUNT - 0.5, g.last);
   };
   const endDrag = () => {
     dragRef.current = null;
@@ -185,8 +259,11 @@ export default function ExerciseFormFrames({
     jump(nextIdx);
   };
 
+  const camera = framing
+    ? `translate(${framing.x * 100}%, ${framing.y * 100}%) scale(${framing.scale})`
+    : undefined;
   // Two mounted images at most; preloading is limited to the adjacent frame.
-  const mounted = running ? [index, next] : [index];
+  const mounted = clip.rest === null ? [] : running ? [index, next] : [index];
   return (
     <section
       className="mt-4"
@@ -211,18 +288,16 @@ export default function ExerciseFormFrames({
               [];
             const visible =
               i === index &&
-              failed !== index &&
+              missing !== index &&
+              !showsClip &&
               (overlays.length === 0 || ready(i));
-            const transform = framing
-              ? `translate(${framing.x * 100}%, ${framing.y * 100}%) scale(${framing.scale})`
-              : undefined;
             return (
               <div
-                key={`${beats[i].image}-${attempt}`}
+                key={`${beats[i].image}-${attempt}-${clip.rest}`}
                 className="absolute inset-0 mix-blend-lighten"
                 style={{
                   visibility: visible ? "visible" : "hidden",
-                  transform,
+                  transform: camera,
                 }}
               >
                 <div
@@ -238,18 +313,25 @@ export default function ExerciseFormFrames({
                 >
                   <img
                     src={frameUrl(beats[i].image!)}
-                    alt={i === index ? `${name}, ${beats[i].label}` : ""}
-                    aria-hidden={i !== index}
+                    alt={
+                      i === index && !showsClip
+                        ? `${name}, ${beats[i].label}`
+                        : ""
+                    }
+                    aria-hidden={i !== index || showsClip}
                     draggable={false}
-                    decoding="async"
+                    // Drawn in the same paint as its step. "async" left the
+                    // stage empty for up to 0.1 s each time the step changed.
+                    decoding="sync"
                     // The frames are drawn on black. Lighten merges that black
                     // into the stage so no darker box sits behind the figure.
                     className="absolute inset-0 size-full object-contain"
-                    onLoad={() =>
+                    onLoad={() => {
+                      if (i === index) setDrawn(drawing);
                       setLoaded((previous) =>
                         previous[i] ? previous : { ...previous, [i]: true }
-                      )
-                    }
+                      );
+                    }}
                     onError={() => fail(i)}
                   />
                   {overlays.map((layer) => (
@@ -259,7 +341,7 @@ export default function ExerciseFormFrames({
                       alt=""
                       aria-hidden="true"
                       draggable={false}
-                      decoding="async"
+                      decoding="sync"
                       className="absolute inset-0 size-full object-contain"
                       style={{
                         clipPath: composite
@@ -280,7 +362,34 @@ export default function ExerciseFormFrames({
               </div>
             );
           })}
-          {!ready(index) && failed === null && (
+          {motion && clip.ready && (
+            <div
+              className="absolute inset-0 mix-blend-lighten"
+              style={{
+                visibility: showsClip ? "visible" : "hidden",
+                transform: camera,
+              }}
+            >
+              <div
+                ref={clipRef}
+                data-testid="form-clip"
+                role="img"
+                aria-label={`${name}, ${beats[index].label}`}
+                aria-hidden={!showsClip}
+                className="absolute"
+                style={{
+                  left: `${motion.box.left * 100}%`,
+                  top: `${motion.box.top * 100}%`,
+                  width: `${motion.box.width * 100}%`,
+                  height: `${motion.box.height * 100}%`,
+                  backgroundImage: `url("${frameUrl(motion.sheet.src)}")`,
+                  backgroundSize: sheetSize(motion.sheet),
+                  backgroundRepeat: "no-repeat",
+                }}
+              />
+            </div>
+          )}
+          {!ready(index) && !clip.ready && failed === null && (
             <p
               role="status"
               className="absolute inset-x-0 bottom-0 text-center text-small text-stage-muted"
@@ -288,7 +397,7 @@ export default function ExerciseFormFrames({
               Loading frame…
             </p>
           )}
-          {failed === index && (
+          {missing === index && (
             <p
               role="status"
               className="absolute inset-0 flex items-center justify-center text-small text-stage-muted"
@@ -333,7 +442,7 @@ export default function ExerciseFormFrames({
         </div>
 
         <p
-          aria-live={running ? "off" : "polite"}
+          aria-live={running || clip.moving ? "off" : "polite"}
           className={cn(
             "text-center text-stage-muted",
             compact ? "text-small" : "text-micro"
@@ -344,10 +453,14 @@ export default function ExerciseFormFrames({
         </p>
         {compact && (
           <p
-            aria-live={running ? "off" : "polite"}
+            aria-live={running || clip.moving ? "off" : "polite"}
             className="mt-1 min-h-10 text-center text-small leading-relaxed text-stage-foreground"
           >
-            {beats[index].cue}
+            {/* A moving rep passes a step in half a second, too fast to
+                read its cue. */}
+            {clip.moving
+              ? "Pause or drag to read each step."
+              : beats[index].cue}
           </p>
         )}
       </div>
@@ -355,12 +468,12 @@ export default function ExerciseFormFrames({
         <IconButton
           aria-label="Previous frame"
           icon={<ChevronLeft />}
-          onClick={() => select(index - 1)}
+          onClick={() => select(-1)}
         />
         {!reducedMotion && (
           <Button
             variant="secondary"
-            disabled={failed !== null}
+            disabled={missing !== null}
             leftIcon={
               playing && !sequenceEnd ? (
                 <Pause className="size-4" />
@@ -383,7 +496,7 @@ export default function ExerciseFormFrames({
         <IconButton
           aria-label="Next frame"
           icon={<ChevronRight />}
-          onClick={() => select(next)}
+          onClick={() => select(1)}
         />
         {!reducedMotion && (
           <Button
@@ -396,7 +509,7 @@ export default function ExerciseFormFrames({
           </Button>
         )}
       </div>
-      {failed !== null && (
+      {missing !== null && (
         <div className="mt-2 text-center">
           <p role="status" className="text-small text-muted-foreground">
             {failed !== index

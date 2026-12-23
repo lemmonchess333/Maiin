@@ -1091,3 +1091,13 @@ Benchmarked against Runna, Hevy, and Strava:
 - **The rest runs out along the top edge of its bar,** a line instead of a ring beside the time, green when it is over.
 - **After, measured the same way:** 24 boxes, one face, 5 text sizes, the first set 296 px down.
 - **Seconds are spaced** ("45 s", "3 × 30 s"), as every other unit is.
+
+### 14ag. A lift's form guide moves (owner, 23 December 2026)
+
+- **Why.** The owner asked for the forms as videos. The guide stepped through six drawings, one every 1.2 seconds, so a squat was six poses and never a squat, while Home had played the same lift moving since November.
+- **What it is.** A lift with a flipbook does one controlled rep on a loop, about 3.4 seconds, on the same dark stage at the same size as its drawings. Pause, Slower, Previous and Next stay. The step's name, the scrubber and the lit row in the list follow the rep.
+- **It rests on the drawings.** They are sharper than the flipbook, and the words are about them. A step plays the frames that lead to it and ends on the drawing.
+- **A finger moves the lift itself,** every frame of it, on the figure or on the scrubber.
+- **No cue is shown for half a second.** In the picker, where the step's cue sits under the figure, a moving rep says "Pause or drag to read each step." and a paused one shows the cue.
+- **Only frames somebody has looked at.** The old rule in the code was "never interpolate anatomy". It stands: nothing is drawn between frames in the app, and a flipbook from another angle than its drawings is not used. The deadlift keeps its drawings for that reason.
+- **Reduce Motion** shows the drawings and moves nothing, as before.

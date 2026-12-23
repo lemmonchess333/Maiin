@@ -1,0 +1,357 @@
+/**
+ * Fit each lift's flipbook (hero-motion.ts) to its six form-guide frames,
+ * so the form guide can play the rep and still stop on the drawing a step
+ * is about, without the figure moving or changing size between the two.
+ *
+ *   npx tsx scripts/art/form-motion.ts [--review out.png]
+ *
+ * For every flipbook it finds, against the six drawings the guide shows:
+ *
+ * - `box`: where a flipbook frame sits on the guide's square stage, as
+ *   shares of the stage. The flipbook was cut out of these drawings and
+ *   scaled, so one scale and one offset put it back.
+ * - `beats`: which flipbook frame shows each of the guide's six positions,
+ *   in order round the loop.
+ *
+ * Writes src/lib/formMotion.data.ts. --review draws every lift's six
+ * frames over the flipbook frames chosen for them: look at it before
+ * committing. A flipbook that shows another angle or another range than the
+ * guide's frames is in KEEPS_FRAMES, and its guide goes on as before.
+ */
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { parseArgs } from "node:util";
+import sharp, { type OverlayOptions } from "sharp";
+import { FORM_ART_CUTOUTS } from "../../src/lib/formArtCutouts.data";
+import { getFormBeats } from "../../src/lib/formGuides";
+import { formatGenerated } from "./format-generated";
+
+const ROOT = resolve(import.meta.dirname, "..", "..");
+const { values } = parseArgs({ options: { review: { type: "string" } } });
+
+/** Flipbooks that show the lift another way than its guide does. Playing
+ *  one between the other's stills would turn the lifter round, or teach a
+ *  range the steps under it do not describe. */
+const KEEPS_FRAMES: Readonly<Record<string, string>> = {
+  deadlift: "clip from the front, guide from behind",
+};
+
+/** Side of the square the comparison is made on, in pixels. */
+const SIDE = 200;
+
+interface Meta {
+  src: string;
+  frames: number;
+  frameWidth: number;
+  frameHeight: number;
+  cols: number;
+}
+interface Grey {
+  data: Float32Array;
+  w: number;
+  h: number;
+}
+interface Fit {
+  scale: number;
+  x: number;
+  y: number;
+}
+
+/** A form frame as the guide's stage shows it: contained in a square. */
+async function still(file: string): Promise<Grey> {
+  const data = await sharp(file)
+    .flatten({ background: "#000" })
+    .greyscale()
+    .resize(SIDE, SIDE, { fit: "contain", background: "#000" })
+    .raw()
+    .toBuffer();
+  return { data: Float32Array.from(data), w: SIDE, h: SIDE };
+}
+
+async function flipbook(meta: Meta): Promise<Grey[]> {
+  const { data, info } = await sharp(join(ROOT, "public", meta.src))
+    .flatten({ background: "#000" })
+    .greyscale()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { frameWidth: w, frameHeight: h, cols } = meta;
+  return Array.from({ length: meta.frames }, (_, i) => {
+    const frame = new Float32Array(w * h);
+    const left = (i % cols) * w;
+    const top = Math.floor(i / cols) * h;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++)
+        frame[y * w + x] = data[(top + y) * info.width + left + x];
+    return { data: frame, w, h };
+  });
+}
+
+function bounds({ data, w, h }: Grey) {
+  let [x0, y0, x1, y1] = [w, h, 0, 0];
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (data[y * w + x] > 70) {
+        x0 = Math.min(x0, x);
+        y0 = Math.min(y0, y);
+        x1 = Math.max(x1, x);
+        y1 = Math.max(y1, y);
+      }
+  return { x0, y0, x1, y1 };
+}
+
+/** Mean difference between a stage and a flipbook frame laid on it. */
+function difference(stage: Grey, frame: Grey, fit: Fit): number {
+  let sum = 0;
+  for (let y = 0; y < SIDE; y++) {
+    const v = (y + 0.5 - fit.y) / fit.scale - 0.5;
+    const v0 = Math.floor(v);
+    for (let x = 0; x < SIDE; x++) {
+      const u = (x + 0.5 - fit.x) / fit.scale - 0.5;
+      const u0 = Math.floor(u);
+      let value = 0;
+      if (u0 >= 0 && v0 >= 0 && u0 < frame.w - 1 && v0 < frame.h - 1) {
+        const [fu, fv] = [u - u0, v - v0];
+        const at = v0 * frame.w + u0;
+        value =
+          (1 - fv) * ((1 - fu) * frame.data[at] + fu * frame.data[at + 1]) +
+          fv *
+            ((1 - fu) * frame.data[at + frame.w] +
+              fu * frame.data[at + frame.w + 1]);
+      }
+      sum += Math.abs(value - stage.data[y * SIDE + x]);
+    }
+  }
+  return sum / (SIDE * SIDE);
+}
+
+/** The one scale and offset that lays both ends of the rep on their
+ *  drawings: started from the figures' own boxes, then walked downhill. */
+function fitTo(pairs: [Grey, Grey][]): Fit {
+  const [stage, frame] = pairs[0];
+  const [a, b] = [bounds(stage), bounds(frame)];
+  const scale = (a.y1 - a.y0 + 1) / (b.y1 - b.y0 + 1);
+  let best: Fit = { scale, x: a.x0 - b.x0 * scale, y: a.y0 - b.y0 * scale };
+  const cost = (fit: Fit) =>
+    pairs.reduce((sum, [s, f]) => sum + difference(s, f, fit), 0);
+  let low = cost(best);
+  for (let step = 4; step > 0.03; step /= 2) {
+    for (let moved = true; moved;) {
+      moved = false;
+      for (const [ds, dx, dy] of [
+        [1, 0, 0],
+        [-1, 0, 0],
+        [0, 1, 0],
+        [0, -1, 0],
+        [0, 0, 1],
+        [0, 0, -1],
+      ]) {
+        // A change of scale holds the figure's middle where it is.
+        const s = best.scale * (1 + (ds * step) / SIDE);
+        const middle = (at: number) => (SIDE / 2 - at) / best.scale;
+        const next: Fit = {
+          scale: s,
+          x: SIDE / 2 - middle(best.x) * s + dx * step,
+          y: SIDE / 2 - middle(best.y) * s + dy * step,
+        };
+        const c = cost(next);
+        if (c < low - 1e-6) {
+          [low, best, moved] = [c, next, true];
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/** The six frames that look most like the six positions and come in their
+ *  order round the loop, spread out where a hold looks the same all along. */
+function assign(costs: number[][], frames: number): number[] {
+  const even = frames / costs.length;
+  let best: { total: number; at: number[] } | null = null;
+  for (let first = 0; first < frames; first++) {
+    let row = new Map([[first, { total: costs[0][first], at: [first] }]]);
+    for (let beat = 1; beat < costs.length; beat++) {
+      const next: typeof row = new Map();
+      for (const [k, path] of row)
+        for (let j = k + 2; j < first + frames - 1; j++) {
+          const total =
+            path.total + costs[beat][j % frames] + 0.012 * (j - k - even) ** 2;
+          const known = next.get(j);
+          if (!known || total < known.total)
+            next.set(j, { total, at: [...path.at, j] });
+        }
+      row = next;
+    }
+    for (const [k, path] of row) {
+      const total = path.total + 0.012 * (first + frames - k - even) ** 2;
+      if (!best || total < best.total) best = { total, at: path.at };
+    }
+  }
+  return best!.at.map((k) => k % frames);
+}
+
+const dir = resolve(ROOT, "docs/exercise-art/motion");
+const rows: string[] = [];
+const review: {
+  drawings: string[];
+  box: number[];
+  beats: number[];
+  meta: Meta;
+}[] = [];
+const ids = readdirSync(dir, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name)
+  .sort();
+for (const id of ids) {
+  const source = FORM_ART_CUTOUTS[id]?.source;
+  // The drawings the guide shows, which a redraw moves to a dated folder.
+  const drawings = getFormBeats(id)?.map((beat) => beat.image!) ?? [];
+  const card = drawings.indexOf(source ?? "");
+  if (KEEPS_FRAMES[id] || card < 0) {
+    console.log(
+      `${id.padEnd(24)} keeps its frames: ${KEEPS_FRAMES[id] ?? "not a lift"}`
+    );
+    continue;
+  }
+  const meta: Meta = JSON.parse(
+    readFileSync(join(dir, id, "frames.json"), "utf8")
+  );
+  const stills = await Promise.all(
+    drawings.map((path) => still(join(ROOT, "public", path)))
+  );
+  const frames = await flipbook(meta);
+  // The flipbook starts on the card's drawing. Its other end is about half
+  // way round: the drawing it lies on best there is the second pair.
+  const rough = fitTo([[stills[card], frames[0]]]);
+  const turn = frames[Math.round(meta.frames / 2)];
+  const ends = stills
+    .map((s, i) => ({ i, d: difference(s, turn, rough) }))
+    .sort((a, b) => a.d - b.d);
+  const fit = fitTo([
+    [stills[card], frames[0]],
+    [stills[ends[0].i], turn],
+  ]);
+  const costs = stills.map((s) => frames.map((f) => difference(s, f, fit)));
+  const beats = assign(costs, meta.frames);
+  const box = [
+    fit.x / SIDE,
+    fit.y / SIDE,
+    (meta.frameWidth * fit.scale) / SIDE,
+    (meta.frameHeight * fit.scale) / SIDE,
+  ].map((n) => Math.round(n * 1e4) / 1e4);
+  rows.push(
+    `  ${JSON.stringify(id)}: { box: { left: ${box[0]}, top: ${box[1]}, width: ${box[2]}, height: ${box[3]} }, beats: [${beats.join(", ")}] },`
+  );
+  review.push({ drawings, box, beats, meta });
+  console.log(
+    `${id.padEnd(24)} beats ${beats.join(" ").padEnd(20)} off by ${beats
+      .map((k, i) => costs[i][k].toFixed(1))
+      .join(" ")}`
+  );
+}
+
+const file = resolve(ROOT, "src/lib/formMotion.data.ts");
+writeFileSync(
+  file,
+  await formatGenerated(
+    file,
+    `/* GENERATED by scripts/art/form-motion.ts from the flipbooks and the form
+   frames. Do not edit by hand: re-run the script when either changes. */
+
+/** How a lift's flipbook lies on the form guide's stage. */
+export interface FormMotionFit {
+  /** The flipbook frame on the square stage, as shares of its side. */
+  box: { left: number; top: number; width: number; height: number };
+  /** The flipbook frame showing each of the guide's six positions. */
+  beats: readonly number[];
+}
+
+export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
+${rows.join("\n")}
+};
+`
+  )
+);
+
+if (values.review) {
+  // Each lift: the six drawings, the frames chosen, and the two laid over
+  // each other (red the drawing alone, green the flipbook alone).
+  const cell = 170;
+  const layers: OverlayOptions[] = [];
+  for (const [r, { drawings, box, beats, meta }] of review.entries()) {
+    for (let i = 0; i < 6; i++) {
+      const drawn = await sharp(join(ROOT, "public", drawings[i]))
+        .flatten({ background: "#000" })
+        .resize(cell, cell, { fit: "contain", background: "#000" })
+        .png()
+        .toBuffer();
+      const k = beats[i];
+      const w = Math.round(box[2] * cell);
+      const h = Math.round(box[3] * cell);
+      const cut = await sharp(join(ROOT, "public", meta.src))
+        .extract({
+          left: (k % meta.cols) * meta.frameWidth,
+          top: Math.floor(k / meta.cols) * meta.frameHeight,
+          width: meta.frameWidth,
+          height: meta.frameHeight,
+        })
+        .resize(w, h, { fit: "fill" })
+        .png()
+        .toBuffer();
+      // Laid on a bigger canvas first: a box may start outside the stage.
+      const played = await sharp({
+        create: {
+          width: cell * 3,
+          height: cell * 3,
+          channels: 3,
+          background: "#000",
+        },
+      })
+        .composite([
+          {
+            input: cut,
+            left: cell + Math.round(box[0] * cell),
+            top: cell + Math.round(box[1] * cell),
+          },
+        ])
+        .png()
+        .toBuffer()
+        .then((big) =>
+          sharp(big)
+            .extract({ left: cell, top: cell, width: cell, height: cell })
+            .png()
+            .toBuffer()
+        );
+      const [a, b] = await Promise.all(
+        [drawn, played].map((png) => sharp(png).greyscale().raw().toBuffer())
+      );
+      const over = Buffer.alloc(cell * cell * 3);
+      for (let p = 0; p < cell * cell; p++) {
+        over[p * 3] = a[p];
+        over[p * 3 + 1] = b[p];
+        over[p * 3 + 2] = Math.min(a[p], b[p]);
+      }
+      const overlay = await sharp(over, {
+        raw: { width: cell, height: cell, channels: 3 },
+      })
+        .png()
+        .toBuffer();
+      layers.push(
+        { input: drawn, left: i * cell, top: r * cell },
+        { input: played, left: (6 + i) * cell, top: r * cell },
+        { input: overlay, left: (12 + i) * cell, top: r * cell }
+      );
+    }
+  }
+  await sharp({
+    create: {
+      width: cell * 18,
+      height: cell * review.length,
+      channels: 3,
+      background: "#000",
+    },
+  })
+    .composite(layers)
+    .png()
+    .toFile(values.review);
+}

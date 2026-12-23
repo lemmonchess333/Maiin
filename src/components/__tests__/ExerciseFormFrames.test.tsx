@@ -69,6 +69,18 @@ describe("six-frame form guide", () => {
     act(() => vi.advanceTimersByTime(1200));
     expect(screen.getByRole("img")).toHaveAttribute("alt", "Squat, Position 2");
   });
+  // Decoded later, a drawing leaves the stage empty as each step begins:
+  // 13 blank frames in nine seconds, filmed on 23 December 2026.
+  it("paints every drawing with its step, never after it", () => {
+    const { container } = render(
+      <ExerciseFormFrames name="Man Maker" beats={beats} />
+    );
+    const drawings = [...container.querySelectorAll("section img")];
+    expect(drawings.length).toBeGreaterThan(0);
+    for (const drawing of drawings)
+      expect(drawing.getAttribute("decoding")).toBe("sync");
+  });
+
   it("holds the Man Maker press until its planted-shoe layer loads", () => {
     const view = render(
       <ExerciseFormFrames
