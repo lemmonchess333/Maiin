@@ -217,7 +217,7 @@ describe("computeProgrammeChanges", () => {
       raceTargetDate: "2026-09-01",
     });
     expect(changes).toEqual([
-      { label: "Running", from: "Freeform", to: "Race prep" },
+      { label: "Running", from: "Just log runs", to: "Race prep" },
       { label: "Race distance", from: "10K", to: "Marathon" },
       { label: "Race date", from: "Not set", to: "1 Sep 2026" },
     ]);

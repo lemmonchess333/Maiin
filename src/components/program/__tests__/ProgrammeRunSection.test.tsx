@@ -2328,7 +2328,7 @@ describe("ProgrammeRunSection — #975 Set a race goal entry", () => {
     ).toBeInTheDocument();
     // Its card, where a race plan has its own, with the weeks ahead.
     const card = screen.getByRole("region", { name: "Run plan" });
-    expect(card).toHaveTextContent("Plan, no race");
+    expect(card).toHaveTextContent("Ongoing plan");
     expect(
       within(card).getByRole("heading", { name: "Keep fit" })
     ).toBeInTheDocument();

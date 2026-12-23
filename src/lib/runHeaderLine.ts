@@ -123,5 +123,5 @@ export function runHeaderLine({
       ? `Race prep · ${dist} · ${racePlanWeekLabel(week, "short")}`
       : `Race prep · ${dist}`;
   }
-  return "Free running · Start whenever";
+  return "Just log runs · Start whenever";
 }

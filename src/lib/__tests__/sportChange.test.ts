@@ -667,7 +667,7 @@ describe("refusals", () => {
     ).toEqual({
       refusal: "race_plan",
       sentence:
-        "You’re training for a race. To stop running, choose No race first.",
+        "You’re training for a race. To stop running, choose Just log runs first.",
     });
   });
 
