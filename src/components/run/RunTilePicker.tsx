@@ -16,8 +16,12 @@ import Button from "@/components/ui/Button";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import RunLaunchShell, { type LaunchPlace } from "./RunLaunchShell";
 import ShoeSelector from "./ShoeSelector";
+import CoachedRunRow from "./CoachedRunRow";
 import HeatPanel from "./HeatPanel";
 import { haptic } from "@/lib/haptic";
+import type { CoachedRun } from "@/lib/coachedRun";
+import type { CoachVoice } from "@/lib/coachVoice";
+import { formatDuration } from "@/utils/formatters";
 import {
   ACTIVITY_TYPES,
   DIRECT_LAUNCH_TYPES,
@@ -61,6 +65,12 @@ interface RunTilePickerProps {
   } | null;
   /** Run32 step 2 pre-start ghost offer ("Race your best"), shown outdoors. */
   ghostOffer?: ReactNode;
+  /** The guided run picked, or null for none. The page holds it, so it is
+   *  still picked after "More options" and back. */
+  coached?: CoachedRun | null;
+  onCoachedChange?: (run: CoachedRun | null) => void;
+  /** Who talks through a guided run; null before the person was asked. */
+  coachVoice?: CoachVoice | null;
 }
 
 export default function RunTilePicker({
@@ -80,6 +90,9 @@ export default function RunTilePicker({
   targetRoute = null,
   heat = null,
   ghostOffer = null,
+  coached = null,
+  onCoachedChange = () => {},
+  coachVoice = null,
 }: RunTilePickerProps) {
   const unit = useDistanceUnit();
   const [localPlace, setLocalPlace] = useState<LaunchPlace>("outdoor");
@@ -87,7 +100,9 @@ export default function RunTilePicker({
   const handlePlaceChange = onPlaceChange ?? setLocalPlace;
 
   const [pickedType, setPickedType] = useState<ActivityType | null>(null);
-  const selectedType: ActivityType = pickedType ?? repeatType ?? "easy";
+  // A guided run sets the type it runs as; picking another type ends it.
+  const selectedType: ActivityType =
+    coached?.type ?? pickedType ?? repeatType ?? "easy";
 
   const tiles = DIRECT_LAUNCH_TYPES.map((type) =>
     ACTIVITY_TYPES.find((a) => a.type === type)!
@@ -125,7 +140,9 @@ export default function RunTilePicker({
               Start a run
             </h1>
             <span className="text-xs font-semibold text-running-strong">
-              {selectedBand ? (
+              {coached ? (
+                formatDuration(coached.minutes * 60)
+              ) : selectedBand ? (
                 <span className="font-mono tabular-nums">{selectedBand}</span>
               ) : (
                 selectedOpt.cardDescription
@@ -143,7 +160,10 @@ export default function RunTilePicker({
           ariaLabel="Run type"
           layout="fill-wrap"
           value={selectedType}
-          onChange={(nextType) => setPickedType(nextType)}
+          onChange={(nextType) => {
+            setPickedType(nextType);
+            if (nextType !== coached?.type) onCoachedChange(null);
+          }}
           options={tiles.map((opt) => ({
             value: opt.type,
             label: opt.label,
@@ -162,7 +182,18 @@ export default function RunTilePicker({
 
         {effectivePlace === "outdoor" && ghostOffer}
 
-        <ShoeSelector selectedShoeId={selectedShoeId} onSelect={onSelectShoe} />
+        <div className="divide-y divide-border/50 overflow-hidden rounded-xl border border-border/50 bg-card surface-flat dark:border-transparent">
+          <CoachedRunRow
+            value={coached?.id}
+            onChange={onCoachedChange}
+            voice={coachVoice}
+          />
+          <ShoeSelector
+            variant="row"
+            selectedShoeId={selectedShoeId}
+            onSelect={onSelectShoe}
+          />
+        </div>
 
         <div className="space-y-2 pt-1">
           <Button

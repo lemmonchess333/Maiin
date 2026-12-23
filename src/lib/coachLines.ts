@@ -10,6 +10,9 @@
  * minute, a repeat in a session longer than the plan's own go, and a
  * lift's weight and reps.
  *
+ * A guided run's line (`coachedRun.ts`) is one clip however many sentences
+ * it has: it is always said whole, and sounds better read in one go.
+ *
  * `scripts/voice/coachScript.ts` lists every sentence to record, and its
  * test holds the recordings to it.
  */
@@ -54,6 +57,7 @@ export function clipsForCue(
   cue: string,
   recorded: (clip: string) => boolean
 ): string[] | null {
+  if (recorded(cue)) return [cue];
   const clips: string[] = [];
   for (const sentence of sentencesOf(cue)) {
     const found = clipsOfSentence(sentence, recorded);

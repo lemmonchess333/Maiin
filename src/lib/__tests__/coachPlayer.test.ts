@@ -8,10 +8,12 @@ import {
   clipRanges,
   coachBusySeconds,
   loadCoach,
+  loadCoachedRuns,
   playCue,
   resetCoachForTests,
   stopVoices,
 } from "../coachPlayer";
+import { coachedRunOf } from "../coachedRun";
 import { resetWebAudioForTests, unlockWebAudio } from "../webAudio";
 
 /** One second of sound for each byte, so lengths read straight off. */
@@ -137,6 +139,19 @@ describe("a coach on the web", () => {
     expect(await playCue("bright", "Go.")).toBe(0);
     allowed = true;
     expect(await playCue("bright", "Go.")).toBeGreaterThan(0);
+  });
+
+  it("plays a guided run's line whole, from the coach's other file", async () => {
+    const [{ say }] = coachedRunOf("easy-half-hour")!.lines;
+    await ready();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(await playCue("bright", say)).toBe(0);
+    // Its index comes with the code, so the sound is all there is to fetch.
+    await loadCoachedRuns("bright");
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(await playCue("bright", say)).toBeGreaterThan(0);
+    await playCue("bright", "Go.");
+    expect(sources).toHaveLength(2);
   });
 
   it("plays nothing for a line that was never recorded", async () => {

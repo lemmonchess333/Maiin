@@ -168,6 +168,28 @@ onwards.
       the phone as a split is read, hang up, and cover another kilometre.
       Passing: the next split is spoken.
 
+## Guided runs (23 December 2026)
+
+The coach talks a whole run through, off the run's clock, from small files of
+their own (`bright-runs.mp3`, `warm-runs.mp3`). Unit tests cover the timing,
+the giving way and the choice, and the rig plays them on the web; only an
+iPhone plays them locked. Needs a TestFlight build from this change onwards.
+
+- [ ] **Locked, over music, for the whole run.** Start music, pick Easy half
+      hour on Start a run, start it, lock the phone and run it. Passing: a
+      line within 20 seconds of the start and one every two or three minutes
+      after, in the coach's voice, at the level of the splits; music lowers
+      under each and comes back; no line is on top of a split.
+- [ ] **It waits with the run.** Pause for two minutes between lines, then
+      stand still until auto-pause stops the clock. Passing: nothing is said
+      while the clock is stopped, and the next line comes when the clock
+      reaches it.
+- [ ] **No signal.** Flight mode on, Wi-Fi off, start the same run. Passing:
+      the lines are the coach's voice, not the phone's.
+- [ ] **On a treadmill.** Start it on the treadmill and leave the screen on.
+      Passing: the lines come as outdoors. With the screen locked, note
+      whether they stop: a treadmill run has no GPS to keep the app awake.
+
 ## iPhone background run audio, keyboard inset, and left-edge swipe-back (16 December 2026)
 
 `TroposRunAudioPlugin.swift` speaks run cues via `AVSpeechSynthesizer` with

@@ -66,6 +66,7 @@ import {
 } from "@/lib/heatAdjustment";
 import HeatPanel from "./HeatPanel";
 import ShoeSelector from "./ShoeSelector";
+import CoachedRunRow from "./CoachedRunRow";
 import SessionStructureView from "./SessionStructureView";
 import { segmentsFromIntervals } from "@/lib/runSegments";
 import type { ActivityType, RunPlace } from "@/types/run";
@@ -74,6 +75,8 @@ import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { getTargetValidationError } from "@/lib/runTargetValidation";
 import { formatDayMonthYear, formatClock } from "@/utils/formatters";
 import { haptic } from "@/lib/haptic";
+import { coachedRunOf, type CoachedRun } from "@/lib/coachedRun";
+import type { CoachVoice } from "@/lib/coachVoice";
 
 /* Preset chip (duration / pace / distance quick-pick groups). Unified on
    `bg-segment-selected` (DESIGN_GUIDE §14w: one selected state everywhere)
@@ -91,6 +94,8 @@ import {
   ACTIVITY_TYPES,
   chooserPaceFor as chooserPaceForPure,
   configForChosenType,
+  configForCoachedRun,
+  withoutCoachedRun,
   heatLongSwapConfig,
   heatSwapConfig,
   type RunConfig,
@@ -150,7 +155,11 @@ export type { ProgramContextStrip };
 
 interface RunSetupModalProps {
   onStart: (config: RunConfig) => void;
-  onCancel: () => void;
+  /** Back, with the guided run as it was left, so what opened the setup can
+   *  show it. */
+  onCancel: (coached: CoachedRun | null) => void;
+  /** A guided run picked before the setup was opened. */
+  coached?: CoachedRun | null;
   savedPreferences?: Partial<RunConfig>;
   /** Read-only context-strip data. Null when no strip should render. */
   programContext?: ProgramContextStrip | null;
@@ -168,9 +177,9 @@ interface RunSetupModalProps {
   /** Syncs a shoe change back to Run.tsx's launchShoeId so going Back to
    *  RunTilePicker keeps the chosen pair. */
   onShoeChange?: (shoeId: string) => void;
-  /** The run is called in the phone's own voice, whose speed can be set. A
-   *  recorded coach has one speed. */
-  phoneVoice?: boolean;
+  /** Who calls the run, or null before the person was asked. The phone's own
+   *  voice has a speed to set; a recorded coach has one. */
+  coachVoice?: CoachVoice | null;
 }
 
 /** What a hot day offers the planned run the setup opened on. */
@@ -251,13 +260,14 @@ function ProgramContextStripView({ ctx }: { ctx: ProgramContextStrip }) {
 export default function RunSetupModal({
   onStart,
   onCancel,
+  coached = null,
   savedPreferences,
   programContext,
   routeSection,
   sessionName,
   heat = null,
   onShoeChange,
-  phoneVoice = false,
+  coachVoice = null,
 }: RunSetupModalProps) {
   const { user, profile } = useAuth();
   const unit = useDistanceUnit();
@@ -272,9 +282,9 @@ export default function RunSetupModal({
     () => prescriptivePaceTableFromFitness(profile?.runFitness ?? null),
     [profile?.runFitness]
   );
-  const [config, setConfig] = useState<RunConfig>({
-    ...DEFAULT_CONFIG,
-    ...savedPreferences,
+  const [config, setConfig] = useState<RunConfig>(() => {
+    const opened = { ...DEFAULT_CONFIG, ...savedPreferences };
+    return coached ? configForCoachedRun(opened, coached) : opened;
   });
   /* A hot day's swap was taken: the offer has had its answer. */
   const [heatSwapped, setHeatSwapped] = useState(false);
@@ -282,7 +292,9 @@ export default function RunSetupModal({
   /* The run is still the planned session, as planned or adjusted for heat,
      so the hot day's offer still applies to it. */
   const stillPlannedSession =
-    !heatSwapped && config.activityType === savedPreferences?.activityType;
+    !heatSwapped &&
+    !config.coachedRun &&
+    config.activityType === savedPreferences?.activityType;
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [showChooser, setShowChooser] = useState(false);
   const [showCustomise, setShowCustomise] = useState(false);
@@ -316,6 +328,11 @@ export default function RunSetupModal({
      below the run type. It never touches `activityType`, so a planned run
      done on the treadmill is still the planned run. */
   const onTreadmill = isTreadmillRun(config);
+  /* A goal is for non-interval runs, and not on the treadmill, which has no
+     live distance to hold one against, nor for a guided run, whose length
+     is its goal. */
+  const takesGoal =
+    config.activityType !== "intervals" && !onTreadmill && !config.coachedRun;
   /* Run24 (4): an interval-type session the plan gave its own shape and no
      repeats, the time trial, runs as planned: its structure shows, and no
      default repeats are stamped on it. */
@@ -399,7 +416,7 @@ export default function RunSetupModal({
         <Button
           variant="ghost"
           leftIcon={<ArrowLeft className="size-4" />}
-          onClick={onCancel}
+          onClick={() => onCancel(coachedRunOf(config.coachedRun))}
           className="-ml-3 -my-1.5 font-normal text-muted-foreground hover:text-foreground"
         >
           Back
@@ -505,6 +522,25 @@ export default function RunSetupModal({
               }
             />
           </div>
+
+          {/* The coach talking the whole run through. Off gives the run
+              back as it was opened: the plan's session, or a plain one. */}
+          <CoachedRunRow
+            value={config.coachedRun}
+            voice={coachVoice}
+            onChange={(run) =>
+              setConfig((prev) =>
+                run
+                  ? configForCoachedRun(prev, run)
+                  : {
+                      ...withoutCoachedRun(prev),
+                      ...sessionFields(savedPreferences),
+                      audioCues:
+                        savedPreferences?.audioCues ?? DEFAULT_CONFIG.audioCues,
+                    }
+              )
+            }
+          />
 
           <ShoeSelector
             variant="row"
@@ -745,9 +781,7 @@ export default function RunSetupModal({
           </Collapse>
         </Collapse>
 
-        {/* Goal — for non-interval runs, and not on the treadmill, which
-            has no live distance to hold a goal against */}
-        {config.activityType !== "intervals" && !onTreadmill && (
+        {takesGoal && (
           <div className="space-y-2">
             {/* Visible-label rename only ("Target (optional)" → "Goal").
                 The internal `target.type` config field is unchanged
@@ -788,9 +822,9 @@ export default function RunSetupModal({
         )}
 
         {/* Goal value inputs */}
-        {config.target.type !== "none" &&
-          config.activityType !== "intervals" &&
-          !onTreadmill && (
+        {takesGoal &&
+          // No goal has no value to set.
+          config.target.type !== "none" && (
             <div className="p-4 rounded-2xl border border-border space-y-3 bg-card surface-flat dark:border-transparent">
               {config.target.type === "distance" &&
                 (() => {
@@ -1258,7 +1292,13 @@ export default function RunSetupModal({
                     checked={config[setting.key]}
                     label={setting.label}
                     onChange={() =>
-                      updateConfig({ [setting.key]: !config[setting.key] })
+                      setConfig((prev) => ({
+                        // Without its voice there is no guided run.
+                        ...(setting.key === "audioCues" && prev.audioCues
+                          ? withoutCoachedRun(prev)
+                          : prev),
+                        [setting.key]: !prev[setting.key],
+                      }))
                     }
                   />
                 </div>
@@ -1280,7 +1320,7 @@ export default function RunSetupModal({
                       />
                     </div>
                   )}
-                {phoneVoice && (
+                {coachVoice === "phone" && (
                   <div className="px-4 py-3">
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-sm">Voice speed</span>

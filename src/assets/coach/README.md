@@ -11,6 +11,11 @@ and an index of the clips in it, in order, by their length in bytes
 app, so they play with the screen locked, and on the web out of one fetch.
 A cue with any sentence missing is said whole by the phone's voice.
 
+Guided runs (`src/lib/coachedRun.ts`) are a file of their own beside each
+coach, `<id>-runs.mp3` and `<id>-runs.json`, with one clip a line however
+many sentences it has. A run nobody has recorded is read by the phone's
+voice, and the list says so.
+
 ## When a cue's words change
 
 `scripts/voice/coachScript.test.ts` fails and names every cue with no
@@ -26,6 +31,17 @@ python3 scripts/voice/record.py list.json out/warm DEFpwxCUkrj3WAbTDRTZ "The new
 python3 scripts/voice/pack.py list.json out/bright src/assets/coach/bright
 python3 scripts/voice/pack.py list.json out/warm src/assets/coach/warm
 ```
+
+A guided run is recorded by its id, and is packed with every other run
+recorded so far, so name those too:
+
+```bash
+npx tsx --tsconfig tsconfig.app.json scripts/voice/list.ts easy-half-hour gentle-start > runs.json
+python3 scripts/voice/record.py runs.json out/bright-runs ptxpFJLWmX9O3Ffk7bIj
+python3 scripts/voice/pack.py runs.json out/bright-runs src/assets/coach/bright-runs
+```
+
+Then add its id to the recorded ones in `coachedRun.test.ts`.
 
 Listen to each one before it ships. A speech-to-text pass finds the bad ones
 in a long list; give it no hint of the words, or it hears the hint ("eighteen"
@@ -56,3 +72,8 @@ circuits, 550 for workouts (the exercises, the weights a gym's plates and
 stacks make, the reps, and the numbers to 30). At 32 kbps the voices score
 3.8 out of 4.6 against their originals (PESQ, 32 clips); at 24 kbps they
 drop to 3.1, and the saving is 4 MB.
+
+A guided run adds about a quarter of a megabyte a coach (Easy half hour: 60
+seconds of speech, 0.24 MB for Lottie and 0.26 MB for Adam), so they ship in
+the app, where they play offline. Twenty would be 10 MB, and worth fetching
+instead.
