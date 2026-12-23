@@ -35,6 +35,7 @@ import FoodHeroCard from "../FoodHeroCard";
 import FoodMacroRow from "../FoodMacroRow";
 import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
 import { setCalorieRingMode } from "@/hooks/useCalorieRingMode";
+import { todayIsoDate } from "@/lib/foodCelebration";
 
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ profile: { targetCalories: 2000 } }),
@@ -101,6 +102,32 @@ describe("FoodHeroCard — the targets gear has left the card", () => {
     expect(
       screen.queryByRole("link", { name: /adjust nutrition targets/i })
     ).toBeNull();
+  });
+});
+
+describe("FoodHeroCard — the metabolism bar", () => {
+  const hero = (over: Partial<EffectiveTargets>) =>
+    render(
+      <MemoryRouter>
+        <FoodHeroCard
+          selectedDate={todayIsoDate()}
+          isToday
+          dailyTargets={{ ...dailyTargets, showWarmup: true, ...over }}
+          dailyTotals={dailyTotals}
+        />
+      </MemoryRouter>
+    );
+
+  it("offers the weigh-in only when a weigh-in is what is missing", () => {
+    const { unmount } = hero({ warmupFraction: 0, warmupNeed: "firstWeighIn" });
+    expect(screen.getByText("It starts with a weigh-in.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Weigh in" })).toBeVisible();
+    unmount();
+    hero({ warmupFraction: 0.2, warmupNeed: "food" });
+    expect(
+      screen.getByText("It needs food logged on more days.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Weigh in" })).toBeNull();
   });
 });
 

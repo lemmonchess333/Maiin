@@ -75,6 +75,7 @@ function targets(o: Partial<EffectiveTargets> = {}): EffectiveTargets {
     showWarmup: false,
     warmupFraction: 0,
     adaptiveStalled: false,
+    warmupNeed: null,
     personalTarget: null,
     protein: 180,
     carbs: 300,

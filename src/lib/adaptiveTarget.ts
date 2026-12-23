@@ -26,7 +26,12 @@
  *   guarantee survives a logging lapse in both directions.
  */
 
-import { estimateAdaptiveTDEE, computeWarmupProgress } from "./adaptiveTdee";
+import {
+  estimateAdaptiveTDEE,
+  computeWarmupProgress,
+  warmupNeed,
+  type WarmupNeed,
+} from "./adaptiveTdee";
 import { clamp } from "@/lib/utils";
 import {
   floorTargetCalories,
@@ -213,6 +218,9 @@ export interface AdaptiveTdeeView {
   warmupFraction: number;
   /** True when live progress has slipped behind the rolling window. */
   stalled: boolean;
+  /** What the warmup is furthest from having, for the bar's line; null
+   *  while no bar shows. */
+  warmupNeed: WarmupNeed | null;
   /** The learned maintenance behind a learned target (the target before
    *  the goal's deficit or surplus); null while the formula wins. */
   maintenance: number | null;
@@ -288,6 +296,7 @@ function inactiveView(formulaTarget: number): AdaptiveTdeeView {
     showWarmup: false,
     warmupFraction: 0,
     stalled: false,
+    warmupNeed: null,
     maintenance: null,
     personalTarget: null,
   };
@@ -353,6 +362,7 @@ export function resolveAdaptiveTarget(
         showWarmup: loaded && !result.ready,
         warmupFraction: Math.max(latched, liveFraction),
         stalled: loaded && !result.ready && liveFraction + 0.001 < latched,
+        warmupNeed: loaded ? warmupNeed(result) : null,
         maintenance: null,
         personalTarget: result.ready
           ? personalTargetFrom(result.learnedTDEE, goalOffset)
@@ -376,6 +386,7 @@ export function resolveAdaptiveTarget(
         showWarmup: false,
         warmupFraction: Math.max(latched, 1),
         stalled: false,
+        warmupNeed: null,
         maintenance:
           typeof capPrev.maintenance === "number" &&
           Number.isFinite(capPrev.maintenance) &&
@@ -431,6 +442,7 @@ export function resolveAdaptiveTarget(
         showWarmup: loaded,
         warmupFraction: Math.max(latched, liveFraction),
         stalled: loaded && liveFraction + 0.001 < latched,
+        warmupNeed: loaded ? warmupNeed(result) : null,
         maintenance:
           typeof capPrev.maintenance === "number" &&
           Number.isFinite(capPrev.maintenance) &&
@@ -501,6 +513,7 @@ export function resolveAdaptiveTarget(
       showWarmup: loaded && resolved.showWarmup,
       warmupFraction,
       stalled,
+      warmupNeed: loaded && resolved.showWarmup ? warmupNeed(result) : null,
       maintenance:
         resolved.source !== "learned"
           ? null
