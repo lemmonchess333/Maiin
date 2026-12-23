@@ -11,6 +11,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -100,6 +101,26 @@ describe("the Stop hook", () => {
     expect(runs()).toBe(2);
     // Read from a copy of the index: nothing is staged.
     expect(git("status", "--short").trim()).toBe("?? new.ts");
+  });
+
+  it("sees an edit that keeps a file's size, made in the second git wrote its index", () => {
+    // Every stamp in one second, as a quick commit and edit leave them. Git
+    // compares the contents then, but only while the index is that old too.
+    const then = new Date("2026-01-01T00:00:00Z");
+    const write = (text: string) => {
+      writeFileSync(join(repo, "a.ts"), text);
+      utimesSync(join(repo, "a.ts"), then, then);
+    };
+    git("config", "core.trustctime", "false");
+    write("one");
+    git("add", "-A");
+    git("commit", "-q", "-m", "a", "--no-verify");
+    utimesSync(join(repo, ".git/index"), then, then);
+    stop();
+    expect(runs()).toBe(1);
+    write("two");
+    stop();
+    expect(runs()).toBe(2);
   });
 
   it("leaves a turn alone while a suite or a subagent is still running", () => {
