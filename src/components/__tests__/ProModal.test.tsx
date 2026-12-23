@@ -180,7 +180,7 @@ describe("ProModal — plan radiogroup", () => {
     const radios = screen.getAllByRole("radio");
     const monthly = radios.find((r) => r.textContent?.includes("Monthly"))!;
     fireEvent.click(monthly);
-    expect(screen.getByText("Start Pro · £6.99/mo")).toBeTruthy();
+    expect(screen.getByText("Start Pro · £8.99/mo")).toBeTruthy();
   });
 
   it("draws checkout as the app's primary button, not a gradient", () => {
@@ -204,7 +204,7 @@ describe("ProModal — plan radiogroup", () => {
     fireEvent.click(monthly);
     expect(
       screen.getByText(
-        "£6.99 a month. Renews automatically until cancelled. Cancel any time."
+        "£8.99 a month. Renews automatically until cancelled. Cancel any time."
       )
     ).toBeTruthy();
   });
@@ -218,7 +218,7 @@ describe("ProModal — initialPlan", () => {
     const yearly = radios.find((r) => r.textContent?.includes("Yearly"));
     expect(monthly?.getAttribute("aria-checked")).toBe("true");
     expect(yearly?.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByText("Start Pro · £6.99/mo")).toBeTruthy();
+    expect(screen.getByText("Start Pro · £8.99/mo")).toBeTruthy();
   });
 
   it("opens with Yearly pre-selected when initialPlan='yearly'", () => {
@@ -417,7 +417,7 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
         screen.getByRole("button", { name: "Start your 7-day free trial" })
           .nextElementSibling as HTMLElement
       ).textContent
-    ).toMatch(/^7 days free, then £6\.99 a month\. /);
+    ).toMatch(/^7 days free, then £8\.99 a month\. /);
   });
 
   it("the timeline's last step names what is then charged", () => {

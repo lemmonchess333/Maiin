@@ -14,7 +14,9 @@ import { PRO_PLANS, localizePlans, type ProPlan } from "@/lib/proPlans";
 afterEach(cleanup);
 
 function renderPicker(plans: ProPlan[], onSelect = vi.fn()) {
-  render(<PlanPicker plans={plans} selectedPlan="yearly" onSelect={onSelect} />);
+  render(
+    <PlanPicker plans={plans} selectedPlan="yearly" onSelect={onSelect} />
+  );
   return screen.getAllByRole("radio");
 }
 
@@ -52,11 +54,11 @@ describe("PlanPicker — the chosen plan", () => {
 describe("PlanPicker — prices and per-week figures", () => {
   it("the pound plans: price, period and the per-week anchor", () => {
     const [monthly, yearly] = renderPicker(PRO_PLANS);
-    expect(monthly.textContent).toContain("£6.99/month");
-    expect(monthly.textContent).toContain("≈ £1.61/wk");
+    expect(monthly.textContent).toContain("£8.99/month");
+    expect(monthly.textContent).toContain("≈ £2.07/wk");
     expect(yearly.textContent).toContain("£39.99/year");
     expect(yearly.textContent).toContain("≈ £0.77/wk");
-    expect(yearly.textContent).toContain("Save 52%");
+    expect(yearly.textContent).toContain("Save 63%");
   });
 
   it("a store's plans: the per-week figures in the store's currency", () => {
@@ -84,6 +86,6 @@ describe("PlanPicker — prices and per-week figures", () => {
     expect(yearly.textContent).not.toMatch(/\/wk/);
     // Anchor: the other card still has its figure, so the absence above is
     // this card's, not a picker that stopped drawing them.
-    expect(monthly.textContent).toContain("≈ £1.61/wk");
+    expect(monthly.textContent).toContain("≈ £2.07/wk");
   });
 });

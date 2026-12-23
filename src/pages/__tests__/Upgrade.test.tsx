@@ -256,13 +256,13 @@ describe("Upgrade — CTA copy reflects selected plan", () => {
     expect(screen.getByText("Start Pro · £39.99/yr")).toBeTruthy();
   });
 
-  it("CTA flips to 'Start Pro · £6.99/mo' after selecting Monthly", () => {
+  it("CTA flips to 'Start Pro · £8.99/mo' after selecting Monthly", () => {
     renderPlans();
     const monthly = screen
       .getAllByRole("radio")
       .find((r) => r.textContent?.includes("Monthly"))!;
     fireEvent.click(monthly);
-    expect(screen.getByText("Start Pro · £6.99/mo")).toBeTruthy();
+    expect(screen.getByText("Start Pro · £8.99/mo")).toBeTruthy();
   });
 
   it("disclosure flips between the yearly and monthly price with the selected plan", () => {
@@ -279,7 +279,7 @@ describe("Upgrade — CTA copy reflects selected plan", () => {
     fireEvent.click(monthly);
     expect(
       screen.getByText(
-        "£6.99 a month. Renews automatically until cancelled. Cancel any time."
+        "£8.99 a month. Renews automatically until cancelled. Cancel any time."
       )
     ).toBeTruthy();
   });
@@ -471,7 +471,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       screen.getByRole("button", { name: "Back to the Pro overview" })
     );
     expect(
-      screen.getByText("7 days free, then £6.99 a month")
+      screen.getByText("7 days free, then £8.99 a month")
     ).toBeInTheDocument();
   });
 
@@ -572,7 +572,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
   it("shows a post-trial user the prices instead of a trial promise", () => {
     renderPage();
     expect(
-      screen.getByText("£6.99 a month or £39.99 a year")
+      screen.getByText("£8.99 a month or £39.99 a year")
     ).toBeInTheDocument();
     expect(screen.queryByText("No payment due today")).toBeNull();
   });

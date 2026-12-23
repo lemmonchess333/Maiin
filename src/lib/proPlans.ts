@@ -44,7 +44,7 @@ export interface ProPlan {
   id: PlanId;
   /** Display label on the plan card (e.g. "Monthly"). */
   label: string;
-  /** Display price including its currency symbol: "£6.99" as authored
+  /** Display price including its currency symbol: "£8.99" as authored
    *  here, or the App Store's own string on the RevenueCat build. */
   price: string;
   /** The same price as a number, in `currencyCode` — drives derived copy
@@ -67,7 +67,7 @@ export interface ProPlan {
   shortPeriod: string;
   /** "Billed monthly" under the plan card's label. */
   billingFrequency: "monthly" | "annually";
-  /** Small saving callout shown next to the label (e.g. "Save 52%"). */
+  /** Small saving callout shown next to the label (e.g. "Save 63%"). */
   savingsLabel?: string;
   /** Ribbon-style badge on the recommended card (e.g. "Most popular"). */
   topBadge?: string;
@@ -84,8 +84,8 @@ export const PRO_PLANS: ProPlan[] = [
   {
     id: "monthly",
     label: "Monthly",
-    price: "£6.99",
-    priceValue: 6.99,
+    price: "£8.99",
+    priceValue: 8.99,
     currencyCode: "GBP",
     priceLocale: "en-GB",
     periodsPerYear: 12,
@@ -106,7 +106,7 @@ export const PRO_PLANS: ProPlan[] = [
     periodPhrase: "a year",
     shortPeriod: "yr",
     billingFrequency: "annually",
-    savingsLabel: "Save 52%",
+    savingsLabel: "Save 63%",
     topBadge: "Most popular",
     recommended: true,
   },
@@ -255,7 +255,7 @@ export function getRenewalDisclosure(
 
 /**
  * Short inline price summary for places with no room for a plan tile:
- * "£6.99 a month or £39.99 a year". Takes the plans the page is showing,
+ * "£8.99 a month or £39.99 a year". Takes the plans the page is showing,
  * so on the App Store build it is in the storefront's currency.
  */
 export function getInlinePriceSummary(plans: readonly ProPlan[]): string {

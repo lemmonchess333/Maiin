@@ -45,7 +45,8 @@ as approximate.
   added food (October 2025) and MacroFactor launched a lifting app (January
   2026). None of them yet plans lifts, runs and food as one week. That gap
   is open now and will not stay open.
-- **Pro is priced below what it now holds.** Recommend UK £6.99 a month or
+- **Pro is priced below what it now holds.** (Since 23 December 2026 the UK
+  month is £8.99; section 3 opens with why.) Recommend UK £6.99 a month or
   £39.99 a year, US $7.99 or $49.99, the yearly plan first. At the same
   number of buyers this earns 25% more per UK subscriber in year one.
 - **Offer the trial at the end of setup as well as at day 14.** Today the
@@ -186,7 +187,7 @@ every cell, are summarised here; each app's links are in section 2.2.
 
 | App                | UK price                                      | US price                             | Trial                 | Free tier                                   | US rating (count) | Positioning                                  |
 | ------------------ | --------------------------------------------- | ------------------------------------ | --------------------- | ------------------------------------------- | ----------------- | -------------------------------------------- |
-| **Tropos (today)** | £3.99/mo, £34.99/yr                           | not set                              | 7 days                | Plan, tracking, barcode, 5K starter, social | not live          | One plan for lifting, running and food       |
+| **Tropos (today)** | £8.99/mo, £39.99/yr (from 23 Dec 2026)        | not set                              | 7 days                | Plan, tracking, barcode, 5K starter, social | not live          | One plan for lifting, running and food       |
 | Runna              | £17.99/mo, £109.99/yr (from 10 Nov 2026)      | $19.99/mo, $119.99/yr                | 7 days                | Week 1 of a plan                            | 4.8 (36K)         | "5k to Marathon Training"                    |
 | Strava             | £8.99/mo, £54.99/yr                           | $11.99/mo, $79.99/yr                 | 30 days               | Recording, feed, kudos                      | 4.8 (382K)        | "Track & share with friends"                 |
 | Strava + Runna     | £124.99/yr                                    | $149.99/yr                           | 30 days for new users | none                                        | n/a               | Plans plus Strava                            |
@@ -360,13 +361,24 @@ no Android, no chat coach, and no ratings yet.
 
 ## 3. Pricing and packaging for Pro
 
+> **Note, 23 December 2026.** The UK monthly price is now £8.99, and the
+> yearly price stays £39.99, "Save 63%"
+> ([proPlans.ts](../../src/lib/proPlans.ts)). £8.99 is Strava's UK monthly
+> price and about the UK Health & Fitness median. It earns more than £6.99
+> unless about 24 in 100 monthly buyers leave, and it makes the year the
+> plain choice. The trial stays at 7 days. Pro's AI limit is now one
+> allowance of 10 reads a day, photos and typed meals together, in place of
+> 15 of each. Every £6.99 below, and every 15 + 15, is the November
+> recommendation, kept for the argument behind it.
+
 ### 3.1 What Pro is today
 
 - **Price:** £3.99 a month or £34.99 a year when this was written, with
   the yearly plan selected by default and labelled "Save 27%". The owner
-  took this document's UK price (Biz1 call 2), and since 21 November the
-  app's plans are £6.99 and £39.99, "Save 52%" (#3432,
-  [proPlans.ts](../../src/lib/proPlans.ts)). This section's tables still
+  took this document's UK price (Biz1 call 2), and from 21 November the
+  app's plans were £6.99 and £39.99, "Save 52%" (#3432). Since 23 December
+  they are £8.99 and £39.99, "Save 63%"
+  ([proPlans.ts](../../src/lib/proPlans.ts)). This section's tables still
   call the old price "today", since that is what they compare against.
   On the phone the paywall shows only the App Store's own prices, and no
   price or Continue until RevenueCat returns them (#3406,
@@ -386,8 +398,9 @@ no Android, no chat coach, and no ratings yet.
   [App1 row](../../.claude/plans/programme-run-followups.md)).
 - **The AI scan** allowed 100 photo scans and 100 typed meals a day on Pro
   and none on free when this was written. The owner took this document's
-  15 of each (Biz1 call 7), on main since 21 November (#3431,
-  [aiScanQuota.js](../../functions/lib/aiScanQuota.js)).
+  15 of each (Biz1 call 7), on main from 21 November (#3431). Since
+  23 December it is 10 a day, photos and typed meals counted together
+  ([aiScanQuota.js](../../functions/lib/aiScanQuota.js)).
 - **Apple's cut** is 15%: Tropos was accepted into the Small Business
   Program on 18 August 2026
   ([pre-launch backlog](../qa/pre-launch-backlog.md)).
@@ -517,6 +530,7 @@ of the price
 | UK monthly, today                                        | £3.99  | £2.83                |
 | UK yearly, today                                         | £34.99 | £24.78               |
 | UK monthly, recommended                                  | £6.99  | £4.95                |
+| UK monthly, since 23 December 2026                       | £8.99  | £6.37                |
 | UK yearly, recommended                                   | £39.99 | £28.33               |
 | US monthly at today's pound price in dollars (never set) | $3.99  | $3.39                |
 | US yearly at today's pound price in dollars (never set)  | $34.99 | $29.74               |
@@ -609,6 +623,7 @@ the US Stripe row assumes an international card converted to pounds):
 | UK yearly £39.99, Tropos not VAT-registered   | £28.33          | **£39.19** (+38%) | £30.94 (Paddle charges VAT) |
 | UK yearly £39.99, Tropos VAT-registered       | £28.33          | £32.53 (+15%)     | £30.94                      |
 | UK monthly £6.99, not registered              | £4.95           | £6.69 (+35%)      | quoted by Paddle            |
+| UK monthly £8.99, since 23 December 2026      | £6.37           | £8.66 (+36%)      | quoted by Paddle            |
 | US yearly $49.99, no link-out fee             | $42.49          | **$47.16** (+11%) | $46.99                      |
 | US yearly $49.99, if a 5% link-out fee is set | $42.49          | $44.66 (+5%)      | $44.49                      |
 | US monthly $7.99                              | $6.79           | $7.32 (+8%)       | quoted by Paddle            |
@@ -1179,7 +1194,8 @@ A paying subscriber brings £3.22 a month on this mix: two thirds at £28.33
    $0.0061) = **$46 a month**, about fifteen times what a yearly
    subscriber pays. At 15 of each a day the worst case is 30 × 15 ×
    $0.0154 = $6.93, still generous for someone eating five times a day.
-   Lower the cap (done: 15 of each since 21 November, #3431), and test
+   Lower the cap (done: 15 of each from 21 November, #3431, and 10 a day
+   between them since 23 December), and test
    medium image resolution, which halves the image's tokens.
 4. **Apple still takes about as much as all the infrastructure together**
    at 10,000 users (£284 against £299).
@@ -1431,8 +1447,8 @@ prices were found.
 
 ## 8. The ten decisions
 
-1. **The price. Recommend:** UK £6.99 a month and £39.99 a year; US $7.99
-   and $49.99. **Because** the monthly price today lets a race block
+1. **The price** (the UK month went to £8.99 on 23 December 2026, section 3).
+   **Recommend:** UK £6.99 a month and £39.99 a year; US $7.99 and $49.99. **Because** the monthly price today lets a race block
    undercut the yearly plan, £39.99 stays below every app that writes the
    plan for you, and no subscriber holds a price yet (section 3.3).
 2. **The trial and the setup offer (Q72). Recommend:** keep 7 days and one
@@ -1479,7 +1495,8 @@ prices were found.
    $130 to buy through Apple Ads and returns about $37 in year one, and a
    free month on the monthly plan steers people onto the plan they leave
    (sections 3.3, 4.8).
-9. **The AI cap. Recommend:** lower it from 100 to 15 photo scans and 15
+9. **The AI cap** (10 a day, photos and typed meals together, since
+   23 December 2026). **Recommend:** lower it from 100 to 15 photo scans and 15
    typed meals a day, test medium image resolution, and measure real token
    counts in the beta. **Because** Gemini's price doubles on 1 January
    2027, one account at today's cap could cost $46 a month, and heavy

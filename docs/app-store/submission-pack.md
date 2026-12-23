@@ -345,7 +345,7 @@ in App Store Connect. The iPhone paywall shows the App Store's own prices.
 | Reference name     | Tropos Pro Monthly                                                                                       | Tropos Pro Yearly             |
 | Product ID         | `com.tropos.app.pro.monthly`                                                                             | `com.tropos.app.pro.yearly`   |
 | Duration           | 1 month                                                                                                  | 1 year                        |
-| Price (UK)         | £6.99                                                                                                    | £39.99                        |
+| Price (UK)         | £8.99                                                                                                    | £39.99                        |
 | Storefronts        | Base storefront United Kingdom; every other storefront uses App Store Connect's comparable price from it | The same                      |
 | Introductory offer | Free, 1 week, new subscribers                                                                            | Free, 1 week, new subscribers |
 | Review screenshot  | The paywall's plan screen, from the iPhone build                                                         | The same                      |
