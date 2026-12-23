@@ -64,12 +64,19 @@ function pending(uid: string, collection: SessionCollection) {
   return pendingDocumentWrites(uid, `users/${uid}/${collection}`);
 }
 
+/** The sessions of this kind saved on this phone and not yet synced. */
+function queuedCreates(uid: string, collection: SessionCollection): string[] {
+  return pending(uid, collection)
+    .filter((entry) => !entry.merge)
+    .map((entry) => entry.id);
+}
+
 /** Whether this phone holds a session of this kind that has not synced. */
 export function hasQueuedCreate(
   uid: string | null | undefined,
   collection: SessionCollection
 ): boolean {
-  return !!uid && pending(uid, collection).some((entry) => !entry.merge);
+  return !!uid && queuedCreates(uid, collection).length > 0;
 }
 
 /** Whether any write to this kind of session is still waiting to sync. */
@@ -103,11 +110,23 @@ export async function fetchSavedRead<T, W>(
   uid: string,
   window: W
 ): Promise<{ items: T[]; fromCache: boolean }> {
-  const snapshots = await Promise.all(
-    sessionQueries(source, uid, window).map((q) => getDocs(q))
-  );
+  const queries = sessionQueries(source, uid, window);
+  const answers = () => Promise.all(queries.map((q) => getDocs(q)));
+  const waiting = queuedCreates(uid, source.collection);
+  let snapshots = await answers();
+  let docs = uniqueSessionDocs(snapshots.map((snap) => snap.docs));
+  /* A session can sync while the read is on its way: the server answers
+     before the save lands, and the save has left the queue by the time the
+     answer is here, so it is in neither. Now that it has landed, a second
+     read has it. A finish screen reads its week as its own save goes up. */
+  const queued = new Set(queuedCreates(uid, source.collection));
+  const read = new Set(docs.map((doc) => doc.id));
+  if (waiting.some((id) => !queued.has(id) && !read.has(id))) {
+    snapshots = await answers();
+    docs = uniqueSessionDocs(snapshots.map((snap) => snap.docs));
+  }
   const loaded = source
-    .parseDocs(uniqueSessionDocs(snapshots.map((snap) => snap.docs)))
+    .parseDocs(docs)
     .filter((item) => source.inWindow(item, window));
   return {
     items: source.withQueued(uid, loaded, window),
