@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { AlertTriangle } from "lucide-react";
 import { captureError } from "@/lib/errorReporting";
 import { Button } from "@/components/ui/Button";
 interface ErrorBoundaryState {
@@ -49,17 +50,20 @@ export class ErrorBoundary extends Component<
           role="alert"
         >
           <div className="text-center space-y-4 max-w-sm w-full">
-            <p className="text-4xl" aria-hidden="true">
-              Warning
-            </p>
+            <div
+              className="size-14 mx-auto rounded-full bg-destructive/10 text-destructive flex items-center justify-center"
+              aria-hidden="true"
+            >
+              <AlertTriangle className="size-6" />
+            </div>
             <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground break-words">
-              Something went wrong
+              Tropos ran into a problem
             </h1>
 
             <p className="text-sm text-muted-foreground break-words">
               {isDev
                 ? this.state.error?.message || "An unexpected error occurred."
-                : "Try refreshing the app. If it keeps happening, contact support."}
+                : "Your saved training is safe. Reload to get back in, or contact support if this keeps happening."}
             </p>
 
             {isDev && this.state.componentStack && (
@@ -103,7 +107,7 @@ export class ErrorBoundary extends Component<
               }}
               className="w-full px-6 py-3 rounded-xl bg-primary-strong text-primary-foreground font-medium text-sm"
             >
-              Reload App
+              Reload app
             </Button>
 
             <Button

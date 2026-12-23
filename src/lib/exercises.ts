@@ -66,7 +66,7 @@ export const EXERCISES: Exercise[] = [
     commonMistakes: [
       "Flaring the elbows to 90° instead of a ~45° tuck.",
       "Bouncing the bar off the chest instead of a controlled touch.",
-      "Letting the hips lift off the bench to grind a rep.",
+      "Letting the hips lift off the bench to force a rep.",
     ],
     alternatives: ["db-bench", "incline-bench"],
     regressions: ["db-bench", "push-ups"],
@@ -1362,7 +1362,7 @@ export const EXERCISES: Exercise[] = [
       "Lower your chest to your hands, elbows tracking back along your ribs.",
       "Press back up to full extension without sagging hips.",
     ],
-    tip: "Flared elbows grind the shoulders and lose the tricep focus. Keep them tracking back, body straight, and lower your chest to your hands.",
+    tip: "Flared elbows strain the shoulders and lose the tricep focus. Keep them tracking back, body straight, and lower your chest to your hands.",
   },
 
   // ================= LEGS =================

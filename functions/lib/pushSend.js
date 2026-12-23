@@ -77,8 +77,8 @@ function buildStreakNudgeMessage() {
     data: {
       type: "streak",
       route: "/",
-      title: "An evening reminder",
-      body: "Still time to log today if you want to keep the run going.",
+      title: "Still time today",
+      body: "Log a meal or session to keep your streak going.",
     },
   };
 }
@@ -118,8 +118,8 @@ function buildBadgeNudgeMessage() {
     data: {
       type: "badge",
       route: "/",
-      title: "New badge earned",
-      body: "Open Tropos to see it.",
+      title: "New badge",
+      body: "You unlocked a new badge.",
     },
   };
 }
@@ -141,7 +141,7 @@ function buildWeeklyRecapMessage() {
       type: "recap",
       route: "/review",
       title: "Your week, reviewed",
-      body: "Last week in a few cards, and the week ahead.",
+      body: "See how last week went and what’s ahead.",
     },
   };
 }
@@ -161,7 +161,7 @@ function buildFellBehindRecapMessage() {
       type: "fellbehind",
       route: "/program",
       title: "The week ahead",
-      body: "Open Tropos to adjust this week's runs.",
+      body: "Review and adjust this week’s runs.",
     },
   };
 }

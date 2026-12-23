@@ -28,7 +28,7 @@ export const REVIEW_ROUTE = "/review";
 
 export const REVIEW_NOTIFICATION = {
   title: "Your week, reviewed",
-  body: "Last week in a few cards, and the week ahead.",
+  body: "See how last week went and what’s ahead.",
 } as const;
 
 /** The same hour as the server's recap push, which is this reminder when

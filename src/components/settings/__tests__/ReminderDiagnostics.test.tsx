@@ -95,7 +95,7 @@ describe("ReminderDiagnostics — copy hygiene (#851 Phase 1)", () => {
     // "No reminder is scheduled" or a stale local time would be false.
     const next: PendingNotification = {
       id: 3001,
-      title: "An evening reminder",
+      title: "Still time today",
       body: null,
       scheduleAt: "2026-05-28T16:00:00.000Z",
     };

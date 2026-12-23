@@ -2645,7 +2645,7 @@ describe("the RPE row", () => {
       weight: 60,
       sets: 1,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show RPE" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show effort (RPE)" }));
     const row = rpeRow("Set 1");
     const chips = within(row).getAllByRole("radio");
     expect(chips.map((chip) => chip.textContent)).toEqual([
@@ -2676,7 +2676,7 @@ describe("the RPE row", () => {
       weight: 60,
       sets: 1,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show RPE" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show effort (RPE)" }));
     const row = rpeRow("Set 1");
     const first = within(row).getByRole("radio", { name: "6" });
     first.focus();
@@ -2709,7 +2709,7 @@ describe("the RPE row", () => {
       weight: 60,
       sets: 1,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show RPE" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show effort (RPE)" }));
     const row = rpeRow("Set 1");
     const first = within(row).getByRole("radio", { name: "6" });
     first.focus();
@@ -2736,7 +2736,7 @@ describe("an effort rating names the reps left and no weight", () => {
       weight: 60,
       sets: 3,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show RPE" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show effort (RPE)" }));
     const row = rpeRow("Set 1");
     fireEvent.click(within(row).getByRole("radio", { name: "6" }));
     expect(screen.getByText(/4\+ to spare/)).toBeInTheDocument();
@@ -2753,7 +2753,7 @@ describe("an effort rating names the reps left and no weight", () => {
       weight: 8,
       sets: 3,
     });
-    fireEvent.click(screen.getByRole("button", { name: "Show RPE" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show effort (RPE)" }));
     // Each rated set says what it leaves inside its own RPE row.
     for (const set of [1, 3]) {
       const row = rpeRow(`Set ${set}`);
@@ -2828,7 +2828,7 @@ describe("the plan's lines caption the set table", () => {
       true
     );
     expect(
-      follows(screen.getByRole("button", { name: "Show RPE" }), target)
+      follows(screen.getByRole("button", { name: "Show effort (RPE)" }), target)
     ).toBe(true);
     expect(note).toHaveAttribute("placeholder", "Add a note for next time");
   });

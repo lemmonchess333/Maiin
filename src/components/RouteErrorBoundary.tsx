@@ -67,7 +67,7 @@ export default class RouteErrorBoundary extends Component<Props, State> {
               </svg>
             </div>
             <h2 className="text-lg font-semibold text-foreground">
-              {this.props.fallbackTitle || "Something went wrong"}
+              {this.props.fallbackTitle || "Couldn’t load this screen"}
             </h2>
             <p className="text-sm text-muted-foreground">{errorText}</p>
             <div className="flex flex-wrap gap-2 justify-center">

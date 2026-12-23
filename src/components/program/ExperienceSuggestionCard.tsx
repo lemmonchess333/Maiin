@@ -93,8 +93,8 @@ export default function ExperienceSuggestionCard({
             >
               <span className="text-sm text-foreground truncate">{e.name}</span>
               <span className="text-xs font-mono tabular-nums text-muted-foreground shrink-0">
-                {e.sessions} sessions · {Math.round(e.spanDays / 7)} wks · e1RM{" "}
-                {withSign(e.deltaPct, String(Math.abs(e.deltaPct)))}%
+                {e.sessions} sessions · {Math.round(e.spanDays / 7)} wks · Est.
+                max {withSign(e.deltaPct, String(Math.abs(e.deltaPct)))}%
               </span>
             </div>
           ))}
