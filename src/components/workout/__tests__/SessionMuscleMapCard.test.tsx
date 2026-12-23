@@ -72,15 +72,15 @@ describe("SessionMuscleMapCard", () => {
     }
   });
 
-  it("reads each muscle's week so far against its range, with sets to go", () => {
+  it("reads each muscle's week so far against its range, with a number to aim for", () => {
     render(<SessionMuscleMapCard model={MODEL} week={ready(false)} />);
 
     expect(
       screen.getByRole("heading", { name: "This session, in your week" })
     ).toBeInTheDocument();
-    // Four today and four on Monday: 8 of a 10 to 20 range, 2 to go.
+    // Four today and four on Monday: 8 of a 10 to 20 range.
     const spoken = screen.getByText(
-      "Hamstrings: 4 main sets this session. 8 this week, 2 to go, of a range of 10 to 20."
+      "Hamstrings: 4 main sets this session. 8 this week, aim for 10, of a range of 10 to 20."
     );
     // What the eye reads: the sets today, then the week against its range.
     const row = within(spoken.closest("li") as HTMLElement);
@@ -88,7 +88,7 @@ describe("SessionMuscleMapCard", () => {
       row.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
     expect(seen("4 main sets")).toBeInTheDocument();
     // The heading says it is the week, so the row keeps to one line.
-    expect(seen("8 of 10–20 · 2 to go")).toBeInTheDocument();
+    expect(seen("8 this week, aim for 10")).toBeInTheDocument();
     expect(screen.queryByText(/short/)).toBeNull();
     expect(screen.queryByText(/behind/i)).toBeNull();
   });

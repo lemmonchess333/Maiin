@@ -1103,3 +1103,11 @@ Benchmarked against Runna, Hevy, and Strava:
 - **The pace bar has one colour.** It was amber, orange and blue (DS10 call 2). It is a grey line with the target's range on it, coral while the runner is inside it, and the words say "18 s slow". That keeps call 2's reasons (nothing rests on telling two colours apart, coral never means slow) without three colours the rest of the run does not use.
 - **Intervals** open the panel: the steps, then what to do now and what is left of it at the figures' size, in sentence case. It was a box above the buttons.
 - **The locked screen and the treadmill** take the same time, figures and buttons.
+
+### 14aj. The muscle map is our own man (owner, 23 December 2026)
+
+- **Why.** The owner on the live map: "It looks like SVG's drawed it again. It looks so bad compared to the last one." And on what to do: "Can we improve it? I don't just want to reset back to how it was before." The figure was a flat outline with blocks on it, and nothing like the man in the exercise drawings.
+- **One body in the app.** The maps draw the exercise drawings' man, front and back: his outline, a shape for each of the fourteen muscles the plan counts, and the drawing's own ink over both, so a coloured muscle keeps its shading. The lats and the side delts have shapes of their own now; before, they shared the upper back's and the front and rear delts'.
+- **Darker is more, in both themes.** Dark purple did the main work and light purple helped, as the drawings colour it. The live map had them the other way round in dark mode. On Progress the light purple is below the range, the main purple on target, and a deeper one above it.
+- **Bigger.** 320 px tall, from 224, in pixels so double-size text does not push him out of the card; the overview's pair is 160 px, from 126.
+- **Plain words.** "4 this week, aim for 12" where it said "4 of 12–20 · 8 to go", and up to five helping muscles by name before it counts the rest.

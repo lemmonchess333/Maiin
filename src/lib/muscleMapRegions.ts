@@ -1,97 +1,70 @@
 /**
- * Where each judgement muscle sits on the anatomy drawing (Hist7 call 1).
+ * Which shape on the man each judgement muscle lights (Hist7 call 1).
  *
  * The muscle maps light the fourteen muscles the volume model judges
  * (`volumeModel.ts`'s `JudgementMuscle`), the ones Sets per muscle counts,
- * not one coarse group per exercise. The drawing (`anatomyPaths.ts`) has
- * no lat or side-delt shapes of its own, so the lats share the upper back
- * and the side delts share the front and back delts; separate shapes would
- * be new art, which the lock left out. The forearm and adductor regions
- * judge with no muscle, so they stay the body's grey.
- *
- * When two muscles share a region, the region shows the stronger state,
- * by the rank the caller gives (main work over helping; above over on
- * target over below). The rows under each figure say every muscle exactly.
+ * not one coarse group per exercise. The figure (`anatomyPaths.ts`) has a
+ * shape for each of them, on the front, the back or both, so no two share
+ * one. What judges with no muscle (forearms, inner thighs, shins) has no
+ * shape and keeps the body's own colour.
  */
 import type { AnatomyMuscleState } from "@/components/workout/AnatomyFigure";
-import {
-  JUDGEMENT_MUSCLE_ORDER,
-  type JudgementMuscle,
-  type VolumeStatus,
+import type {
+  JudgementMuscle,
+  VolumeStatus,
 } from "@/features/program/volumeModel";
+import type { AnatomyTier } from "./anatomyPaths";
 import type { MuscleWeekView } from "./muscleReadings";
 
-export const JUDGEMENT_REGIONS: Record<JudgementMuscle, readonly string[]> = {
-  Chest: ["chest"],
-  FrontDelts: ["front-deltoids"],
-  SideDelts: ["front-deltoids", "back-deltoids"],
-  RearDelts: ["back-deltoids"],
-  Triceps: ["triceps"],
-  Lats: ["upper-back"],
-  UpperBack: ["upper-back", "trapezius"],
-  LowerBack: ["lower-back"],
-  Biceps: ["biceps"],
-  Quads: ["quadriceps"],
-  Hamstrings: ["hamstring"],
-  Glutes: ["gluteal"],
-  Calves: ["calves"],
-  Abs: ["abs", "obliques"],
+export const JUDGEMENT_REGIONS: Record<JudgementMuscle, string> = {
+  Chest: "chest",
+  FrontDelts: "front-delts",
+  SideDelts: "side-delts",
+  RearDelts: "rear-delts",
+  Triceps: "triceps",
+  Lats: "lats",
+  UpperBack: "upper-back",
+  LowerBack: "lower-back",
+  Biceps: "biceps",
+  Quads: "quads",
+  Hamstrings: "hamstrings",
+  Glutes: "glutes",
+  Calves: "calves",
+  Abs: "abs",
 };
 
-/** A muscle's look on the figure and how strongly it claims a shared
- *  region: the higher `rank` wins. */
-export interface MuscleLook {
-  state: AnatomyMuscleState;
-  rank: number;
-}
-
-/**
- * The drawing's region states from each muscle's look. Muscles with no
- * look are not drawn (the body's grey); a region two muscles share takes
- * the higher-ranked look, and on a tie the muscle first in the judgement
- * order.
- */
+/** The figure's lit shapes from each muscle's look. A muscle with no look
+ *  is left out: it keeps the body's own colour. */
 export function regionStates(
-  looks: ReadonlyMap<JudgementMuscle, MuscleLook>
+  looks: ReadonlyMap<JudgementMuscle, AnatomyMuscleState>
 ): Map<string, AnatomyMuscleState> {
-  const best = new Map<string, MuscleLook>();
-  for (const muscle of JUDGEMENT_MUSCLE_ORDER) {
-    const look = looks.get(muscle);
-    if (!look) continue;
-    for (const region of JUDGEMENT_REGIONS[muscle]) {
-      const held = best.get(region);
-      if (!held || look.rank > held.rank) best.set(region, look);
-    }
-  }
-  return new Map([...best].map(([region, look]) => [region, look.state]));
+  return new Map(
+    [...looks].map(([muscle, look]) => [JUDGEMENT_REGIONS[muscle], look])
+  );
 }
 
 /**
- * The workout card's looks (Hist7 call 2): a muscle that did main work in
- * the bright step, one that only helped in the darker step of the same
- * ramp. The tiers are the drawing's own, so "bright" holds in both themes:
- * the step that stands furthest from the body (lightest on dark's charcoal
- * figure, darkest on light's pale one).
+ * The workout card's looks (Hist7 call 2), as the exercise drawings colour
+ * them: the dark purple for a muscle that did main work, the light one for
+ * a muscle that only helped, the same way round in both themes.
  */
 export function sessionLooks(
   rows: readonly { muscle: JudgementMuscle; main: number; helping: number }[]
-): Map<JudgementMuscle, MuscleLook> {
-  const looks = new Map<JudgementMuscle, MuscleLook>();
+): Map<JudgementMuscle, AnatomyMuscleState> {
+  const looks = new Map<JudgementMuscle, AnatomyMuscleState>();
   for (const row of rows) {
-    if (row.main > 0)
-      looks.set(row.muscle, { state: { tier: "high" }, rank: 2 });
-    else if (row.helping > 0)
-      looks.set(row.muscle, { state: { tier: "low" }, rank: 1 });
+    if (row.main > 0) looks.set(row.muscle, { tier: "mid" });
+    else if (row.helping > 0) looks.set(row.muscle, { tier: "low" });
   }
   return looks;
 }
 
 /**
- * Progress's looks (Hist7 call 3). Judged weeks: on target in the lifting
- * purple, above in the step furthest from the body, below the same purple
- * drawn faint, and a muscle with no sets the body's grey. Before there is
- * a judgement (the first full week, or no full week yet), a muscle with
- * sets is simply trained.
+ * Progress's looks (Hist7 call 3): the more sets, the darker. Judged
+ * weeks: light purple below the range, the main purple on target, the
+ * deepest above it, and the body's own colour for a muscle with no sets.
+ * Before there is a judgement (the first full week, or no full week yet), a
+ * muscle with sets is simply trained.
  */
 export function weekLooks(
   rows: readonly {
@@ -100,22 +73,17 @@ export function weekLooks(
     status?: VolumeStatus;
   }[],
   { judged }: { judged: boolean }
-): Map<JudgementMuscle, MuscleLook> {
-  const looks = new Map<JudgementMuscle, MuscleLook>();
+): Map<JudgementMuscle, AnatomyMuscleState> {
+  const looks = new Map<JudgementMuscle, AnatomyMuscleState>();
   for (const row of rows) {
     if (row.sets <= 0) continue;
-    if (!judged || !row.status) {
-      looks.set(row.muscle, { state: { tier: "mid" }, rank: 1 });
-    } else if (row.status === "high") {
-      looks.set(row.muscle, { state: { tier: "high" }, rank: 3 });
-    } else if (row.status === "optimal") {
-      looks.set(row.muscle, { state: { tier: "mid" }, rank: 2 });
-    } else {
-      looks.set(row.muscle, {
-        state: { tier: "mid", faint: true },
-        rank: 1,
-      });
-    }
+    const tier: AnatomyTier =
+      !judged || !row.status || row.status === "optimal"
+        ? "mid"
+        : row.status === "high"
+          ? "high"
+          : "low";
+    looks.set(row.muscle, { tier });
   }
   return looks;
 }

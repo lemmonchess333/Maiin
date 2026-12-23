@@ -30,7 +30,7 @@ describe("the workout card's words", () => {
     );
   });
 
-  it("counts the rest past four main and three helping muscles", () => {
+  it("counts the rest past four main and four helping muscles", () => {
     expect(
       sessionMuscleSentence([
         { muscle: "Quads", main: 6, helping: 0 },
@@ -44,9 +44,10 @@ describe("the workout card's words", () => {
         { muscle: "FrontDelts", main: 0, helping: 2 },
         { muscle: "RearDelts", main: 0, helping: 1 },
         { muscle: "SideDelts", main: 0, helping: 1 },
+        { muscle: "UpperBack", main: 0, helping: 1 },
       ])
     ).toBe(
-      "Quads, hamstrings, chest, lats and 2 more did the main work. Glutes, triceps, front delts and 2 more helped."
+      "Quads, hamstrings, chest, lats and 2 more did the main work. Glutes, triceps, front delts, rear delts and 2 more helped."
     );
   });
 
@@ -83,11 +84,11 @@ describe("the workout card's words", () => {
     expect(rangeText(RANGE)).toBe("10–20");
   });
 
-  it("has sets to go while the week is going, and is short only once it has ended", () => {
-    expect(weekVerdict(8, RANGE, { ended: false }).text).toBe("2 to go");
+  it("has a number to aim for while the week is going, and is short only once it has ended", () => {
+    expect(weekVerdict(8, RANGE, { ended: false }).text).toBe("aim for 10");
     expect(weekVerdict(8, RANGE, { ended: true }).text).toBe("2 short");
     expect(weekVerdict(12, RANGE, { ended: false }).text).toBe("on target");
-    expect(weekVerdict(24, RANGE, { ended: true }).text).toBe("above range");
+    expect(weekVerdict(24, RANGE, { ended: true }).text).toBe("over 20");
     for (const ended of [false, true]) {
       expect(weekVerdict(0, RANGE, { ended }).text).not.toMatch(/behind/);
     }

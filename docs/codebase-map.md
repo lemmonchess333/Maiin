@@ -407,4 +407,4 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
 - **Toasts:** sonner
 - **Charts:** Recharts (bar charts, line charts in History)
 - **Animations:** Framer Motion (AnimatePresence, motion.div, whileTap)
-- **Body diagram:** the muscle maps (a workout's Muscles worked, Progress's Muscles each week; Hist7) draw `AnatomyFigure` (`src/lib/anatomyPaths.ts`), lit from the plan's judgement muscles by `muscleMapRegions.ts`; react-body-highlighter draws the exercise form demos
+- **Body diagram:** the muscle maps (a workout's Muscles worked, Progress's Muscles each week; Hist7) draw `AnatomyFigure`, the exercise drawings' own man (`src/lib/anatomyPaths.ts`; his outline and muscle shapes are generated into `anatomyFigure.data.ts`, his ink is `src/assets/muscles/`), lit from the plan's judgement muscles by `muscleMapRegions.ts`; react-body-highlighter draws the exercise form demos

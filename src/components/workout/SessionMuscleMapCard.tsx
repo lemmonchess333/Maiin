@@ -1,5 +1,4 @@
 import { useId, useMemo, useState } from "react";
-import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -9,16 +8,10 @@ import { Skeleton } from "@/components/LoadingSkeleton";
 import MuscleFigures from "@/components/muscles/MuscleFigures";
 import MuscleMapLegend from "@/components/muscles/MuscleMapLegend";
 import MuscleRangeBar from "@/components/muscles/MuscleRangeBar";
-import {
-  ANATOMY_BODY_DARK,
-  ANATOMY_BODY_LIGHT,
-  ANATOMY_TIERS_DARK,
-  ANATOMY_TIERS_LIGHT,
-} from "@/lib/anatomyPaths";
+import { ANATOMY_BODY, ANATOMY_TIERS } from "@/lib/anatomyPaths";
 import { JUDGEMENT_MUSCLE_LABEL } from "@/features/program/volumeModel";
 import { regionStates, sessionLooks } from "@/lib/muscleMapRegions";
 import {
-  rangeText,
   sessionMuscleSentence,
   sessionSetsText,
   setsText,
@@ -45,13 +38,13 @@ export interface SessionMuscleMapCardProps {
 /**
  * "Muscles worked" on the finish screen and the saved workout (Hist7 call
  * 2). One sentence names the muscles that did the main work and those
- * that helped; the front and back figures light them in two steps of the
- * lifting ramp, with a key; then "This session, in your week": each muscle
+ * that helped; the exercise drawings' man, front and back, wears the first
+ * in dark purple and the second in light, with a key; then "This session, in your week": each muscle
  * the session worked, its sets today (main, helping) and this week so far
  * against its range, the first six and the rest behind "Show N more".
  *
- * The week is "so far": while it is going a muscle under its floor has sets
- * to go, never a shortfall (`weekVerdict`). Before the week is read the
+ * The week is "so far": while it is going a muscle under its floor has a
+ * number to aim for, never a shortfall (`weekVerdict`). Before the week is read the
  * rows hold its place; when it cannot be read they say the session alone.
  */
 export default function SessionMuscleMapCard({
@@ -60,11 +53,8 @@ export default function SessionMuscleMapCard({
   title = "Muscles worked",
   showFigure = true,
 }: SessionMuscleMapCardProps) {
-  const isDark = useIsDarkTheme();
   const headingId = useId();
   const [expanded, setExpanded] = useState(false);
-  const tiers = isDark ? ANATOMY_TIERS_DARK : ANATOMY_TIERS_LIGHT;
-  const body = isDark ? ANATOMY_BODY_DARK : ANATOMY_BODY_LIGHT;
 
   const regions = useMemo(
     () => regionStates(sessionLooks(model.rows)),
@@ -92,7 +82,7 @@ export default function SessionMuscleMapCard({
     <SessionRow
       key={row.muscle}
       row={row}
-      dot={row.main > 0 ? tiers.high : tiers.low}
+      dot={row.main > 0 ? ANATOMY_TIERS.mid : ANATOMY_TIERS.low}
       week={week.status === "loading" ? "loading" : weekRows?.get(row.muscle)}
       weekEnded={week.status === "ready" && week.ended}
       axisMax={axisMax}
@@ -128,18 +118,21 @@ export default function SessionMuscleMapCard({
           />
           <MuscleMapLegend
             items={[
-              { label: "Main work", style: { backgroundColor: tiers.high } },
+              {
+                label: "Main work",
+                style: { backgroundColor: ANATOMY_TIERS.mid },
+              },
               ...(hasHelping
                 ? [
                     {
                       label: "Helping",
-                      style: { backgroundColor: tiers.low },
+                      style: { backgroundColor: ANATOMY_TIERS.low },
                     },
                   ]
                 : []),
               {
                 label: "Not worked",
-                style: { backgroundColor: body },
+                style: { backgroundColor: ANATOMY_BODY },
                 edged: true,
               },
             ]}
@@ -233,11 +226,7 @@ function SessionRow({
             <span className="text-sm font-bold font-mono tabular-nums text-foreground">
               {setsText(range.weekSets)}
             </span>{" "}
-            of{" "}
-            <span className="font-mono tabular-nums">
-              {rangeText(range.landmark)}
-            </span>{" "}
-            ·{" "}
+            {when},{" "}
             <span
               className={cn(
                 "font-semibold",

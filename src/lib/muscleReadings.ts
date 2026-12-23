@@ -6,8 +6,8 @@
  * Muscles are named as Sets per muscle names them
  * (`JUDGEMENT_MUSCLE_LABEL`), in a plain list: "Quads, hamstrings and
  * lats". Nothing here calls a muscle behind (CODING_STANDARDS' measured
- * rules keep that word off a bad day): a week still going has sets "to
- * go", a finished one is "short", and a range is "below" or "above".
+ * rules keep that word off a bad day): a week still going has a number
+ * to aim for, a finished one is "short", and a range is "below" or "above".
  */
 import {
   JUDGEMENT_MUSCLE_LABEL,
@@ -59,7 +59,7 @@ function namedList(muscles: readonly JudgementMuscle[], max: number): string {
 
 /** How many muscles each half of the session's sentence names. */
 const MAIN_NAMED = 4;
-const HELPED_NAMED = 3;
+const HELPED_NAMED = 4;
 
 /**
  * The workout card's sentence (Hist7 call 2): the muscles that did the
@@ -101,14 +101,14 @@ export interface WeekVerdict {
   status: VolumeStatus;
   /** Sets to reach the floor; 0 once there. */
   short: number;
-  /** "on target", "2 to go", "2 short", "above range". */
+  /** "aim for 10", "on target", "over 20"; a week gone by, "2 short". */
   text: string;
 }
 
 /**
- * Where a muscle's week stands (Hist7 call 2). While the week is going the
- * sets missing from the floor are still "to go"; only a week that has
- * ended can be "short".
+ * Where a muscle's week stands (Hist7 call 2), after its count: "4 this
+ * week, aim for 10". While the week is going a muscle under its range has
+ * a number to aim for; only a week that has ended can be "short".
  */
 export function weekVerdict(
   weekSets: number,
@@ -121,10 +121,10 @@ export function weekVerdict(
     status === "optimal"
       ? "on target"
       : status === "high"
-        ? "above range"
+        ? `over ${setsText(landmark.high)}`
         : ended
           ? `${setsText(short)} short`
-          : `${setsText(short)} to go`;
+          : `aim for ${setsText(landmark.low)}`;
   return { status, short, text };
 }
 

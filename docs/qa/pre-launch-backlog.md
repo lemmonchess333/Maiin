@@ -9232,3 +9232,10 @@ Chromium at 393 and 320 px with a moving location.
       apart in daylight, and dragging the panel down moves the dot with it.
 - [ ] **Lock, then a pocket.** Lock the screen and put the phone away for a
       minute. Passing: it is still locked, and two quick taps unlock it.
+
+## The muscle map's man (23 December 2026)
+
+- [ ] **Both cards on a real iPhone.** Open a saved workout, then Progress ›
+      Lifting. Passing: the man is sharp, his lines sit on the coloured
+      muscles with no gap or fringe, and the light and dark purples can be
+      told apart in both themes.
