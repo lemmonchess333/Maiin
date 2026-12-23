@@ -10,10 +10,9 @@
  *     A score claims a precision the evidence does not have: training by
  *     heart rate variability has small, mostly non-significant effects
  *     for running and none shown for strength.
- *   - Q46 and Q76 (recommended, waiting on the owner): what protects a
- *     person is free, so the training reasons, the question and the easier
- *     session are free; sleep and heart are Pro. That split lives in the
- *     caller, which passes `body: null` for a free account.
+ *   - Q46: what protects a person is free, so all of it is on every
+ *     account, sleep and heart included. `body` is null off the phone and
+ *     until Health has been asked.
  *
  * And Lift4 (5 October 2026), which this keeps: the app says what it knows
  * and never guesses. So every word comes with a fact the person can check
@@ -34,7 +33,7 @@ import { formatDuration } from "@/utils/formatters";
 export type Feel = "good" | "tired" | "rough";
 export type ReadinessWord = "Ready" | "Steady" | "Go easy";
 
-/** Sleep and heart, from Apple Health, for a Pro account. */
+/** Sleep and heart, from Apple Health. */
 export interface BodySignals {
   /** Minutes asleep last night; null when none was recorded. */
   sleepMinutes: number | null;

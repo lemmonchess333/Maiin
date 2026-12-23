@@ -252,7 +252,6 @@ import {
   useTodayReadiness,
 } from "../hooks/useTodayReadiness";
 import { useBodySignals } from "../hooks/useBodySignals";
-import { useSubscription } from "../lib/subscription";
 import { haptic } from "../lib/haptic";
 import {
   distanceLabel,
@@ -1373,11 +1372,10 @@ export default function Run() {
         }
       : null;
 
-  const { isPro } = useSubscription();
   const launchIsHardRun = isScheduledHardRun(launchWorkout);
   const checkLaunchReadiness =
     phase === "waiting" && canFastLaunch && launchIsHardRun;
-  const bodySignals = useBodySignals(isPro && checkLaunchReadiness);
+  const bodySignals = useBodySignals(checkLaunchReadiness);
   const runReadiness = useTodayReadiness(undefined, bodySignals.signals, {
     todayHardRun: checkLaunchReadiness,
   });

@@ -349,11 +349,10 @@ export default function Home() {
   // HealthKit steps (native iOS only; web resolves to status "unavailable"
   // so the priming modal never opens). Steps feed the activity level offer
   // on Food (whole-app grill Q31), so Home asks to connect them only where
-  // they can change the target: a Pro account on the formula's target with
-  // no number of its own (`stepsFeedTheTarget`).
+  // they can change the target: an account on the formula's target with no
+  // number of its own (`stepsFeedTheTarget`).
   const stepsData = useSteps();
   const stepsFeedTarget = stepsFeedTheTarget({
-    isPro,
     adaptiveSource: effectiveTargets.adaptiveSource,
     manualTarget: !!profile?.customCalorieTarget,
   });
@@ -666,13 +665,13 @@ export default function Home() {
   );
   // Readiness above the lift hero's Start (whole-app grill Q41): the
   // morning question, or a word and its fact, and the easier session on a
-  // Steady or Go easy day. Free; sleep and heart from Apple Health join it
-  // for Pro on the phone once Health is asked (Q76, as recommended).
+  // Steady or Go easy day. Sleep and heart from Apple Health join it on the
+  // phone once Health is asked.
   const heroLift = session.lift;
   const heroRun = session.run;
   // A run that waits on Pro is not one the day has to leave legs for.
   const heroRunHard = !heroRun?.locked && isScheduledHardRun(heroRun?.runDay);
-  const bodySignals = useBodySignals(isPro);
+  const bodySignals = useBodySignals();
   const todayReadiness = useTodayReadiness(
     heroLift?.workout ?? undefined,
     bodySignals.signals,

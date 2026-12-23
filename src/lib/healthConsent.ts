@@ -13,6 +13,11 @@
  * bumps HEALTH_DATA_CONSENT_VERSION, and every account that agreed to an
  * older wording is asked again.
  *
+ * The words name what Tropos stores, so they leave out sleep, resting heart
+ * rate and heart rate variability: readiness reads those on the phone each
+ * time and stores nothing (`useBodySignals`). Reading them has its own
+ * question, on its own tap, in Apple Health's sheet.
+ *
  * Two writers, each held to that one shape:
  *   - setup: `completeOnboarding` writes it from the `healthDataConsent`
  *     the app sends beside the plan, and refuses to finish setup without

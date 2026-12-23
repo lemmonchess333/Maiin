@@ -415,7 +415,7 @@ describe("Apple Health permissions and storage match the policy", () => {
     const share = appInfoPlistString("NSHealthShareUsageDescription", "NO");
     const update = appInfoPlistString("NSHealthUpdateUsageDescription", "NO");
     expect(share).toMatch(/step count/);
-    // Readiness reads sleep, resting heart rate and HRV (Pro, when added);
+    // Readiness reads sleep, resting heart rate and HRV, when added;
     // a standard build reads no heart rate during a run.
     expect(share).toMatch(
       /your sleep, resting heart rate and heart rate variability/
@@ -553,7 +553,7 @@ describe("Apple Health permissions and storage match the policy", () => {
     // compared there; the policy says the count is not stored or sent,
     // and the one write the offer makes is the time of a "Keep".
     expect(PRIVACY_PROSE).toMatch(
-      /With Pro, it compares last week’s average with the activity level your calorie target assumes/
+      /It compares last week’s average with the activity level your calorie target assumes/
     );
     expect(PRIVACY_PROSE).not.toMatch(/to show it on Home/);
     expect(STEP_OFFER_HOOK.match(/setDocGuarded\(/g)).toHaveLength(1);

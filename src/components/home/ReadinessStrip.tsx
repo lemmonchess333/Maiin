@@ -5,7 +5,7 @@ import type { Feel, Readiness } from "@/lib/readiness";
  * Signal-only readiness note on Home's hero, above Start.
  *
  * Renders nothing on normal days when no objective fatigue signal fired
- * (unless Pro on the phone can still connect Apple Health). When cross-sport
+ * (unless the phone can still connect Apple Health). When cross-sport
  * load (e.g. hard run or leg day yesterday) or Apple Health sleep/heart data
  * triggers a readiness signal, it states one calm word and the fact behind
  * it, and on a Steady or Go easy day offers the easier session as a quiet
@@ -25,7 +25,7 @@ export default function ReadinessStrip({
   onEasier?: (() => void) | null;
   /** What the easier session changes ("one set less per lift, lighter loads"). */
   easierSummary?: string;
-  /** Pro on the phone, before Health has been asked: one quiet link to add
+  /** On the phone, before Health has been asked: one quiet link to add
    *  sleep and heart. Null hides it. */
   onConnectBody?: (() => Promise<void>) | null;
 }) {

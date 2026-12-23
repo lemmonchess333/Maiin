@@ -84,7 +84,7 @@ export function isScheduledHardRun(
 /**
  * Bidirectional readiness for today's training: this morning's feel answer,
  * yesterday's hard run before a leg-loading lift, yesterday's leg-loading lift
- * before a hard run, and (for Pro accounts on iOS) Apple Health sleep/heart
+ * before a hard run, and (on iOS) Apple Health sleep/heart
  * signals.
  */
 export function useTodayReadiness(
