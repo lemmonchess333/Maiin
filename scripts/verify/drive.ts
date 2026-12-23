@@ -157,9 +157,10 @@ export async function errorCardOnScreen(
   page: Page
 ): Promise<string | undefined> {
   const cards = [
-    page
-      .getByRole("alert")
-      .filter({ hasText: /restart Tropos|Something went wrong/ }),
+    page.getByRole("alert").filter({
+      hasText:
+        /restart Tropos|Something went wrong|Tropos ran into a problem|Couldn['’]t load this screen/,
+    }),
     page.locator('[role="alert"][aria-live="assertive"]'),
   ];
   for (const card of cards) {

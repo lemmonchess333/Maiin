@@ -11,7 +11,7 @@ describe("Monday's recap push", () => {
     const { data } = buildWeeklyRecapMessage();
     expect(data.route).toBe("/review");
     expect(data.title).toBe("Your week, reviewed");
-    expect(data.body).toBe("Last week in a few cards, and the week ahead.");
+    expect(data.body).toBe("See how last week went and what’s ahead.");
   });
 
   it("goes only when a review waits: something logged in the week or before it", async () => {

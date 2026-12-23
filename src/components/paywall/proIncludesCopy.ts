@@ -36,7 +36,7 @@ export const PRO_INCLUDES: readonly string[] = [
  *  account's is read on the phone. */
 export const PRO_FROM_DAY_ONE: readonly string[] = [
   PHOTO_LOGGING,
-  `Meals you type, read by AI, up to ${DAILY_AI_LIMITS.pro.text_ai} a day`,
+  `Natural-language meal logging with AI, up to ${DAILY_AI_LIMITS.pro.text_ai} a day`,
   TRAINING_MACROS,
 ];
 
@@ -47,4 +47,4 @@ export const PRO_FROM_DAY_ONE: readonly string[] = [
  *  on-device parser when there is no Pro (`Food.tsx`), and the barcode
  *  scanner is free on every tier (F2b). */
 export const FREE_KEEPS =
-  "Free keeps your training plan, 5K and 10K race plans, run tracking, and typed and barcode food logging.";
+  "Free keeps your training plan, 5K and 10K race plans, run tracking, food search, and barcode scanning.";

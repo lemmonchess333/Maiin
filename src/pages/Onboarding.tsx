@@ -2663,10 +2663,10 @@ export default function Onboarding() {
               />
               <div className="space-y-3">
                 <h2 className="text-base font-semibold">
-                  Sex for calorie calculation
+                  Sex (used for calorie estimates)
                 </h2>
                 <SegmentedControl<OnboardingDraft["gender"]>
-                  ariaLabel="Sex for calorie calculation"
+                  ariaLabel="Sex (used for calorie estimates)"
                   value={gender}
                   onChange={setGender}
                   options={[

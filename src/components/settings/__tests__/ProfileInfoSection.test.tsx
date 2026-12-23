@@ -89,7 +89,9 @@ describe("ProfileInfoSection — pills use SegmentedControl", () => {
   it("renders the sex for calories as a labelled radiogroup, and no age range", () => {
     renderSection(makeProfile());
     expect(
-      screen.getByRole("radiogroup", { name: "Sex for calorie calculation" })
+      screen.getByRole("radiogroup", {
+        name: "Sex (used for calorie estimates)",
+      })
     ).toBeTruthy();
     expect(screen.queryByRole("radiogroup", { name: "Age range" })).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: "Gender" })).toBeNull();
@@ -98,7 +100,7 @@ describe("ProfileInfoSection — pills use SegmentedControl", () => {
   it("shows the sex the calorie maths reads", () => {
     renderSection(makeProfile({ sex: "female", gender: "male" }));
     const group = screen.getByRole("radiogroup", {
-      name: "Sex for calorie calculation",
+      name: "Sex (used for calorie estimates)",
     });
     const female = screen.getByRole("radio", { name: "Female" });
     expect(female.getAttribute("aria-checked")).toBe("true");
@@ -311,7 +313,7 @@ describe("ProfileInfoSection — pills use SegmentedControl", () => {
   it("handles an unset sex (Not set the one radio checked) without crashing", () => {
     renderSection(makeProfile({ sex: undefined, gender: "unspecified" }));
     const group = screen.getByRole("radiogroup", {
-      name: "Sex for calorie calculation",
+      name: "Sex (used for calorie estimates)",
     });
     const on = group.querySelectorAll('[role="radio"][aria-checked="true"]');
     expect(on).toHaveLength(1);
@@ -791,7 +793,9 @@ describe("ProfileInfoSection — weight and height in the chosen units", () => {
 
   it("shows stone and pounds, and saves whole stone with blank pounds as kg", async () => {
     renderSection(makeProfile({ preferredWeightUnit: "st", weightKg: 75 }));
-    const stoneInput = screen.getByLabelText("Weight, stone") as HTMLInputElement;
+    const stoneInput = screen.getByLabelText(
+      "Weight, stone"
+    ) as HTMLInputElement;
     const lbInput = screen.getByLabelText("Weight, pounds") as HTMLInputElement;
     expect(stoneInput.value).toBe("11");
     expect(lbInput.value).toBe("11.3");

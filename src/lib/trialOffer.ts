@@ -52,7 +52,7 @@ export const TRIAL_OFFER_COPY = {
   /** The macros line said of the plan above it, which has sessions in it
    *  (`TrialPlanCard`): Pro moves fat to carbs on a training day and
    *  keeps the day's calories (`dayIntensity`). */
-  planMacros: "More carbs on your training days, the same calories",
+  planMacros: "Higher carbs on training days, same daily calories",
   dayOne: PRO_FROM_DAY_ONE,
   start: "Start free trial",
   notNow: "Not now",

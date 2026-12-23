@@ -397,8 +397,8 @@ export function useStreakReminderInternal(
 
       await scheduleNotification({
         id: STREAK_NOTIFICATION_ID,
-        title: "An evening reminder",
-        body: "Still time to log today if you want to keep the run going.",
+        title: "Still time today",
+        body: "Log a meal or session to keep your streak going.",
         scheduleAt: fireAt,
       });
     };
