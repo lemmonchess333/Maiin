@@ -17,7 +17,7 @@
  */
 import { captureError } from "./errorReporting";
 
-export const AUTH_ERROR_FALLBACK = "Something went wrong. Try again.";
+export const AUTH_ERROR_FALLBACK = "Couldn’t sign you in. Try again.";
 
 /**
  * The person closed the sign-in sheet: say nothing. The web SDK reports it

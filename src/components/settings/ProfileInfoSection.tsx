@@ -283,7 +283,8 @@ export default function ProfileInfoSection({
     }
     const st = parseNumber(stone);
     const lb = stonePounds.trim() === "" ? 0 : parseNumber(stonePounds);
-    const valid = Number.isInteger(st) && Number.isFinite(lb) && lb >= 0 && lb < 14;
+    const valid =
+      Number.isInteger(st) && Number.isFinite(lb) && lb >= 0 && lb < 14;
     const kg = valid ? stonePoundsToKg(st, lb) : NaN;
     if (!Number.isFinite(kg) || kg < 20 || kg > 350) {
       restore();
@@ -546,10 +547,10 @@ export default function ProfileInfoSection({
 
       <div>
         <span className="text-xs text-muted-foreground">
-          Sex for calorie calculation
+          Sex (used for calorie estimates)
         </span>
         <SegmentedControl
-          ariaLabel="Sex for calorie calculation"
+          ariaLabel="Sex (used for calorie estimates)"
           layout="wrap"
           className="mt-1.5"
           value={sexShown}

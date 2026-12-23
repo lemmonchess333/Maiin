@@ -390,7 +390,7 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       "Half marathon, marathon and ultra plans beyond week 1",
     ]);
     const freeKeeps = screen.getByText(
-      "Free keeps your training plan, 5K and 10K race plans, run tracking, and typed and barcode food logging."
+      "Free keeps your training plan, 5K and 10K race plans, run tracking, food search, and barcode scanning."
     );
     const cta = screen.getByRole("button", { name: "Continue" });
     for (const el of [list, freeKeeps]) {

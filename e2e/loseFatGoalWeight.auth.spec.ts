@@ -139,7 +139,7 @@ test.describe("lose fat with a goal weight", () => {
       await expect(page.getByText(/^Losing → Cut$/)).toBeVisible();
 
       // The target, under maintenance, and the same one the review showed.
-      const maintenance = await chainValue(page, "Base TDEE");
+      const maintenance = await chainValue(page, "Base daily burn");
       const target = await chainValue(page, "Daily target");
       expect(maintenance).toBeGreaterThan(1000);
       expect(target).toBeLessThan(maintenance);

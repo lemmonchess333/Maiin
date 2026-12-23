@@ -175,7 +175,7 @@ export default function NutritionSection({
       inline={inline}
       icon={<Calculator className="size-5 text-primary" />}
       title="Nutrition"
-      subtitle="TDEE, phase, macros"
+      subtitle="Daily calories, goal and macros"
     >
       {/* The TDEE sub-collapsible, on the primitive rather than a
             hand-rolled copy of it. The old markup reproduced
@@ -193,7 +193,7 @@ export default function NutritionSection({
             the point. */}
       <AccordionSection
         icon={<Calculator className="size-5 text-primary" />}
-        title="TDEE calculator"
+        title="Daily burn calculator"
         subtitle={`${formatCalories(tdee.targetCalories)} ${CALORIE_UNIT}/day target`}
       >
         {/* An account with a year of birth has its age worked out from
@@ -300,13 +300,13 @@ export default function NutritionSection({
             <p className="text-lg font-bold text-foreground font-figure tabular-nums">
               {tdee.bmr}
             </p>
-            <p className="text-xs text-muted-foreground">BMR</p>
+            <p className="text-xs text-muted-foreground">Resting burn (BMR)</p>
           </div>
           <div className="bg-muted rounded-lg p-3 text-center chip-edge">
             <p className="text-lg font-bold text-foreground font-figure tabular-nums">
               {tdee.tdee}
             </p>
-            <p className="text-xs text-muted-foreground">TDEE</p>
+            <p className="text-xs text-muted-foreground">Daily burn (TDEE)</p>
           </div>
         </div>
       </AccordionSection>
@@ -447,7 +447,7 @@ export default function NutritionSection({
         >
           <div className="space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>Base TDEE</span>
+              <span>Base daily burn</span>
               <span className="font-mono tabular-nums">
                 {formatCalories(tdee.tdee)} {CALORIE_UNIT}
               </span>

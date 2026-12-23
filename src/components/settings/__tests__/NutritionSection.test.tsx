@@ -894,7 +894,7 @@ describe("NutritionSection — the calorie-target chain", () => {
     const chain = document.getElementById("calorie-targets");
     expect(chain).not.toBeNull();
     // It is the explanation, not just an empty div wearing the id.
-    expect(chain!.textContent).toContain("Base TDEE");
+    expect(chain!.textContent).toContain("Base daily burn");
     expect(chain!.textContent).toContain("Daily target");
   });
 });
@@ -945,7 +945,9 @@ describe("NutritionSection — the age field", () => {
     render(
       <AgeHarness profileAge={profileAge} updateProfile={updateProfile} />
     );
-    fireEvent.click(screen.getByRole("button", { name: /TDEE calculator/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Daily burn calculator/ })
+    );
     const input = screen.getByLabelText("Age") as HTMLInputElement;
     const inUse = () => screen.getByTestId("age-in-use").textContent;
     return { updateProfile, input, inUse };
@@ -979,7 +981,9 @@ describe("NutritionSection — the age field", () => {
         updateProfile={updateProfile}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: /TDEE calculator/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Daily burn calculator/ })
+    );
     expect(screen.queryByLabelText("Age")).toBeNull();
     expect(
       screen.getByText("From your year of birth. Change it in Profile.")

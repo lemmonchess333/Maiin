@@ -58,7 +58,7 @@ export const SETUP = {
   noInjuries: "None",
   weight: "Weight (kg)",
   height: "Height (cm)",
-  sex: "Sex for calorie calculation",
+  sex: "Sex (used for calorie estimates)",
   /** App1 (Q57): the year of birth that replaced the age range. */
   birthYear: "Year of birth",
   name: "Your public display name",

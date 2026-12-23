@@ -137,7 +137,7 @@ function checkoutBanner(status: string | null): CheckoutBanner | null {
   if (status === "error") {
     return {
       kind: "error",
-      message: "Something went wrong with checkout. Try again.",
+      message: "Checkout didn’t complete — no payment was taken. Try again.",
     };
   }
   return null;
@@ -607,13 +607,13 @@ export default function Upgrade() {
               case "food_page":
                 return {
                   heading: "Log a meal from a photo",
-                  sub: "Pro logs a meal from a photo and keeps your calorie target up to date.",
+                  sub: "Snap your plate for instant macros, with a calorie target that adjusts each week.",
                   feature: "ai_food_logging" as const,
                 };
               default:
                 return {
                   heading: "Log a meal from a photo",
-                  sub: "Pro logs a meal from a photo and keeps your calorie target up to date.",
+                  sub: "Snap your plate for instant macros, with a calorie target that adjusts each week.",
                   feature: undefined,
                 };
             }

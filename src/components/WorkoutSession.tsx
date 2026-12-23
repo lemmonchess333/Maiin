@@ -3907,7 +3907,7 @@ export default function WorkoutSession({
                   setShowRPE(!showRPE);
                 }}
               >
-                {showRPE ? "Hide RPE" : "Show RPE"}
+                {showRPE ? "Hide effort (RPE)" : "Show effort (RPE)"}
               </Button>
             </div>
           </Card>
