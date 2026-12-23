@@ -39,9 +39,6 @@ vi.mock("@/components/settings/HeartRateZonesSection", () => ({
 vi.mock("@/components/program/AdjustWeekSheet", () => ({
   default: () => null,
 }));
-vi.mock("@/components/settings/VoiceCuesPref", () => ({
-  default: () => null,
-}));
 
 import SettingsLiftPlan from "../SettingsLiftPlan";
 import SettingsRunPlan from "../SettingsRunPlan";

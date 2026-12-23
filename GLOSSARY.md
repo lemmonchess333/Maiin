@@ -56,6 +56,7 @@ The rule:
 ### Lifting (for cross-reference)
 
 - **workouts** — array of prescribed lift sessions on programState. Each has `dayIndex`, `dayName`, `exercises[]`, `completed`, `skipped`.
+- **the coach** (`coachVoice.ts`, `useWorkoutCoach.ts`, `useAudioCues.ts`) — the voice that talks a person through a session: a recorded one (Lottie or Adam, AI voices) or the phone's own, chosen once for runs, circuits and workouts in Settings › Coach voice. On a run it is on unless switched off, in a circuit on until switched off there, in a workout off until asked for (`liftCues`). A **cue** is one thing it says; what it says is in `runCueCopy.ts`, `circuitSteps.ts` and `liftCues.ts`, and a sentence there is a recording in `src/assets/coach/`.
 - **superset (plan pair)** — two neighbouring lifts a 30 or 45 minute plan writes to be done one set of each, then the rest (Lift22). The first holds its partner's slot (`supersetWith`); `planSupersets.ts` has the rules and `pairSlot.ts` the reading. Distinct from a superset a person makes in a session (Mob1, `superset.ts`), which stays the session's.
 - **weekHistory** — array of archived past weeks, currently storing `{ workouts, weekNumber }`. Proposed extension (Q6): also store `runDays`.
 

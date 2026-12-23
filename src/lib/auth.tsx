@@ -384,10 +384,14 @@ export interface UserProfilePreferences {
   hideWeightNumber?: boolean;
   autoRestTimer?: boolean;
   defaultRestSeconds?: number;
+  /** Whether a run starts with the coach speaking. Absent = on. */
   audioCues?: boolean;
-  /** Who says the run and circuit cues: a recorded coach or the phone's own
-   *  voice (`src/lib/coachVoice.ts`). Absent = not chosen yet, and the
-   *  first run with voice cues on asks. */
+  /** Whether the coach speaks in a workout (`useWorkoutCoach`). Absent = not
+   *  asked yet: they are off, and a workout's first rest asks. */
+  liftCues?: boolean;
+  /** Who the coach is, on a run, in a circuit and in a workout: a recorded
+   *  voice or the phone's own (`src/lib/coachVoice.ts`). Absent = not chosen
+   *  yet, and the first session to have one asks. */
   coachVoice?: CoachVoice;
   /** Permission before food goes to Google's Gemini (meal and label
    *  photos, Pro typed meals): undefined = not asked yet (the first AI

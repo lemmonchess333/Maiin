@@ -17,24 +17,27 @@ const PHONE_VOICE = {
 } as const;
 
 /**
- * Who calls your runs: each voice with a play button to hear it, and a tick
+ * Who calls your sessions: each voice with a play button to hear it, and a tick
  * on the one chosen. `withPhone` adds the phone's own voice, which Settings
- * offers and the question before a first run does not.
+ * offers and the question before a first session does not. `sample` is what
+ * the play button says, a run's split unless given.
  */
 export default function CoachPicker({
   value,
   onChange,
   withPhone = false,
+  sample,
   className,
 }: {
   value: CoachVoice;
   onChange: (next: CoachVoice) => void;
   withPhone?: boolean;
+  sample?: string;
   className?: string;
 }) {
   const groupId = useId();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const preview = useVoicePreview();
+  const preview = useVoicePreview(sample);
   const voices: readonly { id: CoachVoice; name: string; about: string }[] =
     withPhone ? [...COACHES, PHONE_VOICE] : COACHES;
 
@@ -73,7 +76,7 @@ export default function CoachPicker({
             <IconButton
               aria-label={playing ? `Stop ${voice.name}` : `Hear ${voice.name}`}
               variant="ghost"
-              className="rounded-full bg-running/15 text-running hover:bg-running/15 hover:text-running"
+              className="rounded-full bg-muted text-foreground hover:bg-muted hover:text-foreground"
               onClick={() => preview.toggle(voice.id)}
               icon={
                 playing ? (
@@ -124,7 +127,7 @@ export default function CoachPicker({
                 className={cn(
                   "flex size-5 shrink-0 items-center justify-center rounded-full transition-colors duration-150",
                   selected
-                    ? "bg-running text-white"
+                    ? "bg-foreground text-background"
                     : "border border-border/80 bg-transparent"
                 )}
               >

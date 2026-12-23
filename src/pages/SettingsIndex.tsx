@@ -19,6 +19,7 @@ import { m } from "framer-motion";
 import {
   ChevronRight,
   Apple,
+  AudioLines,
   Dumbbell,
   Palette,
   Lock,
@@ -38,6 +39,7 @@ import { pageItemVariant } from "@/components/ui/pageMotion";
 import SettingsAvatar from "@/components/settings/SettingsAvatar";
 import SettingsOfflineBanner from "@/components/settings/SettingsOfflineBanner";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
+import { COACHES, coachVoiceOf } from "@/lib/coachVoice";
 import { haptic } from "@/lib/haptic";
 import { liftUnitLabel, resolveLiftUnit } from "@/lib/liftLoad";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
@@ -81,7 +83,7 @@ const GROUPS: SectionGroup[] = [
       {
         slug: "run-plan",
         label: "Run plan",
-        description: "Goal, run days, voice cues",
+        description: "Goal, run days, zones",
         icon: Route,
         tint: "text-running",
         migrated: true,
@@ -113,6 +115,13 @@ const GROUPS: SectionGroup[] = [
         // (App1 Q26).
         description: "Reminders, activity",
         icon: Bell,
+        migrated: true,
+      },
+      {
+        slug: "coach-voice",
+        label: "Coach voice",
+        description: "Runs, workouts, circuits",
+        icon: AudioLines,
         migrated: true,
       },
       {
@@ -182,6 +191,9 @@ export default function SettingsIndex() {
     account: plan,
   };
   if (profile) {
+    const voice = coachVoiceOf(profile.coachVoice);
+    rowValues["coach-voice"] =
+      COACHES.find((c) => c.id === voice)?.name ?? "Phone’s";
     const liftDays = profile.weekSchedule
       ? profile.weekSchedule.filter(
           (d) => d.type === "lift" || d.type === "both"

@@ -4,7 +4,8 @@
  * Uses AVAudioSession (.playback + .voicePrompt + .duckOthers) so cues keep
  * coming when the phone screen is locked and cleanly duck / restore background
  * music or podcasts. `playClips` plays a coach's recordings (coachPlayer.ts)
- * and `speak` the phone's own voice, in one queue.
+ * and `speak` the phone's own voice, in one queue. `saveClips` keeps a
+ * coach's line as a sound a notification can play.
  *
  * A build without the plugin answers every call with "not implemented"; the
  * first refusal is cached so callers fall back seamlessly to Web Speech.
@@ -28,6 +29,13 @@ export interface TroposRunAudioPlugin {
     clips: number[];
     interrupt?: boolean;
   }): Promise<{ played: boolean }>;
+  /** Joins parts of one sound file into a sound for a notification, in the
+   *  app's `Library/Sounds`: `clips` as in `playClips`. Its file name, or
+   *  none when it could not be made. One is kept at a time. */
+  saveClips(options: {
+    file: string;
+    clips: number[];
+  }): Promise<{ sound?: string }>;
   stop(): Promise<{ ok: boolean }>;
 }
 

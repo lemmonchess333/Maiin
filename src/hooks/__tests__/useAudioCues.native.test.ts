@@ -26,6 +26,10 @@ const nativeState = vi.hoisted(() => ({
         interrupt?: boolean;
       }) => Promise<{ played: boolean }>
     >(),
+  saveClips:
+    vi.fn<
+      (opts: { file: string; clips: number[] }) => Promise<{ sound?: string }>
+    >(),
   stop: vi.fn<() => Promise<{ ok: boolean }>>(),
 }));
 
@@ -42,12 +46,18 @@ vi.mock("@capacitor/core", () => ({
       prime: nativeState.prime,
       speak: nativeState.speak,
       playClips: nativeState.playClips,
+      saveClips: nativeState.saveClips,
       stop: nativeState.stop,
     }),
 }));
 
 import { useAudioCues } from "../useAudioCues";
-import { loadCoach, resetCoachForTests } from "@/lib/coachPlayer";
+import {
+  coachCanSay,
+  loadCoach,
+  resetCoachForTests,
+  saveCueSound,
+} from "@/lib/coachPlayer";
 import { capacitorPlugin } from "@/test/capacitorPlugin";
 import { resetTroposRunAudioForTests } from "@/lib/troposRunAudioPlugin";
 
@@ -69,6 +79,9 @@ beforeEach(() => {
   resetTroposRunAudioForTests();
   resetCoachForTests();
   nativeState.playClips.mockReset().mockResolvedValue({ played: true });
+  nativeState.saveClips
+    .mockReset()
+    .mockResolvedValue({ sound: "coach-warm-0-100.caf" });
   nativeState.native = true;
   nativeState.prime.mockReset().mockResolvedValue({ ok: true });
   nativeState.speak.mockReset().mockResolvedValue({ spoken: true });
@@ -155,6 +168,32 @@ describe("useAudioCues — a coach's recordings on the iPhone", () => {
     );
     expect(nativeState.speak).not.toHaveBeenCalled();
     expect(webSpoken).toEqual([]);
+  });
+
+  /* What a locked phone plays as a rest ends: the app is asleep by then. */
+  it("keeps a line as a sound for a notification, and only a line it has", async () => {
+    expect(await saveCueSound("warm", "Halfway. Go.")).toBe(
+      "coach-warm-0-100.caf"
+    );
+    expect(nativeState.saveClips).toHaveBeenCalledWith({
+      file: expect.stringMatching(/warm.*\.mp3/),
+      clips: [100, 50, 0, 100],
+    });
+    expect(await saveCueSound("warm", "Kennedy shuffle.")).toBeNull();
+    expect(nativeState.saveClips).toHaveBeenCalledTimes(1);
+  });
+
+  it("has no sound to give in an iPhone build that cannot make one", async () => {
+    nativeState.saveClips.mockRejectedValue(new Error("not implemented"));
+    expect(await saveCueSound("warm", "Go.")).toBeNull();
+    nativeState.saveClips.mockResolvedValue({});
+    expect(await saveCueSound("warm", "Go.")).toBeNull();
+  });
+
+  it("knows what a coach has recorded, and says yes until it can tell", () => {
+    expect(coachCanSay("warm", "Go. Halfway.")).toBe(true);
+    expect(coachCanSay("warm", "Kennedy shuffle.")).toBe(false);
+    expect(coachCanSay("bright", "Kennedy shuffle.")).toBe(true);
   });
 
   it("asks for the file's index and never for the sound itself", () => {

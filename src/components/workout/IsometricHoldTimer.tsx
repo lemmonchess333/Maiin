@@ -1,6 +1,6 @@
 // The display register's wide italic cut, as FinishHero loads it.
 import "@fontsource-variable/archivo/wdth-italic.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, Check } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -8,12 +8,16 @@ import { IconButton } from "@/components/ui/IconButton";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
+import { holdCue } from "@/features/program/liftCues";
 
 interface IsometricHoldTimerProps {
   /** Target hold duration in seconds for the current set. */
   targetSeconds: number;
   /** Called when the lifter applies the timed hold to the active set row. */
   onApplySeconds: (seconds: number) => void;
+  /** The coach, when they are on: halfway, the last five seconds, the end.
+   *  Nobody holding a plank can see the screen. */
+  onSay?: (cue: string) => void;
 }
 
 /** Same 240-unit SVG ring geometry as RestRing. */
@@ -41,6 +45,7 @@ function formatHoldClock(seconds: number): string {
 export default function IsometricHoldTimer({
   targetSeconds,
   onApplySeconds,
+  onSay,
 }: IsometricHoldTimerProps) {
   const reducedMotion = useReducedMotion();
   const safeTarget = Math.max(5, Math.round(targetSeconds || 30));
@@ -50,6 +55,8 @@ export default function IsometricHoldTimer({
   const baseMsRef = useRef(0);
   const targetHitRef = useRef(false);
   const lastCountdownSecRef = useRef<number | null>(null);
+  const lastSaidSecRef = useRef<number | null>(null);
+  const say = useEffectEvent((cue: string) => onSay?.(cue));
 
   useEffect(() => {
     if (!running) return;
@@ -58,6 +65,11 @@ export default function IsometricHoldTimer({
       const nextMs = baseMsRef.current + (Date.now() - startedAtRef.current);
       setElapsedMs(nextMs);
       const remainingSec = safeTarget - Math.floor(nextMs / 1000);
+      if (remainingSec >= 0 && lastSaidSecRef.current !== remainingSec) {
+        lastSaidSecRef.current = remainingSec;
+        const cue = holdCue(remainingSec, safeTarget);
+        if (cue) say(cue);
+      }
       if (
         remainingSec >= 1 &&
         remainingSec <= 3 &&
@@ -101,6 +113,7 @@ export default function IsometricHoldTimer({
     baseMsRef.current = 0;
     targetHitRef.current = false;
     lastCountdownSecRef.current = null;
+    lastSaidSecRef.current = null;
     setRunning(false);
     setElapsedMs(0);
   };

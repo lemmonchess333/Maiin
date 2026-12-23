@@ -332,6 +332,7 @@ test.describe("axe", () => {
       "nutrition",
       "notifications",
       "privacy",
+      "coach-voice",
       "units-appearance",
     ]) {
       await open(page, `settings/${section}`, h1);

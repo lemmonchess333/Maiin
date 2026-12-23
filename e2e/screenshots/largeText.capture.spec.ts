@@ -129,6 +129,7 @@ const SETTINGS_PAGES = [
   "shoes",
   "notifications",
   "privacy",
+  "coach-voice",
   "units-appearance",
   "support-legal",
 ] as const;

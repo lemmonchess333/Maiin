@@ -6497,8 +6497,7 @@ suites cover the fold, the links and who sees what; these need a phone.
 ## Settings lists the two plan editors; four pages fold away (Trim1 calls 2 and 7, 2026-11-11)
 
 Affects: the Settings list (ten rows, from twelve), Lift plan (the rest
-timer's two controls and Reset programme at its foot), Run plan (voice
-cues), Account (the plan, AI usage, the three exports and recently deleted
+timer's two controls and Reset programme at its foot), Run plan, Account (the plan, AI usage, the three exports and recently deleted
 meals), and four routes that are now redirects (`/settings/training`,
 `/settings/workout-prefs`, `/settings/subscription`, `/settings/data`).
 Captured in Chromium at 393 and 320 px; a phone has not drawn them.
@@ -6512,9 +6511,9 @@ Captured in Chromium at 393 and 320 px; a phone has not drawn them.
 - [ ] **The rest timer, where it now lives.** On Lift plan, switch
       Auto-start rest timer off, start a workout and finish a set.
       Passing: no timer starts. Switch it back on and it does.
-- [ ] **Voice cues, where they now live.** On Run plan, switch Audio cues
-      off and open a run's setup. Passing: its Run controls line reads
-      "Voice cues off".
+- [ ] **Voice cues, where they now live.** On Settings › Coach voice (its own
+      row since 23 December 2026), switch Runs off and open a run's setup.
+      Passing: its Run controls line reads "Voice cues off".
 - [ ] **The plan on Account.** On a free account, Settings shows "Free"
       on the Account row; Account's first card opens the Pro page. On a
       trial it reads the days left.
@@ -9163,3 +9162,34 @@ smoothly a phone draws it; no phone has shown it.
       the buildings, and its hills button swaps the two.
 - [ ] **From the Watch.** End a run on the Watch with the phone locked in a
       pocket, then open the phone: the finish screen, not the flight.
+
+## The coach in a workout, and a rest's end that sounds (23 December 2026)
+
+Affects: a lifting workout (`useWorkoutCoach`, `liftCues.ts`, the rest band,
+the hold timer), the notification a rest's end sends when the phone is locked
+(`restTimerNotification.ts`), and `TroposRunAudioPlugin.saveClips`, which
+writes the coach's line as a sound file for it. Off until asked for. Unit
+tests cover what is said and when; only an iPhone plays it. Needs a
+TestFlight build from this change onwards.
+
+- [ ] **The rest's end can be heard with the phone locked, coach off.** Allow
+      notifications, log a set, lock the phone with the ring switch on.
+      Passing: "Rest over" arrives with the phone's own alert sound. Before
+      this change it arrived in silence.
+- [ ] **Locked, coach on.** In the workout tap the speaker at the top, pick a
+      voice, log a set and lock the phone. Passing: as the rest ends the
+      notification plays the coach's own line, "Set 2. 8 reps.", whole and
+      without a click, and the next set's says its own line, not the one
+      before. With the ring switch on silent it makes no sound, as any
+      notification.
+- [ ] **On screen, over music.** Start music, turn the coach on and log sets
+      through a change of exercise. Passing: the coach names the next
+      exercise, its weight and reps, music lowers under it and comes back,
+      and a rest ends with the coach alone, no chime. The screen stays awake
+      while a rest runs.
+- [ ] **Asked once.** On an account that has never answered, log the first
+      set. Passing: "Hear your next set" sits over the countdown; Not now
+      takes it away for good, in the next workout too.
+- [ ] **A hold.** Turn the coach on and start a plank's timer. Passing:
+      "Halfway", then five to one in time with the seconds on screen, then
+      "Done".

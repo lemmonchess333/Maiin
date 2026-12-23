@@ -4,10 +4,11 @@
  * by the sentence as the app writes it: "3K. Pace 5:44." is the clips "3K."
  * and "Pace 5:44.".
  *
- * Three kinds of sentence are two clips, joined where a person pauses. A
+ * Four kinds of sentence are two clips, joined where a person pauses. A
  * pace, so that the word "Pace" is held once and not a thousand times; and
- * two with too many forms to record each, a gap to the ghost past a minute
- * and a repeat in a session longer than the plan's own go.
+ * three with too many forms to record each, a gap to the ghost past a
+ * minute, a repeat in a session longer than the plan's own go, and a
+ * lift's weight and reps.
  *
  * `scripts/voice/coachScript.ts` lists every sentence to record, and its
  * test holds the recordings to it.
@@ -21,11 +22,13 @@ export function sentencesOf(cue: string): string[] {
     .filter(Boolean);
 }
 
-/** "Pace 5:44.", "1 minute 4 seconds ahead." and "Rep 14 of 20.". */
+/** "Pace 5:44.", "1 minute 4 seconds ahead.", "Rep 14 of 20." and
+ *  "82.5 kilos, 8 reps.". */
 const IN_TWO = [
   /^(Pace) (\d+:\d+\.)$/,
   /^(\d+ minutes?) (\d+ seconds? .+)$/,
   /^(Rep \d+) (of \d+\.)$/,
+  /^([\d.]+ (?:kilo|pound)s?,) (.+)$/,
 ];
 
 /** The clips one sentence plays, or null when it was not recorded. */

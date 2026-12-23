@@ -33,6 +33,7 @@ import {
   scheduleNotification,
   cancelNotification,
   hasNotificationPermission,
+  DEFAULT_SOUND,
 } from "@/lib/notifications";
 
 /** 3000-range = event-driven notifications (see MEAL_NOTIFICATION_IDS'
@@ -68,10 +69,16 @@ export function restNotificationDelaySeconds(args: {
 /**
  * Schedule the rest-end notification `delaySeconds` from now. Returns
  * true when actually scheduled (native + permission granted).
+ *
+ * It makes a sound: the coach's line for the next set when there is one
+ * (`saveCueSound`), the phone's own alert otherwise. The phone is locked or
+ * in a pocket, where a banner alone is missed; it had no sound until
+ * 23 December 2026.
  */
 export async function scheduleRestEndNotification(
   delaySeconds: number,
-  exerciseName?: string
+  exerciseName?: string,
+  sound?: string | null
 ): Promise<boolean> {
   if (!isNativePlatform()) return false;
   if (!(await hasNotificationPermission())) return false;
@@ -80,6 +87,7 @@ export async function scheduleRestEndNotification(
     title: "Rest over",
     body: exerciseName ? `Back to ${exerciseName}.` : "Time for your next set.",
     scheduleAt: new Date(Date.now() + delaySeconds * 1000),
+    sound: sound ?? DEFAULT_SOUND,
   });
 }
 

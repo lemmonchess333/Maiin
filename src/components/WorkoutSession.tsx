@@ -54,6 +54,8 @@ import {
   ChevronDown,
   Pin,
   PinOff,
+  Volume2,
+  VolumeX,
   Watch,
 } from "lucide-react";
 import type { Exercise } from "@/lib/exercises";
@@ -90,6 +92,7 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import ExerciseRowSummary from "@/components/program/ExerciseRowSummary";
 import LoweredLine from "@/components/program/LoweredLine";
 import StretchedLine from "@/components/program/StretchedLine";
+import CoachVoiceSheet from "@/components/run/CoachVoiceSheet";
 import EditSetSheet from "@/components/workout/EditSetSheet";
 import SetTypeChip from "@/components/workout/SetTypeChip";
 import { sessionRecords } from "@/features/program/sessionRecords";
@@ -193,6 +196,9 @@ import { logger } from "@/lib/logger";
 import { useScrollEdges } from "@/hooks/useScrollEdges";
 import WorkoutProgress from "@/components/workout/WorkoutProgress";
 import WorkoutRestTimer from "@/components/workout/WorkoutRestTimer";
+import WorkoutCoachOffer from "@/components/workout/WorkoutCoachOffer";
+import { useWorkoutCoach } from "@/hooks/useWorkoutCoach";
+import { cuedSetAt, liftSampleCue } from "@/features/program/liftCues";
 import { unlockRestAudio } from "@/lib/restAudio";
 import SetCheck from "@/components/workout/SetCheck";
 import { sessionLeadArt } from "@/lib/formArtCutouts";
@@ -1440,6 +1446,15 @@ export default function WorkoutSession({
       }
     : undefined;
 
+  /* The coach says the same set, once they are switched on. */
+  const coach = useWorkoutCoach({
+    next: sessionComplete
+      ? null
+      : cuedSetAt(day.exercises, setLogs, cursorSet, liftUnit),
+    resting: isResting && !sessionComplete,
+    finished: sessionComplete,
+  });
+
   /* The lift's Live Activity (Wid2 call 2): the session's drawing and the
      set the cursor is on, from the first set to the finish, which takes
      it away at once. A rest reaches it from the rest band. */
@@ -1527,9 +1542,10 @@ export default function WorkoutSession({
   /* A warm-up is briefly rested (`WARMUP_REST_SECONDS`), as the plan's
      session length counts it; a working set gets the per-exercise override
      when set, otherwise the lift's planned rest. */
+  const coachOn = coach.on;
   const startRest = useCallback(
     (exercise: ProgramExercise | undefined, afterWarmup = false) => {
-      unlockRestAudio();
+      if (!coachOn) unlockRestAudio();
       const customSeconds = exercise
         ? restOverrides[exercise.exerciseId]
         : undefined;
@@ -1552,7 +1568,7 @@ export default function WorkoutSession({
         target,
       });
     },
-    [fixedRest, sessionMinutes, restOverrides]
+    [coachOn, fixedRest, sessionMinutes, restOverrides]
   );
 
   const stopRest = useCallback(() => setRest(null), []);
@@ -2019,6 +2035,16 @@ export default function WorkoutSession({
     const turn = members
       ? nextInSuperset(updatedLogs, members, targetExIdx, set.type === "warmup")
       : null;
+    coach.logged({
+      best: earnedNewBest,
+      done: cuedSetAt(
+        day.exercises,
+        updatedLogs,
+        { exerciseIndex: targetExIdx, setIndex: setIdx },
+        liftUnit
+      ),
+      then: cuedSetAt(day.exercises, updatedLogs, turn ?? next, liftUnit),
+    });
     const takeTurn = (to: NonNullable<typeof turn>) => {
       setCurrentExIndex(to.exerciseIndex);
       setCurrentSetIndex(to.setIndex);
@@ -2947,6 +2973,13 @@ export default function WorkoutSession({
             nothingToLoad: nothingToLoad(day.exercises),
           })}
         />
+        <CoachVoiceSheet
+          inWorkout
+          open={coach.choosing}
+          sample={liftSampleCue(liftUnit)}
+          onStart={coach.choose}
+          onDismiss={coach.dismissChoice}
+        />
         {editingSet && (
           <EditSetSheet
             set={setLogs[editingSet.exIdx][editingSet.setIdx]}
@@ -3056,6 +3089,26 @@ export default function WorkoutSession({
                   Finish
                 </Button>
               )}
+              {/* One name, its state in aria-pressed, as a circuit's. */}
+              <IconButton
+                variant="ghost"
+                aria-label="Coach"
+                aria-pressed={coach.on}
+                onClick={() => {
+                  haptic("light");
+                  coach.toggle();
+                }}
+                icon={
+                  coach.on ? (
+                    <Volume2 className="size-5" aria-hidden="true" />
+                  ) : (
+                    <VolumeX
+                      className="size-5 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                  )
+                }
+              />
               <IconButton
                 variant="ghost"
                 aria-label="Close workout"
@@ -3377,6 +3430,7 @@ export default function WorkoutSession({
                       seconds
                     )
                   }
+                  onSay={coach.say}
                 />
               </Suspense>
             </RevealBoundary>
@@ -4093,6 +4147,18 @@ export default function WorkoutSession({
                 transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
                 className="pointer-events-auto shrink-0 border-t border-border/50 bg-background"
               >
+                {coach.offered && rest.id === 1 && (
+                  <WorkoutCoachOffer
+                    onAccept={() => {
+                      haptic("light");
+                      coach.accept();
+                    }}
+                    onDecline={() => {
+                      haptic("light");
+                      coach.decline();
+                    }}
+                  />
+                )}
                 <WorkoutRestTimer
                   key={rest.id}
                   startedAt={rest.startedAt}
@@ -4102,6 +4168,7 @@ export default function WorkoutSession({
                   onStop={stopRest}
                   onTargetChange={syncRestTarget}
                   onAnnounce={announceRest}
+                  coach={coach.rest}
                 />
               </m.div>
             )}

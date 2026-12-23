@@ -19,7 +19,7 @@ import { clipsForCue } from "./coachLines";
 import type { Coach } from "./coachVoice";
 import { logger } from "./logger";
 import { troposRunAudio } from "./troposRunAudioPlugin";
-import { webAudio } from "./webAudio";
+import { webAudio, webAudioSoon } from "./webAudio";
 
 const FILES: Record<Coach, { audio: string; index: string }> = {
   bright: { audio: brightAudio, index: brightIndex },
@@ -85,6 +85,49 @@ export function loadCoach(coach: Coach): Promise<void> {
   return started;
 }
 
+/** Where in the coach's file a cue's clips are, or null when any part of it
+ *  was not recorded or the coach is not loaded yet. */
+function rangesOf(
+  coach: Coach,
+  cue: string
+): (readonly [number, number])[] | null {
+  const recording = ready.get(coach);
+  if (!recording) return null;
+  const names = clipsForCue(cue, (clip) => recording.clips.has(clip));
+  return names && names.map((name) => recording.clips.get(name)!);
+}
+
+/** Whether a coach has a line recorded, for a caller with a plainer one to
+ *  use instead. Yes until the coach is loaded and can tell. */
+export function coachCanSay(coach: Coach, cue: string): boolean {
+  return !ready.has(coach) || rangesOf(coach, cue) !== null;
+}
+
+/**
+ * Keeps a cue as a sound a notification can play, for the moment the app is
+ * asleep behind a locked screen and cannot speak. Its file name, or null on
+ * the web, for a line nobody recorded, and in an iPhone build without it.
+ */
+export async function saveCueSound(
+  coach: Coach,
+  cue: string
+): Promise<string | null> {
+  const native = troposRunAudio();
+  if (!native) return null;
+  await loadCoach(coach);
+  const ranges = rangesOf(coach, cue);
+  if (!ranges) return null;
+  try {
+    const { sound } = await native.saveClips({
+      file: FILES[coach].audio,
+      clips: ranges.flat(),
+    });
+    return sound ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /* ── Web Audio ───────────────────────────────────────────────────────── */
 
 /** When the last clip queued ends, on the context's clock. */
@@ -120,7 +163,7 @@ async function playOnWeb(
   bytes: ArrayBuffer,
   ranges: readonly (readonly [number, number])[]
 ): Promise<boolean> {
-  const ctx = webAudio();
+  const ctx = await webAudioSoon();
   if (!ctx) return false;
   // decodeAudioData takes its buffer, so each clip is a copy of its bytes.
   const clips = await Promise.all(
@@ -152,9 +195,8 @@ export async function playCue(
 ): Promise<number> {
   const recording = ready.get(coach);
   if (!recording) return 0;
-  const names = clipsForCue(cue, (clip) => recording.clips.has(clip));
-  if (!names) return 0;
-  const ranges = names.map((name) => recording.clips.get(name)!);
+  const ranges = rangesOf(coach, cue);
+  if (!ranges) return 0;
   const seconds =
     ranges.reduce((sum, [, length]) => sum + length, 0) / BYTES_PER_SECOND;
   try {

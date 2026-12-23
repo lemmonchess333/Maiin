@@ -320,7 +320,7 @@ suite("users/{uid}, the health-details agreement", () => {
   });
 });
 
-/* Who says the run and circuit cues: one of COACH_VOICES, or nothing yet. */
+/* Who the coach is: one of COACH_VOICES, or nothing yet. */
 suite("users/{uid} update: the coach's voice", () => {
   async function write(uid: string, coachVoice: unknown) {
     await seedProfile(uid);
@@ -356,6 +356,22 @@ suite("users/{uid} update: the coach's voice", () => {
         coachVoice: "robot",
       })
     );
+  });
+});
+
+/* Whether the coach speaks in a workout: yes, no, or not asked. */
+suite("users/{uid} update: the coach in workouts", () => {
+  async function write(uid: string, liftCues: unknown) {
+    await seedProfile(uid);
+    const db = env.authenticatedContext(uid).firestore();
+    return setDoc(doc(db, `users/${uid}`), { liftCues }, { merge: true });
+  }
+
+  it("accepts an answer and refuses anything else", async () => {
+    await assertSucceeds(write("lc-yes", true));
+    await assertSucceeds(write("lc-no", false));
+    await assertFails(write("lc-words", "on"));
+    await assertFails(write("lc-null", null));
   });
 });
 
@@ -522,6 +538,7 @@ suite("registry ↔ engine", () => {
     // with that shape; the question stays admission.
     const admittedAs: Record<string, unknown> = {
       healthDataConsent: { at: serverTimestamp(), version: 1 },
+      liftCues: true,
     };
     for (const field of CLIENT_WRITABLE_PROFILE_FIELDS) {
       if (skip.has(field)) continue;

@@ -324,9 +324,9 @@ service cloud.firestore {
         || usageAnalyticsValid();
     }
 
-    /* coachVoice is who says the run and circuit cues, one of
-       COACH_VOICES (src/lib/coachVoice.ts). Absent or null means not
-       chosen: the first run with voice cues on asks. */
+    /* coachVoice is who the coach is, one of COACH_VOICES
+       (src/lib/coachVoice.ts). Absent or null means not chosen: the first
+       session to have a coach asks. */
     function coachVoiceValid() {
       return !('coachVoice' in request.resource.data)
         || request.resource.data.coachVoice == null
@@ -337,6 +337,19 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys()
           .hasAny(['coachVoice'])
         || coachVoiceValid();
+    }
+
+    /* liftCues is whether the coach speaks in a workout. Absent means not
+       asked yet: a workout's first rest asks (useWorkoutCoach.ts). */
+    function liftCuesValid() {
+      return !('liftCues' in request.resource.data)
+        || request.resource.data.liftCues is bool;
+    }
+
+    function liftCuesUnchangedOrValid() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['liftCues'])
+        || liftCuesValid();
     }
 
     /* Photo URL value gate — shared by every field a client writes that
@@ -771,7 +784,7 @@ service cloud.firestore {
         'preferredHeightUnit', 'darkMode', 'onboardingComplete', 'trialExpiresAt',
         'subscriptionTier', 'stripeCustomerId', 'stripeSubscriptionId',
         'program', 'targetCalories', 'targetProtein',
-        'autoRestTimer', 'defaultRestSeconds', 'audioCues', 'coachVoice',
+        'autoRestTimer', 'defaultRestSeconds', 'audioCues', 'liftCues', 'coachVoice',
         'hideSharedRouteEnds',
         'showStreakOnProfile',
         // Soc11 share answers, per type. Value-gated by shareDefaultsValid()
@@ -908,6 +921,7 @@ service cloud.firestore {
         && approveFollowersValid()
         && usageAnalyticsValid()
         && coachVoiceValid()
+        && liftCuesValid()
         && racePlanFreeWeekUsedValid();
       allow update: if isOwner(uid)
         && !isWriteFrozen(uid)
@@ -922,6 +936,7 @@ service cloud.firestore {
         && approveFollowersUnchangedOrValid()
         && usageAnalyticsUnchangedOrValid()
         && coachVoiceUnchangedOrValid()
+        && liftCuesUnchangedOrValid()
         && racePlanFreeWeekUsedUnchangedOrValid();
       // No client delete. Account deletion runs on the server with the
       // Admin SDK (deleteMyAccount), and nothing in the app deletes this

@@ -175,6 +175,9 @@ const SettingsLiftPlan = lazyRetry(
 const SettingsNutrition = lazyRetry(
   () => import("@/pages/settings/SettingsNutrition")
 );
+const SettingsCoachVoice = lazyRetry(
+  () => import("@/pages/settings/SettingsCoachVoice")
+);
 const SettingsUnitsAppearance = lazyRetry(
   () => import("@/pages/settings/SettingsUnitsAppearance")
 );
@@ -817,6 +820,14 @@ function SignedInRoutes({
                             element={
                               <RouteErrorBoundary>
                                 <SettingsNutrition />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/coach-voice"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsCoachVoice />
                               </RouteErrorBoundary>
                             }
                           />

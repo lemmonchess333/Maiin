@@ -11,7 +11,9 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CoachPicker from "../CoachPicker";
-import VoiceCuesPref from "@/components/settings/VoiceCuesPref";
+import { MemoryRouter } from "react-router-dom";
+import SettingsCoachVoice from "@/pages/settings/SettingsCoachVoice";
+import { liftSampleCue } from "@/features/program/liftCues";
 import type { UserProfile } from "@/lib/auth";
 import { COACHES, coachSampleCue, DEFAULT_COACH } from "@/lib/coachVoice";
 
@@ -21,7 +23,9 @@ const h = vi.hoisted(() => ({
   spoken: [] as string[],
   stops: 0,
   toasts: [] as string[],
+  auth: {} as Record<string, unknown>,
 }));
+vi.mock("@/lib/auth", () => ({ useAuth: () => h.auth }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/hooks/useDistanceUnit", () => ({ useDistanceUnit: () => "km" }));
 vi.mock("@/lib/coachPlayer", () => ({
@@ -119,16 +123,16 @@ describe("CoachPicker", () => {
   });
 });
 
-describe("Settings › Run plan: the coach", () => {
+describe("Settings › Coach voice", () => {
   const show = (profile: Partial<UserProfile>, ok = true) => {
     const updateProfile = vi.fn(async () =>
       ok ? ({ ok: true } as const) : ({ ok: false, error: null } as const)
     );
+    h.auth = { profile: { uid: "u1", ...profile }, updateProfile };
     render(
-      <VoiceCuesPref
-        profile={profile as UserProfile}
-        updateProfile={updateProfile}
-      />
+      <MemoryRouter>
+        <SettingsCoachVoice />
+      </MemoryRouter>
     );
     return updateProfile;
   };
@@ -159,5 +163,32 @@ describe("Settings › Run plan: the coach", () => {
   it("says the coaches are AI voices", () => {
     show({});
     expect(screen.getByText(/are AI voices/)).toBeInTheDocument();
+  });
+
+  it("switches them on for runs and for workouts, each on its own", async () => {
+    const updateProfile = show({});
+    const runs = screen.getByRole("switch", { name: "Coach on runs" });
+    const workouts = screen.getByRole("switch", { name: "Coach in workouts" });
+    // A run has always started with them; a workout asks first.
+    expect(runs).toBeChecked();
+    expect(workouts).not.toBeChecked();
+    await act(async () => {
+      fireEvent.click(workouts);
+      fireEvent.click(runs);
+    });
+    expect(updateProfile.mock.calls).toEqual([
+      [{ liftCues: true }],
+      [{ audioCues: false }],
+    ]);
+    expect(runs).not.toBeChecked();
+    expect(workouts).toBeChecked();
+  });
+
+  it("lets someone who doesn't run hear a workout's line", async () => {
+    show({
+      weekSchedule: [{ day: 1, type: "lift" }],
+    });
+    await tap(`Hear ${first.name}`);
+    expect(h.played).toEqual([[first.id, liftSampleCue("kg")]]);
   });
 });

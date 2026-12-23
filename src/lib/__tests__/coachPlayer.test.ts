@@ -136,7 +136,6 @@ describe("a coach on the web", () => {
     await ready();
     expect(await playCue("bright", "Go.")).toBe(0);
     allowed = true;
-    expect(await playCue("bright", "Go.")).toBe(0);
     expect(await playCue("bright", "Go.")).toBeGreaterThan(0);
   });
 

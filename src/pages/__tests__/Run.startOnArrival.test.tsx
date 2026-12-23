@@ -612,7 +612,7 @@ describe("the first run asks who is coaching", () => {
   it("says they are AI voices, and where to change the choice", async () => {
     await open(HOME_START);
     expect(question()).toHaveTextContent(/are AI voices/);
-    expect(question()).toHaveTextContent(/in Settings, under Run plan/);
+    expect(question()).toHaveTextContent(/in Settings, under Coach voice/);
   });
 
   it("asks nothing of someone who has chosen", async () => {

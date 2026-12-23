@@ -65,6 +65,7 @@ const ROUTES = [
   "settings/shoes",
   "settings/notifications",
   "settings/privacy",
+  "settings/coach-voice",
   "settings/units-appearance",
 ] as const;
 
