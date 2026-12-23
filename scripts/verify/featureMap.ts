@@ -658,10 +658,15 @@ export const FEATURES: Feature[] = [
     steps: [
       { goto: "run/rich-r0" },
       { see: { role: "button", name: "Share", exact: true } },
+      { see: { role: "button", name: "Run this route again" } },
+      { click: { role: "button", name: "Export run", exact: true } },
+      { see: { role: "button", name: /^GPX file/ } },
     ],
     expected:
       "A saved run: the route on its map (with the map's credit), the " +
-      "distance, time and pace, the splits, and Share.",
+      "distance, time and pace, the splits, and Share; then one button to " +
+      "run it again over a list of the rest, and the sheet its Export row " +
+      "opens, with a GPX and a TCX file.",
   },
 
   /* ── Social ─────────────────────────────────────────────────── */
