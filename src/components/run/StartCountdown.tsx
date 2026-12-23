@@ -1,5 +1,4 @@
 // The display register's wide italic cut, as FinishHero loads it.
-import "@fontsource-variable/archivo/wdth-italic.css";
 
 /**
  * Run27 (1): the 3-2-1 between Start and the run, on the run screen's dark

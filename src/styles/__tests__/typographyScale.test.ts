@@ -137,7 +137,7 @@ describe("typography scale contracts", () => {
     }
   });
 
-  it("caps UI extrabold at Barlow 700, disables faux-bold, and reserves Archivo for --font-arena", () => {
+  it("caps UI extrabold at Barlow 700, disables faux-bold, and sets clocks and finishes in the UI face", () => {
     const barlowCss = readFileSync(
       resolve(srcRoot, "styles/barlow.css"),
       "utf8"
@@ -148,11 +148,52 @@ describe("typography scale contracts", () => {
     );
     expect(indexCss).toMatch(/--font-weight-extrabold:\s*700;/);
     expect(indexCss).toMatch(/font-synthesis-weight:\s*none;/);
-    expect(indexCss).toMatch(/--font-arena:\s*"Archivo Variable"/);
     expect(componentsCss).toMatch(
-      /\.ds-display-figure\s*\{[^}]*font-family:\s*var\(--font-arena\)/
+      /\.ds-display-figure\s*\{[^}]*font-family:\s*var\(--font-figure\)/
+    );
+    expect(componentsCss).not.toMatch(
+      /\.ds-display-figure[^{]*\{[^}]*font-style:\s*italic/
     );
     expect(barlowCss).not.toMatch(/font-weight:\s*800;/);
     expect(barlowCss).not.toContain("barlow-latin-800-normal");
+  });
+
+  /* The slanted Archivo began on the finish screens and share cards, and by
+     December 2026 it was in the rest timer, the holds, the circuit clock and
+     the live run too. The owner: "it looks like we've joined 4 different
+     apps all together into one screen". Every screen's words and figures are
+     Barlow now; these are the places a second face still belongs. */
+  it("keeps Archivo to words over a photograph, medals and share cards", () => {
+    const ALLOWED = new Set([
+      "components/home/SessionHero.tsx",
+      "components/share/ShareCardRenderer.tsx",
+      "features/challenges/MedalArt.tsx",
+      "features/challenges/MedalShareCard.tsx",
+      "features/streaks/medalTextures.ts",
+      "styles/archivo-cover.css",
+      "styles/components.css",
+    ]);
+    const SETS_IT =
+      /["']@fontsource-variable\/archivo|["']@\/styles\/archivo-cover|["']Archivo (?:Variable|Cover)["']|--font-arena/;
+    const found: string[] = [];
+    const visit = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const full = resolve(dir, name);
+        if (statSync(full).isDirectory()) {
+          if (!["__tests__", "test", "dev"].includes(name)) visit(full);
+        } else if (/\.(?:tsx?|css)$/.test(name)) {
+          if (SETS_IT.test(readFileSync(full, "utf8")))
+            found.push(relative(srcRoot, full));
+        }
+      }
+    };
+    visit(srcRoot);
+    expect(found.sort()).toEqual([...ALLOWED].sort());
+    // The stylesheet's one use is the title over Home's and Train's photo.
+    const uses = readFileSync(
+      resolve(srcRoot, "styles/components.css"),
+      "utf8"
+    ).match(/font-family:\s*"Archivo/g);
+    expect(uses).toHaveLength(1);
   });
 });

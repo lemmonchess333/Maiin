@@ -1,4 +1,3 @@
-import "@fontsource-variable/archivo/wdth-italic.css";
 import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { m } from "framer-motion";
@@ -170,12 +169,10 @@ export default function AnniversaryReveal({
           }
         >
           <span
-            className="font-figure font-black italic tabular-nums leading-none"
+            className="font-figure font-bold tabular-nums leading-none"
             style={{
-              fontFamily: "var(--font-arena)",
               color: colour,
               fontSize: words.figure.length > 3 ? 52 : 72,
-              fontStretch: "125%",
             }}
           >
             {words.figure}

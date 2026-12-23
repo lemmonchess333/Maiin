@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import "@fontsource-variable/archivo/wdth-italic.css";
 import { m } from "framer-motion";
 import {
   Activity,
@@ -305,9 +304,7 @@ export default function DesignSystemLab() {
               </p>
             </div>
             <div className="border-t border-border pt-3 overflow-hidden">
-              <SectionLabel>
-                Arena display register (Archivo Variable)
-              </SectionLabel>
+              <SectionLabel>Display figure (clocks and finishes)</SectionLabel>
               <p className="ds-display-figure text-lifting break-words">
                 2,340
                 <span className="ml-2 font-sans not-italic text-h3 font-medium text-muted-foreground">

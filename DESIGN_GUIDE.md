@@ -90,19 +90,21 @@ or coloured `rgba()` into components.
 
 ## 3. Typography
 
-**Two font families only — never add a third** (Archivo comes in two cuts):
+**One face on every screen, a second only on pictures** (never add a third):
 
 1. **Barlow** (`src/styles/barlow.css`, 4 static weights `400 / 500 / 600 / 700`,
    `size-adjust: 106%`, `font-synthesis-weight: none`) — all UI copy, inline
-   numbers (`font-mono tabular-nums`), and everyday standalone KPI/tile figures
-   (`font-figure tabular-nums`). `--font-weight-extrabold` maps to real `700`.
-2. **Archivo Variable** (`--font-arena`, lazy-loaded outside first paint) —
-   **Arena display register only**: finish screens (`.ds-display-finish`),
-   live run HUD, countdowns, rest rings, load steppers, 3D medals, flyovers,
-   and share cards (`64–120 px`, width `110–125%`, weight `850–900`, italic).
-   Home's session title is the one everyday use, from an 11 KB static cut
-   (`src/styles/archivo-cover.css`, `.photo-hero__title`), because Home is the
-   first paint.
+   numbers (`font-mono tabular-nums`), and every figure that stands alone
+   (`font-figure tabular-nums`), from a tile's to the largest: the live run,
+   the 3-2-1, a circuit, a hold, a rest, the flyover and a finish
+   (`.ds-display-figure`, `54–120 px`, `700`, upright).
+   `--font-weight-extrabold` maps to real `700`.
+2. **Archivo**, wide, heavy and slanted — **words over a photograph** (Home's
+   and Train's session name, `.photo-hero__title`, an 11 KB static cut in
+   `src/styles/archivo-cover.css`), **share cards** and **3D medals**. Never a
+   clock, a count or a control: on those it made one workout look like four
+   apps (`docs/DESIGN_DECISIONS.md` §14af). `typographyScale.test.ts` lists
+   the files that may set it.
 
 ### Type scale (additive Dynamic Type)
 
@@ -263,6 +265,9 @@ reference at `/dev/ui`):
   plans get a full-screen reward; routine saves get a calm summary with art. An
   outdoor run of 1 km or more opens on the flight over its route first,
   skippable from the start (`docs/DESIGN_DECISIONS.md` §14ae).
+- **A session under way** (workout, circuit, run): each fact once, only the set
+  in hand boxed, the row's buttons one shape, and progress as one thin line on
+  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af).
 - **Wide screens (iPhone Duo):** a touch screen 800 px or wider (`split:`)
   lays a page out in `ui/TwoPanes`, equal halves with the gap on the fold;
   every other page keeps the phone's column, centred. Full-screen layers and
@@ -302,7 +307,7 @@ reference at `/dev/ui`):
 
 - [ ] Only closed-palette tokens (`bg-*` / `THEME.*` / `useMacroPalette()`), no hardcoded hex or coloured `rgba()`.
 - [ ] Sport coding intact (purple = lifting, coral = running, orange = nutrition, teal = water, gold = PRs; chrome neutral).
-- [ ] Barlow (`400–700`) for UI, `font-mono`, and `font-figure`; Archivo (`font-arena`) for the Arena display register and Home's session title only; sentence case, no em dashes.
+- [ ] Barlow (`400–700`) for every word, number and clock; Archivo only for the name over a photograph, share cards and medals; sentence case, no em dashes.
 - [ ] Named radii (`rounded-2xl`/`xl`/`full`), elevation utilities (`card-shadow`/`surface-flat`), and motion tokens (`EASE_*`/`SPRING_*`/`DURATION_*`) with `transition-all` avoided and `data-motion-driven` on `m.button`.
 - [ ] Primitives used (`Button`, `IconButton`, `Card`, `BottomSheet`, `Dialog`, `.ds-input`), >= 44 px targets, semantic `haptic(...)`.
 - [ ] Verified in **light and dark** mode, Reduce Motion, Reduce Transparency, and sparse/loading/error states.

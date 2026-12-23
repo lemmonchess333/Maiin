@@ -11,5 +11,5 @@ export function formatRepTarget(
 ): string {
   const { bottom, top } = prescribedRepRange(ex);
   const reps = top > bottom ? `${bottom}–${top}` : String(ex.reps);
-  return ex.repUnit === "seconds" ? `${reps}s` : reps;
+  return ex.repUnit === "seconds" ? `${reps} s` : reps;
 }

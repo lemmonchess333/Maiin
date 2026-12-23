@@ -14,10 +14,7 @@ export function readExerciseRestOverrides(
 ): ExerciseRestOverrides {
   if (!uid) return {};
   const uidKey = scopedKey(REST_OVERRIDE_KEY, uid);
-  const raw = readJson<Record<string, unknown>>(
-    uidKey,
-    {}
-  );
+  const raw = readJson<Record<string, unknown>>(uidKey, {});
   if (!raw || typeof raw !== "object") return {};
   const out: ExerciseRestOverrides = {};
   for (const [id, seconds] of Object.entries(raw)) {
@@ -52,10 +49,10 @@ export function writeExerciseRestOverride(
   return next;
 }
 
-/** Compact human-readable rest label, e.g. "75s", "2:00", "2:30". */
+/** Compact human-readable rest label, e.g. "75 s", "2:00", "2:30". */
 export function formatRestChipLabel(seconds: number): string {
   const whole = Math.max(0, Math.round(seconds));
-  if (whole < 90) return `${whole}s`;
+  if (whole < 90) return `${whole} s`;
   const mins = Math.floor(whole / 60);
   const rem = whole % 60;
   return `${mins}:${rem.toString().padStart(2, "0")}`;
