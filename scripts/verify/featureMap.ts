@@ -606,7 +606,9 @@ export const FEATURES: Feature[] = [
     /* The h1 is the URL's own name, so it draws on any name; the two
        cards below draw only from saved sessions (ExerciseHistory.tsx:
        "No sessions logged yet" otherwise). seed-rich-user.ts saves Bench
-       Press twice a week for nine weeks, 4×8 climbing 2.5 kg a week. */
+       Press twice a week for nine weeks, 4×8 climbing 2.5 kg a week, so
+       each session is one line of four equal sets, and with 8 reps alone
+       there are no bests by reps to compare. */
     steps: [
       { goto: "history/exercise/Bench%20Press" },
       { see: { role: "heading", name: /Bench Press/, level: 1 } },
@@ -614,11 +616,11 @@ export const FEATURES: Feature[] = [
         see: { role: "heading", name: "Recent sessions", exact: true },
         timeoutMs: 30_000,
       },
-      { see: { role: "heading", name: "Bests by reps", exact: true } },
+      { see: { text: /^4 × [\d.]+ kg × 8$/ } },
     ],
     expected:
-      "Bench Press's progression chart, its bests by reps (8 reps, the " +
-      "seeded sets) and its recent sessions.",
+      "Bench Press's progression chart and its recent sessions, one line " +
+      "each (4 × 60 kg × 8), with a gold Best on the ones that were.",
   },
   {
     id: "workout-detail",
@@ -642,6 +644,8 @@ export const FEATURES: Feature[] = [
       { see: { role: "heading", level: 1 } },
       /* The muscles it worked, main work and helping (Hist7 call 2). */
       { see: { role: "heading", name: "Muscles worked", exact: true } },
+      // Equal sets in a row, said once.
+      { see: { text: /^\d × [\d.]+ kg × \d+$/ } },
     ],
     expected:
       "A saved lift: its name, date, exercises and sets, with the delete " +
@@ -656,10 +660,15 @@ export const FEATURES: Feature[] = [
     steps: [
       { goto: "run/rich-r0" },
       { see: { role: "button", name: "Share", exact: true } },
+      { see: { role: "button", name: "Run this route again" } },
+      { click: { role: "button", name: "Export run", exact: true } },
+      { see: { role: "button", name: /^GPX file/ } },
     ],
     expected:
       "A saved run: the route on its map (with the map's credit), the " +
-      "distance, time and pace, the splits, and Share.",
+      "distance, time and pace, the splits, and Share; then one button to " +
+      "run it again over a list of the rest, and the sheet its Export row " +
+      "opens, with a GPX and a TCX file.",
   },
 
   /* ── Social ─────────────────────────────────────────────────── */

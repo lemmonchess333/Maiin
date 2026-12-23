@@ -22,9 +22,12 @@ import {
   Pencil,
   Spline,
   Scissors,
+  Download,
 } from "lucide-react";
 import RunRouteMapOverlays from "@/components/run/RunRouteMapOverlays";
 import { Button } from "@/components/ui/Button";
+import { ChoiceSheet } from "@/components/ui/ChoiceSheet";
+import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { IconButton } from "@/components/ui/IconButton";
 import { usePrivacyZones } from "@/hooks/usePrivacyZones";
 import { applyPrivacyZones } from "@/lib/privacyZones";
@@ -207,6 +210,7 @@ function RunDetailContent() {
   const exportingTcxRef = useRef(false);
   const [savingRoute, setSavingRoute] = useState(false);
   const [exportingTcx, setExportingTcx] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const {
     status: runStatus,
     data: run,
@@ -451,6 +455,8 @@ function RunDetailContent() {
   );
   const splitCount = displaySplits.length;
   const hasGpsTrace = (run.points?.length ?? 0) > 1;
+  const canCutRoute =
+    !!uid && !!runId && hasGpsTrace && isOutdoorGpsRun(kind) && !run.isInvalid;
   const selectedSplit =
     selectedSplitKm !== null
       ? (displaySplits.find((s) => s.km === selectedSplitKm) ?? null)
@@ -545,7 +551,6 @@ function RunDetailContent() {
   };
 
   const shareThisRoute = () => {
-    haptic("light");
     const label = heading;
     shareRouteWithPrivacy(
       `${label} · ${distanceLabel(run.distance, unit)}`,
@@ -560,7 +565,6 @@ function RunDetailContent() {
     if (!uid || savingRouteRef.current) return;
     savingRouteRef.current = true;
     setSavingRoute(true);
-    haptic("light");
     const label = heading;
     try {
       await saveRoute(uid, {
@@ -582,7 +586,6 @@ function RunDetailContent() {
     if (exportingTcxRef.current) return;
     exportingTcxRef.current = true;
     setExportingTcx(true);
-    haptic("light");
     try {
       const { exportRunTcx } = await import("@/lib/exportRunTcx");
       const startedAtMs =
@@ -1029,24 +1032,7 @@ function RunDetailContent() {
               </div>
             )}
           </Card>
-        ) : (
-          uid &&
-          runId && (
-            <Button
-              type="button"
-              variant="secondary"
-              fullWidth
-              leftIcon={<Pencil className="size-4 shrink-0" />}
-              onClick={() => {
-                haptic("light");
-                setNotesWanted(true);
-                setNotesOpen(true);
-              }}
-            >
-              Add notes or effort
-            </Button>
-          )
-        )}
+        ) : null}
 
         {/* Shoe attribution: view or edit the running shoe for this session,
             so imported GPX/TCX runs or mis-attributed runs feed shoe mileage. */}
@@ -1109,28 +1095,19 @@ function RunDetailContent() {
           />
         )}
 
-        {/* Run this route again (follow its GPS line), save it as a
-            reusable favourite, or export the .gpx. Only when there's a
-            real trace. DS3: after the run's own numbers and charts, since
-            the page is for reading the run; "Run this route again" is the
-            one full-width action and the two utilities pair beneath it
-            (three-up left "Save route" wrapping at 393px). "Export GPX",
+        {/* What to do with the run, after its own numbers and charts, since
+            the page is for reading it (DS3): one button, and the rest a row
+            each, as the workout's page lists its own. They were up to eight
+            buttons in four styles (audit, 23 December 2026). "Export run",
             not "Share": the header's Share makes a picture card, this
-            hands over a .gpx file. At larger text the pair goes one per
-            row, and under 7em the icons give way: at double size on a 320px
-            phone "Export" and its icon were wider than the page. */}
-        {hasGpsTrace && (
-          <div className="@container space-y-2">
+            hands over a file. */}
+        <div className="space-y-2">
+          {hasGpsTrace && (
             <Button
               variant="sport"
               size="lg"
               fullWidth
-              leftIcon={
-                <Repeat
-                  className="size-4 @max-[7em]:hidden"
-                  aria-hidden="true"
-                />
-              }
+              leftIcon={<Repeat className="size-4" aria-hidden="true" />}
               onClick={() => {
                 haptic("light");
                 navigate("/run", {
@@ -1140,84 +1117,62 @@ function RunDetailContent() {
             >
               Run this route again
             </Button>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                className="flex-1"
-                loading={savingRoute}
+          )}
+          <SettingsGroup>
+            {uid && runId && !feltLine && !notes && (
+              <SettingsRow
+                icon={Pencil}
+                label="Add notes or effort"
+                onClick={() => {
+                  setNotesWanted(true);
+                  setNotesOpen(true);
+                }}
+              />
+            )}
+            {hasGpsTrace && (
+              <SettingsRow
+                icon={Bookmark}
+                label="Save route"
+                chevron={false}
+                disabled={savingRoute}
                 onClick={() => void saveThisRoute()}
-              >
-                <Bookmark
-                  className="size-4 @max-[7em]:hidden"
-                  aria-hidden="true"
-                />
-                Save route
-              </Button>
-              <Button
-                variant="outline"
-                className="flex-1"
-                onClick={() => shareThisRoute()}
-              >
-                <Share2
-                  className="size-4 @max-[7em]:hidden"
-                  aria-hidden="true"
-                />
-                Export GPX
-              </Button>
-            </div>
+              />
+            )}
             {/* Run26 call 3: a segment is cut from an outdoor run with GPS
                 that counts. Opens under the map, which scrolls into view. */}
-            {uid && runId && isOutdoorGpsRun(kind) && !run.isInvalid && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  className="flex-1"
-                  disabled={segmentRange !== null}
-                  onClick={() => {
-                    haptic("light");
-                    setSegmentRange(defaultStretch(run.points));
-                    window.scrollTo({ top: 0 });
-                  }}
-                >
-                  <Spline
-                    className="size-4 @max-[7em]:hidden"
-                    aria-hidden="true"
-                  />
-                  Make a segment
-                </Button>
-                {Array.isArray(run.points) && run.points.length >= 4 && (
-                  <Button
-                    variant="outline"
-                    className="flex-1"
-                    onClick={() => {
-                      haptic("light");
-                      setCropWanted(true);
-                      setCropOpen(true);
-                    }}
-                  >
-                    <Scissors
-                      className="size-4 @max-[7em]:hidden"
-                      aria-hidden="true"
-                    />
-                    Crop route
-                  </Button>
-                )}
-              </div>
+            {canCutRoute && (
+              <SettingsRow
+                icon={Spline}
+                label="Make a segment"
+                disabled={segmentRange !== null}
+                onClick={() => {
+                  setSegmentRange(defaultStretch(run.points));
+                  window.scrollTo({ top: 0 });
+                }}
+              />
             )}
-          </div>
-        )}
-
-        {/* TCX export works for both outdoor GPS and indoor treadmill runs. */}
-        <div className="@container">
-          <Button
-            variant="outline"
-            fullWidth
-            loading={exportingTcx}
-            onClick={() => void exportThisRunTcx()}
-          >
-            <Share2 className="size-4 @max-[7em]:hidden" aria-hidden="true" />
-            Export TCX
-          </Button>
+            {canCutRoute && run.points.length >= 4 && (
+              <SettingsRow
+                icon={Scissors}
+                label="Crop route"
+                onClick={() => {
+                  setCropWanted(true);
+                  setCropOpen(true);
+                }}
+              />
+            )}
+            {/* A run with a route has two files to choose from; one without
+                has a TCX alone, so its row makes it. */}
+            <SettingsRow
+              icon={Download}
+              label="Export run"
+              chevron={hasGpsTrace}
+              disabled={exportingTcx}
+              onClick={() =>
+                hasGpsTrace ? setExportOpen(true) : void exportThisRunTcx()
+              }
+            />
+          </SettingsGroup>
         </div>
 
         {/* ADR-0012. Last on the page and behind a confirm: a records
@@ -1250,6 +1205,29 @@ function RunDetailContent() {
           />
         </Suspense>
       )}
+
+      <ChoiceSheet
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        title="Export run"
+        logTag="runExport"
+        choices={[
+          {
+            id: "gpx",
+            label: "GPX file",
+            sublabel: "The route, for maps",
+            variant: "secondary",
+            onSelect: async () => shareThisRoute(),
+          },
+          {
+            id: "tcx",
+            label: "TCX file",
+            sublabel: "The whole run, for training apps",
+            variant: "secondary",
+            onSelect: exportThisRunTcx,
+          },
+        ]}
+      />
 
       {uid && runId && notesWanted && (
         <Suspense fallback={null}>
