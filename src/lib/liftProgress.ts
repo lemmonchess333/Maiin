@@ -59,7 +59,7 @@ export interface LiftProgressRow {
   holding: { best: TopSet; sessionsSince: number } | null;
 }
 
-interface ProgressWorkout {
+export interface ProgressWorkout {
   date: string;
   exercises?: readonly {
     exerciseId?: string;
@@ -91,13 +91,47 @@ function topSetOf(
   return best;
 }
 
-interface LiftHistory {
+export interface LiftHistory {
   id: string;
   name: string;
   /** Every session's top set, all time, oldest first. */
   sessions: TopSet[];
   /** Where the lift sat among the session's lifts, from 0, in the range. */
   positions: number[];
+}
+
+/**
+ * Every loaded lift's top set, session by session. `inRange` says which
+ * sessions its place among the session's lifts is read from. Bodyweight
+ * lifts are measured in reps, which neither reader compares; the
+ * exercise's own history page does.
+ */
+export function liftHistories(
+  workouts: readonly ProgressWorkout[],
+  inRange: (date: string) => boolean
+): LiftHistory[] {
+  const byLift = new Map<string, LiftHistory>();
+  const ordered = [...workouts].sort((a, b) => a.date.localeCompare(b.date));
+  for (const w of ordered) {
+    let position = 0;
+    for (const ex of w.exercises ?? []) {
+      if (ex.repUnit === "seconds") continue;
+      const id = idFor(ex);
+      if (id && getExerciseById(id)?.equipment === "Bodyweight") continue;
+      const top = topSetOf(ex.sets ?? [], w.date);
+      if (!top) continue;
+      const key = id || ex.exerciseName;
+      let entry = byLift.get(key);
+      if (!entry) {
+        entry = { id, name: ex.exerciseName, sessions: [], positions: [] };
+        byLift.set(key, entry);
+      }
+      entry.sessions.push(top);
+      if (inRange(w.date)) entry.positions.push(position);
+      position += 1;
+    }
+  }
+  return [...byLift.values()];
 }
 
 /**
@@ -111,34 +145,14 @@ export function liftProgress(
   { sinceKey, today }: { sinceKey: string; today: Date }
 ): LiftProgressRow[] {
   const todayKey = localDateString(today);
-  const byLift = new Map<string, LiftHistory>();
-  const ordered = [...workouts].sort((a, b) => a.date.localeCompare(b.date));
-  for (const w of ordered) {
-    const inRange = w.date >= sinceKey && w.date <= todayKey;
-    let position = 0;
-    for (const ex of w.exercises ?? []) {
-      if (ex.repUnit === "seconds") continue;
-      const id = idFor(ex);
-      // Bodyweight lifts are measured in reps, which this list does not
-      // compare; the exercise's own history page does.
-      if (id && getExerciseById(id)?.equipment === "Bodyweight") continue;
-      const top = topSetOf(ex.sets ?? [], w.date);
-      if (!top) continue;
-      const key = id || ex.exerciseName;
-      let entry = byLift.get(key);
-      if (!entry) {
-        entry = { id, name: ex.exerciseName, sessions: [], positions: [] };
-        byLift.set(key, entry);
-      }
-      entry.sessions.push(top);
-      if (inRange) entry.positions.push(position);
-      position += 1;
-    }
-  }
+  const histories = liftHistories(
+    workouts,
+    (date) => date >= sinceKey && date <= todayKey
+  );
 
   const newSince = localDateString(addLocalDays(today, -NEW_BEST_DAYS));
   const rows: { row: LiftProgressRow; meanPosition: number }[] = [];
-  for (const { id, name, sessions, positions } of byLift.values()) {
+  for (const { id, name, sessions, positions } of histories) {
     const inRange = sessions.filter(
       (s) => s.date >= sinceKey && s.date <= todayKey
     );

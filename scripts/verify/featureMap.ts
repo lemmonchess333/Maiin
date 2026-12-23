@@ -513,6 +513,8 @@ export const FEATURES: Feature[] = [
       "src/pages/History.tsx",
       "src/components/analytics/**",
       "src/components/progress/**",
+      "src/lib/progressStory.ts",
+      "src/lib/progressStoryWords.ts",
       "src/lib/historyFigures.ts",
       "src/lib/analytics.ts",
       "src/components/muscles/**",
@@ -523,14 +525,21 @@ export const FEATURES: Feature[] = [
     steps: [
       { goto: "history" },
       { see: { role: "heading", name: "Progress", level: 1 } },
+      { see: { css: "[data-story]" }, timeoutMs: 30_000 },
+      { see: { role: "heading", name: "Performance" } },
+      { see: { role: "heading", name: "Go deeper" } },
+      { click: { role: "button", name: "Fitness and form" } },
       {
-        see: { role: "region", name: "Muscles each week" },
-        timeoutMs: 30_000,
+        see: {
+          css: 'button[aria-expanded="true"]:has-text("Fitness and form")',
+        },
       },
     ],
     expected:
-      "Progress's overview with the range pills, the week's figures and " +
-      "the muscles each week against their ranges, past their skeletons.",
+      "Progress's overview opening on one sentence about the person that " +
+      "the rows under it back up, with a picture of their own sessions, " +
+      "then the last 7 days, the range pills and its figures, past their " +
+      "skeletons; and Fitness and form opening in place under Performance.",
   },
   {
     id: "progress-pages",

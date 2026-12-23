@@ -9193,3 +9193,18 @@ TestFlight build from this change onwards.
 - [ ] **A hold.** Turn the coach on and start a plank's timer. Passing:
       "Halfway", then five to one in time with the seconds on screen, then
       "Done".
+
+## Progress opens with one story (2026-12-23)
+
+Affects: Progress's overview (`ProgressStory`, `progressStory.ts`).
+
+- [ ] **The story is true of your own training.** Open Progress on an
+      account with two months of sessions. Passing: the sentence, and each
+      row's "was → is", match what those lifts and runs show when you tap
+      them.
+- [ ] **It arrives once.** Close the app, open it on Progress. Passing: a
+      grey placeholder, then one story; it does not change to another a
+      second later, and what is under it does not jump.
+- [ ] **VoiceOver.** Swipe through the story. Passing: the sentence is a
+      heading, the picture is one item that says what it shows, and a row
+      reads "80 to 82.5 kg".

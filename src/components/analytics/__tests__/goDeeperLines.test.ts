@@ -3,9 +3,11 @@ import {
   bodyLine,
   foodLine,
   goDeeperLines,
+  goDeeperRows,
   liftingLine,
   runningLine,
 } from "../goDeeperLines";
+import type { TrendRow } from "../trendRows";
 import type { LiftProgressRow } from "@/lib/liftProgress";
 import type { PaceByKindRow } from "@/lib/runInsights";
 
@@ -129,5 +131,53 @@ describe("foodLine and the set of lines", () => {
         food: "Logged 3 of 7 days",
       })
     ).toEqual({ lifting: "1 lift up", food: "Logged 3 of 7 days" });
+  });
+});
+
+describe("goDeeperRows", () => {
+  const trend = (over: Partial<TrendRow>): TrendRow => ({
+    key: "weight",
+    label: "Body weight",
+    detail: "Down 1.2 kg since 24 Nov",
+    value: "82.2",
+    unit: "kg",
+    series: [83.4, 82.2],
+    color: "gray",
+    page: "body",
+    ...over,
+  });
+
+  it("gives each page one row, with its line, its figure and its shape", () => {
+    const rows = goDeeperRows({
+      lines: { lifting: "3 lifts up", running: "Longest run 18.0 km" },
+      trends: [
+        trend({}),
+        trend({ key: "calories", value: "2,248", unit: "kcal", page: "food" }),
+        trend({ key: "protein", value: "164", unit: "g", page: "food" }),
+        trend({ key: "10k", value: "48:35", unit: undefined, page: "running" }),
+      ],
+      musclesOnTarget: "9 of 13 muscles on target",
+    });
+    expect(rows.lifting).toEqual({
+      detail: "3 lifts up · 9 of 13 muscles on target",
+    });
+    expect(rows.running).toEqual({
+      detail: "10K prediction · Longest run 18.0 km",
+      value: "48:35",
+    });
+    expect(rows.body).toMatchObject({ value: "82.2", series: [83.4, 82.2] });
+    expect(rows.food).toMatchObject({
+      detail: `Daily average · 164${NB}g${NB}protein`,
+      value: "2,248",
+    });
+  });
+
+  it("falls back to the page's own line, and leaves out what it cannot say", () => {
+    const rows = goDeeperRows({
+      lines: { body: "Down 0.33 kg a week" },
+      trends: [],
+      musclesOnTarget: null,
+    });
+    expect(rows).toEqual({ body: { detail: "Down 0.33 kg a week" } });
   });
 });

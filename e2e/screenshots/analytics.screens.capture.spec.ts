@@ -393,10 +393,13 @@ test.describe("analytics tab screenshots", () => {
       }
     );
 
-    /* The overview's cards (DS3): the lead (the verdict and the last 7
-         days against the usual week, App1 Q10), the range's summary, the
-         trends and the muscles. The rich seed carries all four; a
-         cold-start account has none of them. */
+    /* The overview: the story it opens with, the last 7 days against the
+         usual week (App1 Q10), the range's summary and the four pages'
+         rows. The rich seed carries all four; a cold-start account has
+         none of them. */
+    await expect(page.locator("[data-story]")).toBeVisible({
+      timeout: 15_000,
+    });
     await expect(
       page.getByRole("heading", { name: "Performance", exact: true })
     ).toBeVisible();
@@ -406,12 +409,9 @@ test.describe("analytics tab screenshots", () => {
     await expect(
       page.getByRole("heading", { name: "Last 30 days" })
     ).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Trends" })).toBeVisible();
     await expect(
-      page
-        .getByRole("region", { name: "Muscles each week" })
-        .getByTestId("muscle-week-line")
-    ).toBeVisible({ timeout: 15_000 });
+      page.getByRole("heading", { name: "Go deeper" })
+    ).toBeVisible();
     await settleFullPageHeight(page);
     await shootBoth(page, "analytics-rich");
 
