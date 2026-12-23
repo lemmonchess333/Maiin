@@ -606,7 +606,9 @@ export const FEATURES: Feature[] = [
     /* The h1 is the URL's own name, so it draws on any name; the two
        cards below draw only from saved sessions (ExerciseHistory.tsx:
        "No sessions logged yet" otherwise). seed-rich-user.ts saves Bench
-       Press twice a week for nine weeks, 4×8 climbing 2.5 kg a week. */
+       Press twice a week for nine weeks, 4×8 climbing 2.5 kg a week, so
+       each session is one line of four equal sets, and with 8 reps alone
+       there are no bests by reps to compare. */
     steps: [
       { goto: "history/exercise/Bench%20Press" },
       { see: { role: "heading", name: /Bench Press/, level: 1 } },
@@ -614,11 +616,11 @@ export const FEATURES: Feature[] = [
         see: { role: "heading", name: "Recent sessions", exact: true },
         timeoutMs: 30_000,
       },
-      { see: { role: "heading", name: "Bests by reps", exact: true } },
+      { see: { text: /^4 × [\d.]+ kg × 8$/ } },
     ],
     expected:
-      "Bench Press's progression chart, its bests by reps (8 reps, the " +
-      "seeded sets) and its recent sessions.",
+      "Bench Press's progression chart and its recent sessions, one line " +
+      "each (4 × 60 kg × 8), with a gold Best on the ones that were.",
   },
   {
     id: "workout-detail",
