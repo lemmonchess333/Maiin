@@ -926,7 +926,7 @@ describe("iOS project wiring — the app's own plugins", () => {
     // AccessibilityPrefs: Reduce Transparency, which WebKit cannot see (DS6).
     // TroposHaptics: haptic shapes on one warm Core Haptics engine.
     // TroposBarcodeScanner: native VisionKit live barcode scanner + Vision photo decoder.
-    // TroposRunAudio: native AVSpeechSynthesizer run cues with background audio + music ducking.
+    // TroposRunAudio: run cues, recorded or spoken, with background audio + music ducking.
     // TroposTabBar: the system's own tab bar over the page (NativeTabBar).
     expect(plugins.map((p) => p.jsName).sort()).toEqual([
       "AccessibilityPrefs",
@@ -968,13 +968,18 @@ describe("iOS project wiring — the app's own plugins", () => {
     );
     expect(iface).not.toBeNull();
     const called = [...iface![1].matchAll(/^\s{2}(\w+)\(/gm)].map((m) => m[1]);
-    expect(called.sort()).toEqual(["prime", "speak", "stop"]);
+    expect(called.sort()).toEqual(["playClips", "prime", "speak", "stop"]);
     for (const name of called) {
       expect(plugin).toContain(`CAPPluginMethod(name: "${name}"`);
       expect(plugin).toMatch(
         new RegExp(`@objc func ${name}\\(_ call: CAPPluginCall\\)`)
       );
     }
+    // Each argument the web sends is one the phone reads.
+    for (const key of ["file", "clips", "interrupt", "text", "rate", "lang"])
+      expect(plugin).toMatch(
+        new RegExp(`call\\.get(String|Array|Bool|Double)\\("${key}"\\)`)
+      );
     expect(plugin).toContain(".duckOthers");
     expect(plugin).toContain(".notifyOthersOnDeactivation");
     expect(read("ios/App/App/TroposBridgeViewController.swift")).toContain(

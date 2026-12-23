@@ -128,6 +128,10 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   // completeOnboarding and written by Settings → Profile; value-gated in
   // firestore.rules (`birthYearValid`).
   { field: "birthYear", sanitized: true },
+  // Who says the run and circuit cues (src/lib/coachVoice.ts). Value-gated
+  // in firestore.rules (`coachVoiceValid`). Setup never sends it: the first
+  // run asks.
+  { field: "coachVoice", sanitized: false },
   { field: "createdAt", sanitized: false, serverGuarded: true },
   { field: "customCalorieTarget", sanitized: true },
   { field: "darkMode", sanitized: true },

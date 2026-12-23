@@ -124,6 +124,7 @@ vi.mock("@/lib/auth", () => ({
       raceGoal: RACE_GOAL,
       runFitness: h.runFitness,
       maxHeartRate: h.maxHeartRate,
+      coachVoice: "phone",
     },
   }),
   useUidForStorageKey: () => "arrival-test",

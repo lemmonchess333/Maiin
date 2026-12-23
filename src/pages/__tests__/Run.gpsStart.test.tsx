@@ -86,7 +86,7 @@ vi.mock("@/lib/locationSource", () => ({
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
     user: { uid: UID },
-    profile: { uid: UID, runMode: "freeform" },
+    profile: { uid: UID, runMode: "freeform", coachVoice: "phone" },
   }),
   useUidForStorageKey: () => UID,
   useUid: () => UID,

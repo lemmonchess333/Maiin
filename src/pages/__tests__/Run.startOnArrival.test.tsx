@@ -27,6 +27,7 @@ import { freeformPlanMetadata } from "@/lib/runPlanMetadata";
 import type { ProgramState } from "@/features/program/programTypes";
 import { FIRST_RUN_CHECK_MS } from "@/features/run/startOnArrival";
 import { RUN } from "@/test/journeyScreens";
+import { COACHES, DEFAULT_COACH } from "@/lib/coachVoice";
 
 const RACE_GOAL = { distance: "10k", targetDate: "2099-04-18" };
 const HOME_START = "/run?template=easy_30&scheduledRunId=runday_today&start=1";
@@ -42,6 +43,11 @@ const h = vi.hoisted(() => ({
   gpsError: null as string | null,
   native: false,
   openedSettings: 0,
+  // Whose voice was chosen; undefined is an account never asked.
+  coachVoice: "phone" as string | undefined,
+  audioCues: undefined as boolean | undefined,
+  saved: [] as object[],
+  cueVoices: [] as unknown[],
 }));
 
 const visibility = vi.hoisted(() => ({
@@ -87,7 +93,17 @@ const gpsControls = {
 
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({
-    profile: { uid: "arrival-test", runMode: h.runMode, raceGoal: RACE_GOAL },
+    profile: {
+      uid: "arrival-test",
+      runMode: h.runMode,
+      raceGoal: RACE_GOAL,
+      coachVoice: h.coachVoice,
+      audioCues: h.audioCues,
+    },
+    updateProfile: async (data: object) => {
+      h.saved.push(data);
+      return { ok: true };
+    },
   }),
   useUidForStorageKey: () => "arrival-test",
   useUid: () => "arrival-test",
@@ -156,16 +172,19 @@ vi.mock("@/hooks/useHeartRate", () => ({
   useHeartRate: () => ({ bpm: null }),
 }));
 vi.mock("@/hooks/useAudioCues", () => ({
-  useAudioCues: () => ({
-    prime: () => {},
-    speak: () => {},
-    checkDistanceCue: () => {},
-    checkTimeCue: () => {},
-    checkPaceAlert: () => {},
-    checkEasyCeiling: () => {},
-    checkHalfway: () => {},
-    checkFinal500: () => {},
-  }),
+  useAudioCues: (_on: boolean, _every: string, config: { voice: unknown }) => {
+    h.cueVoices.push(config.voice);
+    return {
+      prime: () => {},
+      speak: () => {},
+      checkDistanceCue: () => {},
+      checkTimeCue: () => {},
+      checkPaceAlert: () => {},
+      checkEasyCeiling: () => {},
+      checkHalfway: () => {},
+      checkFinal500: () => {},
+    };
+  },
 }));
 vi.mock("@/components/run/RunMapLazy", () => ({ default: () => null }));
 vi.mock("@/components/run/RouteSetupSection", () => ({ default: () => null }));
@@ -308,6 +327,10 @@ beforeEach(() => {
   h.gpsError = null;
   h.native = false;
   h.openedSettings = 0;
+  h.coachVoice = "phone";
+  h.audioCues = undefined;
+  h.saved = [];
+  h.cueVoices = [];
 });
 afterEach(() => {
   cleanup();
@@ -531,5 +554,96 @@ describe("a run opened from Train", () => {
     });
     await skipCountdown();
     expect(screen.getByText("Finding GPS")).toBeInTheDocument();
+  });
+});
+
+describe("the first run asks who is coaching", () => {
+  const question = () =>
+    screen.queryByRole("dialog", { name: RUN.coachQuestion });
+  // jsdom ends no animation, so a closed sheet stays, marked closed, and
+  // keeps the page behind it from the queries by role.
+  const closed = () =>
+    expect(question()).toHaveAttribute("data-state", "closed");
+  const goNow = () =>
+    act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: "Start now", hidden: true })
+      );
+    });
+  const startFromSheet = () =>
+    act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: RUN.coachStart }));
+    });
+
+  beforeEach(() => {
+    h.coachVoice = undefined;
+    planTodaysEasyRun();
+  });
+
+  it("asks before the run starts, then starts it in the voice chosen", async () => {
+    await open(HOME_START);
+    expect(question()).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Start now", hidden: true })
+    ).not.toBeInTheDocument();
+    expect(h.gpsCalls).toEqual([]);
+
+    const [first, second] = screen.getAllByRole("radio");
+    expect(first).toBeChecked();
+    fireEvent.click(second);
+    expect(second).toBeChecked();
+    await startFromSheet();
+
+    closed();
+    expect(h.saved).toEqual([{ coachVoice: COACHES[1].id }]);
+    expect(h.cueVoices.at(-1)).toBe(COACHES[1].id);
+    await goNow();
+    expect(h.gpsCalls).toContain("start");
+  });
+
+  it("starts with the first coach when the person just taps Start run", async () => {
+    await open(HOME_START);
+    await startFromSheet();
+    expect(h.saved).toEqual([{ coachVoice: DEFAULT_COACH }]);
+    await goNow();
+    expect(h.gpsCalls).toContain("start");
+  });
+
+  it("says they are AI voices, and where to change the choice", async () => {
+    await open(HOME_START);
+    expect(question()).toHaveTextContent(/are AI voices/);
+    expect(question()).toHaveTextContent(/in Settings, under Run plan/);
+  });
+
+  it("asks nothing of someone who has chosen", async () => {
+    h.coachVoice = "warm";
+    await open(HOME_START);
+    expect(question()).not.toBeInTheDocument();
+    await skipCountdown();
+    expect(h.cueVoices.at(-1)).toBe("warm");
+    expect(h.saved).toEqual([]);
+  });
+
+  it("asks nothing for a run with voice cues off", async () => {
+    h.audioCues = false;
+    await open(HOME_START);
+    expect(question()).not.toBeInTheDocument();
+    await skipCountdown();
+    expect(h.gpsCalls).toContain("start");
+  });
+
+  it("closed without an answer, starts nothing, keeps nothing and shows the run's card", async () => {
+    await open(HOME_START);
+    await act(async () => {
+      fireEvent.keyDown(question()!, { key: "Escape" });
+    });
+    closed();
+    expect(h.saved).toEqual([]);
+    expect(h.gpsCalls).toEqual([]);
+    // Its Start asks again.
+    await act(async () => {
+      fireEvent.click(screen.getByText("The run's card"));
+    });
+    expect(question()).toHaveAttribute("data-state", "open");
   });
 });

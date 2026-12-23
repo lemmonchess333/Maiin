@@ -175,7 +175,7 @@ export function warmupCue(variant: number): string {
   return pick(WARMUP, variant);
 }
 
-const COOLDOWN = ["Cool down. Nice and easy.", "Work done. Ease home."];
+const COOLDOWN = ["Cool down. Nice and easy.", "Work done. Easy home."];
 
 export function cooldownCue(variant: number): string {
   return pick(COOLDOWN, variant);

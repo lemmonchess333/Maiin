@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef } from "react";
 import { haptic } from "@/lib/haptic";
-import { pickCoachVoice } from "@/lib/speechVoice";
+import { logger } from "@/lib/logger";
+import { speakAsPhone } from "@/lib/phoneVoice";
 import { unlockSpeech } from "@/lib/speechUnlock";
+import { coachBusySeconds, loadCoach, playCue } from "@/lib/coachPlayer";
+import type { CoachVoice } from "@/lib/coachVoice";
 import {
   splitCue,
   spokenGhostGap,
@@ -38,7 +41,10 @@ const RESOLVE_HOLD_SECONDS = 15;
 
 export interface AudioCueConfig {
   paceAlerts: boolean;
+  /** The phone's own voice only: a coach speaks at the pace it was recorded. */
   voiceRate: number;
+  /** Who speaks: a recorded coach, or the phone's own voice. */
+  voice: CoachVoice;
   /** Starting offset for the alerts' two-line pools, so two runs do not
    *  always open with the same one. Within a run they take turns. */
   variantSeed: number;
@@ -47,6 +53,7 @@ export interface AudioCueConfig {
 const DEFAULT_CUE_CONFIG: AudioCueConfig = {
   paceAlerts: true,
   voiceRate: 0.9,
+  voice: "phone",
   variantSeed: 0,
 };
 
@@ -75,23 +82,10 @@ export function useAudioCues(
   // Turns the alerts' pools in runCueCopy (deterministic, no Math.random).
   // Starts at the caller's per-run seed; null = not yet initialised.
   const cueVariant = useRef<number | null>(null);
-  // Voice list cache: Chrome returns [] from getVoices() until the async
-  // `voiceschanged` event fires, which is why the old inline picker often
-  // ran against an empty list and fell back to the engine default.
-  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
-
+  // Chrome lists no voices until it is first asked, and answers a moment
+  // later: asked here, they are there by the first cue.
   useEffect(() => {
-    if (!("speechSynthesis" in window)) return;
-    const load = () => {
-      voicesRef.current = speechSynthesis.getVoices();
-    };
-    load();
-    speechSynthesis.addEventListener("voiceschanged", load);
-    return () => {
-      if ("speechSynthesis" in window) {
-        speechSynthesis.removeEventListener("voiceschanged", load);
-      }
-    };
+    if ("speechSynthesis" in window) speechSynthesis.getVoices();
   }, []);
   const halfwayAnnounced = useRef(false);
   const final500Announced = useRef(false);
@@ -106,33 +100,12 @@ export function useAudioCues(
     return cueVariant.current;
   }, []);
 
-  const speakWeb = useCallback(
-    (text: string, options?: { interrupt?: boolean }) => {
-      if (!("speechSynthesis" in window)) return;
-      // Only cancel an in-flight utterance when explicitly interrupting (e.g.,
-      // urgent override). Letting SpeechSynthesis queue simultaneous split +
-      // halfway + interval cues prevents cutting announcements off mid-sentence.
-      if (options?.interrupt) {
-        speechSynthesis.cancel();
-      }
-      const u = new SpeechSynthesisUtterance(text);
-      u.rate = cueConfig.voiceRate;
-      u.pitch = 1;
-      u.volume = 1;
-      u.lang = "en-GB";
-      // Quality-ranked coach voice (speechVoice.ts): enhanced Siri-class on
-      // iOS, Google network voices on Chrome, neural voices on Edge. The old
-      // "name includes Google" pick never matched inside the iOS WKWebView.
-      const preferred = pickCoachVoice(
-        voicesRef.current.length
-          ? voicesRef.current
-          : speechSynthesis.getVoices()
-      );
-      if (preferred) u.voice = preferred;
-      speechSynthesis.speak(u);
-    },
-    [cueConfig.voiceRate]
-  );
+  /* The coach's file is fetched as the screen opens, so it is there by the
+     first cue. */
+  const { voice } = cueConfig;
+  useEffect(() => {
+    if (enabled && voice !== "phone") void loadCoach(voice);
+  }, [enabled, voice]);
 
   const prime = useCallback(() => {
     if (primed.current) return;
@@ -148,27 +121,30 @@ export function useAudioCues(
     primed.current = unlockSpeech();
   }, []);
 
+  const { voiceRate } = cueConfig;
+  /* One line at a time, in the order they were asked for: a line is handed
+     over only once the one before it has been, so a line the coach never
+     recorded, said by the phone, keeps its place. */
+  const lastLine = useRef<Promise<void>>(Promise.resolve());
   const speak = useCallback(
     (text: string, options?: { interrupt?: boolean }) => {
       if (!enabled) return;
-      const native = troposRunAudio();
-      if (native) {
-        void native
-          .speak({
-            text,
-            rate: cueConfig.voiceRate,
-            lang: "en-GB",
-            interrupt: options?.interrupt ?? false,
-          })
-          .catch(() => {
-            markTroposRunAudioMissing();
-            speakWeb(text, options);
-          });
+      if (voice === "phone") {
+        speakAsPhone(text, { ...options, rate: voiceRate });
         return;
       }
-      speakWeb(text, options);
+      lastLine.current = lastLine.current
+        .then(async () => {
+          if ((await playCue(voice, text, options)) > 0) return;
+          // The web's two voices do not share a queue; the iPhone's do.
+          const wait = coachBusySeconds();
+          if (wait > 0) await new Promise((r) => setTimeout(r, wait * 1000));
+          speakAsPhone(text, { ...options, rate: voiceRate });
+        })
+        // One line that fails must not hold back every line after it.
+        .catch((err) => logger.warn("[cues] line not said", err));
     },
-    [enabled, cueConfig.voiceRate, speakWeb]
+    [enabled, voice, voiceRate]
   );
 
   /** Which past run the ghost is, the first time only. */

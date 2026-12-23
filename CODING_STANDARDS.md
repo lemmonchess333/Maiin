@@ -119,7 +119,8 @@ held to it, so it is now the APP-WIDE standard, not an insights-file local:
   the last, the final rest, the finish. No opinion on a split, no filler on
   a middle repeat, eleven words at the longest, and no split among repeats
   (`speaksSplitsNow`). `runCueCopy.ts` holds every run line and its test
-  holds the length.
+  holds the length. A line the coaches say is recorded, so new words need
+  recording: `src/assets/coach/README.md`.
 - **Genre exceptions are real and stay.** Spoken mid-run audio cues are
   coach speech ("Last rep. Make it count." is correct THERE); kudos
   quick-chips are the USER'S voice to a friend ("Nice
