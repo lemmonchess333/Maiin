@@ -30,7 +30,11 @@ import { buildPlan } from "@/features/program/planBuilder";
 import type { ProgramState } from "@/features/program/programTypes";
 import { sportChange } from "@/lib/sportChange";
 import type { UserProfile } from "@/lib/auth";
-import { resetFirestore } from "@/test/firestoreHarness";
+import {
+  flushSnapshots,
+  resetFirestore,
+  seedFirestore,
+} from "@/test/firestoreHarness";
 import { WORKOUT } from "@/test/journeyScreens";
 
 vi.mock("firebase/firestore");
@@ -743,5 +747,91 @@ describe("Train — race-prep phase subtitle and post-race recovery banner", () 
     renderTrain("/program?day=0");
 
     await screen.findByText(/Recovering · \d+ days? left/i);
+  });
+});
+
+/* The ease-week nudge waits only while the lighter-week offer is on the
+   page. Train hands the run section the banner on every day without a lift,
+   drawn or not, and the section read the banner's being there as an offer:
+   from 15 December 2026 the nudge showed on no such day. */
+describe("Train — an easier week offered to a runner", () => {
+  const TEMPO = {
+    id: `runday_${WEDNESDAY}_tempo_30`,
+    dayIndex: 3,
+    date: WEDNESDAY,
+    weekKey: "2026-11-23",
+    templateId: "tempo_30",
+    type: "tempo",
+    status: "planned",
+    completed: false,
+  };
+  const HARDER = (day: string) => ({
+    date: day,
+    completedAt: noonOf(day),
+    createdAt: noonOf(day),
+    distance: 6000,
+    duration: 2100,
+    avgPace: 350,
+    activityType: "easy",
+    relativeEffort: "harder",
+  });
+  const nudge = () => screen.queryByText("Take this week easier?");
+
+  /** Two runs harder than expected, a tempo today and no lift. */
+  async function openRunDay() {
+    const setup = buildPlan({
+      primaryGoal: "running",
+      nutritionPhase: "recomp",
+      experience: "intermediate",
+      liftDays: 0,
+      preferredSplit: "full_body",
+      runMode: "race_prep",
+      raceGoal: { distance: "marathon", targetDate: "2027-04-18" },
+      weeklyRunDays: 4,
+      equipment: "full_gym",
+      injuries: [],
+      currentDate: WEDNESDAY,
+      preserveHistory: false,
+    });
+    h.profile = {
+      uid: "u1",
+      athleteType: "Runner",
+      weightKg: 70,
+      sex: "female",
+      ...setup.profileUpdates,
+    };
+    h.set({
+      ...(JSON.parse(JSON.stringify(setup.programState)) as ProgramState),
+      runDays: [TEMPO],
+    });
+    seedFirestore({
+      "users/u1/runs/a": HARDER("2026-11-24"),
+      "users/u1/runs/b": HARDER("2026-11-22"),
+    });
+    renderTrain();
+    await screen.findByRole("heading", { name: "30 Min Tempo" });
+  }
+
+  it("shows on a day with no lift when no lighter week is offered", async () => {
+    await openRunDay();
+    await waitFor(() => expect(nudge()).not.toBeNull());
+    expect(
+      screen.queryByRole("region", { name: "Lighter week suggested" })
+    ).toBeNull();
+  });
+
+  it("waits while a lighter week is offered", async () => {
+    localStorage.setItem(
+      "u1:tropos.train.lighterWeekOffer",
+      JSON.stringify({ week: "w1", reason: "Kept from the last visit." })
+    );
+    perf.set({ loading: true, failed: false, weeks: [] });
+    await openRunDay();
+    await screen.findByRole("region", { name: "Lighter week suggested" });
+    await act(() => flushSnapshots());
+    expect(nudge()).toBeNull();
+    // The read takes the offer back, and the nudge has its turn.
+    act(() => perf.set({ loading: false, failed: false, weeks: [] }));
+    await waitFor(() => expect(nudge()).not.toBeNull());
   });
 });
