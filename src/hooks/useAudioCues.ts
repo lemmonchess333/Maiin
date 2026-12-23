@@ -5,12 +5,12 @@ import { unlockSpeech } from "@/lib/speechUnlock";
 import {
   splitCue,
   spokenGhostGap,
+  ghostMarkCue,
   timeCue,
   paceAlertCue,
-  paceResolvedCue,
+  PACE_RESOLVED_CUE,
   halfwayCue,
   finalStretchCue,
-  type SplitComparison,
   easyCeilingCue,
 } from "@/lib/runCueCopy";
 import { paceMinSec } from "@/lib/runLabels";
@@ -20,11 +20,7 @@ import {
   EASY_HR_MARGIN_BPM,
   EASY_HR_SUSTAIN_S,
 } from "@/lib/hrZones";
-import {
-  lapMetresFor,
-  finalStretchM,
-  spokenDistanceUnit,
-} from "@/lib/distanceUnits";
+import { lapMetresFor, finalStretchM } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   markTroposRunAudioMissing,
@@ -43,11 +39,8 @@ const RESOLVE_HOLD_SECONDS = 15;
 export interface AudioCueConfig {
   paceAlerts: boolean;
   voiceRate: number;
-  /** Starting offset for the phrasing-variation pools. Deterministic
-   *  rotation means an unseeded run replays the SAME script every run —
-   *  same first split line, same halfway line. A per-run seed starts each
-   *  run at a different point in every pool; within-run rotation (and its
-   *  no-back-to-back-repeat property) is unchanged by a constant offset. */
+  /** Starting offset for the alerts' two-line pools, so two runs do not
+   *  always open with the same one. Within a run they take turns. */
   variantSeed: number;
 }
 
@@ -72,15 +65,15 @@ export function useAudioCues(
   const lastDistanceCue = useRef(0);
   const lastGhostKmCue = useRef(0);
   const lastTimeCue = useRef(0);
-  const splitPaces = useRef<number[]>([]); // sec/km per split for comparison
+  // The ghost is named once, the first time its gap is spoken.
+  const ghostNamed = useRef(false);
   // Cumulative distance + elapsed at the last announced marker, so each
   // split's pace is measured over that split rather than the whole run.
   const lastMarkDistance = useRef(0);
   const lastMarkElapsed = useRef(0);
   const primed = useRef(false);
-  // Rotates the phrasing-variation pools in runCueCopy so back-to-back cues
-  // don't repeat verbatim (deterministic — no Math.random). Starts at the
-  // caller's per-run seed; null = not yet initialised from config.
+  // Turns the alerts' pools in runCueCopy (deterministic, no Math.random).
+  // Starts at the caller's per-run seed; null = not yet initialised.
   const cueVariant = useRef<number | null>(null);
   // Voice list cache: Chrome returns [] from getVoices() until the async
   // `voiceschanged` event fires, which is why the old inline picker often
@@ -178,6 +171,13 @@ export function useAudioCues(
     [enabled, cueConfig.voiceRate, speakWeb]
   );
 
+  /** Which past run the ghost is, the first time only. */
+  const nameGhost = useCallback((choice: "best" | "last") => {
+    if (ghostNamed.current) return null;
+    ghostNamed.current = true;
+    return choice;
+  }, []);
+
   const checkDistanceCue = useCallback(
     (
       distance: number,
@@ -200,13 +200,7 @@ export function useAudioCues(
          this one — not the whole-run average.
 
          The cue used to be handed `calculatePace(gps.distance, elapsed)`,
-         which is cumulative, and then said "Pace 5:44 per kilometre" and
-         "That split was quicker" about it. Both claims were wrong, and the
-         second was wrong in a way that got worse the longer you ran:
-         consecutive cumulative averages differ by roughly (split − average)
-         / N, so a kilometre a full minute off pace moves the average by 12s
-         at km 5 and 6s at km 10 — under the ±10s threshold. From about
-         halfway, the cue said "Right on rhythm" to a runner who was fading.
+         which is cumulative, and then announced it as that kilometre's.
 
          gps.ts already carries this lesson for the pace ALERT — "the
          whole-run average is dragged permanently slow by a warm-up… lags
@@ -222,42 +216,24 @@ export function useAudioCues(
       lastMarkDistance.current = distance;
       lastMarkElapsed.current = elapsed;
 
-      // Split comparison (copy lives in runCueCopy — warm + varied)
-      let comparison: SplitComparison = null;
-      const prevPaces = splitPaces.current;
-      if (currentPaceSec > 0 && prevPaces.length > 0) {
-        const lastPace = prevPaces[prevPaces.length - 1];
-        const diff = lastPace - currentPaceSec; // positive = faster this split
-        if (diff > 10) comparison = "faster";
-        else if (diff < -10) comparison = "slower";
-        else comparison = "steady";
-      }
-
-      if (currentPaceSec > 0) splitPaces.current.push(currentPaceSec);
-
       /* Crisp double-tap signature for split milestone. */
       haptic("split");
 
-      const variant = bumpVariant();
       const count =
         frequency === "every_500m" ? currentMark * 0.5 : currentMark;
-      const line = splitCue(
-        count,
-        unit,
-        paceMinSec(currentPaceSec, unit),
-        comparison,
-        variant
-      );
+      const line = splitCue(count, unit, paceMinSec(currentPaceSec, unit));
       // Run32 step 2: announce the ghost gap at every whole kilometre (or mile),
       // folded into the split cue so two utterances never collide.
       if (ghost && Number.isInteger(count)) {
         lastGhostKmCue.current = Math.max(lastGhostKmCue.current, count);
-        speak(`${line} ${spokenGhostGap(ghost.gapSec, ghost.choice)}`);
+        speak(
+          `${line} ${spokenGhostGap(ghost.gapSec, nameGhost(ghost.choice))}`
+        );
       } else {
         speak(line);
       }
     },
-    [enabled, frequency, speak, unit, bumpVariant]
+    [enabled, frequency, speak, unit, nameGhost]
   );
 
   /**
@@ -276,10 +252,9 @@ export function useAudioCues(
       const kmMark = Math.floor(distance / lap);
       if (kmMark <= lastGhostKmCue.current || kmMark === 0) return;
       lastGhostKmCue.current = kmMark;
-      const noun = spokenDistanceUnit(unit, kmMark);
-      speak(`${kmMark} ${noun}. ${spokenGhostGap(ghost.gapSec, ghost.choice)}`);
+      speak(ghostMarkCue(kmMark, unit, ghost.gapSec, nameGhost(ghost.choice)));
     },
-    [enabled, frequency, speak, unit]
+    [enabled, frequency, speak, unit, nameGhost]
   );
 
   const checkTimeCue = useCallback(
@@ -423,7 +398,7 @@ export function useAudioCues(
           return;
         }
         if (elapsed - withinBandSince.current >= RESOLVE_HOLD_SECONDS) {
-          speak(paceResolvedCue(bumpVariant()));
+          speak(PACE_RESOLVED_CUE);
           alertStreak.current = 0;
           alertDirection.current = null;
           withinBandSince.current = null;
@@ -453,16 +428,18 @@ export function useAudioCues(
     [enabled, cueConfig.paceAlerts, speak, bumpVariant]
   );
 
-  /** Halfway announcement for distance targets */
+  /** Halfway announcement for distance targets. `racing` is a run against a
+   *  ghost: that, or an easy run being told to slow down, is judging the
+   *  pace already, so the line adds nothing on it. */
   const checkHalfway = useCallback(
-    (distance: number, targetDistance: number) => {
+    (distance: number, targetDistance: number, racing = false) => {
       if (!enabled || halfwayAnnounced.current || !targetDistance) return;
       if (distance >= targetDistance / 2) {
         halfwayAnnounced.current = true;
-        speak(halfwayCue(bumpVariant()));
+        speak(halfwayCue(racing || easyStreak.current > 0));
       }
     },
-    [enabled, speak, bumpVariant]
+    [enabled, speak]
   );
 
   /** Final 500m announcement */
@@ -472,10 +449,10 @@ export function useAudioCues(
       const stretch = finalStretchM(unit);
       if (distance >= targetDistance - stretch && distance < targetDistance) {
         final500Announced.current = true;
-        speak(finalStretchCue(unit, bumpVariant()));
+        speak(finalStretchCue(unit));
       }
     },
-    [enabled, speak, unit, bumpVariant]
+    [enabled, speak, unit]
   );
 
   /* `announcePB` (and its `pbCue` copy) lived here with ZERO callers and
@@ -497,7 +474,7 @@ export function useAudioCues(
     lastDistanceCue.current = 0;
     lastGhostKmCue.current = 0;
     lastTimeCue.current = 0;
-    splitPaces.current = [];
+    ghostNamed.current = false;
     lastMarkDistance.current = 0;
     lastMarkElapsed.current = 0;
     halfwayAnnounced.current = false;
