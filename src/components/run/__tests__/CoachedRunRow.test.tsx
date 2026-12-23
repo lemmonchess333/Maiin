@@ -44,6 +44,10 @@ vi.mock("@/components/ui/BottomSheet", () => ({
       </div>
     ) : null,
 }));
+vi.mock("@/lib/coachPlayer", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/coachPlayer")>()),
+  coachRecorded: vi.fn(() => true),
+}));
 vi.mock("../ShoeSelector", () => ({ default: () => null }));
 vi.mock("../RunMapLazy", () => ({ default: () => null }));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
@@ -52,6 +56,7 @@ import RunSetupModal from "../RunSetupModal";
 import RunTilePicker from "../RunTilePicker";
 import type { RunConfig } from "../runConfigDefaults";
 import { coachedRunOf, type CoachedRun } from "@/lib/coachedRun";
+import { coachRecorded } from "@/lib/coachPlayer";
 
 afterEach(cleanup);
 
@@ -113,6 +118,10 @@ describe("on Start a run", () => {
   });
 
   it("says who talks, and which are not in their voice yet", async () => {
+    // Both coaches have recorded all three, so one is played as a new run.
+    vi.mocked(coachRecorded).mockImplementation(
+      (_, run) => run.id !== "gentle-start"
+    );
     open();
     fireEvent.click(row("Off"));
     const sheet = await screen.findByRole("dialog", { name: "Guided run" });

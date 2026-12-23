@@ -186,6 +186,9 @@ iPhone plays them locked. Needs a TestFlight build from this change onwards.
       reaches it.
 - [ ] **No signal.** Flight mode on, Wi-Fi off, start the same run. Passing:
       the lines are the coach's voice, not the phone's.
+- [ ] **The other two.** Gentle start, and Steady with a push, each to the
+      end. Passing: the coach's voice throughout, and the push called at 16
+      minutes and over at 20.
 - [ ] **On a treadmill.** Start it on the treadmill and leave the screen on.
       Passing: the lines come as outdoors. With the screen locked, note
       whether they stop: a treadmill run has no GPS to keep the app awake.

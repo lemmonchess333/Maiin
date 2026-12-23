@@ -59,8 +59,9 @@ it("says nothing twice, in a run, between them, or that another cue says", () =>
 it("holds every line of the runs both coaches recorded", () => {
   const recorded = (coach: "bright" | "warm") =>
     COACHED_RUNS.filter((run) => coachRecorded(coach, run)).map((r) => r.id);
-  expect(recorded("bright")).toEqual(["easy-half-hour"]);
-  expect(recorded("warm")).toEqual(["easy-half-hour"]);
+  const all = ["gentle-start", "easy-half-hour", "steady-push"];
+  expect(recorded("bright")).toEqual(all);
+  expect(recorded("warm")).toEqual(all);
 });
 
 describe("nextCoachedLine", () => {
