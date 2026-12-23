@@ -1342,10 +1342,10 @@ function RunDetailContent() {
           <RunFlyoverModal
             points={flyoverPoints}
             title={heading}
+            distanceM={typeof run.distance === "number" ? run.distance : 0}
             durationSec={typeof run.duration === "number" ? run.duration : 0}
             avgPaceSecPerKm={avgPace}
             unit={unit}
-            darkMode={darkTheme}
             onClose={() => setFlyoverOpen(false)}
             ghost={flyoverGhost}
           />

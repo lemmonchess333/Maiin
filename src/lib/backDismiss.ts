@@ -69,6 +69,35 @@ export function useBackDismiss(
   }, [active, ctx, sticky]);
 }
 
+/**
+ * Run `then` once the browser's history is back on the page an overlay just
+ * closed over. On the web a closing overlay takes its history entry back
+ * with `history.back()`, which lands a moment later: a page that replaced
+ * its own entry straight away (a saved run keeps its receipt there) would
+ * write to the overlay's entry and lose it. With no such entry, as in the
+ * iPhone app, it runs at once.
+ */
+export function afterOverlayLeaves(then: () => void): void {
+  const state: unknown = window.history.state;
+  const onOverlay =
+    typeof state === "object" && state !== null && "__overlayDismiss" in state;
+  if (!onOverlay) {
+    then();
+    return;
+  }
+  let done = false;
+  const run = () => {
+    if (done) return;
+    done = true;
+    window.removeEventListener("popstate", run);
+    clearTimeout(timer);
+    then();
+  };
+  // A back that never lands must not hold the save.
+  const timer = setTimeout(run, 300);
+  window.addEventListener("popstate", run);
+}
+
 /** Exposes `dispatchBack` (what the native listener calls).
  *
  *  NO production caller today. The provider builds and provides the api

@@ -1067,3 +1067,14 @@ Benchmarked against Runna, Hevy, and Strava:
 - **The date is not on the card.** The week above says which day is open. Only a day with no session is named by its date.
 - **Gone with it:** the page's colour wash behind the title, and the card's cover-photo form, which no page used.
 - **Large text.** The room at the card's top is the options button's, so words never run under it, and the card grows with them. A day's circle in the week is a seventh of the row at most: at twice the text size on a 320 pt phone the circles ran into each other.
+
+### 14ae. A finished run opens on its flight (owner, 22 December 2026)
+
+- **Why.** The same words, "a bit boring" and "a series of dashboards", about the moment that should be the best of the week. A finished run opened on a page of figures, and the flyover, the one picture of the run itself, sat behind a button.
+- **What it is.** The camera flies the route over a dusk city while the distance counts up, then pulls back over the whole of it, with Share video and Save run. It lasts 6.5 to 10.5 seconds by distance, and the pull-back; Skip is there from the first moment. The owner approved it as a mockup.
+- **When.** Straight after an outdoor GPS run of 1 km or more, once per run, with the app on screen and a signal, and the map ready within 4 seconds. Anything else, and Reduce Motion, opens on the finish screen as before (`finishFlight.ts`). There is no switch in Settings: Skip and Reduce Motion are the ways out.
+- **Its own colours, in both themes.** Indigo ground, plum water, buildings warmer as they get taller, and the run from coral to amber (`flyoverStyle.ts`). The place is quiet and the run is the light in it. Everything over it is the dark theme's, and the phone's clock is white (`data-stage`).
+- **The city or the hills, never both.** MapLibre lays the line on the hills but under the buildings, which then hide it. A route with 120 m between its lowest and highest points opens on the hills; the player's hills button swaps the two.
+- **The count is the run's.** It ends on the distance the finish screen says, even where the route was cut short to hide a home.
+- **No record is claimed on it.** Bests and medals are decided when the run is saved, so they stay on the finish screen, one tap later.
+- **The video is the same flight,** at 720 × 1280 with the same figure and colours, made on the phone.

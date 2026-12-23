@@ -8,12 +8,17 @@
  *   - useBackDismiss no-ops safely outside a provider
  * See lib/backDismiss.ts + BackDismissProvider.tsx.
  */
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { useState } from "react";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { BackDismissProvider } from "../BackDismissProvider";
-import { useBackDismiss, useBackDismissController } from "../backDismiss";
+import {
+  afterOverlayLeaves,
+  useBackDismiss,
+  useBackDismissController,
+} from "../backDismiss";
+import { restoreRealTimers } from "@/test/fakeTimers";
 
 afterEach(() => cleanup());
 
@@ -170,5 +175,42 @@ describe("back-dismiss registry", () => {
     fireEvent.click(btn);
     expect(top).toHaveBeenCalledTimes(2); // same handler, twice
     expect(below).not.toHaveBeenCalled(); // never cascaded to the one below
+  });
+});
+
+describe("afterOverlayLeaves", () => {
+  // The suites above leave their overlays' entries behind.
+  beforeEach(() => window.history.replaceState(null, ""));
+  afterEach(async () => {
+    await restoreRealTimers();
+    window.history.replaceState(null, "");
+  });
+
+  it("runs at once when no overlay is in the history", () => {
+    const then = vi.fn();
+    afterOverlayLeaves(then);
+    expect(then).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the browser to step back off the overlay's entry", () => {
+    vi.useFakeTimers();
+    window.history.replaceState({ __overlayDismiss: "a" }, "");
+    const then = vi.fn();
+    afterOverlayLeaves(then);
+    expect(then).not.toHaveBeenCalled();
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(then).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1_000);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(then).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not wait for a step back that never comes", () => {
+    vi.useFakeTimers();
+    window.history.replaceState({ __overlayDismiss: "a" }, "");
+    const then = vi.fn();
+    afterOverlayLeaves(then);
+    vi.advanceTimersByTime(300);
+    expect(then).toHaveBeenCalledTimes(1);
   });
 });
