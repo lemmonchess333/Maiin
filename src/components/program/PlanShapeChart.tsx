@@ -109,7 +109,8 @@ export default function PlanShapeChart({
     }
   );
   const totalMinutes = week ? week.liftMinutes + week.runMinutes : 0;
-  const total = week ? formatDuration(totalMinutes * 60) : null;
+  // A first week begun after its last session has none, not "0 min".
+  const total = totalMinutes > 0 ? formatDuration(totalMinutes * 60) : null;
   const lifting = week ? planWeekLifting(week) : null;
   const running = week ? planWeekRunning(week, outline.distance, unit) : null;
   const roleNote = week ? weekRoleNote(outline, week) : null;
@@ -219,6 +220,10 @@ export default function PlanShapeChart({
             <Skeleton className="h-[1lh] w-48 text-sm" />
             <Skeleton className="h-[1lh] w-56 text-sm" />
           </div>
+        ) : totalMinutes === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No sessions left to plan this week.
+          </p>
         ) : (
           <dl className="space-y-1 text-sm">
             {lifting && (
