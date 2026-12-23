@@ -13,7 +13,9 @@ for a move with more than two positions. Each call costs money, so:
     calls), and after three other failures in a row;
   - run again, it carries on: a clip already there is never paid for twice.
 
-A lift is only begun when all of its clips fit what is left. --dry-run
+A lift is only begun when all of its clips fit what is left. One marked
+"blocked" in the list waits for its drawing to be fixed and is never made,
+even by name. --dry-run
 prints what would be made and what it would cost, and calls nothing.
 
   python3 scripts/art/form-clips.py --out clips --max-dollars 5 --tier 1 --limit 5
@@ -125,9 +127,10 @@ def main():
     ap.add_argument("--limit", type=int, help="at most this many exercises")
     ap.add_argument("--redo", action="append", default=[], metavar="ID:CLIP", help="make one clip again, such as lunges:up; the old one is kept")
     ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--list", type=Path, default=ROOT / "docs/exercise-art/motion/form-clips.json", help=argparse.SUPPRESS)  # for the test
     a = ap.parse_args()
 
-    book = json.loads((ROOT / "docs/exercise-art/motion/form-clips.json").read_text())
+    book = json.loads(a.list.read_text())
     clips = {c["id"]: c for c in book["clips"]}
     redo = [tuple(r.split(":", 1)) for r in a.redo]
     wanted = [i.strip() for i in a.ids.split(",")] if a.ids else [r[0] for r in redo] or list(clips)
@@ -136,7 +139,11 @@ def main():
             sys.exit(f"{id} is not in form-clips.json")
         if a.ids and clips[id]["tier"] == "still":
             sys.exit(f"{id} stays on its drawings: {clips[id]['note']}")
+        if a.ids and clips[id].get("blocked"):
+            sys.exit(f"{id} waits for its drawing ({clips[id]['blocked']})")
     for id, name in redo:
+        if id not in clips or clips[id]["tier"] == "still" or clips[id].get("blocked"):
+            sys.exit(f"{id} is not a lift to make a clip of")
         if name not in [h[0] for h in hops(clips[id])]:
             sys.exit(f"{id} has no clip called {name}: {', '.join(h[0] for h in hops(clips[id]))}")
 
@@ -146,7 +153,7 @@ def main():
     spent, calls, jobs, lifts, why = ledger.dollars(), ledger.calls_today(), [], 0, None
     for id in dict.fromkeys(wanted):
         clip = clips[id]
-        if clip["tier"] == "still" or (a.tier and clip["tier"] != a.tier):
+        if clip["tier"] == "still" or clip.get("blocked") or (a.tier and clip["tier"] != a.tier):
             continue
         todo = [h for h in hops(clip) if (id, h[0]) in redo or (not redo and not (a.out / f"{id}-{h[0]}.mp4").exists())]
         if not todo:

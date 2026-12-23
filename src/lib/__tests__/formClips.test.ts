@@ -12,6 +12,8 @@ import { HERO_MOTION } from "../heroMotion.data";
 interface Clip {
   id: string;
   tier: 1 | 2 | 3 | "still";
+  /** The drawing is redrawn or patched before a clip is made of it. */
+  blocked?: string;
   first?: string;
   via?: string[];
   last?: string;
@@ -55,5 +57,14 @@ describe("the list of form clips", () => {
   it("says why an exercise stays on its drawings", () => {
     for (const { note } of clips.filter(({ tier }) => tier === "still"))
       expect(note).not.toBe("");
+  });
+
+  it("puts the lifts whose drawings must be fixed first after the rest", () => {
+    const moving = clips.filter(({ tier }) => tier !== "still");
+    for (const { blocked } of moving)
+      if (blocked !== undefined) expect(blocked).toMatch(/^(redraw|patch)/);
+    const first = moving.findIndex(({ blocked }) => blocked);
+    if (first >= 0)
+      expect(moving.slice(first).every(({ blocked }) => blocked)).toBe(true);
   });
 });
