@@ -24,7 +24,8 @@ from PIL import Image
 KEY = os.environ.get("GEMINI_API_KEY") or sys.exit(
     "GEMINI_API_KEY is not set (never commit it; export it for the run)"
 )
-API = "https://generativelanguage.googleapis.com/v1beta"
+# Only a test points this elsewhere (scripts/art/test_form_clips.py).
+API = os.environ.get("GEMINI_API_BASE", "https://generativelanguage.googleapis.com/v1beta")
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", required=True)
