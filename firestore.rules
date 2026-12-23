@@ -324,6 +324,21 @@ service cloud.firestore {
         || usageAnalyticsValid();
     }
 
+    /* coachVoice is who says the run and circuit cues, one of
+       COACH_VOICES (src/lib/coachVoice.ts). Absent or null means not
+       chosen: the first run with voice cues on asks. */
+    function coachVoiceValid() {
+      return !('coachVoice' in request.resource.data)
+        || request.resource.data.coachVoice == null
+        || request.resource.data.coachVoice in ['bright', 'warm', 'phone'];
+    }
+
+    function coachVoiceUnchangedOrValid() {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+          .hasAny(['coachVoice'])
+        || coachVoiceValid();
+    }
+
     /* Photo URL value gate — shared by every field a client writes that
        ANOTHER user's device will load as an <img src>: the public
        profile avatar, activity and space-post author avatars, and the
@@ -756,7 +771,7 @@ service cloud.firestore {
         'preferredHeightUnit', 'darkMode', 'onboardingComplete', 'trialExpiresAt',
         'subscriptionTier', 'stripeCustomerId', 'stripeSubscriptionId',
         'program', 'targetCalories', 'targetProtein',
-        'autoRestTimer', 'defaultRestSeconds', 'audioCues',
+        'autoRestTimer', 'defaultRestSeconds', 'audioCues', 'coachVoice',
         'hideSharedRouteEnds',
         'showStreakOnProfile',
         // Soc11 share answers, per type. Value-gated by shareDefaultsValid()
@@ -892,6 +907,7 @@ service cloud.firestore {
         && notificationPreferencesValid()
         && approveFollowersValid()
         && usageAnalyticsValid()
+        && coachVoiceValid()
         && racePlanFreeWeekUsedValid();
       allow update: if isOwner(uid)
         && !isWriteFrozen(uid)
@@ -905,6 +921,7 @@ service cloud.firestore {
         && notificationPreferencesUnchangedOrValid()
         && approveFollowersUnchangedOrValid()
         && usageAnalyticsUnchangedOrValid()
+        && coachVoiceUnchangedOrValid()
         && racePlanFreeWeekUsedUnchangedOrValid();
       // No client delete. Account deletion runs on the server with the
       // Admin SDK (deleteMyAccount), and nothing in the app deletes this

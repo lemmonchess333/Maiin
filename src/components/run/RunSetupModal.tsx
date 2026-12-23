@@ -168,6 +168,9 @@ interface RunSetupModalProps {
   /** Syncs a shoe change back to Run.tsx's launchShoeId so going Back to
    *  RunTilePicker keeps the chosen pair. */
   onShoeChange?: (shoeId: string) => void;
+  /** The run is called in the phone's own voice, whose speed can be set. A
+   *  recorded coach has one speed. */
+  phoneVoice?: boolean;
 }
 
 /** What a hot day offers the planned run the setup opened on. */
@@ -254,6 +257,7 @@ export default function RunSetupModal({
   sessionName,
   heat = null,
   onShoeChange,
+  phoneVoice = false,
 }: RunSetupModalProps) {
   const { user, profile } = useAuth();
   const unit = useDistanceUnit();
@@ -1276,24 +1280,26 @@ export default function RunSetupModal({
                       />
                     </div>
                   )}
-                <div className="px-4 py-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-sm">Voice speed</span>
-                    <span className="text-xs text-muted-foreground font-mono tabular-nums">
-                      {config.voiceRate.toFixed(1)}×
-                    </span>
+                {phoneVoice && (
+                  <div className="px-4 py-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-sm">Voice speed</span>
+                      <span className="text-xs text-muted-foreground font-mono tabular-nums">
+                        {config.voiceRate.toFixed(1)}×
+                      </span>
+                    </div>
+                    <RangeInput
+                      aria-label="Voice speed"
+                      min={0.6}
+                      max={1.4}
+                      step="0.1"
+                      value={config.voiceRate}
+                      onChange={(e) =>
+                        updateConfig({ voiceRate: Number(e.target.value) })
+                      }
+                    />
                   </div>
-                  <RangeInput
-                    aria-label="Voice speed"
-                    min={0.6}
-                    max={1.4}
-                    step="0.1"
-                    value={config.voiceRate}
-                    onChange={(e) =>
-                      updateConfig({ voiceRate: Number(e.target.value) })
-                    }
-                  />
-                </div>
+                )}
               </>
             )}
           </div>

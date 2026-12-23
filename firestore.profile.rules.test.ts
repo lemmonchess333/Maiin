@@ -3,6 +3,7 @@ import {
   raceSpaceDefs,
 } from "./src/features/spaces/spaceDefs";
 import { VALID_RACE_DISTANCE } from "./src/features/program/programTypes";
+import { COACH_VOICES } from "./src/lib/coachVoice";
 /**
  * users/{uid} profile writes, against the real rules engine.
  *
@@ -314,6 +315,45 @@ suite("users/{uid}, the health-details agreement", () => {
     await assertFails(
       updateDoc(doc(db, "users/hc-owner"), {
         healthDataConsent: { at: serverTimestamp(), version: 1 },
+      })
+    );
+  });
+});
+
+/* Who says the run and circuit cues: one of COACH_VOICES, or nothing yet. */
+suite("users/{uid} update: the coach's voice", () => {
+  async function write(uid: string, coachVoice: unknown) {
+    await seedProfile(uid);
+    const db = env.authenticatedContext(uid).firestore();
+    return setDoc(doc(db, `users/${uid}`), { coachVoice }, { merge: true });
+  }
+
+  it.each([...COACH_VOICES, null])("accepts %s", async (coachVoice) => {
+    await assertSucceeds(write(`cv-ok-${coachVoice}`, coachVoice));
+  });
+
+  it.each([
+    ["a voice there is not", "lottie"],
+    ["a boolean", true],
+    ["a map", { id: "bright" }],
+  ])("refuses %s", async (_case, coachVoice) => {
+    await assertFails(write(`cv-no-${typeof coachVoice}`, coachVoice));
+  });
+
+  it("refuses another account's choice", async () => {
+    await seedProfile("cv-owner");
+    const db = env.authenticatedContext("cv-other").firestore();
+    await assertFails(
+      setDoc(doc(db, "users/cv-owner"), { coachVoice: "warm" }, { merge: true })
+    );
+  });
+
+  it("refuses a sign-up that carries a voice there is not", async () => {
+    const db = env.authenticatedContext("cv-signup").firestore();
+    await assertFails(
+      setDoc(doc(db, "users/cv-signup"), {
+        ...signupProfile("cv-signup"),
+        coachVoice: "robot",
       })
     );
   });

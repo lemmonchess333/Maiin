@@ -6,7 +6,7 @@ The photographs behind today's session on Home (`PhotoHeroFrame`,
 week, a run by its kind, an easy run and a rest day by the date.
 
 The owner chose the set on 22 December 2026, after people called the app
-"a bit boring" and "a series of dashboards". He turned down a first set of
+"a bit boring" and "a series of dashboards", and turned down a first set of
 muted photographs, most of them runners seen from behind.
 
 ## What may go in here

@@ -58,6 +58,7 @@ import { stripUndefined } from "@/lib/firestoreGuards";
 import { clampDisplayName } from "@/lib/displayNameLimit";
 import type { ShareDefaults } from "@/lib/shareDefaults";
 import type { ShareType } from "@/lib/shareComposer";
+import type { CoachVoice } from "@/lib/coachVoice";
 import type { NotificationPreferences } from "@/lib/notificationPreferences";
 import type { ProChange } from "@/lib/proChange";
 import type { EmailConsentRecord } from "@/lib/emailConsent";
@@ -384,6 +385,10 @@ export interface UserProfilePreferences {
   autoRestTimer?: boolean;
   defaultRestSeconds?: number;
   audioCues?: boolean;
+  /** Who says the run and circuit cues: a recorded coach or the phone's own
+   *  voice (`src/lib/coachVoice.ts`). Absent = not chosen yet, and the
+   *  first run with voice cues on asks. */
+  coachVoice?: CoachVoice;
   /** Permission before food goes to Google's Gemini (meal and label
    *  photos, Pro typed meals): undefined = not asked yet (the first AI
    *  request asks), true = allowed, false = off (nothing is sent, and

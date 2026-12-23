@@ -105,6 +105,7 @@ vi.mock("@/lib/auth", () => ({
     profile: {
       uid: "recording-test",
       runMode: "freeform",
+      coachVoice: "phone",
       ...(h.runFitness ? { runFitness: h.runFitness } : {}),
     },
   }),

@@ -142,6 +142,32 @@ Needs a TestFlight build from `#3842` onwards.
       the spoken meal into the box, logging closes the keyboard, and the meal
       saves cleanly.
 
+## The recorded coaches (23 December 2026)
+
+Two recorded voices call runs and circuits, cut out of one sound file each in
+the app by `TroposRunAudioPlugin.playClips`, in one queue with the phone's own
+voice. Unit tests cover the choice, the queue and the hand-over on the web
+side; only an iPhone plays them. Needs a TestFlight build from this change
+onwards.
+
+- [ ] **The first run asks who is coaching, and each voice can be heard.** On
+      an account that has never chosen, tap Start on a run. Passing: "Who's
+      coaching you?" opens, each play button plays that voice through the
+      speaker or earphones with the ring switch on silent, and Start run goes
+      into the 3-2-1 with the voice chosen.
+- [ ] **The coach speaks with the screen locked and music playing.** Start
+      music, start a run, lock the phone and cover a kilometre. Passing: "Go."
+      and the split are the coach's voice, "1K. Pace 5:44." runs as one
+      sentence after another with no gap that sounds like a fault, music
+      lowers under it and comes back.
+- [ ] **A line nobody recorded is said by the phone, in its turn.** Make a
+      circuit with a move you named yourself and start it. Passing: that
+      move's lines are the phone's voice, the rest the coach's, never both at
+      once.
+- [ ] **A phone call during a line does not stop the coach for good.** Call
+      the phone as a split is read, hang up, and cover another kilometre.
+      Passing: the next split is spoken.
+
 ## iPhone background run audio, keyboard inset, and left-edge swipe-back (16 December 2026)
 
 `TroposRunAudioPlugin.swift` speaks run cues via `AVSpeechSynthesizer` with
