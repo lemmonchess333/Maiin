@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { verifySignupEmail } from "../helpers/verifySignupEmail";
 import { emulatorActive } from "../helpers/emulator";
 import { openSetup, saveYourPlanWithEmail } from "../helpers/auth";
-import { SETUP, TRIAL_OFFER } from "../../src/test/journeyScreens";
+import { RUN, SETUP, TRIAL_OFFER } from "../../src/test/journeyScreens";
 import { settleImages } from "../helpers/settleImages";
 import { GUIDE_UNDER_AUTOMATION_KEY } from "../../src/lib/firstGuide";
 
@@ -222,6 +222,12 @@ test("a new account meets each hint where it is used, and no walk", async ({
   const isButton = await startsRun.evaluate((el) => el.tagName === "BUTTON");
   await (isButton ? startsRun : startsRun.getByRole("button").first()).click();
   await expect(firstRun).toHaveCount(0);
+  // A first run asks who calls it before it starts (the coach voices); the
+  // answer starts it.
+  const coach = page.getByRole("dialog", { name: RUN.coachQuestion });
+  await expect(coach).toBeVisible({ timeout: 10_000 });
+  await shoot(page, "first-run-coach");
+  await coach.getByRole("button", { name: RUN.coachStart }).click();
   await expect(page.getByText("Finding GPS", { exact: true })).toBeVisible({
     timeout: 10_000,
   });
