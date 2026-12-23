@@ -1192,6 +1192,10 @@ export default function Food() {
     setNlParsing(true);
     let items: ParsedFood[];
     let confidence: string;
+    /* Why a Pro account's meal was read on the phone, when the day's AI
+       reads are used. It goes in whichever toast answers this meal: one of
+       its own was covered by that toast the moment it showed. */
+    let readOnPhone: string | undefined;
     /* A Pro typed meal goes to Gemini only with the person's yes: asked
        the first time (AiConsentSheet), and never sent once they have said
        no, when it is read on the phone as a free account's is — and
@@ -1205,14 +1209,9 @@ export default function Food() {
     if (consent === "allowed") {
       try {
         const { data: result, limitReached } = await analyzeFoodText(nlInput);
-        /* The meal is read on the phone from here and logged as usual. Said
-           here rather than once it is logged, because the phone's reader
-           knows fewer foods, and a meal it cannot read needs this too. */
         if (limitReached)
-          toast.info(
-            "You’ve used today’s AI reads, so this was read on your phone.",
-            { id: "food-ai-limit" }
-          );
+          readOnPhone =
+            "You’ve used today’s AI reads, so this was read on your phone.";
         // Every item needs a calorie figure to log. One the model wrote as
         // words is read as the local parser would read the meal; a macro it
         // left out is 0, as the scan path counts it, never the NaN total
@@ -1249,6 +1248,7 @@ export default function Food() {
     if (items.length === 0) {
       toast.error("Couldn’t read that. Try rewording it, or add it manually.", {
         id: "food-nl-error",
+        description: readOnPhone,
         action: { label: "Log manually", onClick: () => setManualOpen(true) },
       });
       setNlParsing(false);
@@ -1265,6 +1265,7 @@ export default function Food() {
           `Couldn’t calculate these quantities: ${corrections.join(", ")}. Nothing logged. Correct the description or add the foods manually.`,
           {
             id: "food-nl-warning",
+            description: readOnPhone,
             duration: 10000,
             action: {
               label: "Edit description",
@@ -1290,6 +1291,7 @@ export default function Food() {
           `Couldn’t find macros for: ${unresolved.map((i) => i.name).join(", ")}. Nothing logged. Correct the description or add the foods manually.`,
           {
             id: "food-nl-warning",
+            description: readOnPhone,
             action: {
               label: "Edit description",
               onClick: (event) => {
@@ -1401,7 +1403,8 @@ export default function Food() {
             uid,
             [added.id],
             `${items.length} ${itemNoun} logged${mergedSuffix}`,
-            { path: "nl" }
+            { path: "nl" },
+            readOnPhone
           );
         }
 
