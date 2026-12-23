@@ -23,6 +23,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import {
   basemapCreditText,
   basemapStyle,
+  dressBasemap,
   burnBasemapCredit,
   loadBasemapCreditFace,
 } from "@/lib/basemap";
@@ -214,6 +215,7 @@ export async function renderRouteMapImage(
       // Kept after drawing, so the canvas can be read back.
       canvasContextAttributes: { preserveDrawingBuffer: true },
     });
+    dressBasemap(map, theme === "dark");
     if (!(await drawRoute(map, line, theme))) return null;
     return await encodeImage(map, theme);
   } catch {

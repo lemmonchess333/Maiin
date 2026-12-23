@@ -291,10 +291,13 @@ interface ProgrammeRunSectionProps {
   recentRuns?: readonly DatedRun[] | null;
   /** Train's lighter-week offer while it shows (`DeloadBanner`, from the
    *  one decision `lighterWeekOffer` makes for both sports, whole-app
-   *  grill Q11): first among the week's notices. While it shows, the
-   *  ease-week nudge waits, one advice notice at a time, since a lighter
-   *  week shortens the runs too. */
+   *  grill Q11): first among the week's notices. The banner stays mounted
+   *  to open and close, so this is set whether or not it draws anything. */
   lighterWeekNotice?: ReactNode;
+  /** That offer is on the page now, here or under the day's lift. While it
+   *  is, the ease-week nudge waits, one advice notice at a time, since a
+   *  lighter week shortens the runs too. */
+  lighterWeekOffered?: boolean;
   /** Pull-to-refresh hook from Program.tsx: when the Run tab is mounted,
    *  registers a read-only refresh of the 30-day run stats and claim map. */
   refreshRef?: RefObject<(() => void) | null>;
@@ -335,6 +338,7 @@ export default function ProgrammeRunSection({
   recentLayoff,
   recentRuns,
   lighterWeekNotice = null,
+  lighterWeekOffered = false,
   refreshRef,
   controlledDateKey = null,
   unifiedMode = false,
@@ -865,7 +869,7 @@ export default function ProgrammeRunSection({
     easeNudge.show &&
     easeNudgeDismissed !== dismissalScope &&
     // One advice notice at a time: the lighter week shortens the runs too.
-    !lighterWeekNotice;
+    !lighterWeekOffered;
   // A6: trigger-aware counts — the card copy branches on which signal
   // fired (user-authored ratings vs measured pace misses).
   const easeNudgeTrigger = easeNudge.show ? easeNudge.trigger : null;

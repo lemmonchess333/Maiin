@@ -297,7 +297,7 @@ test("training advice, saved correction and the next session agree", async ({
     await page.reload();
     await start.click();
     await expect(
-      page.getByText("Target: 3×8 @ 100 kg", { exact: true })
+      page.getByText("3 × 8 · 100 kg", { exact: true })
     ).toBeVisible();
     // Last time is the same set last time, so the corrected third set reads
     // as corrected and the two before it as they were lifted. Each set

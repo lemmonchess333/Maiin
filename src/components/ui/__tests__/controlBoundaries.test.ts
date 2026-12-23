@@ -129,7 +129,8 @@ describe("controls draw that boundary", () => {
   it("the set row's fields and pills take the shared edges", () => {
     const src = read("src/components/WorkoutSession.tsx");
     expect(src.match(/cn\(\s*FIELD_EDGE,/g)?.length).toBe(2);
-    expect(src.match(/SECONDARY_ON_CARD_EDGE/g)?.length).toBe(3);
+    // Finish and Undo beside the table's three, and the import.
+    expect(src.match(/SECONDARY_ON_CARD_EDGE/g)?.length).toBe(6);
     expect(read("src/components/workout/CompactRestTimer.tsx")).toContain(
       "SECONDARY_ON_CARD_EDGE"
     );
@@ -141,10 +142,11 @@ describe("controls draw that boundary", () => {
     expect(src).not.toMatch(/opacity:\s*0\.22/);
   });
 
-  it("the run sheet's rings are coral, not the lifting purple", () => {
+  it("the run sheet's ring is coral, not the lifting purple", () => {
     const src = read("src/components/run/RunBottomSheet.tsx");
     expect(src).not.toContain("ring-primary/50");
-    expect(src.match(/focus-visible:outline-running/g)?.length).toBe(2);
+    // The handle's; the buttons are RunControlButton's, with its own ring.
+    expect(src.match(/focus-visible:outline-running/g)?.length).toBe(1);
   });
 
   it("EditServingsSheet's fields keep a visible focus", () => {

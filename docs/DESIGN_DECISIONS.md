@@ -1080,7 +1080,32 @@ Benchmarked against Runna, Hevy, and Strava:
 - **No record is claimed on it.** Bests and medals are decided when the run is saved, so they stay on the finish screen, one tap later.
 - **The video is the same flight,** at 720 × 1280 with the same figure and colours, made on the phone.
 
-### 14af. Progress opens with one story (owner asked, 23 December 2026)
+### 14af. The workout is one product: one face, one button shape, one box (owner, 23 December 2026)
+
+- **Why.** The owner, on the workout screen: "It looks like we've joined 4 different apps all together into one screen", "so many different bars that … have weird different shapes and different size fonts", and of the rest timer's slanted figure, "that … font that doesn't really fit anywhere else apart from the finishing screens and some of the running screens". Measured on a 393 px phone during a rest: 38 boxes with an edge or a fill, 5 corner shapes, 6 text sizes, 2 faces, and the first set 338 px down.
+- **Where the slanted figure came from.** §14m rule 6 gave finish screens and share cards a poster face. DS4 then used it for every live clock, so it reached the rest row, the holds, the circuit and the run, where it sat beside Barlow buttons.
+- **One face.** Every clock, count and finish figure is Barlow 700, upright, at the size it had. Archivo stays where the words are on a picture: Home's and Train's session name, share cards, medals (§3). This replaces rule 6's face, not its sizes.
+- **The top is three rows, not five.** The name with its controls; one line of small text for time, sets and weight lifted (it was three figures with a word under each); the exercises. The progress line under the header is gone: each exercise's tile carries a bar filled by its sets, and the bars read together are the session's progress.
+- **What to do is said once,** beside the exercise's drawing: its name, "3 × 8 · 80 kg", and how hard to go. The name was in the rail and again under it, "Warm-up 1 of 3" repeated the table's own rows, and the target sat under the table. The drawing opens the form guide.
+- **One box.** Only the set in hand has boxed fields; the other rows are plain figures, with no lines between them. Tapping a figure still edits it.
+- **One button shape.** Add set, Rest and Effort are three equal buttons at the table's foot, and −15 s, +15 s, End rest and Undo are the same button. End rest and Show effort were bare words, and the rest length was a chip by the name.
+- **The rest runs out along the top edge of its bar,** a line instead of a ring beside the time, green when it is over.
+- **After, measured the same way:** 24 boxes, one face, 5 text sizes, the first set 296 px down.
+- **Seconds are spaced** ("45 s", "3 × 30 s"), as every other unit is.
+
+### 14ag. The run is the same product as the workout (owner, 23 December 2026)
+
+- **Why.** The owner's words for the workout (§14af) were "same with some of running". On a 393 px phone the live run had two boxed tiles, a boxed strip of three small figures, a pill over the Pause button, three round buttons in two sizes with a word under each, and a big empty space, in a panel that covered 91% of the map. The runner's own dot was behind it.
+- **What other apps do** (Mobbin, December 2026). Runna: the step and one segmented line at the top, six plain figures in two rows of three, the map in view, one wide Pause. adidas Running: one very large time, three equal figures, one wide button. Strava: the map fills the screen under one card of three plain figures and one wide Pause. None of them boxes a figure.
+- **One block of figures.** The time (or whichever figure the runner taps) at 24% of the screen's width, then two rows of three at one size with a word under each, no boxes: distance, pace now, average, the last whole kilometre, climb, calories; the heart rate takes the last kilometre's place when there is one. The words are 14 px, up from 12.
+- **The buttons are the workout's.** Lock, Lap and Finish are three equal buttons; Pause runs the width of the screen under them, white, and becomes Resume in the same place, coral. Finish fills from its left edge as it is held. "Stop" on the paused screen and "End run?" in its question are both Finish now, so one action has one name.
+- **The panel is as tall as what it holds,** and the map has the rest: 43% of the screen on a new run, from 9%. The camera keeps the runner in the middle of the part still showing. On a small phone the figures scroll and the buttons do not.
+- **The dark map can be read.** As served, a street is 1.1:1 on its ground. `dressBasemap` lifts streets and names, makes water blue and parks green, on every dark map. The map's own buttons are dark in both themes, as the run is; they were white in the light theme.
+- **The pace bar has one colour.** It was amber, orange and blue (DS10 call 2). It is a grey line with the target's range on it, coral while the runner is inside it, and the words say "18 s slow". That keeps call 2's reasons (nothing rests on telling two colours apart, coral never means slow) without three colours the rest of the run does not use.
+- **Intervals** open the panel: the steps, then what to do now and what is left of it at the figures' size, in sentence case. It was a box above the buttons.
+- **The locked screen and the treadmill** take the same time, figures and buttons.
+
+### 14ah. Progress opens with one story (owner asked, 23 December 2026)
 
 - **Why.** The owner called Progress the most "series of dashboards" screen in the app. It opened on a verdict about seven days and then six sections of charts, so "am I getting anywhere?" was left to the reader. Oura and Apple Health open on a sentence and draw the one chart that proves it; Bevel gives each lift a line with what it was and what it is (Mobbin).
 - **What it is.** One sentence about the person at `text-hero`, one line saying what it is counted from, one picture made of their own sessions, and up to three rows, each showing the two things being compared and opening the lift or the run. The word that carries the claim takes its sport's colour. It stands on the flat page.

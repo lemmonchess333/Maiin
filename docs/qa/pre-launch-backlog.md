@@ -9194,6 +9194,45 @@ TestFlight build from this change onwards.
       "Halfway", then five to one in time with the seconds on screen, then
       "Done".
 
+## The workout as one product (2026-12-23)
+
+Affects: the workout screen (`WorkoutSession`, `WorkoutProgress`,
+`CompactRestTimer`), and every live clock and finish figure, now upright
+Barlow (`.ds-display-figure`: circuit, hold, treadmill, live run, 3-2-1,
+finish, flyover and its video). Captured in Chromium at 393 and 320 px, both
+themes, to double text.
+
+- [ ] **A whole workout, at arm's length.** Lift through three exercises on
+      the phone. Passing: the time left in a rest reads from the bench, the
+      line along the top of the rest runs down smoothly and turns green when
+      it is over, and each exercise's bar fills as its sets are done.
+- [ ] **Tap a set that isn't boxed.** Tap the weight of a later set. Passing:
+      it can be edited at once, with no first tap to choose the set.
+- [ ] **The live run in sunlight.** Start a run outdoors. Passing: the time
+      reads at a glance while moving, as well as the slanted one did.
+- [ ] **The flight's video.** Finish a run of 1 km or more and share the
+      video. Passing: the distance in the video is the same upright figure
+      as on the screen.
+
+## The run as the same product (2026-12-23)
+
+Affects: the live run (`RunBottomSheet`, `RunControlButton`,
+`HoldToFinishButton`, `PaceZoneBar`, `IntervalStepShell`), its map
+(`RunMap`, `dressBasemap`), the locked screen and the treadmill. Captured in
+Chromium at 393 and 320 px with a moving location.
+
+- [ ] **Pause without looking.** Run with the phone in a hand or an armband
+      and pause it at a crossing. Passing: the wide button is hit first
+      time, and Resume is under the same thumb.
+- [ ] **Hold Finish.** Hold it for a second and a half. Passing: the button
+      fills from the left as the phone buzzes, and the run ends. Let go
+      early: it runs back and nothing ends.
+- [ ] **The map while running.** Run a few streets. Passing: the dot stays in
+      the middle of the map showing above the panel, streets can be told
+      apart in daylight, and dragging the panel down moves the dot with it.
+- [ ] **Lock, then a pocket.** Lock the screen and put the phone away for a
+      minute. Passing: it is still locked, and two quick taps unlock it.
+
 ## Progress opens with one story (2026-12-23)
 
 Affects: Progress's overview (`ProgressStory`, `progressStory.ts`).

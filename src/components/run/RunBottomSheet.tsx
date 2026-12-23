@@ -6,6 +6,7 @@ import {
 } from "@/lib/motion";
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   useRef,
@@ -13,9 +14,6 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, m, useMotionValue, animate } from "framer-motion";
-// Wide heavy italic + upright Archivo for the live run's Arena HUD (DESIGN_GUIDE §4).
-import "@fontsource-variable/archivo/wght.css";
-import "@fontsource-variable/archivo/wdth-italic.css";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { formatClock } from "@/utils/formatters";
 import { THEME } from "../../lib/theme";
@@ -23,6 +21,7 @@ import {
   HUD_CAPTION,
   HUD_DESTRUCTIVE,
   HUD_SECONDARY,
+  heroFontSize,
 } from "./runHudTypography";
 import { haptic } from "../../lib/haptic";
 import { readString, writeString } from "@/lib/localStore";
@@ -46,7 +45,7 @@ import {
 } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { type ZoneNumber } from "../../lib/hrZones";
-import { Flag } from "lucide-react";
+import { Lock, Pause, Play, RotateCw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { RunControlButton } from "@/components/ui/RunControlButton";
 import HoldToFinishButton from "./HoldToFinishButton";
@@ -83,6 +82,9 @@ function parseHeroMetric(saved: string | null): RunHeroMetric {
 }
 
 interface RunBottomSheetProps {
+  /** How much of the screen's foot the panel covers once it settles, in px,
+   *  so the map keeps the runner in the part still showing. */
+  onCoverChange?: (px: number) => void;
   /** Bumped by a tap on the map: the panel rises to full. */
   expandRequest?: number;
   elapsed: number;
@@ -105,7 +107,7 @@ interface RunBottomSheetProps {
   /** Optional live manual-lap handler; renders a calm Lap button while active. */
   onLap?: () => void;
   manualLapCount?: number;
-  /* Drives the End-run dialog's primary-action choice. When the live
+  /* Drives the Finish-run dialog's primary-action choice. When the live
      run is sub-threshold (the misclick case: tapped Stop at 0:05/0km),
      surface Discard run as the red primary CTA and demote ending the
      run to a small "End anyway" text link below — defaulting the
@@ -135,6 +137,9 @@ interface RunBottomSheetProps {
 }
 
 // Visible sheet height as fraction of viewport: compact, splits, full.
+// The full one is the most it may take: the panel is as tall as its figures
+// and buttons, and the map has the rest (until December 2026 it was always
+// 91%, most of it empty, over a strip of map too thin to read).
 // idx 2 = expanded timer view; idx 1 = glance bar + live splits list;
 // idx 0 = compact bar (map mostly visible).
 // D24 history: the original 0.4 middle detent rendered the IDENTICAL
@@ -185,7 +190,7 @@ function SplitSparkline({
       className={compact ? "w-full mt-2" : "w-full"}
     >
       {!compact && (
-        <div className="flex items-baseline justify-between px-1 mb-1">
+        <div className="flex items-baseline justify-between mb-1">
           <p style={{ ...HUD_CAPTION }}>{distanceUnitLabel(unit)} splits</p>
           <p
             style={{
@@ -201,11 +206,9 @@ function SplitSparkline({
       )}
       <div
         aria-hidden="true"
-        className="flex items-end gap-1.5 rounded-xl px-2 pt-2 pb-1.5"
+        className="flex items-end gap-1.5"
         style={{
           height: compact ? 44 : 52,
-          backgroundColor: "rgba(255,255,255,0.04)",
-          border: "1px solid rgba(255,255,255,0.07)",
         }}
       >
         {recent.map((s) => {
@@ -304,7 +307,7 @@ export function SplitsList({
   const u = distanceUnitLabel(unit);
   if (splits.length === 0) {
     return (
-      <div className="px-6 pt-1 pb-4 flex-shrink-0">
+      <div className="px-5 pt-1 pb-4 flex-shrink-0">
         {distance > 0 && <KmProgress distance={distance} unit={unit} />}
         <p className="text-center" style={{ ...HUD_CAPTION, marginTop: 10 }}>
           Splits appear after each {u === "mi" ? "mile" : "km"}
@@ -315,10 +318,10 @@ export function SplitsList({
   const bestPace = Math.min(...splits.map((s) => s.paceSeconds));
   const recent = splits.slice(-SPLITS_LIST_MAX).reverse();
   return (
-    <div className="px-6 pt-1 pb-4 flex-shrink-0">
+    <div className="px-5 pt-1 pb-4 flex-shrink-0">
       {distance > 0 && <KmProgress distance={distance} unit={unit} />}
       <SplitSparkline splits={splits} distance={distance} unit={unit} compact />
-      <div className="flex items-baseline justify-between mt-2.5 mb-1 px-1">
+      <div className="flex items-baseline justify-between mt-2.5 mb-1">
         <p style={{ ...HUD_CAPTION }}>
           {splits.length > SPLITS_LIST_MAX
             ? `Splits · last ${SPLITS_LIST_MAX} of ${splits.length}`
@@ -338,7 +341,7 @@ export function SplitsList({
         return (
           <div
             key={s.km}
-            className="flex items-center justify-between px-1"
+            className="flex items-center justify-between"
             style={{ height: 32 }}
           >
             <p style={{ ...HUD_SECONDARY, width: 44 }}>
@@ -405,14 +408,13 @@ function KmProgress({
      to its content, and the bar's `flex-1` then had no width at all —
      the two labels sat side by side with nothing between them. */
   return (
-    <div className="flex w-full items-center gap-2 px-1">
+    <div className="flex w-full items-center gap-2">
       <p
         style={{
           ...HUD_SECONDARY,
-          /* Room for "100 km" at 11px tabular (~39px), so the bar does not
+          /* Room for "100 km" at 13px tabular (~46px), so the bar does not
              move as the count gains a digit. */
-          width: 44,
-          textAlign: "right",
+          width: 48,
           fontVariantNumeric: "tabular-nums",
         }}
       >
@@ -435,7 +437,8 @@ function KmProgress({
       <p
         style={{
           ...HUD_SECONDARY,
-          width: 44,
+          width: 48,
+          textAlign: "right",
           fontVariantNumeric: "tabular-nums",
         }}
       >
@@ -445,8 +448,83 @@ function KmProgress({
   );
 }
 
+// ── One figure under the big one ──────────────────────────────────────────────
+/** Every figure under the big one is drawn by this, at one size, with its
+ *  word beneath: no tile, no box. In px, so three still fit across 320px:
+ *  "1:23:45" is the widest. */
+const FIGURE_STYLE = {
+  fontSize: "clamp(24px, 7.6vw, 32px)",
+  fontWeight: 700,
+  fontVariantNumeric: "tabular-nums",
+  fontFamily: "var(--font-figure)",
+  lineHeight: 1.05,
+} as const;
+
+function FigureText({
+  value,
+  unit,
+  caption,
+  dim = false,
+  testId,
+  zoneColour = null,
+}: {
+  value: string;
+  unit?: string;
+  caption: string;
+  dim?: boolean;
+  testId?: string;
+  zoneColour?: string | null;
+}) {
+  return (
+    <>
+      <span
+        data-testid={testId}
+        className="whitespace-nowrap"
+        style={{
+          ...FIGURE_STYLE,
+          color: dim ? HUD_SECONDARY.color : "hsl(var(--stage-foreground))",
+        }}
+      >
+        {value}
+        {unit && (
+          <span
+            style={{
+              fontFamily: "var(--font-sans)",
+              fontSize: HUD_CAPTION.fontSize,
+              fontWeight: 500,
+              color: HUD_CAPTION.color,
+            }}
+          >
+            {" "}
+            {unit}
+          </span>
+        )}
+      </span>
+      <span
+        className="mt-1 flex items-center justify-center gap-1 whitespace-nowrap"
+        style={{ ...HUD_CAPTION, lineHeight: 1.2 }}
+      >
+        {zoneColour && (
+          <span
+            aria-hidden="true"
+            data-testid="hr-zone-dot"
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 99,
+              background: zoneColour,
+            }}
+          />
+        )}
+        <span>{caption}</span>
+      </span>
+    </>
+  );
+}
+
 // ── Main component ────────────────────────────────────────────────────────────
 export default function RunBottomSheet({
+  onCoverChange,
   expandRequest = 0,
   elapsed,
   distance,
@@ -518,8 +596,54 @@ export default function RunBottomSheet({
     return () => window.removeEventListener("resize", onResize);
   }, []);
   // Sheet `top` in px for each snap (smaller top = taller sheet).
-  const snapTops = useMemo(() => SNAPS.map((s) => (1 - s) * vh), [vh]);
+  const handleRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const footRef = useRef<HTMLDivElement>(null);
+  /** The expanded view's own height, handle included; null until measured. */
+  const [contentH, setContentH] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const content = contentRef.current;
+    const foot = footRef.current;
+    if (!content || !foot || typeof ResizeObserver === "undefined") return;
+    const measure = () => {
+      const h =
+        content.offsetHeight +
+        foot.offsetHeight +
+        (handleRef.current?.offsetHeight ?? 0);
+      if (content.offsetHeight > 0) setContentH(h);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    observer.observe(foot);
+    return () => observer.disconnect();
+  }, [isExpanded]);
+  const snapTops = useMemo(
+    () =>
+      SNAPS.map((s, i) => {
+        const tallest = s * vh;
+        // Never shorter than the splits view under it.
+        return (
+          vh -
+          (i === 2 && contentH !== null
+            ? Math.min(tallest, Math.max(contentH, SNAPS[1] * vh + 1))
+            : tallest)
+        );
+      }),
+    [vh, contentH]
+  );
   const top = useMotionValue(snapTops[snapIdx]);
+  // The first measurement places the panel; only later ones move it.
+  const placedRef = useRef(false);
+  useLayoutEffect(() => {
+    if (placedRef.current || contentH === null) return;
+    placedRef.current = true;
+    top.jump(snapTops[snapIdx]);
+  }, [contentH, snapIdx, snapTops, top]);
+  const covered = Math.round(vh - snapTops[snapIdx]);
+  useEffect(() => {
+    onCoverChange?.(covered);
+  }, [covered, onCoverChange]);
   const draggingRef = useRef(false);
   const dragStartY = useRef(0);
   const dragStartTop = useRef(0);
@@ -735,7 +859,7 @@ export default function RunBottomSheet({
           at the top of the map. When expanded, it docks cleanly inside the
           cockpit right above the hero metric. */}
       {!isExpanded && paceZone && (
-        <div className="fixed top-[calc(var(--safe-top)+2.5rem)] left-[calc(var(--safe-left)+1rem)] right-[calc(var(--safe-right)+1rem)] z-50">
+        <div className="fixed top-[calc(var(--safe-top)+2.5rem)] left-[calc(var(--safe-left)+1rem)] right-[calc(var(--safe-right)+1rem)] z-50 rounded-xl bg-stage/85 px-4 py-3">
           <PaceZoneBar
             currentPace={paceZone.currentPace}
             targetPace={paceZone.targetPace}
@@ -771,6 +895,7 @@ export default function RunBottomSheet({
           // The sheet is the run's dark stage in both themes, so its focus
           // ring is the running coral (5:1 on it), not the lifting purple
           // with a page-coloured offset.
+          ref={handleRef}
           data-sheet-handle
           className="flex justify-center pt-3 pb-2 cursor-grab active:cursor-grabbing select-none flex-shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-running"
           role="button"
@@ -804,9 +929,8 @@ export default function RunBottomSheet({
               {
                 key: RunHeroMetric;
                 value: string;
-                heroUnit?: string;
+                unit?: string;
                 caption: string;
-                sub?: string | null;
                 pinLabel: string;
               }
             > = {
@@ -819,23 +943,21 @@ export default function RunBottomSheet({
               distance: {
                 key: "distance",
                 value: distanceValue(distance, unit, 2),
-                heroUnit: distanceUnitLabel(unit),
-                caption: distanceUnitLabel(unit),
+                unit: distanceUnitLabel(unit),
+                caption: "Distance",
                 pinLabel: "distance",
               },
               pace: {
                 key: "pace",
                 value: livePace,
-                heroUnit: paceUnitLabel(unit),
-                caption: `${paceUnitLabel(unit)} · live`,
-                sub:
-                  pace !== "--:--" && pace !== livePace ? `Avg ${pace}` : null,
+                unit: paceUnitLabel(unit),
+                caption: "Pace",
                 pinLabel: "live pace",
               },
               hr: {
                 key: "hr",
                 value: bpm != null ? String(bpm) : "--",
-                heroUnit: "bpm",
+                unit: "bpm",
                 caption: zoneColour ? `HR Z${hrZone}` : "HR",
                 pinLabel: "heart rate",
               },
@@ -850,395 +972,226 @@ export default function RunBottomSheet({
               .filter((k) => k !== activeHero)
               .map((k) => metricItems[k]);
 
+            /* The last whole lap's pace stands where the heart rate goes when
+               there is one, so the block is always two rows of three. */
+            const lastSplit = splits[splits.length - 1];
+            const plainFigures: {
+              key: string;
+              value: string;
+              unit?: string;
+              caption: string;
+            }[] = [
+              { key: "avg", value: pace, caption: "Average" },
+              ...(bpm != null
+                ? []
+                : [
+                    {
+                      key: "last-split",
+                      value: lastSplit
+                        ? paceMinSec(lastSplit.paceSeconds, unit)
+                        : "--:--",
+                      caption: unit === "mi" ? "Last mile" : "Last km",
+                    },
+                  ]),
+              {
+                key: "elev",
+                value: elevationLabel(elevation, unit, false),
+                unit: elevationUnitLabel(unit),
+                caption: "Climb",
+              },
+              {
+                key: "calories",
+                value: String(calories),
+                /* The unit the run summary and run pages print. */
+                caption: CALORIE_UNIT,
+              },
+            ];
+
             return (
-              <div
-                data-sheet-scroll
-                className="flex-1 flex flex-col px-[20px] pb-[calc(1.5rem+var(--safe-bottom))] overflow-y-auto touch-pan-y"
-              >
-                {paceZone && (
-                  <div className="-mx-2 mb-1 flex-shrink-0">
-                    <PaceZoneBar
-                      currentPace={paceZone.currentPace}
-                      targetPace={paceZone.targetPace}
-                      tolerance={paceZone.tolerance}
-                    />
-                  </div>
-                )}
-
-                {/* Primary cockpit stage */}
-                <div className="flex flex-col items-center justify-center flex-1 gap-3.5 min-h-0">
-                  {/* Giant wide-italic Archivo swappable hero figure */}
-                  <m.div
-                    key={hero.key}
-                    data-testid={`run-hero-${hero.key}`}
-                    initial={
-                      reducedMotion ? false : { opacity: 0.65, scale: 0.94 }
-                    }
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={
-                      reducedMotion
-                        ? { duration: 0 }
-                        : { duration: DURATION_FAST, ease: EASE_OUT }
-                    }
-                    className="text-center"
-                  >
-                    <div className="inline-flex items-baseline justify-center gap-1.5">
-                      <p
-                        data-testid={
-                          hero.key === "time" ? "run-hud-time" : undefined
-                        }
-                        style={{
-                          fontSize: "clamp(44px, 16vw, 70px)",
-                          fontWeight: 900,
-                          fontStyle: "italic",
-                          fontStretch: "125%",
-                          fontVariantNumeric: "tabular-nums",
-                          fontFamily: "var(--font-arena)",
-                          color: isPaused ? HUD_SECONDARY.color : THEME.running,
-                          lineHeight: 0.96,
-                          letterSpacing: "-2px",
-                        }}
-                      >
-                        {hero.value}
-                      </p>
-                      {hero.heroUnit && (
-                        <span
-                          style={{
-                            fontSize: 18,
-                            fontWeight: 700,
-                            color: HUD_SECONDARY.color,
-                            fontFamily: "var(--font-sans)",
-                          }}
-                        >
-                          {hero.heroUnit}
-                        </span>
-                      )}
-                    </div>
-                    <p
-                      className="flex items-center justify-center gap-1.5"
-                      style={{
-                        ...HUD_CAPTION,
-                        marginTop: 5,
-                      }}
-                    >
-                      {hero.key === "hr" && zoneColour && (
-                        <span
-                          aria-hidden="true"
-                          data-testid="hr-zone-dot"
-                          style={{
-                            width: 9,
-                            height: 9,
-                            borderRadius: 99,
-                            background: zoneColour,
-                          }}
-                        />
-                      )}
-                      <span>{hero.caption}</span>
-                    </p>
-                    {hero.sub && (
-                      <p
-                        style={{
-                          ...HUD_SECONDARY,
-                          fontVariantNumeric: "tabular-nums",
-                          fontFamily: "var(--font-mono)",
-                          marginTop: 3,
-                        }}
-                      >
-                        {hero.sub}
-                      </p>
-                    )}
-                  </m.div>
-
-                  {/* Tap-to-swap secondary metric tiles (44px+ touch targets) */}
+              <>
+                <div
+                  data-sheet-scroll
+                  className="min-h-0 flex-1 overflow-y-auto touch-pan-y"
+                >
                   <div
-                    className={
-                      secondaryMetrics.length === 3
-                        ? "grid w-full grid-cols-3 gap-2"
-                        : "grid w-full grid-cols-2 gap-2.5"
-                    }
+                    ref={contentRef}
+                    className="flex flex-col gap-[20px] px-[20px] pb-[8px] pt-[4px]"
                   >
-                    {secondaryMetrics.map((mItem) => (
-                      <Button
-                        key={mItem.key}
-                        type="button"
-                        variant="ghost"
-                        data-testid={`run-metric-tile-${mItem.key}`}
-                        aria-label={`Pin ${mItem.pinLabel} as main figure`}
-                        onClick={() => pinHeroMetric(mItem.key)}
-                        className="h-auto min-h-[64px] flex-col items-center justify-center gap-0 rounded-2xl px-2.5 py-2 text-center font-normal hover:bg-white/10 focus-visible:ring-running"
-                        style={{
-                          backgroundColor: "rgba(255,255,255,0.055)",
-                          border: "1px solid rgba(255,255,255,0.1)",
-                        }}
-                      >
-                        <span
+                    {intervalDisplay}
+                    {paceZone && (
+                      <PaceZoneBar
+                        currentPace={paceZone.currentPace}
+                        targetPace={paceZone.targetPace}
+                        tolerance={paceZone.tolerance}
+                      />
+                    )}
+
+                    {/* The big figure: tap another to put it here. */}
+                    <m.div
+                      key={hero.key}
+                      data-testid={`run-hero-${hero.key}`}
+                      initial={
+                        reducedMotion ? false : { opacity: 0.65, scale: 0.94 }
+                      }
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={
+                        reducedMotion
+                          ? { duration: 0 }
+                          : { duration: DURATION_FAST, ease: EASE_OUT }
+                      }
+                      className="text-center"
+                    >
+                      <div className="inline-flex items-baseline justify-center gap-1.5">
+                        <p
                           data-testid={
-                            mItem.key === "time" ? "run-hud-time" : undefined
+                            hero.key === "time" ? "run-hud-time" : undefined
                           }
-                          className="whitespace-nowrap"
                           style={{
-                            fontSize: secondaryMetrics.length === 3 ? 24 : 32,
+                            fontSize: heroFontSize(hero.value),
                             fontWeight: 700,
-                            color:
-                              mItem.key === "time" && isPaused
-                                ? HUD_SECONDARY.color
-                                : "hsl(var(--stage-foreground))",
                             fontVariantNumeric: "tabular-nums",
-                            fontFamily: "var(--font-arena)",
-                            lineHeight: 1.02,
+                            fontFamily: "var(--font-figure)",
+                            color: isPaused
+                              ? HUD_SECONDARY.color
+                              : THEME.running,
+                            lineHeight: 0.9,
+                            letterSpacing: "-0.02em",
                           }}
                         >
-                          {mItem.value}
-                        </span>
-                        <span
-                          className="mt-1 flex items-center justify-center gap-1"
-                          style={{ ...HUD_CAPTION }}
-                        >
-                          {mItem.key === "hr" && zoneColour && (
-                            <span
-                              aria-hidden="true"
-                              data-testid="hr-zone-dot"
-                              style={{
-                                width: 8,
-                                height: 8,
-                                borderRadius: 99,
-                                background: zoneColour,
-                              }}
-                            />
-                          )}
-                          <span>{mItem.caption}</span>
-                        </span>
-                        {mItem.sub && (
+                          {hero.value}
+                        </p>
+                        {hero.unit && (
                           <span
                             style={{
-                              ...HUD_SECONDARY,
-                              fontVariantNumeric: "tabular-nums",
-                              fontFamily: "var(--font-mono)",
-                              marginTop: 2,
+                              fontSize: 18,
+                              fontWeight: 600,
+                              color: HUD_CAPTION.color,
+                              fontFamily: "var(--font-sans)",
                             }}
                           >
-                            {mItem.sub}
+                            {hero.unit}
                           </span>
                         )}
-                      </Button>
-                    ))}
-                  </div>
-
-                  {/* km progress bar */}
-                  {distance > 0 && (
-                    <KmProgress distance={distance} unit={unit} />
-                  )}
-
-                  {/* Live split pace sparkline */}
-                  <SplitSparkline
-                    splits={splits}
-                    distance={distance}
-                    unit={unit}
-                  />
-                </div>
-
-                {/* Secondary stats pill */}
-                <div
-                  className="flex items-center justify-around py-3 mb-5 rounded-2xl flex-shrink-0"
-                  style={{
-                    background: "rgba(255,255,255,0.04)",
-                    border: "1px solid rgba(255,255,255,0.07)",
-                  }}
-                >
-                  <div className="text-center">
-                    <p
-                      style={{
-                        fontSize: 18,
-                        fontWeight: 600,
-                        color: "rgba(255,255,255,0.65)",
-                        fontVariantNumeric: "tabular-nums",
-                        fontFamily: "var(--font-arena)",
-                      }}
-                    >
-                      {calories}
-                    </p>
-                    <p
-                      style={{
-                        ...HUD_CAPTION,
-                        marginTop: 2,
-                      }}
-                    >
-                      {/* The unit the run summary and run pages print. */}
-                      {CALORIE_UNIT}
-                    </p>
-                  </div>
-                  <div
-                    style={{
-                      width: 1,
-                      height: 28,
-                      background: "rgba(255,255,255,0.08)",
-                    }}
-                  />
-                  <div className="text-center">
-                    <p
-                      style={{
-                        fontSize: 18,
-                        fontWeight: 600,
-                        color: "rgba(255,255,255,0.65)",
-                        fontVariantNumeric: "tabular-nums",
-                        fontFamily: "var(--font-arena)",
-                      }}
-                    >
-                      {elevationLabel(elevation, unit, false)}{" "}
-                      <span
-                        style={{
-                          fontFamily: "var(--font-sans)",
-                          fontSize: 12,
-                          fontWeight: 500,
-                        }}
+                      </div>
+                      <p
+                        className="mt-1.5 flex items-center justify-center gap-1.5"
+                        style={{ ...HUD_CAPTION }}
                       >
-                        {elevationUnitLabel(unit)}
-                      </span>
-                    </p>
-                    <p
-                      style={{
-                        ...HUD_CAPTION,
-                        marginTop: 2,
-                      }}
-                    >
-                      Elev
-                    </p>
-                  </div>
-                  <div
-                    style={{
-                      width: 1,
-                      height: 28,
-                      background: "rgba(255,255,255,0.08)",
-                    }}
-                  />
-                  <div className="text-center">
-                    <p
-                      style={{
-                        fontSize: 18,
-                        fontWeight: 600,
-                        color: "rgba(255,255,255,0.65)",
-                        fontVariantNumeric: "tabular-nums",
-                        fontFamily: "var(--font-arena)",
-                      }}
-                    >
-                      {splits.length}
-                    </p>
-                    <p
-                      style={{
-                        ...HUD_CAPTION,
-                        marginTop: 2,
-                      }}
-                    >
-                      Splits
-                    </p>
-                  </div>
-                </div>
-
-                {intervalDisplay}
-
-                {!isPaused && onLap && (
-                  <div className="flex justify-center flex-shrink-0">
-                    <Button
-                      variant="ghost"
-                      size="md"
-                      aria-label={
-                        manualLapCount > 0
-                          ? `Mark lap ${manualLapCount + 1}`
-                          : "Mark lap"
-                      }
-                      onClick={onLap}
-                      className="min-h-11 rounded-full border border-white/15 bg-white/10 px-4 text-xs font-semibold text-white hover:bg-white/15"
-                    >
-                      <Flag className="size-3.5" aria-hidden="true" />
-                      {manualLapCount > 0 ? (
-                        <span>
-                          Lap{" "}
-                          <span className="font-mono tabular-nums">
-                            {manualLapCount + 1}
-                          </span>
-                        </span>
-                      ) : (
-                        "Lap"
-                      )}
-                    </Button>
-                  </div>
-                )}
-
-                {/* Sprint 7: controls migrated to <RunControlButton>.
-                Each button now carries a compile-time-required
-                aria-label so screen readers announce a real action
-                name ("Pause run" / "Resume run" / "Stop run" /
-                "Lock screen") instead of the empty "button" the
-                pre-Sprint-7 code produced. The visible label below
-                each button is aria-hidden (decorative) so it isn't
-                announced twice. Press scale standardised at 0.92 —
-                less playful than the regular Button's 0.97, which
-                is the correct posture for an active-run surface
-                where the user is moving and eyes are off-screen. */}
-                {!isPaused ? (
-                  <div className="flex w-full items-center justify-evenly gap-3 flex-shrink-0">
-                    {/* Lock */}
-                    <RunControlButton
-                      aria-label="Lock screen"
-                      label="Lock"
-                      size="sm"
-                      variant="neutral"
-                      onClick={() => {
-                        onLock();
-                        haptic("light");
-                      }}
-                      icon={
-                        <svg
-                          width="19"
-                          height="19"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="rgba(255,255,255,0.45)"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <rect x="3" y="11" width="18" height="11" rx="2" />
-                          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                        </svg>
-                      }
-                    />
-
-                    {/* Pause — big centre */}
-                    <RunControlButton
-                      aria-label="Pause run"
-                      label="Pause"
-                      size="lg"
-                      variant="neutral"
-                      onClick={() => {
-                        onPause();
-                        haptic("medium");
-                      }}
-                      icon={
-                        <div className="flex gap-[7px]">
-                          <div
+                        {hero.key === "hr" && zoneColour && (
+                          <span
+                            aria-hidden="true"
+                            data-testid="hr-zone-dot"
                             style={{
-                              width: 11,
-                              height: 30,
-                              background: "white",
-                              borderRadius: 6,
+                              width: 9,
+                              height: 9,
+                              borderRadius: 99,
+                              background: zoneColour,
                             }}
                           />
-                          <div
-                            style={{
-                              width: 11,
-                              height: 30,
-                              background: "white",
-                              borderRadius: 6,
-                            }}
+                        )}
+                        <span>{hero.caption}</span>
+                      </p>
+                    </m.div>
+
+                    {/* Every other figure, two rows of three at one size. The
+                      ones that can be the big figure are buttons. */}
+                    <div className="grid grid-cols-3 gap-y-[16px]">
+                      {secondaryMetrics.map((mItem) => (
+                        <Button
+                          key={mItem.key}
+                          type="button"
+                          variant="ghost"
+                          data-testid={`run-metric-tile-${mItem.key}`}
+                          aria-label={`Pin ${mItem.pinLabel} as main figure`}
+                          onClick={() => pinHeroMetric(mItem.key)}
+                          className="h-auto min-h-11 flex-col items-center justify-center gap-0 rounded-xl p-0 text-center font-normal hover:bg-white/10 focus-visible:ring-running"
+                        >
+                          <FigureText
+                            value={mItem.value}
+                            caption={
+                              mItem.key === "distance"
+                                ? distanceUnitLabel(unit)
+                                : mItem.key === "pace"
+                                  ? `Pace ${paceUnitLabel(unit)}`
+                                  : mItem.caption
+                            }
+                            dim={mItem.key === "time" && isPaused}
+                            testId={
+                              mItem.key === "time" ? "run-hud-time" : undefined
+                            }
+                            zoneColour={mItem.key === "hr" ? zoneColour : null}
+                          />
+                        </Button>
+                      ))}
+                      {plainFigures.map((figure) => (
+                        <div
+                          key={figure.key}
+                          data-testid={`run-figure-${figure.key}`}
+                          className="flex min-h-11 flex-col items-center justify-center"
+                        >
+                          <FigureText
+                            value={figure.value}
+                            unit={figure.unit}
+                            caption={figure.caption}
                           />
                         </div>
-                      }
-                    />
+                      ))}
+                    </div>
 
-                    {/* Hold-to-finish — restores an end affordance to the active
-                    state (was Pause→Stop→confirm = 3 taps). Hold ends directly;
-                    a tap / keyboard opens the confirm dialog (Discard path). */}
+                    {distance > 0 && (
+                      <KmProgress distance={distance} unit={unit} />
+                    )}
+                    <SplitSparkline
+                      splits={splits}
+                      distance={distance}
+                      unit={unit}
+                    />
+                  </div>
+                </div>
+                {/* The run's buttons, in the workout's order: the small
+                      ones in a row of equals, then the one that matters
+                      along the foot, where Pause becomes Resume. Each names
+                      its action in full for a screen reader. Outside the
+                      part that scrolls: on a small phone the figures give
+                      way, never Pause. */}
+                <div
+                  ref={footRef}
+                  data-sheet-foot
+                  className="flex shrink-0 flex-col gap-[12px] px-[20px] pb-[calc(16px+var(--safe-bottom))] pt-[12px]"
+                >
+                  <div className="flex gap-[12px]">
+                    {!isPaused && (
+                      <RunControlButton
+                        aria-label="Lock screen"
+                        label="Lock"
+                        size="sm"
+                        onClick={() => {
+                          onLock();
+                          haptic("light");
+                        }}
+                        icon={<Lock className="size-[18px]" />}
+                      />
+                    )}
+                    {!isPaused && onLap && (
+                      <RunControlButton
+                        aria-label={
+                          manualLapCount > 0
+                            ? `Mark lap ${manualLapCount + 1}`
+                            : "Mark lap"
+                        }
+                        label={
+                          manualLapCount > 0
+                            ? `Lap ${manualLapCount + 1}`
+                            : "Lap"
+                        }
+                        size="sm"
+                        onClick={onLap}
+                        icon={<RotateCw className="size-[18px]" />}
+                      />
+                    )}
+                    {/* A hold finishes; a tap, a key or a screen reader
+                          opens "Finish run?", which has Discard too. Grey,
+                          not red: finishing keeps the run. */}
                     <HoldToFinishButton
                       onFinish={onStop}
                       onRequestConfirm={() => {
@@ -1247,60 +1200,31 @@ export default function RunBottomSheet({
                       }}
                     />
                   </div>
-                ) : (
-                  <div className="flex items-center justify-center gap-[48px] flex-shrink-0">
-                    {/* Stop is a grey ring like Pause and Lock, so Resume is the
-                    paused screen's one filled colour. Stopping keeps the run
-                    (its confirm offers End run), so it is not red; red
-                    belongs to Discard, which deletes it. It is a hold, as
-                    Finish is while running: a hold ends the run, and a tap,
-                    a key or a screen reader opens End run?, which keeps
-                    Discard and Keep going. */}
-                    <HoldToFinishButton
-                      ariaLabel="Hold to stop run"
-                      label="Stop"
-                      size="lg"
-                      onFinish={onStop}
-                      onRequestConfirm={() => {
-                        haptic("light");
-                        setShowStopConfirm(true);
-                      }}
-                      icon={
-                        <div
-                          style={{
-                            width: 22,
-                            height: 22,
-                            background: "white",
-                            borderRadius: 5,
-                          }}
-                        />
-                      }
-                    />
-
-                    {/* Resume */}
+                  {isPaused ? (
                     <RunControlButton
                       aria-label="Resume run"
                       label="Resume"
-                      size="lg"
                       variant="primary"
                       onClick={() => {
                         onResume();
                         haptic("medium");
                       }}
-                      icon={
-                        <svg
-                          width="28"
-                          height="28"
-                          viewBox="0 0 24 24"
-                          fill="white"
-                        >
-                          <polygon points="6,3 20,12 6,21" />
-                        </svg>
-                      }
+                      icon={<Play className="size-[22px] fill-current" />}
                     />
-                  </div>
-                )}
-              </div>
+                  ) : (
+                    <RunControlButton
+                      aria-label="Pause run"
+                      label="Pause"
+                      variant="filled"
+                      onClick={() => {
+                        onPause();
+                        haptic("medium");
+                      }}
+                      icon={<Pause className="size-[22px] fill-current" />}
+                    />
+                  )}
+                </div>
+              </>
             );
           })()}
 
@@ -1315,7 +1239,7 @@ export default function RunBottomSheet({
                   fontWeight: 700,
                   color: isPaused ? HUD_SECONDARY.color : "white",
                   fontVariantNumeric: "tabular-nums",
-                  fontFamily: "var(--font-arena)",
+                  fontFamily: "var(--font-figure)",
                 }}
               >
                 {formatTime(elapsed)}
@@ -1335,7 +1259,7 @@ export default function RunBottomSheet({
                   fontWeight: 700,
                   color: THEME.running,
                   fontVariantNumeric: "tabular-nums",
-                  fontFamily: "var(--font-arena)",
+                  fontFamily: "var(--font-figure)",
                 }}
               >
                 {distanceValue(distance, unit, 2)}
@@ -1355,7 +1279,7 @@ export default function RunBottomSheet({
                   fontWeight: 700,
                   color: "white",
                   fontVariantNumeric: "tabular-nums",
-                  fontFamily: "var(--font-arena)",
+                  fontFamily: "var(--font-figure)",
                 }}
               >
                 {livePace}
@@ -1368,15 +1292,11 @@ export default function RunBottomSheet({
                 {paceUnitLabel(unit)}
               </p>
             </div>
-            {/* Collapsed-bar toggle stays bespoke at 48px (the primitive's
-                sm size is 56px and would push the bar 8px taller). The
-                primary fixes Sprint 7 brings here are: required
-                aria-label, calmer 0.92 press scale (matching the
-                run-surface design-system value), and an explicit
-                type="button". */}
-            <button
-              type="button"
+            <RunControlButton
               aria-label={isPaused ? "Resume run" : "Pause run"}
+              variant={isPaused ? "primary" : "filled"}
+              size="sm"
+              className="w-[56px] shrink-0"
               onClick={() => {
                 if (isPaused) {
                   onResume();
@@ -1385,39 +1305,14 @@ export default function RunBottomSheet({
                 }
                 haptic("medium");
               }}
-              className="size-12 rounded-full flex items-center justify-center active:scale-[0.92] transition-transform duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-running"
-              style={{
-                background: isPaused ? THEME.running : "rgba(255,255,255,0.1)",
-                border: "2px solid rgba(255,255,255,0.18)",
-              }}
-            >
-              <span aria-hidden="true" className="inline-flex">
-                {isPaused ? (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="white">
-                    <polygon points="6,3 20,12 6,21" />
-                  </svg>
+              icon={
+                isPaused ? (
+                  <Play className="size-5 fill-current" />
                 ) : (
-                  <div className="flex gap-1">
-                    <div
-                      style={{
-                        width: 5,
-                        height: 18,
-                        background: "white",
-                        borderRadius: 3,
-                      }}
-                    />
-                    <div
-                      style={{
-                        width: 5,
-                        height: 18,
-                        background: "white",
-                        borderRadius: 3,
-                      }}
-                    />
-                  </div>
-                )}
-              </span>
-            </button>
+                  <Pause className="size-5 fill-current" />
+                )
+              }
+            />
           </div>
         )}
 
@@ -1436,7 +1331,7 @@ export default function RunBottomSheet({
           handler — useFocusTrap was wired but Escape did nothing.
           Dialog adds escape + backdrop dismiss (closeOnBackdrop=false
           here because the dark run surface is intentional and a
-          mis-tap on the backdrop shouldn't cancel out of "End run?").
+          mis-tap on the backdrop shouldn't cancel out of "Finish run?").
           Bespoke dark surface styling is forwarded via Dialog's
           className prop; the title is rendered inline (not via the
           `title` prop) because the run surface needs white centred
@@ -1461,7 +1356,7 @@ export default function RunBottomSheet({
             id={stopTitleId}
             className="text-lg font-bold text-white text-center mb-4"
           >
-            End run?
+            Finish run?
           </h3>
           <div className="flex flex-wrap justify-around gap-3 mb-6">
             <div className="text-center">
@@ -1556,7 +1451,7 @@ export default function RunBottomSheet({
                    red belongs to Discard, which deletes it. */
                 className="min-h-12 focus-visible:ring-white focus-visible:ring-offset-black"
               >
-                End run
+                Finish run
               </Button>
               {onDiscard && (
                 <Button

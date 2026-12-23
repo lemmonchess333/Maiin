@@ -1,5 +1,4 @@
 // The display register's wide italic cut, as the rest band loads it.
-import "@fontsource-variable/archivo/wdth-italic.css";
 import { Volume2, VolumeX, X } from "lucide-react";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { Button } from "@/components/ui/Button";

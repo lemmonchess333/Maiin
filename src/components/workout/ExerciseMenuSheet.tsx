@@ -48,6 +48,9 @@ interface ExerciseMenuSheetProps {
   onSuperset?: (withNext: boolean) => void;
   /** Present for an exercise added today: takes it out of the workout. */
   onRemove?: () => void;
+  /** The form guide, behind the lift's picture too: at larger text on a
+   *  small phone the picture gives its room to the name. */
+  onHowTo?: () => void;
   onHelp?: () => void;
 }
 
@@ -65,6 +68,7 @@ export default function ExerciseMenuSheet({
   session,
   onSuperset,
   onRemove,
+  onHowTo,
   onHelp,
 }: ExerciseMenuSheetProps) {
   const supersetNextName =
@@ -116,6 +120,7 @@ export default function ExerciseMenuSheet({
           : []),
       ];
 
+  if (onHowTo) choices.unshift(choice("how-to", "How to do it", onHowTo));
   if (onHelp) choices.push(choice("help", "How to log a workout", onHelp));
 
   return (

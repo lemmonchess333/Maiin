@@ -2,15 +2,17 @@ import type { ReactNode } from "react";
 import { useElapsedSeconds } from "@/hooks/useElapsedSeconds";
 import type { LiftFigure } from "@/lib/liftFigures";
 import { formatClock } from "@/utils/formatters";
+import { cn } from "@/lib/utils";
 import RollingNumber from "@/components/ui/RollingNumber";
 
 /**
- * The session as three figures under its name (DS4): the time, the sets
- * that count done of planned, and the work, kg/lb lifted (or reps for a
- * bodyweight session), as Hevy puts Duration, Volume and Sets under its
- * bar. Only this component updates each second, leaving the set editor
- * untouched. Completed sets and volume roll through `RollingNumber` so
- * ticking a set feels like a mechanical chronograph.
+ * The session so far, on one line under its name: the time, the sets that
+ * count done of planned, and the work, kg/lb lifted (or reps for a
+ * bodyweight session). It was three figures a size up with a word under
+ * each, a band of its own between the name and the exercises.
+ *
+ * Only this component updates each second, leaving the set editor
+ * untouched. Completed sets and volume roll through `RollingNumber`.
  */
 export default function WorkoutProgress({
   startedAt,
@@ -25,38 +27,55 @@ export default function WorkoutProgress({
 }) {
   const elapsed = useElapsedSeconds(startedAt);
   return (
-    /* Three across on a phone, each a third of the row at least, and a
-       figure that does not fit goes to the next line rather than being
-       cut. Under 17em of row (larger text sizes) each word sits beside its
-       figure: stacked, the three took half a 320 px phone at double text. */
-    <div className="@container mt-1.5">
-      <dl className="flex flex-wrap gap-x-2 gap-y-1.5 @max-[17em]:gap-x-4 @max-[17em]:gap-y-1">
-        <Figure label="time">{formatClock(elapsed)}</Figure>
-        <Figure label="sets">
-          <span aria-hidden="true">
-            <RollingNumber value={completed} />/{total}
-          </span>
-          <span className="sr-only">
-            {completed} of {total}
-          </span>
-        </Figure>
-        <Figure label={work.unit}>
-          <RollingNumber value={work.to} formatted={work.format(work.to)} />
-        </Figure>
-      </dl>
-    </div>
+    /* One line under the session's name. At the largest text on a small
+       phone the work lifted gives its line to the sets, and waits for the
+       finish. */
+    <dl className="@container flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-sm">
+      <Figure label="time" quiet>
+        {formatClock(elapsed)}
+      </Figure>
+      <Figure label="sets">
+        <span aria-hidden="true">
+          <RollingNumber value={completed} />/{total}
+        </span>
+        <span className="sr-only">
+          {completed} of {total}
+        </span>
+      </Figure>
+      <Figure label={work.unit} className="@max-[12em]:hidden">
+        <RollingNumber value={work.to} formatted={work.format(work.to)} />
+      </Figure>
+    </dl>
   );
 }
 
-/** A figure over its word, or beside it on its baseline at larger text
- *  sizes. The word comes first for a screen reader ("time, 0:42"). */
-function Figure({ label, children }: { label: string; children: ReactNode }) {
+/** A figure and its word on one line; the clock says what it is itself. */
+function Figure({
+  label,
+  quiet = false,
+  className,
+  children,
+}: {
+  label: string;
+  quiet?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="flex flex-1 basis-[5.5em] flex-col-reverse @max-[17em]:flex-none @max-[17em]:basis-auto @max-[17em]:flex-row-reverse @max-[17em]:items-baseline @max-[17em]:justify-end @max-[17em]:gap-1.5">
-      <dt className="mt-0.5 whitespace-nowrap text-xs text-muted-foreground @max-[17em]:mt-0">
+    <div
+      className={cn(
+        "flex flex-row-reverse items-baseline justify-end gap-1",
+        className
+      )}
+    >
+      <dt
+        className={
+          quiet ? "sr-only" : "whitespace-nowrap text-muted-foreground"
+        }
+      >
         {label}
       </dt>
-      <dd className="whitespace-nowrap text-xl font-extrabold font-figure leading-none tabular-nums text-foreground">
+      <dd className="whitespace-nowrap font-semibold font-mono tabular-nums text-foreground">
         {children}
       </dd>
     </div>

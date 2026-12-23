@@ -111,15 +111,20 @@ export default function NewBestMoment({
             whileTap={reducedMotion ? undefined : { scale: 0.98 }}
             transition={{ duration: DURATION_FAST, ease: EASE_OUT }}
             className={cn(
-              "inline-flex min-h-11 max-w-full flex-col items-center justify-center rounded-2xl bg-achievement-bg px-3 py-1 text-center ring-1 ring-inset ring-achievement/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              // One line, as tall as the line of figures it stands in for;
+              // its reach is 44px, under the buttons it runs beside.
+              "relative inline-flex max-w-full items-center gap-1.5 rounded-full bg-achievement-bg px-3 py-1 text-sm font-semibold ring-1 ring-inset ring-achievement/35 after:absolute after:-inset-y-2 after:inset-x-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
               className
             )}
           >
-            <span className="inline-flex max-w-full items-center gap-1 text-xs font-semibold leading-tight text-achievement-strong">
-              <Trophy className="size-3.5 shrink-0" aria-hidden="true" />
-              <span className="truncate">New best · {moment.exerciseName}</span>
+            <Trophy
+              className="size-4 shrink-0 text-achievement-strong"
+              aria-hidden="true"
+            />
+            <span className="truncate text-achievement-strong">
+              New best · {moment.exerciseName}
             </span>
-            <span className="max-w-full truncate text-xs font-bold font-mono tabular-nums leading-tight text-foreground">
+            <span className="whitespace-nowrap font-mono tabular-nums text-foreground">
               {formatLoad(moment.result.weight, liftUnit)} ×{" "}
               {moment.result.reps}
             </span>

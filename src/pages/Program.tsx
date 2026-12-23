@@ -1378,6 +1378,7 @@ function ProgramInner() {
             (hasLiftOnView || isRestDay) && !explicitRunDeepLink
           }
           lighterWeekNotice={!hasLiftOnView ? deloadBannerNode : null}
+          lighterWeekOffered={deloadAdvice}
         />
       )}
 

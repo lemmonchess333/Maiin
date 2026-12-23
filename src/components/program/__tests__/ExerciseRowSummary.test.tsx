@@ -280,9 +280,9 @@ describe("ExerciseRowSummary — one row's words", () => {
         lastSets={[{ weightKg: 0, reps: 30 }]}
       />
     );
-    expect(container).toHaveTextContent("3 sets × 30s");
+    expect(container).toHaveTextContent("3 sets × 30 s");
     expect(container).not.toHaveTextContent("reps");
-    expect(container).toHaveTextContent("Last: 30s");
+    expect(container).toHaveTextContent("Last: 30 s");
   });
 
   it("shows the day's note only where the row asks for it", () => {
@@ -412,7 +412,7 @@ describe("ExerciseRowSummary — one row's words", () => {
         ]}
       />
     );
-    expect(container).toHaveTextContent("Last: 30s, 25s");
+    expect(container).toHaveTextContent("Last: 30 s, 25 s");
   });
 
   it("sets the numbers in the lines as the words are: one face, one weight", () => {

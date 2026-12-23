@@ -18,8 +18,8 @@
  * line-height, so the line boxes are the same.
  *
  * Four static weights, 400 to 700: the calmer UI ladder (DESIGN_GUIDE §4).
- * Archivo Variable (loaded lazily for Arena finish/live/share surfaces) owns
- * the 800–900 display weights. Each weight comes in three subsets, fetched on
+ * Archivo Variable (loaded lazily for medals and share cards) owns the
+ * 800–900 display weights. Each weight comes in three subsets, fetched on
  * demand through `unicode-range`; scripts/first-paint-fonts.ts preloads
  * the Latin ones. woff2 only: every engine the app runs in reads it.
  */

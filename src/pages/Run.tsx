@@ -1,3 +1,4 @@
+import { LockOpen } from "lucide-react";
 import { localDateString } from "@/lib/dateHelpers";
 import {
   isRecoveryRunDay,
@@ -63,7 +64,10 @@ import {
   withoutPaceTargets,
 } from "../components/run/runConfigDefaults";
 import RunSetupSkeleton from "../components/run/RunSetupSkeleton";
-import { HUD_DESTRUCTIVE } from "../components/run/runHudTypography";
+import {
+  HUD_DESTRUCTIVE,
+  heroFontSize,
+} from "../components/run/runHudTypography";
 import RunResumePrompt from "../components/run/RunResumePrompt";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -429,6 +433,8 @@ export default function Run() {
   const [locked, setLocked] = useState(false);
   /** Bumped by a tap on the map: RunBottomSheet rises to full. */
   const [panelExpandRequest, setPanelExpandRequest] = useState(0);
+  /** How much of the map the run panel covers, in px. */
+  const [panelCover, setPanelCover] = useState(0);
   const unlockButtonRef = useRef<HTMLButtonElement>(null);
   const lastLockTapRef = useRef(0);
   useEffect(() => {
@@ -2973,7 +2979,7 @@ export default function Run() {
     return (
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- keyboard and assistive technology unlock through the focused Unlock run controls button inside
       <div
-        className="fixed inset-0 z-50 flex flex-col items-center justify-center touch-manipulation select-none pl-[var(--safe-left)] pr-[var(--safe-right)]"
+        className="fixed inset-0 z-50 flex flex-col items-center touch-manipulation select-none pl-[var(--safe-left)] pr-[var(--safe-right)]"
         style={{ backgroundColor: THEME.bg }}
         onClick={handleLockSurfaceClick}
         onDoubleClick={unlockScreen}
@@ -2983,43 +2989,41 @@ export default function Run() {
             {recoveryNotice}
           </div>
         )}
-        <div className="size-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-8">
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="rgba(255,255,255,0.3)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {/* The run's own figures, dimmed, where they were: the time big, the
+            distance under it. The way out is where Pause was. */}
+        <div className="flex flex-1 flex-col items-center justify-center">
+          <p
+            className="font-figure font-bold tabular-nums tracking-tight text-white/75"
+            style={{
+              fontSize: heroFontSize(timer.formatTime(timer.elapsed)),
+              lineHeight: 0.9,
+            }}
           >
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-          </svg>
-        </div>
-        <p className="text-5xl font-figure tabular-nums text-white/75 font-bold">
-          {timer.formatTime(timer.elapsed)}
-        </p>
-        <p className="text-2xl font-figure tabular-nums text-white/65 mt-3">
-          {/* In the reader's unit, as the sheet under it reads: this said
+            {timer.formatTime(timer.elapsed)}
+          </p>
+          <p
+            className="mt-4 font-figure font-bold tabular-nums text-white/65"
+            style={{ fontSize: "clamp(24px, 7.6vw, 32px)" }}
+          >
+            {/* In the reader's unit, as the sheet under it reads: this said
               "km" over a kilometre figure to a runner who reads miles. */}
-          {distanceValue(
-            requiresManualDistance(runConfig)
-              ? treadmillDistance
-              : gps.distance,
-            unit,
-            2
-          )}{" "}
-          <span className="font-sans text-sm font-medium">
-            {distanceUnitLabel(unit)}
-          </span>
-        </p>
-        <div className="mt-12 flex flex-col items-center gap-2">
+            {distanceValue(
+              requiresManualDistance(runConfig)
+                ? treadmillDistance
+                : gps.distance,
+              unit,
+              2
+            )}{" "}
+            <span className="font-sans text-sm font-medium">
+              {distanceUnitLabel(unit)}
+            </span>
+          </p>
+        </div>
+        <div className="w-full px-[20px] pb-[calc(16px+var(--safe-bottom))]">
           <RunControlButton
             ref={unlockButtonRef}
-            size="sm"
-            aria-label="Unlock run controls"
+            aria-label="Double-tap to unlock run controls"
+            label="Double-tap to unlock"
             onClick={(event) => {
               // Keyboard and assistive technology activate a button with
               // detail zero. Pointer taps bubble to the surface double-tap
@@ -3028,26 +3032,8 @@ export default function Run() {
                 unlockScreen();
               }
             }}
-            icon={
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="text-white"
-              >
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 9.9-1" />
-              </svg>
-            }
+            icon={<LockOpen className="size-5" />}
           />
-          {/* Still: a hint that pulsed for as long as the screen stayed
-              locked, a whole run, was motion with nothing to say. */}
-          <p className="text-white/60 text-xs">Double-tap to unlock</p>
         </div>
       </div>
     );
@@ -3604,6 +3590,7 @@ export default function Run() {
                 onMapTap={() => setPanelExpandRequest((n) => n + 1)}
                 interactive={true}
                 liveControls={true}
+                coveredBottom={panelCover}
                 distanceMarkers={true}
                 markerUnit={unit}
                 targetRoute={targetRoute ?? undefined}
@@ -3754,6 +3741,7 @@ export default function Run() {
               </div>
 
               <RunBottomSheet
+                onCoverChange={setPanelCover}
                 expandRequest={panelExpandRequest}
                 elapsed={timer.elapsed}
                 distance={currentDistance}

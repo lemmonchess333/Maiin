@@ -1,12 +1,12 @@
 /**
- * The run's scales read in any colour vision (DS10 call 2). The live run's
- * pace bar is a light-to-dark scale (`THEME.pace`); a finished run's route
- * is one too, within the running coral (`THEME.routePace`, owner 29
- * November 2026), deep where faster and light where slower. Each
- * neighbouring step of either is 15 or more apart (CIEDE2000) in normal
- * vision and at deuteranopia and protanopia severity 100. The heart-rate
- * zones keep their scale with zone 5 off the running coral and the error
- * red.
+ * The run's scales read in any colour vision (DS10 call 2). A finished
+ * run's route is a light-to-dark scale within the running coral
+ * (`THEME.routePace`, owner 29 November 2026), deep where faster and light
+ * where slower: each neighbouring step is 15 or more apart (CIEDE2000) in
+ * normal vision and at deuteranopia and protanopia severity 100. The live
+ * run's pace bar needs no scale: it says fast or slow in words. The
+ * heart-rate zones keep their scale with zone 5 off the running coral and
+ * the error red.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -16,7 +16,6 @@ import { ROUTE_PACE_STEPS } from "@/components/run/routePace";
 import { distance, contrast, type Vision } from "@/test/colourVision";
 
 const VISIONS: Vision[] = ["normal", "deutan", "protan"];
-const PACE = [THEME.pace.fast, THEME.pace.average, THEME.pace.slow];
 const ROUTE = [
   THEME.routePace.fast,
   THEME.routePace.average,
@@ -59,43 +58,24 @@ function neighbours(steps: string[]) {
 }
 
 describe("the live run's pace bar", () => {
-  it.each(VISIONS)("neighbouring steps are 15 or more apart (%s)", (v) => {
-    for (const [a, b] of neighbours(PACE))
-      expect(distance(a, b, v), `${a} / ${b}`).toBeGreaterThanOrEqual(15);
-  });
-
-  it("runs light to dark from fast to slow, through the amber data scales keep", () => {
-    expect(THEME.pace.average).toBe(THEME.warning);
-    const lum = PACE.map((c) => contrast(c, "#000000"));
-    expect(lum[0]).toBeGreaterThan(lum[1]);
-    expect(lum[1]).toBeGreaterThan(lum[2]);
-  });
-
-  it("uses no sport's colour and no red against green", () => {
-    for (const c of PACE)
-      expect([
-        THEME.running,
-        THEME.lifting,
-        THEME.success,
-        THEME.danger,
-      ]).not.toContain(c);
-  });
-
-  it("is the live pace bar's colours, and no longer the route's", () => {
-    expect(ROUTE_PACE_STEPS.map((s) => s.color)).toEqual(ROUTE);
-    for (const c of PACE) expect(ROUTE).not.toContain(c);
+  it("says fast and slow in words, and colours neither", () => {
     const bar = readFileSync(
       resolve(process.cwd(), "src/components/run/PaceZoneBar.tsx"),
       "utf8"
     );
-    for (const step of ["fast", "average", "slow"])
-      expect(bar).toContain(`THEME.pace.${step}`);
-    // "Slow" is a word and a place on the bar, never the running coral.
-    expect(bar).not.toMatch(/THEME\.(danger|running|success)/);
+    expect(bar).toContain('diff > 0 ? "slow" : "fast"');
+    // The one colour is the target's range, while the runner is inside it.
+    expect(bar.match(/bg-running/g)).toHaveLength(1);
+    expect(bar).toContain('onPace ? "bg-running"');
+    expect(bar).not.toMatch(/THEME\.|bg-(success|warning|destructive)/);
   });
 });
 
 describe("a finished run's route, shaded within coral", () => {
+  it("is the colours the route is drawn in", () => {
+    expect(ROUTE_PACE_STEPS.map((step) => step.color)).toEqual(ROUTE);
+  });
+
   it.each(VISIONS)("neighbouring steps are 15 or more apart (%s)", (v) => {
     for (const [a, b] of neighbours(ROUTE))
       expect(distance(a, b, v), `${a} / ${b}`).toBeGreaterThanOrEqual(15);

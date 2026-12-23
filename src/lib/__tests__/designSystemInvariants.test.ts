@@ -201,10 +201,8 @@ describe("D15 · DS invariant — numbers take one of the two number tiers", () 
   /* Two tiers (DESIGN_GUIDE §0 rule 3, §4). A number inside a line of
      text is `font-mono`: the text face, Barlow, with tabular
      figures, at the weight of the words beside it. A figure that stands
-     on its own at display size is `font-figure`: Archivo, also tabular.
-     The owner's call: Archivo digits inside a sentence of words ("3 sets
-     × 8 reps · 52.5 kg") have their own x-height and cap height and
-     look heavier, so the line read as misaligned.
+     on its own at display size is `font-figure`: the same face since the
+     everyday figures left Archivo, and the clocks and finishes after them.
 
      `font-mono` or `font-figure` WITHOUT `tabular-nums` is not a defect:
      `index.css` applies `font-variant-numeric: tabular-nums` (and `tnum`)
@@ -234,14 +232,12 @@ describe("D15 · DS invariant — numbers take one of the two number tiers", () 
     return m?.[1] ?? "";
   }
 
-  it("everyday UI and figures share Barlow; Arena display register is Archivo", () => {
+  it("words, inline numbers and figures share one face, Barlow", () => {
     expect(firstFamily("display")).toBe("Barlow");
     // `font-mono` means "an inline number", not a monospace face.
     expect(firstFamily("mono")).toBe(firstFamily("display"));
     // Everyday standalone KPI figures share Barlow for zero grotesque drift.
     expect(firstFamily("figure")).toBe(firstFamily("display"));
-    // Arena/finish/live display figures reserve Archivo Variable.
-    expect(firstFamily("arena")).toBe("Archivo Variable");
     // A unit or word inside a figure stays in Barlow via `font-sans`.
     expect(firstFamily("sans")).toBe(firstFamily("display"));
   });
@@ -441,6 +437,9 @@ describe("DS ratchets — surface-level drift", () => {
   // 217 → 218: Home's "Runs from Apple Health" row (Run31, 18 December
   // 2026), the same pressable row with a chevron between the badge row
   // and the recap row; its ✕ is an IconButton.
+  // 219: the workout's exercise drawing, a picture that opens how to do it
+  // (December 2026); it took the place of an IconButton, so the count rose.
+  // 218: the lowered run panel's Pause is a RunControlButton (December 2026).
   const RAW_BUTTON_BASELINE = 218;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
@@ -872,12 +871,11 @@ describe("DS ratchets — surface-level drift", () => {
     );
   });
 
-  /* Capitals with letter-spacing are one register with one place, named
-     in DESIGN_GUIDE §4: a table's column headers (the workout's set
-     table, "SET  PREVIOUS  KG  REPS", as Hevy and Strong set theirs). The
-     brand name is not one: it is title case beside the mark (DS8). Every
-     other label, caption, eyebrow, pill and control caption is written
-     in sentence case, the run screen's included.
+  /* No screen sets capitals with letter-spacing. A table's column headers
+     were the one place (the workout's "SET  PREVIOUS  KG  REPS"), until the
+     owner read that table as another app's (DESIGN_DECISIONS §14af). The
+     brand name is title case beside the mark (DS8). Every heading, label,
+     caption, eyebrow, pill and control caption is in sentence case.
      An exact list, not a ratchet: a new site is a design decision, and it
      goes into the guide and this list together. Counted: any string
      literal carrying `uppercase` and a wide `tracking-*` utility (so a
@@ -885,11 +883,9 @@ describe("DS ratchets — surface-level drift", () => {
      `textTransform: "uppercase"`. The share card is rasterised and keeps
      its own register; `pages/dev/*` is outside the scan as usual. */
   const LABEL_PRIMITIVE = "src/components/ui/SectionLabel.tsx";
-  const CAPS_REGISTER: Record<string, number> = {
-    "src/components/WorkoutSession.tsx": 1,
-  };
+  const CAPS_REGISTER: Record<string, number> = {};
   const CAPS_EXEMPT = new Set(["src/components/share/ShareCardRenderer.tsx"]);
-  it("capitals with letter-spacing appear only in the one documented place", () => {
+  it("no screen sets capitals with letter-spacing", () => {
     const caps = (lit: string) =>
       /\buppercase\b/.test(lit) &&
       /\btracking-(?:wide|wider|widest|\[[^\]]+\])/.test(lit);
@@ -914,7 +910,8 @@ describe("DS ratchets — surface-level drift", () => {
   });
 
   it("SectionLabel's caption tier is sentence case, and the section tier stays 12px (positive pin)", () => {
-    // DS3 (2026-09-27): capitals are for table column headers. A caption
+    // DS3 (2026-09-27) kept capitals for table column headers, and since
+    // the workout's table went to sentence case nothing has them. A caption
     // inside a card is written the way it is said, so the tier carries no
     // `uppercase` and no letter-spacing. The section tier is the Food
     // page's small group label (pinned below to the two Food surfaces that
@@ -1168,7 +1165,6 @@ describe("DS ratchets — surface-level drift", () => {
     "components/run/RunBottomSheet.tsx", // dark map stage sheet elevation & bar tips
     "components/share/ShareCardRenderer.tsx", // rasterised share-card canvas layout
     "components/social/LeaderboardRow.tsx", // podium rank inset ring
-    "components/ui/RunControlButton.tsx", // dark map stage floating control shadow
     "components/workout/AnniversaryReveal.tsx", // medal aura glow
     "features/challenges/ChallengeCard.tsx", // challenge tier inset ring
     "features/challenges/ChallengeFinaleCard.tsx", // challenge tier inset ring

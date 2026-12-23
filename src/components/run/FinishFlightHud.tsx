@@ -1,4 +1,3 @@
-import "@fontsource-variable/archivo/wdth-italic.css";
 import type { CSSProperties } from "react";
 import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
