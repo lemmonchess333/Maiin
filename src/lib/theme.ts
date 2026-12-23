@@ -185,19 +185,6 @@ export const THEME = {
   chartGrid: "rgba(255,255,255,0.05)",
   chartTooltipBg: "#242429",
 
-  /* The live run's pace bar, light to dark (DS10 call 2): the fast side
-     light yellow, the band around the target the amber that data scales
-     keep, the slow side blue, so no step is the running colour and none is
-     red against green. Each neighbouring step is 15 or more apart
-     (CIEDE2000) in normal vision and at deuteranopia and protanopia
-     severity 100 (Machado 2009); `paceScale.test.ts` measures it. Read by
-     `PaceZoneBar`. A finished run's route was drawn in it too until 29
-     November 2026; it takes `routePace` below now. */
-  pace: {
-    fast: "#F9D86A",
-    average: "#D97706",
-    slow: "#2975E0",
-  },
   /* A finished run's route and its splits' bars, shaded by pace within the
      running coral (owner, 29 November 2026, approving the moments'
      mockups): a faster stretch deeper, a slower one lighter, the run's own

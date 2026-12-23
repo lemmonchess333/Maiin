@@ -63,6 +63,7 @@ import {
   basemapCreditText,
   basemapStyle,
   burnBasemapCredit,
+  dressBasemap,
 } from "../basemap";
 import { FLYOVER_TILES, flyoverStyle } from "../flyoverStyle";
 
@@ -120,6 +121,79 @@ describe("the basemap's origin and the CSP", () => {
   it("no longer allows CARTO anywhere in the policy", () => {
     expect(policy).toContain("connect-src");
     expect(policy).not.toMatch(/carto/i);
+  });
+});
+
+describe("dressBasemap", () => {
+  /** A map whose style holds these layers, and what they are painted. */
+  function styled(layers: string[]) {
+    const painted = new Map<string, string>();
+    let arrive = () => {};
+    const map = {
+      on: (event: string, run: () => void) => {
+        if (event === "style.load") arrive = run;
+      },
+      getLayer: (id: string) => (layers.includes(id) ? {} : undefined),
+      setPaintProperty: (id: string, _property: string, colour: string) =>
+        painted.set(id, colour),
+    };
+    return { map: map as never, painted, arrive: () => arrive() };
+  }
+  /** WCAG relative luminance contrast of two #rrggbb colours. */
+  function contrast(a: string, b: string) {
+    const light = (hex: string) =>
+      [1, 3, 5]
+        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+    const [hi, lo] = [light(a), light(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+
+  it("lifts the dark map's roads and names off its ground", () => {
+    const { map, painted, arrive } = styled([
+      "background",
+      "highway_minor",
+      "highway_name_other",
+    ]);
+    dressBasemap(map, true);
+    // Nothing before the style is there to paint.
+    expect(painted.size).toBe(0);
+    arrive();
+    const ground = painted.get("background") ?? "";
+    // As served a street is 1.1:1 on its ground.
+    expect(
+      contrast(painted.get("highway_minor") ?? "", ground)
+    ).toBeGreaterThan(1.6);
+    expect(
+      contrast(painted.get("highway_name_other") ?? "", ground)
+    ).toBeGreaterThan(4.5);
+  });
+
+  it("passes over a layer the style no longer has", () => {
+    const { map, painted, arrive } = styled(["water"]);
+    dressBasemap(map, true);
+    arrive();
+    expect([...painted.keys()]).toEqual(["water"]);
+  });
+
+  it("leaves the light map as served", () => {
+    const { map, painted, arrive } = styled(["background", "water"]);
+    dressBasemap(map, false);
+    arrive();
+    expect(painted.size).toBe(0);
+  });
+
+  it("is called on every map drawn on the basemap", () => {
+    for (const file of [
+      "src/components/run/RunMap.tsx",
+      "src/components/run/RoutePlannerSheet.tsx",
+      "src/lib/routeMapImage.ts",
+    ]) {
+      expect(readFileSync(resolve(repoRoot, file), "utf8"), file).toMatch(
+        /dressBasemap\(map, /
+      );
+    }
   });
 });
 

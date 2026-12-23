@@ -1091,3 +1091,15 @@ Benchmarked against Runna, Hevy, and Strava:
 - **The rest runs out along the top edge of its bar,** a line instead of a ring beside the time, green when it is over.
 - **After, measured the same way:** 24 boxes, one face, 5 text sizes, the first set 296 px down.
 - **Seconds are spaced** ("45 s", "3 × 30 s"), as every other unit is.
+
+### 14ag. The run is the same product as the workout (owner, 23 December 2026)
+
+- **Why.** The owner's words for the workout (§14af) were "same with some of running". On a 393 px phone the live run had two boxed tiles, a boxed strip of three small figures, a pill over the Pause button, three round buttons in two sizes with a word under each, and a big empty space, in a panel that covered 91% of the map. The runner's own dot was behind it.
+- **What other apps do** (Mobbin, December 2026). Runna: the step and one segmented line at the top, six plain figures in two rows of three, the map in view, one wide Pause. adidas Running: one very large time, three equal figures, one wide button. Strava: the map fills the screen under one card of three plain figures and one wide Pause. None of them boxes a figure.
+- **One block of figures.** The time (or whichever figure the runner taps) at 24% of the screen's width, then two rows of three at one size with a word under each, no boxes: distance, pace now, average, the last whole kilometre, climb, calories; the heart rate takes the last kilometre's place when there is one. The words are 14 px, up from 12.
+- **The buttons are the workout's.** Lock, Lap and Finish are three equal buttons; Pause runs the width of the screen under them, white, and becomes Resume in the same place, coral. Finish fills from its left edge as it is held. "Stop" on the paused screen and "End run?" in its question are both Finish now, so one action has one name.
+- **The panel is as tall as what it holds,** and the map has the rest: 43% of the screen on a new run, from 9%. The camera keeps the runner in the middle of the part still showing. On a small phone the figures scroll and the buttons do not.
+- **The dark map can be read.** As served, a street is 1.1:1 on its ground. `dressBasemap` lifts streets and names, makes water blue and parks green, on every dark map. The map's own buttons are dark in both themes, as the run is; they were white in the light theme.
+- **The pace bar has one colour.** It was amber, orange and blue (DS10 call 2). It is a grey line with the target's range on it, coral while the runner is inside it, and the words say "18 s slow". That keeps call 2's reasons (nothing rests on telling two colours apart, coral never means slow) without three colours the rest of the run does not use.
+- **Intervals** open the panel: the steps, then what to do now and what is left of it at the figures' size, in sentence case. It was a box above the buttons.
+- **The locked screen and the treadmill** take the same time, figures and buttons.
