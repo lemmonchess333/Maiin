@@ -535,5 +535,5 @@ export function heatHeartRateCueDue(args: {
 
 /** The ceiling's spoken cue: run-cue register, as the other cues are. */
 export function heatHeartRateCue(ceiling: number): string {
-  return `Heart rate over ${ceiling}. Ease off in the heat.`;
+  return `Heart rate over ${ceiling}. Ease off.`;
 }

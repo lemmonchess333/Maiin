@@ -354,9 +354,7 @@ describe("the heart-rate ceiling's cue", () => {
       heatHeartRateCueDue({ bpm: 180, ceiling: 171, now, lastSpokeAt });
     expect(due(now - HEAT_HR_CUE_GAP_MS + 1)).toBe(false);
     expect(due(now - HEAT_HR_CUE_GAP_MS)).toBe(true);
-    expect(heatHeartRateCue(171)).toBe(
-      "Heart rate over 171. Ease off in the heat."
-    );
+    expect(heatHeartRateCue(171)).toBe("Heart rate over 171. Ease off.");
   });
 });
 

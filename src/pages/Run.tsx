@@ -90,13 +90,14 @@ import {
 } from "@/lib/sessionPlayerCheckpoint";
 import {
   judgesEasyNow,
+  speaksSplitsNow,
   judgesPaceNow,
   livePaceTarget,
   pinnedWorkPace,
   segmentsFromGuided,
   segmentsFromIntervals,
 } from "../lib/runSegments";
-import { sessionCompleteCue } from "../lib/runCueCopy";
+import { sessionCompleteCue, START_CUE } from "../lib/runCueCopy";
 import IntervalStepShell from "../components/run/IntervalStepShell";
 import TreadmillMode from "../components/run/TreadmillMode";
 import RunBottomSheet from "../components/run/RunBottomSheet";
@@ -791,9 +792,9 @@ export default function Run() {
     enabled: phase === "active",
   });
 
-  /* Per-run cue-rotation seed. The variation pools in runCueCopy rotate
-     deterministically, so without a seed every run replays the same
-     script (same first split line, same session bookends). One draw per
+  /* Per-run cue-rotation seed. The pools in runCueCopy turn
+     deterministically, so without a seed every run opens and closes with
+     the same lines. One draw per
      mount — /run mounts fresh per run — varies it across runs while
      staying fixed within one. Plan-prefilled segments carry their own
      date-derived seed from runPlanMetadata; this one covers the cues
@@ -860,6 +861,12 @@ export default function Run() {
   const judgingEasy =
     judgesEasyNow(runConfig?.activityType, player.segments, player.current) &&
     !runsByEffort(runTemplateIdOf(runConfig?.planMetadata));
+  // Repeats are counted by their reps, not by kilometres.
+  const speakingSplits = speaksSplitsNow(
+    runConfig?.activityType,
+    player.segments,
+    player.state.index
+  );
   // The bar's pace: none until the run has one to judge (Run20).
   const barPace = runConfig ? livePaceTarget(runConfig) : null;
   // A run-walk session (Run20 (5)) is running its steps. A run type picked
@@ -1413,7 +1420,7 @@ export default function Run() {
     if (recordingStartedAtRef.current !== null) return;
     stampRunStart(at);
     timer.start(at);
-    audioCues.speak("Go!");
+    audioCues.speak(START_CUE);
     haptic("go");
   };
 
@@ -1428,7 +1435,7 @@ export default function Run() {
       dispatch({ type: "START_MANUAL" });
       stampRunStart(at);
       timer.start(at);
-      audioCues.speak("Go!");
+      audioCues.speak(START_CUE);
       haptic("go");
       return;
     }
@@ -2067,13 +2074,14 @@ export default function Run() {
        — and then announced it as that kilometre's pace. Same mistake the
        pace alert below already documents, on the other cue. */
     // Run20 (5): not on a run-walk, whose pace is an average over its runs
-    // and its walks, and whose every step speaks its own line.
+    // and its walks, and whose every step speaks its own line; nor among
+    // repeats, for the same reason (`speaksSplitsNow`).
     const snap = liveGhostSnapRef.current;
     const ghostCue =
       activeGhost && snap?.onRoute && snap.gapSec !== null
         ? { gapSec: snap.gapSec, choice: activeGhost.choice }
         : null;
-    if (!runWalkSession) {
+    if (!runWalkSession && speakingSplits) {
       if (ghostCue) {
         audioCues.checkDistanceCue(gps.distance, seconds, ghostCue);
         audioCues.checkGhostKmCue?.(gps.distance, ghostCue);
@@ -2165,7 +2173,7 @@ export default function Run() {
     // because templateToPrefill converts km→m at the bridge.
     const targetMeters = getDistanceTargetMeters(runConfig?.target);
     if (targetMeters > 0) {
-      audioCues.checkHalfway(gps.distance, targetMeters);
+      audioCues.checkHalfway(gps.distance, targetMeters, !!ghostCue);
       audioCues.checkFinal500(gps.distance, targetMeters);
     }
   }, [
@@ -2178,6 +2186,7 @@ export default function Run() {
     runConfig,
     judgingPace,
     runWalkSession,
+    speakingSplits,
     paceTable,
     judgingEasy,
     hr.bpm,

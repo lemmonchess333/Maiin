@@ -14,17 +14,22 @@ import {
   judgesPaceNow,
   livePaceTarget,
   pinnedWorkPace,
+  segmentsFromEasy,
+  segmentsFromEasyWithPickUps,
   segmentsFromEasyWithStrides,
   segmentsFromGuided,
   segmentsFromIntervals,
   segmentsFromLongWithRacePaceBlocks,
+  segmentsFromProgression,
   segmentsFromRunWalk,
   segmentsFromTempo,
   segmentsFromTimeTrial,
   segmentsDurationSeconds,
   segmentTargetLabel,
+  speaksSplitsNow,
   stepHeadline,
   STRIDE_RECOVERY_SECONDS,
+  type SessionSegment,
 } from "../runSegments";
 import { paceTableFromFitness, resolveSessionPaces } from "../runPaces";
 import {
@@ -156,12 +161,15 @@ describe("A2 — segmentsFromTempo at goal pace", () => {
     expect(segmentsDurationSeconds(segs)).toBe(t.estimatedDuration * 60);
     const blocks = segs.filter((s) => s.type === "moderate");
     expect(blocks).toHaveLength(2);
+    expect(blocks.map((b) => b.cue)).toEqual([
+      "Block 1 of 2. Into goal race pace.",
+      "Last block. Hold it to the end.",
+    ]);
     for (const b of blocks) {
       expect(b.paceTarget).toBe(300);
       expect(b.pacePinned).toBe(true);
       // One "@", as a tempo block reads ("20 min tempo @ 5:20 /km").
       expect(b.label).toBe("20 min goal pace @ 5:00 /km");
-      expect(b.cue).toMatch(/goal race pace/i);
     }
     // Warmup/cooldown stay unpinned.
     expect(segs[0].pacePinned).toBeUndefined();
@@ -400,26 +408,38 @@ describe("cross-run cue rotation (seed)", () => {
     expect(a[0].cue).not.toBe(b[0].cue); // the warm-up opener itself
   });
 
-  it("unseeded call keeps the historical script", () => {
-    const segs = segmentsFromIntervals(shape, "km");
-    expect(segs[0].cue).toBe("Warming up. Keep it easy and conversational.");
-    expect(segs[segs.length - 1].cue).toBe(
-      "Cooling down. Nice and easy from here."
-    );
+  it("says a 5 × 1K in full: a line where it changes the run, numbers between", () => {
+    expect(segmentsFromIntervals(shape, "km").map((s) => s.cue)).toEqual([
+      "Warm up easy.",
+      "Rep 1 of 5. Settle in, don't over-cook it.",
+      "Recover.",
+      "Rep 2 of 5.",
+      "Recover.",
+      "Rep 3 of 5.",
+      "Recover.",
+      "Rep 4 of 5.",
+      "Recover. One left.",
+      "Last rep. Make it count.",
+      "Cool down. Nice and easy.",
+    ]);
   });
 
-  it("stride walk-backs no longer repeat one sentence all session", () => {
-    // The last within-session repeat to survive STRUCT-SESS-02: every
-    // walk-back spoke the identical line, five times in eight minutes.
-    const segs = segmentsFromEasyWithStrides(30, {
-      reps: 5,
+  it("walks a stride back each time, and says when one is left", () => {
+    const said = segmentsFromEasyWithStrides(30, {
+      reps: 4,
       workSeconds: 20,
-    });
-    const walkBacks = segs
-      .filter((s) => s.label === "Walk back")
-      .map((s) => s.cue);
-    expect(walkBacks.length).toBe(5);
-    expect(new Set(walkBacks).size).toBe(5);
+    }).map((s) => s.cue);
+    expect(said).toEqual([
+      "Easy running. Strides at the end.",
+      "Stride 1 of 4. Quick and relaxed.",
+      "Walk it back.",
+      "Stride 2 of 4.",
+      "Walk it back.",
+      "Stride 3 of 4.",
+      "Walk it back. One left.",
+      "Last stride. Smooth and quick.",
+      "Walk it back.",
+    ]);
   });
 });
 
@@ -648,11 +668,9 @@ describe("segmentsFromRunWalk", () => {
     }
   });
 
-  it("says something new at every step, past the numbers", () => {
-    // Phrase by phrase, whatever the case and punctuation: "1 minute, easy
-    // enough to talk." and a later "Easy enough to talk." are the same
-    // words twice. Short and numbered phrases ("Walk.", "90 seconds") are
-    // the steps' own names.
+  it("says each piece of advice once, past the numbers", () => {
+    // Phrase by phrase, whatever the case and punctuation. Short and
+    // numbered phrases ("Walk 90 seconds") are the steps' own names.
     const phrases = (cue: string) =>
       cue
         .toLowerCase()
@@ -660,16 +678,14 @@ describe("segmentsFromRunWalk", () => {
         .map((p) => p.trim())
         .filter((p) => p && !/\d/.test(p) && p.split(/\s+/).length >= 3);
     for (const t of ladder) {
-      for (const seed of [0, 1, 2, 3, 4, 5, 6, 7]) {
-        const said = segmentsFromRunWalk(shape(t), seed).flatMap((s) =>
-          phrases(s.cue!)
-        );
-        expect(said.length, `${t.id}`).toBeGreaterThan(0);
-        expect(
-          said.filter((p, i) => said.indexOf(p) !== i),
-          `${t.id} seed ${seed}`
-        ).toEqual([]);
-      }
+      const said = segmentsFromRunWalk(shape(t)).flatMap((s) =>
+        phrases(s.cue!)
+      );
+      expect(said.length, t.id).toBeGreaterThan(0);
+      expect(
+        said.filter((p, i) => said.indexOf(p) !== i),
+        t.id
+      ).toEqual([]);
     }
   });
 
@@ -679,7 +695,7 @@ describe("segmentsFromRunWalk", () => {
     expect(segs[1]).toMatchObject({
       eyebrow: "RUN",
       target: { kind: "duration", seconds: 1200 },
-      cue: "Run for 20 minutes without a break. Easy enough to talk the whole way.",
+      cue: "Run 20 minutes, no breaks. Easy enough to talk.",
     });
     expect(segs[1].rep).toBeUndefined();
   });
@@ -736,6 +752,71 @@ describe("judgesEasyNow — where the Run screen holds easy running to easy", ()
   });
 });
 
+/* The owner, 23 December 2026: a kilometre with a rest jog in it was told
+   "Bit slower, find your rhythm again". */
+describe("speaksSplitsNow — where a kilometre is worth saying", () => {
+  const heard = (type: string, segs: SessionSegment[]) =>
+    segs.map((_, i) => speaksSplitsNow(type, segs, i));
+  const of = (id: string) => {
+    const t = RUN_TEMPLATES.find((x) => x.id === id)!;
+    return { type: t.type as string, config: t.config };
+  };
+
+  it("is quiet through intervals, hills, climbs, descents and a fartlek", () => {
+    for (const id of [
+      "5x1k",
+      "hills_8x60s",
+      "climbs_4x6min",
+      "downhill_6x90s",
+      "fartlek_30",
+    ]) {
+      const { type, config } = of(id);
+      const segs = segmentsFromIntervals(config.intervals!, "km", 0, config);
+      expect(heard(type, segs), id).toEqual(segs.map(() => false));
+      // The run home after the last step, too.
+      expect(speaksSplitsNow(type, segs, segs.length), id).toBe(false);
+    }
+  });
+
+  it("keeps a time trial's, though it is typed as intervals", () => {
+    const { type, config } = of("time_trial_5k");
+    expect(type).toBe("intervals");
+    const segs = segmentsFromTimeTrial(config.timeTrial!);
+    expect(heard(type, segs)).toEqual([true, true, true]);
+  });
+
+  it("keeps an easy run's until its strides or pick-ups begin", () => {
+    const strides = segmentsFromEasyWithStrides(30, {
+      reps: 4,
+      workSeconds: 20,
+    });
+    expect(heard("easy", strides)).toEqual(strides.map((_, i) => i === 0));
+    const pickUps = segmentsFromEasyWithPickUps(
+      40,
+      of("easy_40_pickups").config.pickUps!
+    );
+    expect(heard("easy", pickUps)).toEqual(pickUps.map((_, i) => i === 0));
+  });
+
+  it("keeps continuous running's: easy, tempo, progression, race-pace blocks", () => {
+    const tempo = segmentsFromTempo(of("cruise_3x8").config.tempo!, "km");
+    const progression = segmentsFromProgression(
+      of("progression_40").config.progression!,
+      "km"
+    );
+    const long = halfBlocks(300);
+    const easy = segmentsFromEasy(40);
+    for (const [type, segs] of [
+      ["tempo", tempo],
+      ["tempo", progression],
+      ["long", long],
+      ["easy", easy],
+    ] as const)
+      expect(heard(type, segs), type).toEqual(segs.map(() => true));
+    expect(speaksSplitsNow("race", [], -1)).toBe(true);
+  });
+});
+
 describe("Run24 (5): segmentsFromLongWithRacePaceBlocks", () => {
   const twins = RUN_TEMPLATES.filter((t) => t.config.racePaceBlocks);
   const metres = (
@@ -784,8 +865,8 @@ describe("Run24 (5): segmentsFromLongWithRacePaceBlocks", () => {
       "km",
       { goalPaceS: 341, marathonBand: true }
     );
-    expect(band.find((s) => s.type === "moderate")!.cue).toMatch(
-      /marathon pace/
+    expect(band.find((s) => s.type === "moderate")!.cue).toBe(
+      "Block 1 of 3. Into marathon pace."
     );
   });
 
