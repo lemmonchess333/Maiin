@@ -18,6 +18,7 @@ import {
   useBackDismiss,
   useBackDismissController,
 } from "../backDismiss";
+import { restoreRealTimers } from "@/test/fakeTimers";
 
 afterEach(() => cleanup());
 
@@ -180,8 +181,8 @@ describe("back-dismiss registry", () => {
 describe("afterOverlayLeaves", () => {
   // The suites above leave their overlays' entries behind.
   beforeEach(() => window.history.replaceState(null, ""));
-  afterEach(() => {
-    vi.useRealTimers();
+  afterEach(async () => {
+    await restoreRealTimers();
     window.history.replaceState(null, "");
   });
 
