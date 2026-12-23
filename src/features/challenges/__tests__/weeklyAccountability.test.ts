@@ -7,8 +7,8 @@ describe("getWeeklyAccountability", () => {
       myWeeklyCount: 0,
       target: 2,
     });
-    expect(a.title).toBe("Train twice this week");
-    expect(a.ctaLabel).toBe("Start today’s session");
+    expect(a.title).toBe("Lift twice this week");
+    expect(a.ctaLabel).toBe("Start your next lift");
     expect(a.ctaTo).toBe("/program");
     expect(a.goalMet).toBe(false);
     // Cold-start must NOT claim social activity.
@@ -20,7 +20,7 @@ describe("getWeeklyAccountability", () => {
       myWeeklyCount: 0,
       target: 4,
     });
-    expect(a.title).toBe("Train 4 times this week");
+    expect(a.title).toBe("Lift 4 times this week");
   });
 
   it("a week with nothing in it is the personal goal, whoever else trained", () => {
@@ -31,7 +31,7 @@ describe("getWeeklyAccountability", () => {
     expect(`${a.title} ${a.sub}`).not.toMatch(
       /follow|people|person|join them/i
     );
-    expect(a.ctaLabel).toBe("Start today’s session");
+    expect(a.ctaLabel).toBe("Start your next lift");
   });
 
   it("State C′ — on the board, short of target: the count, plainly", () => {
@@ -40,8 +40,8 @@ describe("getWeeklyAccountability", () => {
       target: 2,
     });
     expect(c.title).toBe("You’re on the board");
-    expect(c.sub).toBe("1 of 2 sessions this week.");
-    expect(c.ctaLabel).toBe("Do today’s session");
+    expect(c.sub).toBe("1 of 2 lifts this week.");
+    expect(c.ctaLabel).toBe("Start your next lift");
     expect(c.goalMet).toBe(false);
   });
 
@@ -50,7 +50,7 @@ describe("getWeeklyAccountability", () => {
       myWeeklyCount: 2,
       target: 2,
     });
-    expect(c.title).toBe("You’ve hit your 2-session week");
+    expect(c.title).toBe("You’ve hit your 2-lift week");
     expect(c.ctaLabel).toBe("View progress");
     expect(c.ctaTo).toBe("/history");
     expect(c.goalMet).toBe(true);
@@ -61,7 +61,7 @@ describe("getWeeklyAccountability", () => {
       myWeeklyCount: 1,
       target: 4,
     });
-    expect(c.sub).toBe("1 of 4 sessions this week.");
+    expect(c.sub).toBe("1 of 4 lifts this week.");
   });
 
   it("no line closes on a pep-talk tail (house voice)", () => {
@@ -81,7 +81,7 @@ describe("getWeeklyAccountability", () => {
       "Target reached for the week."
     );
     expect(getWeeklyAccountability({ myWeeklyCount: 3, target: 2 }).sub).toBe(
-      "3 sessions this week."
+      "3 lifts this week."
     );
   });
 
@@ -92,6 +92,35 @@ describe("getWeeklyAccountability", () => {
     });
     expect(c.goalMet).toBe(true);
     expect(c.title).toMatch(/hit your/);
+  });
+});
+
+/* The challenge counts lifts alone (`workout_count`): "sessions" told a
+   runner that a run moved it. */
+describe("the weekly challenge says what it counts", () => {
+  it.each([undefined, { name: "Weekly Warrior" }])(
+    "never says sessions, joined or not",
+    (unjoined) => {
+      for (const target of [1, 2, 4])
+        for (const myWeeklyCount of [0, 1, 2, 3, 5]) {
+          const { title, sub, ctaLabel } = getWeeklyAccountability({
+            myWeeklyCount,
+            target,
+            unjoined,
+          });
+          expect(`${title} ${sub} ${ctaLabel}`).not.toMatch(/session|train/i);
+        }
+    }
+  );
+
+  it("counts one lift as one", () => {
+    expect(
+      getWeeklyAccountability({
+        myWeeklyCount: 1,
+        target: 1,
+        unjoined: { name: "Weekly Warrior" },
+      }).sub
+    ).toBe("1 lift this week.");
   });
 });
 
@@ -109,7 +138,7 @@ describe("a weekly challenge not joined yet", () => {
       })
     ).toMatchObject({
       title: "Weekly Warrior",
-      sub: "Train 2 times this week.",
+      sub: "Lift twice this week.",
     });
     expect(
       getWeeklyAccountability({
@@ -117,7 +146,7 @@ describe("a weekly challenge not joined yet", () => {
         target: 2,
         unjoined,
       }).sub
-    ).toBe("1 of 2 sessions this week.");
+    ).toBe("1 of 2 lifts this week.");
   });
 
   it("never says the week is done above Join", () => {
@@ -127,7 +156,7 @@ describe("a weekly challenge not joined yet", () => {
       unjoined,
     });
     expect(shown.title).toBe("Weekly Warrior");
-    expect(shown.sub).toBe("3 sessions this week.");
+    expect(shown.sub).toBe("3 lifts this week.");
     expect(`${shown.title} ${shown.sub}`).not.toMatch(/hit|done/i);
     expect(shown.goalMet).toBe(false);
   });
