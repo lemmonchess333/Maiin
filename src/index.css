@@ -194,7 +194,7 @@
   /* "Barlow" is the @font-face family styles/barlow.css declares for the
      self-hosted UI face (4 weights: 400–700, calmer ladder, DESIGN_GUIDE §4).
      Everyday screens — words, inline numbers (`font-mono`), and standalone
-     stat/tile figures (`font-figure`) — all share Barlow with tabular figures
+     stat/tile figures (`font-figure`) — all share Barlow
      for zero grotesque-on-grotesque drift and -39% first-paint font payload.
      Clocks and finish figures are this face too (`.ds-display-figure`);
      Archivo is for words over a photograph, medals and share cards, which
@@ -208,44 +208,86 @@
      after dropping barlow-800). */
   --font-weight-extrabold: 700;
 
-  /* Typography scale — bridged from design tokens (use: text-display, text-h1, etc.).
-     Each step carries a paired line-height so non-heading elements (<p>, <span>)
-     using a scale token never inherit body's paragraph leading. Explicit
-     `leading-*` utilities still override per-element (e.g. `leading-none` on tiles). */
+  /* Typography scale, bridged from the design tokens (use: text-h1,
+     text-small, and so on). Each step carries its own line height, so a <p>
+     or <span> never inherits body's paragraph leading; `leading-*` still
+     overrides it on an element. The large steps carry their tracking too:
+     letters set close at 36px read as spaced out at 13px, so the size and
+     the tracking are one choice, and no call site adds `tracking-tight`.
+
+     Tailwind's names and ours are the same step, not near neighbours:
+     xl is h3, 2xl is h2, 3xl is h1, 4xl is hero, 5xl is display, and xs, sm
+     and base are micro, small and body. They used to differ by up to
+     1.25px, so two titles on one screen did not match. */
   --text-display: var(--ds-text-display);
-  --text-display--line-height: 1.05;
+  --text-display--line-height: 1;
+  --text-display--letter-spacing: -0.02em;
   --text-hero: var(--ds-text-hero);
   --text-hero--line-height: 1.08;
+  --text-hero--letter-spacing: -0.02em;
   --text-h1: var(--ds-text-h1);
-  --text-h1--line-height: 1.15;
+  --text-h1--line-height: 1.125;
+  --text-h1--letter-spacing: -0.02em;
   --text-h2: var(--ds-text-h2);
   --text-h2--line-height: 1.2;
+  --text-h2--letter-spacing: -0.015em;
   --text-h3: var(--ds-text-h3);
   --text-h3--line-height: 1.25;
+  --text-h3--letter-spacing: -0.01em;
   --text-body: var(--ds-text-body);
-  --text-body--line-height: 1.5;
+  --text-body--line-height: 1.4;
   --text-small: var(--ds-text-small);
-  --text-small--line-height: 1.45;
+  --text-small--line-height: 1.4;
   --text-micro: var(--ds-text-micro);
-  --text-micro--line-height: 1.35;
-  /* 11px dense-UI caption — official scale step + the app's hard minimum
-     text size (see tokens.css). Use text-caption instead of text-[11px];
-     never use arbitrary values below it. */
+  --text-micro--line-height: 1.385;
+  /* 11px, the app's hard minimum (see tokens.css), for a chart's ticks.
+     Use text-caption, never an arbitrary value below it. */
   --text-caption: var(--ds-text-caption);
   --text-caption--line-height: 1.35;
-  /* Additive Dynamic Type for Tailwind's large sizes (xl–5xl) used on KPI
-     figures: identical pixel sizes at 1x (20 / 24 / 30 / 36 / 48px), while at
-     2x iOS text size they grow by +16px instead of doubling past text-h3/h1. */
-  --text-xl: calc(1rem + 4px);
+  --text-xs: var(--ds-text-micro);
+  --text-xs--line-height: 1.385;
+  --text-sm: var(--ds-text-small);
+  --text-sm--line-height: 1.4;
+  --text-base: var(--ds-text-body);
+  --text-base--line-height: 1.4;
+  --text-xl: var(--ds-text-h3);
   --text-xl--line-height: 1.25;
-  --text-2xl: calc(1rem + 8px);
+  --text-xl--letter-spacing: -0.01em;
+  --text-2xl: var(--ds-text-h2);
   --text-2xl--line-height: 1.2;
-  --text-3xl: calc(1rem + 14px);
-  --text-3xl--line-height: 1.15;
+  --text-2xl--letter-spacing: -0.015em;
+  --text-3xl: var(--ds-text-h1);
+  --text-3xl--line-height: 1.125;
+  --text-3xl--letter-spacing: -0.02em;
   --text-4xl: var(--ds-text-hero);
   --text-4xl--line-height: 1.08;
+  --text-4xl--letter-spacing: -0.02em;
   --text-5xl: var(--ds-text-display);
-  --text-5xl--line-height: 1.05;
+  --text-5xl--line-height: 1;
+  --text-5xl--letter-spacing: -0.02em;
+}
+
+@utility row-divider {
+  /* The one line between two rows of a list, in every list. In light it is
+     iOS's: half a pixel of grey, from where the words start to 16px short
+     of the card's right edge. Lists drew it seven ways, from 12% to 60% of
+     the border colour. Put it on each row; the last draws none. A row whose
+     words start after a picture says how far in with `--row-start`. */
+  position: relative;
+  &:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    right: var(--row-end, 16px);
+    bottom: 0;
+    left: var(--row-start, 0px);
+    height: 0.5px;
+    background: rgb(60 60 67 / 0.13);
+    pointer-events: none;
+  }
+  .dark &:not(:last-child)::after {
+    height: 1px;
+    background: hsl(var(--border) / 0.5);
+  }
 }
 
 /* Canonical card elevation. `shadow-card` is a trap — Tailwind parses it
@@ -827,7 +869,7 @@ body {
   color: hsl(var(--foreground));
   font-family: "Barlow", ui-sans-serif, system-ui, sans-serif;
   font-size: var(--ds-text-body);
-  line-height: 1.5;
+  line-height: 1.4;
   font-kerning: normal;
   font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
@@ -854,14 +896,42 @@ body {
   }
 }
 
-/* Both number faces are proportional, so every number element takes
-   tabular figures: equal digit widths keep count-ups still and stat
-   columns, set-log grids and splits aligned. tnum only affects digits, so
-   units like "kg"/"km" are unaffected. */
-.font-mono,
-.font-figure {
-  font-feature-settings: "tnum" 1;
-  font-variant-numeric: tabular-nums;
+/* Figures are set as the face draws them: a 1 is narrow, so "11.0" and
+   "71.1 kg" are spaced like words. Every number used to be forced to equal
+   widths, which left a gap either side of each 1. Equal widths are for a
+   number that moves or stands in a column (a clock, a count-up, the set
+   table, splits, a chart's axis): that one says `tabular-nums` itself. */
+
+/* An icon's line keeps its weight at every size. Lucide draws in a 24 unit
+   box, so one stroke width drawn at 12px came out half as heavy as at 24,
+   and thinner than the words beside it. An icon whose call site sets its
+   own `strokeWidth` keeps it. */
+.lucide[stroke-width="2"] {
+  &.size-3,
+  &.size-\[12px\] {
+    stroke-width: 2.6;
+  }
+  &.size-3\.5,
+  &.size-\[14px\] {
+    stroke-width: 2.4;
+  }
+  &.size-4,
+  &.size-\[16px\] {
+    stroke-width: 2.2;
+  }
+  &.size-4\.5,
+  &.size-\[18px\],
+  &[width="18"] {
+    stroke-width: 2.05;
+  }
+  &.size-5,
+  &.size-\[20px\] {
+    stroke-width: 1.9;
+  }
+  &.size-6,
+  &.size-\[24px\] {
+    stroke-width: 1.8;
+  }
 }
 
 /* ─── HEADING DEFAULTS ────────────────────────────────────── */

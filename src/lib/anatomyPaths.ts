@@ -10,7 +10,7 @@
  * (`muscleMapRegions.ts`), so a region id here is what that table names.
  */
 
-import { THEME } from "@/lib/theme";
+import { DATA_LIGHT, THEME } from "@/lib/theme";
 
 export type AnatomyTier = "low" | "mid" | "high";
 
@@ -23,11 +23,12 @@ export const ANATOMY_BODY_DARK = "#4E4E57";
 
 /* 3-tier lifting purple progression: the more sets, the further the muscle
    stands from the body — darkest on light's pale figure, lightest on dark's
-   charcoal figure. */
+   charcoal figure. Light's are the light theme's own brighter purples:
+   dark's read as grey mauve on a pale body. */
 export const ANATOMY_TIERS_LIGHT: Record<AnatomyTier, string> = {
-  low: THEME.liftingLight,
-  mid: THEME.lifting,
-  high: THEME.brandStrong,
+  low: "#A79EFA", // hsl(246 90% 80%)
+  mid: DATA_LIGHT.lifting,
+  high: "#6051EC", // hsl(246 80% 62%)
 };
 
 export const ANATOMY_TIERS_DARK: Record<AnatomyTier, string> = {

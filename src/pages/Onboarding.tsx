@@ -28,7 +28,6 @@ import {
   writeSessionJson,
 } from "@/lib/sessionStore";
 import Button from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import RacePlanProNote from "@/components/program/RacePlanProNote";
 import { IconButton } from "@/components/ui/IconButton";
@@ -1984,7 +1983,7 @@ export default function Onboarding() {
                 ref={headingRef}
                 tabIndex={-1}
                 className={cn(
-                  "text-h1 leading-tight tracking-tight font-extrabold focus:outline-none",
+                  "text-h1 font-extrabold focus:outline-none",
                   revealCover && "text-stage-foreground"
                 )}
               >
@@ -3268,7 +3267,6 @@ export default function Onboarding() {
                 <Button
                   variant="secondary"
                   size="lg"
-                  className={SECONDARY_ON_CARD_EDGE}
                   disabled={saving}
                   leftIcon={<ArrowLeft className="size-4" />}
                   onClick={() => {

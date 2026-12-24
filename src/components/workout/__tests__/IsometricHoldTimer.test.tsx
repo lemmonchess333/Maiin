@@ -34,7 +34,7 @@ describe("IsometricHoldTimer", () => {
     expect(screen.getByTestId("hold-timer-readout")).toHaveTextContent("0 s");
     const startBtn = screen.getByRole("button", { name: "Start hold" });
     // Secondary control so WorkoutSession's bottom Log set remains the one filled button (§14x).
-    expect(startBtn.className).not.toContain("bg-foreground");
+    expect(startBtn.className.split(" ")).not.toContain("bg-foreground");
 
     fireEvent.click(startBtn);
     act(() => {

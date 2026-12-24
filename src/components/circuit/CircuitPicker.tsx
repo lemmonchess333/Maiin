@@ -88,9 +88,7 @@ export default function CircuitPicker({
           className="-ml-[12px]"
         />
         <header className="mt-2 mb-4">
-          <h1 className="text-h1 leading-tight tracking-tight font-extrabold text-foreground">
-            Circuit
-          </h1>
+          <h1 className="text-h1 font-extrabold text-foreground">Circuit</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Work and rest on a clock. {circuitKitLine(kit)}.
           </p>

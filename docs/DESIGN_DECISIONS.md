@@ -1103,3 +1103,19 @@ Benchmarked against Runna, Hevy, and Strava:
 - **The pace bar has one colour.** It was amber, orange and blue (DS10 call 2). It is a grey line with the target's range on it, coral while the runner is inside it, and the words say "18 s slow". That keeps call 2's reasons (nothing rests on telling two colours apart, coral never means slow) without three colours the rest of the run does not use.
 - **Intervals** open the panel: the steps, then what to do now and what is left of it at the figures' size, in sentence case. It was a box above the buttons.
 - **The locked screen and the treadmill** take the same time, figures and buttons.
+
+### 14ah. Light mode is its own theme, and one of each part (owner, 24 December 2026)
+
+- **Why.** The owner asked for "every single detail ... pixel by pixel, the individual icons ... one more concise app", and said that "light mode is the weakest". On a 393 px phone the light card was 1.09:1 on a warm grey page, sport colours were dark mode's on white, the picked segment was the same dark grey as a disabled button, and every labelled button wore the outline a field wears.
+- **White cards on a cool page.** The page is a cool near-white, a card is white with a hairline and a soft neutral shadow, and a grey plate inside one is see-through grey, so it is as visible on the page as on a card. Increase Contrast gives a card a solid line instead.
+- **Sport colours are a pair.** Light has its own purple, coral, orange and teal, brighter than dark's and still 3:1 on a card, on the page and on a track. The hues and what they mean are §2's. This is what §14i's single set of values becomes; share cards, maps, videos and the Lock Screen keep the one set.
+- **The picked segment is a white plate** with a bold label, on a grey track, as iOS draws it. It was the filled grey of §14w, which stays for what has no track: a chip, a day, a wrapped choice. In dark it is as §14w left it.
+- **An outline means "type here".** Fields and number boxes have the only one. §14o's outline on a labelled button on a card is gone in light: a grey plate on a card, a white one on the page. A button that cannot be pressed is a grey plate with grey words; at half strength it looked like a picked chip.
+- **The bars are quiet in light.** The tab bar is a plain frost with a flat grey lens, and a collapsed header is the page's colour with a hairline. The glass's dome, rim and refraction (§14o) are light on something dark, and over white they were smudges. They stay in dark. The iPhone's own tab bar (§14z) is not touched.
+- **Toasts are dark in both themes,** so one is never a white card on white cards. The scrim behind a sheet dims without blurring the page.
+- **Home's photograph goes under the page.** In light the page rises over its foot with two round shoulders, where the photograph used to end in round corners of its own above a page it never met. Dark still fades into the page.
+- **Text is 13, 15 and 17 px,** from 12, 14 and 16: iOS's own footnote, subheadline and body. A size has one step whichever name asks for it, and the large ones carry their tracking. Digits keep their own widths unless they move or stand in a column.
+- **An icon's line keeps its weight** at every size: a 12 px icon is drawn with a thicker stroke in its own units than a 24 px one, so both come out near the weight of the words beside them.
+- **One of each part.** One mark and one tile for an option in a list, one line between rows, one switch (48 × 28 with a 44 px target), one press per size of thing.
+- **A tab opened again is there at once.** What a screen reads stays open for five minutes after it is left and closes when the account changes, so Food's wheel no longer empties and fills on every visit.
+- **Dark did not change,** but for the switch's size, the text sizes, icon strokes and the parts above that say both themes. `darkUnchanged.test.ts` holds every one of its colours.

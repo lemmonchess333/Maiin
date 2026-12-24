@@ -47,24 +47,25 @@
   --ds-error: hsl(var(--destructive));
   --ds-error-bg: hsl(var(--destructive-bg));
 
-  /* Typography — 1.25 modular scale from 1rem (16px) body base.
+  /* Typography: 13, 15 and 17px for reading, 20 to 48px for titles.
+     The reading sizes are iOS's own footnote, subheadline and body. They
+     were 12, 14 and 16, a step smaller than every app beside this one.
      The headings are 1rem plus a fixed step, so at larger text on the
      phone (systemTextSize.ts scales 1rem) they grow by as much as body
-     text does, not in proportion: at double text a page title is 47px,
-     not 62px. iOS grows its titles the same way under Dynamic Type, and
+     text does, not in proportion: at double text a page title is 48px,
+     not 64px. iOS grows its titles the same way under Dynamic Type, and
      a title that grew in proportion left single words like "Welcome"
-     wider than a 320pt screen. At the designed size every value is the
-     one it always was. */
+     wider than a 320pt screen. */
   --ds-text-display: calc(1rem + 32px); /* 48px — hero stats */
   /* 36px — a Home or detail hero's headline (DS4, §14m: 25-38 px), the
      screen's largest words. */
   --ds-text-hero: calc(1rem + 20px);
-  --ds-text-h1: calc(1rem + 15.25px); /* ~31px — page titles */
+  --ds-text-h1: calc(1rem + 16px); /* 32px — page titles */
   --ds-text-h2: calc(1rem + 9px); /* 25px — section headers */
   --ds-text-h3: calc(1rem + 4px); /* 20px — card titles */
-  --ds-text-body: 1rem; /* 16px — body text (accessibility baseline) */
-  --ds-text-small: 0.875rem; /* 14px — secondary text */
-  --ds-text-micro: 0.75rem; /* 12px — labels, captions */
+  --ds-text-body: 1.0625rem; /* 17px — body text */
+  --ds-text-small: 0.9375rem; /* 15px — secondary text */
+  --ds-text-micro: 0.8125rem; /* 13px — labels, captions */
   /* 11px — the dense-UI caption step and the HARD accessibility floor.
      Promoted from de-facto convention (text-[11px] ×~55 across dense
      surfaces: section labels, pills, week-rail lanes) to an official scale

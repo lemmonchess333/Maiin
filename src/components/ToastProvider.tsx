@@ -57,6 +57,24 @@ export function ToastProvider() {
             inset 0 0 0 1px rgba(255, 255, 255, 0.08),
             var(--ds-shadow-elevated) !important;
         }
+        /* In light a toast is dark (DESIGN_DECISIONS §14ah): white cards on
+           a pale page left a white toast with nothing to stand against.
+           It takes the dark theme's own values for the few names it
+           reads, so its icons, its grey line and its buttons are the
+           ones measured on a dark card. White on it over a white page
+           is 14.6:1. */
+        :root:not(.dark) [data-sonner-toast] {
+          --frost: 240 10% 10%;
+          --foreground: 240 10% 96%;
+          --muted-foreground: 240 5% 73%;
+          --muted: 240 7% 22%;
+          --primary-strong: 240 10% 96%;
+          --primary-foreground: 240 10% 6%;
+          --success: 142 40% 56%;
+          --destructive: 0 84% 68%;
+          border-color: transparent !important;
+          border-radius: 16px !important;
+        }
         /* Solid where the blur cannot be drawn, and under Reduce
            Transparency: the media query where a browser has it, the
            attribute the app sets from the phone's own setting where it
@@ -125,10 +143,10 @@ export function ToastProvider() {
         }
         /* Status icons keep their semantic colour. */
         [data-sonner-toast][data-type="success"] [data-icon] svg {
-          color: var(--ds-success) !important;
+          color: hsl(var(--success)) !important;
         }
         [data-sonner-toast][data-type="error"] [data-icon] svg {
-          color: var(--ds-error) !important;
+          color: hsl(var(--destructive)) !important;
         }
         /* Title/description hierarchy: sonner’s flat default made the
            whole toast read as one undifferentiated line. */
@@ -153,6 +171,9 @@ export function ToastProvider() {
           height: 36px !important;
           min-height: 36px !important;
           padding: 0 14px !important;
+          /* sonner pushes each button to the right on its own, which left
+             a hole between two of them. The row's gap spaces them. */
+          margin: 0 !important;
           flex-shrink: 0;
         }
         /* Cancel stays low-emphasis (ghost) next to the filled action. */

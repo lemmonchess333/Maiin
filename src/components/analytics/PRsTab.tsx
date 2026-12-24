@@ -3,7 +3,6 @@ import { formatLoad, liftUnitLabel } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import EmptyState from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import { Link } from "react-router-dom";
@@ -321,7 +320,6 @@ function LiftPRList({
                     aria-pressed={selected}
                     className={cn(
                       "min-h-11 px-3 text-xs",
-                      !selected && SECONDARY_ON_CARD_EDGE,
                       selected &&
                         "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90 border-transparent"
                     )}
@@ -382,7 +380,6 @@ function LiftPRList({
           <Button
             type="button"
             variant="secondary"
-            className={SECONDARY_ON_CARD_EDGE}
             onClick={() => {
               haptic("select");
               setQuery("");

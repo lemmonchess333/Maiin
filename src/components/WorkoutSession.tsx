@@ -82,10 +82,7 @@ import {
 
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import {
-  FIELD_EDGE,
-  SECONDARY_ON_CARD_EDGE,
-} from "@/components/ui/buttonClasses";
+import { FIELD_EDGE } from "@/components/ui/buttonClasses";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
 import ExerciseRowSummary from "@/components/program/ExerciseRowSummary";
@@ -3105,7 +3102,6 @@ export default function WorkoutSession({
               {finishEarlyOffered && (
                 <Button
                   variant="secondary"
-                  className={SECONDARY_ON_CARD_EDGE}
                   aria-label="Finish workout"
                   onClick={() => {
                     haptic("medium");
@@ -3880,10 +3876,7 @@ export default function WorkoutSession({
             <div className="flex flex-wrap gap-2 px-3 pb-3 pt-2">
               <Button
                 variant="secondary"
-                className={cn(
-                  "flex-1 whitespace-nowrap px-3 text-sm",
-                  SECONDARY_ON_CARD_EDGE
-                )}
+                className="flex-1 whitespace-nowrap px-3 text-sm"
                 leftIcon={<Plus className="size-4" aria-hidden="true" />}
                 onClick={() => {
                   haptic("light");
@@ -3895,10 +3888,7 @@ export default function WorkoutSession({
               {currentExercise && (
                 <Button
                   variant="secondary"
-                  className={cn(
-                    "flex-1 whitespace-nowrap px-3 text-sm",
-                    SECONDARY_ON_CARD_EDGE
-                  )}
+                  className="flex-1 whitespace-nowrap px-3 text-sm"
                   aria-label={`Rest timer for ${currentExercise.name}: ${formatRestChipLabel(displayedRestSec)}`}
                   onClick={() => {
                     haptic("light");
@@ -3917,10 +3907,7 @@ export default function WorkoutSession({
                 variant="secondary"
                 aria-pressed={showRPE}
                 aria-label="Effort (RPE)"
-                className={cn(
-                  "flex-1 whitespace-nowrap px-3 text-sm",
-                  SECONDARY_ON_CARD_EDGE
-                )}
+                className="flex-1 whitespace-nowrap px-3 text-sm"
                 onClick={() => {
                   haptic("select");
                   setShowRPE(!showRPE);
@@ -4180,10 +4167,7 @@ export default function WorkoutSession({
                 aria-label="Undo last set"
                 onClick={handleUndo}
                 leftIcon={<RotateCcw className="size-4" aria-hidden="true" />}
-                className={cn(
-                  "shrink-0 px-3.5 text-sm font-semibold",
-                  SECONDARY_ON_CARD_EDGE
-                )}
+                className="shrink-0 px-3.5 text-sm font-semibold"
               >
                 {/* At the largest text on a narrow phone the arrow stands
                     alone, so Log keeps inside the screen. */}

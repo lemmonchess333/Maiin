@@ -160,7 +160,7 @@ describe("D15 · DS invariant — touch-target primitive (44px floor)", () => {
     // text).
     // This is what makes routing through it the fix for the ratchet above.
     expect(
-      /size-11|size-\[44px\]|min-h-\[44|h-11|h-12|h-14|min-h-11|min-h-12/.test(
+      /size-11|size-\[44px\]|\bh-\[44px\]|min-h-\[44|h-11|h-12|h-14|min-h-11|min-h-12/.test(
         toggle
       )
     ).toBe(true);
@@ -199,31 +199,31 @@ describe("D15 · DS invariant — touch-target primitive (44px floor)", () => {
 
 describe("D15 · DS invariant — numbers take one of the two number tiers", () => {
   /* Two tiers (DESIGN_GUIDE §0 rule 3, §4). A number inside a line of
-     text is `font-mono`: the text face, Barlow, with tabular
-     figures, at the weight of the words beside it. A figure that stands
-     on its own at display size is `font-figure`: the same face since the
-     everyday figures left Archivo, and the clocks and finishes after them.
+     text is `font-mono`: the text face, Barlow, at the weight of the words
+     beside it. A figure that stands on its own at display size is
+     `font-figure`: the same face since the everyday figures left Archivo,
+     and the clocks and finishes after them.
 
-     `font-mono` or `font-figure` WITHOUT `tabular-nums` is not a defect:
-     `index.css` applies `font-variant-numeric: tabular-nums` (and `tnum`)
-     to every element of either class, because both faces are
-     proportional. That rests entirely on the stylesheet rule, so the
-     rule is pinned below rather than trusted.
+     Neither class makes the digits equal widths (DESIGN_GUIDE §4). They
+     both did, through one rule in `index.css`, and a number at rest had a
+     gap either side of every 1. A number that moves or stands in a column
+     asks for it with `tabular-nums`.
 
-     The direction after that IS real: `tabular-nums` with neither class
-     is a number that has not said which tier it is, the week-strip bug's
-     exact shape. */
+     A `tabular-nums` with neither class is still a number that has not
+     said which tier it is, the week-strip bug's exact shape. */
 
   const css = readFileSync(resolve(repoRoot, "src/index.css"), "utf8");
 
-  it("`.font-mono` and `.font-figure` force tabular figures, so either class alone is enough", () => {
-    const rule =
-      /\.font-mono,\s*\.font-figure\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
-    expect(rule, "no `.font-mono, .font-figure` rule in index.css").not.toBe(
-      ""
-    );
-    expect(rule).toMatch(/font-variant-numeric:\s*tabular-nums/);
-    expect(rule).toMatch(/font-feature-settings:\s*"tnum" 1/);
+  it("no stylesheet rule sets every number in equal widths", () => {
+    for (const file of ["src/index.css", "src/styles/components.css"]) {
+      const code = readFileSync(resolve(repoRoot, file), "utf8").replace(
+        /\/\*[\s\S]*?\*\//g,
+        ""
+      );
+      expect(code, file).not.toMatch(
+        /\.font-(?:mono|figure)[^{}]*\{[^}]*(?:tabular-nums|tnum)/
+      );
+    }
   });
 
   /** The first family a `@theme` font token names. */
@@ -511,7 +511,7 @@ describe("DS ratchets — surface-level drift", () => {
     );
   });
 
-  // The page-title scale is the H1 TOKEN (`text-h1`, ~31px), not `text-xl`.
+  // The page-title scale is the H1 TOKEN (`text-h1`, 32px), not `text-xl`.
   //
   // This block previously defined on-scale as `text-xl font-extrabold` — i.e.
   // it pinned 20px, the H3 *card-title* tier, as the page-title standard, and
@@ -538,7 +538,7 @@ describe("DS ratchets — surface-level drift", () => {
   const H1_PRIMITIVE = "src/components/ui/PageShell.tsx";
   // The website's own headline (troposfit.com, App1 Q52): a hero at the
   // website's scale, 36 px on a phone and 56 px at 1440, where the app's
-  // 31 px page title reads as small print. Every website page draws its h1
+  // 32 px page title reads as small print. Every website page draws its h1
   // through it, so it is one sanctioned file, as PageShell is.
   const WEBSITE_H1 = "src/website/blocks/SiteHeadline.tsx";
   it("<h1> elements off the H1 token do not increase", () => {
@@ -562,9 +562,7 @@ describe("DS ratchets — surface-level drift", () => {
   it("the PageShell primitive sizes its title at the H1 token (positive pin)", () => {
     // The exemption above is only safe because this holds.
     const shell = readFileSync(resolve(repoRoot, H1_PRIMITIVE), "utf8");
-    expect(shell).toMatch(
-      /text-h1 leading-tight tracking-tight font-extrabold/
-    );
+    expect(shell).toMatch(/text-h1 font-extrabold/);
     // And nothing takes the title off it: the tracked-uppercase brand
     // variant, the one way off the token, is gone (DS3). Checked on the
     // code alone, because the header comment still tells its history.

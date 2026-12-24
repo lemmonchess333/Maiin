@@ -65,10 +65,7 @@ import { spaceEditorialImage } from "@/lib/editorialImages";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import {
-  buttonClasses,
-  SECONDARY_ON_CARD_EDGE,
-} from "@/components/ui/buttonClasses";
+import { buttonClasses } from "@/components/ui/buttonClasses";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import { haptic } from "@/lib/haptic";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
@@ -297,7 +294,7 @@ function RaceEventHeader({
             className={buttonClasses({
               variant: "secondary",
               fullWidth: true,
-              className: cn("gap-2", SECONDARY_ON_CARD_EDGE),
+              className: "gap-2",
             })}
           >
             Enter this race
@@ -325,7 +322,7 @@ function RaceEventHeader({
         <Button
           variant="secondary"
           fullWidth
-          className={cn("gap-2", SECONDARY_ON_CARD_EDGE)}
+          className="gap-2"
           onClick={() => {
             haptic("light");
             navigate(
