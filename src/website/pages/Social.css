@@ -581,6 +581,8 @@
   .card-thread {
     display: grid;
     justify-items: start;
+    /* Its own width, not the picture's, which has none until it is here. */
+    width: 100%;
     max-width: 460px;
   }
   .card-thread img {
