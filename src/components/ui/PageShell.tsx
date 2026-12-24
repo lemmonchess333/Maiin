@@ -187,7 +187,7 @@ export default function PageShell({
   const titleClass = "text-h1 font-extrabold text-foreground";
 
   /* Under the title row, which is the actions' 44pt and so already
-     leaves room below the title's 39, the line needs no gap of its own. */
+     leaves room below the title's 36, the line needs no gap of its own. */
   const subtitleGap = subtitleBelow ? "mt-0" : "mt-1";
   const subtitleLine =
     subtitle === undefined ? null : subtitleAlternates?.length ? (
@@ -297,7 +297,16 @@ export default function PageShell({
               </p>
             )}
             {lead !== undefined && <div>{lead}</div>}
-            <h1 ref={titleRef} className={titleHidden ? "sr-only" : titleClass}>
+            {/* The actions are 44px tall and a title's line 36, so beside
+                them the title stands in the same 44, on their centre line. */}
+            <h1
+              ref={titleRef}
+              className={
+                titleHidden
+                  ? "sr-only"
+                  : cn(titleClass, actions && "flex min-h-[44px] items-center")
+              }
+            >
               {title}
             </h1>
             {!subtitleBelow && subtitleLine}
