@@ -377,7 +377,7 @@ export default function History() {
         { replace: true }
       );
     },
-    [setSearchParams, isPro, openHistoryPro]
+    [setSearchParams, isPro, navigate]
   );
   /* A push, not a replace: the back gesture on a page returns to the
      overview, the way a pushed screen would. */
@@ -440,7 +440,7 @@ export default function History() {
         rangeType: "pill",
       });
     },
-    [setSearchParams, isPro, openHistoryPro]
+    [setSearchParams, isPro, navigate]
   );
   const rangeDays =
     timeRange === "1W"

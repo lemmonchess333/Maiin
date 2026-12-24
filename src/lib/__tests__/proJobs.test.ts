@@ -56,16 +56,18 @@ describe("orderProJobs", () => {
 
   it("leaves out macros that would not move, asked for or not", () => {
     for (const asked of [null, "training_macros"] as const)
-      expect(
-        orderProJobs(looker({ macrosShift: false, asked }))
-      ).not.toContain("training_macros");
+      expect(orderProJobs(looker({ macrosShift: false, asked }))).not.toContain(
+        "training_macros"
+      );
     expect(orderProJobs(looker({ asked: "training_macros" }))[0]).toBe(
       "training_macros"
     );
   });
 
   it("someone who said no to AI meets it last, whatever else they do", () => {
-    const pinned = orderProJobs(looker({ refusedAi: true, pinnedTarget: true }));
+    const pinned = orderProJobs(
+      looker({ refusedAi: true, pinnedTarget: true })
+    );
     expect(pinned[0]).toBe("training_macros");
     expect(pinned.at(-1)).toBe("ai_meals");
     const lifter = orderProJobs(looker({ refusedAi: true }));
