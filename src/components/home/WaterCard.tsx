@@ -1,15 +1,18 @@
 import Button from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
-import { Droplets, Plus, Minus } from "lucide-react";
+import { Plus, Minus } from "lucide-react";
+import { WaterIcon } from "@/components/icons/TroposIcons";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import IconButton from "@/components/ui/IconButton";
 import SectionLabel from "@/components/ui/SectionLabel";
 import WaterWave from "@/components/home/WaterWave";
-import { waterFillBackground } from "@/components/home/waterFill";
+import {
+  WATER_STRENGTH,
+  waterFillBackground,
+} from "@/components/home/waterFill";
 import WaterBubbles from "@/components/home/WaterBubbles";
 import {
   GLASS_ML,
@@ -62,9 +65,8 @@ function spokenVolume(ml: number): string {
  * glasses to millilitres.
  */
 /** The everyday sizes, one tap each, on an empty day's tile. Rendered
- *  only at 0 ml (plain card ground, no water wave behind them), so they
- *  take the calm secondary pill treatment rather than wireframe teal
- *  borders. Each keeps its words whole: with larger text the second wraps
+ *  only at 0 ml (plain card ground, no water wave behind them), in a
+ *  tint of the water they add, with no outline. Each keeps its words whole: with larger text the second wraps
  *  under the first rather than both squeezing past their edges. */
 function WaterPresetRow({ onPick }: { onPick: (ml: number) => void }) {
   return (
@@ -74,10 +76,7 @@ function WaterPresetRow({ onPick }: { onPick: (ml: number) => void }) {
           key={preset.id}
           variant="secondary"
           aria-label={`Log ${formatWaterVolume(preset.ml)}`}
-          className={cn(
-            "min-w-fit flex-1 basis-0 rounded-full px-2",
-            SECONDARY_ON_CARD_EDGE
-          )}
+          className="min-w-fit flex-1 basis-0 rounded-full bg-teal/10 px-2 text-teal hover:bg-teal/15"
           onClick={() => onPick(preset.ml)}
         >
           {/* One span: the Button lays its children out with a gap, which
@@ -199,10 +198,20 @@ export default function WaterCard({
   }`;
   /* The target after the amount, in the unit's register: it moves to a
      line of its own, whole, when the tile is too narrow for both. */
+  /* Water stands behind the tile's words once the glass is about half
+     full, and the quiet grey drops to 3.6:1 on it. The words over it turn
+     to near-ink, 9:1 or more on the deepest tint in both themes. */
+  const quiet =
+    (compact ? Math.min(fillPercent, 80) : fillPercent) >= 45
+      ? "text-foreground/80"
+      : "text-muted-foreground";
   const targetWords = against && (
     <span
       data-water-target=""
-      className="inline-block font-sans text-sm font-medium leading-tight text-muted-foreground"
+      className={cn(
+        "inline-block font-sans text-sm font-medium leading-tight",
+        quiet
+      )}
     >
       {against.met && <span aria-hidden="true">· </span>}
       <InlineNumerals>{against.words}</InlineNumerals>
@@ -348,15 +357,13 @@ export default function WaterCard({
       <div className="@container relative overflow-hidden p-3 rounded-xl bg-card h-full min-h-[144px] flex flex-col surface-flat">
         {heading}
         <m.div
-          className="absolute inset-0 pointer-events-none rounded-xl"
+          className={cn("absolute inset-0 pointer-events-none", WATER_STRENGTH)}
           style={{ background: compactFillBg }}
           initial={{ y: "100%" }}
           animate={{ y: `${100 - compactFillPercent}%` }}
           transition={FILL_RISE}
         >
-          {hasWater && (
-            <WaterWave fillPercent={compactFillPercent} splash={rippleKey} />
-          )}
+          {hasWater && <WaterWave splash={rippleKey} />}
         </m.div>
         {/* No bubbles on the compact tile. It is 176x134 CSS px, the
             wave is already an ambient loop on this surface (DESIGN_GUIDE
@@ -432,7 +439,8 @@ export default function WaterCard({
                   room to the label under 9em of tile, as the weight
                   tile's does; the plus moves to the tile's empty foot:
                   at larger text it covered "Water". */}
-              <Droplets
+              <WaterIcon
+                filled
                 className="size-3.5 shrink-0 text-teal @max-[9em]:hidden"
                 aria-hidden="true"
               />
@@ -462,7 +470,7 @@ export default function WaterCard({
               />
               {/* A space, not a margin: the figure and its unit read as
                   two words, as the button's name has them. */}
-              <span className="font-sans text-sm font-medium text-muted-foreground">
+              <span className={cn("font-sans text-sm font-medium", quiet)}>
                 {" "}
                 {splitWaterVolume(ml).unit}
               </span>{" "}
@@ -497,7 +505,8 @@ export default function WaterCard({
               <p
                 aria-hidden={hasWater ? undefined : true}
                 className={cn(
-                  "text-micro mt-1 text-muted-foreground",
+                  "text-micro mt-1",
+                  quiet,
                   !hasWater && "invisible"
                 )}
               >
@@ -543,7 +552,7 @@ export default function WaterCard({
                   setJustLogged(null);
                 }}
                 aria-label={`Undo ${formatWaterVolume(newestDrink.ml)}`}
-                className="relative font-semibold text-teal rounded before:absolute before:-inset-2 before:content-[''] active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                className="relative font-semibold text-foreground underline underline-offset-2 rounded before:absolute before:-inset-2 before:content-[''] active:scale-95 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 Undo
               </button>
@@ -561,7 +570,7 @@ export default function WaterCard({
           role="status"
           className={
             syncStatus
-              ? "relative z-10 block text-micro text-muted-foreground mt-2"
+              ? cn("relative z-10 block text-micro mt-2", quiet)
               : "sr-only"
           }
         >
@@ -588,13 +597,13 @@ export default function WaterCard({
     <div className="relative overflow-hidden p-4 rounded-2xl bg-card surface-flat">
       {heading}
       <m.div
-        className="absolute inset-0 pointer-events-none rounded-2xl"
+        className={cn("absolute inset-0 pointer-events-none", WATER_STRENGTH)}
         style={{ background: fillBg }}
         initial={{ y: "100%" }}
         animate={{ y: `${100 - fillPercent}%` }}
         transition={FILL_RISE}
       >
-        {hasWater && <WaterWave fillPercent={fillPercent} splash={rippleKey} />}
+        {hasWater && <WaterWave splash={rippleKey} />}
       </m.div>
       {ml > 2 * GLASS_ML && <WaterBubbles />}
       <div className="relative z-10 flex flex-wrap items-center gap-4">
@@ -605,7 +614,11 @@ export default function WaterCard({
           aria-label={`${shownReading}. Add water, choose a container size.`}
           className="flex items-center gap-4 flex-1 min-w-0 text-left rounded-xl motion-safe:active:scale-[0.99] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset"
         >
-          <Droplets className="size-5 shrink-0 text-teal" aria-hidden="true" />
+          <WaterIcon
+            filled
+            className="size-5 shrink-0 text-teal"
+            aria-hidden="true"
+          />
           <div className="flex-1 min-w-0">
             <SectionLabel>Water</SectionLabel>{" "}
             <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
@@ -615,7 +628,7 @@ export default function WaterCard({
               />
               {/* A space, not a margin: the figure and its unit read as
                   two words, as the button's name has them. */}
-              <span className="font-sans text-sm font-medium text-muted-foreground">
+              <span className={cn("font-sans text-sm font-medium", quiet)}>
                 {" "}
                 {splitWaterVolume(ml).unit}
               </span>{" "}
@@ -626,7 +639,12 @@ export default function WaterCard({
         {controls}
       </div>
       {syncStatus && (
-        <div className="relative z-10 flex flex-wrap items-center gap-1 text-micro text-muted-foreground mt-2">
+        <div
+          className={cn(
+            "relative z-10 flex flex-wrap items-center gap-1 text-micro mt-2",
+            quiet
+          )}
+        >
           <span role="status">{syncStatus}</span>
           {onRetry && (
             <Button variant="ghost" onClick={onRetry}>
