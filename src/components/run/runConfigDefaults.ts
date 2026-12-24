@@ -16,6 +16,7 @@
 
 import type { ActivityType, RunPlace } from "@/types/run";
 import type { GuidedRunWorkout } from "@/lib/guidedRun";
+import type { CoachedRun } from "@/lib/coachedRun";
 import type { SessionSegment } from "@/lib/runSegments";
 import {
   freeformPlanMetadata,
@@ -120,6 +121,10 @@ export interface RunConfig {
     cooldownDuration?: number;
   };
   guidedWorkout?: GuidedRunWorkout;
+  /** The guided run talking over this one (`coachedRun.ts`), by its id. It
+   *  is a voice, not a type: the run is recorded and saved as its
+   *  `activityType`. */
+  coachedRun?: string;
   /** STRUCT-SESS-01: canonical session structure (runSegments.ts) — set by
    *  the plan prefill for intervals/tempo/strides sessions; drives the
    *  pre-run structure preview. The in-run players adopt it in the
@@ -309,7 +314,8 @@ export function pacePatchForType(
  * back (`session`, the plan's prefill). Kept under another type, a
  * time-trial day switched to Easy played and saved the 5 km trial step,
  * which was read as an all-out 5K (engine audit, 1 December 2026, H12).
- * The type the run already has is set up again as before.
+ * The type the run already has is set up again as before. A guided run
+ * belongs to the type it was picked with, and goes with it.
  */
 export function configForChosenType(
   config: RunConfig,
@@ -326,14 +332,45 @@ export function configForChosenType(
   if (type === config.activityType) return { ...config, ...patch() };
   if (session && type === session.activityType)
     return {
-      ...config,
+      ...withoutCoachedRun(config),
       activityType: type,
       target: session.target ?? DEFAULT_CONFIG.target,
       intervals: session.intervals,
       segments: session.segments,
     };
-  const { segments: _steps, ...rest } = config;
+  const { segments: _steps, ...rest } = withoutCoachedRun(config);
   return { ...rest, ...patch() };
+}
+
+/**
+ * The run being set up once a guided run is picked: its type and its length,
+ * and none of a session's own shape, as with a type picked in the chooser.
+ * Voice cues come on, since it is nothing without them.
+ */
+export function configForCoachedRun(
+  config: RunConfig,
+  run: CoachedRun
+): RunConfig {
+  const {
+    intervals: _intervals,
+    segments: _segments,
+    guidedWorkout: _guided,
+    heatAdjustment: _heat,
+    ...rest
+  } = config;
+  return {
+    ...rest,
+    activityType: run.type,
+    target: { type: "time", value: run.minutes * 60 },
+    audioCues: true,
+    coachedRun: run.id,
+  };
+}
+
+/** The same run with nobody talking over it. */
+export function withoutCoachedRun(config: RunConfig): RunConfig {
+  const { coachedRun: _coached, ...rest } = config;
+  return rest;
 }
 
 /**
@@ -454,7 +491,7 @@ export function heatSwapConfig(config: RunConfig, minutes: number): RunConfig {
     segments: _segments,
     guidedWorkout: _guided,
     ...rest
-  } = config;
+  } = withoutCoachedRun(config);
   return {
     ...rest,
     activityType: "easy",

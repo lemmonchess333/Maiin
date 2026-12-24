@@ -16,12 +16,15 @@ import {
   heatSwapConfig,
   withoutPaceTargets,
   configForChosenType,
+  configForCoachedRun,
+  withoutCoachedRun,
   type RunConfig,
 } from "../runConfigDefaults";
 import {
   computePlanMetadata,
   freeformPlanMetadata,
 } from "@/lib/runPlanMetadata";
+import { coachedRunOf } from "@/lib/coachedRun";
 import { paceTableFromFitness } from "@/lib/runPaces";
 
 const meta = freeformPlanMetadata("freeform");
@@ -411,5 +414,27 @@ describe("configForChosenType", () => {
       null
     );
     expect(same.segments).toEqual(planned.segments);
+  });
+  it("sets a guided run up as its type and length, with none of the plan's steps", () => {
+    const guide = coachedRunOf("steady-push")!;
+    const chosen = configForCoachedRun(
+      { ...planned, audioCues: false, shoeId: "s1" },
+      guide
+    );
+    expect(chosen).toMatchObject({
+      coachedRun: "steady-push",
+      activityType: "freerun",
+      target: { type: "time", value: 1500 },
+      audioCues: true,
+      shoeId: "s1",
+    });
+    expect(chosen.segments).toBeUndefined();
+    expect(chosen.intervals).toBeUndefined();
+    expect(withoutCoachedRun(chosen)).not.toHaveProperty("coachedRun");
+    // Another type, or the plan's own back again, ends it.
+    for (const type of ["easy", "intervals"] as const)
+      expect(
+        configForChosenType(chosen, type, table, trial)
+      ).not.toHaveProperty("coachedRun");
   });
 });

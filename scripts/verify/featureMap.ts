@@ -505,6 +505,39 @@ export const FEATURES: Feature[] = [
       "The full-screen run start, with no tab bar: the map or its " +
       "placeholder, the run's type and a Start; nothing recorded.",
   },
+  {
+    id: "run-guided",
+    title: "Run: a guided run picked on the start screen",
+    needs: "signed-in",
+    sources: [
+      "src/components/run/CoachedRunRow.tsx",
+      "src/components/run/RunTilePicker.tsx",
+      "src/lib/coachedRun.ts",
+      "src/lib/coachPlayer.ts",
+    ],
+    route: "/run",
+    steps: [
+      { goto: "run" },
+      {
+        see: { role: "button", name: "Guided run: Off", exact: true },
+        timeoutMs: 20_000,
+      },
+      { click: { role: "button", name: "Guided run: Off", exact: true } },
+      { see: { role: "dialog", name: "Guided run" } },
+      { click: { role: "button", name: /^Easy half hour/ } },
+      {
+        see: {
+          role: "button",
+          name: "Guided run: Easy half hour",
+          exact: true,
+        },
+      },
+      { see: { text: "30 min", exact: true } },
+    ],
+    expected:
+      "The run start with Easy half hour on the Guided run row, Easy " +
+      "picked and 30 min over the types; nothing recorded.",
+  },
 
   /* ── Progress ───────────────────────────────────────────────── */
   {

@@ -1124,3 +1124,13 @@ Benchmarked against Runna, Hevy, and Strava:
 - **It does not follow the range pill.** Choosing "1W" would otherwise change what the page says about someone.
 - **Under it, fewer things.** Performance, smaller, with Fitness and form folded beside "Score details"; the range and its card; Go deeper; then the training calendar and the lifetime totals as the long view. Trends went: its four figures opened the same four pages as Go deeper, so each page is one row now, with its figure and its line. The small muscles card went for the same reason: Lifting keeps the full one, and its row says "9 of 13 muscles on target".
 - **Day one keeps its picture** (§14w): with nothing saved there is no story, and the person's own first week is the picture. Only the Go deeper rows under it change, to the two-line form.
+
+### 14ai. Guided runs: the coach talks you through (owner, 23 December 2026)
+
+- **Why.** The owner asked for the coach to talk a person through "a whole run, not just the splits", as an answer to people finding the app "a bit boring".
+- **It is a voice, not a run type.** Trim1 call 8 took three fixed guided workouts out of the setup because the plan already makes sessions with steps. These have no steps: the run is an easy or a free one, and is recorded, judged and saved as that.
+- **Where it is chosen.** One row, "Guided run", in the card the shoes are in, on Start a run and in the full setup. On Start a run that card was the shoes' alone, so the screen has no more boxes than before. Off unless picked; the sheet names who talks, each run's length and what it is for. Picking one sets the run's type and length; picking another type, or turning voice cues off, ends it.
+- **On the run,** its name stands over the big figure, as plain text, and over the time on a treadmill. Nothing else changes.
+- **The words.** 11 to 14 lines a run, one every two or three minutes, each one thing to do or notice. They hold at any pace, in any weather and indoors, and never say how far, how fast or how the person feels: the app's own cues have the figures. `coachedRun.test.ts` holds them to it.
+- **They give way.** A line waits 8 seconds after any other cue and holds when a split is under 10 seconds off. One that tells the time is dropped when it is over 25 seconds late, any other after a minute, and two are never said together to catch up. The clock is the run's, so a pause stops the script too.
+- **Not on a session with steps.** A planned interval or tempo run has its own words. Picking a guided run there drops the steps, as picking another type does, and Off brings them back.

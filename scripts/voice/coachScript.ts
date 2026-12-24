@@ -24,6 +24,7 @@ import {
   type CuedSet,
 } from "../../src/features/program/liftCues";
 import { gridForEquipment } from "../../src/features/program/loadSteps";
+import { coachedRunOf } from "../../src/lib/coachedRun";
 import { EXERCISES } from "../../src/lib/exercises";
 import { heatHeartRateCue } from "../../src/lib/heatAdjustment";
 import { clipsForCue, sentencesOf } from "../../src/lib/coachLines";
@@ -287,4 +288,13 @@ export function coachClips(): string[] {
       clips.add(sentence);
     }
   return [...clips];
+}
+
+/** Guided runs' lines, a clip each, whole. */
+export function coachedRunClips(ids: readonly string[]): string[] {
+  return ids.flatMap((id) => {
+    const run = coachedRunOf(id);
+    if (!run) throw new Error(`no guided run called ${id}`);
+    return run.lines.map((line) => line.say);
+  });
 }

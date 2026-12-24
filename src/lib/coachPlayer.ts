@@ -13,18 +13,42 @@
  */
 import brightAudio from "@/assets/coach/bright.mp3?url";
 import brightIndex from "@/assets/coach/bright.json?url";
+import brightRunsAudio from "@/assets/coach/bright-runs.mp3?url";
+import brightRuns from "@/assets/coach/bright-runs.json";
 import warmAudio from "@/assets/coach/warm.mp3?url";
 import warmIndex from "@/assets/coach/warm.json?url";
+import warmRunsAudio from "@/assets/coach/warm-runs.mp3?url";
+import warmRuns from "@/assets/coach/warm-runs.json";
+import type { CoachedRun } from "./coachedRun";
 import { clipsForCue } from "./coachLines";
 import type { Coach } from "./coachVoice";
 import { logger } from "./logger";
 import { troposRunAudio } from "./troposRunAudioPlugin";
 import { webAudio, webAudioSoon } from "./webAudio";
 
-const FILES: Record<Coach, { audio: string; index: string }> = {
+/** A coach's cues, and their guided runs, which are a small file of their own
+ *  so that a new one adds only itself. */
+type Pack = Coach | `${Coach}-runs`;
+
+/** An index is fetched beside its sound; a guided run's comes with the code,
+ *  so the list can say which are recorded. */
+const FILES: Record<Pack, { audio: string; index: string | CoachIndex }> = {
   bright: { audio: brightAudio, index: brightIndex },
+  "bright-runs": { audio: brightRunsAudio, index: brightRuns },
   warm: { audio: warmAudio, index: warmIndex },
+  "warm-runs": { audio: warmRunsAudio, index: warmRuns },
 };
+
+const packsOf = (coach: Coach): readonly Pack[] => [coach, `${coach}-runs`];
+
+/** Whether a coach recorded every line of a guided run. One they did not is
+ *  read by the phone's voice. */
+export function coachRecorded(coach: Coach, run: CoachedRun): boolean {
+  const index = FILES[`${coach}-runs`].index;
+  return (
+    typeof index !== "string" && run.lines.every((line) => line.say in index)
+  );
+}
 
 /** The files' bytes a second (`pack.py`'s BITRATE, constant). */
 const BYTES_PER_SECOND = 32_000 / 8;
@@ -51,16 +75,18 @@ export function clipRanges(
   return clips;
 }
 
-const ready = new Map<Coach, Recording>();
-const loading = new Map<Coach, Promise<void>>();
+const ready = new Map<Pack, Recording>();
+const loading = new Map<Pack, Promise<void>>();
 
-async function load(coach: Coach): Promise<void> {
-  const { audio, index } = FILES[coach];
+async function load(pack: Pack): Promise<void> {
+  const { audio, index } = FILES[pack];
   const [names, bytes] = await Promise.all([
-    fetch(index).then((r) => {
-      if (!r.ok) throw new Error(`coach index ${r.status}`);
-      return r.json() as Promise<CoachIndex>;
-    }),
+    typeof index !== "string"
+      ? index
+      : fetch(index).then((r) => {
+          if (!r.ok) throw new Error(`coach index ${r.status}`);
+          return r.json() as Promise<CoachIndex>;
+        }),
     troposRunAudio()
       ? null
       : fetch(audio).then((r) => {
@@ -68,39 +94,59 @@ async function load(coach: Coach): Promise<void> {
           return r.arrayBuffer();
         }),
   ]);
-  ready.set(coach, { clips: clipRanges(names), bytes });
+  ready.set(pack, { clips: clipRanges(names), bytes });
+}
+
+function loadPack(pack: Pack): Promise<void> {
+  if (ready.has(pack)) return Promise.resolve();
+  let started = loading.get(pack);
+  if (!started) {
+    started = load(pack)
+      .catch((err) => logger.warn("[coach] recordings not loaded", err))
+      .finally(() => loading.delete(pack));
+    loading.set(pack, started);
+  }
+  return started;
 }
 
 /** Gets a coach ready to speak. Safe to call again; a failed load (offline,
  *  on the web) is tried afresh the next time. */
 export function loadCoach(coach: Coach): Promise<void> {
-  if (ready.has(coach)) return Promise.resolve();
-  let started = loading.get(coach);
-  if (!started) {
-    started = load(coach)
-      .catch((err) => logger.warn("[coach] recordings not loaded", err))
-      .finally(() => loading.delete(coach));
-    loading.set(coach, started);
-  }
-  return started;
+  return loadPack(coach);
 }
 
-/** Where in the coach's file a cue's clips are, or null when any part of it
- *  was not recorded or the coach is not loaded yet. */
-function rangesOf(
-  coach: Coach,
-  cue: string
-): (readonly [number, number])[] | null {
-  const recording = ready.get(coach);
-  if (!recording) return null;
-  const names = clipsForCue(cue, (clip) => recording.clips.has(clip));
-  return names && names.map((name) => recording.clips.get(name)!);
+/** The same for their guided runs, which only a run with one needs. */
+export function loadCoachedRuns(coach: Coach): Promise<void> {
+  return loadPack(`${coach}-runs`);
+}
+
+interface Found {
+  pack: Pack;
+  recording: Recording;
+  ranges: (readonly [number, number])[];
+}
+
+/** Where a cue's clips are, all in one of the coach's files, or null when
+ *  any part of it was not recorded or that file is not loaded yet. */
+function find(coach: Coach, cue: string): Found | null {
+  for (const pack of packsOf(coach)) {
+    const recording = ready.get(pack);
+    const names =
+      recording && clipsForCue(cue, (clip) => recording.clips.has(clip));
+    if (names)
+      return {
+        pack,
+        recording,
+        ranges: names.map((name) => recording.clips.get(name)!),
+      };
+  }
+  return null;
 }
 
 /** Whether a coach has a line recorded, for a caller with a plainer one to
  *  use instead. Yes until the coach is loaded and can tell. */
 export function coachCanSay(coach: Coach, cue: string): boolean {
-  return !ready.has(coach) || rangesOf(coach, cue) !== null;
+  return !ready.has(coach) || find(coach, cue) !== null;
 }
 
 /**
@@ -115,12 +161,12 @@ export async function saveCueSound(
   const native = troposRunAudio();
   if (!native) return null;
   await loadCoach(coach);
-  const ranges = rangesOf(coach, cue);
-  if (!ranges) return null;
+  const found = find(coach, cue);
+  if (!found) return null;
   try {
     const { sound } = await native.saveClips({
-      file: FILES[coach].audio,
-      clips: ranges.flat(),
+      file: FILES[found.pack].audio,
+      clips: found.ranges.flat(),
     });
     return sound ?? null;
   } catch {
@@ -193,17 +239,16 @@ export async function playCue(
   cue: string,
   options?: { interrupt?: boolean }
 ): Promise<number> {
-  const recording = ready.get(coach);
-  if (!recording) return 0;
-  const ranges = rangesOf(coach, cue);
-  if (!ranges) return 0;
+  const found = find(coach, cue);
+  if (!found) return 0;
+  const { pack, recording, ranges } = found;
   const seconds =
     ranges.reduce((sum, [, length]) => sum + length, 0) / BYTES_PER_SECOND;
   try {
     const native = troposRunAudio();
     if (native) {
       const { played } = await native.playClips({
-        file: FILES[coach].audio,
+        file: FILES[pack].audio,
         clips: ranges.flat(),
         interrupt: options?.interrupt ?? false,
       });
