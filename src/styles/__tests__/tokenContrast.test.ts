@@ -479,6 +479,9 @@ describe("the range track's fill/groove edge — WCAG 1.4.11", () => {
      improvement on the inverted UA groove it replaced, and still under
      the floor. `--primary` clears it in both directions.
 
+     The groove is painted with `--fill`, which is `--muted` itself in
+     dark and, over a white card in light, the same grey seen through.
+
      So the assertion measures rather than naming a token. A future
      retune of either token, or a swap back to `-strong`, fails here
      rather than shipping a slider you cannot read in the dark. */

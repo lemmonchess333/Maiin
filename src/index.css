@@ -1180,7 +1180,7 @@ input[type="range"] {
    input. Chromium centres the runnable track in the input's box. */
 /* The fill is `--primary`, the text colour (DS10: a slider is chrome).
    The fill/groove edge is what tells you where the value sits, so WCAG
-   1.4.11's 3:1 non-text floor applies to it; against `--muted` the text
+   1.4.11's 3:1 non-text floor applies to it; against `--fill` the text
    colour is far over it in both themes. Pinned by tokenContrast.test.ts,
    which measures rather than naming the token. */
 input[type="range"]::-webkit-slider-runnable-track {
@@ -1189,7 +1189,7 @@ input[type="range"]::-webkit-slider-runnable-track {
   background: linear-gradient(
     to right,
     hsl(var(--primary)) 0 var(--range-pct, 0%),
-    hsl(var(--track-fill)) var(--range-pct, 0%) 100%
+    hsl(var(--fill)) var(--range-pct, 0%) 100%
   );
 }
 
@@ -1225,7 +1225,7 @@ input[type="range"]:active::-webkit-slider-thumb {
 input[type="range"]::-moz-range-track {
   height: 6px;
   border-radius: 999px;
-  background: hsl(var(--track-fill));
+  background: hsl(var(--fill));
 }
 
 input[type="range"]::-moz-range-progress {
