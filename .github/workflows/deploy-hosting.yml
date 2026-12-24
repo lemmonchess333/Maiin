@@ -10,10 +10,11 @@ name: Deploy to Firebase Hosting
 # websiteAddresses.test.tsx). The whole app is the GitHub Pages deploy.
 #
 # The website reads VITE_FIREBASE_PROJECT_ID (who sent an invite) and
-# IOS_APP_ID_PREFIX (the universal-links file), and for selling Pro, the
-# three WEB_* and REVENUECAT_WEB_* repository variables. The other variables
-# below are the app's; Vite puts in a bundle only what its code reads, so
-# they add nothing to the website.
+# IOS_APP_ID_PREFIX (the universal-links file), and to sell Pro, the
+# repository variables VITE_WEB_ACCOUNT, WEB_SELLER_ADDRESS and
+# REVENUECAT_WEB_PURCHASE_TOKEN. The other variables below are the app's;
+# Vite puts in a bundle only what its code reads, so they add nothing to
+# the website.
 #
 # Setup (one-time, operator):
 #   1. Add the FIREBASE_SERVICE_ACCOUNT repo secret — a service-account JSON
@@ -58,7 +59,7 @@ jobs:
           VITE_FIREBASE_PROJECT_ID: ${{ secrets.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           # The website's checkout: refused when only half of it is set.
-          VITE_WEB_ACCOUNT: ${{ vars.WEB_ACCOUNT }}
+          VITE_WEB_ACCOUNT: ${{ vars.VITE_WEB_ACCOUNT }}
           VITE_WEB_SELLER_ADDRESS: ${{ vars.WEB_SELLER_ADDRESS }}
           VITE_REVENUECAT_WEB_PURCHASE_TOKEN: ${{ vars.REVENUECAT_WEB_PURCHASE_TOKEN }}
       # The website, root-based (base "/" instead of "/Maiin/").
@@ -104,7 +105,7 @@ jobs:
           # stop, so nobody who has paid loses the way to cancel. Unset, the
           # site has none of them. The owner sets it (docs/iap/
           # revenuecat-setup.md, Part W).
-          VITE_WEB_ACCOUNT: ${{ vars.WEB_ACCOUNT }}
+          VITE_WEB_ACCOUNT: ${{ vars.VITE_WEB_ACCOUNT }}
           # The seller's business address, one line with commas, which the
           # law asks for beside the price. The functions deploy reads the
           # same variable for the confirmation email.

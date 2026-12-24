@@ -66,7 +66,7 @@ describe("the website's checkout settings", () => {
       "utf8"
     );
     for (const line of [
-      "VITE_WEB_ACCOUNT: ${{ vars.WEB_ACCOUNT }}",
+      "VITE_WEB_ACCOUNT: ${{ vars.VITE_WEB_ACCOUNT }}",
       "VITE_WEB_SELLER_ADDRESS: ${{ vars.WEB_SELLER_ADDRESS }}",
       "VITE_REVENUECAT_WEB_PURCHASE_TOKEN: ${{ vars.REVENUECAT_WEB_PURCHASE_TOKEN }}",
     ]) {

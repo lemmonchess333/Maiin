@@ -42,13 +42,13 @@ export function checkWebSales(env) {
   const account = value("VITE_WEB_ACCOUNT");
   if (account && account !== "on" && account !== "off") {
     problems.push(
-      `WEB_ACCOUNT is "${account}". Set it to on, or to off, or remove it.`
+      `VITE_WEB_ACCOUNT is "${account}". Set it to on, or to off, or remove it.`
     );
   }
   if (!value("VITE_REVENUECAT_WEB_PURCHASE_TOKEN")) return problems;
   if (account !== "on") {
     problems.push(
-      "REVENUECAT_WEB_PURCHASE_TOKEN is set and WEB_ACCOUNT is not on, so the site would sell Pro with no page to cancel it on. Set the repository variable WEB_ACCOUNT to on."
+      "REVENUECAT_WEB_PURCHASE_TOKEN is set and VITE_WEB_ACCOUNT is not on, so the site would sell Pro with no page to cancel it on. Set the repository variable VITE_WEB_ACCOUNT to on."
     );
   }
   if (!value("VITE_WEB_SELLER_ADDRESS")) {
