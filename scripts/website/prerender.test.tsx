@@ -109,6 +109,40 @@ describe("each page drawn at build time", () => {
       expect(text).toContain(words);
   });
 
+  it("the pages about people and help say the whole of it without a script", async () => {
+    // Social's working parts stand on a finished state: who is in, whose
+    // board it is, the medals won and who sees the run.
+    const social = textOf(await renderPage("/social"));
+    for (const words of [
+      "A Circle of up to 8",
+      "You, Maya and Jordan are going",
+      "People you follow",
+      "12 half marathons",
+      "Silver is yours. 6 more days to gold.",
+      "Top 5 move up a tier",
+      "Share to followers",
+    ])
+      expect(social).toContain(words);
+
+    // Every answer is in Help's HTML, each at an address of its own.
+    const help = await renderPage("/help");
+    expect(help.match(/<details id="/g)).toHaveLength(20);
+    expect(help).toContain('<details id="cancel"');
+    // Support is Help with the way to reach us above the answers.
+    const support = await renderPage("/support");
+    expect(support.indexOf("mailto:support@troposfit.com")).toBeLessThan(
+      support.indexOf("<details")
+    );
+    expect(help.indexOf("mailto:support@troposfit.com")).toBeGreaterThan(
+      help.lastIndexOf("<details")
+    );
+
+    // Runs from Apple Health wait for the iPhone that proves them.
+    const history = textOf(await renderPage("/bring-your-history"));
+    expect(history).toContain("Import nutrition CSV");
+    expect(history).not.toContain("Apple Health");
+  });
+
   it("draws the 404 for an address that is not a page", async () => {
     const html = await renderPage("/404");
     expect(textOf(html)).toContain("That page isn’t here");
