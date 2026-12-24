@@ -10,6 +10,18 @@
     height: 380px;
     overflow: hidden;
   }
+  /* The streets rise out of the dark, not from a line across it. */
+  .ghost-map::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      hsl(var(--background)),
+      transparent 24%,
+      transparent 72%,
+      hsl(var(--background))
+    );
+  }
   /* A phone sees the last half of the stretch, at twice the size. */
   .ghost-map > :is(img, svg) {
     position: absolute;
@@ -99,11 +111,13 @@
     }
     /* The words keep their ground clear of the streets. */
     .ghost-map::after {
-      content: "";
-      position: absolute;
-      inset: 0;
       background:
-        linear-gradient(transparent 62%, hsl(var(--background)) 96%),
+        linear-gradient(
+          hsl(var(--background)),
+          transparent 20%,
+          transparent 62%,
+          hsl(var(--background)) 96%
+        ),
         linear-gradient(
           to right,
           hsl(var(--background) / 0.86) 20%,
