@@ -19,7 +19,7 @@ import {
   WHEEL_SWEEP_FRACTION,
   type CalorieRingMode,
 } from "@/lib/calorieRingFill";
-import { THEME } from "@/lib/theme";
+import { dataColour, THEME } from "@/lib/theme";
 
 export type { CalorieRingMode };
 
@@ -111,7 +111,7 @@ const COMPACT_TICKS = buildDialTicks(4, 1);
    Over target does NOT escalate to amber or red: the overshoot lap is a
    deeper orange, so going over reads as a second lap, not a failure, and
    the label says "over". */
-const COLOR_RING = THEME.semantic.nutrition; // food orange
+const COLOR_RING = dataColour("nutrition"); // food orange, each theme's own
 const COLOR_RING_DEEP = THEME.calorieRing.deep; // overshoot lap
 /* A token rather than an orange tint: grey reads as "not yet" on the
    plain card, on Food's wash, and in both themes, where the tint went

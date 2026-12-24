@@ -633,7 +633,7 @@ describe("WaterCard tile — the plus on an empty vs logged day", () => {
       />
     );
     expect(screen.getByRole("button", { name: "Add 500 ml" })).not.toHaveClass(
-      "@max-[9em]:hidden"
+      "@max-[8.4em]:hidden"
     );
   });
 });

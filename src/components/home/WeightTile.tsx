@@ -268,7 +268,7 @@ export default function WeightTile({
           )}
           {showSparkline && (
             <div className="mt-auto pt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-              <span className="@max-[10em]:hidden">
+              <span className="@max-[9.4em]:hidden">
                 <WeightSparkline points={sparklinePoints} />
               </span>
               {deltaText && (

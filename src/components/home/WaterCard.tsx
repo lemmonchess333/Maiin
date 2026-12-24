@@ -404,7 +404,7 @@ export default function WaterCard({
             keeps its − / + pair, so the design guide's "equal minus/plus"
             line now names that card only.
 
-            Under 9em the disc drops to the tile's foot, where an empty
+            Under 8.4em the disc drops to the tile's foot, where an empty
             day's size buttons sit, and would cover them. On an empty day
             it gives way there: the buttons beside it add the same water. */}
         {hasWater && (
@@ -412,17 +412,17 @@ export default function WaterCard({
             onClick={quickAdd}
             aria-label={`Add ${servingMl} ml`}
             size="sm"
-            className="absolute top-3 right-3 @max-[9em]:top-auto @max-[9em]:bottom-3 z-20 size-8 rounded-full bg-teal text-teal-foreground hover:bg-teal/90 before:absolute before:-inset-1.5 before:content-['']"
+            className="absolute top-3 right-3 @max-[8.4em]:top-auto @max-[8.4em]:bottom-3 z-20 size-8 rounded-full bg-teal text-teal-foreground hover:bg-teal/90 before:absolute before:-inset-1.5 before:content-['']"
             icon={<Plus className="size-4" />}
           />
         )}
-        {/* Under 9em the plus sits at the tile's foot. With water in the
+        {/* Under 8.4em the plus sits at the tile's foot. With water in the
             tile the words above it (the amount, the target, the step) can
             run that far at larger text, so the foot is kept for the plus. */}
         <div
           className={cn(
             "relative z-10 flex flex-col flex-1",
-            hasWater && "@max-[9em]:pb-11"
+            hasWater && "@max-[8.4em]:pb-11"
           )}
         >
           {/* Card body opens the size sheet (choose a container). */}
@@ -441,16 +441,16 @@ export default function WaterCard({
             <div
               className={cn(
                 "flex items-center gap-2 mb-1.5",
-                hasWater && "pr-10 @max-[9em]:pr-0"
+                hasWater && "pr-10 @max-[8.4em]:pr-0"
               )}
             >
               {/* The drop sits bare at the label's size, and gives its
-                  room to the label under 9em of tile, as the weight
+                  room to the label under 8.4em of tile, as the weight
                   tile's does; the plus moves to the tile's empty foot:
                   at larger text it covered "Water". */}
               <WaterIcon
                 filled
-                className="size-3.5 shrink-0 text-teal @max-[9em]:hidden"
+                className="size-3.5 shrink-0 text-teal @max-[8.4em]:hidden"
                 aria-hidden="true"
               />
               {/* SectionLabel, not a hand-rolled label: the weight tile

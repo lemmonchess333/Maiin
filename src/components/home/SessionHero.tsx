@@ -89,7 +89,9 @@ export function HeroLineRow({
  * facts may wrap naturally while numeric facts stay whole, and a wrapped
  * item never starts its line with an orphan leading middle dot. Mirrors
  * MetaLine's clipped-gutter pattern while allowing item 0 to wrap across
- * lines at large Dynamic Type without clipping its left edge.
+ * lines at large Dynamic Type without clipping its left edge. Its gaps are
+ * a hair tighter than MetaLine's: a push day's facts ("Chest, shoulders and
+ * triceps · about 58 min") then keep to one line on a 390 px phone.
  */
 export function HeroMeta({
   items,
@@ -99,7 +101,7 @@ export function HeroMeta({
   sport: HeroSport;
 }) {
   return (
-    <div className="flex items-baseline gap-2">
+    <div className="flex items-baseline gap-1.5">
       <span
         aria-hidden="true"
         className={cn(
@@ -112,10 +114,10 @@ export function HeroMeta({
         )}
       />
       <p className="min-w-0 overflow-hidden text-base font-semibold leading-snug text-foreground">
-        <span className="-ml-[0.85em] flex flex-wrap items-baseline gap-y-0.5">
+        <span className="-ml-[0.72em] flex flex-wrap items-baseline gap-y-0.5">
           {items.map((item, i) =>
             i === 0 ? (
-              <span key={item} className="max-w-full pl-[0.85em]">
+              <span key={item} className="max-w-full pl-[0.72em]">
                 <span
                   className={/\d/.test(item) ? "whitespace-nowrap" : undefined}
                 >
@@ -130,7 +132,7 @@ export function HeroMeta({
                 <span
                   aria-hidden="true"
                   data-meta-separator=""
-                  className="inline-block w-[0.85em] shrink-0 whitespace-pre text-center"
+                  className="inline-block w-[0.72em] shrink-0 whitespace-pre text-center"
                 >
                   {" · "}
                 </span>

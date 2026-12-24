@@ -242,11 +242,11 @@ export default function TrainingWeeksCard({
         <ChartReading line={verdict} className="mt-1" />
       </div>
 
-      {/* Three across while 17em of card allows, one per row below that,
+      {/* Three across while 16em of card allows, one per row below that,
           as PeriodSummaryCard does: at larger text "52.8k" was wider than
           a third of the card. Wide-first. */}
       <div className="@container">
-        <div className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-2">
+        <div className="grid grid-cols-3 @max-[16em]:grid-cols-1 gap-2">
           {figures.map((f) => (
             <div key={f.label} className="min-w-0">
               <span className="block whitespace-nowrap text-h2 font-extrabold font-figure tabular-nums leading-tight text-foreground">

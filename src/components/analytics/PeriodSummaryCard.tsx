@@ -238,14 +238,14 @@ export default function PeriodSummaryCard({
       {/* The figures are the chart's switch. Their backgrounds reach into
           the card's padding, so the numbers still start on the title's
           edge. */}
-      {/* Three across while 17em of card allows (a 320px phone at the
+      {/* Three across while 16em of card allows (a 320px phone at the
           designed size), one per row below that: at larger text "52.8k"
           was wider than a third of the card. */}
       <div className="@container -mx-2">
         <div
           role="radiogroup"
           aria-label="Show on the chart"
-          className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-1"
+          className="grid grid-cols-3 @max-[16em]:grid-cols-1 gap-1"
         >
           {figures.map((f, i) => {
             const selected = i === selectedIndex;

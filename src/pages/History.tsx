@@ -2280,11 +2280,11 @@ export default function History() {
                   <SectionHeading>Lifetime</SectionHeading>
                   {/* One line of three figures on the page, each with its
                       unit on the figure and a plain caption under it.
-                      Side by side while 17em allows (a 320px phone at the
+                      Side by side while 16em allows (a 320px phone at the
                       designed size), stacked below: at larger text
                       "115.2k kg" was wider than a third. */}
                   <div className="@container">
-                    <dl className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-x-4 gap-y-3">
+                    <dl className="grid grid-cols-3 @max-[16em]:grid-cols-1 gap-x-4 gap-y-3">
                       <div>
                         <dt className="sr-only">Distance run</dt>
                         <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">

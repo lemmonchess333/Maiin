@@ -22,7 +22,7 @@ vi.mock("@/hooks/useReducedMotion", () => ({
 }));
 
 import CalorieRing, { type CalorieRingMode } from "../CalorieRing";
-import { THEME } from "@/lib/theme";
+import { dataColour, THEME } from "@/lib/theme";
 import { groupRe, groupText } from "@/test/localeGrouping";
 
 function renderRing({
@@ -55,7 +55,7 @@ describe("CalorieRing — the arc fills with what is logged in both views", () =
   /** The share of the 270° gauge arc covered by the orange arc, 0 to 1. */
   function arcShare(container: HTMLElement) {
     const arc = container.querySelector(
-      `circle[stroke="${THEME.semantic.nutrition}"]`
+      `circle[stroke="${dataColour("nutrition")}"]`
     )!;
     const arcLen = Number(
       (arc.getAttribute("stroke-dasharray") ?? "").split(/\s+/)[0]
@@ -324,7 +324,7 @@ describe("CalorieRing — one orange arc on a grey groove", () => {
     const strokes = Array.from(container.querySelectorAll("circle")).map((c) =>
       c.getAttribute("stroke")
     );
-    expect(strokes).toContain(THEME.semantic.nutrition);
+    expect(strokes).toContain(dataColour("nutrition"));
     expect(strokes).not.toContain(THEME.brand);
     expect(
       container.querySelector("linearGradient, radialGradient")
@@ -445,8 +445,8 @@ describe("CalorieRing — 270° Precision Chrono gauge", () => {
     const hero = renderRing({ consumed: 0, drawIn: false });
     const heroTicks = hero.container.querySelectorAll("[data-dial-ticks] line");
     expect(heroTicks).toHaveLength(25);
-    expect(heroTicks[0].getAttribute("stroke")).toBe(THEME.semantic.nutrition);
-    expect(heroTicks[24].getAttribute("stroke")).toBe(THEME.semantic.nutrition);
+    expect(heroTicks[0].getAttribute("stroke")).toBe(dataColour("nutrition"));
+    expect(heroTicks[24].getAttribute("stroke")).toBe(dataColour("nutrition"));
     hero.unmount();
 
     const compact = renderRing({

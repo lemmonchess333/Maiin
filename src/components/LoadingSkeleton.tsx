@@ -468,7 +468,7 @@ export function PeriodSummarySkeleton() {
         <LineBar text="text-sm" className="w-48" />
       </div>
       <div className="@container -mx-2">
-        <div className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-1">
+        <div className="grid grid-cols-3 @max-[16em]:grid-cols-1 gap-1">
           {[0, 1, 2].map((i) => (
             <div key={i} className="min-w-0 px-2 py-2">
               <LineBar
