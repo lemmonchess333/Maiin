@@ -440,7 +440,7 @@ export default function History() {
         rangeType: "pill",
       });
     },
-    [setSearchParams, isPro, navigate]
+    [setSearchParams, isPro, openHistoryPro]
   );
   const rangeDays =
     timeRange === "1W"
