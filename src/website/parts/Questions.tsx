@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { clsx } from "clsx";
 
@@ -27,6 +28,18 @@ export default function Questions({
   children?: ReactNode;
   className?: string;
 }) {
+  const { hash } = useLocation();
+  // A link to one answer (`/help#cancel`) opens it: the browser goes to
+  // the question and leaves it closed.
+  useEffect(() => {
+    if (!hash) return;
+    const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (target instanceof HTMLDetailsElement) {
+      target.open = true;
+      target.scrollIntoView();
+    }
+  }, [hash]);
+
   return (
     <section className={clsx("site-section", className)}>
       <div className="site-container">

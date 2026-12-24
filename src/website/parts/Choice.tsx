@@ -51,7 +51,7 @@ export default function Choice<T extends string>({
                 id={`${name}-${option.value}`}
                 className="flex items-center gap-2 text-lg font-bold"
               >
-                {option.title}
+                {option.title}{" "}
                 {option.tag && <span className="site-tag">{option.tag}</span>}
               </span>
               {option.line && (

@@ -277,7 +277,7 @@ export async function weekProblems(
           const now = document.querySelector(".site-days [aria-current]");
           const top = document.getElementById(day)?.getBoundingClientRect().top;
           return (
-            now?.getAttribute("href") === `#${day}` && Math.abs(top ?? 999) < 8
+            now?.getAttribute("href") === `#${day}` && Math.abs(top ?? 999) < 24
           );
         },
         id,

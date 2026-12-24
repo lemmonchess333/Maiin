@@ -231,7 +231,7 @@ const launch = () =>
 let browser: Browser | null = null;
 
 /** The longest one check takes, on a slow machine. */
-const LIMIT = 90_000;
+const LIMIT = 60_000;
 
 /**
  * One check, in a window of its own that reaches nothing off the served
@@ -251,7 +251,7 @@ async function inWindow<T>(
       timer = setTimeout(() => reject(new Error(LOST)), LIMIT);
     });
     lost.catch(() => undefined);
-    try {
+    const attempt = async () => {
       browser ??= await launch();
       const context = await browser.newContext({
         viewport: { width, height: heightOf(width) },
@@ -264,14 +264,14 @@ async function inWindow<T>(
         refused.push(url);
         return route.abort();
       });
-      const found = await Promise.race([
-        look(await context.newPage(), refused),
-        lost,
-      ]);
+      const found = await look(await context.newPage(), refused);
       await context.close();
       return found;
+    };
+    try {
+      return await Promise.race([attempt(), lost]);
     } catch (error) {
-      if (go === 3 || !LOST_TAB.test(String(error))) throw error;
+      if (go === 4 || !LOST_TAB.test(String(error))) throw error;
       console.log(`  the browser was lost; again (${go})`);
       const old = browser;
       browser = null;
