@@ -41,6 +41,7 @@ import { cn } from "@/lib/utils";
 import { setPRDescription, type SetPR, type RepBucket } from "@/lib/prTracking";
 import { formatKitLoad, kitLoadIn } from "@/features/program/loadSteps";
 import { getFormArtCutout } from "@/lib/formArtCutouts";
+import { liftCardStory } from "@/lib/liftShareCard";
 import FinishFigure from "@/components/workout/FinishFigure";
 import FinishHero from "@/components/workout/FinishHero";
 import FinishWeek from "@/components/workout/FinishWeek";
@@ -949,15 +950,14 @@ export default function SessionCompleteScreen({
             totalVolumeKg: totalVolume,
             totalReps,
             exerciseCount: exerciseSummary.length,
-            prCount: bests.length,
-            prExercise: bests[0]?.name,
             durationSec: Math.round(sessionDurationMinutes * 60),
-            headline: heading,
-            line: cardLine,
-            tone: reward?.tone,
-            artSrc: object ? formArtCutoutUrl(object.cutout) : undefined,
-            // The same drawing on the card's own page (Soc17).
-            artId: object?.exerciseId,
+            ...liftCardStory({
+              headline: heading,
+              bests: bests.map(({ name }) => name),
+              line: cardLine,
+              tone: reward?.tone,
+              art: object,
+            }),
           }}
           /* CIRCLE-SESSION-01, as on the run's finish: a planned
              session, saved, can tell a Circle it was done. Only

@@ -41,15 +41,18 @@ import {
   ChevronDown,
   Bookmark,
   Pencil,
-  Share2,
+  Share,
   Users,
   Check,
-  Dumbbell,
   RotateCcw,
 } from "lucide-react";
 
+import { LiftIcon } from "@/components/icons/TroposIcons";
+import { rewardLine, rewardSentence } from "@/lib/finishMoment";
+import { sessionLeadArt } from "@/lib/formArtCutouts";
+import { kitLoadIn } from "@/features/program/loadSteps";
+import { liftCardStory } from "@/lib/liftShareCard";
 import { useAuth, useUid } from "@/lib/auth";
-import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -506,7 +509,7 @@ function WorkoutDetailContent() {
     return (
       <SessionLoadState
         status={status}
-        icon={Dumbbell}
+        icon={LiftIcon}
         loadingLabel="Loading workout"
         missingHeadline="Workout not found"
         missingSub="It may have been deleted, or the link belongs to another account."
@@ -549,6 +552,47 @@ function WorkoutDetailContent() {
   const totalBestSets = bestsForDoc
     ? Array.from(bestsForDoc.values()).reduce((sum, s) => sum + s.size, 0)
     : 0;
+
+  /* The card it would have been on the day: the session by name, its
+     lead lift drawn, and its first best in words. */
+  const bestLifts = exercises.flatMap((ex, index) => {
+    const sets = workingSets(ex);
+    const top = [...(bestsForDoc?.get(index) ?? [])]
+      .map((at) => sets[at])
+      .filter((set) => !!set)
+      .sort((a, b) => b.weightKg - a.weightKg || b.reps - a.reps)[0];
+    return top ? [{ ex, top }] : [];
+  });
+  const lead = bestLifts[0];
+  const cardStory = liftCardStory({
+    headline: `${title} done`,
+    bests: bestLifts.map(({ ex }) => ex.exerciseName),
+    line: lead
+      ? rewardSentence(
+          rewardLine(
+            {
+              kind: "pr",
+              exercise: lead.ex.exerciseName,
+              weightKg: lead.top.weightKg,
+              reps: lead.top.reps,
+            },
+            {
+              sport: "lift",
+              distanceUnit: "km",
+              loadIn: (kg) => kitLoadIn(kg, liftUnit, lead.ex.exerciseId),
+              loadUnit: liftUnitLabel(liftUnit),
+              prBefore: null,
+              voice: "card",
+            }
+          )
+        )
+      : undefined,
+    tone: lead ? "achievement" : undefined,
+    art: sessionLeadArt([
+      ...(lead ? [lead.ex] : []),
+      ...exercises.filter((ex) => workingSets(ex).length > 0),
+    ]),
+  });
 
   /* The day it started (Lift3), the day every count holds it on. The
      save's own time is no date for it: a session that ran past midnight,
@@ -593,7 +637,7 @@ function WorkoutDetailContent() {
                 haptic("light");
                 setCardOpen(true);
               }}
-              leftIcon={<Share2 className="size-4" aria-hidden="true" />}
+              leftIcon={<Share className="size-4" aria-hidden="true" />}
               className="-mr-2 shrink-0 px-3 text-sm font-semibold"
             >
               Share
@@ -617,7 +661,7 @@ function WorkoutDetailContent() {
           </div>
           <h1
             ref={titleRef}
-            className="mt-1 text-h1 font-extrabold leading-tight text-foreground text-balance break-words hyphens-auto"
+            className="mt-1 text-h1 text-foreground text-balance break-words hyphens-auto"
           >
             {title}
           </h1>
@@ -627,10 +671,11 @@ function WorkoutDetailContent() {
         {/* As on the finish screen, stack the figures when a row cannot
             hold their values and units at the current text size. */}
         <div className="@container">
-          <div className="grid grid-cols-3 divide-x divide-border @max-[20rem]:grid-cols-1 @max-[20rem]:gap-y-3 @max-[20rem]:divide-x-0">
+          <div className="grid grid-cols-3 gap-x-4 @max-[20rem]:grid-cols-1 @max-[20rem]:gap-y-3">
             {figures.map((figure) => (
               <StatFigure
                 key={figure.unit}
+                align="left"
                 value={figure.format(figure.to)}
                 unit={figure.unit}
               />
@@ -656,7 +701,7 @@ function WorkoutDetailContent() {
             {exercises.length === 0 ? (
               <EmptyState
                 compact
-                icon={Dumbbell}
+                icon={LiftIcon}
                 headline="No exercises recorded"
                 sub="This session was saved without any logged sets."
               />
@@ -718,19 +763,18 @@ function WorkoutDetailContent() {
               // visit here. Re-posting would create a second activity doc for
               // one session, so this is a state, not a button.
               <SettingsRow
-                icon={Share2}
+                icon={Share}
                 label="Shared to your feed"
                 trailing={
                   <Check
-                    className="size-4 shrink-0"
-                    style={{ color: THEME.success }}
+                    className="size-4 shrink-0 text-success-strong"
                     aria-hidden="true"
                   />
                 }
               />
             ) : (
               <SettingsRow
-                icon={Share2}
+                icon={Share}
                 label="Share to feed"
                 onClick={() => setFeedOpen(true)}
               />
@@ -803,6 +847,7 @@ function WorkoutDetailContent() {
             totalReps,
             exerciseCount: exercises.length,
             durationSec: (workout.durationMinutes ?? 0) * 60,
+            ...cardStory,
           }}
         />
       )}
