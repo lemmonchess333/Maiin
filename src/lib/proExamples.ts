@@ -90,15 +90,28 @@ export function targetExample({
     weeks:
       view.personalTarget === null
         ? []
-        : weeksToPersonal(formula, view.personalTarget, now),
+        : weeksToPersonal(
+            formula,
+            view.personalTarget,
+            profile.adaptiveCapState ?? null,
+            now
+          ),
     gathered: view.warmupFraction,
   };
 }
 
-/** The target week by week as the weekly cap would move it. */
-function weeksToPersonal(from: number, to: number, now: Date): number[] {
+/** The target week by week as the weekly cap would move it. `capPrev` is
+ *  where Pro left it for someone who had Pro before: it stays on the
+ *  profile, and Pro picks up from there (`useAdaptiveTdee`), not from the
+ *  formula. */
+function weeksToPersonal(
+  from: number,
+  to: number,
+  capPrev: CapState | null,
+  now: Date
+): number[] {
   const weeks: number[] = [];
-  let prev: CapState | null = null;
+  let prev = capPrev;
   for (let week = 0; week < 4; week += 1) {
     const step = applyWeeklyCap({
       rawLearned: to,

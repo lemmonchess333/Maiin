@@ -9,6 +9,10 @@ import {
   TAPER_KEPT_WEEKS_BEFORE,
 } from "../racePlanAccess";
 import { getPhaseForWeek } from "@/features/program/runPlanTiming";
+import {
+  buildPlan,
+  type PlanBuilderInput,
+} from "@/features/program/planBuilder";
 
 const marathonWeek = (currentWeek: number, extra = {}) => ({
   mode: "race_prep",
@@ -172,6 +176,7 @@ describe("the taper after Pro ends", () => {
     proEndedAt: endedAt,
     runPlan: marathonWeek(currentWeek, {
       totalWeeks: 16,
+      startedOn: "2026-12-28",
       raceGoal: RACE,
       ...extra,
     }),
@@ -222,7 +227,7 @@ describe("the taper after Pro ends", () => {
   it("is locked on a plan begun after Pro ended", () => {
     // Four weeks to the race: the plan is its first week, then its taper.
     // Pro ended inside the four weeks before that taper, on another plan.
-    const short = { totalWeeks: 4 };
+    const short = { totalWeeks: 4, startedOn: "2027-03-22" };
     expect(racePlanLocked(at(1, day(3, 19), short))).toBe(true);
     expect(racePlanLocked(at(1, day(3, 26), short))).toBe(false);
   });
@@ -235,12 +240,122 @@ describe("the taper after Pro ends", () => {
     expect(
       racePlanLocked(at(TAPER, ended, { raceGoal: { distance: "marathon" } }))
     ).toBe(true);
+    expect(racePlanLocked(at(TAPER, ended, { startedOn: undefined }))).toBe(
+      true
+    );
   });
 
   it("still uses up the free week, so the next race's plan starts as Pro", () => {
     const kept = { ...at(TAPER, day(3, 30)), freeWeekUsed: false };
     expect(racePlanLocked(kept)).toBe(false);
     expect(racePlanFreeWeekToRecord(kept)).toBe(true);
+  });
+});
+
+/* A race moved by up to four weeks keeps its plan and its number of weeks,
+   so its weeks counted back from the new date no longer reach the day the
+   plan was made. `startedOn` does. */
+describe("the taper after Pro ends, on a race moved to another date", () => {
+  type Distance = "half" | "marathon";
+  const input = (
+    distance: Distance,
+    targetDate: string,
+    currentDate: string
+  ): PlanBuilderInput => ({
+    primaryGoal: "general",
+    nutritionPhase: "recomp",
+    experience: "intermediate",
+    liftDays: 2,
+    preferredSplit: "full_body",
+    runMode: "race_prep",
+    weeklyRunDays: 4,
+    equipment: "full_gym",
+    injuries: [],
+    currentDate,
+    raceGoal: { distance, targetDate },
+  });
+  const planOf = (
+    distance: Distance,
+    made: string,
+    race: string,
+    moved?: { on: string; to: string }
+  ) => {
+    const first = buildPlan(input(distance, race, made)).programState;
+    if (!moved) return first.runPlan!;
+    return buildPlan({
+      ...input(distance, moved.to, moved.on),
+      preserveHistory: true,
+      existingState: first,
+    }).programState.runPlan!;
+  };
+  /** The plan's taper and race weeks, and which of them are locked. */
+  const taper = (runPlan: ReturnType<typeof planOf>, ended: string) => {
+    const total = runPlan.totalWeeks!;
+    const weeks = Array.from({ length: total }, (_, week) => week).filter(
+      (week) =>
+        ["taper", "race"].includes(
+          getPhaseForWeek(week, total, runPlan.raceGoal!.distance as Distance)
+        )
+    );
+    const locked = weeks.filter((week) =>
+      racePlanLocked({
+        isPro: false,
+        freeWeekUsed: true,
+        proEndedAt: new Date(`${ended}T12:00:00`),
+        runPlan: { ...runPlan, currentWeek: week },
+      })
+    );
+    return { weeks, locked };
+  };
+
+  it("a short half moved later keeps its taper for the runner who trained on it", () => {
+    const made = "2027-01-04";
+    const ended = "2027-01-20";
+    const unmoved = planOf("half", made, "2027-02-14");
+    expect(unmoved).toMatchObject({ totalWeeks: 6, startedOn: made });
+    expect(taper(unmoved, ended)).toEqual({ weeks: [3, 4, 5], locked: [] });
+    const moved = planOf("half", made, "2027-02-14", {
+      on: "2027-01-25",
+      to: "2027-03-07",
+    });
+    expect(moved).toMatchObject({ totalWeeks: 6, startedOn: made });
+    expect(taper(moved, ended)).toEqual({ weeks: [3, 4, 5], locked: [] });
+  });
+
+  it("a short half moved sooner stays locked where it was made after Pro ended", () => {
+    const made = "2027-01-25";
+    const race = "2027-03-07";
+    const moved = planOf("half", made, race, {
+      on: "2027-02-01",
+      to: "2027-02-21",
+    });
+    expect(moved.startedOn).toBe(made);
+    for (const plan of [planOf("half", made, race), moved]) {
+      const { weeks, locked } = taper(plan, "2027-01-20");
+      expect(locked).toEqual(weeks);
+    }
+  });
+
+  it("a short marathon, moved either way, goes by the day it was made", () => {
+    const made = "2027-01-04";
+    const race = "2027-02-21";
+    const later = planOf("marathon", made, race, {
+      on: "2027-01-25",
+      to: "2027-03-14",
+    });
+    const sooner = planOf("marathon", made, race, {
+      on: "2027-01-18",
+      to: "2027-02-14",
+    });
+    // Trained on it with Pro, which ended in the four weeks before its taper.
+    expect(taper(later, "2027-01-22").locked).toEqual([]);
+    expect(taper(sooner, "2027-01-22").locked).toEqual([]);
+    // Pro ended before it was made.
+    for (const plan of [later, sooner]) {
+      const { weeks, locked } = taper(plan, "2027-01-02");
+      expect(weeks).toHaveLength(4);
+      expect(locked).toEqual(weeks);
+    }
   });
 });
 

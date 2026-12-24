@@ -131,7 +131,12 @@ function TargetLead({
         </Reading>
       </Lead>
     );
-  const words = personalTargetWords(target.personal, target.now, false);
+  const words = personalTargetWords(
+    target.personal,
+    target.now,
+    false,
+    target.weeks[0]
+  );
   const steps = [target.now, ...target.weeks];
   const lo = Math.min(...steps);
   const span = Math.max(...steps) - lo || 1;

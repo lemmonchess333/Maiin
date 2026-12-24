@@ -33,6 +33,7 @@ import type { RaceDistance } from "@/features/program/programTypes";
 import { TAPER_WEEKS_BY_DISTANCE } from "@/features/program/runPlanTiming";
 import {
   addLocalDays,
+  localDateString,
   parseLocalDate,
   startOfLocalWeek,
 } from "@/lib/dateHelpers";
@@ -80,6 +81,7 @@ export interface RacePlanLockInput {
         currentWeek?: number;
         totalWeeks?: number;
         phase?: string;
+        startedOn?: string;
         raceGoal?: { distance?: string; targetDate?: string } | null;
       }
     | null
@@ -122,28 +124,28 @@ export const TAPER_KEPT_WEEKS_BEFORE = 4;
 
 /**
  * Whether this runner keeps the taper though their Pro has ended: the plan
- * is in its taper or its race week, and Pro ended after the plan began and
- * no earlier than `TAPER_KEPT_WEEKS_BEFORE` weeks before the taper did. An
- * account that never trained on this plan with Pro, or a plan with no
- * length or race date to work the weeks out from, is not one.
+ * is in its taper or its race week, and Pro ended on a day after the plan
+ * was made (`startedOn`) and no earlier than `TAPER_KEPT_WEEKS_BEFORE` weeks
+ * before the taper began. An account that never trained on this plan with
+ * Pro, or a plan that does not say when it was made, how long it is or when
+ * its race is, is not one.
  */
 function keepsTaperAfterPro(
   plan: NonNullable<RacePlanLockInput["runPlan"]>,
   distance: ProRaceDistance,
   endedAt: Date | null | undefined
 ): boolean {
-  const { totalWeeks, currentWeek = 0 } = plan;
+  const { totalWeeks, startedOn, currentWeek = 0 } = plan;
   const targetDate = plan.raceGoal?.targetDate;
-  if (!endedAt || !totalWeeks || !targetDate) return false;
+  if (!endedAt || !totalWeeks || !targetDate || !startedOn) return false;
   const taperWeeks = TAPER_WEEKS_BY_DISTANCE[distance];
   if (currentWeek < totalWeeks - 1 - taperWeeks) return false;
   const raceWeek = startOfLocalWeek(parseLocalDate(targetDate));
-  const planStart = addLocalDays(raceWeek, -7 * (totalWeeks - 1));
   const keptFrom = addLocalDays(
     raceWeek,
     -7 * (taperWeeks + TAPER_KEPT_WEEKS_BEFORE)
   );
-  return endedAt > planStart && endedAt >= keptFrom;
+  return localDateString(endedAt) > startedOn && endedAt >= keptFrom;
 }
 
 /** Whether this account's race plan waits on Pro: past the week it may use

@@ -7,7 +7,8 @@ import { describe, expect, it } from "vitest";
 import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { Workout } from "@/lib/savedWorkouts";
-import { MAX_WEEKLY_STEP_KCAL } from "../adaptiveTarget";
+import { MAX_WEEKLY_STEP_KCAL, resolveAdaptiveTarget } from "../adaptiveTarget";
+import { goalCalorieOffset } from "../goalWeightPlan";
 import { addLocalDays, localDateString } from "../dateHelpers";
 import {
   FREE_CHART_DAYS,
@@ -69,6 +70,32 @@ describe("targetExample", () => {
     expect(near.weeks.at(-1)).toBe(Math.round(near.personal!));
     const far = targetExample({ profile: profile(), ...steady(1600) })!;
     expect(far.weeks).toHaveLength(4);
+  });
+
+  it("carries on from where Pro left the target, for someone who had it", () => {
+    const back = profile({
+      targetCalories: 2500,
+      adaptiveCapState: {
+        lastApplied: 2050,
+        lastAppliedAt: addLocalDays(NOW, -40).toISOString(),
+      },
+    });
+    const example = targetExample({ profile: back, ...steady(2000) })!;
+    // The same account with Pro on, today.
+    const asPro = resolveAdaptiveTarget({
+      hasUser: true,
+      isPro: true,
+      isManualOverride: false,
+      formulaTarget: 2500,
+      goalOffset: goalCalorieOffset(back),
+      ...steady(2000),
+      capPrev: back.adaptiveCapState!,
+      latched: 0,
+    });
+    expect(example.weeks[0]).toBe(asPro.view.value);
+    expect(example.weeks[0]).toBeLessThan(2100);
+    // The formula is still what they follow now.
+    expect(example.now).toBe(2500);
   });
 
   it("before there is enough to go on, gives the target now and no other", () => {
