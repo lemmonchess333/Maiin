@@ -36,7 +36,6 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { mulberry32 } from "@/test/prng";
 import fc from "fast-check";
 import { assertProperty } from "@/test/property";
-import { returnLongRung } from "../returnWeek";
 import { RACE_CONFIGS } from "../runPlanTiming";
 
 const DISTANCES = ["5k", "10k", "half", "marathon"] as const;
@@ -106,8 +105,6 @@ describe("generateRacePlanV2 timing-flag consistency (property-based)", () => {
 });
 
 describe("coming back from three weeks or more away (A1)", () => {
-  /** The long-run ladder's rungs, km: 6 to 32, 2 km apart. */
-  const rungOf = (km: number) => Math.max(0, (km - 6) / 2);
   const longKmOf = (week: readonly { type: string; templateId: string }[]) =>
     Math.max(
       0,
@@ -120,7 +117,7 @@ describe("coming back from three weeks or more away (A1)", () => {
         )
     );
 
-  it("no week's long run passes the return's own climb, in any phase, taper included", () =>
+  it("the long run starts under six tenths of the last and climbs a rung a week, in any phase, taper included", () =>
     assertProperty(
       fc.property(
         fc.constantFrom(...DISTANCES),
@@ -149,16 +146,16 @@ describe("coming back from three weeks or more away (A1)", () => {
           });
           plan.weeks.forEach((week, weeksBack) => {
             const km = longKmOf(week);
-            if (km > 0)
-              expect(
-                rungOf(km),
-                `week ${String(weeksBack)}`
-              ).toBeLessThanOrEqual(
-                returnLongRung(
-                  weeksBack,
-                  rungOf(RACE_CONFIGS[distance].baseLongKm)
-                )
-              );
+            // The nearest rung to its share of the longest run before the
+            // break, then 2 km a week: that run is over a month old by the
+            // second Sunday. Six weeks off or more also start under the
+            // plan's own opening long run.
+            const from = Math.max(6, lastLongKm * 0.55 + 1);
+            const opening = RACE_CONFIGS[distance].baseLongKm - 2;
+            expect(km, `week ${String(weeksBack)}`).toBeLessThanOrEqual(
+              (daysOff < 42 ? from : Math.min(from, Math.max(6, opening))) +
+                2 * weeksBack
+            );
           });
         }
       )

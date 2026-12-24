@@ -49,8 +49,10 @@ import {
   localDateString,
   localWeekKey,
   parseLocalDate,
+  weekPosition,
+  wholeWeeksBetween,
 } from "@/lib/dateHelpers";
-import type { ComingBack, DoneRun, ReturnStep } from "./programTypes";
+import type { ComingBack, DoneRun, RunningBefore } from "./programTypes";
 
 /* Declared beside the plan that stores it: this module reads the run
    templates, which programTypes must not reach. */
@@ -87,8 +89,7 @@ export const LAYOFF_REENTRY_DAYS = 21;
 
 /** How many recent runs the layoff and the return are read from
  *  (`fetchRecentRunning`). Home's return check reads the same window
- *  (`useTrainingReturn`), and the race plan reads a week ahead as that read
- *  will hold it (the long-run cap). See "why the cap is safe" in
+ *  (`useTrainingReturn`). See "why the cap is safe" in
  *  `fetchRecentLayoff.ts`. */
 export const RECENT_RUN_SCAN_LIMIT = 20;
 
@@ -276,46 +277,12 @@ export function layoffFromRuns(
 }
 
 /**
- * The Monday of the week a runner came back in after a detraining-length
- * gap (Run15, deep dive D11): the week of their first
- * eligible run after it, or the week of `asOfKey` while they are still away
- * (they come back in it). Null when no such gap shows in the runs read: a
- * runner who has run steadily, or whose return is now older than the runs
- * the read holds, has nothing to climb back from. The race plan climbs its
- * long run back from this week, a rung a week from below base.
- */
-export function returnWeekKey(
-  runs: readonly DatedRun[],
-  asOfKey: string
-): string | null {
-  const dates = [
-    ...new Set(
-      (runs ?? [])
-        .filter((r) => r?.date && isVolumeEligible(r) && r.date <= asOfKey)
-        .map((r) => r.date as string)
-    ),
-  ].sort();
-  if (dates.length === 0) return null;
-  const days = (from: string, to: string) =>
-    Math.round(
-      (parseLocalDate(to).getTime() - parseLocalDate(from).getTime()) /
-        86_400_000
-    );
-  if (days(dates[dates.length - 1], asOfKey) >= LAYOFF_DETRAINED_DAYS)
-    return localWeekKey(parseLocalDate(asOfKey));
-  for (let i = dates.length - 1; i > 0; i--)
-    if (days(dates[i - 1], dates[i]) >= LAYOFF_DETRAINED_DAYS)
-      return localWeekKey(parseLocalDate(dates[i]));
-  return null;
-}
-
-/**
  * Eng3 call 5 (running 13): the Mondays of the weeks a runner came back in
  * after a break, oldest first. A break is `LAYOFF_GAP_DAYS` or more between
  * runs, the line the app's `gap` already draws, and under
- * `LAYOFF_DETRAINED_DAYS`: a longer one is the return week's
- * (`returnWeekKey`), and its plan holds no time trial until the runner has
- * come back. The week of the first run after each break, and the week of
+ * `LAYOFF_DETRAINED_DAYS`: a longer one is a return the plan climbs back
+ * from (`comingBackOn`), with no time trial in its first three full weeks.
+ * The week of the first run after each break, and the week of
  * `asOfKey` while the runner is away on one (they come back in it).
  */
 export function breakReturnWeekKeys(
@@ -360,71 +327,25 @@ export function inFirstWeeksBack(
 }
 
 /*
- * A2 (23 December 2026): how a return from a break is eased, from the days
- * off and the planned runs missed in them. `returnWeek.ts` says what the
- * weeks then hold.
+ * A2 (23 December 2026): which breaks the plan climbs back from.
+ * `returnWeek.ts` says what the weeks after one hold.
  */
 
-/** The steps in order, for a rebuild that may only ever ease further. */
-export const RETURN_STEPS: readonly ReturnStep[] = [
-  "hold",
-  "eased",
-  "reduced",
-  "detrained",
-];
-
-/** Days off, short of `LAYOFF_DETRAINED_DAYS`, that ease the first week back
- *  when `EASED_MISSED_RUNS` planned runs went by, and that ease it further,
- *  when one did (`returnShare` has the sizes). Tropos heuristics: no trial sets a return step after 7 to 20 days
- *  off. Fitness holds for weeks on far less running (Spiering 2021, doi
- *  10.1519/jsc.0000000000003964, abstract), so one easier week costs
- *  little. */
-export const EASED_GAP_DAYS = 10;
-export const EASED_LONG_GAP_DAYS = 14;
+/** Days off, short of `LAYOFF_DETRAINED_DAYS`, from which one planned run
+ *  missed makes a break. A Tropos heuristic. */
+const LONG_GAP_DAYS = 14;
 
 /** Planned runs missed that make a week or more off a break. One missed
  *  Wednesday is a seven-day gap for someone who runs twice a week, and is
  *  not one. A Tropos heuristic. */
-export const EASED_MISSED_RUNS = 2;
+const BREAK_MISSED_RUNS = 2;
 
-/** The step for `daysOff` days between runs with `missed` planned runs in
- *  them, or "none". */
-export function returnEase(
-  daysOff: number,
-  missed: number
-): ReturnStep | "none" {
-  if (daysOff >= LAYOFF_DETRAINED_DAYS) return "detrained";
-  if (daysOff >= EASED_LONG_GAP_DAYS && missed >= 1) return "reduced";
-  if (missed < EASED_MISSED_RUNS) return "none";
-  if (daysOff >= EASED_GAP_DAYS) return "eased";
-  return daysOff >= LAYOFF_GAP_DAYS ? "hold" : "none";
-}
-
-/** The most days off a return takes short of `detrained`. */
-const REDUCED_MAX_DAYS = LAYOFF_DETRAINED_DAYS - 1;
-
-/**
- * A return of three weeks or more as if the same person had come back the
- * same day after 20 days: the runs before the break moved on to end 20 days
- * before it. What that week holds is the most theirs may (`atMostWeek`), so
- * a longer break never gives a longer week. Null for any other return.
- */
-export function asIfOffTwentyDays(
-  comingBack: ComingBack | null | undefined,
-  runs: readonly DatedRun[] | null | undefined
-): { comingBack: ComingBack; runs: DatedRun[] } | null {
-  if (comingBack?.step !== "detrained" || !runs) return null;
-  const { lastRun, back } = comingBack;
-  const later = wholeDaysTo(lastRun, back) - REDUCED_MAX_DAYS;
-  if (later <= 0) return null;
-  return {
-    comingBack: { lastRun: shiftDays(lastRun, later), back, step: "reduced" },
-    runs: runs.map((run) =>
-      run.date && run.date <= lastRun
-        ? { ...run, date: shiftDays(run.date, later) }
-        : run
-    ),
-  };
+/** Whether `daysOff` days between runs, with `missed` planned runs in them,
+ *  are a break the plan climbs back from. */
+export function isReturnFrom(daysOff: number, missed: number): boolean {
+  if (daysOff >= LAYOFF_DETRAINED_DAYS) return true;
+  if (daysOff >= LONG_GAP_DAYS && missed >= 1) return true;
+  return daysOff >= LAYOFF_GAP_DAYS && missed >= BREAK_MISSED_RUNS;
 }
 
 /** A plan's planned runs, as the programme keeps them: this week's and the
@@ -493,8 +414,9 @@ export function missedPlannedRuns(
 }
 
 /** How long the plan keeps the runs marked done by hand
- *  (`RunPlan.doneByHand`): longer than a break and the weeks it shapes after
- *  it, so the oldest one dropped never reads as a break. */
+ *  (`RunPlan.doneByHand`): the month a break is measured against
+ *  (`runningBefore`) and four weeks of the break. A longer break is on the
+ *  plan by then (`RunPlan.comingBack`). */
 const DONE_BY_HAND_DAYS = 56;
 
 /** The plan's runs done by `asOfKey` on days with no saved run: the ones
@@ -565,62 +487,180 @@ export function runsForReturn(
   return marked.length === 0 ? (runs ?? []) : [...(runs ?? []), ...marked];
 }
 
-/** How long after coming back a return still shapes a week: the week of
- *  the return, and the two after it for one late in its week. */
-const COMING_BACK_DAYS = 21;
+/** A run this short, and under half the shortest run the person's plan
+ *  gives them, tries a leg out and ends no break: five minutes on day 24
+ *  gave a marathoner back their whole week. Someone whose planned runs are
+ *  10 minutes is back with a run of five. Tropos heuristics. */
+const TEST_JOG_MINUTES = 15;
+const TEST_JOG_SHARE = 0.5;
+
+/** The runs that end a break, or start one: all that count, but a test jog
+ *  (`TEST_JOG_MINUTES`). */
+function runsThatCount(
+  runs: readonly DatedRun[],
+  record: PlannedRunsRecord | null | undefined
+): DatedRun[] {
+  const planned = record
+    ? plannedRunsOf(record).flatMap(({ run }) => {
+        const id = run.userOverride ?? run.templateId;
+        const template = RUN_TEMPLATES.find((t) => t.id === id);
+        return template && template.type !== "race"
+          ? [template.estimatedDuration]
+          : [];
+      })
+    : [];
+  const shortest = planned.length > 0 ? Math.min(...planned) : 0;
+  const least = Math.min(TEST_JOG_MINUTES, shortest * TEST_JOG_SHARE);
+  return eligibleRuns(runs).filter(
+    (run) => run.duration === undefined || run.duration >= least * 60
+  );
+}
+
+/** What the person was running up to `lastRun`, the break's first day off
+ *  the day after it. */
+function runningBefore(
+  runs: readonly DatedRun[],
+  lastRun: string
+): RunningBefore {
+  const until = runs.filter((run) => !!run.date && run.date <= lastRun);
+  const { longestKm, longestMinutes, otherMinutes } = recentRunning(
+    until,
+    shiftDays(lastRun, 1)
+  );
+  const templates = until.map((run) =>
+    RUN_TEMPLATES.find((t) => t.id === run.templateId)
+  );
+  return {
+    longestKm: longestKm ?? 0,
+    longestMinutes: longestMinutes ?? 0,
+    otherMinutes: otherMinutes ?? 0,
+    ranHard: until.some(
+      (run, i) =>
+        SESSION_TYPES.has(run.activityType ?? "") ||
+        SESSION_TYPES.has(templates[i]?.type ?? "")
+    ),
+    backToBack: templates.some((t) => !!t?.config.backToBack),
+  };
+}
+
+/** The most of what two reads of the same running show: the runs read are
+ *  the latest 20, so a later one shows less of the weeks before a break. */
+const mostOf = (a: RunningBefore, b: RunningBefore): RunningBefore => ({
+  longestKm: Math.max(a.longestKm, b.longestKm),
+  longestMinutes: Math.max(a.longestMinutes, b.longestMinutes),
+  otherMinutes: Math.max(a.otherMinutes, b.otherMinutes),
+  ranHard: a.ranHard || b.ranHard,
+  backToBack: a.backToBack || b.backToBack,
+});
 
 /**
- * The return the runs show on `asOfKey`: the latest break of
- * `LAYOFF_GAP_DAYS` or more that the planned runs missed in it make one
- * (`returnEase`), while it still shapes a week. The step the plan was last
- * built with (`record.runPlan.comingBack`) stands where it is the harder
- * one: a second break before the first return is over, or a week whose
- * missed runs the plan no longer keeps, is not eased less for it.
+ * The return the runs show on `asOfKey`: the latest break the planned runs
+ * missed in it make one (`isReturnFrom`), while it still shapes a week
+ * (`shapesWeekOf`). It is kept on the plan (`record.runPlan.comingBack`),
+ * so it stands once the break is older than the runs read or the plan's
+ * own record of what was missed.
+ *
+ * A second break before the first return is over starts from what was left
+ * of it: a day back running has paid for a day off, and the rest is added
+ * to the new days off. So a return is never eased less for being broken.
  */
 export function comingBackOn(
   runs: readonly DatedRun[],
   asOfKey: string,
   record: PlannedRunsRecord | null | undefined
 ): ComingBack | null {
-  const dates = [
-    ...new Set(runSessionDays(runsForReturn(runs, asOfKey, record))),
-  ]
-    .filter((day) => day <= asOfKey)
-    .sort();
-  let shown: ComingBack | null = null;
-  // The break still running first, then each one the runs have ended.
-  for (let i = dates.length - 1; i >= 0 && !shown; i--) {
-    const back = dates[i + 1] ?? asOfKey;
-    if (wholeDaysTo(back, asOfKey) > COMING_BACK_DAYS) break;
-    const daysOff = wholeDaysTo(dates[i], back);
-    if (daysOff < LAYOFF_GAP_DAYS) continue;
-    const step = returnEase(daysOff, missedPlannedRuns(record, dates[i], back));
-    if (step !== "none") shown = { lastRun: dates[i], back, step };
-  }
-  const kept = record?.runPlan?.comingBack;
-  if (
-    !kept ||
-    kept.back > asOfKey ||
+  const read = runsThatCount(
+    runsForReturn(runs, asOfKey, record),
+    record
+  ).filter((run) => run.date! <= asOfKey);
+  const dates = [...new Set(read.map((run) => run.date!))].sort();
+  const stored = record?.runPlan?.comingBack;
+  const kept =
+    stored &&
+    stored.back <= asOfKey &&
     // Runs saved since (a watch's, days later) that fill the break in.
-    dates.some((day) => day > kept.lastRun && day < kept.back)
-  )
-    return shown;
-  if (!shown) {
-    // The day back is the first run's, where the plan was built for one
-    // while they were still away.
-    const back = dates.find((day) => day >= kept.back) ?? asOfKey;
-    return wholeDaysTo(back, asOfKey) <= COMING_BACK_DAYS
-      ? { ...kept, back }
+    !dates.some((day) => day > stored.lastRun && day < stored.back)
+      ? stored
       : null;
-  }
-  const stillReturning =
-    kept.lastRun === shown.lastRun ||
-    wholeDaysTo(kept.back, shown.lastRun) < EASED_LONG_GAP_DAYS;
-  return stillReturning &&
-    RETURN_STEPS.indexOf(kept.step) > RETURN_STEPS.indexOf(shown.step)
-    ? { ...shown, step: kept.step }
-    : shown;
+  let coming: ComingBack | null =
+    kept && !dates.includes(kept.lastRun)
+      ? // The break is older than the runs read. The day back is the first
+        // run's, where the plan was built while they were still away.
+        { ...kept, back: dates.find((day) => day >= kept.back) ?? asOfKey }
+      : null;
+  dates.forEach((lastRun, i) => {
+    if (kept && lastRun < kept.lastRun) return;
+    const back = dates[i + 1] ?? asOfKey;
+    const days = wholeDaysTo(lastRun, back);
+    const isKept = kept?.lastRun === lastRun;
+    if (
+      days < LAYOFF_GAP_DAYS ||
+      !(isKept || isReturnFrom(days, missedPlannedRuns(record, lastRun, back)))
+    )
+      return;
+    const left = isKept
+      ? kept.daysOff - wholeDaysTo(kept.lastRun, kept.back)
+      : coming
+        ? Math.max(0, coming.daysOff - wholeDaysTo(coming.back, lastRun))
+        : 0;
+    const before = runningBefore(read, lastRun);
+    const earlier = isKept
+      ? kept.before
+      : left > 0 && coming
+        ? coming.before
+        : before;
+    coming = {
+      lastRun,
+      back,
+      daysOff: days + left,
+      before: mostOf(before, earlier),
+    };
+  });
+  return coming && shapesWeekOf(coming, asOfKey) ? coming : null;
 }
+
+/*
+ * How long a return lasts. `returnWeek.ts` says what each of its weeks
+ * holds.
+ */
+
+/** From this day of the week on (Saturday, Monday being 0), a return leaves
+ *  one or two days of its own week: they are easy, and the return's first
+ *  week is the next one. A Tropos heuristic. */
+const LATE_RETURN_POSITION = 5;
+
+/** The Monday of a return's first week. */
+export function returnStarts(back: string): string {
+  const day = parseLocalDate(back);
+  const monday = localWeekKey(day);
+  return weekPosition(day.getDay()) >= LATE_RETURN_POSITION
+    ? shiftDays(monday, 7)
+    : monday;
+}
+
+/** Under this many days off, a return is one week long. */
+export const SHORT_BREAK_DAYS = 10;
+/** The most weeks a return takes. */
+const MOST_RETURN_WEEKS = 6;
+
+/** How many weeks it takes to be back at the plan's own week: as many as
+ *  were missed and one more, and one after 7 to 9 days off. A Tropos
+ *  heuristic. */
+export const returnWeeks = (daysOff: number): number =>
+  daysOff < SHORT_BREAK_DAYS
+    ? 1
+    : Math.min(MOST_RETURN_WEEKS, Math.floor(daysOff / 7) + 1);
+
+/** Whether a return says anything of the week of `dayKey`: through its own
+ *  weeks, and for as long after them as they sit in the month the plan's
+ *  climb is read from, whose short weeks would hold it back
+ *  (`RECENT_RUN_DAYS`). */
+export const shapesWeekOf = (comingBack: ComingBack, dayKey: string) =>
+  wholeWeeksBetween(
+    returnStarts(comingBack.back),
+    localWeekKey(parseLocalDate(dayKey))
+  ) <
+  returnWeeks(comingBack.daysOff) + RECENT_RUN_DAYS / 7;
 
 /** A return as the generators take it (`readReturn`). */
 export interface ReturnRead {
@@ -645,16 +685,12 @@ export function readReturn(
 ): ReturnRead {
   if (!runs) {
     const kept = record?.runPlan?.comingBack;
-    if (
-      !kept ||
-      kept.back > asOfKey ||
-      wholeDaysTo(kept.back, asOfKey) > COMING_BACK_DAYS
-    )
+    if (!kept || kept.back > asOfKey || !shapesWeekOf(kept, asOfKey))
       return { comingBack: null, returnRuns: null, recentLayoff };
     return {
       comingBack: kept,
       returnRuns: runsForReturn(null, asOfKey, record),
-      recentLayoff: kept.step === "detrained" ? "detrained" : recentLayoff,
+      recentLayoff,
     };
   }
   const returnRuns = runsForReturn(runs, asOfKey, record);
@@ -708,8 +744,8 @@ export const RECENT_RUN_DAYS = 28;
 
 /**
  * How far back the runner's longest recent run is read: 30 days, everywhere
- * the plan asks it (Eng1 call 15): the long-run cap for a runner coming
- * back (`longestCompletedRunInWindow`), the climb from what was done and the
+ * the plan asks it (Eng1 call 15): the long run of a runner coming back
+ * (`returnWeek.ts`), the climb from what was done and the
  * plan's start from the runner's own week (`recentRunning`), the weekly
  * long-run check (`raceLongRunCheck`) and the starting point filled from
  * recorded runs (`recentRunningContext`). The window is the evidence's: a
@@ -827,35 +863,4 @@ export function recentPace(
   todayKey: string
 ): number | null {
   return recentRunning(runs, shiftDays(todayKey, 1)).paceSPerKm;
-}
-
-/**
- * Longest eligible completed run of the `LONGEST_RECENT_RUN_DAYS` before
- * `runOn` (the day of the long run being capped; `beforeKey` by default),
- * strictly before `beforeKey`, or null when no eligible runs exist in that
- * window. Caps a returning runner's long runs against sudden spikes (the
- * long-run cap, `generateRacePlanV2`).
- */
-export function longestCompletedRunInWindow(
-  runs: readonly DatedRun[],
-  beforeKey: string,
-  runOn: string = beforeKey
-): { longestKm: number; longestMinutes: number } | null {
-  const from = shiftDays(runOn, -LONGEST_RECENT_RUN_DAYS);
-  const recent = eligibleRuns(runs).filter(
-    (run) => run.date! >= from && run.date! < beforeKey
-  );
-  if (recent.length === 0) return null;
-  const longestKm = Math.max(
-    ...recent.map(
-      (run) => (typeof run.distance === "number" ? run.distance : 0) / 1000
-    )
-  );
-  const longestMinutes = Math.max(
-    ...recent.map(
-      (run) => (typeof run.duration === "number" ? run.duration : 0) / 60
-    )
-  );
-  if (longestKm <= 0 && longestMinutes <= 0) return null;
-  return { longestKm, longestMinutes };
 }

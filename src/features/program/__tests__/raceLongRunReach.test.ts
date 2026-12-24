@@ -1,8 +1,8 @@
 /**
  * Coming back to a race plan with the race too close for it (Run15, deep
- * dive D11). The plan climbs a returning runner's long run back a rung a
- * week, which catches the ramp within a few weeks, so what decides whether
- * the race is in reach is how many weeks are left to build in. The
+ * dive D11). The plan climbs a returning runner's long run back to the
+ * longest they ran before the break, then a rung a week past it, so what
+ * decides whether the race is in reach is how many weeks are left. The
  * welcome-back sheet leads with moving the race when the long run gets
  * neither to the race's distance nor to three quarters of what the same
  * plan builds with a full block's weeks.
@@ -118,25 +118,25 @@ describe("a race the plan can't build up to in time", () => {
     expect(raceOutOfReach(r)).toBe(true);
   });
 
-  it("is a marathon six weeks out: 18 km of the plan's 30", () => {
+  it("is a marathon six weeks out: the 12 km they ran before, less than half the plan's own", () => {
     const r = reach(returningTo("marathon", 6));
-    expect(r?.longestKm).toBe(18);
-    expect(r?.fullKm).toBe(30);
+    expect(r?.longestKm).toBe(12);
+    expect(r!.fullKm).toBeGreaterThan(24);
     expect(raceOutOfReach(r)).toBe(true);
   });
 });
 
 describe("a race in reach", () => {
-  // Run24 (6): the long run climbs 2 km a week, so the weeks it takes to
-  // reach the plan's peak are more than on the coarser ladder.
+  // Seven weeks off: six weeks back up to the 12 km run before the break,
+  // then 2 km a week (Run24 (6)).
   it("is a half with the weeks to build to the plan's own peak", () => {
-    const r = reach(returningTo("half", 9));
+    const r = reach(returningTo("half", 12));
     expect(r?.longestKm).toBe(r?.fullKm);
     expect(raceOutOfReach(r)).toBe(false);
   });
 
   it("is a marathon whose long run gets to the plan's peak, short of 42.2 km", () => {
-    const r = reach(returningTo("marathon", 14));
+    const r = reach(returningTo("marathon", 20));
     expect(r!.longestKm).toBeLessThan(r!.raceKm);
     expect(r?.longestKm).toBe(r?.fullKm);
     expect(raceOutOfReach(r)).toBe(false);
@@ -149,7 +149,7 @@ describe("a race in reach", () => {
   });
 
   it("is a half whose long run gets to three quarters of the plan's peak", () => {
-    const r = reach(returningTo("half", 7));
+    const r = reach(returningTo("half", 10));
     expect(r!.longestKm).toBeGreaterThanOrEqual(0.75 * r!.fullKm);
     expect(raceOutOfReach(r)).toBe(false);
   });
@@ -190,7 +190,14 @@ describe("a week already rebuilt for the return (A2)", () => {
         comingBack: {
           back: MONDAY,
           lastRun: shift(MONDAY, -49),
-          step: "detrained",
+          daysOff: 49,
+          before: {
+            longestKm: 12,
+            longestMinutes: 80,
+            otherMinutes: 120,
+            ranHard: false,
+            backToBack: false,
+          },
         },
       },
     } as unknown as ProgramState;
