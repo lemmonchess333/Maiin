@@ -17,6 +17,7 @@ import {
   Trash2,
 } from "lucide-react";
 import Button from "@/components/ui/Button";
+import BackButton from "@/components/ui/BackButton";
 import IconButton from "@/components/ui/IconButton";
 import RunControlButton from "@/components/ui/RunControlButton";
 import Card from "@/components/ui/Card";
@@ -449,6 +450,14 @@ export default function DesignSystemLab() {
               <Button variant="neutral" loading>
                 Saving
               </Button>
+            </div>
+            <div className="flex items-center gap-6 border-t border-border pt-3">
+              <BackButton onClick={() => haptic("light")} />
+              <BackButton
+                label="Progress"
+                quiet
+                onClick={() => haptic("light")}
+              />
             </div>
             <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
               <IconButton
