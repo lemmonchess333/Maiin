@@ -159,7 +159,7 @@ export default function NutritionSection({
   const displayRate = (kgPerWeek: number) =>
     (rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek).toFixed(2);
   const paceLabel = (kgPerWeek: number) =>
-    `${formatSigned(rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek, 2)} ${rateUnit}/wk`;
+    `${formatSigned(rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek, 2)} ${rateUnit} a week`;
   const adjustGoalWeight = (direction: -1 | 1) => {
     // Edit in the displayed unit; keep the engine and persistence in kg.
     // Round the displayed pounds only, never the converted stored kilograms.
@@ -395,7 +395,7 @@ export default function NutritionSection({
                         make it the second line. */}
                     <span className="text-caption font-normal font-mono tabular-nums mt-0.5">
                       {rateUnit === "lb" ? displayRate(r.value) : r.value}{" "}
-                      {rateUnit}/wk
+                      {rateUnit} a week
                     </span>
                   </span>
                 ),

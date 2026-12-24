@@ -40,11 +40,11 @@ describe("easier-week evidence card", () => {
       "aria-expanded",
       "true"
     );
-    const time = screen.getByRole("link", { name: /12 Sept/ });
+    const time = screen.getByRole("link", { name: /12 Sep/ });
     expect(time).toHaveAttribute("href", "/run/time-run");
     // Durations, not clock times: "10:00" over a run reads as a time of day.
     expect(time).toHaveTextContent("10 min / 30 min");
-    expect(screen.getByRole("link", { name: /10 Sept/ })).toHaveTextContent(
+    expect(screen.getByRole("link", { name: /10 Sep/ })).toHaveTextContent(
       "1.9 mi / 6.2 mi"
     );
     expect(ease).not.toHaveBeenCalled();

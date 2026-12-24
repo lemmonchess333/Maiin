@@ -91,8 +91,8 @@ describe("PlateCalculatorSheet", () => {
     const rows = screen.getAllByRole("listitem");
     expect(rows.map((row) => row.textContent)).toEqual([
       "20 kg × 10Bar only",
-      "50 kg × 51×15",
-      "70 kg × 31×25",
+      "50 kg × 51 × 15",
+      "70 kg × 31 × 25",
     ]);
     expect(screen.queryByText(/85 kg/)).not.toBeInTheDocument();
 
@@ -101,9 +101,9 @@ describe("PlateCalculatorSheet", () => {
     expect(
       screen.getAllByRole("listitem").map((row) => row.textContent)
     ).toEqual([
-      "20 kg × 101×2.5",
-      "50 kg × 51×15 + 1×2.5",
-      "70 kg × 31×25 + 1×2.5",
+      "20 kg × 101 × 2.5",
+      "50 kg × 51 × 15 + 1 × 2.5",
+      "70 kg × 31 × 25 + 1 × 2.5",
     ]);
   });
 
@@ -134,8 +134,8 @@ describe("PlateCalculatorSheet", () => {
       screen.getAllByRole("listitem").map((row) => row.textContent)
     ).toEqual([
       "45 lb × 10Bar only",
-      "115 lb × 51×35",
-      "160 lb × 31×45 + 1×10 + 1×2.5",
+      "115 lb × 51 × 35",
+      "160 lb × 31 × 45 + 1 × 10 + 1 × 2.5",
     ]);
   });
 

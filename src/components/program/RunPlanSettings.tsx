@@ -1614,12 +1614,14 @@ export default function RunPlanSettings({
             </div>
           )}
 
-          {/* ── Run days / week (race prep and a plan with no race date;
+          {/* ── Run days per week (race prep and a plan with no race date;
           freeform has no schedule) ── */}
           {(runMode === "race_prep" || runMode === "rolling") && (
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <SectionHeading size="compact">Run days / week</SectionHeading>
+                <SectionHeading size="compact">
+                  Run days per week
+                </SectionHeading>
                 {liftDays + weeklyRunDays > 7 && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     <span className="font-mono tabular-nums">{liftDays}</span>{" "}

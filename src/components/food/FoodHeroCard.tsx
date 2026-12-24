@@ -1,3 +1,4 @@
+import { formatDayMonthYear } from "@/utils/formatters";
 import { useEffect, useRef, useState } from "react";
 import { readString, writeString } from "@/lib/localStore";
 import {
@@ -422,11 +423,7 @@ export default function FoodHeroCard({
           data={{
             template: "nutrition",
             handle: profile?.displayName || "Athlete",
-            date: parseLocalDate(selectedDate).toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            }),
+            date: formatDayMonthYear(parseLocalDate(selectedDate)),
             calories: dailyTotals.calories,
             calorieTarget: dailyTargets.finalTarget,
             protein: dailyTotals.protein,

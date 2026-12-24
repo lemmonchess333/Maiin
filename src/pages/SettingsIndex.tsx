@@ -201,7 +201,9 @@ export default function SettingsIndex() {
       : (profile.daysPerWeek ?? 0);
     if (liftDays > 0) {
       rowValues["lift-plan"] = (
-        <span className="font-mono tabular-nums">{liftDays}×/wk</span>
+        <span className="font-mono tabular-nums">
+          {liftDays} {liftDays === 1 ? "day" : "days"} a week
+        </span>
       );
     }
     const runDays = profile.weekSchedule
@@ -221,7 +223,9 @@ export default function SettingsIndex() {
               : dist.toUpperCase();
     } else if (runDays > 0) {
       rowValues["run-plan"] = (
-        <span className="font-mono tabular-nums">{runDays}×/wk</span>
+        <span className="font-mono tabular-nums">
+          {runDays} {runDays === 1 ? "day" : "days"} a week
+        </span>
       );
     } else if (profile.runMode === "freeform") {
       rowValues["run-plan"] = "Just log runs";

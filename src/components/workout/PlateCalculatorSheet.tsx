@@ -504,7 +504,7 @@ export default function PlateCalculatorSheet({
                         {step.breakdown.perSide.length === 0
                           ? "Bar only"
                           : step.breakdown.perSide
-                              .map(({ plate, count }) => `${count}×${plate}`)
+                              .map(({ plate, count }) => `${count} × ${plate}`)
                               .join(" + ")}
                       </span>
                     )}

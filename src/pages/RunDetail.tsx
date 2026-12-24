@@ -1,4 +1,8 @@
 import {
+  formatDayMonthYear,
+  formatWeekdayDayMonthYear,
+} from "@/utils/formatters";
+import {
   Suspense,
   useEffect,
   useState,
@@ -535,13 +539,7 @@ function RunDetailContent() {
   const date = isRunDateKey(run.date)
     ? parseLocalDate(run.date)
     : run.completedAt?.toDate?.();
-  const dateStr =
-    date?.toLocaleDateString("en-GB", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }) ?? "";
+  const dateStr = date ? formatWeekdayDayMonthYear(date) : "";
 
   const healthSource = healthImportOf(run.healthImport);
 
@@ -1286,12 +1284,7 @@ function RunDetailContent() {
           data={{
             template: "run",
             handle: profileDisplayName ?? "Athlete",
-            date:
-              date?.toLocaleDateString("en-GB", {
-                day: "numeric",
-                month: "short",
-                year: "numeric",
-              }) ?? "",
+            date: date ? formatDayMonthYear(date) : "",
             // Shared to the feed: the card links to the post while public.
             postId:
               typeof run.sharedActivityId === "string"

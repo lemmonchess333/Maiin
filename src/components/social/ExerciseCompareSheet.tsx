@@ -133,8 +133,8 @@ export default function ExerciseCompareSheet({
           <p className="text-sm font-mono tabular-nums text-foreground mt-1">
             {authorSummary ||
               (isBodyweight
-                ? `${authorSetCount}×${authorTargetReps} reps`
-                : `${authorSetCount}×${authorTargetReps}×${formatLoad(authorTargetWeightKg, liftUnit)}`)}
+                ? `${authorSetCount} × ${authorTargetReps} reps`
+                : `${authorSetCount} sets, ${formatLoad(authorTargetWeightKg, liftUnit)} × ${authorTargetReps}`)}
           </p>
         </div>
 
@@ -179,7 +179,7 @@ export default function ExerciseCompareSheet({
                 <p className="text-sm font-mono tabular-nums text-foreground">
                   {isBodyweight || yourPR.weight <= 0
                     ? `${yourPR.reps} reps`
-                    : `${yourPR.reps}×${formatLoad(yourPR.weight, liftUnit)}`}
+                    : `${formatLoad(yourPR.weight, liftUnit)} × ${yourPR.reps}`}
                 </p>
                 <p className="text-xs text-muted-foreground font-mono tabular-nums">
                   {formatDate(yourPR.date)}

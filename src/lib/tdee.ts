@@ -14,11 +14,7 @@ import {
 import { figureForSex, type Sex } from "./sex";
 
 export type ActivityLevel =
-  | "sedentary"
-  | "light"
-  | "moderate"
-  | "active"
-  | "very_active";
+  "sedentary" | "light" | "moderate" | "active" | "very_active";
 export type FitnessGoal = "cut" | "recomp" | "lean bulk";
 
 const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
@@ -31,9 +27,9 @@ const ACTIVITY_MULTIPLIERS: Record<ActivityLevel, number> = {
 
 export const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
   sedentary: "Sedentary (desk job)",
-  light: "Light (1-3 days/week)",
-  moderate: "Moderate (3-5 days/week)",
-  active: "Active (6-7 days/week)",
+  light: "Light (1 to 3 days a week)",
+  moderate: "Moderate (3 to 5 days a week)",
+  active: "Active (6 to 7 days a week)",
   very_active: "Very Active (athlete)",
 };
 

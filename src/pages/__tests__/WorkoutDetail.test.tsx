@@ -117,7 +117,7 @@ describe("WorkoutDetail", () => {
     });
     renderAt("w1");
     expect(
-      await screen.findByText("Saturday, 1 August 2026")
+      await screen.findByText("Saturday 1 August 2026")
     ).toBeInTheDocument();
   });
 
