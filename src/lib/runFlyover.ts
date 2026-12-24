@@ -1,9 +1,4 @@
-import {
-  bearing as gpsBearing,
-  haversine,
-  movingClockMs,
-  type GPSPoint,
-} from "./gps";
+import { haversine, movingClockMs, type GPSPoint } from "./gps";
 import { lapMetresFor, type DistanceUnit } from "./distanceUnits";
 import { splitRouteSegments } from "./routeSegments";
 
@@ -14,7 +9,6 @@ export interface FlyoverPoint {
   elapsedSec: number;
   altitude: number | null;
   paceSecPerKm: number;
-  bearing: number;
   /** The point on its run's moving clock (`movingClockMs`), ms: what the
    *  ghost (`runGhost.ts`) is raced by. */
   clockMs: number;
@@ -30,11 +24,6 @@ export interface FlyoverTrack {
   hasAltitude: boolean;
   /** Lowest point to highest, metres; 0 with no altitude. */
   reliefM: number;
-  bounds: [[number, number], [number, number]];
-  /** Cinematic default flyover length in ms at 1x speed. */
-  defaultDurationMs: number;
-  /** 3D tilted chase zoom calibrated to total route length. */
-  chaseZoom: number;
 }
 
 export interface FlyoverSample {
@@ -45,7 +34,6 @@ export interface FlyoverSample {
   elapsedSec: number;
   paceSecPerKm: number;
   altitude: number | null;
-  bearing: number;
   /** The run's moving clock at this place, ms (`movingClockMs`). */
   clockMs: number;
   /** How much of the route's climbing was done by here, 0 to 1. */
@@ -55,18 +43,6 @@ export interface FlyoverSample {
 const MIN_PACE_SEC_PER_KM = 150; // 2:30 /km
 const MAX_PACE_SEC_PER_KM = 1200; // 20:00 /km
 const PACE_WINDOW_METRES = 100;
-const BEARING_LOOKAHEAD_METRES = 55;
-
-/** Shortest signed angle delta from `a` to `b` in [-180, 180]. */
-export function shortestAngleDelta(a: number, b: number): number {
-  return ((((b - a) % 360) + 540) % 360) - 180;
-}
-
-/** Circularly interpolate between two compass bearings in degrees [0, 360). */
-export function lerpAngleDeg(a: number, b: number, t: number): number {
-  const delta = shortestAngleDelta(a, b);
-  return (((a + delta * t) % 360) + 360) % 360;
-}
 
 /** Whole completed laps (km or miles) at distance `distM`. */
 export function completedLapsAt(distM: number, unit: DistanceUnit): number {
@@ -82,8 +58,7 @@ export function completedLapsAt(distM: number, unit: DistanceUnit): number {
  * - Normalizes distance onto `totalDistanceM` (when given) the same way: the
  *   route is flown with its private ends cut off, and a 5 km run must still
  *   land on 5.00, not on what is left of the line.
- * - Smooths local pace over a ~100 m window and forward heading over a ~55 m
- *   look-ahead chord so the 3D camera glides around corners without snapping.
+ * - Smooths local pace over a ~100 m window.
  * - Returns `null` for routes with fewer than 2 points or under 15 m.
  */
 export function buildFlyoverTrack(
@@ -96,10 +71,6 @@ export function buildFlyoverTrack(
 
   const dists: number[] = [0];
   let totalDistM = 0;
-  let minLon = points[0].lon;
-  let maxLon = points[0].lon;
-  let minLat = points[0].lat;
-  let maxLat = points[0].lat;
   let hasAltitude = points[0].altitude != null;
   const climbs: number[] = [0];
   let climbM = 0;
@@ -121,10 +92,6 @@ export function buildFlyoverTrack(
     if (p.altitude != null && prev.altitude != null)
       climbM += Math.max(0, p.altitude - prev.altitude);
     climbs.push(climbM);
-    if (p.lon < minLon) minLon = p.lon;
-    if (p.lon > maxLon) maxLon = p.lon;
-    if (p.lat < minLat) minLat = p.lat;
-    if (p.lat > maxLat) maxLat = p.lat;
     if (p.altitude != null) hasAltitude = true;
   }
 
@@ -165,10 +132,8 @@ export function buildFlyoverTrack(
     return (dists[i] / totalDistM) * effectiveDuration;
   });
 
-  // Compute smoothed local pace and look-ahead forward bearing per vertex.
-  const rawBearings: number[] = new Array(points.length);
+  // Smoothed local pace at each vertex.
   const paces: number[] = new Array(points.length);
-  let lastValidBearing = 0;
 
   for (let i = 0; i < points.length; i++) {
     // Pace window centered on i
@@ -189,42 +154,6 @@ export function buildFlyoverTrack(
       MIN_PACE_SEC_PER_KM,
       Math.min(MAX_PACE_SEC_PER_KM, localPace)
     );
-
-    // Look-ahead bearing for smooth 3D camera drone anticipation
-    let ahead = i;
-    while (
-      ahead < points.length - 1 &&
-      dists[ahead] - dists[i] < BEARING_LOOKAHEAD_METRES
-    ) {
-      ahead++;
-    }
-    let anchor = i;
-    if (ahead === i && i > 0) {
-      anchor = i - 1;
-    }
-    if (
-      ahead !== anchor &&
-      haversine(
-        points[anchor].lat,
-        points[anchor].lon,
-        points[ahead].lat,
-        points[ahead].lon
-      ) > 2
-    ) {
-      lastValidBearing = gpsBearing(
-        points[anchor].lat,
-        points[anchor].lon,
-        points[ahead].lat,
-        points[ahead].lon
-      );
-    }
-    rawBearings[i] = lastValidBearing;
-  }
-
-  // Light forward circular smoothing pass over bearings to eliminate GPS jitter.
-  const bearings: number[] = [rawBearings[0]];
-  for (let i = 1; i < rawBearings.length; i++) {
-    bearings.push(lerpAngleDeg(bearings[i - 1], rawBearings[i], 0.35));
   }
 
   const flyoverPoints: FlyoverPoint[] = points.map((p, i) => ({
@@ -234,7 +163,6 @@ export function buildFlyoverTrack(
     elapsedSec: elapsed[i],
     altitude: p.altitude ?? null,
     paceSecPerKm: paces[i],
-    bearing: bearings[i],
     clockMs: movingClockMs(p),
     climbShare:
       climbM > 0
@@ -245,24 +173,12 @@ export function buildFlyoverTrack(
     breakBefore: p.breakBefore,
   }));
 
-  const km = totalDistM / 1000;
-  const defaultDurationMs = Math.round(
-    Math.max(10_000, Math.min(22_000, 9_000 + km * 650))
-  );
-  const chaseZoom = km <= 3 ? 16.2 : km <= 10 ? 15.6 : km <= 21 ? 15.1 : 14.7;
-
   return {
     points: flyoverPoints,
     totalDistM,
     totalDurationSec: effectiveDuration,
     hasAltitude,
     reliefM: high > low ? high - low : 0,
-    bounds: [
-      [minLon, minLat],
-      [maxLon, maxLat],
-    ],
-    defaultDurationMs,
-    chaseZoom,
   };
 }
 
@@ -299,7 +215,7 @@ function locate(
 
 /**
  * Sample the flyover track at normalized distance progress `p ∈ [0, 1]`.
- * Builds smooth interpolated position, live metrics and bearing.
+ * Builds smooth interpolated position and live metrics.
  */
 export function sampleFlyover(
   track: FlyoverTrack,
@@ -319,7 +235,6 @@ export function sampleFlyover(
     a.altitude != null && b.altitude != null
       ? a.altitude + (b.altitude - a.altitude) * t
       : (a.altitude ?? b.altitude);
-  const bearing = lerpAngleDeg(a.bearing, b.bearing, t);
   const clockMs = a.clockMs + (b.clockMs - a.clockMs) * t;
   const climbShare = a.climbShare + (b.climbShare - a.climbShare) * t;
 
@@ -331,7 +246,6 @@ export function sampleFlyover(
     elapsedSec,
     paceSecPerKm,
     altitude,
-    bearing,
     clockMs,
     climbShare,
   };
@@ -357,144 +271,10 @@ export function trailTo(
     .filter((stretch) => stretch.length > 1);
 }
 
-/** Where the chase camera looks, and which way, at one moment. */
-export interface FlyoverCamera {
-  lat: number;
-  lon: number;
-  /** Degrees, unwrapped: it may pass 360, so two moments always turn the
-   *  short way between them. */
-  bearing: number;
-}
-
-const CAMERA_STEPS = 240;
-/** The zoom the camera's windows were tuned at; further out, it looks
- *  proportionally further ahead. */
-const CAMERA_BASE_ZOOM = 15.6;
-
-/**
- * The chase camera's whole path, worked out before the flight. The runner
- * is on the GPS line; the camera is on a calmer one: it looks a little
- * ahead of the runner at the average of the road around them, and turns
- * with the shape of the next half kilometre rather than with each corner.
- * A camera that turned with the line itself swung at every street.
- */
-export function buildFlyoverCamera(
-  track: FlyoverTrack
-): (progress: number) => FlyoverCamera {
-  const reach = 2 ** (CAMERA_BASE_ZOOM - track.chaseZoom);
-  const total = track.totalDistM;
-  const at = (distM: number) => locate(track, distM);
-  const around = (distM: number, spread: number) => {
-    let lat = 0;
-    let lon = 0;
-    const n = 6;
-    for (let k = -n; k <= n; k++) {
-      const p = at(distM + (k / n) * spread);
-      lat += p.lat;
-      lon += p.lon;
-    }
-    return { lat: lat / (2 * n + 1), lon: lon / (2 * n + 1) };
-  };
-
-  const raw: number[] = [];
-  for (let i = 0; i <= CAMERA_STEPS; i++) {
-    const d = (i / CAMERA_STEPS) * total;
-    const back = around(d - 260 * reach, 200 * reach);
-    const ahead = around(d + 520 * reach, 200 * reach);
-    const still = haversine(back.lat, back.lon, ahead.lat, ahead.lon) < 5;
-    const before = raw[i - 1];
-    const heading = still
-      ? (before ?? track.points[0].bearing)
-      : gpsBearing(back.lat, back.lon, ahead.lat, ahead.lon);
-    raw.push(
-      before === undefined
-        ? heading
-        : before + shortestAngleDelta(before, heading)
-    );
-  }
-  const window = Math.max(
-    3,
-    Math.round(((640 * reach) / total) * CAMERA_STEPS)
-  );
-  const calm = raw.map((_, i) => {
-    let sum = 0;
-    for (let k = -window; k <= window; k++)
-      sum += raw[Math.max(0, Math.min(raw.length - 1, i + k))];
-    return sum / (2 * window + 1);
-  });
-
-  return (progress) => {
-    const p = Math.max(0, Math.min(1, progress));
-    const step = p * CAMERA_STEPS;
-    const i = Math.min(CAMERA_STEPS - 1, Math.floor(step));
-    const look = around(p * total + 60 * reach, 150 * reach);
-    return {
-      ...look,
-      bearing: calm[i] + (calm[i + 1] - calm[i]) * (step - i),
-    };
-  };
-}
-
-/** The flight's time against how far along the run it is. */
-export interface FlightTiming {
-  /** From the start of the run to its end, ms. */
-  durationMs: number;
-  /** How far along the run it is `ms` into the flight, 0 to 1. */
-  progressAt(ms: number): number;
-  /** When it is that far along. */
-  msAt(progress: number): number;
-}
-
-/** The first and last parts of the run are where the flight picks up speed
- *  and slows down, and what of its cruising speed it starts and ends with.
- *  Never nought, or it would never arrive. */
-const EASED_SHARE = 0.08;
-const EASED_FROM = 0.25;
-
-/** Leaves and arrives gently, and cruises between at the speed that would
- *  fly the whole run in `cruiseMs`. */
-export function flightTiming(cruiseMs: number): FlightTiming {
-  // Speed grows with distance covered, so distance grows as an exponential
-  // of time: worked out rather than stepped, a frame at any moment is the
-  // same frame however many came before it.
-  const grows = (1 - EASED_FROM) / EASED_SHARE;
-  const eased = Math.log(1 / EASED_FROM) / grows;
-  const whole = 2 * eased + (1 - 2 * EASED_SHARE);
-  const leaving = (time: number) =>
-    (EASED_FROM * (Math.exp(grows * time) - 1)) / grows;
-  const leavingAt = (share: number) =>
-    Math.log(1 + (grows * share) / EASED_FROM) / grows;
-  return {
-    durationMs: whole * cruiseMs,
-    progressAt(ms) {
-      const time = Math.max(0, Math.min(whole, ms / cruiseMs));
-      if (time < eased) return leaving(time);
-      if (time > whole - eased) return 1 - leaving(whole - time);
-      return EASED_SHARE + time - eased;
-    },
-    msAt(progress) {
-      const share = Math.max(0, Math.min(1, progress));
-      if (share < EASED_SHARE) return leavingAt(share) * cruiseMs;
-      if (share > 1 - EASED_SHARE)
-        return (whole - leavingAt(1 - share)) * cruiseMs;
-      return (eased + share - EASED_SHARE) * cruiseMs;
-    },
-  };
-}
-
 /** The distance's size on the flight and in its video, against the display
  *  register. Four characters and the unit fit a 320 px screen at 1
  *  ("9.77 km"). A longer count takes the size its last value needs from
  *  the start, so it never changes size as it goes. */
 export function flightFigureScale(finalText: string): number {
   return finalText.length <= 4 ? 1 : finalText.length === 5 ? 0.84 : 0.7;
-}
-
-/** How long the flight that opens a run's finish lasts, ms: short enough to
- *  watch every time. The one opened from the map takes its own time
- *  (`defaultDurationMs`). */
-export function finishFlightMs(totalDistM: number): number {
-  return Math.round(
-    Math.max(6_500, Math.min(10_500, 6_000 + (totalDistM / 1000) * 350))
-  );
 }

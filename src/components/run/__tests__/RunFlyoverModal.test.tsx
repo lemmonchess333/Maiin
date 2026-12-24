@@ -22,13 +22,15 @@ const recorderMocks = vi.hoisted(() => ({
   cancel: vi.fn(),
   stop: vi.fn<() => Promise<File | null>>(),
 }));
-/** Whether the map's camera is still on its way somewhere. */
-const cameraMoving = vi.hoisted(() => ({ value: false }));
 /** A phone whose graphics driver will not compile the run's own layer. */
 const ribbonFails = vi.hoisted(() => ({ value: false }));
+/** The ground under the flight, metres, where the map has hills. */
+const hillsMock = vi.hoisted(() => ({
+  under: null as null | ((lat: number) => number),
+  clamp: vi.fn(),
+}));
 const mapMock = vi.hoisted(() => ({
   jumpTo: vi.fn(),
-  fitBounds: vi.fn(),
   setData: vi.fn(),
   markerSetLngLat: vi.fn(),
   markersMade: vi.fn(),
@@ -58,7 +60,8 @@ vi.mock("@/lib/basemap", () => ({
 vi.mock("@/lib/flyoverVideoSupport", () => ({
   canRecordFlyoverVideo: () => exportSupport.value,
 }));
-vi.mock("@/lib/flyoverVideoExport", () => ({
+vi.mock("@/lib/flyoverVideoExport", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/flyoverVideoExport")>()),
   loadFlyoverVideoFonts: () => Promise.resolve(),
   createFlyoverVideoRecorder: () =>
     exportSupport.value
@@ -106,10 +109,10 @@ vi.mock("maplibre-gl", () => {
       mapMock.made(options);
     }
     loaded = () => true;
-    isMoving = () => cameraMoving.value;
     setVerticalFieldOfView = vi.fn();
     setPixelRatio = mapMock.setPixelRatio;
     triggerRepaint = vi.fn();
+    setSourceTileLodParams = vi.fn();
     getStyle = () => ({ layers: [{ id: "ground" }] });
     getLayer = (id: string) => (id === "buildings" ? { id } : undefined);
     on = mapMock.on;
@@ -123,14 +126,46 @@ vi.mock("maplibre-gl", () => {
     getSource = () => ({ setData: mapMock.setData });
     getCanvas = mapMock.getCanvas;
     jumpTo = mapMock.jumpTo;
-    fitBounds = mapMock.fitBounds;
+    getContainer = () => ({ clientWidth: 393, clientHeight: 852 });
+    getCenter = () => ({ lng: -0.12, lat: 51.52 });
+    getZoom = () => 14;
+    getBearing = () => 10;
+    getPitch = () => 20;
+    getTerrain = () => (hillsMock.under ? {} : null);
+    terrain = {
+      getElevationForLngLatZoom: ({ lat }: { lat: number }) =>
+        hillsMock.under?.(lat) ?? 0,
+    };
+    getCameraTargetElevation = () => 0;
+    setCenterClampedToGround = hillsMock.clamp;
     remove = mapMock.remove;
   }
-  return { Map: MockMap, Marker: MockMarker };
+  class LngLat {
+    lng: number;
+    lat: number;
+    constructor(lng: number, lat: number) {
+      this.lng = lng;
+      this.lat = lat;
+    }
+  }
+  return { Map: MockMap, Marker: MockMarker, LngLat };
 });
 
 import RunFlyoverModal from "../RunFlyoverModal";
 import { RibbonLayer } from "@/lib/flyover/ribbonLayer";
+
+interface View {
+  center: [number, number];
+  zoom: number;
+  bearing: number;
+  pitch: number;
+  padding: { top: number; bottom: number };
+  elevation?: number;
+}
+/** Where the camera was last put. */
+const lastView = () => mapMock.jumpTo.mock.lastCall![0] as View;
+/** Every place it has been put, in order. */
+const views = () => mapMock.jumpTo.mock.calls.map(([view]) => view as View);
 
 /** The run as the map was given it: one layer, drawn by the graphics card
  *  (`ribbonLayer.test.ts` holds what it draws). */
@@ -142,11 +177,12 @@ function ribbon(): RibbonLayer {
   return layers[0];
 }
 
-function sampleRoute(): GPSPoint[] {
+/** North, `step` of a degree at a time: 1.2 km of it, or as far as asked. */
+function sampleRoute(step = 0.001): GPSPoint[] {
   return Array.from({ length: 12 }, (_, i) => ({
-    lat: 51.5 + i * 0.001,
+    lat: 51.5 + i * step,
     lon: -0.1,
-    rawLat: 51.5 + i * 0.001,
+    rawLat: 51.5 + i * step,
     rawLon: -0.1,
     altitude: 80 + i * 2,
     accuracy: 5,
@@ -156,16 +192,19 @@ function sampleRoute(): GPSPoint[] {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("innerWidth", 393);
+  vi.stubGlobal("innerHeight", 852);
   reduced.value = false;
   exportSupport.value = false;
-  cameraMoving.value = false;
   ribbonFails.value = false;
+  hillsMock.under = null;
   vi.clearAllMocks();
 });
 
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
@@ -194,23 +233,26 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
 
-    // Speed cycles 1x → 2x → 4x → 1x
+    // Speed cycles 1x → 2x → 0.5x → 1x
     const speedBtn = screen.getByRole("button", { name: "Playback speed 1x" });
     fireEvent.click(speedBtn);
     expect(
       screen.getByRole("button", { name: "Playback speed 2x" })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Playback speed 2x" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Playback speed 0.5x" })
+    );
     expect(
-      screen.getByRole("button", { name: "Playback speed 4x" })
+      screen.getByRole("button", { name: "Playback speed 1x" })
     ).toBeInTheDocument();
 
-    // Camera toggle switches between 3D Follow and Overview
-    fireEvent.click(screen.getByRole("button", { name: "3D Follow" }));
+    // The camera's button says where it will go: up, and back again.
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
     expect(
       screen.getByRole("button", { name: "Overview" })
     ).toBeInTheDocument();
-    expect(mapMock.fitBounds).toHaveBeenCalled();
 
     // Scrubber keyboard Home / End moves timeline cleanly
     const slider = screen.getByRole("slider", { name: "Flyover timeline" });
@@ -298,9 +340,24 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     expect(
       screen.getByRole("slider", { name: "Flyover timeline" })
     ).toHaveAttribute("aria-valuenow", "100");
-    expect(mapMock.fitBounds).toHaveBeenCalled();
     // The whole line, with nothing on it still to settle.
     expect(ribbon().headM).toBe(1220);
+    // Nothing plays. The runner is moved by hand, and the map stays put.
+    expect(screen.queryByRole("button", { name: /Play|Replay/ })).toBeNull();
+    const resting = lastView();
+    fireEvent.keyDown(
+      screen.getByRole("slider", { name: "Flyover timeline" }),
+      { key: "Home" }
+    );
+    expect(ribbon().headM).toBe(0);
+    expect(lastView()).toEqual(resting);
+
+    // The one camera there is brings the whole route back, at once.
+    const map = document.querySelector('[data-map-theme="dark"]')!;
+    fireEvent.wheel(map);
+    mapMock.jumpTo.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+    expect(views()[0]).toEqual(resting);
   });
 
   it("exports a 9:16 flyover video, supports Cancel, and offers Share video recovery when native share is gesture-blocked", async () => {
@@ -355,6 +412,10 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
       const finalFrame = rafQueue.pop();
       finalFrame?.(20_000);
     });
+    // The last picture is on the map a frame before it is in the video.
+    act(() => {
+      rafQueue.pop()?.(20_016);
+    });
 
     await waitFor(() =>
       expect(shareFileMock).toHaveBeenCalledWith(exportedFile)
@@ -408,6 +469,9 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
     });
     act(() => {
       rafQueue.pop()?.(20_000);
+    });
+    act(() => {
+      rafQueue.pop()?.(20_016);
     });
     expect(recorderMocks.stop).toHaveBeenCalledTimes(1);
 
@@ -540,32 +604,171 @@ describe("RunFlyoverModal — the ghost", () => {
   });
 });
 
-/* The flight a run's finish opens on (`useFinishFlight`). */
-describe("RunFlyoverModal: the finish's flight", () => {
-  let now = 0;
-  let frames: FrameRequestCallback[] = [];
+/** A phone whose clock and screen the test moves by hand. */
+let now = 0;
+let asked = 0;
+const frames = new Map<number, FrameRequestCallback>();
 
-  beforeEach(() => {
-    now = 1_000;
-    frames = [];
-    vi.spyOn(performance, "now").mockImplementation(() => now);
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
-      frames.push(cb);
-      return frames.length;
-    });
-    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+function holdTheClock() {
+  now = 1_000;
+  frames.clear();
+  vi.spyOn(performance, "now").mockImplementation(() => now);
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+    frames.set(++asked, cb);
+    return asked;
+  });
+  vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
+    frames.delete(id);
+  });
+}
+
+/** Lets the flight run for `ms`, a frame every 50 ms. */
+function fly(ms: number) {
+  const until = now + ms;
+  while (now < until && frames.size > 0) {
+    now += 50;
+    const due = [...frames.values()];
+    frames.clear();
+    act(() => due.forEach((cb) => cb(now)));
+  }
+}
+
+/* Whose the camera is, in the player. */
+describe("RunFlyoverModal: the camera", () => {
+  beforeEach(holdTheClock);
+
+  function renderPlayer() {
+    render(
+      <RunFlyoverModal
+        points={sampleRoute(0.004)}
+        title="Morning 10K"
+        distanceM={5000}
+        durationSec={1500}
+        avgPaceSecPerKm={300}
+        unit="km"
+        onClose={vi.fn()}
+      />
+    );
+    return document.querySelector('[data-map-theme="dark"]')!;
+  }
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+  const covered = () => ribbon().headM;
+
+  it("goes up over the route and back while the runner goes on", () => {
+    renderPlayer();
+    fly(6_000);
+    const [near, from] = [lastView(), covered()];
+    press("Overview");
+    fly(2_500);
+    expect(lastView().zoom).toBeLessThan(near.zoom - 0.5);
+    // Seen the way it was flying: up is no turn at all.
+    expect(lastView().bearing).toBeCloseTo(near.bearing, 6);
+    expect(covered()).toBeGreaterThan(from);
+    press("Follow");
+    fly(2_500);
+    expect(lastView().zoom).toBeGreaterThan(near.zoom - 0.5);
   });
 
-  /** Lets the flight run for `ms`, a frame every 50 ms. */
-  function fly(ms: number) {
-    const until = now + ms;
-    while (now < until && frames.length > 0) {
-      now += 50;
-      const due = frames;
-      frames = [];
-      act(() => due.forEach((cb) => cb(now)));
-    }
-  }
+  it("gives the map to a finger that moves it, and takes it back", () => {
+    const map = renderPlayer();
+    fly(6_000);
+    fireEvent.pointerDown(map, { clientX: 100, clientY: 400 });
+    mapMock.jumpTo.mockClear();
+    const from = covered();
+    // It waits under the finger, with the runner going on.
+    fly(300);
+    expect(mapMock.jumpTo).not.toHaveBeenCalled();
+    fireEvent.pointerMove(map, { clientX: 140, clientY: 400 });
+    fireEvent.pointerUp(map);
+    fly(1_000);
+    expect(mapMock.jumpTo).not.toHaveBeenCalled();
+    expect(covered()).toBeGreaterThan(from);
+    // From where they left it, and not from where it was.
+    press("Follow");
+    expect(lastView().pitch).toBeCloseTo(20, 1);
+    fly(4_000);
+    expect(lastView().pitch).toBeGreaterThan(50);
+  });
+
+  it("passes over the hills in flight, and stands on them in the hand", () => {
+    // A ridge every 60 m of the way: the ground goes up and down by 40 m.
+    hillsMock.under = (lat) => 300 + 20 * Math.sin(lat * 10_000);
+    const map = renderPlayer();
+    fly(6_000);
+    const heights = views().flatMap(({ elevation }) => elevation ?? []);
+    expect(heights.length).toBeGreaterThan(50);
+    const steps = heights.slice(1).map((h, i) => Math.abs(h - heights[i]));
+    expect(heights.at(-1)).toBeGreaterThan(280);
+    expect(Math.max(...steps)).toBeLessThan(4);
+    expect(hillsMock.clamp).toHaveBeenLastCalledWith(false);
+
+    const dragged = mapMock.on.mock.calls.find(
+      ([name]) => name === "dragstart"
+    )![1] as () => void;
+    dragged();
+    expect(hillsMock.clamp).toHaveBeenLastCalledWith(false);
+    fireEvent.pointerDown(map, { clientX: 100, clientY: 400 });
+    fireEvent.pointerMove(map, { clientX: 140, clientY: 400 });
+    dragged();
+    expect(hillsMock.clamp).toHaveBeenLastCalledWith(true);
+  });
+
+  it("leaves the height to the map where there are no hills", () => {
+    renderPlayer();
+    fly(2_000);
+    expect(lastView()).not.toHaveProperty("elevation");
+    expect(hillsMock.clamp).toHaveBeenLastCalledWith(true);
+  });
+
+  it("takes nothing from a tap", () => {
+    const map = renderPlayer();
+    fly(6_000);
+    fireEvent.pointerDown(map, { clientX: 100, clientY: 400 });
+    fireEvent.pointerUp(map);
+    mapMock.jumpTo.mockClear();
+    fly(500);
+    expect(mapMock.jumpTo).toHaveBeenCalled();
+    expect(
+      screen.getByRole("button", { name: "Overview" })
+    ).toBeInTheDocument();
+  });
+
+  it("changes speed where it is, with no jump", () => {
+    renderPlayer();
+    fly(6_000);
+    const [before, from] = [lastView(), covered()];
+    press("Playback speed 1x");
+    expect(covered()).toBeCloseTo(from, 0);
+    fly(50);
+    expect(Math.abs(lastView().zoom - before.zoom)).toBeLessThan(0.15);
+    expect(Math.abs(lastView().bearing - before.bearing)).toBeLessThan(3);
+    const [slow, fast] = [from / 6, covered()];
+    fly(1_000);
+    expect(covered() - fast).toBeGreaterThan(slow);
+  });
+
+  it("goes where the timeline is put, and lands at its end", () => {
+    renderPlayer();
+    fly(3_000);
+    const slider = screen.getByRole("slider", { name: "Flyover timeline" });
+    fireEvent.keyDown(slider, { key: "Home" });
+    expect(covered()).toBe(0);
+    expect(screen.getByRole("button", { name: "Play" })).toBeInTheDocument();
+    fly(1_000);
+    expect(covered()).toBe(0);
+    fireEvent.keyDown(slider, { key: "End" });
+    expect(covered()).toBe(5000);
+    press("Replay");
+    expect(covered()).toBe(0);
+    fly(4_000);
+    expect(covered()).toBeGreaterThan(0);
+  });
+});
+
+/* The flight a run's finish opens on (`useFinishFlight`). */
+describe("RunFlyoverModal: the finish's flight", () => {
+  beforeEach(holdTheClock);
 
   function renderFinish(
     over: Partial<Parameters<typeof RunFlyoverModal>[0]> = {}
@@ -612,8 +815,8 @@ describe("RunFlyoverModal: the finish's flight", () => {
     fly(20_000);
     expect(distance()).toBe("5.00");
     expect(screen.getByText("25:00")).toBeInTheDocument();
-    // Back over the whole route.
-    expect(mapMock.fitBounds).toHaveBeenCalled();
+    // Up over the whole route, which is north of where it opened.
+    expect(lastView().center[1]).toBeCloseTo(51.5055, 2);
     fireEvent.click(screen.getByRole("button", { name: "Save run" }));
     expect(finish.onSave).toHaveBeenCalledTimes(1);
   });
@@ -654,7 +857,7 @@ describe("RunFlyoverModal: the finish's flight", () => {
     fly(24_000);
     fireEvent.click(screen.getByRole("button", { name: "Share video" }));
     expect(screen.getByText(/Making your video/)).toBeInTheDocument();
-    await waitFor(() => expect(frames.length).toBeGreaterThan(0));
+    await waitFor(() => expect(frames.size).toBeGreaterThan(0));
     fly(24_000);
     await waitFor(() => expect(shareFileMock).toHaveBeenCalledWith(clip));
     // What the screen says: the run's distance, its pace and its climb.
@@ -674,47 +877,73 @@ describe("RunFlyoverModal: the finish's flight", () => {
     expect(screen.getByRole("button", { name: "Save run" })).toBeEnabled();
   });
 
-  it("ends the video on the whole route, however late the camera gets there", async () => {
+  it("ends the video where its own flight ends, over the whole route", async () => {
     exportSupport.value = true;
     recorderMocks.stop.mockResolvedValue(null);
     renderFinish();
     fly(24_000);
     fireEvent.click(screen.getByRole("button", { name: "Share video" }));
-    await waitFor(() => expect(frames.length).toBeGreaterThan(0));
-    // The slowest video is 9.5 s of flight and 2.3 s of pulling back.
-    cameraMoving.value = true;
-    fly(12_500);
+    await waitFor(() => expect(frames.size).toBeGreaterThan(0));
+    mapMock.jumpTo.mockClear();
+    // The film of a 5 km run is 10.5 s, and it rests for 1.8 s at its end.
+    fly(12_000);
     expect(recorderMocks.stop).not.toHaveBeenCalled();
-    cameraMoving.value = false;
-    fly(400);
-    expect(recorderMocks.stop).not.toHaveBeenCalled();
-    fly(400);
+    fly(1_000);
     expect(recorderMocks.stop).toHaveBeenCalledTimes(1);
-  });
-
-  it("does not wait for ever for a camera that never settles", async () => {
-    exportSupport.value = true;
-    recorderMocks.stop.mockResolvedValue(null);
-    renderFinish();
-    fly(24_000);
-    fireEvent.click(screen.getByRole("button", { name: "Share video" }));
-    await waitFor(() => expect(frames.length).toBeGreaterThan(0));
-    cameraMoving.value = true;
-    fly(16_000);
-    expect(recorderMocks.stop).toHaveBeenCalledTimes(1);
+    // It pulled back in the flight, not after it.
+    const wide = Math.min(...views().map((v) => v.zoom));
+    const close = Math.max(...views().map((v) => v.zoom));
+    expect(close - wide).toBeGreaterThan(0.5);
   });
 
   it("goes back to where it landed when the video is cancelled", async () => {
     exportSupport.value = true;
     renderFinish();
-    fly(24_000);
+    fly(80_000);
+    const landed = lastView();
     fireEvent.click(screen.getByRole("button", { name: "Share video" }));
-    await waitFor(() => expect(frames.length).toBeGreaterThan(0));
+    await waitFor(() => expect(frames.size).toBeGreaterThan(0));
     fly(3_000);
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(recorderMocks.cancel).toHaveBeenCalledTimes(1);
     expect(distance()).toBe("5.00");
+    expect(lastView()).toEqual(landed);
     expect(screen.getByRole("button", { name: "Save run" })).toBeEnabled();
+  });
+
+  it("is one move from the opening to the landing", () => {
+    renderFinish();
+    fly(80_000);
+    const steps = views()
+      .slice(1)
+      .map((view, i) => ({
+        turn: Math.abs(view.bearing - views()[i].bearing),
+        rise: Math.abs(view.zoom - views()[i].zoom),
+      }));
+    // A frame here is a twentieth of a second.
+    expect(Math.max(...steps.map((s) => s.turn))).toBeLessThan(28 / 20 + 0.1);
+    expect(Math.max(...steps.map((s) => s.rise))).toBeLessThan(2 / 20 + 0.01);
+    // It sways over the landing, and then nothing moves.
+    expect(frames.size).toBe(0);
+  });
+
+  it("is not to be taken in hand until it has landed", () => {
+    renderFinish();
+    fly(2_000);
+    const map = document.querySelector('[data-map-theme="dark"]')!;
+    fireEvent.pointerDown(map, { clientX: 100, clientY: 400 });
+    mapMock.jumpTo.mockClear();
+    fly(200);
+    expect(mapMock.jumpTo).toHaveBeenCalled();
+    fireEvent.pointerUp(map);
+
+    // Landed, it only sways until somebody comes.
+    fly(20_000);
+    fireEvent.pointerDown(map, { clientX: 100, clientY: 400 });
+    mapMock.jumpTo.mockClear();
+    fly(1_000);
+    expect(mapMock.jumpTo).not.toHaveBeenCalled();
+    expect(distance()).toBe("5.00");
   });
 
   it("stands a hilly run on its hills, with the city on them", () => {
@@ -784,19 +1013,26 @@ describe("RunFlyoverModal: the finish's flight", () => {
   });
 
   it("holds the runner above the words from its very first frame", () => {
+    // What a finish's title and foot take on a 393 px phone.
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(
+      function (this: HTMLElement) {
+        if (this.hasAttribute("data-flight-head")) return 103;
+        return this.hasAttribute("data-flight-foot") ? 330 : 0;
+      }
+    );
     renderFinish();
-    const opening = mapMock.jumpTo.mock.calls[0][0] as {
-      padding: { bottom: number };
-      center: number[];
-    };
-    expect(opening.padding.bottom).toBeGreaterThan(200);
+    const [opening] = views();
+    // MapLibre looks at the middle of what its padding leaves.
+    const { top, bottom } = opening.padding;
+    const look = (top + 852 - bottom) / 2;
+    expect(look).toBeGreaterThan(103 + 200);
+    expect(look).toBeLessThan(852 - 330 - 100);
     mapMock.jumpTo.mockClear();
     fly(50);
     // The flight takes the camera from there: no jump in between.
     expect(mapMock.jumpTo).toHaveBeenCalledTimes(1);
-    const first = mapMock.jumpTo.mock.calls[0][0] as typeof opening;
-    expect(first.padding).toEqual(opening.padding);
-    expect(first.center[1]).toBeCloseTo(opening.center[1], 4);
+    expect(lastView().padding).toEqual(opening.padding);
+    expect(lastView().center[1]).toBeCloseTo(opening.center[1], 4);
   });
 
   it("turns the phone's clock light while it is up", () => {

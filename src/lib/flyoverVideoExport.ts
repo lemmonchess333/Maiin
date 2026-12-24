@@ -1,4 +1,5 @@
 import { burnBasemapCredit } from "@/lib/basemap";
+import { frameFor, type FlightFrame } from "@/lib/flyover/framing";
 import { LINE } from "@/lib/flyover/light";
 import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
 import { THEME } from "@/lib/theme";
@@ -48,6 +49,27 @@ export function computeCoverRect(
   }
   const sh = srcW / dstAspect;
   return { sx: 0, sy: (srcH - sh) / 2, sw: srcW, sh };
+}
+
+/** Where the video's own words are, in its pixels: under its title, and up
+ *  from its foot to the top of its figure. */
+const WORDS_HEAD = 100;
+const WORDS_FOOT = 300;
+
+/** The screen as the camera has to frame it for a video: the 9:16 of it the
+ *  video keeps, less what the video's own words stand on. */
+export function flyoverVideoFrame(width: number, height: number): FlightFrame {
+  const kept = computeCoverRect(
+    width,
+    height,
+    FLYOVER_VIDEO_WIDTH,
+    FLYOVER_VIDEO_HEIGHT
+  );
+  const scale = kept.sw / FLYOVER_VIDEO_WIDTH;
+  return frameFor(kept.sw, height, {
+    headPx: kept.sy + WORDS_HEAD * scale,
+    footPx: height - kept.sy - kept.sh + WORDS_FOOT * scale,
+  });
 }
 
 export interface FlyoverHudFrame {

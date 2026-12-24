@@ -21,6 +21,7 @@ import {
   flyoverStyle,
 } from "@/lib/flyoverStyle";
 import { patchCity } from "@/lib/flyover/cityPatch";
+import { cityFromZoom, keepTheCity } from "@/lib/flyover/cityTiles";
 import { addPlainRibbon } from "@/lib/flyover/plainRibbon";
 import {
   EFFECTS,
@@ -29,22 +30,20 @@ import {
 } from "@/lib/flyover/quality";
 import { RibbonLayer, type RunRibbon } from "@/lib/flyover/ribbonLayer";
 import { SkyLayer } from "@/lib/flyover/skyLayer";
-import {
-  LENS_DEG,
-  type FlightView,
-  type PlannedFlight,
-} from "@/lib/flyover/flight";
+import type { FlightView, PlannedFlight } from "@/lib/flyover/flight";
+import { LENS_DEG } from "@/lib/flyover/framing";
+import { HILLS_FROM_M } from "@/lib/flyover/moments";
 import { LINE, type FlightLight } from "@/lib/flyover/light";
 import { logger } from "@/lib/logger";
 
-/** A route this hilly, metres from its lowest point to its highest, stands
- *  on the real hills, with whatever town is on them. A flatter one has
- *  nothing to show for the tiles. */
-const HILLS_FROM_M = 60;
 /** A phone's third pixel is lost on a moving map, and costs twice the work. */
 const MAX_PIXEL_RATIO = 2;
 
 interface FlyoverMapOptions {
+  /** Filled here, and emptied when the map goes: what the flight moves, for
+   *  a frame loop that outlives a render. */
+  mapRef: RefObject<maplibregl.Map | null>;
+  ribbonRef: RefObject<RunRibbon | null>;
   containerRef: RefObject<HTMLDivElement | null>;
   flight: PlannedFlight;
   /** Reduce Motion: nothing on the map moves by itself. */
@@ -59,20 +58,15 @@ interface FlyoverMapOptions {
 
 /**
  * The flyover's map, made once for as long as the flight is up: the city
- * and its hills, and the run on them. What it holds is handed back as refs,
- * for a frame loop that outlives a render.
+ * and its hills, and the run on them.
  */
 export function useFlyoverMap(options: FlyoverMapOptions): {
-  mapRef: RefObject<maplibregl.Map | null>;
-  ribbonRef: RefObject<RunRibbon | null>;
   /** The map has drawn, and the flight can start. */
   ready: boolean;
   /** A frame of the flight took this long, ms: a phone that falls behind
    *  has less of the light to draw. */
   onFlightFrame: (gapMs: number) => void;
 } {
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const ribbonRef = useRef<RunRibbon | null>(null);
   const [ready, setReady] = useState(false);
   /** Which map this is, counted up for a new one. */
   const [made, setMade] = useState(0);
@@ -102,21 +96,26 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
     latest.current = options;
   });
 
-  const { flight, containerRef } = options;
+  const { flight, containerRef, mapRef, ribbonRef } = options;
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const { track, cruiseMps, clock, light } = flight;
+    const { track, clock, light } = flight;
     const { still, openingView } = latest.current;
     const view = openingView();
     const lat = track.points[0].lat;
+    // A flatter route has nothing to show for the height tiles.
     const hills = track.reliefM >= HILLS_FROM_M;
+    const cityFrom = cityFromZoom(
+      container.clientWidth || window.innerWidth,
+      container.clientHeight || window.innerHeight
+    );
 
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
         container,
-        style: flyoverStyle({ light, lat, hills }),
+        style: flyoverStyle({ light, lat, hills, cityFrom }),
         ...view,
         maxPitch: 75,
         attributionControl: false,
@@ -167,7 +166,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
     const ribbon = new RibbonLayer(track.points, {
       ink: LINE,
       casing: light.casing,
-      cruiseMps,
+      cruiseMps: flight.shots.cruiseMps,
       still,
     });
     applyQuality.current = () => {
@@ -187,6 +186,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       const source = map.getSource("basemap") as
         { reparseOverscaled?: boolean } | undefined;
       if (source?.reparseOverscaled) source.reparseOverscaled = false;
+      keepTheCity(map, cityFrom);
       map.addLayer(sky, map.getStyle().layers[0].id);
       map.addLayer(
         sky.haze(),
@@ -234,9 +234,9 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       mapRef.current = null;
       ribbonRef.current = null;
     };
-  }, [flight, containerRef, made, watch]);
+  }, [flight, containerRef, mapRef, ribbonRef, made, watch]);
 
-  return { mapRef, ribbonRef, ready, onFlightFrame };
+  return { ready, onFlightFrame };
 }
 
 /** The land as it really rises, under the city. No height tiles, no hills:

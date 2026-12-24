@@ -1324,6 +1324,7 @@ function RunDetailContent() {
             durationSec={typeof run.duration === "number" ? run.duration : 0}
             avgPaceSecPerKm={avgPace}
             unit={unit}
+            splits={lapUnit === unit ? displaySplits : undefined}
             onClose={() => setFlyoverOpen(false)}
             ghost={flyoverGhost}
           />

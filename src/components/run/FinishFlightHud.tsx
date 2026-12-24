@@ -3,6 +3,7 @@ import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import FlightText from "@/components/run/FlightText";
 import { useOnFlightClock } from "@/hooks/useFlightClock";
+import type { FlightVideo } from "@/hooks/useFlightVideo";
 import {
   distanceUnitLabel,
   elevationUnitLabel,
@@ -14,14 +15,6 @@ import { LINE } from "@/lib/flyover/light";
 import type { FlightClock } from "@/lib/flyover/clock";
 import { flightFigureScale, type FlyoverSample } from "@/lib/runFlyover";
 import { formatClock } from "@/utils/formatters";
-
-/** The clip as the flight's end offers it: not offered here, there to be
- *  asked for, being made, or made and waiting for the tap that shares it. */
-export type FlightVideo =
-  | { state: "none" }
-  | { state: "offered" }
-  | { state: "making"; percent: number }
-  | { state: "ready" };
 
 /** Where the flight has got to, and what of the run had been done by there. */
 export type FlightMoment = Pick<
@@ -125,7 +118,10 @@ export default function FinishFlightHud({
   ];
   return (
     <>
-      <div className="pointer-events-none relative z-10 flex items-start justify-between gap-3 bg-gradient-to-b from-stage/65 via-stage/55 via-60% to-transparent px-[16px] pt-[calc(var(--safe-top)+12px)] pb-[48px]">
+      <div
+        data-flight-head
+        className="pointer-events-none relative z-10 flex items-start justify-between gap-3 bg-gradient-to-b from-stage/65 via-stage/55 via-60% to-transparent px-[16px] pt-[calc(var(--safe-top)+12px)] pb-[48px]"
+      >
         <h2
           dir="auto"
           className="flex min-h-[44px] min-w-0 items-center text-base font-bold text-stage-foreground"

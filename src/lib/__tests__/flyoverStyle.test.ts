@@ -10,7 +10,12 @@ import {
 import { LIGHTS, type LightName, type Sun } from "../flyover/light";
 
 const scene = (name: LightName, sun: Sun, hills = false) =>
-  flyoverStyle({ light: { ...LIGHTS[name], name, sun }, lat: 51.5, hills });
+  flyoverStyle({
+    light: { ...LIGHTS[name], name, sun },
+    lat: 51.5,
+    hills,
+    cityFrom: 12.6,
+  });
 const NOON: Sun = { azimuth: 180, altitude: 45 };
 const ids = (style: ReturnType<typeof flyoverStyle>) =>
   style.layers.map(({ id }) => id);
@@ -42,6 +47,16 @@ describe("flyoverStyle", () => {
       scene("day", NOON, true),
     ])
       expect(ids(style)).not.toContain(FLYOVER_SHADOWS_ID);
+  });
+
+  it("fades the city in within a sliver of zoom", () => {
+    for (const layer of scene("day", NOON).layers) {
+      if (layer.type !== "fill-extrusion") continue;
+      expect(layer.minzoom).toBe(12.6);
+      const opacity = layer.paint?.["fill-extrusion-opacity"] as number[];
+      // Part way there is drawn twice: only ever on the way through.
+      expect([opacity[3], opacity[5]]).toEqual([12.6, 12.75]);
+    }
   });
 
   /** The slide of a metre of height at a zoom, in metres east and south. */

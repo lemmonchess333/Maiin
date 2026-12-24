@@ -4,6 +4,7 @@ import type { DistanceUnit } from "@/lib/distanceUnits";
 import { useDarkStage } from "@/hooks/useDarkStage";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { createFlightClock } from "@/lib/flyover/clock";
+import type { FlightSplit } from "@/lib/flyover/moments";
 import { lazyRetry } from "@/lib/lazyRetry";
 import OptionalSummaryBoundary from "@/components/OptionalSummaryBoundary";
 import FinishFlightHud from "@/components/run/FinishFlightHud";
@@ -27,6 +28,8 @@ type FlightRun = {
 interface FinishFlightProps extends FlightRun {
   /** The route with its private parts cut out; null while they are read. */
   points: GPSPoint[] | null;
+  /** Its whole laps in `unit`, as its page lists them. */
+  splits?: readonly FlightSplit[];
   onReady: () => void;
 }
 
@@ -75,6 +78,7 @@ function FlightWaiting(run: FlightRun) {
  */
 export default function FinishFlight({
   points,
+  splits,
   onReady,
   ...run
 }: FinishFlightProps) {
@@ -86,6 +90,7 @@ export default function FinishFlight({
         <RunFlyoverModal
           {...flown}
           points={points}
+          splits={splits}
           onClose={onLeave}
           finish={{ climbM, onReady, onSave }}
         />

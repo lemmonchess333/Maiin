@@ -99,6 +99,7 @@ describe("the basemap's origin and the CSP", () => {
       light: lightFor([]),
       lat: 51.5,
       hills: false,
+      cityFrom: 12.6,
     });
     expect(sources).toEqual({
       basemap: { type: "vector", url: FLYOVER_TILES },

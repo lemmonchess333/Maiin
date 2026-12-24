@@ -7,6 +7,7 @@ import {
   FLYOVER_VIDEO_HEIGHT,
   FLYOVER_VIDEO_WIDTH,
   flyoverVideoFilename,
+  flyoverVideoFrame,
   pickFlyoverVideoMimeType,
 } from "../flyoverVideoExport";
 
@@ -45,6 +46,27 @@ function makeMockCtx() {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe("the frame the video is filmed for", () => {
+  it("is the 9:16 of the screen it keeps, less its own words", () => {
+    // A phone is taller than the video: it loses its top and its foot.
+    const kept = computeCoverRect(393, 852, 720, 1280);
+    const frame = flyoverVideoFrame(393, 852);
+    expect(frame.width).toBe(393);
+    expect(frame.height).toBe(852);
+    expect(frame.top).toBeGreaterThan(kept.sy + 40);
+    expect(frame.bottom).toBeGreaterThan(852 - kept.sy - kept.sh + 100);
+    // What it looks at is in the picture's own middle, clear of both.
+    expect(frame.anchor).toBeGreaterThan(kept.sy + 0.35 * kept.sh);
+    expect(frame.anchor).toBeLessThan(kept.sy + 0.7 * kept.sh);
+  });
+
+  it("is only as wide as the video on a wide screen", () => {
+    const frame = flyoverVideoFrame(1024, 768);
+    expect(frame.width).toBeCloseTo(768 * (9 / 16), 6);
+    expect(frame.height).toBe(768);
+  });
 });
 
 describe("flyoverVideoExport — MIME detection, layout & compositing", () => {

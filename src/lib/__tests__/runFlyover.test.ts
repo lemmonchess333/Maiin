@@ -1,15 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { GPSPoint } from "../gps";
 import {
-  buildFlyoverCamera,
   buildFlyoverTrack,
   completedLapsAt,
-  finishFlightMs,
   flightFigureScale,
-  flightTiming,
-  lerpAngleDeg,
   sampleFlyover,
-  shortestAngleDelta,
   trailTo,
 } from "../runFlyover";
 
@@ -34,12 +29,6 @@ function pt(
 }
 
 describe("runFlyover kinematics & sampling", () => {
-  it("handles circular angle wrapping cleanly across 350° → 10°", () => {
-    expect(shortestAngleDelta(350, 10)).toBeCloseTo(20, 5);
-    expect(shortestAngleDelta(10, 350)).toBeCloseTo(-20, 5);
-    expect(lerpAngleDeg(350, 10, 0.5)).toBeCloseTo(0, 5);
-  });
-
   it("returns null for degenerate or sub-15m traces", () => {
     expect(buildFlyoverTrack([])).toBeNull();
     expect(buildFlyoverTrack([pt(51.5, -0.1, 1000)])).toBeNull();
@@ -118,40 +107,6 @@ describe("the flight that opens a run's finish", () => {
     expect(sampleFlyover(track, 1).climbShare).toBe(1);
     // All the climbing is on the way north.
     expect(sampleFlyover(track, 0.9).climbShare).toBe(1);
-  });
-
-  it("holds the camera steady over the corners the runner takes", () => {
-    const track = buildFlyoverTrack(zigzag(), 1500)!;
-    const camera = buildFlyoverCamera(track);
-    let sharpest = 0;
-    for (let p = 0.01; p <= 1; p += 0.01) {
-      const turn = Math.abs(camera(p).bearing - camera(p - 0.01).bearing);
-      sharpest = Math.max(sharpest, turn);
-    }
-    // The line itself turns more than 100 degrees at every corner.
-    expect(sharpest).toBeLessThan(6);
-    // It starts looking north and ends looking east.
-    expect(Math.abs(shortestAngleDelta(camera(0).bearing, 0))).toBeLessThan(30);
-    expect(Math.abs(shortestAngleDelta(camera(1).bearing, 90))).toBeLessThan(
-      45
-    );
-  });
-
-  it("leaves and lands gently, and always lands", () => {
-    const { durationMs, progressAt, msAt } = flightTiming(8_000);
-    const covers = (ms: number) => progressAt(ms + 100) - progressAt(ms);
-    const cruising = covers(durationMs / 2);
-    expect(cruising).toBeCloseTo(100 / 8_000, 6);
-    expect(covers(0)).toBeLessThan(cruising / 3);
-    expect(covers(durationMs - 100)).toBeCloseTo(covers(0), 9);
-    expect(progressAt(0)).toBe(0);
-    expect(progressAt(durationMs)).toBe(1);
-    expect(progressAt(durationMs + 500)).toBe(1);
-    // The timeline goes to a place by its time, and has to land on it.
-    for (const share of [0, 0.03, 0.08, 0.4, 0.92, 0.99, 1])
-      expect(progressAt(msAt(share))).toBeCloseTo(share, 9);
-    expect(finishFlightMs(1_000)).toBe(6_500);
-    expect(finishFlightMs(42_195)).toBe(10_500);
   });
 
   it("gives a long distance a size that fits from its first figure", () => {

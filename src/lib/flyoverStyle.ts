@@ -36,32 +36,34 @@ const roadWidth = (far: number, near: number): ExpressionSpecification => [
   near,
 ];
 
-/** A building's height by zoom: flat on the ground where the tiles start
- *  to hold buildings, and all there half a level closer. */
-const risen = (property: string, without: number): ExpressionSpecification => [
+/** How solid the city is, by zoom: there within a tenth of a second as the
+ *  camera comes down. It cannot grow out of the ground instead: MapLibre
+ *  works a building's height out at whole zooms only. */
+const solid = (from: number, most: number): ExpressionSpecification => [
   "interpolate",
   ["linear"],
   ["zoom"],
-  13,
+  from,
   0,
-  13.5,
-  ["coalesce", ["get", property], without],
+  from + 0.15,
+  most,
 ];
 
 /**
  * The buildings. They are in the style from the start: MapLibre cuts each
  * tile into closer ones with only the layers it has at that moment, and
  * added once the map was up they were missing wherever it had already
- * looked, which is where the run starts and ends. They grow out of the
- * ground as the camera comes down, so a city does not blink out as it
- * leaves.
+ * looked, which is where the run starts and ends.
  */
-const buildings = (light: FlightLight): FillExtrusionLayerSpecification => ({
+const buildings = ({
+  light,
+  cityFrom,
+}: FlyoverScene): FillExtrusionLayerSpecification => ({
   id: FLYOVER_BUILDINGS_ID,
   type: "fill-extrusion",
   source: "basemap",
   "source-layer": "building",
-  minzoom: 13,
+  minzoom: cityFrom,
   filter: ["!", ["has", "hide_3d"]],
   paint: {
     "fill-extrusion-color": [
@@ -77,10 +79,10 @@ const buildings = (light: FlightLight): FillExtrusionLayerSpecification => ({
       220,
       light.walls[3],
     ],
-    "fill-extrusion-height": risen("render_height", 8),
-    "fill-extrusion-base": risen("render_min_height", 0),
-    // Solid. Anything less and MapLibre draws the whole city twice.
-    "fill-extrusion-opacity": 1,
+    "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
+    "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+    // Anything less than all of it and MapLibre draws the whole city twice.
+    "fill-extrusion-opacity": solid(cityFrom, 1),
     "fill-extrusion-vertical-gradient": true,
   },
 });
@@ -95,7 +97,8 @@ const LONGEST_SHADOW = 3;
  * them down. What they are moved by is the slide of a metre of height, in
  * pixels, which doubles with each zoom level as the ground does.
  */
-function shadows(light: FlightLight, lat: number) {
+function shadows(scene: FlyoverScene) {
+  const { light, lat, cityFrom } = scene;
   const { azimuth, altitude } = light.sun;
   const slide = Math.min(
     LONGEST_SHADOW,
@@ -114,13 +117,13 @@ function shadows(light: FlightLight, lat: number) {
       ],
     ];
   };
-  const { paint, ...city } = buildings(light);
+  const { paint, ...city } = buildings(scene);
   const layer: FillExtrusionLayerSpecification = {
     ...city,
     id: FLYOVER_SHADOWS_ID,
     paint: {
       "fill-extrusion-color": "#0A0A14",
-      "fill-extrusion-opacity": 0.4,
+      "fill-extrusion-opacity": solid(cityFrom, 0.4),
       "fill-extrusion-height": paint?.["fill-extrusion-height"],
       "fill-extrusion-base": 0,
       "fill-extrusion-translate-anchor": "map",
@@ -156,15 +159,14 @@ export interface FlyoverScene {
   lat: number;
   /** The run stands on its own hills (`applyFlyoverTerrain`). */
   hills: boolean;
+  /** The zoom the city stands from (`cityFromZoom`). */
+  cityFrom: number;
 }
 
 /** Built once for a flight and not touched again: over hills, one change
  *  to it draws all the ground afresh. */
-export function flyoverStyle({
-  light,
-  lat,
-  hills,
-}: FlyoverScene): StyleSpecification {
+export function flyoverStyle(scene: FlyoverScene): StyleSpecification {
+  const { light, hills } = scene;
   const source = "basemap";
   const line = { "line-cap": "round", "line-join": "round" } as const;
   return {
@@ -294,9 +296,9 @@ export function flyoverStyle({
       },
       // Shadows are laid on flat ground, and would hang over a hill's.
       ...(!hills && light.sun.altitude >= SHADOWS_FROM_DEG
-        ? [shadows(light, lat)]
+        ? [shadows(scene)]
         : []),
-      buildings(light),
+      buildings(scene),
     ],
   };
 }
