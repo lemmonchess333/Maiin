@@ -35,7 +35,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/arnold-press/3.webp",
     sourceSha256:
       "ea0291f899a1ccee223ff8a88e77705be43e962e6bd8cfb0c4736f66bbfa13ab",
-    sha256: "88cccddbfdad8c10ad3cf97d97467bad0e5efd9c47830368a7dccee7d1b5b055",
+    sha256: "b523848bbc682b84452b204f847cff9d8e8b11a03371e9c58e84fafccbb2eaa8",
   },
   "assault-bike": {
     src: "form-art/assault-bike.webp",
@@ -45,7 +45,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/assault-bike/1.webp",
     sourceSha256:
       "c3c8f07793815e3729e250ff309b5b51aa415c9ce04bc971f27a8f131786c9b4",
-    sha256: "ec5c1ea966b05928d415a3ec4c5dcf6ae1eb7722de465a899ced403c9b68e50e",
+    sha256: "5fa95f73e3fb0313487f9f2fe7b0e2da3d8bee0065a163d23ea2f7f54113b496",
   },
   "barbell-curl": {
     src: "form-art/barbell-curl.webp",
@@ -65,7 +65,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/barbell-floor-press/1.webp",
     sourceSha256:
       "451f1596631bc6725baa2bb60028dc3d7d5750744b73d22532ddaa02c053fbaf",
-    sha256: "16f6e48899d318c22f31a4d9dd621cbd5c02c04cd072a61829d0d5fb3396df0c",
+    sha256: "293dc74b46bff1867553aa3ab897ffdde01e4d52296abe0c5c9ccf77cfb9ebe5",
   },
   "barbell-row": {
     src: "form-art/barbell-row.webp",
@@ -75,7 +75,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/barbell-row/4.webp",
     sourceSha256:
       "4c2c053dbf47804f070e3a7807b63245e91691cb05f423bae9cc9203c41907c5",
-    sha256: "1a70a574ff1aeacb21b65fc68b87c7da5e29b449d26bc9453ccbf05942f58944",
+    sha256: "2f515c53e5b0e6592741e13023bd2dcc530438f340e7e52fae4253a7493bcec2",
   },
   "barbell-shrug": {
     src: "form-art/barbell-shrug.webp",
@@ -85,7 +85,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/barbell-shrug/3.webp",
     sourceSha256:
       "6c60efecacdb98f033fb9dcf181d5055a031c670ee869df6d914ee9e97e4debc",
-    sha256: "b182ac7f4fc3b3787862cc2acc82662a60c82a49dddae3dc9f6bf23fc001ebaf",
+    sha256: "cd02405961b1340dc69050def91c80159274428d5a03683ce100013896b516a8",
   },
   "barbell-step-ups": {
     src: "form-art/barbell-step-ups.webp",
@@ -95,7 +95,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/barbell-step-ups/1.webp",
     sourceSha256:
       "63538d00cbdd53ecef576fac7d0b875f2e5ae349c16a49399f9f12e88137b78f",
-    sha256: "d252df4c7894fe0c159e9c155d97b0da9534dcdb0cb5632d3923fbaa00494d3b",
+    sha256: "8d47013a36d6b88a72821575a9933443e417ca29a83907f1bb510c2d244fe428",
   },
   "barbell-upright-row": {
     src: "form-art/barbell-upright-row.webp",
@@ -115,7 +115,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/battle-ropes/1.webp",
     sourceSha256:
       "3615e582627301e1b2d993039a79b9c815200929b771030f15847b56630eace4",
-    sha256: "e384e7f0964afd3a0410762fb1bbe82e24d6fb487440506cb3907326a11f3619",
+    sha256: "ba3530dc3b4b6436cda2856130d8362269b7823994ea5e0dc17325e6aac390ee",
   },
   "bayesian-cable-curl": {
     src: "form-art/bayesian-cable-curl.webp",
@@ -125,7 +125,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/bayesian-cable-curl/3.webp",
     sourceSha256:
       "d377d1f2cf121abf91ed0d581c3b8870865a769c8c0f9313164359aa81729a0e",
-    sha256: "883707cfe3ae702e9b8d253c8f1762cf9a565880c7e34a1e559a2720d7ed059e",
+    sha256: "d44a05131aea407b9ce217caae5207c675202af16de9ff7ecd761ab96be336ba",
   },
   "bench-dips": {
     src: "form-art/bench-dips.webp",
@@ -135,7 +135,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/bench-dips/3.webp",
     sourceSha256:
       "df8f18ad9c01c943f15d717388e830994deeda2e844e353b8d9544336d11a42f",
-    sha256: "0cb443dd409d39dee16fb14c718357d86d6c36c8fbee03e5bf7679bc01f87660",
+    sha256: "346a1cc17d26a33b7b6a2068a1c7993839e39b4858d084585ce08311aa13ba55",
   },
   "bench-press": {
     src: "form-art/bench-press.webp",
@@ -145,7 +145,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/bench-press/1.webp",
     sourceSha256:
       "5c8c24581812ced2febc6dd25e65232f304aff4d1987cb1b20e41b92f4825ab8",
-    sha256: "943cf5c7c037c7dcb1b265b3e938ab4da05ef4a121ca12b79d867a8300cb2ea5",
+    sha256: "5bab43471ee80cce5ff050c40fabceb413ec49d16ed8fbfb80a5e840758cdec4",
   },
   "bicycle-crunch": {
     src: "form-art/bicycle-crunch.webp",
@@ -155,7 +155,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/bicycle-crunch/2.webp",
     sourceSha256:
       "3b553bb2e6aeeaaa6cf5696f2ac9c944bc7bcc8453dba6210355b11f676b5377",
-    sha256: "9ed65455eb7ce37ef7c979787b854e1f6d883946d5ee867e087afe17a8bac086",
+    sha256: "b9bd8bf6cee6159d5f68ae5aa7a438588fbba7b968200612de194617e5c91a73",
   },
   bike: {
     src: "form-art/bike.webp",
@@ -165,7 +165,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/bike/1.webp",
     sourceSha256:
       "b28d94d6f7f744ba69a3decb314b9ad661934cf188d7ab76458c1889f0a2366d",
-    sha256: "ec708913c323714bb08d76efec4d3f32ea9d9b306b832bb1b0c281095cf57747",
+    sha256: "2d1f8e03332e192482aca4513618d20182a65b9f6978c899ddc277467d698e3e",
   },
   "bodyweight-lunge": {
     src: "form-art/bodyweight-lunge.webp",
@@ -205,7 +205,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/bulgarian-split/3.webp",
     sourceSha256:
       "31a37c61968cf5e7f421b403ef189117ee161bd609bf2860b1f1fa73c3786202",
-    sha256: "594256bd51d4dc2258042a213e19245acdac37ffb30ad8634c8fd0f8bb0861e4",
+    sha256: "ab0d38ad025f2437edeb7b9985340695adfaa66493e22d25a9e7377ee43650ac",
   },
   burpees: {
     src: "form-art/burpees.webp",
@@ -225,7 +225,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/cable-crossover/1.webp",
     sourceSha256:
       "f32bff8a849398a6cb06c6534693251a53c36c7b55fc4287d7821384687ca315",
-    sha256: "b43297080987c965807df18c0f636cafa133da13cba4332be1440d640f2c5011",
+    sha256: "ef8b08dc45a9d063ca73aadd29c37d73d6c5b3eb0e768194c9b41ee30f5a2d4c",
   },
   "cable-crunch": {
     src: "form-art/cable-crunch.webp",
@@ -235,7 +235,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/cable-crunch/3.webp",
     sourceSha256:
       "fd616c4669b39bc17d3769129341984515ff3068f567a4f649e61a0d0c92c8aa",
-    sha256: "b34e29a5c91e05d47404d9c4b49302c44eb94ba9af6094f8c6865c64c71e5718",
+    sha256: "318a8b0cf9cb32d670736d0b44ffd030d12f10ceda214ad682cf5f7f37633308",
   },
   "cable-curl": {
     src: "form-art/cable-curl.webp",
@@ -245,7 +245,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/cable-curl/3.webp",
     sourceSha256:
       "d1b121cd59164eed83e05cb865f9c6c2fd449107d7158522c812a4b63707e87f",
-    sha256: "a9fb0b95b02d4eb494ee4eee55167f7a73a69e22079331bc09c7874e0424590d",
+    sha256: "67a9e28778bc91c48a8aac72a0477e560cc31415de803e7e6bc912308c7ddf8f",
   },
   "cable-fly": {
     src: "form-art/cable-fly.webp",
@@ -255,7 +255,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/cable-fly/1.webp",
     sourceSha256:
       "3a2b6431f8a3be4671551232a8ef10925578ca401ada6bd8b5ff828c663de87e",
-    sha256: "36f9f51e52fec3660ffd9eda75491011849f2c7a87e3cc09ecd5e61ef64dada8",
+    sha256: "b15d5e5d391f251a3cb1ec5ab2debe19bb8b2fc264d7f3afca3978a0e55c8020",
   },
   "cable-glute-kickback": {
     src: "form-art/cable-glute-kickback.webp",
@@ -265,7 +265,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/cable-glute-kickback/3.webp",
     sourceSha256:
       "da384b9b740afc9fc0247b564d1a69a8937f7bc178b6b91e372056288832dd73",
-    sha256: "d7b1c1635679b12225fb5b4a5c685ecb313790d2652c56ec2e3b4f5d145cbf85",
+    sha256: "7ed64284c27b75aba1ca49d2d8e5d7d00a86e4954606379f57df17f5fc94da04",
   },
   "cable-lateral-raise": {
     src: "form-art/cable-lateral-raise.webp",
@@ -275,7 +275,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/cable-lateral-raise/4.webp",
     sourceSha256:
       "1169a0fcc9b3253efe350d6a385a403dc7a455ed2d16292e493d95d6fb0856ef",
-    sha256: "6fde2ea81eaeceb2bd55c137c5ec44ec32ce450017a33cc78f08877f504b7aac",
+    sha256: "08b2c8bbb6c278bb8288d9033be7fe171d3ecde0ea0d9494716d45e8f5be8c0c",
   },
   "cable-woodchopper": {
     src: "form-art/cable-woodchopper.webp",
@@ -285,7 +285,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/cable-woodchopper/1.webp",
     sourceSha256:
       "5f87f7061f2322d4cc32fadeaac73d26e77fb865c182e7741ac2cf161b1492ef",
-    sha256: "b80e753484aad17462bf674a77b571a33d8f032dc36b117c88484e183c62c53d",
+    sha256: "6a9403cffd340ac2bbfd3471178b0ad28f1ed0b53494932127c8700a3636fe24",
   },
   "calf-raise": {
     src: "form-art/calf-raise.webp",
@@ -295,7 +295,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/calf-raise/3.webp",
     sourceSha256:
       "5874675a1bbbf1fdbcdbf2fc30bf0e9894fa3d926f9da21eb88bb027478a4caa",
-    sha256: "b34beba16d4ea6d1428f2af86aef06142ef66aee4540cc7125e9c1896d057d35",
+    sha256: "5c3485a828eb7e90374579d4a4a39eb25aa57d96657d3003816007394bf51f31",
   },
   "chest-press-machine": {
     src: "form-art/chest-press-machine.webp",
@@ -305,7 +305,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/chest-press-machine/1.webp",
     sourceSha256:
       "e454fb195aff1a78213b4b838a9d54bb26a79bc64722cf84aec41c6d3ff3e6d6",
-    sha256: "4aa665d2919b61d37936e5d647cf70d6ae698305f2ff90480271768a99f9446b",
+    sha256: "ddbd105c183279939ca36be07f36663fd5e370f5c1290a7b5fcf48cfc8d41df6",
   },
   "chest-supported-db-row": {
     src: "form-art/chest-supported-db-row.webp",
@@ -315,7 +315,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/chest-supported-db-row/3.webp",
     sourceSha256:
       "53d4ea895f4d0dbe93c98c0264a11c5f17ecc1e4504f763dc54e19eb1e92c7ca",
-    sha256: "01f236dcdcd0eb0d4f4a1ca859f334fd8395d2ededb94e79ffeadf248878d5a2",
+    sha256: "e681a6b93b7eeb9195ed4e1fec55f3f4d7b63dd57f58f4519647ebac67cb6ff2",
   },
   "chin-ups": {
     src: "form-art/chin-ups.webp",
@@ -325,7 +325,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/chin-ups/1.webp",
     sourceSha256:
       "e733bc748475494161aff9574f8ad99c50a82a19cc7eb16135f149715d546636",
-    sha256: "976c75af597b10c7f9a5d19a6969b7b11331c248fa6a0691f2fe5076b816dc95",
+    sha256: "0d92383ca9b38dbe9ccf2a02cf5f7247fe37cfe08bc65ae943458a808b8bdbc4",
   },
   "clean-and-press": {
     src: "form-art/clean-and-press.webp",
@@ -345,7 +345,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/close-grip-bench/1.webp",
     sourceSha256:
       "e01dc4ebbd1e5812664cb76717580d688e269aab9baa4bd5609bc61cd1a57fd3",
-    sha256: "0faea298820e73cb0ab1ffdfbd3478488bc57faec9fc554d881f6d09f4417b7a",
+    sha256: "1cd199bd96cc1dec0ca58c29c8bab778a84ddb409e20a1db6a509e7b468dd86b",
   },
   "concentration-curl": {
     src: "form-art/concentration-curl.webp",
@@ -355,7 +355,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/concentration-curl/3.webp",
     sourceSha256:
       "f7cbba7550c68502b5f160b54538f028c8951dcf0a6d3b4ba9473b1849b2cd90",
-    sha256: "d565a2c9ccd22b2382c76efaa4fc14fc92338077320c6771b46c54c1896bae0c",
+    sha256: "0dbdd4c506766fde510b9b6d77080ca23877628f29775c81ef554e3d6c34ba77",
   },
   "cross-body-hammer-curl": {
     src: "form-art/cross-body-hammer-curl.webp",
@@ -365,7 +365,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/cross-body-hammer-curl/3.webp",
     sourceSha256:
       "4580adaa322ddcc6fccb3efe990c99bc9b7cd0d3c53a3ca102057f8464a93f12",
-    sha256: "5054c583423d2cd1885fdb84a963f5fa86fa6f884eec7f0c1f3b343d970512ee",
+    sha256: "37b58bb3ee9cba57bcdf700a46265ed6c2a76fe4c6908f63233e840e2fdba565",
   },
   crunches: {
     src: "form-art/crunches.webp",
@@ -395,7 +395,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/db-bench/1.webp",
     sourceSha256:
       "a9c77b2132311bbb1d9d24bf08dbd173fb42154d89df656df51a93228aa4a5be",
-    sha256: "8f4f2063d7e89c6ac617dcf7abda56979df5523980d961827159438376cce985",
+    sha256: "a73b990ec841c0e54b0c4f6401dadaaa84eb8b0a6039ab29b97b6258271ff3bf",
   },
   "db-curl": {
     src: "form-art/db-curl.webp",
@@ -405,7 +405,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/db-curl/3.webp",
     sourceSha256:
       "7d179fb0664407a0913d36bc98ed9c7c2e8429366b32d2542c5a0a77fcd7714d",
-    sha256: "ac694c46689b7c5096d46310a128e96ac7a282b02cdd47481efbe2af68937aff",
+    sha256: "508b4f58fa9dd968412a5c2572dbf0ab0d703cf360f3670b5649346ef5b48803",
   },
   "db-flyes": {
     src: "form-art/db-flyes.webp",
@@ -425,7 +425,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/db-rdl/3.webp",
     sourceSha256:
       "ef26a30291f07f6662d238f759e0ff8092d1b8ef99eb2b9ee4bc2a4721813a63",
-    sha256: "ec04ed8983668d42393617befd098ab581c8ab844f32a237a7f44c688f0789f8",
+    sha256: "eb821726ca29b3fde6680cc2a2435f77b175563edb8e94ff296efeaab95c9a0d",
   },
   "db-row": {
     src: "form-art/db-row.webp",
@@ -435,7 +435,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/db-row/4.webp",
     sourceSha256:
       "4515b992e6f4a89734e2ece0cb4d5b0d4a2a4743e3a8877591f9680ec0e458cb",
-    sha256: "51682ed1b2111efd54d635c968e87a8104a83d217ccae781daee70e74388386a",
+    sha256: "51402dd2478457df1b55bb9519c0bfc2f4324edfd5f956fad629a29e5d02fb44",
   },
   "db-shoulder-press": {
     src: "form-art/db-shoulder-press.webp",
@@ -445,7 +445,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/db-shoulder-press/1.webp",
     sourceSha256:
       "82d820d1c0da99589cb1bb1187c3cf2753b9027ae18066057e155afe8b4323da",
-    sha256: "a515a0e056bc5af3bad2491cd5c57aa7aa23c2271c1e8cb4ad3b7a05375a41b0",
+    sha256: "b1d37541bc66ef971f4cd0292d52914b01fdac614a3190ea3327985c13fc3136",
   },
   "dead-bug": {
     src: "form-art/dead-bug.webp",
@@ -455,7 +455,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/dead-bug/2.webp",
     sourceSha256:
       "0a34ccc03dc404817f4ecb1f77ffca1bd30d178d936944cb2533091bf366ead4",
-    sha256: "d7c758711f3e0261df1ef543e44309c8272e6b7db2127e817903bca3bc78e553",
+    sha256: "b7eb45f2f5b30d87cb21258b12d5a3098ae64cf05256d0a5f6661977ea80b5af",
   },
   deadlift: {
     src: "form-art/deadlift.webp",
@@ -475,7 +475,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/decline-bench/3.webp",
     sourceSha256:
       "e89dd210381a0e0255995e9849757d5539c6dfe058db17c49814fe50ba39c82f",
-    sha256: "26b163caa6baac5bf614fed7ea4f38ef16e211e1e3348a0a522b3f4d3160463f",
+    sha256: "9445a4e3102d2fe0de8de84f4bbe806a66d7d56425e31d5e4e12e42974ecf41c",
   },
   "decline-db-press": {
     src: "form-art/decline-db-press.webp",
@@ -485,7 +485,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/decline-db-press/1.webp",
     sourceSha256:
       "d9c7a0809bc58a86927893d3db23c2d3074a8f70b4b8a69c724dab41730e5af0",
-    sha256: "b4da1f2023dfc8d9b2cb5faf860d6eaa763374e463e6dadb3ffe548cac6c4cb5",
+    sha256: "38a2850f3203b41ae0e4153e4f83ea15ddf203734ff447c7fca42ae3e4c28baf",
   },
   "decline-sit-up": {
     src: "form-art/decline-sit-up.webp",
@@ -495,7 +495,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/decline-sit-up/3.webp",
     sourceSha256:
       "a127cc9ce480d8152804bb3077bdf0b6345af0054ec317b4faa1cab52940f16d",
-    sha256: "e48bab33b5ddb32ac0630d0aa96c353bc6722700d94052175daa1401eae684d5",
+    sha256: "f73ae6bf27fc1396ed3de39eb7e7ff73f5de67dd077fb0d7e2e80ab9111f8adb",
   },
   "diamond-push-ups": {
     src: "form-art/diamond-push-ups.webp",
@@ -505,7 +505,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/diamond-push-ups/1.webp",
     sourceSha256:
       "b51d6341ea90a7230550bacd169b4c2d1f320a91982efeef6bfb017000901fa3",
-    sha256: "392f8a717595641a2f6d9d1629f2192e538d2549035f2627c7bdc867df952343",
+    sha256: "36b0546c24870ec8534c2ef076929471af30ab320573730d988ab41b6844f4d7",
   },
   dips: {
     src: "form-art/dips.webp",
@@ -515,7 +515,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/dips/4.webp",
     sourceSha256:
       "ab064b59cac8f490d93e0080b449ffa9e460fcbcde9ad3c7d3ea1a88a40e2589",
-    sha256: "7b4601bb58a14ec7455266f2863ea4561278cbde25219a7fc5f54977b589edd2",
+    sha256: "cb8f7aa91feb361ff73088230c3d69af376066f0c59fdf62961546eef99114a7",
   },
   "donkey-calf-raise": {
     src: "form-art/donkey-calf-raise.webp",
@@ -525,7 +525,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/donkey-calf-raise/3.webp",
     sourceSha256:
       "553f586e1048eb32ad952ba56399e283a0b1a9a2d5e17d3107b8fd43dc3c4abd",
-    sha256: "9339db0a5d021db2414205d715831e4dd68ebb3a071710c2e9447c42eaeeebaa",
+    sha256: "8abd221f6cfbc2173b100a96a1d334d194195ad806227f44e1b140d19e5d4c46",
   },
   "dragon-flag": {
     src: "form-art/dragon-flag.webp",
@@ -555,7 +555,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/ez-bar-curl/3.webp",
     sourceSha256:
       "f53e9a71ad738c7705dde44eeacd209a53f4d0f409d619ad2a53d1ea7915ecb6",
-    sha256: "88710c8cb37deab26051d665abb03ec2723fca90620fadb1e4e1bbbe0b0ef48d",
+    sha256: "a38c23df0e413a8aa7988f5777c7baf774d5a60e1a0f3ec132fef7d385543e34",
   },
   "face-pulls": {
     src: "form-art/face-pulls.webp",
@@ -565,7 +565,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/face-pulls/4.webp",
     sourceSha256:
       "6ba03b90246680abdbbaf9756691f00f2bce000c0903c16e8f006abbb6f1a90e",
-    sha256: "e67a63ad068971af3a464e6454d62050837583d98728f391469c22821aa231ab",
+    sha256: "867d9b94e387d7f996ef51b6e4745d526e9f2ca9d3613f23b1bb40afec0c1c07",
   },
   "farmers-carry": {
     src: "form-art/farmers-carry.webp",
@@ -575,7 +575,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/farmers-carry/1.webp",
     sourceSha256:
       "f532228d0fb03498f676d3ab9a270b812ed0c44c158d84c310928dd7481034ee",
-    sha256: "3a52611cc703791405c69f589c01e52024ba3c00fdd882c1ed8b717d70d16c2f",
+    sha256: "8e86126960e7939bc4af66814c1dc49e461ded75b51c73b848099c84dc08ee70",
   },
   "front-raise": {
     src: "form-art/front-raise.webp",
@@ -605,7 +605,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/glute-bridge/3.webp",
     sourceSha256:
       "b874dc24e9603ea4c16b84974d33a6d8cff300a8be2de0e11b582d4a8a39a971",
-    sha256: "9be923585e9155eb51074de31f19109f051a1c33a0e4336e8c244fc9e13ab942",
+    sha256: "d0da7cb8cda3883d2cd4125722fe1fde3c3504631a853da81fd55545630b72ce",
   },
   "glute-ham-raise": {
     src: "form-art/glute-ham-raise.webp",
@@ -615,7 +615,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/glute-ham-raise/4.webp",
     sourceSha256:
       "57841459e98139ec6a75e21c76a27d30c0f86ab44e47ce7d4918ccae2338d907",
-    sha256: "de0e5f4d9a12d9cd3cc10aff896569626474f99b885f657fc6c86e2695b506f9",
+    sha256: "e857a76e245af3a7e3a5f5d4123556eef6dc11abd76a0ba8254e68a22e860e81",
   },
   "goblet-squat": {
     src: "form-art/goblet-squat.webp",
@@ -625,7 +625,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/goblet-squat/4.webp",
     sourceSha256:
       "0c1aaeac7717f5f3bb13c8e60a193ec1f180778d52a95ea8eafb67706187656e",
-    sha256: "923e7a1c5b6d4e09841bd1e0298de836f48616ef56566e368c9450139e559d2a",
+    sha256: "265886d3f4c45957d7160ad7503337d2e5af2571366e789edd1c4a6b28739d4b",
   },
   "hack-squat": {
     src: "form-art/hack-squat.webp",
@@ -635,7 +635,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/hack-squat/3.webp",
     sourceSha256:
       "466ce92f1484fc71f90d2bc1b9fd4acf83e9f12d16cd2101111b1e43dffad792",
-    sha256: "5900e60ca565ca4764f15b1d00272eb6effe7c87059af9ed119500ce1d033957",
+    sha256: "7ba9bf63774f2f8ecc01045772e67583bf68b3b72d4466dbd42ed46d1ac66f9b",
   },
   "hammer-curl": {
     src: "form-art/hammer-curl.webp",
@@ -645,7 +645,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/hammer-curl/3.webp",
     sourceSha256:
       "411a85f324c8fa1e5fab08252e482ceb5723237c64c0ff3326dfec656694baaa",
-    sha256: "ce0793769e5e70cc9e3cddbc3705fb04e6eecf00c7419f295dbbafe73868d0b4",
+    sha256: "784953d0e2136239a467382f141237b687d8ed5393ffe32d6cedc8aaf6689ae7",
   },
   "handstand-push-ups": {
     src: "form-art/handstand-push-ups.webp",
@@ -655,7 +655,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/handstand-push-ups/1.webp",
     sourceSha256:
       "ed8ab2aa39e35a209a1720317728b453450d8eb2248872c4f4642f501f2e2d02",
-    sha256: "4bed1eb1ac065c541e84cedc17d524f25ebb8ad1d8b5d8c4e8df54ef0132876d",
+    sha256: "cae28adefb872780ecae6a9f573fd282ae6cbf9f813cbd9468b614081c2f35a9",
   },
   "hip-abduction-machine": {
     src: "form-art/hip-abduction-machine.webp",
@@ -665,7 +665,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/hip-abduction-machine/3.webp",
     sourceSha256:
       "0df26f68861cbe139265432703dfec635c727d5187403db5483df993e861201b",
-    sha256: "0ee7c0a6b2c55b434e4296268b2f03f128858a06cafc95a10a34947a5bad31b6",
+    sha256: "85cc739233d035483754fa7c9ad53ac2b0174f97f120c33dcb3ab0da106452bb",
   },
   "hip-adduction-machine": {
     src: "form-art/hip-adduction-machine.webp",
@@ -675,7 +675,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/hip-adduction-machine/1.webp",
     sourceSha256:
       "a057839a23b9574c0fd962be60a35dfab7afd576f76d26a426eabbbf24423adf",
-    sha256: "6ec0fc15e663f834ec5dee037ba082df4fc607743ccd92a0b6fb7a8a67b1e913",
+    sha256: "73e263aec6f570d1c4330f7807f854a76c1d3569dbbc8e77ec49e7102e867df7",
   },
   "hip-thrust": {
     src: "form-art/hip-thrust.webp",
@@ -685,7 +685,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/hip-thrust/3.webp",
     sourceSha256:
       "47233c3ade7acd3c596b4de165510b265a759cb88b40331eb9fa1eb7d9ce7a57",
-    sha256: "2479dc8ef22e27f9f51317469dc767ce6efe5bf300e346c527aa549f92cd15ae",
+    sha256: "a3187bdf9dcd03345c8a053c5504594a7d7070e5f461068f496a136d9d93ea10",
   },
   "incline-bench": {
     src: "form-art/incline-bench.webp",
@@ -695,7 +695,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/incline-bench/1.webp",
     sourceSha256:
       "db0e1b53eb64e28a88e1a8a5ce27c6434e574561979b38a060219f7e0c98001b",
-    sha256: "193ce9d44a3a82d0e6cf8a723e86eb6cad95fe2316440eb3eae0fc6e746e865e",
+    sha256: "2950b262b28872e2da36d69f11e016c423d64a42946597b0e26cadb70fb03fae",
   },
   "incline-db-curl": {
     src: "form-art/incline-db-curl.webp",
@@ -705,7 +705,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/incline-db-curl/4.webp",
     sourceSha256:
       "bf36c20c4d0fe83fd486905bc19d1d3438351745ca5d78857235eda78ea1ae57",
-    sha256: "3ee642e86abeb17039608b95292771b597bdaf154202b85c41954211617f3110",
+    sha256: "ef8b2c7fb5b51daabe157b0d129d1e69375ff173edceb916bb08892b759adf5d",
   },
   "incline-db-press": {
     src: "form-art/incline-db-press.webp",
@@ -715,7 +715,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/incline-db-press/4.webp",
     sourceSha256:
       "73272dd150ef0647f1b47a1e527204ea297c56c5bfe7a69cdcbd657e78d2c575",
-    sha256: "7eac37da41c7149d2afb8537cd523e99d96ca13979405d18ddb282976053ae4d",
+    sha256: "31d91088639299ba96a24cf73486cd29fb16d76f35b059900909fd3ffb40ff64",
   },
   "incline-treadmill-walk": {
     src: "form-art/incline-treadmill-walk.webp",
@@ -725,7 +725,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/incline-treadmill-walk/1.webp",
     sourceSha256:
       "8a394ee36a599c45fbb8a3c36c9971f594842114a4be3eb0a50ff6e0fb7c8ba2",
-    sha256: "2def555bffcc81aa42041240e04fc0b2de578bbe4e717f38efb0afef0e0c9655",
+    sha256: "a52652264f4f3b1fa9dee80c0ee9b755823d0ffa89dfb5c811d8d4c1258f3d9e",
   },
   "inverted-row": {
     src: "form-art/inverted-row.webp",
@@ -735,7 +735,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/inverted-row/1.webp",
     sourceSha256:
       "8c7c75fe75dc47ecee2e1645202430abfda6c77f20945287f01a7e37e4165dbf",
-    sha256: "8ebfa7b87fd47b7e95b80df037647afe2db2d97d0dd5512c1f09f7e113baeb52",
+    sha256: "b01962e2c0d2ec90941ce2317654eb46a336fc52140bd50ac1f08c33c1c4a577",
   },
   "jm-press": {
     src: "form-art/jm-press.webp",
@@ -745,7 +745,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/jm-press/1.webp",
     sourceSha256:
       "68a03d73a519e031ebd03e2e08a71233f670cf914d1e09cf079f819089ced885",
-    sha256: "bc98da279374e4eecd50ac1f17345d534e28ee979c21bedf186707945e4fd003",
+    sha256: "0b565705764ff276a9e8479bda1d7aec2b0e635f7d8963bf9e48dd96a42bad24",
   },
   "jump-rope": {
     src: "form-art/jump-rope.webp",
@@ -755,7 +755,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/jump-rope/1.webp",
     sourceSha256:
       "b729bfea269d7ea3cfd1ec4cf57c03692e9463cf4963e4ffc6958b09da9e83ad",
-    sha256: "51caa131e3c51a9f5f413b6f4cd8a98c6a9561620771c6eb1b7002ddde6e4770",
+    sha256: "f747188ebd7982c1094bc1bc7db358e62e4e335784be728fc91c23e889a673cb",
   },
   "kettlebell-swing": {
     src: "form-art/kettlebell-swing.webp",
@@ -765,7 +765,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/kettlebell-swing/3.webp",
     sourceSha256:
       "8e6d739e2b384bf8d6b107d54460baeea687e87c55ac1e2969bc238432ccaa2e",
-    sha256: "fae9a519821c5d4f1f1435410d18d55dabd5628b064e93c29c9150fab0274d29",
+    sha256: "5ac14c6fd7cc928d41e8f3dec47198db2d99b39cecf994330322b12e53ff3d46",
   },
   "l-sit": {
     src: "form-art/l-sit.webp",
@@ -775,7 +775,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/l-sit/3.webp",
     sourceSha256:
       "dfd5869eb271d7ec7853f3d59df795d1d5643ba9e4c412b4e3f14ba576dd88a0",
-    sha256: "481ce9a1d86caad525147d00c6b445faeada083a0bb4543e193c2f5e98e76880",
+    sha256: "a96eb7429f4d73e54ddb0ede9584b0d22afff8e111b6ded0a21d9c8df41b66b4",
   },
   "landmine-press": {
     src: "form-art/landmine-press.webp",
@@ -785,7 +785,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/landmine-press/3.webp",
     sourceSha256:
       "14b052ec11dc0ccad92e3c5e3296737b9061d1996991e6704f722f1ae23c6e6c",
-    sha256: "8d9ab1641e6e87cccc87f5dc977b3d87a92b36250b8dfab99433a3426879a0fd",
+    sha256: "97fe9d81abf6083bdc7fe3c3c34b3ee842fbba71c604fe7fb68791ddffbdf13f",
   },
   "landmine-squat": {
     src: "form-art/landmine-squat.webp",
@@ -795,7 +795,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/landmine-squat/3.webp",
     sourceSha256:
       "56df1ecbecae985497166d1fc2580e62339164244791aa70d6b17bcc664fe787",
-    sha256: "d3db755586c628e72b4bae5344c65c6f1ac8416c4be5c396ab41d7213e3a1e0d",
+    sha256: "9d33eacfc967fba44ba3ab9866ba098eee85169eb5bbcbfa30db3815506b47c6",
   },
   "lat-pulldown": {
     src: "form-art/lat-pulldown.webp",
@@ -805,7 +805,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/lat-pulldown/4.webp",
     sourceSha256:
       "764a3f243d6b74e2e63d0e0c46c453fc9823e2ad8cf5dbf90d29e0d3f9b7ec6d",
-    sha256: "b7a29c98e07da38ebac072852307b2fcc29f6e265d2c700e364bb9ffa92272eb",
+    sha256: "56e76cee0e91e8c330f61432c1ac8344714c517d879c55b4226b506eb80619bf",
   },
   "lateral-raise": {
     src: "form-art/lateral-raise.webp",
@@ -815,7 +815,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/lateral-raise/3.webp",
     sourceSha256:
       "a46b680f99f1d21201f3535f4ea4b2d1db89ed256a8583015f0e77506e8f6fbd",
-    sha256: "4031dac5ac64d292ff7d130c355fad8e43a02882d8c5dee4809c4d0a3dbe1dab",
+    sha256: "856b9d854b73c26484619f2453b2cc77e3603bce39fc02cedaa652e67a223cc8",
   },
   "leg-extension": {
     src: "form-art/leg-extension.webp",
@@ -825,7 +825,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/leg-extension/4.webp",
     sourceSha256:
       "6e2fe6bbcfca2cf865efd77b14f615434a7880ad25fc682ddcf9f458c2ffbe7e",
-    sha256: "875671264b776db55d4269e26452b079cb3fd82396ff549ffe11f09a3358335b",
+    sha256: "70cf6e267fda888927de9021eb494d05a28986d4b5331fd066bcab7f5c422de9",
   },
   "leg-press": {
     src: "form-art/leg-press.webp",
@@ -835,7 +835,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/leg-press/1.webp",
     sourceSha256:
       "b72b7b150eaa6e390caef019db14e3054c2639eabe897705f3940fbd66553047",
-    sha256: "c056a436fd36336707cb6630569db85d4d1cea8278a6509fe9d26c3d26c752e6",
+    sha256: "192134698ac1330850b29eaac4126fd30b0c0f681124168df8010ea27defa203",
   },
   "leg-raise": {
     src: "form-art/leg-raise.webp",
@@ -855,7 +855,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/lu-raise/4.webp",
     sourceSha256:
       "24448bb95ee71a883b43a778c86a58ef4f2d6aeb5645acb609b49f87e05c01f7",
-    sha256: "20915a4906180df3402d187a5edc8b140731ea0139b679731f5ca37d69b7fc13",
+    sha256: "0d0cb3ac7938bf63d47f9bd4df3f17be7d2460d0dcdd5a55b0feb0cca9925a0f",
   },
   lunges: {
     src: "form-art/lunges.webp",
@@ -865,7 +865,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/lunges/3.webp",
     sourceSha256:
       "1b7afcd4f5d11e469874b4192f602f0746f36ff7737d7aef99aa2282483f70cf",
-    sha256: "e3d6f17539993c6d5dfc9cc6da5f22a5482b7c69f16ed1dc23c58facf0da1841",
+    sha256: "95b2f7072c5fb9ada6387020f93d66e06270a6982a42899c201a3879560ee5c0",
   },
   "machine-chest-fly": {
     src: "form-art/machine-chest-fly.webp",
@@ -875,7 +875,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/machine-chest-fly/3.webp",
     sourceSha256:
       "083c750b539b2aee2c2719b121763cfad5cd147b762dfa6d2aac3c9b18be745b",
-    sha256: "249ca7ce6dbd2d984a9c6567cef9bd7ef19170f24baaf7a17336899add276032",
+    sha256: "35157082db0a948ad47b2edfb9a03c9fdae39730617146771cd1aa4fa04311bd",
   },
   "man-maker": {
     src: "form-art/man-maker.webp",
@@ -885,7 +885,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/man-maker/4.webp",
     sourceSha256:
       "48c827ae0e66b095b9028ab078e34b8794472d33894382ed66a2872e9bb962a2",
-    sha256: "59171811d854bd009b6a48817d044c8094fc02f2c04e1fd4c1a41f3a7d3eb3f7",
+    sha256: "52248042288266b55bb5d25334cce42d8630472633f0d5d94793d0e462567389",
   },
   "meadows-row": {
     src: "form-art/meadows-row.webp",
@@ -895,7 +895,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/meadows-row/3.webp",
     sourceSha256:
       "fad4119c6f07ddaf4b61293beaba2cf49b99001bcf43a839f6bcfbb8342ba527",
-    sha256: "af6cd8177972350a468787491b2c73317c03be1fbf89ee744074c6a05d91f091",
+    sha256: "4c6992304a9b6286d091397db74d3e428146a1ba78d917bf6cbfed531f1c7328",
   },
   "mountain-climbers": {
     src: "form-art/mountain-climbers.webp",
@@ -905,7 +905,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/mountain-climbers/4.webp",
     sourceSha256:
       "591d4229ad3ef8e44502575b6f6fe16fecf0ed7932dad771beb49671bfa6934c",
-    sha256: "2d9bda58a00cc2542e5b34f9298cad3f1a1577e6b34cd1b15d252559a66f5072",
+    sha256: "42e3e77456f037d7351e35464817c7e5ebdf453b300191d1af9ea1b93d9d6bca",
   },
   "muscle-ups": {
     src: "form-art/muscle-ups.webp",
@@ -915,7 +915,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/muscle-ups/4.webp",
     sourceSha256:
       "b6ceadcd19010781d2e1bbcc86dcae5a0318700afc03277e0886a1d653f2e962",
-    sha256: "420714e93a57cef2354974a38b5a6aba71394f2705063bf21899fe3da0fdd91e",
+    sha256: "6f36049f189d0051d4b7c40d357ce2054012cf9d3fa9968bbd3d17e9146a8bf8",
   },
   "nordic-hamstring-curl": {
     src: "form-art/nordic-hamstring-curl.webp",
@@ -935,7 +935,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/overhead-cable-tricep-extension/1.webp",
     sourceSha256:
       "d06289f5135b81a462f718d1fadc7a12641e5856df78f5b0b386dc0229e3810d",
-    sha256: "69d1be481f9ea80889674d836c009f7b7da92d64089528c4054512f9e5c308d6",
+    sha256: "a0ac681ed6800383ddfc7e050572405adc2a6547a338aefb6bcf64a2fa06a31f",
   },
   "overhead-extension": {
     src: "form-art/overhead-extension.webp",
@@ -945,7 +945,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/overhead-extension/3.webp",
     sourceSha256:
       "2865b723cf5c370e416be9ae021dcb088bc007ed0c11a07b1d68350b2b299807",
-    sha256: "e015d133ec22f755b9be603bd9f99009d2021d859d85f22257fa50a95b7785aa",
+    sha256: "b0bdff112a85b28e0160f6c476159cc9785b22059f1ea59593e1b3a3b2919436",
   },
   "overhead-press": {
     src: "form-art/overhead-press.webp",
@@ -955,7 +955,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/overhead-press/4.webp",
     sourceSha256:
       "b06f46b8cfa41bb9168b021ded930f2b1db59afd2a629badf4ccb9b9030984fa",
-    sha256: "064bc24cde0f8f265112932d82052f34aec626ac85d9f437ff4616cb13c5aa87",
+    sha256: "f9068f3216a39584f82c4b579ff1c6aee1c423619ea0d4cd553d7b8df25e761c",
   },
   "pallof-press": {
     src: "form-art/pallof-press.webp",
@@ -965,7 +965,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/pallof-press/3.webp",
     sourceSha256:
       "4ec4a445814b764ccaf319d5bf6bc5e575fa2b84079e45fe57b2aaae0c94ba31",
-    sha256: "85fb6ed0de5008af9d42e41a013db513e217da3bf561da5e3495bbdbbe7ff558",
+    sha256: "ffc68851359206890a7904d699576f576edc893e53bbc2cd051541049be386cf",
   },
   "pec-deck": {
     src: "form-art/pec-deck.webp",
@@ -975,7 +975,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/pec-deck/1.webp",
     sourceSha256:
       "7dda1b1676cdfdf09425f2d1667b4c3cb9a0a50aaca7db94080972ff9d09999a",
-    sha256: "7a95c05f4a2e1c3658697bc64a40f91b8d7ababa99b3b5f82d0556877eeafdba",
+    sha256: "52bd03ee5754183f013376b07371da44915c4dab935fd399251edf3e42a4cc33",
   },
   "pendlay-row": {
     src: "form-art/pendlay-row.webp",
@@ -985,7 +985,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/pendlay-row/3.webp",
     sourceSha256:
       "a680601022c0300c9e5c81ec03b291c62bf5272479c4e7afda386572032459b3",
-    sha256: "829b2fc2dd33654320da67f4fdf3e6a5fbdf546e509c67a7b74a236a226a92dd",
+    sha256: "cb34dc27db6b967413d702a48855cabd9c686ae691b7307ed192d5410d112fdb",
   },
   "pike-push-up": {
     src: "form-art/pike-push-up.webp",
@@ -995,7 +995,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/pike-push-up/1.webp",
     sourceSha256:
       "d60dbfc0b30a03fe07b2f7d7886c0b8a69ea543ccb1237d01b87a5f28eec5475",
-    sha256: "6a21e5e2178ceedc9559a7a7f1b670da61078552042619895219a300cda5d34b",
+    sha256: "1d878e837d5d399271d625caaccc12319d35fdfd2cb79597e83d05dd70174ed7",
   },
   "pistol-squat": {
     src: "form-art/pistol-squat.webp",
@@ -1025,7 +1025,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/preacher-curl/3.webp",
     sourceSha256:
       "0db4e8b126c3bf97938e877cf345abc1b653e1a46ce1910be8a2fc22a30f5935",
-    sha256: "cc69c3bf3bde7f013a0e231ab51ca91a307143529570a7a74fdcf479d442aed2",
+    sha256: "7b788bc46facb56ad2830b824c6bc25f90ab48c887292b6716db658e28260e9d",
   },
   "pull-ups": {
     src: "form-art/pull-ups.webp",
@@ -1035,7 +1035,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/pull-ups/1.webp",
     sourceSha256:
       "81044d351cc10f2b82e975cb21a7ea1c8cc12f8455e3f06de176161e87a1e27c",
-    sha256: "6a1d15fe33b38d346c85e29aa5521bcfd74c77a94560cf2998f71760bf5bf27d",
+    sha256: "5328db27c550de2ae95db0bc5a8b3359825f62f7d0f85cfadb2f3399de176105",
   },
   "push-ups": {
     src: "form-art/push-ups.webp",
@@ -1055,7 +1055,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/rack-pull/1.webp",
     sourceSha256:
       "78f4075d0d3493b51ba48737deda42d21249cdf381148c0ef0e21e8c40165356",
-    sha256: "f8d08a7e93293b3408928bb0b27e23c4db80c437bdb43a6c4909418288f7ee2e",
+    sha256: "c66c48e591e3347d0ad58133fcfa18fbc688004dd8b4683aa9f47a6b8885e294",
   },
   "rear-delt-machine-fly": {
     src: "form-art/rear-delt-machine-fly.webp",
@@ -1065,7 +1065,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/rear-delt-machine-fly/3.webp",
     sourceSha256:
       "bfc9beae3fd1f766e7e93a42624117cd0a70e194935b4de8b1d443bc29da1e73",
-    sha256: "51e6e5311c2a4ac7f8fadbddd7e5bc10606b31d4cfaee566a10326358f389801",
+    sha256: "e57d01f2ada0f2d1d42c42ad5dfef107aacfefe79452f148f146394f51d38a2c",
   },
   "reverse-barbell-curl": {
     src: "form-art/reverse-barbell-curl.webp",
@@ -1075,7 +1075,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/reverse-barbell-curl/3.webp",
     sourceSha256:
       "5921b7054b86625857c373ce3305c4c1840e62cadb66a17f3c15fd10ff6ae598",
-    sha256: "04f627417ed7dba293b570001582076240f9aedd596f03b5acfac6dfe66a5a11",
+    sha256: "196db5d6e9a0de9b4c49e9fa57bbd66ccbcc44ce423f77af126b8b659b4c27c1",
   },
   "reverse-flyes": {
     src: "form-art/reverse-flyes.webp",
@@ -1095,7 +1095,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/reverse-grip-cable-pushdown/3.webp",
     sourceSha256:
       "9c6a9e57b4b665193d775e899832d06940c0cc4c418af23a2c0422db95b01f6e",
-    sha256: "e593933f32acea48cdb515ba497ca89fd00ce88465abd2753e84007607b4ff80",
+    sha256: "0485101310fc17fae07b88f66c3c99c828ce7626fa2287ca0b34c46751de5b9a",
   },
   "reverse-pec-deck": {
     src: "form-art/reverse-pec-deck.webp",
@@ -1105,7 +1105,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/reverse-pec-deck/3.webp",
     sourceSha256:
       "bfc9beae3fd1f766e7e93a42624117cd0a70e194935b4de8b1d443bc29da1e73",
-    sha256: "51e6e5311c2a4ac7f8fadbddd7e5bc10606b31d4cfaee566a10326358f389801",
+    sha256: "e57d01f2ada0f2d1d42c42ad5dfef107aacfefe79452f148f146394f51d38a2c",
   },
   "romanian-deadlift": {
     src: "form-art/romanian-deadlift.webp",
@@ -1115,7 +1115,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/romanian-deadlift/3.webp",
     sourceSha256:
       "c0d904e7ffc05387c83bdf0c83b2b29834aa783a93d00cee578c2dc4ee7259d5",
-    sha256: "ae2cfdf769a1f685e7b0cd678fd1e90b5f15f2c05222ae1b371d1d2cb26f59e3",
+    sha256: "7d87e1bbc14770c5874f4cb769ba9e8ba657c086b8edad0977670f5b00134eea",
   },
   "rope-tricep-pushdown": {
     src: "form-art/rope-tricep-pushdown.webp",
@@ -1125,7 +1125,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/rope-tricep-pushdown/1.webp",
     sourceSha256:
       "3e3298a948ddf9be4cc4f9fc4e623b4cd877962737034586ef1b186d84b043d9",
-    sha256: "21667469337d0678f6640cf465e299a4f107ac2a89d17198a8c222162f002533",
+    sha256: "9832ee16492600ace12c029287f6c19776212dafc704144f1bfbb255feddbfc8",
   },
   "rowing-machine": {
     src: "form-art/rowing-machine.webp",
@@ -1135,7 +1135,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/rowing-machine/3.webp",
     sourceSha256:
       "9aa22b3d99a44ee61230ebab4a435a476cf84ca3cf09c4756c71fedf319fc575",
-    sha256: "c9bbae5d22f13c2f1b36a8001f3a8efa7ba5cc3b733d711eb787c661c118671f",
+    sha256: "7d4c7b26a6275b09c93df946a8eadc344cb4f1fd9b7c3ef5b66d0f9d48e77b85",
   },
   "russian-twist": {
     src: "form-art/russian-twist.webp",
@@ -1145,7 +1145,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/russian-twist/4.webp",
     sourceSha256:
       "5e28702544da2039ead05cd5ef4369d7d21380aa3a6099640d3ca177fa8da695",
-    sha256: "1a567bf17cc4555e73b693dfa1abe16244fc7c4bf72ec5497b60032ac0574f7b",
+    sha256: "84a51dfc9169fa6dd6ce1520e1d2a30a019e8fc1591261cbd2661e36384cd4c2",
   },
   "seated-calf-raise": {
     src: "form-art/seated-calf-raise.webp",
@@ -1155,17 +1155,17 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/seated-calf-raise/1.webp",
     sourceSha256:
       "9c476dd3b416d9b923d11c056a9c99945b3c523fe92765b91de0d6026431d3f1",
-    sha256: "eebe5215d6cdd44a537da551d3537050807eb67ad064e705654dadc8f62e54d3",
+    sha256: "a72b04ede16b405079100b5574a4005337d2f993c2983d8d7d8667944245cb5c",
   },
   "seated-leg-curl": {
     src: "form-art/seated-leg-curl.webp",
-    width: 411,
+    width: 419,
     height: 480,
     keyed: true,
     source: "form-frames/seated-leg-curl/3.webp",
     sourceSha256:
       "70f869403da2563c05f699bba14039e6d83db3cd8ea1a75db1d9d34759b2ba2b",
-    sha256: "b97bd26dba78442a3108dc4dcf32254c63b2f7589f047efa144791f679bc8c69",
+    sha256: "97d48625b8f86e7232e34046eddc64895181d62eb8963b4ca23af4e2de699e78",
   },
   "seated-row": {
     src: "form-art/seated-row.webp",
@@ -1175,7 +1175,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/seated-row/4.webp",
     sourceSha256:
       "12939ce5692091bf728b20f5a27da1e6b0339ef5f1e470ae0092f5e02ea83139",
-    sha256: "82c054674a773e404d9b9af9276a0bd3acdcd014a7fdba7b7c55c8fa73276ec5",
+    sha256: "5ee02bdc3157812deb90cf67dd4a9e8e8e2171c6d474a65e77ae6c2c406de768",
   },
   "shoulder-press-machine": {
     src: "form-art/shoulder-press-machine.webp",
@@ -1185,7 +1185,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/shoulder-press-machine/4.webp",
     sourceSha256:
       "fb5fa9d4b3af6cc37be1e86ff78fa2771738466e83e51993e52f63da79292119",
-    sha256: "bbc1bfd66edce33ea2c21e55a34eff056ac16caef526ee818c576e92ac73def5",
+    sha256: "6c5717073fa94ca94fa088691fb32fad80b6b8cd840cd6ceb675608c3a8e68ef",
   },
   shrugs: {
     src: "form-art/shrugs.webp",
@@ -1195,7 +1195,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/shrugs/3.webp",
     sourceSha256:
       "c34de967cbeaf6b08394ed872afb2d6f816f9e7e15029c8b5baecce83f88d53f",
-    sha256: "5324a6abec4f1cfe086844ce723d02588e52ad66ae98c97e678063cd6b093eb1",
+    sha256: "6f2a694aae6cd698ee2f8a889b4d4391902ee6f0a5837a457e2cc52acbffbf4d",
   },
   "side-plank": {
     src: "form-art/side-plank.webp",
@@ -1215,7 +1215,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/single-arm-cable-pushdown/1.webp",
     sourceSha256:
       "f1611cdf73eeeca659f566f79f9682302783e3b060b1c01ad8681773d1e0084b",
-    sha256: "0e82e36ec86ed1800f1abf1a1aec59f8f5839e4149af7be107315b407a9e9d38",
+    sha256: "455b53aea9f10c1761896a0ebf35813072692b3ae50cf71dc367bce498bdeb13",
   },
   "single-arm-lat-pulldown": {
     src: "form-art/single-arm-lat-pulldown.webp",
@@ -1225,7 +1225,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/single-arm-lat-pulldown/1.webp",
     sourceSha256:
       "00acaac0ee82398e238403c18ed692739353af7a32f6b55273598907d5703de8",
-    sha256: "688175d2071ad289305d2c57b4d5027a769f52a33ee5de70db4036af1d67698b",
+    sha256: "807b3edddcbec0df5915144935faf89b9bf0004e8a52c2f83d5e228a06fa8d50",
   },
   "single-leg-calf-raise": {
     src: "form-art/single-leg-calf-raise.webp",
@@ -1235,7 +1235,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/single-leg-calf-raise/3.webp",
     sourceSha256:
       "622aea5f1aa5eb6bafd461cdc943c7acd339fa2de835f46d3e988a8f0dbfbccb",
-    sha256: "d0bddf21725e58ec2dd9de6c8c47e0f1b916b94c0e7c67b46703fb71af0727de",
+    sha256: "0891e6847a3eb8dda09e0ef74f0ba6dfaeea9c4b33a2502d5a35f9b8f9d7f86d",
   },
   "sissy-squat": {
     src: "form-art/sissy-squat.webp",
@@ -1255,7 +1255,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/ski-erg/1.webp",
     sourceSha256:
       "b04e5844c611b978d4ffc7e57b7bc7589d9de23d05496083fbbeabf45d47a187",
-    sha256: "55543637678994d0c1a42c5f5703409b11cc2040a6298c1bd21a2ebee296abb6",
+    sha256: "a51cc681a2ccc11cad4c32dcd96d1e03dda961738a387a81f723ce10ed2d471e",
   },
   "skull-crushers": {
     src: "form-art/skull-crushers.webp",
@@ -1265,7 +1265,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/skull-crushers/3.webp",
     sourceSha256:
       "4a519ff836818d94f0dc9b4b489b7c45ada0d0c634071e92df780f67fb4bb705",
-    sha256: "ae3a30b70f6987fb93f3fb6efc3b94576b66b9a9c83bae57bec5ff07a772f3b9",
+    sha256: "e609519f8bbcafcae38bb02f716f6a24fec0f61b461c2b1b59aef0de95940741",
   },
   "sled-push-pull": {
     src: "form-art/sled-push-pull.webp",
@@ -1275,7 +1275,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/sled-push-pull/1.webp",
     sourceSha256:
       "bbbc2ffcddbd8ae6d78366412d220605d7a9185613b50e09998cde7b1d581888",
-    sha256: "7248324d502a0fa4550b62b414546a64f7ec3207c6b81323ed72c300d7b981ba",
+    sha256: "2ee8a3ed4fc5577be5477c1bf88fcf37dd5bc623abafc9e9ca992ae2acf2937a",
   },
   "smith-bench-press": {
     src: "form-art/smith-bench-press.webp",
@@ -1285,7 +1285,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/smith-bench-press/1.webp",
     sourceSha256:
       "52294b1eeea13b40617864b306beb0eda2666fc07b047eaf09d96d1d0ba2cf4b",
-    sha256: "5f67508b37264bf8c75ccfaf7fb95f34ca5fbee4e0010b3f2f2fc3ad22d4cfad",
+    sha256: "49c242efacb4c8943f7095da9e5d8ab1fecbd5ccc9c7d5f49bd56e90a3957f27",
   },
   "smith-machine-squat": {
     src: "form-art/smith-machine-squat.webp",
@@ -1295,7 +1295,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/smith-machine-squat/3.webp",
     sourceSha256:
       "e03a0cf35c3d01e1f21b3f744c5b35f763a29f1e8ba57ee23e6478c180e85af7",
-    sha256: "07b27cef695ff514bd3f97a36f6f6e10fbbc70325abceac92ee61b4aa076af8d",
+    sha256: "c825b4d2317cd209e57ae38a44b322a47059b623274f2e07b49fa723c0291f47",
   },
   "smith-shoulder-press": {
     src: "form-art/smith-shoulder-press.webp",
@@ -1305,7 +1305,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/smith-shoulder-press/4.webp",
     sourceSha256:
       "1ca3e96b7710ded0de7ce3a385fc2e2de8401014534914592484b7d400df342d",
-    sha256: "ddfdc2f0a34d9251fe4eb696395a2edf517721d369dab7750a505202030ccb49",
+    sha256: "473c199bcd5cde8f8efb9ab1340394a76ba5c3ca6e04ef8e4e141f804b130978",
   },
   "spider-db-curl": {
     src: "form-art/spider-db-curl.webp",
@@ -1315,7 +1315,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/spider-db-curl/3.webp",
     sourceSha256:
       "8d0fc91c60caa95ad56d615ce4d6a6739d09465bd144847d16183a452e9da9e2",
-    sha256: "efb0f3b5935b94a476a6a45e80b5675c42c2be5f86b6f0384d9cfcf2f1d1eb0a",
+    sha256: "110bef4f52a51fad63ba63a1cd2c57c488758934054c5167ea1fdc37ddd27b3a",
   },
   "spin-bike": {
     src: "form-art/spin-bike.webp",
@@ -1325,7 +1325,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/spin-bike/1.webp",
     sourceSha256:
       "79d5b926e80e00d4e8fbbb78cdc54b9836e8b55ff8b06a16d680da9a3ddf9b4a",
-    sha256: "e3423a11fe970852b8006a691153015374ebde70765e3cfdb2201568cb1ba42b",
+    sha256: "a15427bcb7bc7aaffd3f7d5507a455155e780c62151173fadaf4435d612d3338",
   },
   squat: {
     src: "form-art/squat.webp",
@@ -1335,7 +1335,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/squat/4.webp",
     sourceSha256:
       "8ad391ffd14b4dbc743bdfd2dce6b33d7b9dd24e04def43651f1149d269affe0",
-    sha256: "5e728cd096996e296fffbaf7018202ff3e383e0937589a339b71f86f1714ac23",
+    sha256: "7eab0f90500887be46a215dd0da77237b709b213b7302c63697e5419e5770933",
   },
   stairmaster: {
     src: "form-art/stairmaster.webp",
@@ -1345,7 +1345,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/stairmaster/1.webp",
     sourceSha256:
       "7564f317c6a4493e268da1ac86f2f96496d3ff76187d37d256e61af3ebc1d158",
-    sha256: "0f877248c93e10819b9021731b911c79f943afcb5083616edd4e857e4c74d15f",
+    sha256: "016af343839e72939abd13e24be3feeca4c3c3d76350fb9121f651ebc4b82c54",
   },
   "standing-calf-raise": {
     src: "form-art/standing-calf-raise.webp",
@@ -1355,7 +1355,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/standing-calf-raise/3.webp",
     sourceSha256:
       "5874675a1bbbf1fdbcdbf2fc30bf0e9894fa3d926f9da21eb88bb027478a4caa",
-    sha256: "b34beba16d4ea6d1428f2af86aef06142ef66aee4540cc7125e9c1896d057d35",
+    sha256: "5c3485a828eb7e90374579d4a4a39eb25aa57d96657d3003816007394bf51f31",
   },
   "straight-arm-pulldown": {
     src: "form-art/straight-arm-pulldown.webp",
@@ -1365,7 +1365,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/straight-arm-pulldown/3.webp",
     sourceSha256:
       "a6cdbe21d807caab04cc9d9579e1eb67750bdba0c07b03d7885ade124c1c56db",
-    sha256: "404000eb6d7cb2e0687458de1adda68292f1088567ffff5d92bd46b56aa3369b",
+    sha256: "c84397430c5198e12aaa138debe408a4d5dbeab460bb0dfe5f294e4d6ff45ad5",
   },
   "sumo-deadlift": {
     src: "form-art/sumo-deadlift.webp",
@@ -1375,7 +1375,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/sumo-deadlift/1.webp",
     sourceSha256:
       "5e0cecc78744fa4d77a51fbe81e0dbf6f05506080af1557917f18081d02b217c",
-    sha256: "54f4a5455803848dae0c5eba48e28e32d43a14ab2e962b13f641715a0f14e9af",
+    sha256: "cc0010eb7e055f3e42b98bccc4491c541223eda28f6c703081437ae4e78d8a7b",
   },
   "superman-hold": {
     src: "form-art/superman-hold.webp",
@@ -1385,7 +1385,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/superman-hold/3.webp",
     sourceSha256:
       "7f236160a89b5ac2c30ddc988ff974138324ac194cb3f4b3d31adf6d5531f9b0",
-    sha256: "092e873030f502f5ae4382c64b2bbac5b38fe9127110836aab60d2c49b2b5ba2",
+    sha256: "373d4890aa33c160de533b38d5d16d042fd40259758ac29e0fb0402e291137cf",
   },
   swimming: {
     src: "form-art/swimming.webp",
@@ -1405,7 +1405,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/t-bar-row/4.webp",
     sourceSha256:
       "86be3eac4e67d897487fe067e7928156c11327ce1443dc298533bef8af2140e4",
-    sha256: "b94cc100bed07b2fc0c98f464fb4a2579e3d198101d3251119c3cb5a02239dba",
+    sha256: "05baeaf0e5b1b3f8a7492956308e6915b6db24daf03b7a961c22059842f097c4",
   },
   thrusters: {
     src: "form-art/thrusters.webp",
@@ -1415,7 +1415,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/thrusters/5.webp",
     sourceSha256:
       "51ab5df1dc025f2672951c22df00c781a74128c5572716f2f1c57e163be58372",
-    sha256: "4bb5183a9690fca10783e8c0a4006a43caf4b9437525d37b07a1e2ebc3407c46",
+    sha256: "6f4683f949b282103fbce15b62bc4d2a816179ecbc1e29ddf839714ce9921d6d",
   },
   "toe-touches": {
     src: "form-art/toe-touches.webp",
@@ -1435,7 +1435,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/trap-bar-deadlift/1.webp",
     sourceSha256:
       "207c628d2e29d21a1423b3f1bfa2d2085c816005f84389c7c7a5cd10428478b2",
-    sha256: "b313205493031026ad0a038ba888d062104305c9a1924e716c9ed3ea3de863a0",
+    sha256: "1596f66fcae4672f0e63f56d7ac3cfe39492fb28fe8d5c1434c509612f4751b0",
   },
   treadmill: {
     src: "form-art/treadmill.webp",
@@ -1445,7 +1445,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/treadmill/1.webp",
     sourceSha256:
       "de9ee7dd4cb434ec0f04bfcf55ae1ade4e77ccfa179c5be7e734e200e1b316fd",
-    sha256: "382d460e1c8bc3c3f79d67da5f2bd25f74789bdfb80edef23448d8ed39863963",
+    sha256: "b11a5fdaa71d45e8502a96ff141c6ab0962ccaa3ef95848eea42f1634715a4df",
   },
   "tricep-dips": {
     src: "form-art/tricep-dips.webp",
@@ -1455,7 +1455,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/tricep-dips/1.webp",
     sourceSha256:
       "8cab9532cfdff0498edc2cea56318f72fe45ba43a7cbb44c61254b6aa2f76eff",
-    sha256: "592599f5be8cb0b2ccdca22f94409b6e21f88652925e8fb80541604f016afe9a",
+    sha256: "19f97d7fc8011a4d26d92273fa14e3a466ce2b5a529b363744ae0c1701793e1f",
   },
   "tricep-kickback": {
     src: "form-art/tricep-kickback.webp",
@@ -1465,7 +1465,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/tricep-kickback/3.webp",
     sourceSha256:
       "aa4a63087729c2988bffbe6397bdc1d0d5e3a66ffe21d2cdae60b77735016a1e",
-    sha256: "ab2bababb52e550c76dacba42a68a45e1ffed58c31da7b98c5516179aea22a1c",
+    sha256: "75c54212be88633017b80198af05875092449774d6f5a6a2609f375f9a26140a",
   },
   "turkish-get-up": {
     src: "form-art/turkish-get-up.webp",
@@ -1485,7 +1485,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/walking-dumbbell-lunges/1.webp",
     sourceSha256:
       "3a885a41f866c8a16c5acf6abf5f9052f772b952dc2fae11e36851209d3ec4d5",
-    sha256: "4bc2139cabf4909f7889cc0b958f436436094ca6ea6ff47cb9ba39b4e7bcd1d3",
+    sha256: "41f1087b4543ddeeac454c90fac1901785f8da34452c4e05f0d0feff19fbcf0d",
   },
   "weighted-chest-dip": {
     src: "form-art/weighted-chest-dip.webp",
@@ -1495,7 +1495,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/weighted-chest-dip/1.webp",
     sourceSha256:
       "8cf13f8b5acd883aa7cf77ab5895db23afd9bc356032d78698051b6c6c5fb756",
-    sha256: "1da136427e1fff755c4e6dd773b6f65894b1feab80f4723ff026d9e62b2b093b",
+    sha256: "19e7b3b60aea34e63b4d255d573c1e6f5432f621fbeacca81ff5d59c375f46bf",
   },
   "weighted-plank": {
     src: "form-art/weighted-plank.webp",
@@ -1505,7 +1505,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/weighted-plank/3.webp",
     sourceSha256:
       "d321f8d16d60612e96c6b131289612acd4e09930f37964b207e8483577e76d63",
-    sha256: "89705b9fdeaabf4f4a32e21520495be8019b0c670007a256e066120101d9aa8d",
+    sha256: "c0c76d5b7ebfc24da52b551d8b523d4842948b3c6459497e55d04742be602ab7",
   },
   "weighted-push-ups": {
     src: "form-art/weighted-push-ups.webp",
@@ -1525,7 +1525,7 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/zercher-squat/3.webp",
     sourceSha256:
       "7404d17ac511aa64af915ce5ec7866914862db577f770798f977b54d57c37ed5",
-    sha256: "606430a2123ceb7bf4b0210f2e48016519d0ebad44f89d8c7abfadec98e8f816",
+    sha256: "9fe2ab1a8b5646f891f4514b2709c216c702fe67d41f65f13be35321096f63be",
   },
   "zottman-curl": {
     src: "form-art/zottman-curl.webp",
@@ -1535,6 +1535,6 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     source: "form-frames/zottman-curl/3.webp",
     sourceSha256:
       "c365331a769547652d3cd824f5fb923b69ad180e2d39bfae8c32bd4c81ba4867",
-    sha256: "27f673326bf0ccb86e30a10d198301445acee63aa2cbfcbd422eb7cd28858d90",
+    sha256: "8bb66b667b2b6d6588378414a41a36a07dbae94c0548aa72b132d2f4352c1578",
   },
 };
