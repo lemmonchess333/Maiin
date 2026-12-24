@@ -16,6 +16,7 @@ import {
   type BulkImportProgress,
 } from "@/lib/bulkImportWrite";
 import { localDateString } from "@/lib/dateHelpers";
+import { noteWeightsChanged } from "@/lib/weightQueue";
 import {
   lbToKg,
   stonePoundsToKg,
@@ -523,7 +524,12 @@ export async function importBodyweightCsv(
     };
   });
 
-  await commitBulkImportWrites(uid, writes, options.onProgress);
+  try {
+    await commitBulkImportWrites(uid, writes, options.onProgress);
+  } finally {
+    // Some may be saved even when a later one failed.
+    noteWeightsChanged();
+  }
 
   return {
     importedCount: parsed.entries.length,

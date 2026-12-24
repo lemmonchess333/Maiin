@@ -68,7 +68,17 @@ export function usePerformanceWeeks(maxWeeks: number = 12) {
           )
           .sort(sortAsc);
 
-        setLoaded({ uid, maxWeeks, request, failed: false, docs: next });
+        // A page coming back asks again and is told the same: the scores it
+        // shows stay, so it is not drawn again for them.
+        setLoaded((shown) =>
+          shown?.uid === uid &&
+          shown.maxWeeks === maxWeeks &&
+          shown.request === request &&
+          !shown.failed &&
+          JSON.stringify(shown.docs) === JSON.stringify(next)
+            ? shown
+            : { uid, maxWeeks, request, failed: false, docs: next }
+        );
       },
       () => {
         if (!cancelled)
