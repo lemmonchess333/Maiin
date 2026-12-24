@@ -266,12 +266,34 @@ describe("useEffectiveTargets — what a free account's day moves", () => {
     expect(pro.trainingFuel.proteinDeltaG).toBe(
       Math.max(0, pro.protein - free.protein)
     );
+    // The free account is told what Pro would add, not what it got.
+    expect(free.trainingFuel.proCarbDeltaG).toBe(pro.carbs - free.carbs);
     // Both still reconcile to the (flat) calorie target.
     for (const t of [free, pro]) {
       expect(
         Math.abs(t.protein * 4 + t.carbs * 4 + t.fat * 9 - t.finalTarget)
       ).toBeLessThanOrEqual(2);
     }
+  });
+
+  it("a cut with no fat to spare: Pro would add nothing on a moderate day", () => {
+    h.profile = makeProfile({
+      weightKg: 80,
+      targetCalories: 1800,
+      subscriptionTier: "free",
+      weekSchedule: ALL_LIFT,
+    });
+    seedFirestore({
+      [PROGRAM_DOC]: makeProgram({
+        primaryGoal: "hypertrophy",
+        currentPhase: "progression",
+        weekNumber: 2,
+        workouts: [liftDay("Upper", 4, 4, 8)],
+      }) as unknown as Record<string, unknown>,
+    });
+    const cut = renderHook(() => useEffectiveTargets()).result.current;
+    expect(cut.trainingFuel.intensity).toBe("MODERATE");
+    expect(cut.trainingFuel.proCarbDeltaG).toBe(0);
   });
 
   it("rest day: trainingFuel is not eligible and has zero deltas", () => {

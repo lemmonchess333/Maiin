@@ -275,6 +275,7 @@ export default function HeroDrillDownSheet({
   const [macroPaywallQueued, setMacroPaywallQueued] = useState(false);
   const fuel = dailyTargets.trainingFuel;
   const showsShift = isPro || fuel.applied;
+  const offersShift = fuel.intensity !== "REST" && fuel.proCarbDeltaG > 0;
   // "Stay at" is only true on a day whose calories nothing moved.
   const caloriesLead = dailyTargets.calorieMove
     ? "Today’s target is"
@@ -479,8 +480,9 @@ export default function HeroDrillDownSheet({
             user's own numbers lead the sheet. A split that moved shows the
             exact delta, on a free account's carb-load and long-run days too;
             otherwise free gets an honest capability gate that never claims an
-            unapplied change, and only on a day with a session in it. */}
-          {fuel.eligible && (showsShift || fuel.intensity !== "REST") && (
+            unapplied change, and only on a day with a session in it whose
+            split Pro would move: on a cut there is often no fat to spare. */}
+          {fuel.eligible && (showsShift || offersShift) && (
             <section
               aria-label="Training-aware fuel"
               className="rounded-xl bg-muted/50 p-3 space-y-2"
@@ -548,9 +550,8 @@ export default function HeroDrillDownSheet({
               ) : (
                 <>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    {dailyTargets.targetTooAggressive
-                      ? "Today is a training day. Pro protects protein and essential fat first within a tight calorie target."
-                      : "Today is a training day. Pro shifts carbs up and fat down while keeping calories steady."}
+                    Today is a training day. Pro shifts carbs up and fat down
+                    while keeping calories steady.
                   </p>
                   <Button
                     variant="ghost"

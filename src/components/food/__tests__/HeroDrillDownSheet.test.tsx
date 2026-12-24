@@ -58,6 +58,7 @@ const fuel = (o: Partial<TrainingFuelAdjustment>): TrainingFuelAdjustment => ({
   carbDeltaG: 0,
   fatDeltaG: 0,
   proteinDeltaG: 0,
+  proCarbDeltaG: 40,
   ...o,
 });
 
@@ -178,6 +179,20 @@ describe("HeroDrillDownSheet — training-aware fuel", () => {
     expect(
       screen.getByRole("button", { name: /See training-aware macros/i })
     ).toBeInTheDocument();
+  });
+
+  it("free day whose split Pro would not move: nothing is sold", () => {
+    render(
+      <Harness
+        dailyTargets={targets({
+          trainingFuel: fuel({ applied: false, proCarbDeltaG: 0 }),
+        })}
+      />
+    );
+    expect(screen.queryByLabelText("Training-aware fuel")).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /training-aware macros/i })
+    ).toBeNull();
   });
 
   it("free carb-load day: the shift is theirs, so it is shown and nothing is sold", () => {

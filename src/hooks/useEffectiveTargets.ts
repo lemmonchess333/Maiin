@@ -80,6 +80,10 @@ export interface TrainingFuelAdjustment {
   carbDeltaG: number;
   fatDeltaG: number;
   proteinDeltaG: number;
+  /** The carbs Pro's split adds to this day at the same calories, applied
+   *  or not. 0 where there is no fat above the floor to move, which on a
+   *  cut can be every day but the hardest. */
+  proCarbDeltaG: number;
 }
 
 export interface EffectiveTargets {
@@ -483,6 +487,18 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
         )
       : { protein, carbs, fat };
     const carbDeltaG = Math.max(0, carbs - restSplit.carbs);
+    const proCarbs = profile
+      ? getAdjustedTargets(
+          {
+            ...profile,
+            customCalorieTarget: undefined,
+            targetCalories: finalTarget,
+          },
+          planned.dayType,
+          programForNutrition,
+          fueledIntensity
+        ).carbs
+      : carbs;
     const fatDeltaG = Math.max(0, restSplit.fat - fat);
     const proteinDeltaG = Math.max(0, protein - restSplit.protein);
     const trainingFuel: TrainingFuelAdjustment = {
@@ -496,6 +512,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       carbDeltaG,
       fatDeltaG,
       proteinDeltaG,
+      proCarbDeltaG: Math.max(carbDeltaG, proCarbs - restSplit.carbs),
     };
 
     const signals = trainingSignalsForNutrition(programForNutrition);

@@ -13,6 +13,7 @@ const looker = (over: Partial<ProLooker> = {}): ProLooker => ({
   asked: null,
   proRace: false,
   readsMeals: false,
+  refusedAi: false,
   pinnedTarget: false,
   longHistory: false,
   macrosShift: true,
@@ -53,13 +54,27 @@ describe("orderProJobs", () => {
     expect(jobs.at(-1)).toBe("adaptive_target");
   });
 
-  it("leaves out macros that would not move, unless they asked", () => {
-    expect(orderProJobs(looker({ macrosShift: false }))).not.toContain(
+  it("leaves out macros that would not move, asked for or not", () => {
+    for (const asked of [null, "training_macros"] as const)
+      expect(
+        orderProJobs(looker({ macrosShift: false, asked }))
+      ).not.toContain("training_macros");
+    expect(orderProJobs(looker({ asked: "training_macros" }))[0]).toBe(
       "training_macros"
     );
+  });
+
+  it("someone who said no to AI meets it last, whatever else they do", () => {
+    const pinned = orderProJobs(looker({ refusedAi: true, pinnedTarget: true }));
+    expect(pinned[0]).toBe("training_macros");
+    expect(pinned.at(-1)).toBe("ai_meals");
+    const lifter = orderProJobs(looker({ refusedAi: true }));
+    expect(lifter[0]).toBe("adaptive_target");
+    expect(lifter.at(-1)).toBe("ai_meals");
+    // Unless they came through the scanner's own lock.
     expect(
-      orderProJobs(looker({ macrosShift: false, asked: "training_macros" }))[0]
-    ).toBe("training_macros");
+      orderProJobs(looker({ refusedAi: true, asked: "ai_meals" }))[0]
+    ).toBe("ai_meals");
   });
 
   it("names every job once for everybody else", () => {
@@ -98,10 +113,30 @@ describe("proLooker", () => {
         customCalorieTarget: 2000,
       })
     ).toMatchObject({ proRace: true, readsMeals: true, pinnedTarget: true });
-    // Not asked is not a yes.
+    // Not asked is not a yes, nor a no.
     expect(
       read({ raceGoal: { distance: "10k", targetDate: "2027-04-25" } })
-    ).toMatchObject({ proRace: false, readsMeals: false, pinnedTarget: false });
+    ).toMatchObject({
+      proRace: false,
+      readsMeals: false,
+      refusedAi: false,
+      pinnedTarget: false,
+    });
+    expect(read({ aiAnalysisEnabled: false })).toMatchObject({
+      readsMeals: false,
+      refusedAi: true,
+    });
+  });
+
+  it("sells no macro shift to 80 kg on a 1,800 kcal cut whose days would not move", () => {
+    const cut = {
+      primaryGoal: "lose_weight",
+      sex: "male",
+      weightKg: 80,
+      targetCalories: 1800,
+    };
+    expect(read(cut).macrosShift).toBe(false);
+    expect(orderProJobs(read(cut))).not.toContain("training_macros");
   });
 
   it("has a long history once free charts no longer reach the start", () => {

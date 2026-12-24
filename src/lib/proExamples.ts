@@ -171,6 +171,18 @@ export function trainingDayMacros(
   };
 }
 
+/** Whether any training day of theirs could shift, as Food's own gate works
+ *  it out for the day. The hardest day has the lowest fat floor, so if it
+ *  would not move, none would. */
+export function macrosCouldShift(
+  profile: UserProfile | null | undefined
+): boolean {
+  if (!profile?.targetCalories && !profile?.customCalorieTarget) return false;
+  const carbs = (tier: DayIntensity) =>
+    getAdjustedTargets(profile, "lift", undefined, tier).carbs;
+  return carbs("HARD") > carbs("REST");
+}
+
 export interface LiftExample {
   name: string;
   first: TopSet;

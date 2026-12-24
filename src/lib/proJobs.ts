@@ -14,7 +14,11 @@
  */
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
 import { isProRaceDistance } from "@/lib/racePlanAccess";
-import { FREE_CHART_DAYS, trainingDayMacros } from "@/lib/proExamples";
+import {
+  FREE_CHART_DAYS,
+  macrosCouldShift,
+  trainingDayMacros,
+} from "@/lib/proExamples";
 import { startDayKey } from "@/lib/startDay";
 import { trainingKind } from "@/lib/trainingKind";
 import type { UserProfile } from "@/lib/auth";
@@ -28,13 +32,17 @@ export interface ProLooker {
   proRace: boolean;
   /** They have said yes to meals being read by AI. */
   readsMeals: boolean;
+  /** They were asked and said no. */
+  refusedAi: boolean;
   /** They set their calorie target by hand, which Pro never moves. */
   pinnedTarget: boolean;
   /** They lift or run, and have been here longer than the free charts
    *  reach. */
   longHistory: boolean;
   /** Pro would move their macros on a training day. For many people losing
-   *  weight there is no fat to move, so the job is not offered to them. */
+   *  weight there is no fat to move, so the job is not offered to them, not
+   *  even when they asked. Asked from Food, which offers it on a day that
+   *  would move, their hardest day counts (`macrosCouldShift`). */
   macrosShift: boolean;
 }
 
@@ -50,30 +58,35 @@ export function proLooker(
     asked,
     proRace: isProRaceDistance(profile?.raceGoal?.distance),
     readsMeals: profile?.aiAnalysisEnabled === true,
+    refusedAi: profile?.aiAnalysisEnabled === false,
     pinnedTarget: !!profile?.customCalorieTarget,
     longHistory:
       (lifts || runs) &&
       startDay !== null &&
       startDay < localDateString(addLocalDays(now, -FREE_CHART_DAYS)),
-    macrosShift: trainingDayMacros(profile) !== null,
+    macrosShift:
+      trainingDayMacros(profile) !== null ||
+      (asked === "training_macros" && macrosCouldShift(profile)),
   };
 }
 
 /** Pro's jobs for this person, strongest first. Every job is here, each
- *  once, except macros that would not move. */
+ *  once, except macros that would not move. Meals read by AI come last for
+ *  someone who said no to it, unless its own lock brought them. */
 export function orderProJobs(looker: ProLooker): ProJob[] {
   const order: (ProJob | false | null | undefined)[] = [
-    looker.asked,
+    (looker.asked !== "training_macros" || looker.macrosShift) && looker.asked,
     looker.proRace && "race_plan",
     looker.readsMeals && "ai_meals",
     !looker.pinnedTarget && "adaptive_target",
     looker.longHistory && "long_charts",
-    "ai_meals",
+    !looker.refusedAi && "ai_meals",
     looker.macrosShift && "training_macros",
     "long_charts",
     "readiness",
     "race_plan",
     "adaptive_target",
+    "ai_meals",
   ];
   return [...new Set(order.filter((job): job is ProJob => !!job))];
 }
