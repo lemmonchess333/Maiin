@@ -57,7 +57,7 @@ export default function WidgetsRow({ sessions }: { sessions: number }) {
             Widgets
           </span>
           <span className="block break-words text-sm font-semibold text-foreground">
-            Your day on your iPhone’s Home Screen
+            Your day on your Home Screen
           </span>
         </span>
         <ChevronRight

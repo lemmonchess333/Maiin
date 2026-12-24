@@ -214,6 +214,13 @@ has a chevron down; one that leaves the app has none. What a page is for comes
 first and largest: Nutrition leads with the target in use. A mistake is said
 under its field, not in a toast (`settingsRows.test.ts`).
 
+A sheet that sets how much of a food was eaten says what that comes to first:
+`PortionFigures`, the calories large with the three macros named under them, and
+the amount below in a field that holds its unit (`FigureField`,
+`PortionAmountField`). A food from search, Log again, Copy to another day and a
+recipe all use it. A name the pantry already holds is refused under the name
+(`FoodNameField`).
+
 Shadows flip automatically between light drop-shadows and dark lit rims
 (`tokens.css`). Never use raw `shadow-card` (Tailwind no-op trap) or ad-hoc
 `shadow-[...]` drop shadows.

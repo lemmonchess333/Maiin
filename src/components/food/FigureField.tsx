@@ -64,7 +64,10 @@ export default function FigureField({
           className={cn(
             "ds-input text-right placeholder:font-normal [appearance:textfield] disabled:opacity-60 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
             large
-              ? "h-16 py-0 pr-[3.9rem] text-2xl font-bold"
+              ? cn(
+                  "h-16 py-0 text-2xl font-bold",
+                  unit && unit.length > 1 ? "pr-[3.9rem]" : "pr-[2.4rem]"
+                )
               : !unit
                 ? "px-[12px] font-semibold"
                 : unit.length > 1

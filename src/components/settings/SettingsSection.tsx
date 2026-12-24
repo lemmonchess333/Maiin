@@ -120,7 +120,9 @@ export default function SettingsSection({
         >
           {compactTitle ? title : ""}
         </span>
-        <span className="w-16 shrink-0" aria-hidden="true" />
+        {/* Centres the title, and gives way to it first: at larger text it
+            cut "Lift plan" short with room to its right. */}
+        <span className="w-16 min-w-0 shrink-[999]" aria-hidden="true" />
       </div>
 
       <header className="@container space-y-1">

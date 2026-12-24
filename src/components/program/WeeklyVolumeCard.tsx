@@ -112,7 +112,7 @@ export default function WeeklyVolumeCard({
   const lowCount = rows.filter(({ status }) => status === "low").length;
   const summary =
     lowCount === 0
-      ? "all muscles on target"
+      ? "All muscles on target"
       : `${lowCount} ${lowCount === 1 ? "muscle" : "muscles"} below target`;
 
   return (
@@ -127,16 +127,14 @@ export default function WeeklyVolumeCard({
           <span className="block text-base font-semibold text-foreground">
             Weekly volume
           </span>
-          <span className="block text-xs text-muted-foreground">
-            {/* -strong step, not the identity: 13px text (DS2). */}
-            <span
-              style={{
-                color: lowCount > 0 ? "hsl(var(--warning-strong))" : undefined,
-              }}
-            >
-              {summary}
-            </span>{" "}
-            · targets for your days and time
+          {/* -strong step, not the identity: 13px text (DS2). */}
+          <span
+            className="block text-xs text-muted-foreground"
+            style={{
+              color: lowCount > 0 ? "hsl(var(--warning-strong))" : undefined,
+            }}
+          >
+            {summary}
           </span>
         </span>
         <ChevronDown
@@ -148,7 +146,7 @@ export default function WeeklyVolumeCard({
         />
       </button>
       <Collapse open={expanded}>
-        <ul className="space-y-3 pt-2">
+        <ul className="space-y-3 pt-3">
           {rows.map(({ muscle, sets, landmark, status }) => {
             // Bar fills relative to the top of the band (high), capped at 100%.
             const pct = Math.min(100, (sets / landmark.high) * 100);
@@ -179,6 +177,9 @@ export default function WeeklyVolumeCard({
             );
           })}
         </ul>
+        <p className="pt-3 text-xs text-muted-foreground">
+          Sets a week, against targets for your days and time.
+        </p>
       </Collapse>
     </Card>
   );

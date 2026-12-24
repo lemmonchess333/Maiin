@@ -438,7 +438,7 @@ export default function ShoesManager() {
           <div
             role="group"
             aria-label={`Rotation role for ${shoe.name}`}
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap gap-1.5"
           >
             {SHOE_ROLES.map((role) => {
               const active = roles[shoe.id] === role;
@@ -453,7 +453,9 @@ export default function ShoesManager() {
                     assignRole(shoe.id, active ? null : role);
                   }}
                   className={cn(
-                    "rounded-full px-3 text-sm",
+                    /* Five on one line at 393: "Recovery" alone under four read
+                       as a different kind of thing. */
+                    "rounded-full px-[10px] text-xs",
                     active
                       ? "bg-segment-selected font-semibold text-segment-selected-foreground hover:bg-segment-selected"
                       : "font-medium"

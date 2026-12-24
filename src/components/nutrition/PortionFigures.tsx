@@ -27,7 +27,7 @@ export default function PortionFigures({
   caloriesClassName?: string;
 }) {
   return (
-    <div>
+    <div className="@container">
       <p className={cn("origin-left", caloriesClassName)}>
         <span className="font-figure text-hero font-bold text-foreground">
           {figures ? formatCalories(figures.calories) : "–"}
@@ -38,7 +38,11 @@ export default function PortionFigures({
         {(["protein", "carbs", "fat"] as const).map((macro) => (
           <div key={macro} className="min-w-0">
             <dt className="flex items-center gap-1 text-sm text-muted-foreground">
-              <MacroSwatch macro={macro} />
+              {/* Gives its room to the word at larger text on a small phone,
+                  where "Protein" ran into the next macro's mark. */}
+              <span className="flex shrink-0 @max-[16em]:hidden">
+                <MacroSwatch macro={macro} />
+              </span>
               {MACRO_NAME[macro]}
             </dt>
             <dd className="text-base font-semibold text-foreground">

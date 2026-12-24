@@ -366,7 +366,9 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   themselves) → HealthRunsRow (runs from Apple Health: the one offer to
   a plan with running, the question, then a line for runs added since;
   Run31) → YearRecapRow (the week before a yearly Pro renewal, the
-  year and what Pro did, opened on tap; App1 Q56) → VerifyEmailBanner (until the address is verified) →
+  year and what Pro did, opened on tap; App1 Q56) → WidgetsRow (the
+  widgets, offered once from the third session; last in the education
+  lane) → VerifyEmailBanner (until the address is verified) →
   TodayEnergy → WaterCard → WeightTile →
   HomeProOffer (the page's one Pro offer, under everything else: owner,
   28 November 2026; the store trial's charge reminder, `TrialEndingStrip`,
