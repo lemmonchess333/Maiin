@@ -824,8 +824,9 @@ export default function RecipeBuilderSheet({
 
           {onDelete && (
             <Button
-              variant="destructive"
+              variant="ghost"
               fullWidth
+              className="text-destructive-strong"
               disabled={saving}
               onClick={() => {
                 haptic("light");

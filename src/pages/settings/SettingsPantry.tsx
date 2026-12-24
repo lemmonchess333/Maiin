@@ -159,6 +159,7 @@ function PantryFoodSheet({
       key={key}
       id={`pantry-${key}`}
       type="text"
+      large={key === "calories"}
       label={label}
       unit={unit}
       ariaLabel={`${label} (${unit})`}
@@ -238,8 +239,9 @@ function PantryFoodSheet({
             The figures are for one serving, which is what a tap logs.
           </p>
           <Button
-            variant="destructive"
+            variant="ghost"
             fullWidth
+            className="text-destructive-strong"
             disabled={saving}
             onClick={() => {
               haptic("light");
