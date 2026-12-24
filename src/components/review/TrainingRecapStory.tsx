@@ -511,7 +511,7 @@ export default function TrainingRecapStory({
                       Check your connection and try again.
                     </p>
                     <div className="mt-auto space-y-2 pt-8">
-                      <Button fullWidth onClick={retry}>
+                      <Button variant="neutral" fullWidth onClick={retry}>
                         Try again
                       </Button>
                       <Button variant="ghost" fullWidth onClick={onClose}>

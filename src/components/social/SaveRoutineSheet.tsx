@@ -253,6 +253,7 @@ export default function SaveRoutineSheet({
               </span>
             ) : (
               <Button
+                variant="neutral"
                 className="flex-1"
                 onClick={handleSave}
                 loading={saving}
