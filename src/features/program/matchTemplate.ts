@@ -280,10 +280,12 @@ export function keepSameLifts(
       const was = before[d]?.exercises[e];
       if (!was?.swappedFrom || !ex.swappedFrom) return ex;
       // Or on the step above the push-up or pull-up they had come down to
-      // (H5).
+      // (H5). One a sore area put there isn't their step: the pike push-up
+      // comes back once the shoulder is fine.
       const same =
         was.exerciseId === ex.exerciseId ||
-        ((isPushUpStep(was.exerciseId) || previous.pullUps === pullUps) &&
+        (!isInjurySwapNote(was.notes) &&
+          (isPushUpStep(was.exerciseId) || previous.pullUps === pullUps) &&
           stepsFrom(ex.exerciseId, "easier").includes(was.exerciseId));
       const { notes, ...rest } = same ? { ...was, notes: ex.notes } : ex;
       const said =
