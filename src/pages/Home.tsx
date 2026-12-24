@@ -41,6 +41,7 @@ import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { recordHomeReady } from "@/lib/perfTelemetry";
 import NewBadgeRow from "@/components/home/NewBadgeRow";
 import HealthRunsRow from "@/components/home/HealthRunsRow";
+import WidgetsRow from "@/components/home/WidgetsRow";
 import YearRecapRow from "@/components/home/YearRecapRow";
 
 import { useSubscription } from "@/lib/subscription";
@@ -1677,6 +1678,17 @@ export default function Home() {
           (App1 Q56). Renders nothing for anyone else. */}
           <SectionErrorBoundary sectionName="year-recap">
             <YearRecapRow />
+          </SectionErrorBoundary>
+
+          {/* The iPhone's widgets, offered once from the third session in
+          the lists Home already holds. */}
+          <SectionErrorBoundary sectionName="widgets">
+            <WidgetsRow
+              sessions={
+                workouts.filter(isFirstWeekWorkoutEligible).length +
+                savedRuns.length
+              }
+            />
           </SectionErrorBoundary>
 
           {/* Email accounts verify after the plan; this asks, under today's
