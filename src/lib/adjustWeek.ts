@@ -270,8 +270,8 @@ export interface CrowdedWeekContext {
   /** Whether a run is done: a saved run or a mark covers it (the claim
    *  map's answer; the run day's own status does not say). */
   isDone: (runDayId: string) => boolean;
-  /** The runner is coming back from three weeks or more off, and the plan
-   *  has already cut the week. */
+  /** The runner is in the weeks back from time off, or a long break is
+   *  still on, and the plan has already cut the week. */
   returning: boolean;
 }
 
@@ -300,8 +300,8 @@ function crowdedRun(rd: ScheduledRunDay): CrowdedRun | null {
 }
 
 /** The runs still to do from today, and the ones already missed, by day;
- *  null where the week isn't one to cut: race week and a week back from a
- *  long break are already cut. */
+ *  null where the week isn't one to cut: race week and a week back from time
+ *  off are already cut. */
 function crowdedWeekRuns(
   runDays: readonly ScheduledRunDay[],
   todayKey: string,
