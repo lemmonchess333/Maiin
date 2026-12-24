@@ -1653,6 +1653,10 @@ html.launching [data-brand-mark] {
 .dark .photo-hero {
   padding-bottom: 4px;
 }
+/* The head of a page that is read under it (a Space). */
+.photo-hero--short {
+  min-height: calc(clamp(320px, 46svh, 420px) - var(--cover-top, 0px));
+}
 /* Behind the page and its header, which are drawn over it: the hero makes
    no stacking context, and nothing above it may (a transform on a parent
    would also move the photograph's edges to that parent's). */
@@ -1747,6 +1751,27 @@ html.launching [data-brand-mark] {
     hsl(var(--cover-ground) / 0.2) 60px,
     hsl(var(--cover-ground) / 0.62) 140px,
     hsl(var(--cover-ground) / 0.84) 210px,
+    hsl(var(--cover-ground)) 100%
+  );
+}
+/* A short one has discs of their own at its top, not words, so only the
+   status bar is shaded there, and the words' shade starts nearer them:
+   both at full height left no part of the picture as it was taken. */
+.photo-hero--short > .photo-hero__photo::after {
+  height: calc(var(--safe-top) + 72px);
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0.55) 0,
+    hsl(var(--cover-ground) / 0) 100%
+  );
+}
+.photo-hero--short > .photo-hero__photo::before {
+  height: calc(var(--cover-words, 230px) + 70px + var(--cover-foot, 0px));
+  background: linear-gradient(
+    to bottom,
+    hsl(var(--cover-ground) / 0) 0,
+    hsl(var(--cover-ground) / 0.6) 80px,
+    hsl(var(--cover-ground) / 0.84) 150px,
     hsl(var(--cover-ground)) 100%
   );
 }
