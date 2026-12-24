@@ -19,7 +19,7 @@ const track = buildFlyoverTrack(
   300,
   1_220
 )!;
-const INK = { trail: "#FF5D7A", tip: "#FFD27A", runner: "#FFFFFF" };
+const INK = { trail: "#FF5D7A", tail: "#FFF1DE", runner: "#FFFFFF" };
 
 interface Drawn {
   features: { properties: { part: string } }[];

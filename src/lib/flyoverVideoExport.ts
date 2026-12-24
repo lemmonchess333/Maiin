@@ -1,5 +1,5 @@
 import { burnBasemapCredit } from "@/lib/basemap";
-import { FLYOVER_INK } from "@/lib/flyoverStyle";
+import { LINE } from "@/lib/flyover/light";
 import { MARK_BAR, MARK_STEM } from "@/lib/brandMark";
 import { THEME } from "@/lib/theme";
 import { pickFlyoverVideoMimeType } from "@/lib/flyoverVideoSupport";
@@ -220,8 +220,8 @@ export function drawFlyoverExportFrame(
   const fillW = Math.max(8, barW * clamped);
   drawRoundedRect(ctx, padX, barY, fillW, 8, 4);
   const line = ctx.createLinearGradient(padX, 0, padX + fillW, 0);
-  line.addColorStop(0, FLYOVER_INK.trail);
-  line.addColorStop(1, FLYOVER_INK.tip);
+  line.addColorStop(0, LINE.trail);
+  line.addColorStop(1, LINE.tail);
   ctx.fillStyle = line;
   ctx.fill();
   ctx.restore();

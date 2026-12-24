@@ -37,7 +37,13 @@ const mapMock = vi.hoisted(() => ({
   /** What the map was made with. */
   made: vi.fn<(options: Record<string, unknown>) => void>(),
   remove: vi.fn(),
-  getCanvas: vi.fn(() => ({ width: 720, height: 1280 })),
+  // No graphics card behind it: what is asked of one is `cityPatch.test.ts`.
+  getCanvas: vi.fn(() => ({
+    width: 720,
+    height: 1280,
+    getContext: () => null,
+  })),
+  setPixelRatio: vi.fn(),
 }));
 
 vi.mock("@/lib/maplibreWorker", () => ({}));
@@ -101,12 +107,17 @@ vi.mock("maplibre-gl", () => {
     }
     loaded = () => true;
     isMoving = () => cameraMoving.value;
+    setVerticalFieldOfView = vi.fn();
+    setPixelRatio = mapMock.setPixelRatio;
+    triggerRepaint = vi.fn();
+    getStyle = () => ({ layers: [{ id: "ground" }] });
+    getLayer = (id: string) => (id === "buildings" ? { id } : undefined);
     on = mapMock.on;
     off = vi.fn();
     addSource = vi.fn();
-    addLayer = (layer: { type: string; failed?: boolean }) => {
+    addLayer = (layer: { type: string; failed?: boolean }, before?: string) => {
       if (ribbonFails.value && layer.type === "custom") layer.failed = true;
-      mapMock.addLayer(layer);
+      mapMock.addLayer(...(before ? [layer, before] : [layer]));
     };
     removeLayer = vi.fn();
     getSource = () => ({ setData: mapMock.setData });
@@ -728,6 +739,24 @@ describe("RunFlyoverModal: the finish's flight", () => {
       type: "fill-extrusion",
     });
     expect(style.layers.at(-1)!.layout).toBeUndefined();
+  });
+
+  it("puts the sky behind the ground, and the haze under the city", () => {
+    renderFinish();
+    const styled = mapMock.on.mock.calls.find(
+      ([event]) => event === "style.load"
+    )![1];
+    mapMock.addLayer.mockClear();
+    act(() => styled());
+    expect(
+      mapMock.addLayer.mock.calls.map(([layer, before]) => [
+        (layer as { id: string }).id,
+        before,
+      ])
+    ).toEqual([
+      ["flyover-sky", "ground"],
+      ["flyover-haze", "flyover-buildings"],
+    ]);
   });
 
   it("goes on from where it was when the phone takes the drawing away", () => {

@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import * as maplibregl from "maplibre-gl";
 import "@/lib/maplibreWorker";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -8,13 +14,27 @@ import {
   applyFlyoverTerrain,
 } from "@/lib/basemap";
 import {
-  FLYOVER_INK,
+  FLYOVER_BUILDINGS_ID,
   FLYOVER_ROADS_FROM,
+  FLYOVER_SHADOWS_ID,
+  flyoverHillshade,
   flyoverStyle,
 } from "@/lib/flyoverStyle";
+import { patchCity } from "@/lib/flyover/cityPatch";
 import { addPlainRibbon } from "@/lib/flyover/plainRibbon";
+import {
+  EFFECTS,
+  LEAST_PIXEL_RATIO,
+  QualityWatch,
+} from "@/lib/flyover/quality";
 import { RibbonLayer, type RunRibbon } from "@/lib/flyover/ribbonLayer";
-import type { FlightView, PlannedFlight } from "@/lib/flyover/flight";
+import { SkyLayer } from "@/lib/flyover/skyLayer";
+import {
+  LENS_DEG,
+  type FlightView,
+  type PlannedFlight,
+} from "@/lib/flyover/flight";
+import { LINE, type FlightLight } from "@/lib/flyover/light";
 import { logger } from "@/lib/logger";
 
 /** A route this hilly, metres from its lowest point to its highest, stands
@@ -47,12 +67,34 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
   ribbonRef: RefObject<RunRibbon | null>;
   /** The map has drawn, and the flight can start. */
   ready: boolean;
+  /** A frame of the flight took this long, ms: a phone that falls behind
+   *  has less of the light to draw. */
+  onFlightFrame: (gapMs: number) => void;
 } {
   const mapRef = useRef<maplibregl.Map | null>(null);
   const ribbonRef = useRef<RunRibbon | null>(null);
   const [ready, setReady] = useState(false);
   /** Which map this is, counted up for a new one. */
   const [made, setMade] = useState(0);
+  /** What this phone can carry, for as long as the flight is up. */
+  const [watch] = useState(() => new QualityWatch());
+  const applyQuality = useRef<() => void>(() => {});
+  const onFlightFrame = useCallback(
+    (gapMs: number) => {
+      if (watch.fly(gapMs)) applyQuality.current();
+    },
+    [watch]
+  );
+  useEffect(() => {
+    if (ready) return;
+    let last = 0;
+    let frame = requestAnimationFrame(function wait(at) {
+      if (last > 0) watch.rest(at - last);
+      last = at;
+      frame = requestAnimationFrame(wait);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [ready, watch]);
   /* Read as the map is made and as it draws, never watched: a new callback
      must not make the map again and start the flight over. */
   const latest = useRef(options);
@@ -64,17 +106,19 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const { track, cruiseMps } = flight;
+    const { track, cruiseMps, clock, light } = flight;
     const { still, openingView } = latest.current;
     const view = openingView();
+    const lat = track.points[0].lat;
+    const hills = track.reliefM >= HILLS_FROM_M;
 
     let map: maplibregl.Map;
     try {
       map = new maplibregl.Map({
         container,
-        style: flyoverStyle(),
+        style: flyoverStyle({ light, lat, hills }),
         ...view,
-        maxPitch: 68,
+        maxPitch: 75,
         attributionControl: false,
         interactive: true,
         pixelRatio: Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO),
@@ -84,8 +128,12 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
         zoomLevelsToOverscale: 8,
         // The flight comes back over ground it has flown.
         maxTileCacheZoomLevels: 20,
-        // Retain WebGL drawing buffer so 9:16 flyover video export composites crisp frames.
-        canvasContextAttributes: { preserveDrawingBuffer: true },
+        canvasContextAttributes: {
+          // Retain WebGL drawing buffer so 9:16 flyover video export composites crisp frames.
+          preserveDrawingBuffer: true,
+          // The far city is all edges a pixel wide, and they crawl without.
+          antialias: true,
+        },
       });
     } catch (error) {
       // No WebGL to draw with. The page under this is whole without it.
@@ -93,17 +141,45 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       latest.current.onFail();
       return;
     }
+    map.setVerticalFieldOfView(LENS_DEG);
     // The constructor takes no padding, and added with the first frame of
     // the flight it threw the runner 90 px up the screen.
     map.jumpTo(view);
     mapRef.current = map;
     const removeCredit = addBasemapCredit(map, "top-right");
 
-    const hills = track.reliefM >= HILLS_FROM_M;
+    const drop = (id: string) => {
+      if (map.getLayer(id)) map.removeLayer(id);
+    };
+    // Before the map has drawn anything, so none of it is drawn unlit.
+    const gl = map.getCanvas().getContext("webgl2");
+    const city = gl
+      ? patchCity(gl, light, lat, {
+          onLinked: (program) => sky.shine(gl, program),
+          // Without ours it is the buildings again, black and leaning.
+          onMissed: (part) => part === "shadows" && drop(FLYOVER_SHADOWS_ID),
+        })
+      : null;
+    const sky = new SkyLayer(light, {
+      still,
+      city: () => city?.programs ?? [],
+    });
     const ribbon = new RibbonLayer(track.points, {
-      ink: FLYOVER_INK,
+      ink: LINE,
+      casing: light.casing,
       cruiseMps,
       still,
+    });
+    applyQuality.current = () => {
+      const effects = EFFECTS[watch.quality];
+      sky.effects = effects;
+      if (!effects.shadows) drop(FLYOVER_SHADOWS_ID);
+      map.triggerRepaint();
+    };
+    // Fewer pixels is a new picture, so it waits for the next flight.
+    const stopWatching = clock.subscribe(() => {
+      if (clock.ms === 0 && watch.quality === "least")
+        map.setPixelRatio(LEAST_PIXEL_RATIO);
     });
     const onStyle = () => {
       // Not a setting MapLibre documents: it reads a stretched tile again
@@ -111,17 +187,25 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
       const source = map.getSource("basemap") as
         { reparseOverscaled?: boolean } | undefined;
       if (source?.reparseOverscaled) source.reparseOverscaled = false;
+      map.addLayer(sky, map.getStyle().layers[0].id);
+      map.addLayer(
+        sky.haze(),
+        map.getLayer(FLYOVER_SHADOWS_ID)
+          ? FLYOVER_SHADOWS_ID
+          : FLYOVER_BUILDINGS_ID
+      );
     };
     const onLoad = () => {
       map.addLayer(ribbon);
       if (ribbon.failed) {
         // A line of the map's own, which hills with buildings on them hide.
         map.removeLayer(ribbon.id);
-        ribbonRef.current = addPlainRibbon(map, track, FLYOVER_INK);
+        ribbonRef.current = addPlainRibbon(map, track, LINE);
       } else {
         ribbonRef.current = ribbon;
-        if (hills) layGround(map, true);
+        if (hills) layGround(map, light);
       }
+      applyQuality.current();
       latest.current.onDrawn();
       setReady(true);
     };
@@ -135,7 +219,7 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
     };
     const onError = (e: maplibregl.ErrorEvent) => {
       if ((e as { sourceId?: string }).sourceId === TERRAIN_DEM_SOURCE_ID)
-        layGround(map, false);
+        layGround(map, null);
     };
     map.on("style.load", onStyle);
     map.on("webglcontextrestored", onRestored);
@@ -144,22 +228,23 @@ export function useFlyoverMap(options: FlyoverMapOptions): {
     else map.once("load", onLoad);
 
     return () => {
+      stopWatching();
       removeCredit();
       map.remove();
       mapRef.current = null;
       ribbonRef.current = null;
     };
-  }, [flight, containerRef, made]);
+  }, [flight, containerRef, made, watch]);
 
-  return { mapRef, ribbonRef, ready };
+  return { mapRef, ribbonRef, ready, onFlightFrame };
 }
 
 /** The land as it really rises, under the city. No height tiles, no hills:
  *  the city stands on the flat, and nothing is said. */
-function layGround(map: maplibregl.Map, hills: boolean) {
+function layGround(map: maplibregl.Map, light: FlightLight | null) {
   applyFlyoverTerrain(map, {
-    enabled: hills,
-    darkMode: true,
+    enabled: light !== null,
+    shade: light ? flyoverHillshade(light) : undefined,
     beforeLayerId: FLYOVER_ROADS_FROM,
   });
 }

@@ -12,6 +12,7 @@ import {
   sampleFlyover,
 } from "@/lib/runFlyover";
 import { createFlightClock, momentOf } from "./clock";
+import { lightFor } from "./light";
 
 /** The run as it is flown. */
 export interface FlownRun {
@@ -33,7 +34,11 @@ export interface FlightView {
   padding: { top: number; bottom: number; left: number; right: number };
 }
 
-const CHASE_PITCH_DEG = 63;
+/** Low enough for the horizon to be in the picture, and the sky over it. */
+const CHASE_PITCH_DEG = 70;
+/** The lens, as tall as it sees. MapLibre's own 37 degrees is a long one: it
+ *  flattens a city, and shows no sky from here. */
+export const LENS_DEG = 50;
 export const OVERVIEW_PITCH_DEG = 40;
 /** How far the camera rises over the middle of the flight, zoom levels. */
 const CRUISE_RISE = 0.5;
@@ -67,6 +72,8 @@ export function planFlight(
     track,
     timing,
     clock,
+    /** The light the run had, which the whole map is drawn in. */
+    light: lightFor(run.points),
     padding,
     /** Metres of the run a second of film. */
     cruiseMps: track.totalDistM / (cruiseMs / 1000),

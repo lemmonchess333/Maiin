@@ -1,8 +1,8 @@
 /**
- * The flyover's map: OpenFreeMap's own data drawn at dusk, with the city's
- * buildings standing up. One look in both themes, as a film has: it plays
- * on the fixed dark stage (`--stage`), and its video is the same whoever
- * watches it.
+ * The flyover's map: OpenFreeMap's own data in the light the run had
+ * (`flyover/light.ts`), with the city's buildings standing up. One look in
+ * both themes, as a film has: it plays on the fixed dark stage (`--stage`),
+ * and its video is the same whoever watches it.
  *
  * It is a style of our own rather than the light or dark basemap
  * (`basemapStyle`), because neither carries buildings, and because it
@@ -13,26 +13,16 @@
 import type {
   ExpressionSpecification,
   FillExtrusionLayerSpecification,
+  HillshadeLayerSpecification,
   StyleSpecification,
 } from "maplibre-gl";
+import type { FlightLight } from "@/lib/flyover/light";
 
 /** OpenFreeMap's vector tiles, the data under both basemap styles. */
 export const FLYOVER_TILES = "https://tiles.openfreemap.org/planet";
 
-/** The line's own colours on the dusk: the run's coral, lit, and the warm
- *  light just behind the runner. */
-export const FLYOVER_INK = {
-  trail: "#FF5D7A",
-  tip: "#FFD27A",
-  runner: "#FFFFFF",
-} as const;
-
-const GROUND = "#2A2350";
-const GREEN = "#2B4A5A";
-const WATER = "#9B65A6";
-const ROAD_MAJOR = "#7A63B8";
-const ROAD_MINOR = "#463B7C";
-const PATH = "#5A4C93";
+export const FLYOVER_BUILDINGS_ID = "flyover-buildings";
+export const FLYOVER_SHADOWS_ID = "flyover-shadows";
 
 /** A road's width by zoom: thin over the whole route, a real street once
  *  the camera is down beside the runner. */
@@ -66,8 +56,8 @@ const risen = (property: string, without: number): ExpressionSpecification => [
  * ground as the camera comes down, so a city does not blink out as it
  * leaves.
  */
-const BUILDINGS: FillExtrusionLayerSpecification = {
-  id: "flyover-buildings",
+const buildings = (light: FlightLight): FillExtrusionLayerSpecification => ({
+  id: FLYOVER_BUILDINGS_ID,
   type: "fill-extrusion",
   source: "basemap",
   "source-layer": "building",
@@ -79,22 +69,102 @@ const BUILDINGS: FillExtrusionLayerSpecification = {
       ["linear"],
       ["coalesce", ["get", "render_height"], 8],
       0,
-      "#6A5CB8",
+      light.walls[0],
       40,
-      "#8F78D2",
+      light.walls[1],
       110,
-      "#D99AD0",
+      light.walls[2],
       220,
-      "#FFC39C",
+      light.walls[3],
     ],
     "fill-extrusion-height": risen("render_height", 8),
     "fill-extrusion-base": risen("render_min_height", 0),
-    "fill-extrusion-opacity": 0.93,
+    // Solid. Anything less and MapLibre draws the whole city twice.
+    "fill-extrusion-opacity": 1,
     "fill-extrusion-vertical-gradient": true,
   },
-};
+});
 
-export function flyoverStyle(): StyleSpecification {
+/** Shorter than this and the sun is behind the houses across the road. */
+const SHADOWS_FROM_DEG = 3;
+/** How long a shadow gets, times its building's height. */
+const LONGEST_SHADOW = 3;
+
+/**
+ * The buildings' shadows: the buildings again, dark, and `cityPatch.ts` lays
+ * them down. What they are moved by is the slide of a metre of height, in
+ * pixels, which doubles with each zoom level as the ground does.
+ */
+function shadows(light: FlightLight, lat: number) {
+  const { azimuth, altitude } = light.sun;
+  const slide = Math.min(
+    LONGEST_SHADOW,
+    1 / Math.tan((altitude * Math.PI) / 180)
+  );
+  const away = ((azimuth + 180) * Math.PI) / 180;
+  const at = (zoom: number): ExpressionSpecification => {
+    const metrePx =
+      (512 * 2 ** zoom) / (40_030_174 * Math.cos((lat * Math.PI) / 180));
+    return [
+      "literal",
+      [
+        Math.sin(away) * slide * metrePx,
+        // Down the map is south.
+        -Math.cos(away) * slide * metrePx,
+      ],
+    ];
+  };
+  const { paint, ...city } = buildings(light);
+  const layer: FillExtrusionLayerSpecification = {
+    ...city,
+    id: FLYOVER_SHADOWS_ID,
+    paint: {
+      "fill-extrusion-color": "#0A0A14",
+      "fill-extrusion-opacity": 0.4,
+      "fill-extrusion-height": paint?.["fill-extrusion-height"],
+      "fill-extrusion-base": 0,
+      "fill-extrusion-translate-anchor": "map",
+      "fill-extrusion-translate": [
+        "interpolate",
+        ["exponential", 2],
+        ["zoom"],
+        10,
+        at(10),
+        20,
+        at(20),
+      ],
+    },
+  };
+  return layer;
+}
+
+/** How the sun shades the hills. */
+export const flyoverHillshade = (
+  light: FlightLight
+): HillshadeLayerSpecification["paint"] => ({
+  "hillshade-illumination-direction": light.sun.azimuth,
+  "hillshade-illumination-anchor": "map",
+  "hillshade-exaggeration": 0.55,
+  "hillshade-shadow-color": light.high,
+  "hillshade-highlight-color": light.glow,
+  "hillshade-accent-color": light.ground,
+});
+
+export interface FlyoverScene {
+  light: FlightLight;
+  /** Where the run is: shadows are as long as its metres are. */
+  lat: number;
+  /** The run stands on its own hills (`applyFlyoverTerrain`). */
+  hills: boolean;
+}
+
+/** Built once for a flight and not touched again: over hills, one change
+ *  to it draws all the ground afresh. */
+export function flyoverStyle({
+  light,
+  lat,
+  hills,
+}: FlyoverScene): StyleSpecification {
   const source = "basemap";
   const line = { "line-cap": "round", "line-join": "round" } as const;
   return {
@@ -103,25 +173,30 @@ export function flyoverStyle(): StyleSpecification {
     // central London, about as dense as a map gets, took 6 MB. The level
     // above took 1.7 MB and stood no towers up.
     sources: { [source]: { type: "vector", url: FLYOVER_TILES } },
-    sky: {
-      "sky-color": "#3B2F80",
-      "horizon-color": "#FF9D6E",
-      "fog-color": "#A95F8F",
-      "sky-horizon-blend": 0.75,
-      "horizon-fog-blend": 0.7,
-      "fog-ground-blend": 0.55,
-    },
+    // The haze over hills if ours cannot be written into them
+    // (`cityPatch.ts`). Nothing reads it over flat ground.
+    ...(hills && {
+      sky: {
+        "sky-color": light.high,
+        "horizon-color": light.horizon,
+        "fog-color": light.horizon,
+        "sky-horizon-blend": 0.35,
+        "horizon-fog-blend": 0.8,
+        "fog-ground-blend": 0.5,
+      },
+    }),
     light: {
       anchor: "map",
-      color: "#FFC9A0",
-      intensity: 0.4,
-      position: [1.4, 265, 55],
+      color: light.sunlight,
+      intensity: light.sunPower,
+      // A sun on the horizon would leave every roof black.
+      position: [1, light.sun.azimuth, 90 - Math.max(18, light.sun.altitude)],
     },
     layers: [
       {
         id: "ground",
         type: "background",
-        paint: { "background-color": GROUND },
+        paint: { "background-color": light.ground },
       },
       {
         id: "landcover",
@@ -129,14 +204,23 @@ export function flyoverStyle(): StyleSpecification {
         source,
         "source-layer": "landcover",
         filter: ["match", ["get", "class"], ["wood", "grass"], true, false],
-        paint: { "fill-color": GREEN, "fill-opacity": 0.6 },
+        paint: {
+          "fill-color": [
+            "match",
+            ["get", "class"],
+            "wood",
+            light.wood,
+            light.grass,
+          ],
+          "fill-opacity": 0.9,
+        },
       },
       {
         id: "park",
         type: "fill",
         source,
         "source-layer": "park",
-        paint: { "fill-color": GREEN, "fill-opacity": 0.75 },
+        paint: { "fill-color": light.grass, "fill-opacity": 0.85 },
       },
       {
         id: "waterway",
@@ -145,7 +229,7 @@ export function flyoverStyle(): StyleSpecification {
         "source-layer": "waterway",
         filter: ["!=", ["get", "brunnel"], "tunnel"],
         layout: line,
-        paint: { "line-color": WATER, "line-width": roadWidth(0.6, 6) },
+        paint: { "line-color": light.water, "line-width": roadWidth(0.6, 6) },
       },
       {
         id: "water",
@@ -153,7 +237,7 @@ export function flyoverStyle(): StyleSpecification {
         source,
         "source-layer": "water",
         filter: ["!=", ["get", "brunnel"], "tunnel"],
-        paint: { "fill-color": WATER },
+        paint: { "fill-color": light.water },
       },
       {
         id: "path",
@@ -169,7 +253,7 @@ export function flyoverStyle(): StyleSpecification {
           false,
         ],
         layout: line,
-        paint: { "line-color": PATH, "line-width": roadWidth(0.4, 3) },
+        paint: { "line-color": light.path, "line-width": roadWidth(0.4, 3) },
       },
       {
         id: "road-minor",
@@ -185,7 +269,10 @@ export function flyoverStyle(): StyleSpecification {
           false,
         ],
         layout: line,
-        paint: { "line-color": ROAD_MINOR, "line-width": roadWidth(0.8, 11) },
+        paint: {
+          "line-color": light.roadMinor,
+          "line-width": roadWidth(0.8, 11),
+        },
       },
       {
         id: "road-major",
@@ -200,9 +287,16 @@ export function flyoverStyle(): StyleSpecification {
           false,
         ],
         layout: line,
-        paint: { "line-color": ROAD_MAJOR, "line-width": roadWidth(1.2, 18) },
+        paint: {
+          "line-color": light.roadMajor,
+          "line-width": roadWidth(1.2, 18),
+        },
       },
-      BUILDINGS,
+      // Shadows are laid on flat ground, and would hang over a hill's.
+      ...(!hills && light.sun.altitude >= SHADOWS_FROM_DEG
+        ? [shadows(light, lat)]
+        : []),
+      buildings(light),
     ],
   };
 }

@@ -18,7 +18,7 @@ vi.mock("@/lib/basemap", () => ({ TERRAIN_DEM_SOURCE_ID: "dem" }));
 
 import { RibbonLayer } from "../ribbonLayer";
 
-const INK = { trail: "#FF5D7A", tip: "#FFD27A", runner: "#FFFFFF" };
+const INK = { trail: "#FF5D7A", tail: "#FFF1DE", runner: "#FFFFFF" };
 
 /** A straight kilometre east, a break of 200 m, and another kilometre. */
 const ROUTE = [
@@ -135,7 +135,11 @@ const only = (calls: Call[], what: Drawn["what"]) =>
 
 describe("the ribbon's layer", () => {
   it("uploads the run once: a frame moves one number", () => {
-    const layer = new RibbonLayer(ROUTE, { ink: INK, cruiseMps: 200 });
+    const layer = new RibbonLayer(ROUTE, {
+      ink: INK,
+      casing: 0.55,
+      cruiseMps: 200,
+    });
     const { frame, map } = onMap(layer);
     frame();
     layer.moveTo(640);
@@ -151,7 +155,11 @@ describe("the ribbon's layer", () => {
   });
 
   it("dims the line behind a building and never hides it", () => {
-    const layer = new RibbonLayer(ROUTE, { ink: INK, cruiseMps: 200 });
+    const layer = new RibbonLayer(ROUTE, {
+      ink: INK,
+      casing: 0.55,
+      cruiseMps: 200,
+    });
     const { frame } = onMap(layer);
     layer.moveTo(500);
     const calls = frame();
@@ -170,7 +178,11 @@ describe("the ribbon's layer", () => {
   });
 
   it("lights the line once, however often it passes the same place", () => {
-    const layer = new RibbonLayer(ROUTE, { ink: INK, cruiseMps: 200 });
+    const layer = new RibbonLayer(ROUTE, {
+      ink: INK,
+      casing: 0.55,
+      cruiseMps: 200,
+    });
     const { frame } = onMap(layer);
     layer.moveTo(500);
     const calls = frame();
@@ -195,7 +207,11 @@ describe("the ribbon's layer", () => {
   });
 
   it("draws the runner last, whatever stands in front", () => {
-    const layer = new RibbonLayer(ROUTE, { ink: INK, cruiseMps: 200 });
+    const layer = new RibbonLayer(ROUTE, {
+      ink: INK,
+      casing: 0.55,
+      cruiseMps: 200,
+    });
     const { frame } = onMap(layer);
     layer.showGhost({ lat: 51.5, lon: -0.095 });
     layer.moveTo(500);
@@ -213,7 +229,11 @@ describe("the ribbon's layer", () => {
   });
 
   it("draws no ghost when there is none", () => {
-    const layer = new RibbonLayer(ROUTE, { ink: INK, cruiseMps: 200 });
+    const layer = new RibbonLayer(ROUTE, {
+      ink: INK,
+      casing: 0.55,
+      cruiseMps: 200,
+    });
     const { frame } = onMap(layer);
     layer.showGhost({ lat: 51.5, lon: -0.095 });
     layer.showGhost(null);
@@ -221,7 +241,11 @@ describe("the ribbon's layer", () => {
   });
 
   it("asks only for the stretches there is something to draw of", () => {
-    const layer = new RibbonLayer(ROUTE, { ink: INK, cruiseMps: 200 });
+    const layer = new RibbonLayer(ROUTE, {
+      ink: INK,
+      casing: 0.55,
+      cruiseMps: 200,
+    });
     const { frame } = onMap(layer);
     const strips = (metres: number) => {
       layer.moveTo(metres);
@@ -239,7 +263,11 @@ describe("the ribbon's layer", () => {
   });
 
   it("lays the line on the hills, and again only when their shape changes", () => {
-    const layer = new RibbonLayer(ROUTE, { ink: INK, cruiseMps: 200 });
+    const layer = new RibbonLayer(ROUTE, {
+      ink: INK,
+      casing: 0.55,
+      cruiseMps: 200,
+    });
     const { frame, asked, heard, view } = onMap(layer, { hills: () => 420 });
     const laid = named(frame(), "bufferSubData");
     expect(laid).toHaveLength(1);
@@ -262,7 +290,11 @@ describe("the ribbon's layer", () => {
   });
 
   it("cools its warm end once it has landed, and then rests", () => {
-    const layer = new RibbonLayer(ROUTE, { ink: INK, cruiseMps: 200 });
+    const layer = new RibbonLayer(ROUTE, {
+      ink: INK,
+      casing: 0.55,
+      cruiseMps: 200,
+    });
     const { frame, map } = onMap(layer);
     const heat = () =>
       named(frame(), "uniform1f").find(([, at]) => at === "u_heat")![2];
@@ -287,6 +319,7 @@ describe("the ribbon's layer", () => {
   it("opens cool where nothing may move", () => {
     const layer = new RibbonLayer(ROUTE, {
       ink: INK,
+      casing: 0.55,
       cruiseMps: 200,
       still: true,
     });
@@ -300,7 +333,11 @@ describe("the ribbon's layer", () => {
   });
 
   it("says so when the phone will not compile it, and draws nothing", () => {
-    const layer = new RibbonLayer(ROUTE, { ink: INK, cruiseMps: 200 });
+    const layer = new RibbonLayer(ROUTE, {
+      ink: INK,
+      casing: 0.55,
+      cruiseMps: 200,
+    });
     const gl = recordingGl({
       getShaderParameter: () => false,
       getShaderInfoLog: () => "no",
@@ -311,7 +348,11 @@ describe("the ribbon's layer", () => {
   });
 
   it("gives back what it holds, and can be put on the map again", () => {
-    const layer = new RibbonLayer(ROUTE, { ink: INK, cruiseMps: 200 });
+    const layer = new RibbonLayer(ROUTE, {
+      ink: INK,
+      casing: 0.55,
+      cruiseMps: 200,
+    });
     const { map, heard, gl, frame } = onMap(layer);
     layer.moveTo(700);
     gl.calls.length = 0;

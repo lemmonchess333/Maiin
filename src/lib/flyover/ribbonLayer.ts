@@ -21,6 +21,7 @@ import {
 import { TERRAIN_DEM_SOURCE_ID } from "@/lib/basemap";
 import { logger } from "@/lib/logger";
 import { compileProgram, type GlProgram } from "./glProgram";
+import { rgb } from "./light";
 import {
   buildRibbonGeometry,
   onRibbonPlane,
@@ -52,12 +53,14 @@ export interface RunRibbon {
 export interface RibbonInk {
   /** The line, the warm end behind the runner, and the runner: `#RRGGBB`. */
   trail: string;
-  tip: string;
+  tail: string;
   runner: string;
 }
 
 export interface RibbonOptions {
   ink: RibbonInk;
+  /** How much of what lies under the line goes dark, 0 to 1. */
+  casing: number;
   /** How fast the flight goes along the run, metres a second of film. */
   cruiseMps: number;
   /** Reduce Motion: the end is shown as it rests, with nothing fading. */
@@ -89,19 +92,13 @@ const AHEAD_ALPHA = 0.3;
 /** Behind a building the line dims, and never goes out. */
 const HIDDEN_ALPHA = 0.72;
 /** The line's light: how many times its width, how strong, and how much of
- *  what is under it goes dark. */
-const GLOW = { spread: 5, strength: 0.5, shade: 0.55, hidden: 0.6 };
+ *  it is left behind a building. */
+const GLOW = { spread: 5, strength: 0.5, hidden: 0.6 };
 
 /** Radii in CSS pixels. Landed, the disc is small enough not to cover the
  *  finish. */
 const RUNNER = { glow: 24, disc: 7, landedDisc: 5, ring: 3 };
 const GHOST = { disc: 6, ring: 2 };
-
-const rgb = (hex: string): [number, number, number] => [
-  parseInt(hex.slice(1, 3), 16) / 255,
-  parseInt(hex.slice(3, 5), 16) / 255,
-  parseInt(hex.slice(5, 7), 16) / 255,
-];
 
 /** Everything the graphics card holds for us; gone with its context. */
 interface Held {
@@ -146,6 +143,7 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
   private readonly color: [number, number, number];
   private readonly warm: [number, number, number];
   private readonly runner: [number, number, number];
+  private readonly casing: number;
   private readonly still: boolean;
 
   private map: MapLibreMap | null = null;
@@ -165,8 +163,9 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
       Math.max(TAIL_MIN_M, options.cruiseMps * TAIL_SEC)
     );
     this.color = rgb(options.ink.trail);
-    this.warm = rgb(options.ink.tip);
+    this.warm = rgb(options.ink.tail);
     this.runner = rgb(options.ink.runner);
+    this.casing = options.casing;
     this.still = options.still ?? false;
     this.ground = new Float32Array(this.shape.line.count);
     this.vertexHeights = new Float32Array(this.shape.pointOf.length);
@@ -490,7 +489,7 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
     this.hiddenThenSeen(
       gl,
       at,
-      { hidden: GLOW.shade * GLOW.hidden, seen: GLOW.shade },
+      { hidden: this.casing * GLOW.hidden, seen: this.casing },
       () =>
         gl.drawArraysInstanced(
           gl.TRIANGLE_STRIP,
@@ -508,7 +507,7 @@ export class RibbonLayer implements CustomLayerInterface, RunRibbon {
     gl.uniform3fv(at("u_at"), this.standing(this.headM));
     gl.uniform1f(at("u_reach"), this.tailM * look.metrePx);
     gl.uniform1f(at("u_heat"), 1 - look.landing);
-    gl.uniform1f(at("u_strength"), GLOW.strength / GLOW.shade);
+    gl.uniform1f(at("u_strength"), GLOW.strength / this.casing);
     gl.uniform3fv(at("u_color"), this.color);
     gl.uniform3fv(at("u_warm"), this.warm);
     gl.bindVertexArray(held.none);

@@ -10,7 +10,7 @@ import {
   type DistanceUnit,
 } from "@/lib/distanceUnits";
 import { distanceValue, elevationLabel, paceMinSec } from "@/lib/runLabels";
-import { FLYOVER_INK } from "@/lib/flyoverStyle";
+import { LINE } from "@/lib/flyover/light";
 import type { FlightClock } from "@/lib/flyover/clock";
 import { flightFigureScale, type FlyoverSample } from "@/lib/runFlyover";
 import { formatClock } from "@/utils/formatters";
@@ -50,7 +50,7 @@ interface FinishFlightHudProps {
 }
 
 /** The bar fills in the run's own line: coral, warming to where it is. */
-const BAR_FILL = `linear-gradient(90deg, ${FLYOVER_INK.trail}, ${FLYOVER_INK.tip})`;
+const BAR_FILL = `linear-gradient(90deg, ${LINE.trail}, ${LINE.tail})`;
 
 function FlightBar({
   clock,
@@ -125,7 +125,7 @@ export default function FinishFlightHud({
   ];
   return (
     <>
-      <div className="pointer-events-none relative z-10 flex items-start justify-between gap-3 bg-gradient-to-b from-stage/80 to-transparent px-[16px] pt-[calc(var(--safe-top)+12px)] pb-[48px]">
+      <div className="pointer-events-none relative z-10 flex items-start justify-between gap-3 bg-gradient-to-b from-stage/65 via-stage/55 via-60% to-transparent px-[16px] pt-[calc(var(--safe-top)+12px)] pb-[48px]">
         <h2
           dir="auto"
           className="flex min-h-[44px] min-w-0 items-center text-base font-bold text-stage-foreground"

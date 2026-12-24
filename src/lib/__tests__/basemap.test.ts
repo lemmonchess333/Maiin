@@ -66,6 +66,7 @@ import {
   dressBasemap,
 } from "../basemap";
 import { FLYOVER_TILES, flyoverStyle } from "../flyoverStyle";
+import { lightFor } from "../flyover/light";
 
 const repoRoot = resolve(__dirname, "../../..");
 const indexHtml = readFileSync(resolve(repoRoot, "index.html"), "utf8");
@@ -94,7 +95,11 @@ describe("the basemap's origin and the CSP", () => {
 
   it("takes the flyover's own style from the same origin", () => {
     expect(FLYOVER_TILES.startsWith(`${BASEMAP_ORIGIN}/`)).toBe(true);
-    const { sources, glyphs, sprite } = flyoverStyle();
+    const { sources, glyphs, sprite } = flyoverStyle({
+      light: lightFor([]),
+      lat: 51.5,
+      hills: false,
+    });
     expect(sources).toEqual({
       basemap: { type: "vector", url: FLYOVER_TILES },
     });
@@ -198,7 +203,7 @@ describe("dressBasemap", () => {
 });
 
 describe("applyFlyoverTerrain", () => {
-  it("adds Terrarium raster-dem source, subtle hillshade under route, and enables 3D terrain", () => {
+  it("adds Terrarium raster-dem source, the hillshade it is given under the route, and enables 3D terrain", () => {
     const sources = new Map<string, unknown>();
     const layers = new Map<string, unknown>([["flyover-ghost-line", {}]]);
     const map = {
@@ -212,7 +217,7 @@ describe("applyFlyoverTerrain", () => {
 
     const ok = applyFlyoverTerrain(map as never, {
       enabled: true,
-      darkMode: true,
+      shade: { "hillshade-exaggeration": 0.55 },
       beforeLayerId: "flyover-ghost-line",
     });
 
@@ -231,6 +236,7 @@ describe("applyFlyoverTerrain", () => {
       expect.objectContaining({
         type: "hillshade",
         source: TERRAIN_DEM_SOURCE_ID,
+        paint: { "hillshade-exaggeration": 0.55 },
       }),
       "flyover-ghost-line"
     );
@@ -239,7 +245,7 @@ describe("applyFlyoverTerrain", () => {
       exaggeration: 1.35,
     });
 
-    applyFlyoverTerrain(map as never, { enabled: false, darkMode: true });
+    applyFlyoverTerrain(map as never, { enabled: false });
     expect(map.setTerrain).toHaveBeenLastCalledWith(null);
     expect(map.setLayoutProperty).toHaveBeenLastCalledWith(
       "tropos-terrain-hillshade",
@@ -249,9 +255,7 @@ describe("applyFlyoverTerrain", () => {
   });
 
   it("degrades silently to flat when MapLibre terrain APIs are unavailable", () => {
-    expect(
-      applyFlyoverTerrain({} as never, { enabled: true, darkMode: false })
-    ).toBe(false);
+    expect(applyFlyoverTerrain({} as never, { enabled: true })).toBe(false);
   });
 });
 

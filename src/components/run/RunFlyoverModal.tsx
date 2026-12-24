@@ -248,7 +248,7 @@ function Flyover({
     []
   );
 
-  const { mapRef, ribbonRef, ready } = useFlyoverMap({
+  const { mapRef, ribbonRef, ready, onFlightFrame } = useFlyoverMap({
     containerRef: mapContainerRef,
     flight,
     still: reducedMotion,
@@ -343,6 +343,7 @@ function Flyover({
 
     const tick = (at: number) => {
       const dtMs = Math.min(80, Math.max(0, at - lastTime));
+      onFlightFrame(at - lastTime);
       lastTime = at;
       clock.set(Math.min(timing.durationMs, clock.ms + dtMs * speed));
 
@@ -380,6 +381,7 @@ function Flyover({
     timing,
     now,
     fitOverview,
+    onFlightFrame,
   ]);
 
   const shareRecordedFile = useCallback(async (file: File) => {
@@ -680,10 +682,12 @@ function Flyover({
       {mapStage}
 
       {/* Top HUD scrim + live ticking metrics */}
-      <div className="pointer-events-none relative z-10 bg-gradient-to-b from-black/80 via-black/45 to-transparent px-4 pt-[calc(var(--safe-top)+12px)] pb-8">
+      <div className="pointer-events-none relative z-10 bg-gradient-to-b from-stage/70 via-stage/55 via-70% to-transparent px-4 pt-[calc(var(--safe-top)+12px)] pb-8">
         <div className="pointer-events-auto flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold text-stage-muted">3D Flyover</p>
+            <p className="text-xs font-semibold text-stage-foreground">
+              3D Flyover
+            </p>
             <h2 className="truncate text-base font-bold text-stage-foreground">
               {title}
             </h2>
@@ -751,15 +755,13 @@ function Flyover({
               clock={clock}
               say={() => distanceValue(now().distM, unit)}
             />{" "}
-            <span className="font-sans text-sm font-semibold text-stage-muted">
-              {unitWord}
-            </span>
+            <span className="font-sans text-sm font-semibold">{unitWord}</span>
           </p>
-          <div className="flex items-center gap-3 text-xs text-stage-muted">
+          <div className="flex items-center gap-3 text-xs text-stage-foreground">
             <FlightText
               clock={clock}
               say={() => formatClock(Math.round(now().elapsedSec))}
-              className="font-mono tabular-nums font-semibold text-stage-foreground"
+              className="font-mono tabular-nums font-semibold"
             />
             <FlightText
               clock={clock}
