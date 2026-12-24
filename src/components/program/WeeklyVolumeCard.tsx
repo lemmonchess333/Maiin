@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { cn } from "@/lib/utils";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import {
   weeklyVolumeByJudgementMuscle,
   classifyVolume,
@@ -39,8 +39,8 @@ import { Collapse } from "@/components/ui/Collapse";
    traffic light across 14 rows on a lifting screen. */
 const STATUS_COLOR: Record<VolumeStatus, string> = {
   low: "hsl(var(--muted-foreground))",
-  optimal: THEME.lifting,
-  high: THEME.lifting,
+  optimal: dataColour("lifting"),
+  high: dataColour("lifting"),
 };
 /* The same statuses as TEXT — the row's status label is text-caption
    (11px), where every identity above misses AA on the light card. Bar

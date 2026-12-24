@@ -34,6 +34,7 @@
  * stay in Settings → Profile / Units. The day-by-day weekly layout stays in
  * ScheduleLayoutSheet, which this editor links to.
  */
+import { OptionMark } from "@/components/ui/OptionMark";
 import { appErrorMessage } from "@/lib/callableErrors";
 import {
   rollingGoalOf,
@@ -44,7 +45,6 @@ import { Dialog } from "@/components/ui/Dialog";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import {
   Target,
-  Dumbbell,
   Warehouse,
   User,
   PersonStanding,
@@ -54,6 +54,7 @@ import {
   AlertTriangle,
   CalendarDays,
 } from "lucide-react";
+import { LiftIcon } from "@/components/icons/TroposIcons";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { THEME } from "@/lib/theme";
@@ -231,18 +232,14 @@ function PickerOptionRow({
           {icon}
         </span>
         <span className="min-w-0 flex-1 break-words hyphens-auto">
-          <span className="block text-body font-bold leading-tight">
-            {label}
-          </span>
+          <span className="block text-base font-bold">{label}</span>
           {desc ? (
             <span className="mt-0.5 block text-xs leading-snug text-muted-foreground">
               {desc}
             </span>
           ) : null}
         </span>
-        {selected && !disabled ? (
-          <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
-        ) : null}
+        <OptionMark picked={selected} />
       </Button>
     </div>
   );
@@ -329,7 +326,7 @@ const EQUIPMENT_OPTIONS: {
     id: "home_gym",
     label: "Home gym",
     desc: "Dumbbells, bench",
-    icon: <Dumbbell size={20} className="text-foreground" />,
+    icon: <LiftIcon size={20} className="text-foreground" />,
   },
   {
     id: "minimal",
@@ -1005,7 +1002,7 @@ export default function ProgrammeSettings({
             onClick={() => setOpenSheet("experience")}
           />
           <SettingsRow
-            icon={Dumbbell}
+            icon={LiftIcon}
             label="Equipment access"
             value={equipmentLabel}
             onClick={() => setOpenSheet("equipment")}

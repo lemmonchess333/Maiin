@@ -195,8 +195,8 @@ export default function PhotoChoiceCards<T extends string>({
               <span
                 id={`${id}-label`}
                 className={cn(
-                  "photo-choice-name block px-3 pb-2.5 pt-6 font-bold [grid-area:1/1] leading-tight tracking-tight text-stage-foreground",
-                  large ? "text-xl" : "text-lg"
+                  "photo-choice-name block px-3 pb-2.5 pt-6 [grid-area:1/1] text-balance text-stage-foreground",
+                  large ? "text-h2 font-extrabold" : "text-h3 font-bold"
                 )}
               >
                 {option.label}

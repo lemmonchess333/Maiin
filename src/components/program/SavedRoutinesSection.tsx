@@ -9,7 +9,7 @@ import {
   restoreSavedRoutine,
   type SavedRoutine,
 } from "@/lib/savedRoutines";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
 import { Button } from "@/components/ui/Button";
@@ -132,8 +132,7 @@ export default function SavedRoutinesSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Bookmark
-              className="size-5 shrink-0"
-              style={{ color: THEME.lifting }}
+              className="size-5 shrink-0 text-lifting-strong"
               aria-hidden="true"
             />
             <SectionHeading>Saved routines</SectionHeading>
@@ -225,10 +224,10 @@ export default function SavedRoutinesSection({
               >
                 <div
                   className="size-9 rounded-lg flex items-center justify-center shrink-0"
-                  style={{ background: `${THEME.lifting}14` }}
+                  style={{ background: dataColour("lifting", 0.08) }}
                   aria-hidden="true"
                 >
-                  <Play className="size-4" style={{ color: THEME.lifting }} />
+                  <Play className="size-4 text-lifting-strong" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-foreground truncate">

@@ -450,7 +450,7 @@ export default function DayActionContent({
                 />
                 <SectionLabel>Run</SectionLabel>
               </div>
-              <p className="text-lg font-bold leading-tight text-foreground truncate mt-0.5">
+              <p className="text-h3 font-bold text-foreground text-balance mt-0.5">
                 {runSessionName(selectedRunTemplate, selectedRacePace, unit)}
               </p>
               {/* Run21 (2): the session's one feel line. Its shape is
@@ -848,7 +848,7 @@ export default function DayActionContent({
                 />
                 <SectionLabel>Lift</SectionLabel>
               </div>
-              <p className="text-lg font-bold leading-tight text-foreground truncate mt-0.5">
+              <p className="text-h3 font-bold text-foreground text-balance mt-0.5">
                 {liftDayNameIn(
                   (programState?.workouts ?? []).map((w) => w.dayName),
                   lift.index,

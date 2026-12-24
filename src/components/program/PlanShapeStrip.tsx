@@ -16,7 +16,7 @@ import type {
   PlanShape,
   PlanShapeOutline,
 } from "@/features/program/planShapeLayout";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import { formatDuration } from "@/utils/formatters";
 import PlanShapeBars from "./PlanShapeBars";
 import { planShapeCount, planShapeLinkLabel } from "./planShapeView";
@@ -34,14 +34,14 @@ export default function PlanShapeStrip({
   state?: unknown;
 }) {
   const nowWeek =
-    shape && outline.now !== null ? shape.weeks[outline.now] ?? null : null;
+    shape && outline.now !== null ? (shape.weeks[outline.now] ?? null) : null;
   const hasLifts = Boolean(shape?.weeks.some((w) => w.liftMinutes > 0));
   const hasRuns = Boolean(shape?.weeks.some((w) => w.runMinutes > 0));
   const totalMinutes = nowWeek ? nowWeek.liftMinutes + nowWeek.runMinutes : 0;
   const dotStyle =
     hasLifts && hasRuns
       ? {
-          backgroundImage: `conic-gradient(${THEME.lifting} 0deg 180deg, ${THEME.running} 180deg 360deg)`,
+          backgroundImage: `conic-gradient(${dataColour("lifting")} 0deg 180deg, ${dataColour("running")} 180deg 360deg)`,
         }
       : undefined;
 

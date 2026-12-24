@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Timer } from "lucide-react";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
 import { CIRCUIT_PATH } from "@/features/circuit/circuitPath";
 
@@ -58,7 +58,7 @@ export default function CircuitEntry({
       >
         <span
           className="size-[36px] shrink-0 rounded-lg flex items-center justify-center"
-          style={{ background: `${THEME.lifting}14` }}
+          style={{ background: dataColour("lifting", 0.08) }}
           aria-hidden="true"
         >
           <Timer className="size-[16px] text-lifting-strong" />

@@ -60,7 +60,7 @@ export default function RollingPlanCard({
           <Footprints className="size-3.5" aria-hidden="true" />
           Ongoing plan
         </SectionLabel>
-        <h3 className="text-xl font-extrabold tracking-tight leading-tight text-stage-foreground">
+        <h3 className="text-h3 font-bold text-stage-foreground">
           {ROLLING_GOAL_NAMES[goal]}
         </h3>
       </div>

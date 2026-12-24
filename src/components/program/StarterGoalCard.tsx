@@ -41,7 +41,7 @@ export default function StarterGoalCard({
           <Footprints className="size-3.5" aria-hidden="true" />
           {STARTER_GOAL_NAME}
         </SectionLabel>
-        <p className="text-xl font-extrabold tracking-tight leading-tight text-stage-foreground">
+        <p className="text-h3 font-bold text-stage-foreground">
           {progress.weekLabel} · {progress.toGoLabel}
         </p>
       </div>

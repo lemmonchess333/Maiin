@@ -1,4 +1,4 @@
-import { Dumbbell } from "lucide-react";
+import { LiftIcon } from "@/components/icons/TroposIcons";
 import { cn } from "@/lib/utils";
 import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
 import { categoryFigureUri } from "@/lib/muscleFigureSvg";
@@ -60,7 +60,7 @@ export default function ExerciseThumb({
       ) : figure ? (
         <img src={figure} alt="" draggable={false} className="h-[88%] w-auto" />
       ) : (
-        <Dumbbell className="size-5 text-lifting-strong" />
+        <LiftIcon className="size-5 text-lifting-strong" />
       )}
     </div>
   );

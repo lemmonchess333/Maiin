@@ -1,13 +1,7 @@
 import { Suspense, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  Bike,
-  Bookmark,
-  ChevronRight,
-  Footprints,
-  Plus,
-  Timer,
-} from "lucide-react";
+import { Bike, Bookmark, ChevronRight, Plus, Timer } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { EMPTY_WORKOUT_PATH } from "@/features/program/emptyWorkout";
@@ -114,7 +108,7 @@ export default function TrainQuickStartSheet({
             onClick={() => go("/run?type=freerun")}
             className="min-h-[52px] justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
           >
-            <Footprints
+            <RunIcon
               className="size-5 shrink-0 text-muted-foreground"
               aria-hidden="true"
             />

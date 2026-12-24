@@ -24,7 +24,7 @@
 
 import { useNavigate } from "react-router-dom";
 import SectionLabel from "@/components/ui/SectionLabel";
-import { Footprints } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cn } from "@/lib/utils";
@@ -160,7 +160,7 @@ function ExtraRunListItem({
         "hover:border-border"
       )}
     >
-      <Footprints className="size-4 shrink-0 text-running" aria-hidden="true" />
+      <RunIcon className="size-4 shrink-0 text-running" aria-hidden="true" />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium text-foreground truncate">
           {distanceText}

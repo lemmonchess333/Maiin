@@ -14,6 +14,7 @@
  */
 import type { ReactNode } from "react";
 import { ChevronRight, type LucideIcon } from "lucide-react";
+import type { TroposIcon } from "@/components/icons/TroposIcons";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -51,7 +52,7 @@ interface SettingsRowProps {
   label: ReactNode;
   /** One short line under the label. */
   description?: ReactNode;
-  icon?: LucideIcon;
+  icon?: LucideIcon | TroposIcon;
   /** Icon colour class, for a row that belongs to a sport or to food. */
   iconClassName?: string;
   /** The current value, right-aligned before the chevron. */

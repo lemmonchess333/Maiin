@@ -172,9 +172,7 @@ export default function RaceCockpitCard({
           <Flag className="size-3.5" aria-hidden="true" />
           Race plan
         </SectionLabel>
-        <h3 className="text-xl font-extrabold tracking-tight leading-tight">
-          {eventName || distanceLabel}
-        </h3>
+        <h3 className="text-h3 font-bold">{eventName || distanceLabel}</h3>
       </div>
       {/* "Edit run plan" drops under the heading, at the right, once the
           heading would be narrower than 9em (a long event name, or larger

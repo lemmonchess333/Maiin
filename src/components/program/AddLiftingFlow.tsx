@@ -16,7 +16,7 @@
  * answers kept.
  */
 import { useMemo, useRef, useState } from "react";
-import { ArrowLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import SectionLabel from "@/components/ui/SectionLabel";
 import WeekPreview from "@/components/onboarding/WeekPreview";
@@ -249,7 +249,7 @@ export default function AddLiftingFlow({
         <h2
           ref={headingRef}
           tabIndex={-1}
-          className="text-h2 leading-tight tracking-tight font-extrabold focus:outline-none"
+          className="text-h2 font-extrabold focus:outline-none"
         >
           {heading.title}
         </h2>
@@ -338,7 +338,7 @@ export default function AddLiftingFlow({
             <Button
               variant="secondary"
               disabled={saving}
-              leftIcon={<ArrowLeft className="size-4" />}
+              leftIcon={<ChevronLeft className="size-4" />}
               onClick={() => go(STEPS[index - 1])}
             >
               Back
