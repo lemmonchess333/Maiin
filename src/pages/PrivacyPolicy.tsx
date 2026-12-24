@@ -22,7 +22,7 @@ import LegalBack from "@/components/legal/LegalBack";
 const LEGAL_BASES: ReadonlyArray<{ purpose: string; basis: string }> = [
   {
     purpose:
-      "Your account, your plan and logs (with your sex, if you give it, and your year of birth, for the calorie calculation and your first lifting weights), recording a run’s route, syncing your devices, showing what you share, segments, challenges and leagues you join, Pro, and emails about your account or a trial ending",
+      "Your account, your plan and logs (with your sex, if you give it, and your year of birth, for your calories, nutrition goals and first lifting weights), recording a run’s route, syncing your devices, showing what you share, segments, challenges and leagues you join, Pro, and emails about your account or a trial ending",
     basis: "Contract: it is the service you signed up for.",
   },
   {
@@ -142,8 +142,8 @@ export default function PrivacyPolicy() {
                 <strong className="text-foreground">
                   Profile and Fitness Details:
                 </strong>{" "}
-                your sex, if you give it, and your year of birth, for the
-                calorie calculation and your first lifting weights (an older
+                your sex, if you give it, and your year of birth, for your
+                calories, nutrition goals and first lifting weights (an older
                 account may hold an age or an age range instead), height and
                 weight, activity level and training experience, any injury
                 limits you tell us about, your maximum heart rate, your goals

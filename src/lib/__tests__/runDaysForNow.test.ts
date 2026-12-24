@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { UserProfile } from "../auth";
 import {
+  newRunnerDaysLine,
+  newRunnerWeek,
   planRunDaysLine,
   runDaysForNowLine,
   runDaysHoldLine,
@@ -105,5 +107,68 @@ describe("days that can't hold the week a regular runner runs", () => {
     // Someone building is given less than they say on purpose.
     expect(line(5, { runningBaseline: start })).toBeNull();
     expect(line(5, { runningBaseline: null })).toBeNull();
+  });
+});
+
+/** C3: a new runner's plan spaces its runs, whatever days they pick. */
+describe("the days a new runner picks", () => {
+  const line = (
+    days: number[],
+    more: Partial<Parameters<typeof newRunnerDaysLine>[0]> = {}
+  ) =>
+    newRunnerDaysLine({
+      weekSchedule: Array.from({ length: 7 }, (_, day) => ({
+        day,
+        type: days.includes(day) ? ("run" as const) : ("rest" as const),
+      })),
+      newRunnerUntil: "2026-04-20",
+      today: TODAY,
+      ...more,
+    });
+
+  it("says how many runs they hold", () => {
+    expect(line([1, 2, 3, 5, 6])).toBe(
+      "Your first plan has 3 runs a week, with rest between."
+    );
+    expect(line([1, 2, 3])).toBe(
+      "Your first plan has 2 runs a week, with rest between."
+    );
+    expect(line([1, 3, 5])).toBeNull();
+  });
+
+  it("names two days in a row, and asks for one more", () => {
+    expect(line([0, 6])).toBe(
+      "Saturday and Sunday are back to back, so that’s one run a week for now. Pick a weekday too."
+    );
+    expect(line([0, 1])).toBe(
+      "Sunday and Monday are back to back, so that’s one run a week for now. Pick another day too."
+    );
+    expect(line([2, 3])).toMatch(/^Tuesday and Wednesday are back to back/);
+  });
+
+  it("draws the week on the days the plan runs", () => {
+    const weekSchedule = (
+      ["run", "run", "both", "both", "both", "rest", "lift"] as const
+    ).map((type, day) => ({ day, type }));
+    const shown = (newRunnerUntil: string | null) =>
+      newRunnerWeek({ weekSchedule, newRunnerUntil, today: TODAY }).map(
+        (d) => d.type
+      );
+    expect(shown("2026-04-20")).toEqual([
+      "run",
+      "rest",
+      "both",
+      "lift",
+      "both",
+      "rest",
+      "lift",
+    ]);
+    expect(shown(null)).toEqual(weekSchedule.map((d) => d.type));
+  });
+
+  it("says nothing to anyone past their first weeks, or with no runs", () => {
+    expect(line([0, 6], { newRunnerUntil: null })).toBeNull();
+    expect(line([0, 6], { newRunnerUntil: TODAY })).toBeNull();
+    expect(line([])).toBeNull();
   });
 });

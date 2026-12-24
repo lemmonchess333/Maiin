@@ -150,6 +150,24 @@ export function raceRunDaysNote(
  * little short, so the note below errs towards saying nothing.
  */
 const NEW_RUNNER_RACE_PACE_S_PER_KM = 420;
+/** C3: how much longer than that the slower half of new runners take, for
+ *  the span the note gives: a 5K in 35 to 45 minutes (§6.5 A's upper end and
+ *  a little over), a marathon in 5 to 6 hours. A Tropos heuristic. */
+const NEW_RUNNER_RACE_SPREAD = 1.25;
+
+/** What a race takes a new runner, as a span: to five minutes under two
+ *  hours, a quarter of an hour under four and the hour above, since nobody
+ *  knows a first marathon closer. */
+function newRunnerRaceSpan(raceMinutes: number): string {
+  const longest = raceMinutes * NEW_RUNNER_RACE_SPREAD;
+  if (raceMinutes >= 240)
+    return `${Math.round(raceMinutes / 60)} to ${Math.round(longest / 60)} hours`;
+  const step = raceMinutes >= 120 ? 15 : 5;
+  const at = (minutes: number) => Math.round(minutes / step) * step;
+  return longest < 60
+    ? `${at(raceMinutes)} to ${at(longest)} min`
+    : `${formatDuration(at(raceMinutes) * 60)} to ${formatDuration(at(longest) * 60)}`;
+}
 
 /** A race's name inside a sentence, as the Realign toast has them. */
 const RACE_IN_A_SENTENCE: Record<RaceDistance, string> = {
@@ -179,8 +197,9 @@ function aboutTime(minutes: number): string {
  * where it is longer (`longestRunMinutes`), as a long run is once the
  * window is over (`newRunnerHoldsLongRun`). Each of the plan's runs is the
  * longest of its kind within it, and a taper week's sit below it. The race
- * is timed at `NEW_RUNNER_RACE_PACE_S_PER_KM`. The line suggests
- * run-walking the race or a later date. It never holds up the plan.
+ * is timed at `NEW_RUNNER_RACE_PACE_S_PER_KM`, and said as a span
+ * (`newRunnerRaceSpan`). The line suggests walk breaks or a later date. It
+ * never holds up the plan.
  *
  * Null for anyone who isn't new to running (`newRunnerUntil` null), and
  * without a race date of today or later.
@@ -217,7 +236,7 @@ export function newRunnerRaceNote(input: {
   const plan = runWalk
     ? "Your plan is still run-walk by then"
     : `Your plan builds to about ${aboutTime(longestRun)} of running by then`;
-  return `${plan}, and a ${RACE_IN_A_SENTENCE[distance]} takes about ${aboutTime(raceMinutes)}. You can run-walk it, or choose a later date.`;
+  return `${plan}, and a ${RACE_IN_A_SENTENCE[distance]} takes about ${newRunnerRaceSpan(raceMinutes)}. Walk breaks are fine in a race. Plan them before you need them, or choose a later date.`;
 }
 
 /**
@@ -920,6 +939,10 @@ export interface RaceTargetVerdict {
   line: string;
 }
 
+/** A marathon's time to the minute, "3:59": a range isn't known closer. */
+const toTheMinute = (seconds: number): string =>
+  finishTimeLabel(Math.round(seconds / 60) * 60).replace(/:00$/, "");
+
 export function raceTargetVerdict(input: {
   distance: RaceDistance;
   targetTimeS: number | undefined;
@@ -934,6 +957,9 @@ export function raceTargetVerdict(input: {
   /** F3: the fitness is from before a break (`pacedFromBeforeBreak`), so it
    *  is not called recent. */
   afterBreak?: boolean;
+  /** C3: the minutes a week they said they run, for someone with no recorded
+   *  running to read a weekly distance from. */
+  statedWeeklyMinutes?: number | null;
 }): RaceTargetVerdict | null {
   const { distance, targetTimeS, runFitness, unit, avgWeeklyKm } = input;
   const running = input.afterBreak
@@ -968,14 +994,33 @@ export function raceTargetVerdict(input: {
     (enriches && goalPaceHeldBack(currentVdot, targetVdot, goalPaceS))
       ? " Training paces stay on your current fitness until the gap closes."
       : "";
-  const durability =
-    distance === "marathon" && avgWeeklyKm != null && avgWeeklyKm > 0
-      ? marathonDurabilityRange(runFitness ?? null, avgWeeklyKm)
+  /* The runs on record, else the minutes they gave, at the middle of their
+     easy band: most of a week is run there, and a week's distance is all the
+     range reads. */
+  const recordedKm =
+    avgWeeklyKm != null && avgWeeklyKm > 0 ? avgWeeklyKm : null;
+  const stated =
+    recordedKm === null && (input.statedWeeklyMinutes ?? 0) > 0
+      ? input.statedWeeklyMinutes!
       : null;
-  const durabilityNote =
-    durability && durability.slowS > targetTimeS + 600 && avgWeeklyKm != null
-      ? ` At ${Math.round(distanceIn(avgWeeklyKm * 1000, unit))} ${distanceUnitLabel(unit)}/wk of recent volume, marathon durability typically points closer to ${finishTimeLabel(durability.fastS)} to ${finishTimeLabel(durability.slowS)}.`
-      : "";
+  const weeklyKm =
+    recordedKm ??
+    (stated === null
+      ? null
+      : (stated * 60) / ((table.easy[0] + table.easy[1]) / 2));
+  const durability =
+    distance === "marathon" && weeklyKm !== null
+      ? marathonDurabilityRange(runFitness ?? null, weeklyKm)
+      : null;
+  const range =
+    durability && durability.slowS > targetTimeS + 600
+      ? `${toTheMinute(durability.fastS)} to ${toTheMinute(durability.slowS)}`
+      : null;
+  const durabilityNote = !range
+    ? ""
+    : recordedKm !== null
+      ? ` At ${Math.round(distanceIn(recordedKm * 1000, unit))} ${distanceUnitLabel(unit)}/wk of recent volume, marathon durability typically points closer to ${range}.`
+      : ` At the ${stated} minutes a week you told us, ${range} is more likely.`;
   const line = `Goal pace ${paceMinSec(Math.round(goalPaceS), unit)} ${paceUnitLabel(unit)} · ${phrase[band]} (target fitness ${targetVdot.toFixed(1)} vs current ${currentVdot.toFixed(1)}, a Tropos estimate, not a promise).${holdNote}${durabilityNote}`;
   return {
     band,

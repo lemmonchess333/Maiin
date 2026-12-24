@@ -78,7 +78,7 @@ export const ROLLING_GOAL_NAMES: Record<RollingGoal, string> = {
 
 /** What each goal's weeks hold, in one line, from `ROLLING_SPECS`. */
 export const ROLLING_GOAL_LINES: Record<RollingGoal, string> = {
-  keep_fit: "About the running you do now, with one faster run a week.",
+  keep_fit: "Starts from the running you do now, with one faster run a week.",
   build_5k: "Up to a long run of 8 km, with light sessions and a short tempo.",
   build_10k: "Up to a long run of 12 km, with tempo and intervals in turn.",
   faster_5k: "Intervals, tempo and short reps in turn, and a time trial.",

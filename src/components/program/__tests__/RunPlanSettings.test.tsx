@@ -308,16 +308,16 @@ describe("RunPlanSettings", () => {
   it("says when a new runner's plan can't build to the race (R14c)", () => {
     addHalfTenWeeksOut("new");
     expect(
-      screen.getByText(/You can run-walk it, or choose a later date\./)
+      screen.getByText(/Walk breaks are fine in a race\./)
     ).toHaveTextContent(
-      /^Your plan builds to about \d+ min of running by then, and a half marathon takes about 2 h 30 min\./
+      /^Your plan builds to about \d+ min of running by then, and a half marathon takes about 2 h 30 min to 3 h\./
     );
   });
 
   it("says nothing of it to someone who runs already (R14c)", () => {
     addHalfTenWeeksOut("occasional");
     expect(screen.getByText("Good runway")).toBeInTheDocument();
-    expect(screen.queryByText(/You can run-walk it/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Walk breaks are fine/)).not.toBeInTheDocument();
   });
 
   it("saves a weekly goal without a race, scheduled rows or an adherence target", async () => {

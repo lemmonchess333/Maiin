@@ -81,8 +81,8 @@ export default function KeepFitHeld({
     <div className="space-y-2">
       <p className="text-sm font-semibold text-foreground">
         You’ve held{" "}
-        <span className="tabular-nums whitespace-nowrap">
-          {heldMinutes} min
+        <span className="whitespace-nowrap">
+          <span className="font-mono tabular-nums">{heldMinutes}</span> min
         </span>{" "}
         a week for a month. Build from here?
       </p>

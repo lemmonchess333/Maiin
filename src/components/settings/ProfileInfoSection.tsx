@@ -29,7 +29,7 @@ import {
   parseBirthYear,
   profileAge,
 } from "@/lib/age";
-import { isSex, type Sex } from "@/lib/sex";
+import { isSex, SEX_USE_LINE, type Sex } from "@/lib/sex";
 
 /* The sex the calorie maths uses (`sex`), as setup asks it (App1, grill
    Q22). Choosing one writes setup's `gender` with it, so the two answers
@@ -546,11 +546,9 @@ export default function ProfileInfoSection({
       </div>
 
       <div>
-        <span className="text-xs text-muted-foreground">
-          Sex (used for calories and first weights)
-        </span>
+        <span className="text-xs text-muted-foreground">Sex</span>
         <SegmentedControl
-          ariaLabel="Sex (used for calories and first weights)"
+          ariaLabel="Sex"
           layout="wrap"
           className="mt-1.5"
           value={sexShown}
@@ -563,7 +561,7 @@ export default function ProfileInfoSection({
         <p className="mt-1.5 text-xs text-muted-foreground text-pretty">
           {sexShown === "unset"
             ? "Not set. Your targets and first weights sit halfway between the two."
-            : "Your calorie and protein targets are worked out from it."}
+            : SEX_USE_LINE}
         </p>
       </div>
 

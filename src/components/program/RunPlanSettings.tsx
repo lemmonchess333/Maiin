@@ -111,7 +111,7 @@ import {
   raceRunDaysNote,
   raceTargetVerdict,
 } from "@/lib/raceGoalPlanner";
-import { runDaysForNowLine } from "@/lib/runDaysForNow";
+import { newRunnerDaysLine, runDaysForNowLine } from "@/lib/runDaysForNow";
 import { raceGoalEntry, type RaceGoalEntry } from "@/lib/raceGoalEntry";
 import {
   droppedRaceNotice,
@@ -481,12 +481,15 @@ function RaceTargetLine({
   distance,
   targetTimeS,
   avgWeeklyKm,
+  statedWeeklyMinutes,
 }: {
   /** The profile being saved against, which holds the unit too. */
   profile: UserProfile;
   distance: Parameters<typeof raceTargetVerdict>[0]["distance"];
   targetTimeS: number;
   avgWeeklyKm: number | null;
+  /** C3: with no runs saved, the minutes a week they gave. */
+  statedWeeklyMinutes: number | null;
 }) {
   const afterBreak = usePacedFromBeforeBreak(profile.runFitness);
   const verdict = raceTargetVerdict({
@@ -495,6 +498,7 @@ function RaceTargetLine({
     runFitness: profile.runFitness ?? null,
     unit: resolveDistanceUnit(profile.preferredDistanceUnit),
     avgWeeklyKm,
+    statedWeeklyMinutes,
     afterBreak,
   });
   return verdict ? (
@@ -1046,15 +1050,22 @@ export default function RunPlanSettings({
 
   // B2: the runs a week of few minutes fits, under the days control. B5: or
   // that a race plan's days can't hold the week they run now.
-  const runsForNow = runDaysForNowLine({
-    runningBaseline:
-      runMode === "race_prep" ? draftBaseline : saved.runningBaseline,
-    runDays: weeklyRunDays,
-    today,
-    easyPaceSPerKm: planningEasyPaceSPerKm(profile.runFitness),
-    recentRuns: recentRunsDone,
-    newRunnerUntil,
-  });
+  // C3: or that a new runner's plan spaces its runs.
+  const runsForNow =
+    newRunnerDaysLine({
+      weekSchedule: planWeekSchedule(liftDays, weeklyRunDays, planLayout),
+      newRunnerUntil,
+      today,
+    }) ??
+    runDaysForNowLine({
+      runningBaseline:
+        runMode === "race_prep" ? draftBaseline : saved.runningBaseline,
+      runDays: weeklyRunDays,
+      today,
+      easyPaceSPerKm: planningEasyPaceSPerKm(profile.runFitness),
+      recentRuns: recentRunsDone,
+      newRunnerUntil,
+    });
   const runDaysNote =
     runsForNow ?? (runMode === "race_prep" ? plannerState.runDaysHold : null);
 
@@ -1756,6 +1767,11 @@ export default function RunPlanSettings({
                   avgWeeklyKm={
                     recentContext && recentContext.count > 0
                       ? recentContext.averageWeeklyKm
+                      : null
+                  }
+                  statedWeeklyMinutes={
+                    draftBaseline?.source === "self_reported"
+                      ? draftBaseline.weeklyMinutes
                       : null
                   }
                 />

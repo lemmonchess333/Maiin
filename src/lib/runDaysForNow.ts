@@ -14,11 +14,23 @@ import {
   type RunningBaseline,
 } from "@/features/program/runningBaseline";
 import { weekMinutesOf } from "@/features/program/sessionDose";
+import { starterRunSlots } from "@/features/program/starterPlan";
 import type { UserProfile } from "./auth";
-import { localWeekKey, parseLocalDate } from "./dateHelpers";
+import { localWeekKey, parseLocalDate, weekPosition } from "./dateHelpers";
 import { planningEasyPaceSPerKm } from "./runPaces";
+import type { ScheduleDay } from "./scheduleUtils";
 import { statedPaceSPerKm } from "./sizingPace";
 import { RUN_TEMPLATES } from "./workoutTemplates";
+
+const DAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
 
 /** The day that joins next, by how many runs the week fits. */
 const NEXT_RUN: Record<number, string> = {
@@ -82,6 +94,50 @@ export function runDaysForNowLine(
   return fits < input.runDays && NEXT_RUN[fits]
     ? `Your week fits ${fits} runs for now. A ${NEXT_RUN[fits]} joins as your runs get longer.`
     : null;
+}
+
+interface NewRunnerDays {
+  weekSchedule: readonly ScheduleDay[];
+  newRunnerUntil: string | null | undefined;
+  /** Local "YYYY-MM-DD", today. */
+  today: string;
+}
+
+/**
+ * C3: the line under the day picker for someone new to running whose days
+ * hold more runs than their plan takes: a first plan is up to three runs a
+ * week, never on two days in a row (`starterRunSlots`), for as long as it
+ * lasts. Null where every day picked has its run.
+ */
+export function newRunnerDaysLine(input: NewRunnerDays): string | null {
+  const { weekSchedule, newRunnerUntil, today } = input;
+  if (!newRunnerUntil || today >= newRunnerUntil) return null;
+  const picked = weekSchedule
+    .filter((d) => d.type === "run" || d.type === "both")
+    .map((d) => d.day)
+    .sort((a, b) => weekPosition(a) - weekPosition(b));
+  const runs = starterRunSlots(weekSchedule).length;
+  if (runs === 0 || runs >= picked.length) return null;
+  if (runs > 1)
+    return `Your first plan has ${runs} runs a week, with rest between.`;
+  // One run is two days in a row: any third day has rest from one of them.
+  const weekend = picked.every((day) => day === 0 || day === 6);
+  const [first, second] =
+    (picked[1] - picked[0] + 7) % 7 === 1 ? picked : [...picked].reverse();
+  return `${DAY_NAMES[first]} and ${DAY_NAMES[second]} are back to back, so that’s one run a week for now. Pick ${weekend ? "a weekday" : "another day"} too.`;
+}
+
+/** C3: the same week as the plan runs it, for setup's draft week: a run day
+ *  a new runner's plan leaves out is a rest day, or a lift alone. */
+export function newRunnerWeek(input: NewRunnerDays): ScheduleDay[] {
+  const { weekSchedule, newRunnerUntil, today } = input;
+  if (!newRunnerUntil || today >= newRunnerUntil) return [...weekSchedule];
+  const runs = new Set(starterRunSlots(weekSchedule));
+  return weekSchedule.map((d) =>
+    runs.has(d.day) || d.type === "rest" || d.type === "lift"
+      ? d
+      : { ...d, type: d.type === "both" ? "lift" : "rest" }
+  );
 }
 
 /** How far under a runner's own week a plan may peak before it is said: a

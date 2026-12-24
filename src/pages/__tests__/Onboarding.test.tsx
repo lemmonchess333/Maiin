@@ -526,6 +526,47 @@ describe("the days that suit them", () => {
     ).not.toBeDisabled();
   });
 
+  /* C3: a first plan never puts runs on two days in a row, so five days
+     picked held three, and a weekend one, with nothing said. */
+  it("says how many runs a new runner's days hold, with rest between", () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      trainingActivity: "running",
+      runFrequency: "new",
+      weeklyRunDays: 2,
+      runMode: "race_prep",
+      raceDistance: "5k",
+      raceTargetDate: localDateString(addLocalDays(new Date(), 90)),
+      raceEntry: "own",
+    });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit running" }));
+    expect(screen.queryByText(/back to back/)).toBeNull();
+    fireEvent.click(
+      within(usual()).getByRole("radio", { name: USUAL_DAYS_COPY.pick })
+    );
+    for (const day of ["Sat", "Sun"])
+      fireEvent.click(screen.getByRole("button", { name: day }));
+    expect(
+      screen.getByText(
+        "Saturday and Sunday are back to back, so that’s one run a week for now. Pick a weekday too."
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(usual()).getByRole("radio", { name: USUAL_DAYS_COPY.layItOut })
+    );
+    fireEvent.change(screen.getByLabelText("Runs per week"), {
+      target: { value: "5" },
+    });
+    expect(
+      screen.getByText("Your first plan has 3 runs a week, with rest between.")
+    ).toBeInTheDocument();
+    // The draft week under it shows those runs, not the five days.
+    expect(
+      screen.getAllByRole("button", { name: /^\w{3}: run$/ })
+    ).toHaveLength(3);
+  });
+
   it("asks a lifter on the lift sessions screen", () => {
     saveOnboardingDraft("setup-test", {
       ...draft,
@@ -892,6 +933,18 @@ describe("answers the user has not given", () => {
     // is the sentence that would come back first if the gate were lost.
     reachSetup();
     expect(screen.queryByText(/Starting suggestion/i)).not.toBeInTheDocument();
+  });
+
+  it("says everything the sex answer sets (C3)", () => {
+    saveOnboardingDraft("setup-test", { ...draft, step: 5 });
+    open();
+    expect(screen.getByRole("heading", { name: "Sex" })).toBeInTheDocument();
+    expect(screen.getByRole("radiogroup", { name: "Sex" })).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Sets your calories, nutrition goals and first weights. Your runs are the same either way."
+      )
+    ).toBeInTheDocument();
   });
 
   it("leaves height and weight empty rather than pre-filled", () => {
@@ -1606,9 +1659,9 @@ describe("new runners", () => {
   it("says so when the plan can't build to the race, and still goes on (R14c)", () => {
     pickRace(/New to running/, "Half", 84);
     expect(
-      screen.getByText(/You can run-walk it, or choose a later date\./)
+      screen.getByText(/Walk breaks are fine in a race\./)
     ).toHaveTextContent(
-      /^Your plan builds to about \d+ min of running by then, and a half marathon takes about 2 h 30 min\. You can run-walk it, or choose a later date\.$/
+      /^Your plan builds to about \d+ min of running by then, and a half marathon takes about 2 h 30 min to 3 h\. Walk breaks are fine in a race\. Plan them before you need them, or choose a later date\.$/
     );
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
@@ -1616,10 +1669,10 @@ describe("new runners", () => {
   it("says nothing of a race the plan builds to, or to someone who runs already", () => {
     pickRace(/New to running/, "5K", 56);
     expect(screen.getByText("Good runway")).toBeInTheDocument();
-    expect(screen.queryByText(/You can run-walk it/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Walk breaks are fine/)).not.toBeInTheDocument();
     pickRace(/Occasional runner/, "Half", 84);
     expect(screen.getByText("Good runway")).toBeInTheDocument();
-    expect(screen.queryByText(/You can run-walk it/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Walk breaks are fine/)).not.toBeInTheDocument();
   });
 
   it("leaves the existing tiers where they were", () => {

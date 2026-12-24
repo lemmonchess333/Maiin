@@ -351,11 +351,11 @@ describe("newRunnerRaceNote", () => {
     expect(
       note("half", weeksOut(12, sunday), newRunnerUntil("new", sunday), sunday)
     ).toBe(
-      "Your plan builds to about 45 min of running by then, and a half marathon takes about 2 h 30 min. You can run-walk it, or choose a later date."
+      "Your plan builds to about 45 min of running by then, and a half marathon takes about 2 h 30 min to 3 h. Walk breaks are fine in a race. Plan them before you need them, or choose a later date."
     );
     // From a Monday to a Monday the plan has one more week to build in.
     expect(note("half", weeksOut(12))).toMatch(
-      /^Your plan builds to about 50 min of running by then, and a half marathon takes about 2 h 30 min\./
+      /^Your plan builds to about 50 min of running by then, and a half marathon takes about 2 h 30 min to 3 h\./
     );
   });
 
@@ -379,19 +379,19 @@ describe("newRunnerRaceNote", () => {
     // hours by race week; half a year out they reach two.
     expect(note("marathon", weeksOut(52))).toBeNull();
     expect(note("marathon", weeksOut(26))).toBe(
-      "Your plan builds to about 2 h of running by then, and a marathon takes about 4 h 55 min. You can run-walk it, or choose a later date."
+      "Your plan builds to about 2 h of running by then, and a marathon takes about 5 to 6 hours. Walk breaks are fine in a race. Plan them before you need them, or choose a later date."
     );
   });
 
   it("says the plan is still run-walk when the race comes in its first weeks", () => {
     expect(note("5k", weeksOut(4))).toBe(
-      "Your plan is still run-walk by then, and a 5K takes about 35 min. You can run-walk it, or choose a later date."
+      "Your plan is still run-walk by then, and a 5K takes about 35 to 45 min. Walk breaks are fine in a race. Plan them before you need them, or choose a later date."
     );
     // The week before a race six weeks out runs 20 minutes non-stop: enough
     // for a 5K by the rule, not for a 10K.
     expect(note("5k", weeksOut(6))).toBeNull();
     expect(note("10k", weeksOut(6))).toBe(
-      "Your plan is still run-walk by then, and a 10K takes about 1 h 10 min. You can run-walk it, or choose a later date."
+      "Your plan is still run-walk by then, and a 10K takes about 1 h 10 min to 1 h 30 min. Walk breaks are fine in a race. Plan them before you need them, or choose a later date."
     );
   });
 
@@ -404,7 +404,7 @@ describe("newRunnerRaceNote", () => {
     // Past the run-walk weeks, as in Settings: this week's 65 minutes, not
     // last week's 60.
     expect(note("marathon", "2026-09-10", until, "2026-09-07")).toBe(
-      "Your plan builds to about 1 h 5 min of running by then, and a marathon takes about 4 h 55 min. You can run-walk it, or choose a later date."
+      "Your plan builds to about 1 h 5 min of running by then, and a marathon takes about 5 to 6 hours. Walk breaks are fine in a race. Plan them before you need them, or choose a later date."
     );
   });
 
@@ -412,7 +412,7 @@ describe("newRunnerRaceNote", () => {
     // A 10K takes 70 minutes: built to 35, it is exactly twice.
     expect(note("10k", weeksOut(9))).toBeNull();
     expect(note("10k", weeksOut(8))).toBe(
-      "Your plan builds to about 30 min of running by then, and a 10K takes about 1 h 10 min. You can run-walk it, or choose a later date."
+      "Your plan builds to about 30 min of running by then, and a 10K takes about 1 h 10 min to 1 h 30 min. Walk breaks are fine in a race. Plan them before you need them, or choose a later date."
     );
   });
 
@@ -433,7 +433,7 @@ describe("newRunnerRaceNote", () => {
     // 13 July makes 50 by the week of 17 August, the one before race week.
     // The half at 7:00 /km is 21.0975 × 7 ≈ 148 min, more than twice 50.
     expect(plan(until).newRunnerNote).toBe(
-      "Your plan builds to about 50 min of running by then, and a half marathon takes about 2 h 30 min. You can run-walk it, or choose a later date."
+      "Your plan builds to about 50 min of running by then, and a half marathon takes about 2 h 30 min to 3 h. Walk breaks are fine in a race. Plan them before you need them, or choose a later date."
     );
     expect(plan(null).newRunnerNote).toBeNull();
     expect(getRaceGoalPlannerState(base).newRunnerNote).toBeNull();
@@ -453,7 +453,7 @@ describe("newRunnerRaceNote", () => {
     // Twenty weeks out the plan's long run reaches 16 km, about 2 h 5 min
     // at 7:50 /km, which the status line says too.
     expect(marathon(20).newRunnerNote).toBe(
-      "Your plan builds to about 2 h 5 min of running by then, and a marathon takes about 4 h 55 min. You can run-walk it, or choose a later date."
+      "Your plan builds to about 2 h 5 min of running by then, and a marathon takes about 5 to 6 hours. Walk breaks are fine in a race. Plan them before you need them, or choose a later date."
     );
     expect(marathon(20).statusDescription).toContain(
       "Your longest run will be 16 km, about 2 h 5 min."
@@ -846,6 +846,35 @@ describe("getRaceGoalPlannerState — ultras and trail (Run26 (2))", () => {
       avgWeeklyKm: 95,
     });
     expect(highVolume?.line).not.toMatch(/marathon durability/);
+  });
+
+  it("reads the minutes they gave where no running is on record (C3)", () => {
+    const verdict = (
+      more: Partial<Parameters<typeof raceTargetVerdict>[0]> = {}
+    ) =>
+      raceTargetVerdict({
+        distance: "marathon",
+        targetTimeS: 4 * 3600,
+        runFitness: {
+          benchmark: { distanceM: 10_000, timeS: 52 * 60 },
+          vdot: null,
+          source: "manual" as const,
+        },
+        unit: "km",
+        statedWeeklyMinutes: 160,
+        ...more,
+      })!.line;
+    expect(verdict()).toMatch(
+      / At the 160 minutes a week you told us, 3:59 to 4:2\d is more likely\.$/
+    );
+    // Runs on record are read before what they said.
+    expect(verdict({ avgWeeklyKm: 22 })).toMatch(/At 22 km\/wk of recent/);
+    // Neither, or a goal the week holds, says nothing.
+    expect(verdict({ statedWeeklyMinutes: null })).not.toMatch(/likely/);
+    expect(verdict({ targetTimeS: 4.5 * 3600 })).not.toMatch(/likely/);
+    expect(verdict({ distance: "half", targetTimeS: 105 * 60 })).not.toMatch(
+      /likely/
+    );
   });
 });
 

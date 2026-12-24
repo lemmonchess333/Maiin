@@ -1171,7 +1171,7 @@ describe("transfers, legal bases and complaints (UK GDPR Art. 13)", () => {
     // under contract, and the health row does not name it.
     expect(healthRow).not.toMatch(/\bsex\b/);
     expect(PRIVACY_PROSE).toMatch(
-      /"Your account, your plan and logs \(with your sex, if you give it, and your year of birth, for the calorie calculation and your first lifting weights\)/
+      /"Your account, your plan and logs \(with your sex, if you give it, and your year of birth, for your calories, nutrition goals and first lifting weights\)/
     );
     // The consent row for the chosen emails rests on the server's record.
     expect(FUNCTIONS("emailConsent.js")).toMatch(/givenAt/);
@@ -1847,7 +1847,7 @@ describe("the warning the Terms point at is in the app", () => {
 
   it("the warning names a doctor first and when to stop", () => {
     expect(EXERCISE_WARNING).toBe(
-      "Check with a doctor before you start if you have a health condition, an injury or are pregnant. Stop and get advice if you feel pain, dizziness or chest pain."
+      "Check with a doctor before you start if you have a health condition, an injury, are pregnant or have given birth recently. After a birth, a GP or pelvic health physio can check you’re ready. Stop and get advice if you feel pain, dizziness or chest pain."
     );
   });
 

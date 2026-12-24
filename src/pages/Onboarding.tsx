@@ -13,7 +13,7 @@ import { httpsCallable } from "firebase/functions";
 import { db } from "@/lib/firebase";
 import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
 import { calculateTDEE, type ActivityLevel } from "@/lib/tdee";
-import { sexFromAnswer } from "@/lib/sex";
+import { SEX_USE_LINE, sexFromAnswer } from "@/lib/sex";
 import {
   MAINTAIN_DEADBAND_KG,
   isBelowDeficitBmi,
@@ -79,7 +79,11 @@ import {
   MIN_RACE_RUN_DAYS,
   raceRunDaysNote,
 } from "@/lib/raceGoalPlanner";
-import { runDaysForNowLine } from "@/lib/runDaysForNow";
+import {
+  newRunnerDaysLine,
+  newRunnerWeek,
+  runDaysForNowLine,
+} from "@/lib/runDaysForNow";
 import {
   adoptSignedOutDraft,
   clearSignedOutDraft,
@@ -1193,6 +1197,16 @@ export default function Onboarding() {
     easyPaceSPerKm,
     newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
   });
+  // C3: a new runner's plan spaces its runs, so the days picked can hold
+  // more than it takes. The day picker says so, and the draft week shows the
+  // days the plan runs on.
+  const newRunnerDaysInput = {
+    weekSchedule: plan.weekSchedule,
+    newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
+    today: currentDate,
+  };
+  const newRunnerDays = newRunnerDaysLine(newRunnerDaysInput);
+  const shownWeek = newRunnerWeek(newRunnerDaysInput);
   const intervalPaceSPerKm = plannedIntervalPaceSPerKm(planRunFitness);
   // C1: a long run's minutes on a card, at the pace the plan sizes it at:
   // that one, or the longest run's typed here.
@@ -2287,7 +2301,7 @@ export default function Onboarding() {
               )}
               {hasLifting && (
                 <WeekPreview
-                  schedule={plan.weekSchedule}
+                  schedule={shownWeek}
                   workouts={plan.programState.workouts}
                   runDays={plan.programState.runDays}
                   draft
@@ -2719,9 +2733,14 @@ export default function Onboarding() {
                   fewest={fewestDays}
                 />
               )}
+              {runConfirmed && newRunnerDays && (
+                <p className="text-sm text-muted-foreground" role="status">
+                  {newRunnerDays}
+                </p>
+              )}
               {runConfirmed && (
                 <WeekPreview
-                  schedule={plan.weekSchedule}
+                  schedule={shownWeek}
                   workouts={plan.programState.workouts}
                   runDays={plan.programState.runDays}
                   draft
@@ -2778,7 +2797,7 @@ export default function Onboarding() {
                   See the exercises this builds
                 </summary>
                 <WeekPreview
-                  schedule={plan.weekSchedule}
+                  schedule={shownWeek}
                   workouts={plan.programState.workouts}
                   runDays={plan.programState.runDays}
                   draft
@@ -2847,11 +2866,10 @@ export default function Onboarding() {
                 onValidityChange={setMetricsValid}
               />
               <div className="space-y-3">
-                <h2 className="text-base font-semibold">
-                  Sex (used for calories and first weights)
-                </h2>
+                <h2 className="text-base font-semibold">Sex</h2>
+                <p className="text-sm text-muted-foreground">{SEX_USE_LINE}</p>
                 <SegmentedControl<OnboardingDraft["gender"]>
-                  ariaLabel="Sex (used for calories and first weights)"
+                  ariaLabel="Sex"
                   value={gender}
                   onChange={setGender}
                   options={[
@@ -3039,7 +3057,7 @@ export default function Onboarding() {
                 </Suspense>
               )}
               <WeekPreview
-                schedule={plan.weekSchedule}
+                schedule={shownWeek}
                 workouts={plan.programState.workouts}
                 runDays={plan.programState.runDays}
                 freeRunning={freeRunning}
