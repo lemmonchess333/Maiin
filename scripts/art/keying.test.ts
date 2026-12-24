@@ -47,4 +47,7 @@ it("finds where a drawing stands, off centre", () => {
   fill(4, 40, 0, 10);
   fill(4, 16, 10, 38);
   expect(floorOf(rgba, W, H)).toEqual({ floorX: 0.25, floorW: 0.3 });
+  // A back foot a little higher on the page stands on the floor too.
+  fill(24, 32, 30, 36);
+  expect(floorOf(rgba, W, H)).toEqual({ floorX: 0.45, floorW: 0.7 });
 });

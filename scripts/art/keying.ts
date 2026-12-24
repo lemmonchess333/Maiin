@@ -217,7 +217,11 @@ export function clearEnclosedBlack(
 }
 
 /** Where a cut-out meets the ground, as shares of its width: the middle of
- *  its lowest twentieth, and how wide that is. */
+ *  its lowest twelfth, and how wide that is. The drawings are seen from a
+ *  little above, so a squatter's back foot stands higher than the front one:
+ *  the lowest twentieth held one foot, and the shadow lay under that alone.
+ *  One lying along the floor is judged by its length, not its height, or a
+ *  push-up stands on one hand. */
 export function floorOf(
   rgba: Uint8Array,
   w: number,
@@ -232,7 +236,8 @@ export function floorOf(
   while (bottom > 0 && rowIsEmpty(bottom)) bottom--;
   let x0 = w;
   let x1 = 0;
-  for (let y = Math.max(0, bottom - Math.round(h / 20)); y <= bottom; y++)
+  const band = Math.round(Math.max(h / 12, w / 9));
+  for (let y = Math.max(0, bottom - band); y <= bottom; y++)
     for (let x = 0; x < w; x++)
       if (solid(x, y)) {
         x0 = Math.min(x0, x);

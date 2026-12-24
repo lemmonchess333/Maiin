@@ -233,6 +233,7 @@ export default function EditSetSheet({
             {onChangeType && (
               <Button
                 variant="secondary"
+                on="page"
                 fullWidth
                 disabled={saving}
                 onClick={() => {

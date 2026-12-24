@@ -4144,7 +4144,11 @@ export default function WorkoutSession({
 
           {/* Up next preview card */}
           {upNext && (
-            <Card size="compact" tone="muted" className="space-y-2">
+            <Card
+              size="compact"
+              tone="flat"
+              className="space-y-2 dark:bg-muted dark:chip-edge"
+            >
               <SectionLabel>Up next</SectionLabel>
               <ExerciseRowSummary exercise={upNext} thumbSize="sm" />
             </Card>
@@ -4371,12 +4375,17 @@ export default function WorkoutSession({
                           hyphen; larger text may still wrap it. */}
                       <span className="whitespace-nowrap @max-[14em]:whitespace-normal">
                         Log {focusType === "warmup" ? "warm-up" : "set"}{" "}
-                        {setOrdinal(currentSets, currentSetIndex)}
+                        {setOrdinal(currentSets, currentSetIndex)}{" "}
+                        {/* The dot stays on this line, so a load that
+                            wraps under it never starts with one. */}
+                        <span className="text-sm font-semibold opacity-75 @max-[14em]:sr-only">
+                          ·
+                        </span>
                       </span>{" "}
                       {/* The row in hand shows the same weight and reps, so
                           at the largest text the button keeps to its verb. */}
                       <span className="text-sm font-semibold opacity-75 @max-[14em]:sr-only">
-                        · {nextSetLoad(focusSet, currentExercise, liftUnit)}
+                        {nextSetLoad(focusSet, currentExercise, liftUnit)}
                       </span>
                     </span>
                   ) : (
