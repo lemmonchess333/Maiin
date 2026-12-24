@@ -1,5 +1,7 @@
 import { MapPin, X } from "lucide-react";
 import { THEME } from "../../lib/theme";
+import { cn } from "@/lib/utils";
+import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
 
 /**
  * Non-blocking "While Using only" note for native runs (Step 2,
@@ -65,7 +67,10 @@ export default function RunBackgroundGrantNote({
             /* `running-fill`, for the same reason `primary` uses
                `--primary-strong`: the coral identity is 3.58:1 under
                white, which its own token comment says out loud. */
-            className="mt-2 inline-flex min-h-[44px] items-center rounded-xl px-4 text-sm font-semibold transition-transform active:scale-[0.97] bg-running-fill text-white"
+            className={cn(
+              "mt-2 inline-flex min-h-[44px] items-center rounded-xl px-4 text-sm font-semibold bg-running-fill text-white",
+              PRESS_BUTTON
+            )}
           >
             Open settings
           </button>
@@ -74,7 +79,10 @@ export default function RunBackgroundGrantNote({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss location note"
-          className="flex size-11 flex-shrink-0 items-center justify-center rounded-lg transition-transform active:scale-[0.97]"
+          className={cn(
+            "flex size-11 flex-shrink-0 items-center justify-center rounded-lg",
+            PRESS_BUTTON
+          )}
           style={{ color: "rgba(255,255,255,0.6)" }}
         >
           <X className="size-4" aria-hidden="true" />

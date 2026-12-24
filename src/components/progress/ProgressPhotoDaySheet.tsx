@@ -20,6 +20,8 @@ import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonthYear } from "@/utils/formatters";
 import { joinHumanList } from "@/lib/listFormat";
 import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
+import { PRESS_PHOTO } from "@/components/ui/buttonClasses";
 
 const dayLabel = (date: string) => formatDayMonthYear(parseLocalDate(date));
 
@@ -264,7 +266,10 @@ export default function ProgressPhotoDaySheet({
                   }
                   disabled={busy}
                   onClick={() => pick(pose)}
-                  className="block w-full rounded-lg transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60"
+                  className={cn(
+                    "block w-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-60",
+                    PRESS_PHOTO
+                  )}
                 >
                   {photo && uploading !== pose ? (
                     <ProgressPhotoThumb

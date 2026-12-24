@@ -368,20 +368,20 @@ export default function CalorieBalanceChart({
           )}
         </AnimatePresence>
       </div>
-      <div className="flex items-center justify-around border-t border-border/30 pt-2">
-        <div className="text-center">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-t border-border pt-3">
+        <div>
           <p className="text-xs text-muted-foreground">
             Average logged-day gap
           </p>
-          <p className="text-sm font-bold font-mono tabular-nums text-foreground">
+          <p className="text-sm font-bold font-figure text-foreground">
             {average === null
               ? "Not enough data"
               : `${withSign(average, formatCalories(Math.abs(average)))} ${CALORIE_UNIT}`}
           </p>
         </div>
-        <div className="text-center">
+        <div>
           <p className="text-xs text-muted-foreground">Past days logged</p>
-          <p className="text-sm font-bold font-mono tabular-nums text-foreground">
+          <p className="text-sm font-bold font-figure text-foreground">
             {loggedDays.length} / {pastDays}
           </p>
         </div>

@@ -6,6 +6,8 @@ import { useShoes, type Shoe } from "@/hooks/useShoes";
 import { storedKmLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 
 function MileagePill({ shoe }: { shoe: Shoe }) {
   const unit = useDistanceUnit();
@@ -74,7 +76,10 @@ export default function ShoeMileageSection() {
       // tapping it should land on shoes (mirrors the Food-gear pattern).
       to="/settings/shoes"
       onClick={() => haptic("light")}
-      className="block rounded-2xl bg-card p-4 space-y-3 active:scale-[0.98] transition-transform surface-flat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className={cn(
+        "block rounded-2xl bg-card p-4 space-y-3 surface-flat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        PRESS_CARD
+      )}
     >
       <div className="flex items-center gap-2">
         <ShoeIcon className="size-4 text-muted-foreground" />
@@ -87,7 +92,7 @@ export default function ShoeMileageSection() {
         ))}
       </div>
       {activeShoes.length > 3 && (
-        <p className="text-xs text-muted-foreground text-center">
+        <p className="text-xs text-muted-foreground">
           <span className="font-mono tabular-nums">
             +{activeShoes.length - 3}
           </span>{" "}

@@ -388,8 +388,8 @@ function LiftPRList({
             )}
         </>
       ) : isFiltered ? (
-        <div className="px-4 py-6 text-center space-y-2">
-          <p className="text-xs text-muted-foreground">No matching exercises</p>
+        <div className="px-4 py-6 space-y-2">
+          <p className="text-sm text-muted-foreground">No matching exercises</p>
           <Button
             type="button"
             variant="secondary"
@@ -403,8 +403,8 @@ function LiftPRList({
           </Button>
         </div>
       ) : emptyText ? (
-        <div className="px-4 py-6 text-center">
-          <p className="text-xs text-muted-foreground">{emptyText}</p>
+        <div className="px-4 py-6">
+          <p className="text-sm text-muted-foreground">{emptyText}</p>
         </div>
       ) : null}
     </div>

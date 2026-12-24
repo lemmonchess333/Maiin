@@ -1430,9 +1430,7 @@ export default function RunPlanSettings({
           whether there is a race. Grouped iOS Settings rows keep 2-deep
           Settings calm while preserving the real bound race's place photo. */}
           <div className="space-y-2">
-            <SectionHeading size="compact" className="px-1">
-              Running goal
-            </SectionHeading>
+            <SectionHeading>Running goal</SectionHeading>
             <RunGoalRadioGroup
               options={raceOrNotOptions(starterOffered, {
                 spaceId: raceEventSpaceId,
@@ -1505,6 +1503,7 @@ export default function RunPlanSettings({
           {/* ── Race goal + runway (race prep only) ──────────────────────── */}
           {runMode === "race_prep" && (
             <div ref={raceGoalRef} className="space-y-2">
+              <SectionHeading className="pt-4">Your race</SectionHeading>
               <RacePlanProNote
                 distance={raceDistance}
                 isPro={isPro}
@@ -1598,6 +1597,12 @@ export default function RunPlanSettings({
             </div>
           )}
 
+          {/* Three questions, each under its own heading: the race, the week
+          there is for it, and how hard it is. Fifteen fields at one weight
+          read as a form with no end. */}
+          {(runMode === "race_prep" || runMode === "rolling") && (
+            <SectionHeading className="pt-4">Your week</SectionHeading>
+          )}
           {/* ── Run days per week (race prep and a plan with no race date;
           freeform has no schedule) ── */}
           {(runMode === "race_prep" || runMode === "rolling") && (
@@ -1697,6 +1702,7 @@ export default function RunPlanSettings({
           {/* ── Pgm6 tuning knobs (race prep and rolling plans) ── */}
           {(runMode === "race_prep" || runMode === "rolling") && (
             <>
+              <SectionHeading className="pt-4">How hard it is</SectionHeading>
               <div className="space-y-2">
                 <div>
                   <SectionHeading size="compact">

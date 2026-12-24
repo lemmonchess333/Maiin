@@ -82,7 +82,7 @@ export default function UpcomingRacePicker({
       >
         <span className="flex items-center gap-2 min-w-0">
           <Flag className="size-4 shrink-0 text-running" aria-hidden />
-          <span className="text-sm font-medium text-foreground truncate">
+          <span className="min-w-0 break-words text-sm font-medium text-foreground">
             {selected ? selected.name : "Choose an upcoming race"}
           </span>
         </span>

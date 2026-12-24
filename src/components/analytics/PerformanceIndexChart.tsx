@@ -435,7 +435,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
           is context not headline" — naming the figure and, crucially,
           the number of weeks it actually covers. */}
       {avgValue !== null && (
-        <p className="text-xs text-muted-foreground mt-2 text-center">
+        <p className="text-xs text-muted-foreground mt-2">
           {averageCaption(avgValue, avgWeeks)}
         </p>
       )}

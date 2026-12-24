@@ -650,11 +650,22 @@ describe("RunPlanSettings", () => {
     expect("climbM" in sentPayload().profileUpdates.raceGoal!).toBe(false);
   });
 
-  it("opens every race-prep group with the compact section heading", () => {
+  it("asks the goal, the race, the week and how hard it is, each over its own fields", () => {
     renderPage({ ...baseProfile, weeklyWorkoutsTarget: 3 } as UserProfile);
     pickRacePrep();
+    const groups = ["Running goal", "Your race", "Your week", "How hard it is"];
+    for (const name of groups) {
+      const heading = screen.getByRole("heading", { name });
+      expect(heading.className, name).toContain("text-h3 font-semibold");
+    }
+    const order = screen
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent);
+    expect(order.filter((name) => groups.includes(name ?? ""))).toEqual(groups);
+    expect(order.indexOf("Goal time (optional)")).toBeLessThan(
+      order.indexOf("Your week")
+    );
     for (const name of [
-      "Running goal",
       "Distance",
       "Race name (optional)",
       "Target date",
