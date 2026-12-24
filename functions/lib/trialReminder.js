@@ -48,11 +48,18 @@ const BILLED_STORES = new Set([
   "paddle",
 ]);
 
+/** What troposfit.com sells by card (RevenueCat Billing). It is not the App
+ *  Store's identifier: RevenueCat's REST API keys a person's subscriptions
+ *  by product and keeps the latest purchase of each, so one identifier for
+ *  both stores would hide one of two subscriptions someone is paying for. */
+const WEB_PRODUCT_ID = "com.tropos.app.pro.web.yearly";
+
 /** How often each product renews, for the email's "every month". Pinned to
  *  the app's product ids by src/lib/__tests__/subscriptionTrial.cross.test.ts. */
 const PRODUCT_PERIODS = Object.freeze({
   "com.tropos.app.pro.monthly": "month",
   "com.tropos.app.pro.yearly": "year",
+  [WEB_PRODUCT_ID]: "year",
 });
 
 /** One formatter per zone: building one costs far more than using it. */
@@ -347,6 +354,7 @@ module.exports = {
   REMINDER_HOUR,
   DEFAULT_TIMEZONE,
   BILLED_STORES,
+  WEB_PRODUCT_ID,
   PRODUCT_PERIODS,
   resolveTimeZone,
   localDateKey,

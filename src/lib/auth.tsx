@@ -307,6 +307,14 @@ export interface UserProfileSubscription {
    *  null or absent once there is none. Not `trialExpiresAt`, the old
    *  onboarding free week. */
   subscriptionTrial?: SubscriptionTrial | null;
+  /** Pro bought by card on troposfit.com: the year paid for, and which of
+   *  its emails have gone (functions/lib/webSubscription.js). Server-only.
+   *  The app shows none of it: it says what it says about Pro from
+   *  `subscriptionTier` and `revenueCat`. */
+  webSubscription?: Record<string, unknown> | null;
+  /** Pro paid for in two places at once, kept for the owner to refund.
+   *  Server-only, and shown nowhere in the app. */
+  billingConflict?: Record<string, unknown> | null;
   /** The last RevenueCat snapshot, as the server keeps it
    *  (functions/lib/revenueCatEntitlement.js). Server-only: no client may
    *  write it. The app reads when a yearly plan renews from it
@@ -1029,6 +1037,8 @@ const PROTECTED_FIELDS = [
   "trialExpiresAt",
   "subscriptionTrial",
   "revenueCat",
+  "webSubscription",
+  "billingConflict",
 ] as const;
 
 // The backend owns entitlement and billing state. Keep this small projection

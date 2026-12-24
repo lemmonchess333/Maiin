@@ -100,12 +100,29 @@ const EXPECTED = {
   revenueCatWebhook: {
     kind: "http",
     maxInstances: 100,
-    secrets: ["REVENUECAT_REST_KEY", "REVENUECAT_WEBHOOK_AUTH"],
+    // Resend confirms a website purchase before Pro turns on.
+    secrets: [
+      "RESEND_API_KEY",
+      "REVENUECAT_REST_KEY",
+      "REVENUECAT_WEBHOOK_AUTH",
+    ],
   },
   syncRevenueCatEntitlement: {
     kind: "callable",
     maxInstances: 100,
-    secrets: ["REVENUECAT_REST_KEY"],
+    secrets: ["RESEND_API_KEY", "REVENUECAT_REST_KEY"],
+  },
+  getWebAccount: {
+    kind: "callable",
+    maxInstances: 100,
+    secrets: ["RESEND_API_KEY", "REVENUECAT_REST_KEY"],
+  },
+  webSubscriptionSweep: {
+    kind: "schedule",
+    maxInstances: 1,
+    secrets: ["RESEND_API_KEY", "REVENUECAT_REST_KEY"],
+    schedule: "20 * * * *",
+    timeoutSeconds: 540,
   },
   getSubscriptionManagementUrl: {
     kind: "callable",

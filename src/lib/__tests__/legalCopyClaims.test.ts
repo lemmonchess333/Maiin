@@ -24,6 +24,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve } from "node:path";
 import { AI_CONSENT_COPY } from "@/lib/aiConsent";
@@ -36,6 +37,7 @@ import {
 } from "@/lib/usageAnalytics";
 import { appInfoPlistString, resolvedSetting } from "@/test/iosBuildSettings";
 
+const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (rel: string) => readFileSync(resolve(here, rel), "utf8");
 const repoRoot = resolve(here, "../../..");
@@ -1070,6 +1072,37 @@ describe("what the policy says about the build, food searches, alerts and errors
     ).slice(0, 700);
     expect(resend).toMatch(/the alert Tropos gets when someone makes a report/);
     expect(resend).toMatch(/any note the person reporting wrote/);
+  });
+
+  it("names the emails about Pro bought on the web, and the alert when one account pays twice", () => {
+    const { NOTICES } = require("../../../functions/lib/webSubscription.js");
+    // Each kind is in the sentence: a new one fails here until it is.
+    expect([...NOTICES].sort()).toEqual([
+      "cancelled",
+      "confirmation",
+      "lapsed",
+      "refunded",
+      "reminderEarly",
+      "reminderLate",
+      "renewed",
+    ]);
+    const resend = PRIVACY_PROSE.slice(
+      PRIVACY_PROSE.indexOf("Resend:</strong>")
+    ).slice(0, 1100);
+    expect(resend).toMatch(
+      /the emails about Pro bought on the web \(its confirmation, the reminders before it renews, the notice after it has, and its end\)/
+    );
+    expect(resend).toMatch(/paying for Pro in two places, by its account ID/);
+    // The alert carries the account ID and no address.
+    const {
+      buildDoublePaymentAlert,
+    } = require("../../../functions/lib/webSubscriptionEmail.js");
+    const { text } = buildDoublePaymentAlert({
+      uid: "uid-1",
+      conflict: { stores: ["app_store", "rc_billing"] },
+    });
+    expect(text).toContain("uid-1");
+    expect(text).not.toContain("@");
   });
 
   it("says error reports keep the screen's address, names and ids taken out, and the user agent", () => {
