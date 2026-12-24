@@ -101,7 +101,7 @@ describe("the plan's time trials", () => {
 
   /* Eng3 call 5 (running 13): a trial on the second run back set the paces
      from a runner not yet back. */
-  describe("in the first two weeks back from a break", () => {
+  describe("in the first weeks back from a break", () => {
     /** Easy 8 km runs every other day, the last `daysAway` before START. */
     const runsUpTo = (daysAway: number) =>
       Array.from({ length: 10 }, (_, i) => ({

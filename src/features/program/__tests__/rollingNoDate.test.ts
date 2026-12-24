@@ -161,7 +161,7 @@ describe("the weeks of a plan with no race date (Run24 (3), D7)", () => {
     );
   });
 
-  it("keeps the plan's own session in place of a trial in the first two weeks back from a break (Eng3 call 5)", () => {
+  it("keeps the plan's own session in place of a trial in the first weeks back from a break (Eng3 call 5)", () => {
     // Ten days away: back this week. Week 2 holds no 3 km trial; the 5 km
     // trials after it stay on their beat.
     const away = generateRollingPlan({
