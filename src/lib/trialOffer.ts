@@ -19,6 +19,12 @@ import type { UserProfile } from "@/lib/auth";
 import { TRIAL_DAYS } from "@/lib/proPlans";
 import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
 import {
+  addLocalDays,
+  parseLocalDate,
+  startOfLocalWeek,
+} from "@/lib/dateHelpers";
+import { formatDayMonthLong } from "@/utils/formatters";
+import {
   PRO_FROM_DAY_ONE,
   PRO_JOB_LINES,
 } from "@/components/paywall/proIncludesCopy";
@@ -62,8 +68,12 @@ export const TRIAL_OFFER_COPY = {
   planMacros: "Higher carbs on training days, same daily calories",
   /** What Pro starts doing later, so nobody waits a week for it. */
   later:
-    "Once you’ve logged about two weeks of meals and weigh-ins, Pro also adapts your calorie target. After 3 months it keeps drawing your charts.",
-  start: "Start free trial",
+    "Once you’ve logged about two weeks of meals and weigh-ins, Pro also adapts your calorie target. Free charts show your last 3 months. Pro shows everything before them.",
+  /** Added for someone whose macros Pro would not move. Readiness is not a
+   *  first-day job: it needs an Apple Watch or another tracker's sleep in
+   *  Apple Health, and seven nights of it. */
+  laterReadiness:
+    "If your sleep is in Apple Health, Pro reads it for readiness.",
   notNow: "Not now",
 } as const;
 
@@ -84,9 +94,11 @@ export function trialOfferLead(plan: {
   return `${kept} From day one, Pro adds:`;
 }
 
-/** What Pro does from the first day, for this person: their race plan first
- *  when Pro carries it on, then the meals it reads, then the macros, or the
- *  readiness read where their macros would not move (`trainingDayMacros`).
+/** What Pro does from the first day, for this person: the meals it reads,
+ *  then the macros where theirs would move (`trainingDayMacros`). A long
+ *  race plan is there from the first day only for an account whose free week
+ *  is used, since its plan waits on Pro today; for everyone else the first
+ *  week is free and Pro starts in the second (`trialOfferRaceLine`).
  *  `planMacros` says the macros line of the week on the card. */
 export function trialOfferDayOne(plan: {
   proRace: string | null | undefined;
@@ -94,17 +106,54 @@ export function trialOfferDayOne(plan: {
   macrosShift: boolean;
   planMacros: boolean;
 }): string[] {
-  const jobs = PRO_FROM_DAY_ONE.map((job) => {
-    if (job !== "training_macros") return PRO_JOB_LINES[job];
-    if (!plan.macrosShift) return PRO_JOB_LINES.readiness;
-    return plan.planMacros ? TRIAL_OFFER_COPY.planMacros : PRO_JOB_LINES[job];
-  });
-  return isProRaceDistance(plan.proRace)
-    ? [
-        `Your full ${proRaceName(plan.proRace)} plan${plan.freeWeekUsed ? "" : " beyond week 1"}`,
-        ...jobs,
-      ]
+  const jobs = PRO_FROM_DAY_ONE.filter(
+    (job) => job !== "training_macros" || plan.macrosShift
+  ).map((job) =>
+    job === "training_macros" && plan.planMacros
+      ? TRIAL_OFFER_COPY.planMacros
+      : PRO_JOB_LINES[job]
+  );
+  return isProRaceDistance(plan.proRace) && plan.freeWeekUsed
+    ? [`Your full ${proRaceName(plan.proRace)} plan`, ...jobs]
     : jobs;
+}
+
+/**
+ * When a long race plan needs Pro, on its own line and with its day: "From
+ * week 2, on 4 January, your marathon plan is part of Pro." It stood in the
+ * first day's list, which it is not true of, and a plan made late in the
+ * week starts on the Monday after (`RunPlan.leadInWeek`), so its second week
+ * can fall after a 7-day trial. The line says so rather than let someone
+ * start a trial to see it. Null for a plan with no such week, and for an
+ * account whose free week is used (`trialOfferDayOne`). The day waits on the
+ * plan being read.
+ */
+export function trialOfferRaceLine({
+  proRace,
+  freeWeekUsed,
+  runPlan,
+  today,
+  withTrial,
+}: {
+  proRace: string | null | undefined;
+  freeWeekUsed: boolean;
+  runPlan: { leadInWeek?: string } | null | undefined;
+  /** The local day, "yyyy-MM-dd". */
+  today: string;
+  withTrial: boolean;
+}): string | null {
+  if (!isProRaceDistance(proRace) || freeWeekUsed) return null;
+  const race = `your ${proRaceName(proRace)} plan is part of Pro.`;
+  if (!runPlan) return `From week 2, ${race}`;
+  const day = parseLocalDate(today);
+  const weekTwo = addLocalDays(
+    startOfLocalWeek(day),
+    runPlan.leadInWeek ? 14 : 7
+  );
+  const line = `From week 2, on ${formatDayMonthLong(weekTwo)}, ${race}`;
+  return withTrial && weekTwo >= addLocalDays(day, TRIAL_DAYS)
+    ? `${line} A trial started today ends by then.`
+    : line;
 }
 
 /* The website's checkout leaves the app and returns to /upgrade, where its

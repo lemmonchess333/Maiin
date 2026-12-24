@@ -1,4 +1,5 @@
-import type { ProExamples } from "@/lib/proExamples";
+import { SkeletonText } from "@/components/LoadingSkeleton";
+import { NO_EXAMPLES, type ProExamples } from "@/lib/proExamples";
 import ProJobPicture from "./ProJobPicture";
 import { PRO_JOB_WORDS, proJobLine } from "./proJobWords";
 import type { ProJob } from "./proIncludesCopy";
@@ -22,7 +23,11 @@ export default function ProJobRows({
               {PRO_JOB_WORDS[job].title}
             </p>
             <p className="mt-0.5 text-xs leading-snug text-muted-foreground text-pretty break-words">
-              {proJobLine(job, examples)}
+              {examples.reading.has(job) ? (
+                <SkeletonText>{proJobLine(job, NO_EXAMPLES)}</SkeletonText>
+              ) : (
+                proJobLine(job, examples)
+              )}
             </p>
           </div>
         </li>

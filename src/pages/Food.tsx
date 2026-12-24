@@ -2917,6 +2917,11 @@ export default function Food() {
                   }
                 : null
             }
+            noReadsLeft={
+              scanUsage.limit > 0 &&
+              !scanUsage.loading &&
+              scanUsage.remaining === 0
+            }
             aiConsent={aiConsent.gate}
             onSaved={() => {
               setScanOpen(false);

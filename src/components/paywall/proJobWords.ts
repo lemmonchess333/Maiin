@@ -46,7 +46,7 @@ export const PRO_JOB_WORDS: Record<ProJob, JobWords> = {
     title: "Macros that shift",
   },
   long_charts: {
-    heading: "See your full training history",
+    heading: "See your charts past 3 months",
     sub: "Free charts go back 3 months. Pro draws the rest, with your score’s 12-week trend and breakdown.",
     title: "Charts beyond 3 months",
   },
@@ -56,6 +56,13 @@ export const PRO_JOB_WORDS: Record<ProJob, JobWords> = {
     title: "Readiness from your sleep",
   },
 };
+
+/** The score's own heading and line, for its lock on Progress: a person who
+ *  tapped "Score details" asked for the score, and met a lift's chart. */
+export const SCORE_WORDS = {
+  heading: "Your score, week by week",
+  sub: "Your score is free. Pro adds its last 12 weeks, your average and what it is made of.",
+} as const;
 
 /** The line under a job's title on its row. */
 export function proJobLine(job: ProJob, examples: ProExamples): string {
@@ -102,6 +109,7 @@ export function jobForSource(source: PaywallSource): ProJob | null {
     case "personal_target":
       return "adaptive_target";
     case "history":
+    case "score":
       return "long_charts";
     case "race_plan":
       return "race_plan";

@@ -57,9 +57,11 @@ export type PaywallSource =
   | "trial_strip"
   /** Home's Pro strip for a free account. */
   | "home_strip"
-  /** Analytics or an exercise's chart: a range older than 3 months, or the
-   *  score's details (whole-app grill Q84). */
+  /** Analytics or an exercise's chart: a range older than 3 months
+   *  (whole-app grill Q84). */
   | "history"
+  /** Progress: the score's details (Q84). */
+  | "score"
   /** Food's card telling a free account its personal target is ready
    *  (whole-app grill Q49, Q71, Q87). */
   | "personal_target"

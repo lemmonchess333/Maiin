@@ -63,8 +63,7 @@ Up to 4,000 characters. The two links at the end are required for
 auto-renewable subscriptions (Guideline 3.1.2), and both must open
 without signing in. Guideline 2.3.2 asks it to say which features need a
 purchase: the Tropos Pro list is every gate on the paywall's own list
-(`src/components/paywall/proIncludesCopy.ts`) plus AI reading of typed
-meals, and the race plan in screenshot 6 is a half marathon, Pro after
+(`src/components/paywall/proIncludesCopy.ts`), and the race plan in screenshot 6 is a half marathon, Pro after
 its first week.
 
 <!-- field: description -->
@@ -296,7 +295,7 @@ The demo account has finished setup, several weeks of logs and a verified email.
 Where to find things
 - Today's session: the card at the top of Home. Start opens the workout.
 - Food: the Food tab. Type a meal, scan a barcode, or use the camera to log a meal from a photo (Pro).
-- Pro: "Try Pro free" or "See Pro" under the Food composer, or Settings > Account > the plan card. Restore is on the Pro page.
+- Pro: "Try Pro free" or "See Pro" at the foot of the Food tab, under the day's meals, or Settings > Account > the plan card. Restore is on the Pro page.
 - Apple Health: Settings > Apple Health > Connect, on any account. With Pro, "Add sleep and heart from Apple Health" on Home.
 - Settings: the photo or initials at the top right of Home.
 - Account deletion: Settings > Account > Delete account. An Apple account confirms with Apple, and its Sign in with Apple token is revoked.

@@ -28,7 +28,7 @@ const QUESTIONS = [
   },
   {
     q: "How does the free trial work?",
-    a: `New subscribers get ${TRIAL_DAYS} days free. Payment is taken from your Apple Account when the trial ends, unless you cancel before then.`,
+    a: `New subscribers get ${TRIAL_DAYS} days free. Payment is taken from your Apple Account when the trial ends. Cancel at least 24 hours before it ends and you pay nothing.`,
   },
   {
     q: "How do I cancel?",

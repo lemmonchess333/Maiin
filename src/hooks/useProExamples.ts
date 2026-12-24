@@ -15,6 +15,7 @@ import {
   type ProExamples,
 } from "@/lib/proExamples";
 import { SAVED_WORKOUTS, type WorkoutWindow } from "@/lib/savedWorkouts";
+import type { ProJob } from "@/components/paywall/proIncludesCopy";
 import type { ProgramState } from "@/features/program/programTypes";
 import { useAdaptiveEvidence } from "./useAdaptiveEvidence";
 import { useLocalDateKey } from "./useLocalDateKey";
@@ -32,8 +33,10 @@ export function useProExamples(active = true): ProExamples {
   const { user, profile } = useAuth();
   const uid = active ? user?.uid : undefined;
   const today = useLocalDateKey();
-  const { intakeByDay, weighIns, loaded } = useAdaptiveEvidence(
-    uid && !profile?.customCalorieTarget ? uid : null,
+  // Someone who set their own target has none for Pro to adapt.
+  const adapts = !!profile?.targetCalories && !profile.customCalorieTarget;
+  const { intakeByDay, weighIns, loaded, failed } = useAdaptiveEvidence(
+    uid && adapts ? uid : null,
     today
   );
   const [read, setRead] = useState<{
@@ -42,11 +45,15 @@ export function useProExamples(active = true): ProExamples {
   } | null>(null);
   useEffect(() => {
     if (!uid) return;
-    return subscribeProgramState(uid, (snap) =>
-      setRead({ uid, program: snap.data })
+    return subscribeProgramState(
+      uid,
+      (snap) => setRead({ uid, program: snap.data }),
+      // No plan to draw from: the sample stands in, not a wait.
+      () => setRead({ uid, program: null })
     );
   }, [uid]);
-  const program = read && read.uid === uid ? read.program : null;
+  const programRead = !!read && read.uid === uid;
+  const program = programRead ? read.program : null;
   const yearWindow = useMemo<WorkoutWindow>(
     () => ({
       since: localDateString(
@@ -55,15 +62,41 @@ export function useProExamples(active = true): ProExamples {
     }),
     [today]
   );
-  const { items: workouts } = useSavedSessions(SAVED_WORKOUTS, uid, yearWindow);
+  const { items: workouts, loading: workoutsLoading } = useSavedSessions(
+    SAVED_WORKOUTS,
+    uid,
+    yearWindow
+  );
+  const targetReading = !!uid && adapts && !loaded && !failed;
+  const planReading = !!uid && !programRead;
 
   return useMemo(() => {
     const now = parseLocalDate(today);
     return {
-      target: targetExample({ profile, intakeByDay, weighIns, loaded, now }),
+      // Before the logs are in, nothing is known of them: "log two weeks" was
+      // said for a moment to people who had.
+      target: loaded
+        ? targetExample({ profile, intakeByDay, weighIns, loaded, now })
+        : null,
       macros: trainingDayMacros(profile, program, now),
       lift: liftExample(workouts, now),
       race: raceExample(profile, program),
+      reading: new Set<ProJob>([
+        ...(targetReading ? (["adaptive_target"] as const) : []),
+        ...(planReading ? (["race_plan", "training_macros"] as const) : []),
+        ...(workoutsLoading ? (["long_charts"] as const) : []),
+      ]),
     };
-  }, [profile, intakeByDay, weighIns, loaded, program, workouts, today]);
+  }, [
+    profile,
+    intakeByDay,
+    weighIns,
+    loaded,
+    program,
+    workouts,
+    today,
+    targetReading,
+    planReading,
+    workoutsLoading,
+  ]);
 }

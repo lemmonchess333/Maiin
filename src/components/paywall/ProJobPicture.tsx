@@ -5,6 +5,7 @@ import { useMacroPalette } from "@/hooks/useMacroPalette";
 import type { ProExamples } from "@/lib/proExamples";
 import { cn } from "@/lib/utils";
 import HistoryLine from "./HistoryLine";
+import TargetSteps from "./TargetSteps";
 import { SAMPLE_LIFT, SAMPLE_MACROS, SAMPLE_RACE_WEEKS } from "./proSamples";
 import type { ProJob } from "./proIncludesCopy";
 
@@ -25,13 +26,19 @@ export default function ProJobPicture({
   job: ProJob;
   examples: ProExamples;
 }) {
+  // While the person's own is read the box stands empty: a sample drawn
+  // first changed into theirs a moment later.
+  const loading = examples.reading.has(job);
   return (
     <span
       aria-hidden="true"
       data-pro-picture={job}
-      className="relative flex size-[60px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted"
+      className={cn(
+        "relative flex size-[60px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-muted",
+        loading && "ds-skeleton"
+      )}
     >
-      <Drawing job={job} examples={examples} />
+      {loading ? null : <Drawing job={job} examples={examples} />}
     </span>
   );
 }
@@ -51,7 +58,12 @@ function Drawing({ job, examples }: { job: ProJob; examples: ProExamples }) {
     case "adaptive_target":
       return (
         <TargetSteps
-          up={(examples.target?.personal ?? 0) > (examples.target?.now ?? 1)}
+          steps={
+            (examples.target?.personal ?? 0) > (examples.target?.now ?? 1)
+              ? [1, 2, 3, 4]
+              : [4, 3, 2, 1]
+          }
+          className="h-[34px] w-[44px]"
         />
       );
     case "race_plan":
@@ -71,25 +83,6 @@ function Drawing({ job, examples }: { job: ProJob; examples: ProExamples }) {
     case "readiness":
       return <Nights />;
   }
-}
-
-/** Four weeks of a target, each a step from the last, this one in colour. */
-function TargetSteps({ up }: { up: boolean }) {
-  const heights = [36, 31, 26, 22];
-  return (
-    <Columns>
-      {(up ? [...heights].reverse() : heights).map((height, i) => (
-        <span
-          key={height}
-          className={cn(
-            "w-[8px] rounded-full",
-            i === 3 ? "bg-nutrition" : "bg-muted-foreground/30"
-          )}
-          style={{ height }}
-        />
-      ))}
-    </Columns>
-  );
 }
 
 /** Seven nights, the last one in colour. */

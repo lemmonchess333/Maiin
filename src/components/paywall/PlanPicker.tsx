@@ -103,7 +103,10 @@ export default function PlanPicker({
               <div
                 className={cn(
                   "size-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors",
-                  isSelected ? "border-primary" : "border-border"
+                  isSelected
+                    ? "border-primary"
+                    : // An empty radio is a control: its ring reads 3:1.
+                      "border-muted-foreground/80"
                 )}
                 aria-hidden="true"
               >

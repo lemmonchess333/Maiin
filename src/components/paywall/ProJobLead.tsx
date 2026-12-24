@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { cardClasses } from "@/components/ui/cardClasses";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useMacroPalette } from "@/hooks/useMacroPalette";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -16,6 +15,8 @@ import { cn } from "@/lib/utils";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import HistoryLine from "./HistoryLine";
+import ProLeadCard from "./ProLeadCard";
+import TargetSteps from "./TargetSteps";
 import {
   SAMPLE_LIFT,
   SAMPLE_MACROS,
@@ -30,8 +31,8 @@ import type { ProJob } from "./proIncludesCopy";
  * photo is the one job with a picture already (`ScanDemo`, `ScanTile`), so
  * the caller hands in the size it has room for.
  *
- * With nothing of the person's to draw it says "Example" on the card, and a
- * screen reader hears "Sample" first.
+ * With nothing of the person's to draw it says "Example" on the card, and
+ * while that is being found out it holds the card's place (`ProLeadCard`).
  */
 export default function ProJobLead({
   job,
@@ -43,56 +44,48 @@ export default function ProJobLead({
   /** The meal photo's picture, at the caller's size. */
   meal: ReactNode;
 }) {
+  const loading = examples.reading.has(job);
   switch (job) {
     case "adaptive_target":
+      if (loading) return <TargetLead target={TARGET_STAND_IN} loading />;
       return examples.target ? (
         <TargetLead target={examples.target} />
       ) : (
         <TargetLead target={SAMPLE_TARGET} sample />
       );
     case "race_plan":
-      return <RaceLead race={examples.race} />;
+      return <RaceLead race={examples.race} loading={loading} />;
     case "training_macros":
-      return <MacroLead macros={examples.macros} />;
+      return <MacroLead macros={examples.macros} loading={loading} />;
     case "long_charts":
-      return <LiftLead lift={examples.lift} />;
+      return <LiftLead lift={examples.lift} loading={loading} />;
     default:
       return meal;
   }
 }
 
-/** The card: a kicker, the example, and the sentence that reads it. */
-function Lead({
-  job,
-  kicker,
-  sample,
-  children,
-}: {
-  job: ProJob;
-  kicker: string;
-  sample: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      data-pro-lead={job}
-      data-sample={sample || undefined}
-      aria-label={sample ? `Sample: ${kicker}` : kicker}
-      className={cardClasses({ tone: "flat", className: "space-y-3" })}
-    >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <p className="text-sm font-semibold text-foreground">{kicker}</p>
-        {sample ? (
-          <p className="text-xs text-muted-foreground">Example</p>
-        ) : null}
-      </div>
-      {children}
-    </section>
-  );
-}
+/** Holds the target card's height while the logs are read: a target on its
+ *  way somewhere, whose sentence is as long as most people's. */
+const TARGET_STAND_IN: TargetExample = {
+  now: 2450,
+  personal: 2100,
+  weeks: [2300, 2150, 2100],
+  gathered: 1,
+};
 
-const Reading = ({ children }: { children: ReactNode }) => (
-  <p className="text-sm leading-snug text-muted-foreground text-pretty">
+const Reading = ({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) => (
+  <p
+    className={cn(
+      "text-sm leading-snug text-muted-foreground text-pretty",
+      className
+    )}
+  >
     {children}
   </p>
 );
@@ -100,13 +93,15 @@ const Reading = ({ children }: { children: ReactNode }) => (
 function TargetLead({
   target,
   sample = false,
+  loading = false,
 }: {
   target: TargetExample;
   sample?: boolean;
+  loading?: boolean;
 }) {
   if (target.personal === null)
     return (
-      <Lead job="adaptive_target" kicker="Your target now" sample={false}>
+      <ProLeadCard name="adaptive_target" kicker="Your target now">
         <p className="text-3xl font-extrabold leading-none text-foreground font-figure tabular-nums">
           {formatCalories(target.now)}{" "}
           <span className="text-sm font-medium text-muted-foreground">
@@ -129,7 +124,7 @@ function TargetLead({
             ? `You’ve logged ${Math.round(target.gathered * 100)}% of the meals and weigh-ins Pro needs to start adapting it.`
             : "Log about two weeks of meals and weigh-ins, and Pro starts adapting it."}
         </Reading>
-      </Lead>
+      </ProLeadCard>
     );
   const words = personalTargetWords(
     target.personal,
@@ -138,21 +133,20 @@ function TargetLead({
     target.weeks[0]
   );
   const steps = [target.now, ...target.weeks];
-  const lo = Math.min(...steps);
-  const span = Math.max(...steps) - lo || 1;
   return (
-    <Lead
-      job="adaptive_target"
+    <ProLeadCard
+      name="adaptive_target"
       kicker={sample ? "A target that moved" : "Your target, week by week"}
       sample={sample}
+      loading={loading}
     >
-      <div className="@container">
-        <ol className="flex items-end gap-2">
+      <div className="@container space-y-2">
+        <ol className="flex gap-2">
           {steps.map((value, i) => (
             <li
               key={i}
               className={cn(
-                "min-w-0 flex-1 space-y-1 text-center",
+                "min-w-0 flex-1",
                 // In em, so large text leaves the two ends their figures.
                 i > 0 && i < steps.length - 1 && "@max-[15.5em]:hidden"
               )}
@@ -165,33 +159,32 @@ function TargetLead({
               >
                 {formatCalories(value)}
               </p>
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "block rounded-lg",
-                  i === 0 ? "bg-muted-foreground/30" : "bg-nutrition"
-                )}
-                // A figure's whole height would hide a 5% change, so the
-                // columns show the difference and the figures say the size.
-                style={{ height: 36 + ((value - lo) / span) * 36 }}
-              />
               <p className="text-xs text-muted-foreground">
                 {i === 0 ? "Now" : `Week ${i}`}
               </p>
             </li>
           ))}
         </ol>
+        <TargetSteps steps={steps} className="h-[36px]" />
       </div>
       <Reading>
         {sample
-          ? `Weight steady for two weeks at ${formatCalories(target.now)} ${CALORIE_UNIT}, so the target moved to match.`
+          ? `Losing weight, but steady for two weeks at ${formatCalories(target.now)} ${CALORIE_UNIT}, so the target came down ${formatCalories(target.now - target.weeks[0])} ${CALORIE_UNIT}.`
           : `${words.line} ${words.pro}`}
       </Reading>
-    </Lead>
+    </ProLeadCard>
   );
 }
 
-function RaceLead({ race }: { race: RaceExample | null }) {
+/** A race plan's weeks to race day, the ones reached in the running coral.
+ *  The trial offer draws it too, where the plan leads there. */
+export function RaceLead({
+  race,
+  loading = false,
+}: {
+  race: RaceExample | null;
+  loading?: boolean;
+}) {
   const { week, totalWeeks } = race ?? SAMPLE_RACE_WEEKS;
   const date = race?.targetDate
     ? formatDayMonthYear(parseLocalDate(race.targetDate))
@@ -200,10 +193,11 @@ function RaceLead({ race }: { race: RaceExample | null }) {
     ? (race.eventName ?? `Your ${race.race}`)
     : "A half marathon";
   return (
-    <Lead
-      job="race_plan"
+    <ProLeadCard
+      name="race_plan"
       kicker={date ? `${name}, ${date}` : name}
       sample={!race}
+      loading={loading}
     >
       <p className="text-3xl font-extrabold leading-none text-foreground font-figure tabular-nums">
         Week {week}{" "}
@@ -238,18 +232,25 @@ function RaceLead({ race }: { race: RaceExample | null }) {
           ? "Pro plans every week from here to race day."
           : "Pro plans every week from the second to race day."}
       </Reading>
-    </Lead>
+    </ProLeadCard>
   );
 }
 
-function MacroLead({ macros }: { macros: MacroExample | null }) {
+function MacroLead({
+  macros,
+  loading,
+}: {
+  macros: MacroExample | null;
+  loading: boolean;
+}) {
   const { split } = useMacroPalette();
   const days = macros ?? SAMPLE_MACROS;
   return (
-    <Lead
-      job="training_macros"
+    <ProLeadCard
+      name="training_macros"
       kicker="Same calories, two kinds of day"
       sample={!macros}
+      loading={loading}
     >
       <ul className="space-y-3">
         {(
@@ -277,18 +278,25 @@ function MacroLead({ macros }: { macros: MacroExample | null }) {
           </li>
         ))}
       </ul>
-    </Lead>
+    </ProLeadCard>
   );
 }
 
-function LiftLead({ lift }: { lift: LiftExample | null }) {
+function LiftLead({
+  lift,
+  loading,
+}: {
+  lift: LiftExample | null;
+  loading: boolean;
+}) {
   const unit = useLiftUnit();
   const { points, freeFrom } = lift ?? SAMPLE_LIFT;
   return (
-    <Lead
-      job="long_charts"
+    <ProLeadCard
+      name="long_charts"
       kicker={lift?.name ?? "A lift over nine months"}
       sample={!lift}
+      loading={loading}
     >
       <div>
         <HistoryLine
@@ -303,7 +311,8 @@ function LiftLead({ lift }: { lift: LiftExample | null }) {
           <span className="text-muted-foreground">Last 3 months</span>
         </div>
       </div>
-      <Reading>
+      {/* Two lines' room, for the sentence of either length. */}
+      <Reading className="min-h-[2.75em]">
         {lift
           ? `${formatLoad(lift.first.weight, unit)} × ${lift.first.reps} on ${formatDayMonth(
               parseLocalDate(lift.first.date)
@@ -312,6 +321,6 @@ function LiftLead({ lift }: { lift: LiftExample | null }) {
             )}.`
           : "Free charts show the last 3 months. Pro draws every month before them."}
       </Reading>
-    </Lead>
+    </ProLeadCard>
   );
 }

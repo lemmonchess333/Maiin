@@ -24,6 +24,7 @@ import { liftProgress, type TopSet } from "@/lib/liftProgress";
 import { getAdjustedTargets, programForNutrition } from "@/lib/phaseNutrition";
 import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
 import { isAdaptiveExcludedDate } from "@/lib/taperNutrition";
+import type { ProJob } from "@/components/paywall/proIncludesCopy";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { UserProfile } from "@/lib/auth";
 import type { Workout } from "@/lib/savedWorkouts";
@@ -187,7 +188,7 @@ export interface LiftExample {
   name: string;
   first: TopSet;
   latest: TopSet;
-  points: { day: string; e1rm: number }[];
+  points: { day: string; value: number }[];
   /** The first day a free account's chart shows. */
   freeFrom: string;
 }
@@ -212,7 +213,7 @@ export function liftExample(
     name: row.name,
     first: row.first,
     latest: row.latest,
-    points: row.series.map((e1rm, i) => ({ day: row.days[i], e1rm })),
+    points: row.series.map((value, i) => ({ day: row.days[i], value })),
     freeFrom,
   };
 }
@@ -251,6 +252,10 @@ export interface ProExamples {
   macros: MacroExample | null;
   lift: LiftExample | null;
   race: RaceExample | null;
+  /** The jobs whose example is still being read. Until it is in, the offer
+   *  holds the picture's place: a sample drawn first was swapped for the
+   *  person's own a moment later, and moved the page. */
+  reading: ReadonlySet<ProJob>;
 }
 
 export const NO_EXAMPLES: ProExamples = {
@@ -258,4 +263,5 @@ export const NO_EXAMPLES: ProExamples = {
   macros: null,
   lift: null,
   race: null,
+  reading: new Set(),
 };

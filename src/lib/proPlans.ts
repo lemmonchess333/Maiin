@@ -206,7 +206,7 @@ export function yearlySavingPercent(plans: readonly ProPlan[]): number | null {
  *  (`RenewalDisclosure`). Otherwise the plan-priced CTA, e.g.
  *  "Start Pro — £39.99/yr". */
 export function getCheckoutCtaLabel(plan: ProPlan, withTrial = false): string {
-  if (withTrial) return `Start your ${TRIAL_DAYS}-day free trial`;
+  if (withTrial) return "Start free trial";
   return `Start Pro · ${plan.price}/${plan.shortPeriod}`;
 }
 

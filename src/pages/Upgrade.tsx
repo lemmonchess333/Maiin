@@ -103,7 +103,12 @@ import ScanDemo from "@/components/paywall/ScanDemo";
 import ProDemoVideo from "@/components/paywall/ProDemoVideo";
 import ProIncludes from "@/components/paywall/ProIncludes";
 import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
-import { PRO_JOB_WORDS, jobForSource } from "@/components/paywall/proJobWords";
+import ScoreLead from "@/components/paywall/ScoreLead";
+import {
+  PRO_JOB_WORDS,
+  SCORE_WORDS,
+  jobForSource,
+} from "@/components/paywall/proJobWords";
 import { useProExamples } from "@/hooks/useProExamples";
 import { orderProJobs, proLooker } from "@/lib/proJobs";
 
@@ -117,6 +122,7 @@ function sourceFromParam(from: string | null): PaywallSource {
   if (from === "trial_strip") return "trial_strip";
   if (from === "home_strip") return "home_strip";
   if (from === "history") return "history";
+  if (from === "score") return "score";
   if (from === "personal_target") return "personal_target";
   if (from === "race_plan") return "race_plan";
   if (from === "settings") return "settings";
@@ -604,7 +610,8 @@ export default function Upgrade() {
         (() => {
           // Setup and a trial's end each have their own headline; the job
           // that leads says the rest.
-          const { heading: jobHeading, sub } = PRO_JOB_WORDS[leadJob];
+          const { heading: jobHeading, sub } =
+            source === "score" ? SCORE_WORDS : PRO_JOB_WORDS[leadJob];
           const heading = fromOnboarding
             ? "Your plan is ready"
             : source === "trial_end" || source === "trial_strip"
@@ -616,6 +623,7 @@ export default function Upgrade() {
               aria-labelledby="pro-offer-heading"
             >
               <div className="text-center space-y-2 pt-2">
+                <p className="text-xs font-semibold text-primary">Tropos Pro</p>
                 <h1
                   ref={beatHeadingRef}
                   tabIndex={-1}
@@ -629,19 +637,23 @@ export default function Upgrade() {
                 </p>
               </div>
 
-              <ProJobLead
-                job={leadJob}
-                examples={examples}
-                meal={
-                  // The recording of the real app when there is one to
-                  // play; the drawn scan otherwise, and as the poster.
-                  <ProDemoVideo
-                    className="mx-auto max-w-[320px]"
-                    label="Sample: Tropos reading a meal photo and filling in the macros"
-                    fallback={<ScanDemo />}
-                  />
-                }
-              />
+              {source === "score" ? (
+                <ScoreLead />
+              ) : (
+                <ProJobLead
+                  job={leadJob}
+                  examples={examples}
+                  meal={
+                    // The recording of the real app when there is one to
+                    // play; the drawn scan otherwise, and as the poster.
+                    <ProDemoVideo
+                      className="mx-auto max-w-[320px]"
+                      label="Sample: Tropos reading a meal photo and filling in the macros"
+                      fallback={<ScanDemo />}
+                    />
+                  }
+                />
+              )}
 
               {/* What else Pro does, and what Free keeps, before any price. */}
               <ProJobRows jobs={otherJobs} examples={examples} />
@@ -728,7 +740,7 @@ export default function Upgrade() {
               {onSale && plans && (
                 <p className="text-micro text-muted-foreground text-center leading-snug">
                   {withTrial
-                    ? `Billing starts when your free trial ends, unless you cancel before then. ${getRenewalTerms(platform)}`
+                    ? `Billing starts when your free trial ends. Cancel at least 24 hours before it ends and you pay nothing. ${getRenewalTerms(platform)}`
                     : getRenewalTerms(platform)}
                 </p>
               )}
@@ -751,7 +763,7 @@ export default function Upgrade() {
             </h1>
             <p className="text-sm text-muted-foreground">
               {withTrial
-                ? `${TRIAL_DAYS} days free on either plan. Cancel before it ends and you pay nothing.`
+                ? `${TRIAL_DAYS} days free on either plan. Cancel at least 24 hours before the trial ends and you pay nothing.`
                 : "Both plans include everything in Pro."}
             </p>
           </div>

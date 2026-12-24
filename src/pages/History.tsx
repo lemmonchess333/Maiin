@@ -39,6 +39,7 @@ import { useSubscription } from "@/lib/subscription";
 import { track } from "@/lib/paywallAnalytics";
 import {
   HISTORY_UPGRADE_PATH,
+  SCORE_UPGRADE_PATH,
   isRangeOpen,
   lockedRanges,
 } from "@/lib/historyAccess";
@@ -362,7 +363,8 @@ export default function History() {
   const setScoreOpen = useCallback(
     (open: boolean) => {
       if (open && !isPro) {
-        openHistoryPro();
+        track("paywall_cta_clicked", { source: "score" });
+        navigate(SCORE_UPGRADE_PATH);
         return;
       }
       setSearchParams(
