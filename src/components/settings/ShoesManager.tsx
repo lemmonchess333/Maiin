@@ -3,6 +3,7 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { useShoes, type Shoe } from "@/hooks/useShoes";
 import { cn } from "@/lib/utils";
@@ -159,6 +160,9 @@ export default function ShoesManager() {
     );
 
   const retired = shoes.filter((s) => s.retired);
+  // Before the first pair the page is one thing: what this is for, and the
+  // way to add them. Its heading and small Add come with something to head.
+  const empty = activeShoes.length === 0 && !showAdd;
 
   const minReplaceDisplay = Math.round(
     distanceIn(SHOE_MAX_MIN_KM * 1000, unit)
@@ -221,44 +225,46 @@ export default function ShoesManager() {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Footprints className="size-5 text-primary" />
-          <SectionHeading size="compact" as="h3">
-            My shoes
-          </SectionHeading>
-        </div>
-        <div className="flex items-center gap-1">
-          {activeShoes.length > 0 && (
+      {!empty && (
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Footprints className="size-5 text-primary" />
+            <SectionHeading size="compact" as="h3">
+              My shoes
+            </SectionHeading>
+          </div>
+          <div className="flex items-center gap-1">
+            {activeShoes.length > 0 && (
+              <Button
+                variant="ghost"
+                size="md"
+                onClick={handleRecalculate}
+                disabled={recalculating}
+                aria-label="Recalculate mileage from run history"
+                className="text-muted-foreground"
+                leftIcon={
+                  <RotateCw
+                    className={cn(
+                      "size-3.5",
+                      recalculating && "motion-safe:animate-spin"
+                    )}
+                  />
+                }
+              >
+                {recalculating ? "Recalculating…" : "Recalculate"}
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="md"
-              onClick={handleRecalculate}
-              disabled={recalculating}
-              aria-label="Recalculate mileage from run history"
-              className="text-muted-foreground"
-              leftIcon={
-                <RotateCw
-                  className={cn(
-                    "size-3.5",
-                    recalculating && "motion-safe:animate-spin"
-                  )}
-                />
-              }
+              onClick={() => setShowAdd(!showAdd)}
+              leftIcon={<Plus className="size-3.5" />}
             >
-              {recalculating ? "Recalculating…" : "Recalculate"}
+              Add
             </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="md"
-            onClick={() => setShowAdd(!showAdd)}
-            leftIcon={<Plus className="size-3.5" />}
-          >
-            Add
-          </Button>
+          </div>
         </div>
-      </div>
+      )}
 
       {showAdd && (
         <div className="p-3 rounded-xl bg-card border border-border space-y-3 surface-flat dark:border-transparent">
@@ -361,15 +367,15 @@ export default function ShoesManager() {
         </div>
       )}
 
-      {activeShoes.length === 0 && !showAdd && (
-        <div className="py-4 text-center space-y-1">
-          <p className="text-xs font-medium text-foreground">
-            No shoes added yet
-          </p>
-          <p className="text-xs text-muted-foreground">
-            Track your mileage to know when to replace them
-          </p>
-        </div>
+      {empty && (
+        <EmptyState
+          icon={Footprints}
+          headline={
+            retired.length > 0 ? "No shoes in use" : "No shoes added yet"
+          }
+          sub="Add the pair you run in. Your runs count up their distance, so you know when to replace them."
+          action={{ label: "Add your shoes", onClick: () => setShowAdd(true) }}
+        />
       )}
 
       {activeShoes.map((shoe) => (

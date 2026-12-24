@@ -64,6 +64,27 @@ function draw(shape: PlanShape | null, outline = raceOutline()) {
 }
 
 describe("PlanShapeChart", () => {
+  it("says a week with nothing left in it plainly, not as 0 min", () => {
+    const outline = raceOutline(0);
+    const shape = shapeOf(outline);
+    shape.weeks[0] = {
+      ...shape.weeks[0],
+      liftSessions: 0,
+      liftMinutes: 0,
+      runs: 0,
+      runMinutes: 0,
+      longKm: null,
+    };
+    draw(shape, outline);
+    expect(
+      screen.getByText("No sessions left to plan this week.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^0/)).toBeNull();
+    expect(
+      screen.getByRole("slider", { name: "Weeks of your plan" })
+    ).toHaveAttribute("aria-valuetext", "Week 1 · Base");
+  });
+
   it("opens on this week, read out by its title, its lifting and its running", () => {
     const outline = raceOutline();
     draw(shapeOf(outline), outline);

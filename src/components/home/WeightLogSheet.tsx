@@ -176,8 +176,10 @@ export default function WeightLogSheet({
     }
     const deltaKg = entered - baselineKg;
     const shown = selectedUnit === "kg" ? deltaKg : kgToLb(deltaKg);
-    const when =
-      baselineDate && baselineDate !== todayKey
+    // No date means no weigh-in: the number came from the profile.
+    const when = !baselineDate
+      ? "your profile"
+      : baselineDate !== todayKey
         ? formatDayMonth(new Date(`${baselineDate}T12:00:00`))
         : "your last weigh-in";
     if (Math.abs(shown) < 0.05) return `Same as ${when}`;

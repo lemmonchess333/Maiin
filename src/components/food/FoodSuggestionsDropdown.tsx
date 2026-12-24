@@ -155,6 +155,10 @@ export interface QuickAddSection {
   onRemove?: (favouriteId: string, name: string) => void;
 }
 
+/** The online search's failure for the words as typed: it failed, or it is
+ *  being tried again. */
+export type OffFailure = "failed" | "retrying";
+
 interface FoodSuggestionsDropdownProps {
   suggestions: FoodSuggestion[];
   offResults: OFFResult[];
@@ -169,6 +173,10 @@ interface FoodSuggestionsDropdownProps {
    *  there are also no local suggestions. Drives the "No matches"
    *  fallback row that surfaces the manual-log escape hatch. */
   offEmpty: boolean;
+  /** The online search failed. A line under the foods the phone found,
+   *  with Retry; with none found Food says it in a toast instead. */
+  offFailure?: OffFailure | null;
+  onRetryOff?: () => void;
   /** Null when offSearchQuery hasn't been computed yet (initial
    *  render after focus). The "no matches" fallback only fires
    *  when this is set so we don't briefly flash it during the
@@ -207,6 +215,8 @@ function FoodSuggestionsDropdown({
   quickAdd = null,
   pantryResults,
   offEmpty,
+  offFailure = null,
+  onRetryOff,
   offSearchQuery,
   onSelectSuggestion,
   onSelectOff,
@@ -662,6 +672,31 @@ function FoodSuggestionsDropdown({
           <p className="px-4 py-2 text-micro text-muted-foreground">
             {OFF_CREDIT}
           </p>
+        </div>
+      )}
+      {offFailure && (pantryResults.length > 0 || suggestions.length > 0) && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-x-2 pl-4 pr-1"
+        >
+          <span className="py-2 text-xs text-muted-foreground">
+            {offFailure === "retrying"
+              ? "Searching online…"
+              : "Couldn’t search online for more."}
+          </span>
+          {onRetryOff && (
+            <Button
+              variant="ghost"
+              disabled={offFailure === "retrying"}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                haptic("light");
+                onRetryOff();
+              }}
+            >
+              Retry
+            </Button>
+          )}
         </div>
       )}
       {suggestions.length === 0 &&

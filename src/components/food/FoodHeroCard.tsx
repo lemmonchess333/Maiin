@@ -22,6 +22,7 @@ import CalorieRing from "./CalorieRing";
 import { LOG_MOMENT_MS, WHEEL_GROW_MS } from "./logMoment";
 import { macroInfeasibilityMessage } from "@/lib/macroInfeasibility";
 import AdaptiveWarmupBar from "./AdaptiveWarmupBar";
+import WarmupWeighIn from "./WarmupWeighIn";
 import { StepActivityOffer } from "./StepActivityOfferCard";
 import { beforeStart, startDayKey } from "@/lib/startDay";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -381,6 +382,11 @@ export default function FoodHeroCard({
         <AdaptiveWarmupBar
           fraction={dailyTargets.warmupFraction}
           stalled={dailyTargets.adaptiveStalled}
+          need={dailyTargets.warmupNeed}
+          action={
+            (dailyTargets.warmupNeed === "firstWeighIn" ||
+              dailyTargets.warmupNeed === "weighIns") && <WarmupWeighIn />
+          }
         />
       )}
       {/* Where the bar leads for a free account (whole-app grill Q49, Q71,
