@@ -1,5 +1,25 @@
-import type { ReactNode } from "react";
+import { createContext, use, type ReactNode } from "react";
 import { domAnimation, LazyMotion, MotionConfig } from "framer-motion";
+
+const Content = createContext<ReactNode>(null);
+
+/** What MotionRoot was given, drawn under the two providers. */
+function ContentSlot() {
+  return use(Content);
+}
+
+/* One element for the life of the app, so React has nothing to draw again
+   in it when App.tsx draws. LazyMotion makes a new context value every time
+   it renders and it sits above the router's pages, so each tab change drew
+   every `m.*` on every kept tab again, the four off screen included. The
+   pages reach the slot by context instead, and only the slot is drawn. */
+const providers = (
+  <LazyMotion features={domAnimation} strict>
+    <MotionConfig reducedMotion="user">
+      <ContentSlot />
+    </MotionConfig>
+  </LazyMotion>
+);
 
 /**
  * The motion settings for every signed-in surface: Reduce Motion is
@@ -16,9 +36,5 @@ import { domAnimation, LazyMotion, MotionConfig } from "framer-motion";
  * that paint, which `eagerGraph.test.ts` fails on.
  */
 export default function MotionRoot({ children }: { children: ReactNode }) {
-  return (
-    <LazyMotion features={domAnimation} strict>
-      <MotionConfig reducedMotion="user">{children}</MotionConfig>
-    </LazyMotion>
-  );
+  return <Content value={children}>{providers}</Content>;
 }
