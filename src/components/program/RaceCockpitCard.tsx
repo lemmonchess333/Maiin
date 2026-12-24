@@ -59,7 +59,7 @@ interface RaceCockpitCardProps {
   phaseLabel: string | null;
   inTaper: boolean;
   /** This week is a runner's first back from a break, whatever the plan's
-   *  phase (`returnWeekKind`). */
+   *  phase (`returnWeekOf`). */
   returning?: boolean;
   compressed: boolean;
   /** Finish-safely plan — implies `compressed` but gets its own copy, since

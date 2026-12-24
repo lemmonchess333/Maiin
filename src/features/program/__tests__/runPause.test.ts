@@ -28,16 +28,13 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { BUILD_10K_NO_DATE, HALF_ON_3_DAYS } from "@/test/sim/runPersonas";
 import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
 import { returnWeekNote } from "@/lib/returnRunWhy";
+import { comingBackOn } from "../layoffDetection";
 import type { DatedRun, LayoffClass } from "../layoffDetection";
 import { layoutRunWeek } from "../layoutRunWeek";
 import { raceWeekNeedsBuilding } from "../programMaintenance";
-import type {
-  ComingBack,
-  ProgramState,
-  ScheduledRunDay,
-} from "../programTypes";
+import type { ProgramState, ScheduledRunDay } from "../programTypes";
 import { raceWeeksAhead } from "../raceWeeksAhead";
-import { returnShare } from "../returnWeek";
+import { returnWeekOf } from "../returnWeek";
 import {
   betterPlan,
   changedPause,
@@ -126,6 +123,20 @@ const longKm = (state: ProgramState | null) =>
       .filter((t) => t.type === "long")
       .map((t) => t.config.targetDistanceKm ?? 0)
   );
+/** A week's runs, each done as planned. */
+const ranAll = (runs: readonly ScheduledRunDay[]): DatedRun[] =>
+  runs
+    .map((day) => {
+      const { type, config, estimatedDuration } = template(day.templateId);
+      return {
+        date: day.date!,
+        distance: (config.targetDistanceKm ?? estimatedDuration / 5.5) * 1000,
+        duration: estimatedDuration * 60,
+        templateId: day.templateId,
+        activityType: type,
+      } as unknown as DatedRun;
+    })
+    .reverse();
 const readingOf = (home: Home, today = home.date) => ({
   today,
   recentLayoff: home.recentLayoff,
@@ -202,51 +213,134 @@ describe.each([
     );
   });
 
-  it("better: an easy week, whatever the gap, then one hard session", () => {
-    for (const kind of ["sore", "stopped", "ill", "cold"] as const) {
-      const back = plus(home.date, 7);
-      const paused = intoWeek(home, say(home, kind), back);
-      const better = betterPlan(paused, home.profile, readingOf(home, back))!;
-      expect(better.runPlan?.pause).toBeUndefined();
+  it("better: the same days off give the same weeks as saying nothing", () => {
+    // The plan had no runs on it to miss, which is what tells a break from a
+    // week off for anyone else (`isReturnFrom`).
+    const weekOf = (state: ProgramState) =>
+      state.runDays!.map((run) => `${run.date!} ${run.templateId}`);
+    for (const weeks of [2, 3, 4, 6]) {
+      const at = `${String(weeks)} weeks`;
+      const back = plus(home.date, 7 * weeks);
+      const reading = {
+        ...readingOf(home, back),
+        recentLayoff: "none" as const,
+      };
+      let told = betterPlan(
+        intoWeek(home, say(home, "ill"), back),
+        home.profile,
+        reading
+      )!;
+      let silent = intoWeek(home, home.state, back);
+      expect(told.runPlan!.comingBack, at).toMatchObject(
+        silent.runPlan!.comingBack!
+      );
+      expect(weekOf(told), at).toEqual(weekOf(silent));
+      // And each week after, with every run of it done.
+      let runs = home.recentRuns!;
+      for (let week = 1; week <= 7; week++) {
+        runs = [...ranAll(silent.runDays!), ...runs].slice(0, 20);
+        const next = (state: ProgramState) =>
+          rollRunWeeks(state, home.profile, plus(back, 7 * week), "none", runs)
+            .state;
+        told = next(told);
+        silent = next(silent);
+        expect(weekOf(told), `${at}, week ${String(week + 1)}`).toEqual(
+          weekOf(silent)
+        );
+      }
+    }
+  });
+
+  it("better: a day or two off is given the shortest return", () => {
+    // Said on Monday, better on Thursday: no break by itself, and the first
+    // run is easy, with two days before anything harder.
+    const thursday = plus(home.date, 3);
+    const better = betterPlan(
+      say(home, "ill"),
+      home.profile,
+      readingOf(home, thursday)
+    )!;
+    expect(better.runPlan!.comingBack!.daysOff).toBe(7);
+    const ahead = better.runDays!.filter((run) => run.date! >= thursday);
+    expect(ahead[0].type).toBe("easy");
+    const hard = ahead.filter((run) =>
+      ["tempo", "intervals"].includes(run.type)
+    );
+    expect(hard.length).toBeLessThanOrEqual(1);
+    for (const run of hard)
+      expect(run.date! >= plus(ahead[0].date!, 2)).toBe(true);
+    // Still not run on Saturday: a day more off is a day more, and no more.
+    const saturday = plus(thursday, 2);
+    const later = comingBackOn(home.recentRuns!, saturday, better)!;
+    expect(later.daysOff).toBe(7);
+  });
+
+  it("better: easy running through it is no gap, and holds the hard runs a week", () => {
+    for (const [days, easyWeeks] of [
+      [7, 0],
+      [14, 1],
+    ] as const) {
+      const back = plus(home.date, days);
+      const paused = intoWeek(home, say(home, "sore"), back);
+      const runs = [
+        ...ranAll(say(home, "sore").runDays!),
+        ...(days > 7
+          ? ranAll(
+              intoWeek(home, say(home, "sore"), plus(home.date, 7)).runDays!
+            )
+          : []),
+        ...home.recentRuns!,
+      ]
+        .sort((a, b) => b.date!.localeCompare(a.date!))
+        .slice(0, 20);
+      const reading = { ...readingOf(home, back), recentRuns: runs };
+      const better = betterPlan(paused, home.profile, reading)!;
+      const comingBack = better.runPlan!.comingBack!;
+      expect(comingBack.daysOff, String(days)).toBe(7);
+      const first = returnWeekOf(comingBack, back)!;
+      expect(first).toMatchObject({ share: 1, of: easyWeeks + 1 });
+      expect(first.hard).toBe(easyWeeks === 0 ? 1 : 0);
+      if (easyWeeks === 0) continue;
       expect(types(better).has("tempo")).toBe(false);
       expect(types(better).has("intervals")).toBe(false);
-      expect(better.runDays!.length).toBeGreaterThan(0);
-      const next = intoWeek(home, better, plus(back, 7));
+      expect(returnWeekNote(comingBack, back, better.runDays!)).toBe(
+        "First week back: every run is easy."
+      );
+      const next = intoWeek(
+        { ...home, recentRuns: runs },
+        better,
+        plus(back, 7)
+      );
       const hard = sessions(next).filter((id) =>
         ["tempo", "intervals"].includes(template(id).type)
       );
-      expect(hard.length, kind).toBeLessThanOrEqual(1);
+      expect(hard.length).toBeLessThanOrEqual(1);
     }
   });
 
-  it("better: saying so never gives a longer week back than the days off do", () => {
-    for (const weeks of [2, 3, 4]) {
-      const back = plus(home.date, 7 * weeks);
-      const told = betterPlan(
-        intoWeek(home, say(home, "ill"), back),
-        home.profile,
-        readingOf(home, back)
-      );
-      const silent = intoWeek(home, home.state, back);
-      const at = `${String(weeks)} weeks`;
-      expect(minutes(told!.runDays!), at).toBeLessThanOrEqual(
-        minutes(silent.runDays!)
-      );
-      expect(longKm(told), at).toBeLessThanOrEqual(longKm(silent));
-    }
-  });
-
-  it("better: a week run through is easy and as long as the plan has it", () => {
-    const day = plus(WEEK_10, 7);
-    const lastRun = plus(day, -1);
-    const comingBack = { lastRun, back: day, step: "eased", climb: "long" };
-    expect(returnShare(comingBack as ComingBack, day)).toBeNull();
-    expect(
-      returnShare({ ...comingBack, lastRun: plus(day, -10) } as ComingBack, day)
-    ).toBe(0.75);
-    expect(returnWeekNote(comingBack as ComingBack, day)).toBe(
-      "First week back: every run is easy."
+  it("off, then a cold: the week is a return's, at half the length", () => {
+    const back = plus(home.date, 21);
+    const reading = readingOf(home, back);
+    const off = intoWeek(home, say(home, "ill"), back);
+    const cold = pausedPlan(off, home.profile, "cold", reading)!;
+    const better = betterPlan(off, home.profile, reading)!;
+    expect(minutes(cold.runDays!)).toBeLessThan(minutes(better.runDays!));
+    expect(cold.runPlan!.comingBack!.daysOff).toBe(
+      better.runPlan!.comingBack!.daysOff
     );
+    // Better a few days on: what was left of the days off still counts.
+    const friday = plus(back, 4);
+    const ran = [
+      ...ranAll(cold.runDays!.filter((run) => run.date! < friday)),
+      ...home.recentRuns!,
+    ].slice(0, 20);
+    const after = betterPlan(cold, home.profile, {
+      ...reading,
+      today: friday,
+      recentRuns: ran,
+    })!;
+    expect(after.runPlan!.comingBack!.daysOff).toBeGreaterThan(14);
+    expect(after.runPlan!.comingBack!.pausedFrom).toBe(home.date);
   });
 
   it("better: the starting point and the block's inputs are as they were", () => {
@@ -443,8 +537,9 @@ describe("back after a bone injury", () => {
         runs.slice(0, 20)
       ).state;
     }
-    // The ladder is done: the plan's own runs, easy, none far past the
-    // longest just run.
+    // The ladder is done: the plan's own runs, easy, by the weeks a break of
+    // that length gives, and the long run a rung past the ladder's 30
+    // minutes.
     expect(state.runPlan?.pause).toBeUndefined();
     expect(types(state).has("tempo")).toBe(false);
     expect(types(state).has("intervals")).toBe(false);

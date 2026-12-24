@@ -315,7 +315,18 @@ describe("DayActionSheet — planned run", () => {
           raceGoal: { distance: "10k", targetDate: "2099-04-18" },
           totalWeeks: 12,
           currentWeek: 5,
-          feelFrom: "2020-02-01",
+          comingBack: {
+            lastRun: "2020-01-01",
+            back: "2020-02-01",
+            daysOff: 31,
+            before: {
+              longestKm: 14,
+              longestMinutes: 80,
+              otherMinutes: 90,
+              ranHard: true,
+              backToBack: false,
+            },
+          },
         } as ProgramState["runPlan"];
       return render(
         <DayActionSheet

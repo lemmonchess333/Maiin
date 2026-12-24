@@ -50,7 +50,12 @@ import {
   RUN_TEMPLATES,
   type RunTemplate,
 } from "@/lib/workoutTemplates";
-import type { DatedRun, LayoffClass } from "./layoffDetection";
+import {
+  comingBackOn,
+  weeksOfReturn,
+  type DatedRun,
+  type LayoffClass,
+} from "./layoffDetection";
 import type { ProgramState, RunPlan, ScheduledRunDay } from "./programTypes";
 import {
   getRaceMinWeeks,
@@ -372,7 +377,17 @@ export function raceLongRunReach(
   if (longestKm === 0) return null;
   // Runs saved since this week was built give a pace: the rest is in km.
   const byTime = ahead.km === 0 || ahead.minutesByTime > 0;
-  const fullWeeks = getRaceMinWeeks(goal.distance) + 2;
+  // A full block, after the weeks of a return, which hold the long run at
+  // or under the longest before the break.
+  const comingBack = comingBackOn(
+    input.recentRuns ?? [],
+    input.today,
+    input.programState
+  );
+  const fullWeeks =
+    getRaceMinWeeks(goal.distance) +
+    2 +
+    (comingBack ? weeksOfReturn(comingBack) : 0);
   const { km: fullKm } = longestLongRun({
     ...input,
     profile: {

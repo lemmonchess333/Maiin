@@ -55,7 +55,7 @@ import {
   type ScheduledRunDay,
 } from "./programTypes";
 import { runWeekKeyOf } from "./reductionWeek";
-import { returnWeekKind } from "./returnWeek";
+import { returnWeekOf } from "./returnWeek";
 
 /** What a carry reads of the plan, and changes. */
 export type CarryState = Pick<
@@ -361,21 +361,6 @@ export function carriedWeek(
 /** A run that couldn't be carried, back on its Sunday. */
 export const notCarried = backOnSunday;
 
-/** A week's run days as the plan had them: Monday's own run where Sunday's
- *  was done. What the next week is measured from (`heldToLastWeek`): the
- *  week held two long runs, and planned one. */
-export function asPlannedWithout(
-  runDays: readonly ScheduledRunDay[]
-): ScheduledRunDay[] {
-  return runDays.flatMap((rd) =>
-    rd.carried && !awaitsRollover(rd)
-      ? rd.carried.inPlaceOf
-        ? [rd.carried.inPlaceOf]
-        : []
-      : [rd]
-  );
-}
-
 // ── The offer ────────────────────────────────────────────────────────
 
 /** Whether the plan's race falls in the week of `day`. */
@@ -489,7 +474,7 @@ export function longRunOffer(
   if (
     plan.pause ||
     plan.phase === "recovery" ||
-    returnWeekKind(plan.comingBack, weekOf(today)) !== null ||
+    returnWeekOf(plan.comingBack, weekOf(today)) !== null ||
     raceInWeekOf(state, monday)
   )
     return null;

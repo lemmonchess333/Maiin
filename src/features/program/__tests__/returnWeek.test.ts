@@ -30,15 +30,13 @@ import {
   type SeasonAt,
 } from "@/test/runReturns";
 import type { ScheduledRunDay } from "../programTypes";
+import type { ComingBack, DatedRun } from "../layoffDetection";
 import {
-  easedWeek,
-  feelFrom,
   firstHardBack,
   noLongerThanReplaced,
-  returnEasyMinutes,
-  returnLongCap,
-  returnLongRung,
-  withinMonthsLongest,
+  onReturn,
+  returnWeekOf,
+  trialWaits,
 } from "../returnWeek";
 import { rollRunWeeks } from "../weekRollover";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
@@ -46,23 +44,99 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 const marathon = seasonMornings(marathonRunner(), 15);
 const half = seasonMornings(halfRunner(), 14);
 
-describe("the climb back after three weeks or more", () => {
-  it("opens the long run a rung under the plan's own opening, a rung more each week", () => {
-    expect([0, 1, 2, 3].map((week) => returnLongRung(week, 4))).toEqual([
-      3, 4, 5, 6,
-    ]);
-    expect(returnLongRung(0, 0)).toBe(0);
-    expect([0, 1, 2].map(returnEasyMinutes)).toEqual([20, 30, 40]);
+const before: ComingBack["before"] = {
+  longestKm: 20,
+  longestMinutes: 120,
+  otherMinutes: 160,
+  ranHard: true,
+  backToBack: false,
+};
+/** Back on Monday 1 March 2027 but where `back` says. */
+const returning = (
+  daysOff: number,
+  back = "2027-03-01",
+  over: Partial<ComingBack["before"]> = {}
+): ComingBack => ({
+  lastRun: addDays(back, -daysOff),
+  back,
+  daysOff,
+  before: { ...before, ...over },
+});
+
+/** What a return makes of weeks on the distance ladder at 6:00 /km, whose
+ *  long run is `long`. */
+const shaper = (
+  comingBack: ComingBack,
+  long = "long_10k",
+  runs: DatedRun[] = [],
+  readOn = "2027-03-01"
+) => {
+  const templates = RUN_TEMPLATES.filter(
+    (t) => t.type === "long" && /^long_\d+k$/.test(t.id)
+  );
+  const minutesOf = (id: string) => {
+    const { type, config, estimatedDuration } = RUN_TEMPLATES.find(
+      (t) => t.id === id
+    )!;
+    return type === "long" ? config.targetDistanceKm! * 6 : estimatedDuration;
+  };
+  const rungs = templates
+    .map((t) => ({ id: t.id, km: t.config.targetDistanceKm! }))
+    .sort((a, b) => a.km - b.km);
+  return onReturn({
+    comingBack,
+    runs,
+    readOn,
+    sizing: {
+      minutesOf,
+      rungs: rungs.map(({ km }) => ({ km, minutes: km * 6 })),
+      longWithin: (size) =>
+        (rungs.filter(({ km }) => km <= size.km).at(-1) ?? rungs[0]).id,
+    },
+    sessions: { ladders: {}, families: { tempo: [], intervals: [] } },
+    openingRung: 2,
+    longOf: () => long,
+  });
+};
+
+describe("which week of a return a week is", () => {
+  const monday = (week: number) => addDays("2027-03-01", 7 * (week - 1));
+
+  it.each([
+    [7, [1]],
+    [9, [1]],
+    [10, [0, 1]],
+    [20, [0, 1, 1]],
+    [21, [0, 0, 1, 1]],
+    [35, [0, 0, 1, 1, 1, 1]],
+    [42, [0, 0, 0, 1, 1, 1]],
+    [90, [0, 0, 0, 1, 1, 1]],
+  ])("%i days off: hard sessions %j, then the plan's own", (days, hard) => {
+    const weeks = Array.from({ length: 9 }, (_, i) =>
+      returnWeekOf(returning(days), monday(i + 1))
+    );
+    expect(weeks.flatMap((week) => (week ? [week.hard] : []))).toEqual(hard);
+    expect(weeks.slice(hard.length).every((week) => week === null)).toBe(true);
   });
 
-  it("holds the long run a rung over the month's longest, whatever the opening rung is", () => {
-    // Someone who ran 3 km twice since: 12 km would be four times it.
-    expect(returnLongCap({ longestKm: 3.3, longestMinutes: 20 }, 12)).toEqual({
-      km: 5.3,
-      minutes: 35,
-    });
-    // Nothing run in the month: the opening rung.
-    expect(returnLongCap(null, 12).km).toBe(12);
+  it("counts the two days a weekend return leaves with its first full week", () => {
+    const saturday = returning(12, "2027-03-06");
+    expect(returnWeekOf(saturday, monday(1))?.week).toBe(1);
+    expect(returnWeekOf(saturday, monday(2))?.week).toBe(1);
+    expect(returnWeekOf(saturday, monday(3))?.week).toBe(2);
+    expect(returnWeekOf(saturday, monday(0))).toBeNull();
+    expect(returnWeekOf(null, monday(1))).toBeNull();
+  });
+
+  it("holds a time trial for three full weeks back, and through a longer return", () => {
+    const held = (coming: ComingBack) =>
+      [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((week) =>
+        trialWaits(coming, monday(week))
+      );
+    expect(held(returning(8))).toEqual([1, 2, 3]);
+    // Back on a Wednesday: that week isn't a full one.
+    expect(held(returning(8, "2027-03-03"))).toEqual([1, 2, 3, 4]);
+    expect(held(returning(35))).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });
 
@@ -110,8 +184,6 @@ describe("back near the race (A1)", () => {
   };
 
   it("six weeks away from a marathon, back two weeks before race week: 10 km, not 16", () => {
-    // 60% of that week's 18 km is what 20 days off gives there, and six weeks
-    // off never gives more.
     const [first] = weeksOf(comeBack(marathon, seasonDay(10), 42), 1);
     expect(first).toEqual([
       "easy_20",
@@ -122,9 +194,9 @@ describe("back near the race (A1)", () => {
     ]);
   });
 
-  it("three weeks away, back three weeks before race week: 12 then 14 km, not 22 then 18", () => {
+  it("three weeks away, back three weeks before race week: 14 then 16 km, not 22 then 18", () => {
     const weeks = weeksOf(comeBack(marathon, seasonDay(12), 21), 2);
-    expect(weeks.map(longKmOf)).toEqual([12, 14]);
+    expect(weeks.map(longKmOf)).toEqual([14, 16]);
   });
 
   it.each([
@@ -177,7 +249,7 @@ describe("back near the race (A1)", () => {
     expect(compared).toBeGreaterThanOrEqual(36);
   }, 60_000);
 
-  it("rebuilds a week once, keeping the days already changed", () => {
+  it("follows the days off until the first run back, and not after it, keeping the days already changed", () => {
     // Last run on Wednesday of week 10, the app opened every day after it:
     // the Monday three weeks on is day 19, and the Wednesday day 21.
     const from = seasonDay(10, 3);
@@ -197,19 +269,31 @@ describe("back near the race (A1)", () => {
         ),
       },
     };
-    expect(at.state.runPlan?.comingBack?.step).toBe("reduced");
+    expect(at.state.runPlan?.comingBack?.daysOff).toBe(19);
     // `openOn` fails on a second rebuild the same day.
     const rebuilt = openOn(at, wednesday);
     expect(rebuilt.state.runPlan?.comingBack).toMatchObject({
       back: wednesday,
-      step: "detrained",
+      daysOff: 21,
     });
-    expect(longKmOf(idsOf(plannedFrom(rebuilt, wednesday)))).toBe(12);
+    expect(
+      longKmOf(idsOf(plannedFrom(rebuilt, wednesday)))
+    ).toBeLessThanOrEqual(longKmOf(idsOf(plannedFrom(at, wednesday))));
     expect(
       rebuilt.state.runDays!.find((run) => run.id === skipped.id)?.status
     ).toBe("skipped");
-    const nextDay = openOn(rebuilt, addDays(wednesday, 1));
-    expect(nextDay.state).toBe(rebuilt.state);
+    // Another day off gives no more; the first run back settles it.
+    const thursday = addDays(wednesday, 1);
+    const longer = openOn(rebuilt, thursday);
+    expect(longer.state.runPlan?.comingBack?.daysOff).toBe(22);
+    expect(longKmOf(idsOf(plannedFrom(longer, thursday)))).toBeLessThanOrEqual(
+      longKmOf(idsOf(plannedFrom(rebuilt, wednesday)))
+    );
+    // The next run is Friday's.
+    const sunday = addDays(thursday, 3);
+    const ran = follow(longer, thursday, sunday);
+    expect(ran.runs.length).toBeGreaterThan(longer.runs.length);
+    expect(openOn(ran, sunday).state).toBe(ran.state);
   });
 });
 
@@ -243,8 +327,8 @@ describe("the first weeks back after missed runs (A2)", () => {
     const runs = weeksBack({ at, back }, 2);
     expect(idsIn(runs, seasonDay(9))).toEqual([
       "easy_30",
-      "easy_30_strides",
       "easy_30",
+      "easy_30_strides",
       "long_6k",
     ]);
     const second = idsIn(runs, seasonDay(10));
@@ -252,10 +336,30 @@ describe("the first weeks back after missed runs (A2)", () => {
     expect(longKmOf(second)).toBeLessThanOrEqual(12);
   });
 
+  it("back two weeks before race week, 10 to 13 days off keep the short sharpener of the week between", () => {
+    let returns = 0;
+    for (const lastRunDay of [1, 2, 4]) {
+      // The day after a run of week 12, to the Monday of week 14.
+      const from = addDays(seasonDay(12, lastRunDay), 1);
+      const days = 13 - lastRunDay;
+      const cameBack = comeBack(half, from, days, "closed");
+      const { daysOff } = cameBack.at.state.runPlan!.comingBack!;
+      expect(cameBack.back).toBe(seasonDay(14));
+      if (daysOff < 10 || daysOff > 13) continue;
+      returns += 1;
+      const [first, second] = [seasonDay(14), seasonDay(15)].map((week) =>
+        idsIn(weeksBack(cameBack, 2), week)
+      );
+      expect(first.filter(isHard)).toEqual([]);
+      expect(second.filter(isHard)).toEqual(["sharpener_half"]);
+    }
+    expect(returns).toBeGreaterThan(1);
+  });
+
   it("a week off with its runs missed keeps the plan's kinds, no hard session above the last done", () => {
     const from = seasonDay(7);
     const { at, back } = comeBack(tenK, from, 8);
-    expect(at.state.runPlan?.comingBack?.step).toBe("hold");
+    expect(at.state.runPlan?.comingBack?.daysOff).toBe(9);
     const hard = idsOf(plannedFrom(at, back)).filter(isHard);
     expect(hard).toEqual(["6x2min"]);
   });
@@ -271,15 +375,11 @@ describe("the first weeks back after missed runs (A2)", () => {
       { ...friday, templateId: "long_10k", type: "long" },
       { ...sunday, templateId: "easy_40_strides", type: "easy" },
     ];
-    const eased = easedWeek(
-      laid,
-      seasonDay(7),
-      { lastRun: seasonDay(5), back: friday.date!, step: "eased" },
-      { ladders: {}, families: { tempo: [], intervals: [] } },
-      []
-    );
+    const eased = shaper(
+      returning(12, friday.date!, { otherMinutes: 40 })
+    ).week(laid, seasonDay(7));
     expect(eased.map((run) => [run.date, run.templateId])).toEqual([
-      [friday.date, "easy_40"],
+      [friday.date, "easy_30"],
       [sunday.date, "long_10k"],
     ]);
   });
@@ -290,7 +390,7 @@ describe("the first weeks back after missed runs (A2)", () => {
     ["marathon", marathon, 13],
     ["no race date", keepFit, 10],
   ] as const)(
-    "%s: no hard session in the first seven days back after 10 to 20 days with runs missed, and no first race-pace session after any",
+    "%s: no hard session in the first seven days back after 10 to 20 days with runs missed, and no first race-pace session in any return",
     (_, mornings, lastWeek) => {
       let returns = 0;
       for (const days of [8, 10, 14, 17, 19])
@@ -300,15 +400,14 @@ describe("the first weeks back after missed runs (A2)", () => {
             const label = `${from}, ${String(days)} days`;
             const cameBack = comeBack(mornings, from, days, "closed");
             const { back } = cameBack;
-            const step = cameBack.at.state.runPlan?.comingBack?.step;
+            const comingBack = cameBack.at.state.runPlan!.comingBack!;
             const first = weeksBack(cameBack, 2).filter(
-              (run) => run.date < addDays(back, 7)
+              (run) =>
+                run.date < addDays(back, 7) &&
+                returnWeekOf(comingBack, mondayOf(run.date))
             );
             returns += 1;
-            expect(step, label).toBe(
-              days < 9 ? "hold" : days < 13 ? "eased" : "reduced"
-            );
-            if (step !== "hold")
+            if (comingBack.daysOff >= 10)
               expect(
                 first.filter((run) => isHard(run.id)),
                 label
@@ -410,7 +509,39 @@ describe("the first run back, and what a return may add", () => {
     60_000
   );
 
-  it("a long run under the ladder's lowest rung comes back as an easy run", () => {
+  it("a long run missed on the way back is held at the next week, not climbed over", () => {
+    const ran = (date: string, km: number): DatedRun => ({
+      date,
+      distance: km * 1000,
+      duration: km * 360,
+    });
+    const third = "2027-03-15";
+    const longRunOf = (runs: DatedRun[]) =>
+      shaper(returning(28), "long_24k", runs, third)
+        .week(
+          [
+            {
+              id: "long",
+              date: "2027-03-21",
+              weekKey: third,
+              dayIndex: 0,
+              templateId: "long_24k",
+              type: "long",
+            },
+          ],
+          third
+        )
+        .map((run) => run.templateId);
+    const easy = [ran("2027-03-02", 5), ran("2027-03-10", 5)];
+    const first = ran("2027-03-07", 10);
+    expect(longRunOf([...easy, first, ran("2027-03-14", 12)])).toEqual([
+      "long_14k",
+    ]);
+    expect(longRunOf([...easy, first])).toEqual(["long_12k"]);
+    expect(longRunOf(easy)).toEqual(["long_10k"]);
+  });
+
+  it("a long run under the ladder's lowest rung is an easy run", () => {
     // Nine minutes a kilometre, and 30 minutes the longest: the lowest rung,
     // 6 km, is 54.
     const week: ScheduledRunDay[] = [
@@ -424,7 +555,13 @@ describe("the first run back, and what a return may add", () => {
       templateId,
       type,
     }));
-    const held = withinMonthsLongest(week, { km: 3.7, minutes: 33 });
+    const held = shaper(
+      returning(12, "2027-03-01", {
+        longestKm: 3.7,
+        longestMinutes: 33,
+        otherMinutes: 40,
+      })
+    ).week(week, "2027-03-01");
     expect(held.map((run) => [run.templateId, run.type])).toEqual([
       ["easy_30", "easy"],
       ["easy_30", "easy"],
@@ -467,7 +604,7 @@ describe("runs the return is read from", () => {
   it("runs a watch saves days later fill the break in, and the plan's week comes back", () => {
     const from = seasonDay(7);
     const { at, back } = comeBack(half, from, 14);
-    expect(at.state.runPlan?.comingBack?.step).toBe("reduced");
+    expect(at.state.runPlan?.comingBack).toBeDefined();
     // The runs of those two weeks, as the season followed ran them.
     const synced = { ...at, runs: half.get(back)!.runs };
     const filled = openOn(synced, back);
@@ -554,12 +691,10 @@ describe("the first hard session back (F3)", () => {
   });
   const plan = (
     runDays: ScheduledRunDay[],
-    step: "detrained" | "eased" = "detrained",
+    daysOff = 28,
     history: ScheduledRunDay[] = []
   ) => ({
-    runPlan: {
-      ...(step === "detrained" ? { feelFrom: "2027-03-01" } : {}),
-    },
+    runPlan: { comingBack: returning(daysOff) },
     runDays,
     runWeekHistory: [{ runDays: history }],
   });
@@ -575,9 +710,7 @@ describe("the first hard session back (F3)", () => {
   });
 
   it("is read from the week before too", () => {
-    expect(firstHardBack(plan([later], "detrained", [tempo]), later)).toBe(
-      false
-    );
+    expect(firstHardBack(plan([later], 28, [tempo]), later)).toBe(false);
   });
 
   it("is the next one when the first was skipped", () => {
@@ -586,7 +719,7 @@ describe("the first hard session back (F3)", () => {
   });
 
   it("is none after a shorter break, before the return, or on a time trial", () => {
-    expect(firstHardBack(plan([tempo], "eased"), tempo)).toBe(false);
+    expect(firstHardBack(plan([tempo], 20), tempo)).toBe(false);
     expect(firstHardBack(null, tempo)).toBe(false);
     const before = day("2027-01-26", "tempo_20");
     expect(firstHardBack(plan([before]), before)).toBe(false);
@@ -598,7 +731,7 @@ describe("the first hard session back (F3)", () => {
     ["a half marathoner off for three weeks", halfRunner(18, 4), 5, 21],
     ["a marathoner off for six weeks", marathonRunner(24, 5), 6, 42],
     ["a plan with no race date, four weeks off", noDateRunner(), 6, 28],
-  ])("%s: the plan keeps it until it comes, weeks on", (_, who, week, off) => {
+  ])("%s: comes weeks on, and is run by feel once", (_, who, week, off) => {
     const from = seasonDay(week);
     const back = addDays(from, off);
     let at = away(
@@ -620,26 +753,8 @@ describe("the first hard session back (F3)", () => {
       at = follow(at, on, addDays(on, 1));
     }
     expect(hard.length).toBeGreaterThan(1);
-    // Past the three weeks the return itself is kept for.
-    expect(hard[0] > addDays(back, 20)).toBe(true);
+    // Two easy weeks first, at the least (`easyWeeks`).
+    expect(hard[0] >= addDays(back, 14)).toBe(true);
     expect(byFeel).toEqual([hard[0]]);
-    expect(at.state.runPlan?.feelFrom).toBeUndefined();
-  });
-
-  it("is let go once a hard session has been, or ten weeks have", () => {
-    const back = {
-      lastRun: "2027-02-01",
-      back: "2027-03-01",
-      step: "detrained",
-    } as const;
-    expect(feelFrom(back, null, "2027-03-01")).toBe("2027-03-01");
-    expect(
-      feelFrom({ ...back, step: "reduced" }, null, "2027-03-01")
-    ).toBeNull();
-    const kept = plan([tempo]);
-    expect(feelFrom(null, kept, tempo.date!)).toBe("2027-03-01");
-    expect(feelFrom(null, kept, "2027-03-10")).toBeNull();
-    expect(feelFrom(null, plan([easy]), "2027-05-10")).toBe("2027-03-01");
-    expect(feelFrom(null, plan([easy]), "2027-05-11")).toBeNull();
   });
 });

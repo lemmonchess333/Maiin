@@ -32,6 +32,7 @@
  * Pure: the week these make is `pausedWeek` (`returnWeek.ts`), and the
  * writes are `runPauseChange.ts`.
  */
+import type { RunningBefore } from "@/types/run";
 import {
   addLocalDays,
   localDateString,
@@ -54,6 +55,9 @@ export interface RunPause {
   kind: RunPauseKind;
   /** The day it was said, "YYYY-MM-DD". */
   since: string;
+  /** The day the first was said, where this one took another's place with no
+   *  "Better" between: no run since then was a hard one. */
+  from?: string;
   /** The Monday of the week it was last asked about. */
   askedWeek: string;
   /** `sore`: the most the long run may be, two rungs under the highest when
@@ -68,12 +72,20 @@ export interface RunPause {
   /** `ladder`: the stage, and the week it began. */
   stage?: number;
   stageStartedWeek?: string;
+  /** `ladder`: what they were running before the runs came off, which the
+   *  plan climbs back to after the last stage. The runs read by then are the
+   *  ladder's own. */
+  before?: RunningBefore;
 }
 
 /** Whether a pause takes the runs off altogether. */
 export const runsAreOff = (
   pause: Pick<RunPause, "kind"> | null | undefined
 ): boolean => pause?.kind === "stopped" || pause?.kind === "ill";
+
+/** The day the plan's own runs stopped, whatever has been said since. */
+export const pausedFrom = (pause: RunPause): string =>
+  pause.from ?? pause.since;
 
 /** The day the runs came off and stayed off until `pause` was changed or
  *  ended, or null where they never did. */
@@ -253,7 +265,7 @@ export const PAUSE_CHECK = {
   notYet: "Not yet",
   /** What Better does, said before it is tapped. */
   betterResult:
-    "Better starts with an easy week, then a week with one faster session, then your plan.",
+    "Better starts with an easy run, then builds back to your plan. The longer your runs were off, the longer it takes.",
   /** The ladder ends by itself; this is the way off it. */
   ladderDone: "Back to my plan",
   ladderWorse: "It hurts to run",
@@ -264,7 +276,7 @@ export const PAUSE_SAVED = {
   eased: "Your runs are easier until you say it’s better.",
   off: "Your runs are off until you say they’re back.",
   ladder: "Your runs start again with running and walking.",
-  better: "Your runs are back, starting with an easy week.",
+  better: "Your runs are back, starting with an easy one.",
   same: "Nothing changes. Tropos asks again on Monday.",
 } as const;
 

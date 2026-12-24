@@ -88,8 +88,15 @@ describe("the plan's rest days", () => {
         comingBack: {
           lastRun: "2026-10-22",
           back: TODAY,
-          step: "eased",
-          climb: "long",
+          daysOff: 21,
+          before: {
+            longestKm: 14,
+            longestMinutes: 80,
+            otherMinutes: 90,
+            ranHard: true,
+            backToBack: false,
+          },
+          pausedFrom: "2026-10-27",
           offFrom: "2026-10-27",
         },
       },

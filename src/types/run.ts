@@ -46,3 +46,17 @@ export type RunPlace = "treadmill";
  * (`ranAllOfIt.ts`).
  */
 export type RanAll = "all" | "some" | "short";
+
+/** What a person was running before a break, read from their runs. */
+export interface RunningBefore {
+  /** The longest run of the 30 days up to the break. */
+  longestKm: number;
+  longestMinutes: number;
+  /** The most one of the four weeks before it ran besides its longest run,
+   *  in minutes. */
+  otherMinutes: number;
+  /** They had run a tempo, intervals or a race. */
+  ranHard: boolean;
+  /** They had run a back-to-back weekend. */
+  backToBack: boolean;
+}

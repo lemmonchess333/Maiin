@@ -1165,13 +1165,20 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
       date: TODAY_KEY,
       dayIndex: TODAY_DOW,
     });
-    const card = (step: "detrained" | null) => {
+    const card = (daysOff: number | null) => {
       const state = makeProgramState([tempo]);
-      if (step)
+      if (daysOff)
         state.runPlan!.comingBack = {
           lastRun: "2020-01-01",
           back: "2020-02-01",
-          step,
+          daysOff,
+          before: {
+            longestKm: 14,
+            longestMinutes: 80,
+            otherMinutes: 90,
+            ranHard: true,
+            backToBack: false,
+          },
         };
       return (
         <ProgrammeRunSection
@@ -1184,7 +1191,7 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
     const steady = renderWith(card(null));
     expect(document.body.textContent).toMatch(/\d:\d\d.*\/km/);
     steady.unmount();
-    renderWith(card("detrained"));
+    renderWith(card(31));
     const metaLine = Array.from(document.querySelectorAll("p"))
       .map((el) => el.textContent ?? "")
       .find((text) => /^Due today · /.test(text));

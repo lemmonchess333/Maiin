@@ -8,18 +8,14 @@
  *
  * What a pause makes of a week is `pausedWeek` (`returnWeek.ts`).
  */
-import {
-  addLocalDays,
-  localDateString,
-  localWeekKey,
-  parseLocalDate,
-} from "@/lib/dateHelpers";
-import { runsOffFrom, type RunPause } from "@/lib/runPause";
+import { addLocalDays, localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import { pausedFrom, runsOffFrom, type RunPause } from "@/lib/runPause";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import {
-  EASED_LONG_GAP_DAYS,
+  comingBackFromPause,
   type ComingBack,
   type DatedRun,
+  type PlannedRunsRecord,
 } from "./layoffDetection";
 import type { ProgramState, RunPlan, ScheduledRunDay } from "./programTypes";
 import { pausedWeek } from "./returnWeek";
@@ -104,41 +100,20 @@ export function keepPause<T extends RunWeek>(
   };
 }
 
-/** The latest day run before `day`, or the day before `since`. */
-function lastRunBefore(
-  day: string,
-  since: string,
-  runs: readonly DatedRun[] | null
-): string {
-  const before = (runs ?? [])
-    .flatMap((run) => (run.date && run.date < day ? [run.date] : []))
-    .sort()
-    .at(-1);
-  return before ?? localDateString(addLocalDays(parseLocalDate(since), -1));
-}
-
-/** The return a plan is built for once a pause is over on `day`: the week
- *  back easy and the next with one hard session, whatever the gap (A2). Two
- *  weeks or more without a run is the step the same gap gets when nothing
- *  was said: the plan had no runs on it to miss, so the step is set here. */
-export function backFromPause(
+/** The return a plan is built for once a pause is over on `day`: the ramp
+ *  the same days off give anyone (`comingBackFromPause`). `state` is the plan
+ *  the pause was on. */
+export const backFromPause = (
   pause: RunPause,
   day: string,
-  runs: readonly DatedRun[] | null
-): ComingBack {
-  const offFrom = runsOffFrom(pause);
-  const lastRun = lastRunBefore(day, pause.since, runs);
-  const longGap = localDateString(
-    addLocalDays(parseLocalDate(lastRun), EASED_LONG_GAP_DAYS)
-  );
-  return {
-    lastRun,
-    back: day,
-    step: day >= longGap ? "reduced" : "eased",
-    climb: pause.kind === "ladder" ? "week" : "long",
-    ...(offFrom ? { offFrom } : {}),
-  };
-}
+  runs: readonly DatedRun[] | null,
+  state: PlannedRunsRecord
+): ComingBack =>
+  comingBackFromPause(runs, day, state, {
+    from: pausedFrom(pause),
+    offFrom: runsOffFrom(pause),
+    ...(pause.kind === "ladder" ? { ladder: { before: pause.before } } : {}),
+  });
 
 /** The pause as the week starting `weekLeft` is left: a ladder's stage
  *  moved by the runs done in it (`nextStarterStage`), and null once its
@@ -181,7 +156,10 @@ export function asIfBetter<T extends RunWeek>(
     ...state,
     runPlan: {
       ...withoutPause(state.runPlan),
-      comingBack: { ...backFromPause(pause, monday, runs), expected: true },
+      comingBack: {
+        ...backFromPause(pause, monday, runs, state),
+        expected: true,
+      },
     },
   };
 }

@@ -161,9 +161,9 @@ describe("the weeks of a plan with no race date (Run24 (3), D7)", () => {
     );
   });
 
-  it("runs an easy run in place of a trial in the first two weeks back from a break (Eng3 call 5)", () => {
-    // Ten days away: back this week. Week 2's 3 km trial is a 30-minute
-    // easy run; the 5 km trials after it stay on their beat.
+  it("keeps the plan's own session in place of a trial in the first two weeks back from a break (Eng3 call 5)", () => {
+    // Ten days away: back this week. Week 2 holds no 3 km trial; the 5 km
+    // trials after it stay on their beat.
     const away = generateRollingPlan({
       goal: "faster_5k",
       weekSchedule: generateSchedule(0, 4),
@@ -189,10 +189,8 @@ describe("the weeks of a plan with no race date (Run24 (3), D7)", () => {
       );
     expect(trialsOf(away)).toEqual(trialsOf(steady).slice(1));
     const trialDay = steady[1].find(isTrial)!.dayIndex;
-    expect(away[1].find((run) => run.dayIndex === trialDay)).toMatchObject({
-      templateId: "easy_30",
-      type: "easy",
-    });
+    expect(away[1]).toHaveLength(steady[1].length);
+    expect(away[1].some((run) => run.dayIndex === trialDay)).toBe(true);
   });
 
   it("holds a detrained runner at the opening with no sessions", () => {

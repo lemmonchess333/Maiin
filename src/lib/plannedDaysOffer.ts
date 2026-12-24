@@ -90,7 +90,7 @@ export function plannedDaysOffer(input: {
   );
   // Back from a pause inside those weeks (D2): they were eased for it.
   const back = runPlan.comingBack;
-  if (back?.climb && back.back >= weekKeys[0]) return null;
+  if (back?.pausedFrom && back.back >= weekKeys[0]) return null;
 
   const weeks: { done: number; planned: number }[] = [];
   for (const weekKey of weekKeys) {

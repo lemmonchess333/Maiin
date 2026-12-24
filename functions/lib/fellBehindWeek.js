@@ -231,7 +231,7 @@ function _fellBehindRatio(profile, programState, priorWeekRuns, priorWeekKey) {
   // Gate 2a — something hurts, or the person is ill, and said so (D2,
   // `runPlan.pause`): the plan eased the runs or took them off, so there is
   // nothing to have fallen behind on, whichever week it was said in. Nor in
-  // a week it was still so (`comingBack.climb`, the return from a pause, on
+  // a week it was still so (`comingBack.pausedFrom`, a return from a pause, on
   // its day `back`). The reason is a health detail: it is read here as
   // "paused" and goes no further.
   if (runPlan && runPlan.pause) {
@@ -240,7 +240,7 @@ function _fellBehindRatio(profile, programState, priorWeekRuns, priorWeekKey) {
   const back = (runPlan && runPlan.comingBack) || null;
   if (
     back &&
-    back.climb &&
+    back.pausedFrom &&
     typeof back.back === "string" &&
     typeof priorWeekKey === "string" &&
     back.back >= priorWeekKey

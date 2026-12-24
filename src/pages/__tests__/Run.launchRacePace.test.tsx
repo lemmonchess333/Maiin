@@ -190,7 +190,14 @@ describe("Run launch card — the first hard session back from three weeks off (
       comingBack: {
         lastRun: "2020-01-01",
         back: localDateString(new Date(Date.now() - 8 * 86_400_000)),
-        step: "detrained",
+        daysOff: 60,
+        before: {
+          longestKm: 14,
+          longestMinutes: 80,
+          otherMinutes: 90,
+          ranHard: true,
+          backToBack: false,
+        },
       },
     },
   };

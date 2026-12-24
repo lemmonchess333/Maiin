@@ -2,7 +2,7 @@
    PROGRAM ENGINE TYPES
 ================================ */
 
-import type { RanAll } from "@/types/run";
+import type { RanAll, RunningBefore } from "@/types/run";
 import type { LiftUnit } from "@/lib/liftLoad";
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
 import { catalogueName } from "@/lib/exerciseNames";
@@ -763,33 +763,27 @@ export interface RunWalkProgress {
  *  words are `rollingPlan.ts`'s. */
 export type RollingGoal = "build_5k" | "build_10k" | "faster_5k" | "keep_fit";
 
-/**
- * How a return is eased, mildest first.
- *
- *   - `hold`      the same kinds of run, no hard session above the last one
- *                 done and no first race-pace session;
- *   - `eased`     a shorter week of easy running with a few strides, then
- *                 the plan's week with one hard session;
- *   - `reduced`   the same, each of the two weeks shorter (`returnShare`);
- *   - `detrained` the return week after three weeks or more off (Run15).
- */
-export type ReturnStep = "hold" | "eased" | "reduced" | "detrained";
-
 /** A runner's return from a break, as their runs show it on a day. Kept on
- *  the plan its week was built for (`RunPlan.comingBack`). */
+ *  the plan its week was built for (`RunPlan.comingBack`) until the person
+ *  is back at the plan's own week: the runs read are the latest 20, which a
+ *  runner on six a week fills before a long return is over. */
 export interface ComingBack {
   /** The last day run before the break, "YYYY-MM-DD". */
   lastRun: string;
   /** The day of the first run after it, or the day asked about while they
    *  are still away: the plan reads them as coming back that day. */
   back: string;
-  step: ReturnStep;
-  /** D2: back from a pause the person called (`runPause.ts`), whose easy
-   *  weeks no gap in the runs shows. The long run climbs a rung at a time
-   *  from the longest of the 30 days before it, for `CLIMB_BACK_DAYS`;
-   *  `week` holds each week to the one before it too, after a run and walk
-   *  ladder. */
-  climb?: "long" | "week";
+  /** The days off the return climbs back from: the break's own, and where
+   *  it came before an earlier return was over, what was left of that. */
+  daysOff: number;
+  before: RunningBefore;
+  /** D2: the day the person said something hurt or they were ill, where the
+   *  return is from that (`comingBackFromPause`). Easy running since then
+   *  shows no gap, and holds no harder session. */
+  pausedFrom?: string;
+  /** D2: the longest run of the run and walk ladder a pause ended on, which
+   *  the long run climbs from: `before` is from before the runs came off. */
+  climbsFrom?: { km: number; minutes: number };
   /** D2: the day the runs came off, where the pause took them off: the
    *  weeks from then until `back` planned none (`runsOffInWeek`). */
   offFrom?: string;
@@ -928,13 +922,9 @@ export interface RunPlan {
   /** A1, A2: the return from a break the plan's weeks were last built for
    *  (`comingBackOn`): what a week already built when the runs come to show
    *  one, or a longer one, is built again by (`rebuiltOnReturn`), and what
-   *  the weeks after it are eased by (`returnWeekKind`). Absent for anyone
+   *  the weeks after it climb back by (`returnWeek.ts`). Absent for anyone
    *  who hasn't been away. */
   comingBack?: ComingBack;
-  /** F3: the day back from three weeks off or more, while the first hard
-   *  session since is still to come: that one is run by feel
-   *  (`feelFrom`, returnWeek.ts). Absent once it has been. */
-  feelFrom?: string;
   /** The runs of the last weeks marked done by hand (`doneByHand`), which a
    *  return from a break counts as run: `runWeekHistory` keeps two weeks,
    *  and a break is read over more. Absent for anyone who saves every run. */

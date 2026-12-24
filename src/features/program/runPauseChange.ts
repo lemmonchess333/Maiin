@@ -9,7 +9,13 @@
  * same plan.
  */
 import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
-import { runsOffFrom, type RunPause, type RunPauseKind } from "@/lib/runPause";
+import {
+  pausedFrom,
+  runsAreOff,
+  runsOffFrom,
+  type RunPause,
+  type RunPauseKind,
+} from "@/lib/runPause";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import type { UserProfile } from "@/lib/auth";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
@@ -127,17 +133,33 @@ export function pausedPlan(
   const before = plan.pause;
   const thisWeek = localWeekKey(parseLocalDate(today));
   const offFrom = before && runsOffFrom(before);
+  // The runs were off until today, and start again eased: a return like any
+  // other, which the pause is laid on.
+  const back =
+    before && runsAreOff(before) && !runsAreOff({ kind }) && reading.recentRuns
+      ? backFromPause(before, today, reading.recentRuns, state)
+      : null;
   const pause: RunPause = {
     kind,
     since: today,
     askedWeek: thisWeek,
-    ...(kind === "ladder" ? { stage: 1, stageStartedWeek: thisWeek } : {}),
+    ...(before ? { from: pausedFrom(before) } : {}),
+    ...(kind === "ladder"
+      ? {
+          stage: 1,
+          stageStartedWeek: thisWeek,
+          ...(back ? { before: back.before } : {}),
+        }
+      : {}),
     ...(offFrom ? { offFrom } : {}),
     // Off the ladder because it hurts again: someone is already looking
     // after it, so the way back is through them, not asked over.
     ...(kind === "stopped" && before?.kind === "ladder" ? { bone: true } : {}),
   };
-  const open: ProgramState = { ...state, runPlan: withoutPause(plan) };
+  const open: ProgramState = {
+    ...state,
+    runPlan: { ...withoutPause(plan), ...(back ? { comingBack: back } : {}) },
+  };
   // Runs that were off are built again before they are eased; eased ones
   // are eased from what the plan had.
   const base = before ? rebuiltPlan(open, profile, reading) : open;
@@ -172,10 +194,10 @@ export function pausedPlan(
 }
 
 /**
- * The plan once it is better: back to its own week from today, by an easy
- * week and then one with a single hard session, whatever the gap (A2). Null
- * with no pause to end, one still in a week gone by, or the runs unread,
- * which the easy week is sized from.
+ * The plan once it is better: back to its own week from today, by the weeks
+ * the same days off give anyone (`comingBackFromPause`). Null with no pause
+ * to end, one still in a week gone by, or the runs unread, which those weeks
+ * are sized from.
  */
 export function betterPlan(
   state: ProgramState,
@@ -191,7 +213,7 @@ export function betterPlan(
       ...state,
       runPlan: {
         ...withoutPause(state.runPlan!),
-        comingBack: backFromPause(pause, today, recentRuns),
+        comingBack: backFromPause(pause, today, recentRuns, state),
       },
     },
     profile,

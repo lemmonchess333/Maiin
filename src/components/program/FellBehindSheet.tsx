@@ -47,8 +47,9 @@ import type { ProgramState } from "@/features/program/programTypes";
 import { nearRaceAfterBreak } from "@/features/program/nearRace";
 import { raceLongRunReach } from "@/features/program/raceWeeksAhead";
 import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
-import { returnWeekKind } from "@/features/program/returnWeek";
+import { returnWeekOf } from "@/features/program/returnWeek";
 import { rebuildChangesWeek } from "@/features/program/rebuildPreview";
+import { hardRunsIn } from "@/lib/returnRunWhy";
 import { raceOutOfReach } from "@/features/program/runPlanTiming";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import type { UserProfile } from "@/lib/auth";
@@ -179,13 +180,19 @@ export default function FellBehindSheet({
   // week rather than a return.
   // A week the plan has already eased for the return: a rebuild would give
   // the same week, and a score of the week away says nothing useful.
-  const returnKind = raceReach
-    ? returnWeekKind(
+  const returnWeek = raceReach
+    ? returnWeekOf(
         raceReach.programState?.runPlan?.comingBack,
         localWeekKey(parseLocalDate(raceReach.today))
       )
     : null;
-  const alreadyEased = !raceCheck && returnKind !== null;
+  const alreadyEased = !raceCheck && returnWeek !== null;
+  const holdsOneHarder =
+    !!raceReach &&
+    hardRunsIn(
+      raceReach.programState?.runDays,
+      localWeekKey(parseLocalDate(raceReach.today))
+    ) === 1;
   const ledger =
     raceCheck || alreadyEased || recentLayoff === "detrained"
       ? null
@@ -360,8 +367,8 @@ export default function FellBehindSheet({
       : daysCopy
         ? `${daysCopy.title}. ${daysCopy.body}`
         : alreadyEased
-          ? returnKind === "hold"
-            ? "After a few days off, the plan picks up where it was, with nothing harder than you’ve done."
+          ? returnWeek?.of === 1
+            ? `After a few days off, the week starts with an easy run${holdsOneHarder ? " and holds one harder session" : ""}. Then the plan carries on.`
             : `Your plan eases you back in and builds again from here.${raceModeActive ? " Your race date stays unless you move it." : ""}`
           : !changesWeek
             ? null
@@ -416,11 +423,9 @@ export default function FellBehindSheet({
               : ledger
                 ? `${ledger.realRunCount} of ${ledger.weeklyTarget} runs (${Math.round(ledger.completedRatio * 100)}%)`
                 : alreadyEased
-                  ? returnKind === "hold"
-                    ? "This week stays where you left it"
-                    : returnKind === "one-hard"
-                      ? "This week has one harder session"
-                      : "This week is already easier"
+                  ? holdsOneHarder
+                    ? "This week has one harder session"
+                    : "This week is already easier"
                   : "It’s been a while between runs"}
           </p>
         </div>

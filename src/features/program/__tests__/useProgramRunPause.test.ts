@@ -122,7 +122,7 @@ describe("saying something hurts, and that it is better", () => {
     expect(stored().runPlan?.pause).toBeUndefined();
     expect(stored().runPlan?.comingBack).toMatchObject({
       back: today,
-      step: "eased",
+      pausedFrom: today,
       offFrom: today,
     });
     expect(toast.error).not.toHaveBeenCalled();

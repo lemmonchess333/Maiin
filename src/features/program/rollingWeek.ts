@@ -28,7 +28,7 @@ import type {
   ScheduledRunDay,
 } from "./programTypes";
 import { raceWeekFromToday } from "./racePlanContinuation";
-import { feelFrom, rebuiltForReturn } from "./returnWeek";
+import { rebuiltForReturn } from "./returnWeek";
 import type { RollingGoal } from "./rollingPlan";
 import { longRunKmHeld, type RunningBaseline } from "./runningBaseline";
 import type { RunTimeLimits } from "./runTimeLimits";
@@ -378,7 +378,6 @@ export function regenerateRollingPlan(input: {
     (input.recentRuns && recentPace(input.recentRuns, runsReadOn)) ??
     input.record?.runPlan?.runsPaceSPerKm;
   const marked = doneByHand(input.recentRuns, runsReadOn, input.record);
-  const byFeelFrom = feelFrom(comingBack, input.record, runsReadOn);
   return {
     runDays,
     runPlan: {
@@ -387,7 +386,6 @@ export function regenerateRollingPlan(input: {
       ...(runsPaceSPerKm ? { runsPaceSPerKm } : {}),
       ...(runWalk ? { runWalk } : {}),
       ...(comingBack ? { comingBack } : {}),
-      ...(byFeelFrom ? { feelFrom: byFeelFrom } : {}),
       ...(qualityWaits && qualityFrom !== null ? { qualityFrom } : {}),
     },
     ...(manualCompletions ? { manualCompletions } : {}),

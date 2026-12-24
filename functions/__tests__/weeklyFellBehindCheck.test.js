@@ -196,7 +196,11 @@ describe("_fellBehindRatio", () => {
         kind
       ).toBeNull();
     }
-    const comingBack = { lastRun: "2026-05-10", step: "eased", climb: "long" };
+    const comingBack = {
+      lastRun: "2026-05-10",
+      daysOff: 17,
+      pausedFrom: "2026-05-11",
+    };
     expect(
       paused({ comingBack: { ...comingBack, back: "2026-05-27" } })
     ).toBeNull();
@@ -209,7 +213,7 @@ describe("_fellBehindRatio", () => {
       paused({
         comingBack: {
           lastRun: "2026-05-10",
-          step: "eased",
+          daysOff: 17,
           back: "2026-05-27",
         },
       }).fellBehind

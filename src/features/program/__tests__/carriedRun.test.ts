@@ -5,7 +5,6 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  asPlannedWithout,
   carriedToMonday,
   carryUndone,
   lateLongRunSince,
@@ -161,7 +160,7 @@ describe("when the long run is offered", () => {
     expect(into({ phase: "recovery" })).toBeNull();
     expect(
       into({
-        comingBack: { back: MONDAY, step: "eased" } as RunPlan["comingBack"],
+        comingBack: { back: MONDAY, daysOff: 12 } as RunPlan["comingBack"],
       })
     ).toBeNull();
   });
@@ -334,14 +333,6 @@ describe("Monday's Do Sunday's long run today", () => {
       carriedToMonday(onMonday(), "long", "2026-05-26", SCHEDULE)
     ).toBeNull();
     expect(carriedToMonday(onMonday(), "thu", MONDAY, SCHEDULE)).toBeNull();
-  });
-
-  it("measures the next week from the week as planned", () => {
-    expect(asPlannedWithout(done.runDays!).map((rd) => rd.id)).toEqual([
-      "mon",
-      "wed",
-      "sun",
-    ]);
   });
 
   it("is read on Monday by the 30 days a later long run is held to", () => {

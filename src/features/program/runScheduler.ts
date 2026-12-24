@@ -33,22 +33,17 @@ import {
   BASE_LIGHT_TEMPLATE_IDS,
   DESCENT_BASE_LIGHT_TEMPLATE_IDS,
   racePaceLongTemplateId,
-  RETIRED_RUN_TEMPLATE_IDS,
   RUN_TEMPLATES,
   TIME_ON_FEET_LONG_MINUTES,
   timeOnFeetLongId,
 } from "@/lib/workoutTemplates";
 import {
-  asIfOffTwentyDays,
-  hasSavedRuns,
   breakReturnWeeksFromRuns,
+  comingBackOn,
+  hasSavedRuns,
   inFirstWeeksBack,
-  layoffFromRuns,
-  longestCompletedRunInWindow,
-  RECENT_RUN_SCAN_LIMIT,
   recentPace,
   recentRunning,
-  returnWeekKey,
   type ComingBack,
   type DatedRun,
   type LayoffClass,
@@ -61,20 +56,9 @@ import type {
 } from "./programTypes";
 import { HARD_RUN_TYPES } from "./programTypes";
 import {
-  atMostWeek,
-  boundByTwentyDays,
-  easedLongCap,
-  easedWeek,
-  onlyHardThePlanHolds,
-  returnAllowsRacePaceLong,
-  returnClimbsFrom,
-  returnEasyMinutes,
-  returnLongCap,
-  returnLongRung,
-  returnShare,
-  returnWeekKind,
-  shareOfWeek,
-  withinMonthsLongest,
+  onReturn,
+  returnWeekOf,
+  trialWaits,
   type RunSizing,
 } from "./returnWeek";
 import {
@@ -1803,8 +1787,8 @@ export interface RacePlanV2Input {
    */
   recentRunsAsOf?: string;
   /** The return from a break the runs and the missed plan show
-   *  (`comingBackOn`), which eases the weeks it reaches (`easedWeek`).
-   *  Absent: no return but the one of three weeks or more the runs show by
+   *  (`comingBackOn`), which its weeks climb back from (`onReturn`). Null:
+   *  none. Absent: the one of three weeks or more the runs show by
    *  themselves. */
   comingBack?: ComingBack | null;
   /** The runs a return from a break is read from, the ones marked done by
@@ -1972,8 +1956,18 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   // week-over-week jumps). belowFloor implies compressed by construction
   // (floor <= minWeeks for every distance).
   const belowFloor = trainingWeeks < getRaceFloorWeeks(input.raceGoal.distance);
-  /* Run15 — see `recentLayoff` on the input. */
-  const detrained = input.recentLayoff === "detrained";
+  /* A1, A2: a runner coming back from a break is given the plan's own weeks
+     along the return's ramp (`onReturn`), so the plan below is built as if
+     they had never stopped. */
+  const returnRuns = input.returnRuns ?? input.recentRuns ?? null;
+  const comingBack =
+    input.comingBack === undefined
+      ? comingBackOn(returnRuns ?? [], runsReadOn, null)
+      : input.comingBack;
+  /* Run15 — see `recentLayoff` on the input: away three weeks or more, with
+     no runs read to climb back from. */
+  const detrained = input.recentLayoff === "detrained" && !comingBack;
+  const gapAlone = input.recentLayoff !== "none" && !comingBack;
 
   // `offset` walks the CALENDAR (weeks[0] is always this week); `w` is the
   // runner's position in the BLOCK, which drives phase and load. They
@@ -2366,26 +2360,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     });
     return rung + 1;
   };
-  /** The block's weeks whose long run a return from a gap holds under the
-   *  ramp's, as each week is built, or under the plan's, as each is fitted
-   *  (`longRunCapFor`). */
+  /** The block's weeks whose long run a return from a break holds under the
+   *  plan's, as each is fitted (`fittedWeek`). */
   const longHeldBack = new Set<number>();
-  /* Run15 (deep dive D11): the week a runner came back in
-     after a detraining-length gap, from the runs read. Its week starts a
-     rung under the base long run, with 20-minute easy runs, and each week
-     after climbs one rung and ten minutes, never past the ramp's own, so a
-     return no longer opens on the full base week and holds it. Null when
-     no such gap shows in the runs read, or none were read: then a
-     detrained runner's long run ramps toward base, as before. */
-  const returnRuns = input.returnRuns ?? input.recentRuns ?? null;
-  const returnWeek = input.recentRuns
-    ? returnWeekKey(returnRuns ?? [], runsReadOn)
-    : // The read failed: the return the plan was last built for.
-      input.comingBack?.step === "detrained"
-      ? localWeekKey(parseLocalDate(input.comingBack.back))
-      : null;
-  const climbsFrom =
-    returnWeek === null ? null : returnClimbsFrom(input.comingBack, returnWeek);
   const baseLongRung = ladder.tiers.findIndex(
     (t) =>
       t.id ===
@@ -2437,18 +2414,6 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       qualityWaits && !newRunnerWeek && holdsNoQuality(w) && w % 2 === 1
         ? pickUpsVariantOf(id)
         : stridesVariantOf(id);
-    /** Whole weeks since the runner came back (`returnWeek`), in a week
-     *  from that one on, the taper's among them (A1); null otherwise, and in
-     *  race week, which is short already. */
-    const weeksBack = (() => {
-      if (returnWeek === null || climbsFrom === null || phase === "race")
-        return null;
-      const week = localWeekKey(weekStart);
-      return week >= returnWeek
-        ? Math.max(0, wholeWeeksBetween(climbsFrom, week))
-        : null;
-    })();
-
     const longSlot = pickLongRunSlot(runEligibleSlots, input.weekSchedule);
     /** The week's run days besides the long run. */
     const runDays = runEligibleSlots.filter((d) => d !== longSlot);
@@ -2472,7 +2437,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       easyTierForMinutes(
         Math.max(EASY_BASE_MINUTES, (taperShare ?? 0) * buildMinutes)
       );
-    const rampEasyId =
+    const easyId =
       (belowFloor && !taperShare) ||
       phase === "race" ||
       (phase === "taper" && !taperShare)
@@ -2488,17 +2453,6 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
                 own: ownWeek,
               })
             );
-    // Back from a layoff: easy runs of 20 minutes in the week back, ten
-    // more each week after, never past the ramp's own (`returnWeek`).
-    const backEasyMinutes =
-      weeksBack === null ? null : returnEasyMinutes(weeksBack);
-    const easyId =
-      backEasyMinutes === null ||
-      backEasyMinutes >= tierMinutesOfEasy(rampEasyId)
-        ? rampEasyId
-        : backEasyMinutes >= EASY_BASE_MINUTES
-          ? easyTierForMinutes(backEasyMinutes)
-          : "easy_20";
     // RUN-EV-11: ONE easy slot per base/build week is the medium-long run,
     // with a distance-aware ceiling (see MEDIUM_LONG_PEAK_MINUTES). Race and
     // below-floor weeks keep every run short — that cut is the point of
@@ -2510,7 +2464,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     const midLongId =
       belowFloor ||
       phase === "race" ||
-      input.recentLayoff === "detrained" ||
+      detrained ||
       (phase === "taper" && !taperShare)
         ? easyId
         : phase === "taper"
@@ -2579,16 +2533,6 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       );
     }
 
-    /** Back from a layoff: a rung under base in the week back, a rung a week
-     *  after it, never past the ramp's own or the taper's (`returnLongRung`). */
-    const heldOnReturn = (longRunId: string): string => {
-      const rung = ladder.tiers.findIndex((t) => t.id === longRunId);
-      return weeksBack !== null && rung >= 0 && baseLongRung >= 0
-        ? ladder.tiers[Math.min(rung, returnLongRung(weeksBack, baseLongRung))]
-            .id
-        : longRunId;
-    };
-
     // Run9 phase-3 (Slice B) — finish-safely shape. Below the taper-safe
     // floor we DON'T silently compress quality into a doomed plan; we keep the
     // race date and emit an honest risk-managed week: the race day stays the
@@ -2600,7 +2544,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       // With a running starting point (`taperStart`), a taper week keeps a
       // long run at its share of the person's own longest, a share of what
       // they already run rather than a jump toward anything.
-      const rampFloorLongId = pickLongTemplateId({
+      const floorLongId = pickLongTemplateId({
         weekIndex: w,
         totalWeeks: blockWeeks,
         phase,
@@ -2628,7 +2572,6 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         fromStart: taperStart !== null,
         ladder,
       });
-      const floorLongId = heldOnReturn(rampFloorLongId);
       week.push(
         buildRunDayV2({
           dayIndex: longSlot,
@@ -2655,7 +2598,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
 
     // Long run (race week already handled above; phase is base/build/taper).
     // A taper week three or two weeks before race week keeps one (Run22).
-    const rampLongId = pickLongTemplateId({
+    const longId = pickLongTemplateId({
       weekIndex: w,
       totalWeeks: blockWeeks,
       phase,
@@ -2668,7 +2611,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
          of runway, who needs a long run that PROGRESSES within a safe
          ceiling. Capping peak at base keeps the existing ramp machinery
          and simply lowers what it climbs toward. */
-      peakLongKm: detrained && returnWeek === null ? baseLong : rampPeakLongKm,
+      peakLongKm: detrained ? baseLong : rampPeakLongKm,
       taperWeeks: TAPER_WEEKS_BY_DISTANCE[input.raceGoal.distance],
       volume: tuning.volume,
       easyPaceSPerKm: ladder.inTime ? null : (input.easyPaceSPerKm ?? null),
@@ -2679,10 +2622,6 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       ladder,
       heldRung: newRunnerLongRung,
     });
-    const longId = heldOnReturn(rampLongId);
-    // A long run held under the ramp's on the way back from a gap keeps
-    // easy, with no race-pace blocks (Run24 (5), `racePaceWeeks`).
-    if (longId !== rampLongId) longHeldBack.add(w);
     week.push(
       buildRunDayV2({
         dayIndex: longSlot,
@@ -2696,8 +2635,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
        weeks that hold one (`backToBackWeeks`), 60% of the long run's time.
        The week's other runs are placed around the pair as they are around
        the long run. */
-    const b2bDay =
-      backToBackWeeks.has(w) && longId === rampLongId ? backToBackSlot : null;
+    const b2bDay = backToBackWeeks.has(w) ? backToBackSlot : null;
     if (b2bDay !== null) {
       const longMinutes =
         ladder.tiers.find((t) => t.id === longId)?.minutes ?? 0;
@@ -2827,10 +2765,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           week.push(
             buildRunDayV2({
               dayIndex: d,
-              templateId:
-                i === stridesAt && input.recentLayoff !== "detrained"
-                  ? stridesRunOf(id)
-                  : id,
+              templateId: i === stridesAt && !detrained ? stridesRunOf(id) : id,
               type: "easy",
               weekStart,
             })
@@ -2996,7 +2931,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
                 templateId:
                   i === 0
                     ? weekMidLongId
-                    : i === 1 && input.recentLayoff !== "detrained"
+                    : i === 1 && !detrained
                       ? stridesRunOf(easyId)
                       : easyId,
                 type: "easy",
@@ -3028,7 +2963,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
                 templateId:
                   i === 0
                     ? weekMidLongId
-                    : i === 1 && input.recentLayoff !== "detrained"
+                    : i === 1 && !detrained
                       ? stridesRunOf(easyId)
                       : easyId,
                 type: "easy",
@@ -3231,7 +3166,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   /** Week `w` as the plan holds it, its long run given race-pace blocks in
    *  a week that holds them. After the fits: a long run the starting
    *  point's climb holds short (`trainingBasis`), the runner still building
-   *  to it, or one a return from a gap holds under the ramp's, stays plain.
+   *  to it, or one on the way back from a break, stays plain.
    *  Eng1 call 12 made the blocks the only race pace a long run holds; read
    *  from every run of the week, a climb that held one easy run or session
    *  short kept the long run plain in every week that would hold them, so a
@@ -3245,11 +3180,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       !racePaceWeeks.has(w) ||
       longHeldBack.has(w) ||
       week.some((run) => run.type === "long" && run.trainingBasis) ||
-      !returnAllowsRacePaceLong(
-        week[0]?.weekKey ?? "",
-        input.comingBack,
-        returnRuns
-      )
+      returnWeekOf(comingBack, week[0]?.weekKey ?? "") !== null
     )
       return week;
     return week.map((run) => {
@@ -3279,38 +3210,27 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       ? trailFamilies(descentHeavy)
       : BUILD_FAMILIES[input.raceGoal.distance],
   };
+  const weekKeyOf = (w: number) =>
+    localWeekKey(addLocalDays(weekStartDate, (w - startIndex) * 7));
   /** A week as the plan holds it before its fits: the ramp, the floor,
-   *  the weekly hold, its time trial, which the hold does not see, and
-   *  what a return from a break makes of it (A2, `easedWeek`). */
+   *  the weekly hold, then its time trial, which the hold does not see. */
   const blockWeekRunsWithTrial = (w: number): ScheduledRunDay[] => {
-    const week = blockWeekWithTrial(w);
-    return easedWeek(
-      week,
-      localWeekKey(addLocalDays(weekStartDate, (w - startIndex) * 7)),
-      input.comingBack,
-      hardSessions,
-      returnRuns
-    );
-  };
-  const blockWeekWithTrial = (w: number): ScheduledRunDay[] => {
     const week = blockWeekRuns(w);
-    if (!trialWeeks.has(w)) return week;
-    const trialId =
-      noBenchmark && w === firstTrialWeek ? "time_trial_3k" : "time_trial_5k";
-    // Eng3 call 5: in the first two weeks back from a break the trial is an
-    // easy run of its length in its place, not moved; the next trial stays
-    // where it was.
-    const backFromBreak = inFirstWeeksBack(
-      breakReturns,
-      localWeekKey(addLocalDays(weekStartDate, (w - startIndex) * 7))
-    );
+    // Eng3 call 5: too soon after a break the week keeps its own session in
+    // the trial's place; the next trial stays where it was.
+    if (
+      !trialWeeks.has(w) ||
+      trialWaits(comingBack, weekKeyOf(w)) ||
+      inFirstWeeksBack(breakReturns, weekKeyOf(w))
+    )
+      return week;
     // The week's tempo, else its quality session (`ladderBefore` skips the
     // one taken), a base week's light session among them. A base week with
     // none takes its strides run where it has a day between it and the long
     // run; a week with neither holds no trial.
     return withTimeTrial(
       week,
-      backFromBreak ? easyInPlaceOfTrial(trialId) : trialId,
+      noBenchmark && w === firstTrialWeek ? "time_trial_3k" : "time_trial_5k",
       phaseOf(w) === "base"
     );
   };
@@ -3440,145 +3360,26 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     );
     return { longestKm, easyMinutes: climbed.otherMinutes / otherRuns };
   })();
-  /* The long-run cap, one rule for the week given and every week shown
-     ahead (Pgm9 STATUS, owner): for a runner coming back from a gap, a
-     week's long run is no more than 2 km (15 minutes on a time ladder) over
-     the longest run of the 30 days before it, and opens at the return's
-     opening rung only where nothing was run in those days
-     (`returnLongCap`). In the week back the 30 days are the ones before the
-     break (A2), so that more days off never open it longer. Run24 (6)'s
-     rung, counted from what was run (Frandsen 2025's single-run finding, in
-     running-evidence) instead of from where the ladder had reached; the 30
-     days are the evidence's, counted back from the long run's own day
-     (`LONGEST_RECENT_RUN_DAYS`, Eng1 call 15).
-
-     A week is read as the rollover will read it on its Monday: the latest
-     runs (`RECENT_RUN_SCAN_LIMIT`, as `fetchRecentRunning` reads them), and
-     for a week after the day they were read, the plan's own runs before it
-     taken as run. So Train's weeks ahead show the long run each week will
-     be given if the plan is followed, coming back included and ending when
-     the read stops showing the gap, as the week given's does. A week before
-     the runs were read is history, and the taper and race week cut their
-     running already, except after a break of three weeks or more, whose
-     taper would take its share of a build that was never run (A1). A runner
-     with a running starting point is held to it
-     too: their climb from it is a rung a week, so it binds only where the
-     runs done fall short of it. */
-  const runsReadWeek = localWeekKey(parseLocalDate(runsReadOn));
-  const returnOpeningSize =
-    baseLongRung >= 0
-      ? (ladder.tiers[returnLongRung(0, baseLongRung)]?.size ?? 0)
-      : 0;
-  /** Each week's runs as the plan holds it, as if run, by week key. */
-  const heldRuns = new Map<string, DatedRun[]>();
-  const heldRunsOf = (weekKey: string): DatedRun[] => {
-    if (!heldRuns.has(weekKey)) {
-      heldRuns.set(weekKey, []); // a week asked for while it is built
-      fittedWeek(
-        blockWeekRunsWithTrial(
-          startIndex + wholeWeeksBetween(thisWeekKey, weekKey)
-        )
-      );
-    }
-    return heldRuns.get(weekKey) ?? [];
-  };
-  /** The runs the rollover will read on `weekKey`'s Monday. */
-  const runsReadFor = (weekKey: string): readonly DatedRun[] => {
-    const read = returnRuns ?? [];
-    if (weekKey <= runsReadWeek) return read;
-    // Today's planned runs count as run, unless one was saved today.
-    const doneToday = read.some((run) => run.date === runsReadOn);
-    const followed: DatedRun[] = [];
-    for (
-      let week = runsReadWeek;
-      week < weekKey;
-      week = localWeekKey(addLocalDays(parseLocalDate(week), 7))
-    )
-      for (const run of heldRunsOf(week))
-        if (
-          run.date &&
-          run.date < weekKey &&
-          (run.date > runsReadOn || (run.date === runsReadOn && !doneToday))
-        )
-          followed.push(run);
-    return [...followed, ...read]
-      .sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))
-      .slice(0, RECENT_RUN_SCAN_LIMIT);
-  };
-  const isEasedReturn = (weekKey: string) => {
-    const kind = returnWeekKind(input.comingBack, weekKey);
-    return kind === "eased" || kind === "one-hard";
-  };
-  const longRunCapFor = (
-    weekKey: string,
-    /** The long run's day, for the 30 days before it. */
-    longRunOn: string
-  ): { km: number; minutes: number } | null => {
-    if (!returnRuns || weekKey < runsReadWeek) return null;
-    // A2: an eased return's two weeks have no run past the longest of the
-    // month before the break, or since.
-    if (isEasedReturn(weekKey)) {
-      const done = longestRoundBreak(
-        runsReadFor(weekKey),
-        input.comingBack,
-        weekKey
-      );
-      if (done) return easedLongCap(done);
-    }
-    // D2: back from a pause the runs show no gap for, the long run climbs a
-    // rung at a time from the month's longest, not to the plan's in one.
-    if (input.comingBack?.climb && weekKey >= input.comingBack.back) {
-      const done = longestCompletedRunInWindow(
-        runsReadFor(weekKey),
-        weekKey,
-        longRunOn
-      );
-      if (done) return returnLongCap(done, returnOpeningSize);
-    }
-    // Not coming back by the runs read: running more never makes it so.
-    if (returnWeek === null && input.recentLayoff === "none") return null;
-    // The read holds the last 20 runs, and every week of a race plan holds
-    // one or more: twenty weeks on, the gap is out of it.
-    if (wholeWeeksBetween(runsReadWeek, weekKey) > RECENT_RUN_SCAN_LIMIT)
-      return null;
-    const ahead = weekKey > runsReadWeek;
-    const read = runsReadFor(weekKey);
-    const returning = ahead
-      ? returnWeekKey(read, weekKey) !== null ||
-        layoffFromRuns(read, weekKey) !== "none"
-      : returnWeek !== null || input.recentLayoff !== "none";
-    if (!returning) return null;
-    // The week back, and the first full one after a return late in its week,
-    // is held to the month before the break: read from the 30 days before its
-    // own long run, 24 days off gave 10 km where 28 gave 12.
-    const done =
-      input.comingBack?.step === "detrained" &&
-      (weekKey === returnWeek || weekKey === climbsFrom)
-        ? longestBeforeBreak(read, input.comingBack)
-        : longestCompletedRunInWindow(read, weekKey, longRunOn);
-    return returnLongCap(done, returnOpeningSize);
-  };
-  /* A2: how much a week back holds. The most a return of three weeks or
-     more may is what one of 20 days would (`asIfOffTwentyDays`), so the
-     plan is built once more as if it were. */
-  const returnSizing = runSizing(ladder, climbPace, longCeiling);
-  let twentyDays: readonly ScheduledRunDay[][] | null | undefined;
-  const afterTwentyDays = (weekKey: string): readonly ScheduledRunDay[] => {
-    if (twentyDays === undefined) {
-      const at20 = asTwentyDaysOff(input, runsReadOn);
-      twentyDays = at20 && generateRacePlanV2(at20).weeks;
-    }
-    return twentyDays?.find((week) => week[0]?.weekKey === weekKey) ?? [];
-  };
+  /* A1, A2: what a return from a break makes of the plan's weeks, one rule
+     for the week given and every week shown ahead (Pgm9 STATUS, owner). */
+  const returning = onReturn({
+    comingBack,
+    runs: returnRuns,
+    readOn: runsReadOn,
+    sizing: runSizing(ladder, climbPace, longCeiling),
+    sessions: hardSessions,
+    openingRung: Math.max(0, baseLongRung),
+    longOf: (weekKey) =>
+      longOfWeek(blockWeekRuns(wholeWeeksBetween(blockWeekZero, weekKey))),
+  });
   /** A week of the block as the plan holds it: every fit applied, and the
    *  clash flag. As `given` it is the week the person has, whose long run is
-   *  by time while no pace of theirs is known (C1); the weeks after it are
-   *  worked out from its kilometres. As `build` it is the week a taper takes
-   *  its shares of, which a return's shorter weeks (`returnShare`) are not:
-   *  a taper cut from them would be cut twice. */
+   *  by time while no pace of theirs is known (C1). As `build` it is the
+   *  week a taper takes its shares of, which a return's shorter weeks are
+   *  not: a taper cut from them would be cut twice. */
   const fittedWeek = (
     week: ScheduledRunDay[],
-    as: "held" | "given" | "build" = "held"
+    as: "given" | "build"
   ): ScheduledRunDay[] => {
     // Run20 (5): every run but the race in a new runner's first weeks is
     // that week's run-walk session, and after them each run is held to the
@@ -3594,25 +3395,21 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     const eligibleWeek = beginnerBlock
       ? week.filter((row) => row.type === "race" || row.date !== dayBeforeRace)
       : week;
-    const walk = (rows: ScheduledRunDay[]) =>
-      rows.map((row) => {
-        const next =
-          row.type === "race"
-            ? null
-            : newRunnerTemplate(
-                row.templateId,
-                row.weekKey ?? "",
-                newRunnerUntil,
-                minutesPace
-              );
-        return next ? { ...row, templateId: next.id, type: next.type } : row;
-      });
-    const walked = walk(eligibleWeek);
-    const fitRunLimits = (rows: ScheduledRunDay[]) =>
-      rows.map((row) =>
-        fitRunToTimeLimit(row, input.runTimeLimits, minutesPace)
-      );
-    const limited = fitRunLimits(walked);
+    const walked = eligibleWeek.map((row) => {
+      const next =
+        row.type === "race"
+          ? null
+          : newRunnerTemplate(
+              row.templateId,
+              row.weekKey ?? "",
+              newRunnerUntil,
+              minutesPace
+            );
+      return next ? { ...row, templateId: next.id, type: next.type } : row;
+    });
+    const limited = walked.map((row) =>
+      fitRunToTimeLimit(row, input.runTimeLimits, minutesPace)
+    );
     // The person's running, as it has climbed from their starting point by
     // this week. This week's climbs from what was done before it, from the
     // saved runs, once it has begun by the day they were read; a week behind
@@ -3626,165 +3423,67 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       const phase = phaseOf(index);
       return phase === "taper" || phase === "race";
     })();
-    const climbTo = (done: ReturnType<typeof recentRunning> | null) =>
-      baseline && weekKey
-        ? runningClimb(baseline, weekKey, {
-            easyPaceSPerKm: climbPace,
-            atRacePace: !!input.easyPaceSPerKm,
-            timeOnFeet: ladder.inTime,
-            isStepBack: isStepBackWeek,
-            done,
-          })
-        : null;
-    const climb = climbTo(
-      // A week begun by the day the runs were read, by a person who saves
-      // runs (Eng1 call 13 STATUS: with none, ever, the calendar).
+    // A week begun by the day the runs were read, by a person who saves
+    // runs (Eng1 call 13 STATUS: with none, ever, the calendar).
+    const done =
       hasSavedRuns(input.recentRuns) &&
-        weekKey &&
-        weekKey === thisWeekKey &&
-        weekKey <= runsReadOn
+      weekKey &&
+      weekKey === thisWeekKey &&
+      weekKey <= runsReadOn
         ? recentRunning(
             input.recentRuns,
             weekKey,
             Math.min(input.weeklyRunDays, availableRunSlots.length),
             longRunDayOf(limited, weekKey)
           )
-        : null
+        : null;
+    const climbTo = (from: typeof done) =>
+      baseline && weekKey
+        ? runningClimb(baseline, weekKey, {
+            easyPaceSPerKm: climbPace,
+            atRacePace: !!input.easyPaceSPerKm,
+            timeOnFeet: ladder.inTime,
+            isStepBack: isStepBackWeek,
+            done: from,
+          })
+        : null;
+    const lately = done && weekKey ? returning.doneLately(weekKey, done) : null;
+    const climb = climbTo(lately && lately.week);
+    const fitted = fitWeekToRunningBaseline(
+      limited,
+      baseline,
+      climb,
+      climbPace,
+      // A taper or race week cuts its running (deep dive D13).
+      isCuttingWeek
     );
-    const fitToRunner = (rows: ScheduledRunDay[], at = climb) =>
-      fitWeekToRunningBaseline(
-        rows,
-        baseline,
-        at,
-        climbPace,
-        // A taper or race week cuts its running (deep dive D13).
-        isCuttingWeek
-      );
-    // A2: a return holds no hard session the plan's own week, fitted the
-    // same way, would not.
-    const backKind = weekKey ? returnWeekKind(input.comingBack, weekKey) : null;
-    const fitted =
-      weekKey && (backKind === "one-hard" || backKind === "hold")
-        ? onlyHardThePlanHolds(
-            fitToRunner(limited),
-            fitToRunner(
-              fitRunLimits(
-                blockWeekWithTrial(wholeWeeksBetween(blockWeekZero, weekKey))
-              )
-            ),
-            backKind
-          )
-        : fitToRunner(limited);
-    // The long-run cap (`longRunCapFor`): one rung over the longest run of
-    // the 30 days before the long run, for a runner coming back from a gap.
-    const recentCap =
-      !weekKey ||
-      (isCuttingWeek &&
-        returnWeek === null &&
-        returnWeekKind(input.comingBack, weekKey) === null)
-        ? null
-        : longRunCapFor(weekKey, longRunDayOf(fitted, weekKey));
-    const cappedLong = recentCap
-      ? fitted.map((row) => {
-          if (
-            row.type !== "long" ||
-            row.completed ||
-            row.userOverride ||
-            (row.status && row.status !== "planned")
-          ) {
-            return row;
-          }
-          const tmpl = RUN_TEMPLATES.find((t) => t.id === row.templateId);
-          if (!tmpl || tmpl.config.backToBack) return row;
-          if (ladder.inTime) {
-            if (plannedRunMinutes(tmpl, climbPace) <= recentCap.minutes)
-              return row;
-            const cappedId = longTierForKm(
-              recentCap.minutes,
-              climbPace,
-              longCeiling,
-              ladder
-            );
-            return cappedId === row.templateId
-              ? row
-              : { ...row, templateId: cappedId };
-          }
-          const plannedKm = tmpl.config.targetDistanceKm;
-          if (!plannedKm || plannedKm <= recentCap.km) return row;
-          const cappedId = longTierForKm(
-            recentCap.km,
-            climbPace,
-            longCeiling,
-            ladder
-          );
-          return cappedId === row.templateId
-            ? row
-            : { ...row, templateId: cappedId };
-        })
-      : fitted;
-    const capped =
-      recentCap && weekKey && isEasedReturn(weekKey)
-        ? withinMonthsLongest(cappedLong, recentCap)
-        : cappedLong;
-    // A long run the cap holds under the plan's on the way back from a gap
-    // stays plain, as one the ramp holds back does (`longHeldBack`): it
-    // took race-pace blocks at the rung it was cut to (engine audit,
-    // 1 December 2026, M17c).
-    if (
-      weekKey &&
-      capped.some((row, index) => row !== fitted[index] && row.type === "long")
-    )
-      longHeldBack.add(wholeWeeksBetween(blockWeekZero, weekKey));
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a starting point's
     // climb does (`holdLongRunToDone`); the weeks ahead climb by the
     // plan's ramp, the same rule with every week done. A person with no
-    // saved runs at all climbs by the ramp too (`hasSavedRuns`).
+    // saved runs at all climbs by the ramp too (`hasSavedRuns`). After a
+    // gap that missed no planned run, and so is no return, it counts from
+    // the runs alone, not from where the plan opens.
     const heldToDone =
-      !baseline &&
-      weekKey &&
-      hasSavedRuns(input.recentRuns) &&
-      weekKey === thisWeekKey &&
-      weekKey <= runsReadOn
-        ? holdLongRunToDone(capped, fitted, {
+      !baseline && lately
+        ? holdLongRunToDone(fitted, fitted, {
             tiers: ladder.tiers,
-            floorRung: baseLongRung,
-            // The 30 days before the long run's own day, as the climb
-            // reads them (Eng1 call 15).
-            done: recentRunning(
-              input.recentRuns,
-              weekKey,
-              Math.min(input.weeklyRunDays, availableRunSlots.length),
-              longRunDayOf(limited, weekKey)
-            ),
+            floorRung: gapAlone ? Math.min(0, baseLongRung) : baseLongRung,
+            done: lately.longRun,
             paceSPerKm: climbPace,
             readOn: runsReadOn,
           })
-        : capped;
-    // A2: a week back at its share of the plan's own week, as someone who
-    // never stopped would have it (but for a time trial), or at no more than
-    // 20 days off gives.
-    const share = weekKey ? returnShare(input.comingBack, weekKey) : null;
+        : fitted;
     const sized =
-      as === "build" || !weekKey || week.some((row) => row.type === "race")
+      as === "build" || !weekKey
         ? heldToDone
-        : share !== null
-          ? shareOfWeek(
-              heldToDone,
-              fitToRunner(
-                fitRunLimits(
-                  walk(blockWeekRuns(wholeWeeksBetween(blockWeekZero, weekKey)))
-                ),
-                climbTo(null)
-              ),
-              share,
-              longestBeforeBreak(returnRuns, input.comingBack),
-              returnSizing
-            )
-          : input.comingBack?.step === "detrained" &&
-              boundByTwentyDays(input.comingBack, weekKey)
-            ? atMostWeek(heldToDone, afterTwentyDays(weekKey), returnSizing)
-            : heldToDone;
+        : returning.week(
+            heldToDone,
+            weekKey,
+            lately && climbTo(lately.longRun)?.longestMinutes
+          );
+    // A long run a return holds under the plan's stays plain (engine audit,
+    // 1 December 2026, M17c).
     if (weekKey && longOfWeek(sized) !== longOfWeek(heldToDone))
       longHeldBack.add(wholeWeeksBetween(blockWeekZero, weekKey));
     // Run26 (2): the back-to-back run is 60% of the long run beside it,
@@ -3796,24 +3495,6 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         tier?.minutes ?? (template ? plannedRunMinutes(template, climbPace) : 0)
       );
     });
-    if (weekKey && as !== "build") {
-      // The week's runs as the plan holds it, which the weeks after it read
-      // as run (`runsReadFor`).
-      heldRuns.set(
-        weekKey,
-        paired.flatMap((row) => {
-          const template = RUN_TEMPLATES.find((t) => t.id === row.templateId);
-          if (!template || !row.date || row.type === "race") return [];
-          const minutes = plannedRunMinutes(template, climbPace);
-          const km =
-            template.config.targetDistanceKm ??
-            (climbPace ? (minutes * 60) / climbPace : 0);
-          return [
-            { date: row.date, distance: km * 1000, duration: minutes * 60 },
-          ];
-        })
-      );
-    }
     const given =
       as === "given" && !climbPace
         ? timedLongRun(paired, baseline, {
@@ -3947,64 +3628,12 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   };
 }
 
-/** A plan's input as if its return of three weeks or more were one of 20
- *  days (`asIfOffTwentyDays`), or null for any other. */
-function asTwentyDaysOff<
-  T extends Pick<
-    RacePlanV2Input,
-    "comingBack" | "recentRuns" | "returnRuns" | "recentLayoff"
-  >,
->(input: T, runsReadOn: string): T | null {
-  const read = asIfOffTwentyDays(
-    input.comingBack,
-    input.returnRuns ?? input.recentRuns
-  );
-  return (
-    read && {
-      ...input,
-      comingBack: read.comingBack,
-      returnRuns: read.runs,
-      recentRuns:
-        asIfOffTwentyDays(input.comingBack, input.recentRuns)?.runs ?? null,
-      recentLayoff: layoffFromRuns(read.runs, runsReadOn),
-    }
-  );
-}
-
-/** The longest run of the 30 days before a break, its last run's day the
- *  last of them. */
-const longestBeforeBreak = (
-  runs: readonly DatedRun[] | null,
-  comingBack: ComingBack | null | undefined
-) =>
-  runs && comingBack
-    ? longestCompletedRunInWindow(
-        runs,
-        localDateString(addLocalDays(parseLocalDate(comingBack.lastRun), 1))
-      )
-    : null;
-
-/** The longest run of the 30 days before a break and of the days since it,
- *  up to `beforeKey`: what an eased return's two weeks are held to. */
-const longestRoundBreak = (
-  runs: readonly DatedRun[],
-  comingBack: ComingBack | null | undefined,
-  beforeKey: string
-) =>
-  comingBack
-    ? longestCompletedRunInWindow(
-        runs,
-        beforeKey,
-        localDateString(addLocalDays(parseLocalDate(comingBack.lastRun), 1))
-      )
-    : null;
-
 /** The id of a week's plain long run, if it holds one. */
 const longOfWeek = (week: readonly ScheduledRunDay[]) =>
   week.find((row) => row.type === "long" && !isBackToBackRun(row.templateId))
     ?.templateId;
 
-/** How a plan sizes the runs of a week back (`shareOfWeek`): on its own
+/** How a plan sizes the runs of a week back (`onReturn`): on its own
  *  long-run ladder, at the pace the runner is sized at. */
 function runSizing(
   ladder: LongLadder,
@@ -4017,6 +3646,10 @@ function runSizing(
   };
   return {
     minutesOf,
+    rungs: ladder.tiers.map((tier) => ({
+      km: ladder.inTime ? 0 : tier.size,
+      minutes: minutesOf(tier.id),
+    })),
     longWithin: (size) =>
       ladder.inTime || size.km > 0
         ? longTierForKm(
@@ -4202,115 +3835,17 @@ function easeEasyRunsUnder(
   return held;
 }
 
-/** A long run's size on its ladder: km on the distance ladder, minutes on
- *  time on feet; null for a run that isn't a plain long run. */
-function longRunSize(templateId: string): number | null {
-  const t = RUN_TEMPLATES.find((tmpl) => tmpl.id === templateId);
-  if (!t || t.type !== "long" || t.config.backToBack) return null;
-  return t.config.targetDistanceKm ?? plannedRunMinutes(t, null);
-}
-
-/** The plain long run a rung over `templateId` on its own ladder, or null
- *  at the top. */
-function longRungAbove(templateId: string): string | null {
-  const from = RUN_TEMPLATES.find((tmpl) => tmpl.id === templateId);
-  const size = longRunSize(templateId);
-  if (!from || size === null) return null;
-  const byDistance = from.config.targetDistanceKm !== undefined;
-  const above = RUN_TEMPLATES.filter(
-    (t) =>
-      t.type === "long" &&
-      !t.config.backToBack &&
-      !t.config.racePaceBlocks &&
-      !RETIRED_RUN_TEMPLATE_IDS.has(t.id) &&
-      (t.config.targetDistanceKm !== undefined) === byDistance &&
-      (longRunSize(t.id) ?? 0) > size
-  ).sort((a, b) => (longRunSize(a.id) ?? 0) - (longRunSize(b.id) ?? 0));
-  return above[0]?.id ?? null;
-}
-
-/**
- * Run24 (6) and Eng1 call 13 across a return from a break, held against the
- * week the plan really planned. The weekly hold compares a week with the
- * one before as the same call works it out, at today's layoff, so the week
- * the 21-day re-entry ended (`LAYOFF_REENTRY_DAYS`) came back at the plan's
- * full level: 32 to 61% over the re-entry week, a rolling plan's long run
- * 6 km to 10 (engine audit, 30 November 2026, R2). Held to `previous`, the
- * week before as it was stored, a week is at most 15% over it (its easy
- * runs give way, `easeEasyRunsUnder`) and its long run at most a rung over
- * that week's. It only ever shortens a week, and stops binding once the
- * plan's own week is within reach. A previous week with fewer runs (planned
- * from a day part gone) is read at this week's count, so no week is held to
- * a part week.
- */
-export function heldOverPlannedWeek(
-  week: ScheduledRunDay[],
-  previous: readonly ScheduledRunDay[],
-  easyPaceSPerKm: number | null | undefined
-): ScheduledRunDay[] {
-  const counted = (runs: readonly ScheduledRunDay[]) =>
-    runs.filter(
-      (run) =>
-        run.type !== "race" &&
-        RUN_TEMPLATES.some((tmpl) => tmpl.id === run.templateId)
-    );
-  const before = counted(previous);
-  const now = counted(week);
-  if (before.length === 0 || now.length === 0) return week;
-  const isPlanned = (run: ScheduledRunDay) =>
-    !run.completed &&
-    !run.userOverride &&
-    (!run.status || run.status === "planned");
-  const longBefore = before.find((run) => longRunSize(run.templateId) !== null);
-  const rungAbove = longBefore ? longRungAbove(longBefore.templateId) : null;
-  const rungAboveSize = rungAbove ? longRunSize(rungAbove) : null;
-  let held = week.map((run) => {
-    const size = longRunSize(run.templateId);
-    if (
-      !rungAbove ||
-      rungAboveSize === null ||
-      size === null ||
-      !isPlanned(run) ||
-      size <= rungAboveSize
-    )
-      return run;
-    return {
-      ...run,
-      templateId: rungAbove,
-      id: generateScheduledRunId(
-        { dayIndex: run.dayIndex, templateId: rungAbove },
-        run.weekKey!
-      ),
-    };
-  });
-  const previousMinutes =
-    plannedWeekMinutes(before, easyPaceSPerKm) *
-    Math.max(1, now.length / before.length);
-  held = easeEasyRunsUnder(
-    held,
-    previousMinutes * WEEK_RISE_CAP,
-    easyPaceSPerKm
-  );
-  return held;
-}
-
 /**
  * A week with a time trial in it (Run24 (4)): the trial takes the week's
  * tempo, else its quality session, else, where `onStrides`, its strides run
  * when that has a day between it and the long run. A week with none of
- * those holds no trial. `trialId` is the trial, or in the first two weeks
- * back from a break the easy run in its place (`easyInPlaceOfTrial`), which
- * takes the same slot.
+ * those holds no trial.
  */
 function withTimeTrial(
   week: ScheduledRunDay[],
   trialId: string,
   onStrides: boolean
 ): ScheduledRunDay[] {
-  const type =
-    RUN_TEMPLATES.find((t) => t.id === trialId)?.type === "easy"
-      ? "easy"
-      : "intervals";
   const tempo = week.findIndex((run) => run.type === "tempo");
   const quality =
     tempo >= 0 ? tempo : week.findIndex((run) => run.type === "intervals");
@@ -4333,7 +3868,7 @@ function withTimeTrial(
       ? {
           ...run,
           templateId: trialId,
-          type,
+          type: "intervals",
           id: generateScheduledRunId(
             { dayIndex: run.dayIndex, templateId: trialId },
             run.weekKey!
@@ -4341,23 +3876,6 @@ function withTimeTrial(
         }
       : run
   );
-}
-
-/**
- * Eng3 call 5 (running 13): the easy run that takes a time trial's place in
- * the first two weeks of running after a break, of the trial's length: the
- * longest everyday easy rung (30 to 50 minutes) not past the trial's
- * minutes, so a 45-minute 5 km trial is a 40-minute easy run. A trial run
- * then would set paces from a runner not yet back.
- */
-function easyInPlaceOfTrial(trialId: string): string {
-  const minutes =
-    RUN_TEMPLATES.find((t) => t.id === trialId)?.estimatedDuration ??
-    EASY_BASE_MINUTES;
-  const everyday = EASY_RUN_TIERS.filter((t) => t.minutes <= 50);
-  return (
-    [...everyday].reverse().find((t) => t.minutes <= minutes) ?? everyday[0]
-  ).id;
 }
 
 /** A rolling run's level in one week: the long run's rung, an easy run's
@@ -4874,7 +4392,15 @@ export function generateRollingPlan(
     .map((d) => d.day);
   if (availableRunSlots.length === 0)
     return Array.from({ length: count }, () => []);
-  const detrained = input.recentLayoff === "detrained";
+  const runsReadOn = input.recentRunsAsOf ?? input.currentDate;
+  // A1, A2: the return from a break, as a race block reads it.
+  const returnRuns = input.returnRuns ?? input.recentRuns ?? null;
+  const comingBack =
+    input.comingBack === undefined
+      ? comingBackOn(returnRuns ?? [], runsReadOn, null)
+      : input.comingBack;
+  const detrained = input.recentLayoff === "detrained" && !comingBack;
+  const gapAlone = input.recentLayoff !== "none" && !comingBack;
   /* Run20 (5) and Run24 (8), as a race block reads them: a new runner's
      first weeks, and a plan begun as one, hold no tempo or intervals until
      the runner has run 40 minutes in one go, and keep the spaced days. */
@@ -4893,7 +4419,6 @@ export function generateRollingPlan(
   const runSlots = beginnerPlan
     ? starterRunSlots(input.weekSchedule)
     : availableRunSlots;
-  const runsReadOn = input.recentRunsAsOf ?? input.currentDate;
   const baseline = isRunningBaseline(input.runningBaseline)
     ? input.runningBaseline
     : null;
@@ -4926,7 +4451,6 @@ export function generateRollingPlan(
   const onTrialBeat = (k: number) => k > 1 && (k - 1) % TRIAL_EVERY_WEEKS === 0;
   /* Eng3 call 5 (running 13): the weeks a runner came back in after a
      break of 7 to 20 days. */
-  const returnRuns = input.returnRuns ?? input.recentRuns ?? null;
   const breakReturns = returnRuns
     ? breakReturnWeeksFromRuns(returnRuns, runsReadOn)
     : [];
@@ -4983,158 +4507,96 @@ export function generateRollingPlan(
     ladders: LIBRARY_LADDERS,
     families: BUILD_FAMILIES[spec.distance],
   };
-  // A2: how much a week back holds, as a race block's.
-  const returnSizing = runSizing(KM_LADDER, climbPace, null);
-  let twentyDays: readonly ScheduledRunDay[][] | null | undefined;
-  const afterTwentyDays = (weekKey: string): readonly ScheduledRunDay[] => {
-    if (twentyDays === undefined) {
-      const at20 = asTwentyDaysOff(input, runsReadOn);
-      twentyDays = at20 && generateRollingPlan(at20);
-    }
-    return twentyDays?.find((week) => week[0]?.weekKey === weekKey) ?? [];
-  };
+  // A1, A2: what a return makes of the plan's weeks, as a race block's.
+  const returning = onReturn({
+    comingBack,
+    runs: returnRuns,
+    readOn: runsReadOn,
+    sizing: runSizing(KM_LADDER, climbPace, null),
+    sessions: hardSessions,
+    openingRung: LONG_RUN_TIERS.findIndex(
+      (tier) => tier.id === longTierForKm(spec.startLongKm, climbPace)
+    ),
+    longOf: (weekKey) =>
+      longOfWeek(heldWeek(wholeWeeksBetween(weekKeyOf(0), weekKey))),
+  });
   /** Week `k` with its trial and every fit, as `fittedWeek` fits a race
    *  block's. */
   const fittedWeek = (k: number): ScheduledRunDay[] => {
-    const trialId = noBenchmark && k === 1 ? "time_trial_3k" : "time_trial_5k";
-    // Eng3 call 5: in the first two weeks back from a break, an easy run of
-    // the trial's length in its place; the next trial stays on its beat.
-    const withTrial = holdsTrial(k)
-      ? withTimeTrial(
-          heldWeek(k),
-          inFirstWeeksBack(breakReturns, weekKeyOf(k))
-            ? easyInPlaceOfTrial(trialId)
-            : trialId,
-          true
-        )
-      : heldWeek(k);
-    // A2: and what the return makes of the week, as a race block's.
-    const planned = easedWeek(
-      withTrial,
-      weekKeyOf(k),
-      input.comingBack,
-      hardSessions,
-      returnRuns
+    // Eng3 call 5: too soon after a break the week keeps its own session in
+    // the trial's place, as a race block's does.
+    const planned =
+      holdsTrial(k) &&
+      !trialWaits(comingBack, weekKeyOf(k)) &&
+      !inFirstWeeksBack(breakReturns, weekKeyOf(k))
+        ? withTimeTrial(
+            heldWeek(k),
+            noBenchmark && k === 1 ? "time_trial_3k" : "time_trial_5k",
+            true
+          )
+        : heldWeek(k);
+    const walked = planned.map((row) => {
+      const next = newRunnerTemplate(
+        row.templateId,
+        row.weekKey ?? "",
+        input.newRunnerUntil,
+        climbPace
+      );
+      return next ? { ...row, templateId: next.id, type: next.type } : row;
+    });
+    const limited = walked.map((row) =>
+      fitRunToTimeLimit(row, input.runTimeLimits, climbPace)
     );
-    const walk = (rows: ScheduledRunDay[]) =>
-      rows.map((row) => {
-        const next = newRunnerTemplate(
-          row.templateId,
-          row.weekKey ?? "",
-          input.newRunnerUntil,
-          climbPace
-        );
-        return next ? { ...row, templateId: next.id, type: next.type } : row;
-      });
-    const walked = walk(planned);
-    const fitRunLimits = (rows: ScheduledRunDay[]) =>
-      rows.map((row) => fitRunToTimeLimit(row, input.runTimeLimits, climbPace));
-    const limited = fitRunLimits(walked);
     const weekKey = planned[0]?.weekKey;
-    const climbTo = (done: ReturnType<typeof recentRunning> | null) =>
-      baseline && weekKey
-        ? runningClimb(baseline, weekKey, {
-            easyPaceSPerKm: climbPace,
-            atRacePace: !!input.easyPaceSPerKm,
-            isStepBack: (key) =>
-              stepsBack(wholeWeeksBetween(weekKeyOf(0), key)),
-            done,
-          })
-        : null;
-    const climb = climbTo(
+    const done =
       hasSavedRuns(input.recentRuns) &&
-        weekKey &&
-        weekKey === thisWeekKey &&
-        weekKey <= runsReadOn
+      weekKey &&
+      weekKey === thisWeekKey &&
+      weekKey <= runsReadOn
         ? recentRunning(
             input.recentRuns,
             weekKey,
             Math.min(input.weeklyRunDays, availableRunSlots.length),
             longRunDayOf(limited, weekKey)
           )
-        : null
+        : null;
+    const climbTo = (from: typeof done) =>
+      baseline && weekKey
+        ? runningClimb(baseline, weekKey, {
+            easyPaceSPerKm: climbPace,
+            atRacePace: !!input.easyPaceSPerKm,
+            isStepBack: (key) =>
+              stepsBack(wholeWeeksBetween(weekKeyOf(0), key)),
+            done: from,
+          })
+        : null;
+    const lately = done && weekKey ? returning.doneLately(weekKey, done) : null;
+    const climb = climbTo(lately && lately.week);
+    const fitted = fitWeekToRunningBaseline(
+      limited,
+      baseline,
+      climb,
+      climbPace
     );
-    const fitToRunner = (rows: ScheduledRunDay[], at = climb) =>
-      fitWeekToRunningBaseline(rows, baseline, at, climbPace);
-    // A2: no hard session the plan's own week would not hold, as a race
-    // block's.
-    const backKind = returnWeekKind(input.comingBack, weekKeyOf(k));
-    const fitted =
-      backKind === "one-hard" || backKind === "hold"
-        ? onlyHardThePlanHolds(
-            fitToRunner(limited),
-            fitToRunner(fitRunLimits(withTrial)),
-            backKind
-          )
-        : fitToRunner(limited);
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a race block's does
     // (`holdLongRunToDone`); the weeks ahead, and a person with no saved
     // runs at all (`hasSavedRuns`), climb at the spec's top rate.
     const heldToDone =
-      !baseline &&
-      weekKey &&
-      hasSavedRuns(input.recentRuns) &&
-      weekKey === thisWeekKey &&
-      weekKey <= runsReadOn
+      !baseline && lately
         ? holdLongRunToDone(fitted, fitted, {
             tiers: LONG_RUN_TIERS,
-            floorRung: rolling.startRung,
-            // The 30 days before the long run's own day, as the climb
-            // reads them (Eng1 call 15).
-            done: recentRunning(
-              input.recentRuns,
-              weekKey,
-              Math.min(input.weeklyRunDays, availableRunSlots.length),
-              longRunDayOf(limited, weekKey)
-            ),
+            floorRung: gapAlone ? 0 : rolling.startRung,
+            done: lately.longRun,
             paceSPerKm: climbPace,
             readOn: runsReadOn,
           })
         : fitted;
-    // A2: an eased return's two weeks, no run past the month's longest.
-    // D2: and one back from a pause, no long run more than a rung past it.
-    const easedBack = backKind === "eased" || backKind === "one-hard";
-    const done =
-      weekKey === thisWeekKey &&
-      returnRuns &&
-      (easedBack || input.comingBack?.climb)
-        ? easedBack
-          ? longestRoundBreak(returnRuns, input.comingBack, weekKey)
-          : longestCompletedRunInWindow(
-              returnRuns,
-              weekKey,
-              longRunDayOf(limited, weekKey)
-            )
-        : null;
-    const cap =
-      done && (easedBack ? easedLongCap(done) : returnLongCap(done, 0));
-    const longHeld = cap
-      ? heldToDone.map((row) => {
-          const km = RUN_TEMPLATES.find((t) => t.id === row.templateId)?.config
-            .targetDistanceKm;
-          return row.type !== "long" || !km || km <= cap.km
-            ? row
-            : { ...row, templateId: longTierForKm(cap.km, climbPace) };
-        })
-      : heldToDone;
-    const eased =
-      cap && easedBack ? withinMonthsLongest(longHeld, cap) : longHeld;
-    // A2: at its share of the plan's own week, as a race block's.
-    const share = returnShare(input.comingBack, weekKeyOf(k));
-    const sized =
-      share !== null
-        ? shareOfWeek(
-            eased,
-            fitToRunner(fitRunLimits(walk(heldWeek(k))), climbTo(null)),
-            share,
-            longestBeforeBreak(returnRuns, input.comingBack),
-            returnSizing
-          )
-        : input.comingBack?.step === "detrained" &&
-            boundByTwentyDays(input.comingBack, weekKeyOf(k))
-          ? atMostWeek(eased, afterTwentyDays(weekKeyOf(k)), returnSizing)
-          : eased;
+    const sized = returning.week(
+      heldToDone,
+      weekKeyOf(k),
+      lately && climbTo(lately.longRun)?.longestMinutes
+    );
     // C1: the long run by time while no pace is known, as a race block's.
     const given =
       climbPace || input.longRunsInKm

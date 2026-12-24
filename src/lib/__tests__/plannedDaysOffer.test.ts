@@ -122,8 +122,15 @@ describe("plannedDaysOffer", () => {
           comingBack: {
             lastRun: day(-20),
             back: day(-10),
-            step: "eased",
-            climb: "long",
+            daysOff: 10,
+            before: {
+              longestKm: 14,
+              longestMinutes: 80,
+              otherMinutes: 90,
+              ranHard: true,
+              backToBack: false,
+            },
+            pausedFrom: day(-19),
             offFrom: day(-19),
           },
         },
