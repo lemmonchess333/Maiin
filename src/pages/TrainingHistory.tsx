@@ -26,6 +26,7 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { BackButton } from "@/components/ui/BackButton";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { Skeleton } from "@/components/LoadingSkeleton";
+import RouteShape from "@/components/run/RouteShape";
 import HistoryDateSheet from "@/components/analytics/HistoryDateSheet";
 import { useAuthUser } from "@/lib/auth";
 import { useSavedSessions } from "@/hooks/useSavedSessions";
@@ -71,61 +72,6 @@ import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
 import MiniMuscleFigure, {
   hasMuscleFigure,
 } from "@/components/social/MiniMuscleFigure";
-
-function MiniRouteThumb({
-  points,
-}: {
-  points: ReadonlyArray<{ lat: number; lon: number; breakBefore?: boolean }>;
-}) {
-  const path = useMemo(() => {
-    if (points.length < 2) return null;
-    let minLat = Infinity;
-    let maxLat = -Infinity;
-    let minLon = Infinity;
-    let maxLon = -Infinity;
-    for (const p of points) {
-      if (p.lat < minLat) minLat = p.lat;
-      if (p.lat > maxLat) maxLat = p.lat;
-      if (p.lon < minLon) minLon = p.lon;
-      if (p.lon > maxLon) maxLon = p.lon;
-    }
-    const latSpan = maxLat - minLat;
-    const lonSpan = maxLon - minLon;
-    if (latSpan === 0 && lonSpan === 0) return null;
-    const pad = 5;
-    const box = 36 - pad * 2;
-    const scale = Math.max(latSpan, lonSpan);
-    const xOffset = pad + (box - (lonSpan / scale) * box) / 2;
-    const yOffset = pad + (box - (latSpan / scale) * box) / 2;
-    const segments: string[] = [];
-    points.forEach((p, idx) => {
-      const x = xOffset + ((p.lon - minLon) / scale) * box;
-      const y = yOffset + ((maxLat - p.lat) / scale) * box;
-      const cmd = idx === 0 || p.breakBefore ? "M" : "L";
-      segments.push(`${cmd}${x.toFixed(1)} ${y.toFixed(1)}`);
-    });
-    return segments.join(" ");
-  }, [points]);
-
-  if (!path) return null;
-  return (
-    <svg
-      viewBox="0 0 36 36"
-      className="size-9"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <path
-        d={path}
-        fill="none"
-        stroke="hsl(var(--running))"
-        strokeWidth="2.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 /** Which half of the body a session trained: its movements say. */
 function halfTrained(categories: readonly string[]): "upper" | "legs" | null {
@@ -174,7 +120,7 @@ function SessionPicture({
           )}
         />
       ) : route ? (
-        <MiniRouteThumb points={route} />
+        <RouteShape points={route} className="size-9 text-running" />
       ) : kind === "lift" ? (
         <LiftIcon className="size-5" aria-hidden="true" />
       ) : (

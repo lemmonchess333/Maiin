@@ -21,6 +21,7 @@ const loaders: [RegExp, () => Promise<unknown>][] = [
     /^\/(history|program)\/exercise\/[^/]+$/,
     () => import("@/pages/ExerciseHistory"),
   ],
+  [/^\/history\/routes$/, () => import("@/pages/YourRoutes")],
   [/^\/history\/sessions$/, () => import("@/pages/TrainingHistory")],
   [/^\/workout\/[^/]+$/, () => import("@/pages/WorkoutDetail")],
   [/^\/run\/[^/]+$/, () => import("@/pages/RunDetail")],

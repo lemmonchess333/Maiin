@@ -163,6 +163,7 @@ const Home = lazyRetry(loadHome);
 const Food = lazyRetry(() => import("@/pages/Food"));
 const History = lazyRetry(() => import("@/pages/History"));
 const TrainingHistory = lazyRetry(() => import("@/pages/TrainingHistory"));
+const YourRoutes = lazyRetry(() => import("@/pages/YourRoutes"));
 const SettingsIndex = lazyRetry(() => import("@/pages/SettingsIndex"));
 const SettingsProfile = lazyRetry(
   () => import("@/pages/settings/SettingsProfile")
@@ -770,6 +771,14 @@ function SignedInRoutes({
                             element={
                               <RouteErrorBoundary>
                                 <TrainingHistory />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/history/routes"
+                            element={
+                              <RouteErrorBoundary>
+                                <YourRoutes />
                               </RouteErrorBoundary>
                             }
                           />

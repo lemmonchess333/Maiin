@@ -58,6 +58,7 @@ describe("RoutePlaceholder", () => {
     "/program/plan",
     "/history/exercise/Bench%20Press",
     "/history/sessions",
+    "/history/routes",
     "/workout/abc",
     "/run/abc",
   ])("draws %s in its own shape, not the tab's under it", (pathname) => {
