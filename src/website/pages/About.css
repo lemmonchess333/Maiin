@@ -1,0 +1,118 @@
+@layer components {
+  .about-opening {
+    padding-block: 40px 28px;
+  }
+  .about-three {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .about-three li {
+    position: relative;
+    height: 88vw;
+    max-height: 640px;
+    overflow: hidden;
+  }
+  .about-three .site-photo {
+    display: block;
+    height: 100%;
+    border-radius: 0;
+  }
+  .about-three li::after {
+    content: "";
+    position: absolute;
+    inset: 55% 0 0;
+    background: linear-gradient(transparent, hsl(var(--stage) / 0.8));
+  }
+  .about-three .about-label {
+    position: absolute;
+    z-index: 1;
+    left: 12px;
+    bottom: 14px;
+    color: #fff;
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 700;
+  }
+  .about-why {
+    display: grid;
+    gap: 32px;
+  }
+  .about-treats {
+    display: grid;
+    gap: 36px;
+  }
+  .about-laugh {
+    height: 300px;
+    margin-top: 28px;
+    border-radius: 28px;
+  }
+  .about-treats li {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    padding-block: 28px;
+  }
+  .about-treats li:first-child {
+    padding-top: 0;
+  }
+  .about-treats li + li {
+    box-shadow: 0 -1px 0 hsl(var(--foreground) / 0.12);
+  }
+  .about-treats .site-link {
+    margin-top: 4px;
+  }
+  .about-who {
+    display: grid;
+    gap: 20px;
+  }
+
+  @media (min-width: 768px) {
+    .about-opening {
+      padding-block: 64px 48px;
+    }
+    .about-three li {
+      height: 52vw;
+    }
+    .about-three .about-label {
+      left: 28px;
+      bottom: 26px;
+      font-size: 28px;
+      line-height: 34px;
+    }
+    .about-why {
+      grid-template-columns: 1fr 1fr;
+      gap: 56px;
+    }
+    .about-treats {
+      grid-template-columns: 2fr 3fr;
+      gap: 56px;
+    }
+    .about-laugh {
+      height: 420px;
+    }
+    .about-who {
+      grid-template-columns: 1fr 1fr;
+      gap: 56px;
+    }
+  }
+  @media (min-width: 1200px) {
+    .about-why,
+    .about-who {
+      gap: 96px;
+    }
+    .about-treats {
+      grid-template-columns: 5fr 6fr;
+      gap: 96px;
+    }
+    .about-laugh {
+      height: 560px;
+    }
+    .about-treats li {
+      padding-block: 36px;
+    }
+    .about-treats li p {
+      font-size: 18px;
+      line-height: 28px;
+    }
+  }
+}

@@ -1,175 +1,52 @@
-import TierBadge from "@/features/league/TierBadge";
-import { LEAGUE_TIERS } from "@/features/league/leagueRules";
-import AppScreen from "@/website/blocks/AppScreen";
-import PageOpening from "@/website/blocks/PageOpening";
-import SportPhoto from "@/website/parts/SportPhoto";
-import Feature from "@/website/blocks/Feature";
+import "./Social.css";
 import GetTheApp from "@/website/blocks/GetTheApp";
+import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
-import challengeBoard from "@/website/screens/challenge-board.webp";
-import feed from "@/website/screens/feed.webp";
-import together from "@/website/screens/together.webp";
+import CoverWord from "@/website/parts/CoverWord";
+import SportPhoto from "@/website/parts/SportPhoto";
+import later from "@/website/running/later";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 
-/** One challenge's three medals, from public/medals/. */
-const MEDALS = ["bronze", "silver", "gold"] as const;
+const Rest = later("social-rest", () => import("@/website/social/Rest"));
 
 /**
- * troposfit.com/social: people first (Strava's order), then what they do
- * together: Circles, challenges and medals, the league, Spaces, and the
- * person's own say over who sees what. Challenges, the league and Spaces
- * are there from a person's first day (App1 Q6, `fillingUp.ts`); the
- * league alone waits, until 10 people have joined it, and the page says
- * so in the app's own words.
+ * troposfit.com/social: the people you train with, nearest first. A Circle
+ * and its run on Saturday, a stretch raced against the people you follow,
+ * your race's Space, challenges, the league, then who sees what and a card
+ * for someone outside it. Each is worked on the page, and everyone named is
+ * made up.
  */
 export default function Social() {
   usePageHead(sitePageHead(sitePage("social")));
   return (
     <SiteLayout>
-      <PageOpening
-        word="Social"
-        tone="ink"
-        title="Train with the people you know"
-        lede="Share a session with the people who follow you, plan a run together, and choose who sees each one."
-        picture={
-          <SportPhoto
-            name="home-run-street-crew"
-            alt="Three women running down a stone street."
-            sizes="(min-width: 1560px) 1512px, 100vw"
-            focus="50% 30%"
-            priority
-            className="aspect-[4/5] md:aspect-[2/1] xl:aspect-[12/5]"
-          />
-        }
-      />
-
-      <Feature
-        title="A Circle for the people you train with"
-        points={[
-          "Up to 8 people, and a focus for the week",
-          "Meet-ups for a run or a lift, with a time and a place",
-          "A reminder about a day before, for everyone going",
-        ]}
-        picture={
-          <AppScreen
-            src={together}
-            alt="Social’s Together tab: this week’s challenge, Weekly Warrior, the weekly leagues with Join the league, and a Circle checking in on its week."
-            width={660}
-            height={1431}
-          />
-        }
-      >
-        <p>
-          Start a Circle with friends, a running group or a gym partner. Check
-          in on the week, back each other’s check-ins and plan when you’ll next
-          train together.
-        </p>
-      </Feature>
-
-      <Feature
-        flip
-        title="Challenges, and a medal for each"
-        points={[
-          "Weekly, monthly and seasonal challenges",
-          "Bronze, silver and gold in each",
-          "Your medals kept in the trophy case on your profile",
-        ]}
-        picture={
-          <AppScreen
-            src={challengeBoard}
-            alt="A weekly challenge in Tropos: Weekly Warrior, 3 days left, its bronze medal, and a board of who has trained most this week."
-            width={722}
-            height={886}
-          />
-        }
-      >
-        <p>
-          Join a challenge and the sessions you already log count toward it.
-        </p>
-        <ul className="flex gap-3 pt-2" aria-hidden="true">
-          {MEDALS.map((tier) => (
-            <li key={tier}>
-              <img
-                src={`/medals/active-days-${tier}.webp`}
-                alt=""
-                width={72}
-                height={72}
-                loading="lazy"
-                decoding="async"
-              />
-            </li>
-          ))}
-        </ul>
-      </Feature>
-
-      <Feature
-        title="A weekly league, scored against your own plan"
-        points={[
-          "About 20 people a group, from Monday to Sunday",
-          "Points out of 100 for the share of your plan you did",
-          "Five tiers from Bronze to Diamond: move up, hold or move down",
-        ]}
-        picture={
-          <ul
-            className="flex flex-wrap items-end justify-center gap-6 border-y border-border/60 py-8"
-            aria-label="The five league tiers"
-          >
-            {LEAGUE_TIERS.map((tier) => (
-              <li key={tier} className="text-center">
-                <TierBadge tier={tier} size={56} />
-                <p className="mt-2 text-xs font-semibold capitalize text-muted-foreground">
-                  {tier}
-                </p>
-              </li>
-            ))}
-          </ul>
-        }
-      >
-        <p>
-          Join one if you want a stake in the week. Three sessions done of three
-          planned beats six runs half done. The league starts once 10 people
-          have joined it.
-        </p>
-      </Feature>
-
-      <Feature
-        flip
-        title="Spaces for races and interests"
-        points={[
-          "See how many people on Tropos are training for your race",
-          "What a Space’s members did this week",
-          "Posts and comments from people in it",
-        ]}
-      >
-        <p>
-          Races have their own Spaces. Join the one for the race you’re training
-          for, or one for a way of training you like.
-        </p>
-      </Feature>
-
-      <Feature
-        title="Who sees what is up to you"
-        points={[
-          "Approve each new follower, or turn approval off",
-          "Share each session with your followers, with everyone or not at all",
-          "Block or report anyone",
-        ]}
-        picture={
-          <AppScreen
-            src={feed}
-            alt="The feed in Tropos: an 8.24 km morning run with its route, pace, props and a comment, and a bench press session with two new bests."
-            width={660}
-            height={1376}
-          />
-        }
-      >
-        <p>You choose who follows you and who sees each session you share.</p>
-      </Feature>
-
+      <section className="social-opening site-container">
+        <CoverWord word="Social" tone="ink" as="p" className="social-word" />
+        <div className="social-words">
+          <SiteHeadline className="site-h1--named">
+            Train with the people you know
+          </SiteHeadline>
+          <p className="site-lede mt-4 max-w-[30em] text-muted-foreground md:mt-5">
+            Plan Saturday’s run together, race a stretch you both know, and keep
+            the week in front of the few people who’ll ask about it.
+          </p>
+        </div>
+        <SportPhoto
+          name="home-run-street-crew"
+          alt="Three women running down a stone street."
+          sizes="(min-width: 1200px) 700px, (min-width: 768px) 50vw, 100vw"
+          focus="50% 46%"
+          priority
+          className="social-photo"
+        />
+      </section>
+      <Rest />
       <GetTheApp
-        next={{ to: "/race-plans", label: "See the race plans" }}
+        title="Bring someone with you"
+        line="Tropos is free to download. Set up your plan, then send a friend your invite link."
         badge
+        next={{ to: sitePage("racePlans").path, label: "See the race plans" }}
       />
     </SiteLayout>
   );

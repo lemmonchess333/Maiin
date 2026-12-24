@@ -1,18 +1,9 @@
-import { Download } from "lucide-react";
-import appIconSvg from "@/assets/brand/app-icon.svg";
+import "./Press.css";
 import { PRO_PLANS, TRIAL_DAYS, getInlinePriceSummary } from "@/lib/proPlans";
-import { THEME } from "@/lib/theme";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
-import appIconPng from "@/website/press/tropos-app-icon-1024.png";
-import lockupInk from "@/website/press/tropos-lockup-ink.png";
-import lockupWhite from "@/website/press/tropos-lockup-white.png";
-import markSvg from "@/website/press/tropos-mark.svg";
-import challengeBoard from "@/website/screens/challenge-board.webp";
-import foodDay from "@/website/screens/food-day.webp";
-import homeToday from "@/website/screens/home-today.webp";
-import liftDay from "@/website/screens/lift-day.webp";
-import trainRun from "@/website/screens/train-run.webp";
+import CopyText from "@/website/press/CopyText";
+import later from "@/website/running/later";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 import PageOpening from "@/website/blocks/PageOpening";
@@ -38,99 +29,17 @@ const FACTS: readonly [string, string][] = [
   ["Website", "troposfit.com"],
   ["Press contact", "support@troposfit.com, with “Press” in the subject"],
 ];
-
-const FILES = [
-  {
-    href: lockupWhite,
-    name: "tropos-lockup-white.png",
-    label: "Lockup, white, for dark backgrounds",
-    preview: "dark",
-  },
-  {
-    href: lockupInk,
-    name: "tropos-lockup-ink.png",
-    label: "Lockup, ink, for light backgrounds",
-    preview: "light",
-  },
-  {
-    href: markSvg,
-    name: "tropos-mark.svg",
-    label: "The mark, brand purple (SVG)",
-    preview: "dark",
-  },
-  {
-    href: appIconSvg,
-    name: "tropos-app-icon.svg",
-    label: "App icon (SVG)",
-    preview: "dark",
-  },
-  {
-    href: appIconPng,
-    name: "tropos-app-icon-1024.png",
-    label: "App icon, 1024 px (PNG)",
-    preview: "dark",
-  },
-] as const;
-
-const SCREENS = [
-  {
-    href: homeToday,
-    width: 786,
-    height: 1520,
-    name: "tropos-home.webp",
-    label: "Home: today’s session and the week",
-  },
-  {
-    href: liftDay,
-    width: 706,
-    height: 622,
-    name: "tropos-lift-day.webp",
-    label: "A lift day’s exercises",
-  },
-  {
-    href: trainRun,
-    width: 392,
-    height: 780,
-    name: "tropos-next-run.webp",
-    label: "The next run and the race plan",
-  },
-  {
-    href: foodDay,
-    width: 786,
-    height: 1520,
-    name: "tropos-food.webp",
-    label: "Food: the day’s target and log",
-  },
-  {
-    href: challengeBoard,
-    width: 722,
-    height: 886,
-    name: "tropos-challenge.webp",
-    label: "A weekly challenge’s board",
-  },
-] as const;
-
-const COLOURS = [
-  {
-    name: "Purple",
-    use: "Lifting and the brand",
-    hex: THEME.lifting,
-    swatch: "bg-lifting",
-  },
-  { name: "Coral", use: "Running", hex: THEME.running, swatch: "bg-running" },
-  {
-    name: "Orange",
-    use: "Food",
-    hex: THEME.semantic.nutrition,
-    swatch: "bg-nutrition",
-  },
-] as const;
+const Downloads = later(
+  "press-downloads",
+  () => import("@/website/press/Downloads")
+);
 
 /**
  * troposfit.com/press: MacroFactor's press kit's shape (research.md): the
- * facts, the paragraph to quote, the logo files one by one, the app's
- * screens, the colours and who to ask. The welcome's photographs are not
- * offered: their Unsplash+ licence is Tropos’s, not a publication's.
+ * facts, the paragraph to quote, the app's screens, a table of the plans,
+ * the logo files one by one, the colours and who to ask. The site's
+ * photographs are not offered: their Unsplash+ licence is Tropos’s, not a
+ * publication's.
  */
 export default function Press() {
   usePageHead(sitePageHead(sitePage("press")));
@@ -138,150 +47,36 @@ export default function Press() {
     <SiteLayout>
       <PageOpening
         title="Writing about Tropos"
-        lede="The facts, a paragraph to quote, the logo and the app’s screens. Use them as they are; ask if you need something else."
+        lede="The facts, a paragraph to quote, the app’s screens and the logo. Use them as they are, and ask if you need something else."
       />
 
-      <section className="site-section" aria-labelledby="press-facts">
-        <div className="site-container grid gap-10 grid-cols-[minmax(0,1fr)] md:grid-cols-2">
+      <section
+        className="site-white site-section"
+        aria-labelledby="press-facts"
+      >
+        <div className="site-container press-facts">
           <div>
             <h2 id="press-facts" className="site-h2">
               The facts
             </h2>
-            <dl className="mt-6 divide-y divide-border/70 border-y border-border/70">
+            <dl>
               {FACTS.map(([term, value]) => (
-                <div
-                  key={term}
-                  className="grid grid-cols-[5rem_minmax(0,1fr)] sm:grid-cols-[8.5rem_minmax(0,1fr)] gap-4 py-3"
-                >
-                  <dt className="text-sm font-semibold text-muted-foreground">
-                    {term}
-                  </dt>
-                  <dd className="text-base [overflow-wrap:anywhere]">
-                    {value}
-                  </dd>
+                <div key={term}>
+                  <dt>{term}</dt>
+                  <dd>{value}</dd>
                 </div>
               ))}
             </dl>
           </div>
           <div>
-            <h2 className="site-h2">About Tropos</h2>
-            <p className="mt-6 text-sm font-semibold text-muted-foreground">
-              Short
-            </p>
-            <p className="mt-1 text-base">{SHORT}</p>
-            <p className="mt-6 text-sm font-semibold text-muted-foreground">
-              Long
-            </p>
-            {LONG.map((para) => (
-              <p key={para.slice(0, 24)} className="mt-1 mb-3 text-base">
-                {para}
-              </p>
-            ))}
+            <h2 className="site-h2">In a paragraph</h2>
+            <CopyText label="Short" text={[SHORT]} />
+            <CopyText label="Long" text={LONG} />
           </div>
         </div>
       </section>
 
-      <section className="site-section" aria-labelledby="press-logo">
-        <div className="site-container">
-          <h2 id="press-logo" className="site-h2">
-            The logo and the icon
-          </h2>
-          <p className="site-lede mt-3 text-muted-foreground max-w-[40rem]">
-            The lockup is the mark beside the name. Keep the mark in brand
-            purple, and don’t stretch, recolour or redraw either.
-          </p>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            {FILES.map((file) => (
-              <li
-                key={file.name}
-                className="rounded-[24px] bg-card card-shadow overflow-hidden"
-              >
-                <div
-                  className={
-                    file.preview === "light"
-                      ? "grid place-items-center h-36 bg-stage-foreground"
-                      : "grid place-items-center h-36 bg-stage"
-                  }
-                >
-                  <img
-                    src={file.href}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    className="max-h-20 max-w-[70%] object-contain"
-                  />
-                </div>
-                <a
-                  href={file.href}
-                  download={file.name}
-                  className="flex items-center justify-between gap-3 min-h-[56px] px-5 text-sm font-semibold hover:bg-secondary"
-                >
-                  {file.label}
-                  <Download className="size-4 shrink-0" aria-hidden="true" />
-                </a>
-              </li>
-            ))}
-          </ul>
-          <ul className="mt-8 flex flex-wrap gap-6" aria-label="Brand colours">
-            {COLOURS.map((colour) => (
-              <li key={colour.name} className="flex items-center gap-3">
-                <span
-                  className={`size-10 rounded-xl ${colour.swatch}`}
-                  aria-hidden="true"
-                />
-                <span className="text-sm">
-                  <span className="font-semibold">{colour.name}</span>{" "}
-                  <span className="font-mono tabular-nums text-muted-foreground">
-                    {colour.hex}
-                  </span>
-                  <br />
-                  <span className="text-muted-foreground">{colour.use}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="site-section" aria-labelledby="press-screens">
-        <div className="site-container">
-          <h2 id="press-screens" className="site-h2">
-            App screens
-          </h2>
-          <p className="site-lede mt-3 text-muted-foreground max-w-[40rem]">
-            Captured from the app on a demo account: the names and numbers on
-            them are made up.
-          </p>
-          <ul className="mt-8 grid items-start gap-4 grid-cols-2 lg:grid-cols-5">
-            {SCREENS.map((screen) => (
-              <li key={screen.name}>
-                <a
-                  href={screen.href}
-                  download={screen.name}
-                  className="group block rounded-[24px] bg-card card-shadow p-3"
-                >
-                  <img
-                    src={screen.href}
-                    width={screen.width}
-                    height={screen.height}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    className="w-full h-auto rounded-2xl"
-                  />
-                  <span className="mt-3 flex items-start justify-between gap-2 text-sm font-semibold">
-                    {screen.label}
-                    <Download
-                      className="size-4 shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                  </span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+      <Downloads />
 
       <GetTheApp badge />
     </SiteLayout>
