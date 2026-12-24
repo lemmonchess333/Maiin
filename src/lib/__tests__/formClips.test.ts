@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { EXERCISES } from "../exercises";
 import { getFormBeats } from "../formGuides";
+import { FORM_MOTION } from "../formMotion.data";
 import { HERO_MOTION } from "../heroMotion.data";
 
 interface Clip {
@@ -27,12 +28,15 @@ const { clips }: { clips: Clip[] } = JSON.parse(
 );
 
 describe("the list of form clips", () => {
-  it("has every exercise once that has drawings and no flipbook", () => {
+  it("has every exercise once that has drawings and does not move", () => {
     const wanted = EXERCISES.map(({ id }) => id).filter(
-      (id) => getFormBeats(id) && !HERO_MOTION[`form-art/${id}.webp`]
+      (id) =>
+        getFormBeats(id) &&
+        !HERO_MOTION[`form-art/${id}.webp`] &&
+        !FORM_MOTION[id]
     );
     const listed = clips.map(({ id }) => id);
-    // One made since is struck off here by its flipbook, not by hand.
+    // One made since is struck off here by its clip, not by hand.
     expect(wanted.filter((id) => !listed.includes(id))).toEqual([]);
     expect(new Set(listed).size).toBe(listed.length);
   });

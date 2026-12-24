@@ -21,8 +21,8 @@ interface Props {
   beats: readonly FormBeat[];
   name: string;
   framing?: FormArtFraming;
-  /** The rep as a flipbook, for a lift that has one: the guide then moves
-   *  instead of stepping. */
+  /** The rep as a video or a flipbook, for a lift that has one: the guide
+   *  then moves instead of stepping. */
   motion?: FormMotion | null;
   active?: boolean;
   compact?: boolean;
@@ -40,7 +40,7 @@ const frameUrl = (path: string) =>
 
 /**
  * A lift's six authored drawings, in order, or its rep in motion where a
- * reviewed flipbook of it exists (`motion`, scripts/art/form-motion.ts).
+ * reviewed clip of it exists (`motion`, scripts/art/form-motion.ts).
  * The drawings are what the steps' words describe, so the guide rests on
  * them either way. Never interpolate anatomy here or fall back to a rig: a
  * lift moves only with frames somebody has looked at.
@@ -94,13 +94,18 @@ export default function ExerciseFormFrames({
   const currentReady = ready(index);
   const nextReady = ready(next);
   const sequenceEnd = !loop && index === FRAME_COUNT - 1;
-  const { ref: clipRef, ...clip } = useFormClip({
+  const sheet = motion?.picture.kind === "sheet" ? motion.picture.sheet : null;
+  const {
+    ref: clipRef,
+    video: { ref: videoRef, src: videoSrc },
+    ...clip
+  } = useFormClip({
     motion: reducedMotion ? null : motion,
-    url: motion && frameUrl(motion.sheet.src),
+    sheetUrl: sheet && frameUrl(sheet.src),
     open: active,
     playing: complete && playing && active && visible,
     slow,
-    initialBeat: index,
+    beat: index,
     onBeat: setIndex,
   });
   // A clip still loading holds the first drawing; one that does not load
@@ -311,13 +316,12 @@ export default function ExerciseFormFrames({
               </div>
             );
           })}
-          {motion && clip.ready && (
+          {motion && (clip.ready || videoSrc) && (
             <div
-              className="absolute inset-0 mix-blend-lighten"
-              style={{
-                visibility: showsClip ? "visible" : "hidden",
-                transform: camera,
-              }}
+              className={cn("absolute inset-0", sheet && "mix-blend-lighten")}
+              // Clear, not hidden: a phone may not load a video it is told
+              // nobody can see.
+              style={{ opacity: showsClip ? 1 : 0, transform: camera }}
             >
               <div
                 ref={clipRef}
@@ -325,17 +329,34 @@ export default function ExerciseFormFrames({
                 role="img"
                 aria-label={`${name}, ${beats[index].label}`}
                 aria-hidden={!showsClip}
-                className="absolute"
+                className="pointer-events-none absolute"
                 style={{
                   left: `${motion.box.left * 100}%`,
                   top: `${motion.box.top * 100}%`,
                   width: `${motion.box.width * 100}%`,
                   height: `${motion.box.height * 100}%`,
-                  backgroundImage: `url("${frameUrl(motion.sheet.src)}")`,
-                  backgroundSize: sheetSize(motion.sheet),
-                  backgroundRepeat: "no-repeat",
+                  ...(sheet && {
+                    backgroundImage: `url("${frameUrl(sheet.src)}")`,
+                    backgroundSize: sheetSize(sheet),
+                    backgroundRepeat: "no-repeat",
+                  }),
                 }}
-              />
+              >
+                {videoSrc && (
+                  <video
+                    ref={videoRef}
+                    src={frameUrl(videoSrc)}
+                    className="absolute inset-0 size-full object-fill"
+                    muted
+                    loop
+                    playsInline
+                    preload="auto"
+                    disablePictureInPicture
+                    disableRemotePlayback
+                    tabIndex={-1}
+                  />
+                )}
+              </div>
             </div>
           )}
           {!ready(index) && !clip.ready && failed === null && (
