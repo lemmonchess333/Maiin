@@ -632,7 +632,7 @@ describe("ProgrammeRunSection — A1c 'Manage Run Plan' deeplink", () => {
     // machine text), human-readable target date, and the countdown.
     expect(screen.getByRole("heading", { name: "10K" })).toBeInTheDocument();
     expect(screen.getByText(/16 Jul 2099/)).toBeInTheDocument();
-    expect(screen.getByText(/days out/i)).toBeInTheDocument();
+    expect(screen.getByText(/days? to go/i)).toBeInTheDocument();
     // Edit affordance is the muted-gray text-link (navigation discipline),
     // not a coral fill.
     const editBtn = screen.getByRole("button", { name: /Edit run plan/i });

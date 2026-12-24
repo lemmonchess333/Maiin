@@ -252,11 +252,8 @@ describe("D15 · DS invariant — numbers take one of the two number tiers", () 
     // The average day's calories inside Analytics' macro donut.
     ["src/components/analytics/MacroDistribution.tsx", 1],
   ]);
-  const LARGE_INLINE = new Map([
-    // "Easy run 5 km": the dose sits on the session name's line, beside
-    // the heading, so it takes the heading's face.
-    ["src/components/run/RunLaunchCard.tsx", 2],
-  ]);
+  // Empty: the last one, the run start card's dose, takes its heading's face.
+  const LARGE_INLINE = new Map<string, number>();
 
   function tierOutliers(cls: "font-mono" | "font-figure", size: RegExp) {
     const found = new Map<string, number>();

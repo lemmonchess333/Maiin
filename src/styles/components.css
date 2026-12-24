@@ -1976,7 +1976,7 @@ html.launching [data-brand-mark] {
 }
 .ds-cv-history-row {
   content-visibility: auto;
-  contain-intrinsic-size: auto 100px;
+  contain-intrinsic-size: auto 72px;
 }
 .ds-cv-food-row {
   content-visibility: auto;

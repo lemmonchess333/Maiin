@@ -436,7 +436,7 @@
     animation: ds-props-halo 360ms var(--ease-out) both;
   }
   .ds-split-bar-in {
-    transform-origin: left;
+    transform-origin: var(--bar-origin, left);
     animation: ds-segment-fill 340ms var(--ease-out) both;
     animation-delay: var(--bar-delay, 0ms);
   }

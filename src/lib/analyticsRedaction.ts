@@ -147,6 +147,7 @@ const ROUTE_WORDS = new Set([
   "segment",
   "exercise",
   "sessions",
+  "routes",
   "log",
   "privacy",
   "program",

@@ -517,7 +517,7 @@ describe("RunPlanSettings", () => {
      is a race, on the same coral segmented control as Distance, where two
      cards named the stored modes ("Freeform", "Race prep") and the chosen
      one wore a hand-mixed coral wash. */
-  /* Calm 2-deep Settings rows for Running goal: keeps coral active edge
+  /* Calm 2-deep Settings rows for Running goal: keeps the app's one picked edge
      and accessible description without generic stock-photo clutter, while
      preserving the real bound race's editorial place thumbnail. */
   it("asks whether there is a race in a calm grouped radio list", () => {
@@ -526,8 +526,11 @@ describe("RunPlanSettings", () => {
     const noRace = screen.getByRole("radio", { name: "Just log runs" });
     expect(group).toContainElement(noRace);
     expect(noRace).toHaveAttribute("aria-checked", "true");
-    // The row chosen carries the ink tick every list of choices uses, not
-    // a coral ring: coral says running, and each row here is about it.
+    // Picked looks as every picked option does (`optionTile`): the ink ring
+    // and tick, never a coral one: coral says running, and each row here is
+    // about it. A ring, since the global :focus rule takes an outline off a
+    // tapped card.
+    expect(noRace.className).toMatch(/(^| )ring-primary( |$)/);
     expect(noRace.className).not.toMatch(/running/);
     expect(noRace.querySelector(".bg-primary svg")).not.toBeNull();
     // The fact is the row's description, not part of its name.
@@ -651,11 +654,22 @@ describe("RunPlanSettings", () => {
     expect("climbM" in sentPayload().profileUpdates.raceGoal!).toBe(false);
   });
 
-  it("opens every race-prep group with the compact section heading", () => {
+  it("asks the goal, the race, the week and how hard it is, each over its own fields", () => {
     renderPage({ ...baseProfile, weeklyWorkoutsTarget: 3 } as UserProfile);
     pickRacePrep();
+    const groups = ["Running goal", "Your race", "Your week", "How hard it is"];
+    for (const name of groups) {
+      const heading = screen.getByRole("heading", { name });
+      expect(heading.className, name).toContain("text-h3 font-semibold");
+    }
+    const order = screen
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent);
+    expect(order.filter((name) => groups.includes(name ?? ""))).toEqual(groups);
+    expect(order.indexOf("Goal time (optional)")).toBeLessThan(
+      order.indexOf("Your week")
+    );
     for (const name of [
-      "Running goal",
       "Distance",
       "Race name (optional)",
       "Target date",

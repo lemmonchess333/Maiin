@@ -2,13 +2,17 @@ import { useMemo, useState } from "react";
 import { formatLoad, liftUnitLabel } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { Button } from "@/components/ui/Button";
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from "@/components/ui/SegmentedControl";
+import SectionHeading from "@/components/ui/SectionHeading";
 import { IconButton } from "@/components/ui/IconButton";
 import EmptyState from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/LoadingSkeleton";
 import { Link } from "react-router-dom";
 import { Trophy, ChevronRight, Search, X } from "lucide-react";
 import { haptic } from "@/lib/haptic";
-import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { findCatalogueExercise } from "@/lib/exercises";
 import { estimate1RMRange, formatOneRepMaxRange } from "@/lib/analytics";
@@ -22,6 +26,15 @@ import PRCard, {
 import { samePRSet, runningPRKey, liftPRKey } from "@/lib/prSetIdentity";
 
 const LIFT_PR_DEFAULT_LIMIT = 8;
+/** Search and the muscle chips come in once the list is long enough to
+ *  hunt through; fourteen lifts are two flicks of a thumb. */
+const LIFT_FILTER_FROM = 25;
+
+type BestsSport = "lift" | "run";
+const SPORTS: SegmentedOption<BestsSport>[] = [
+  { value: "lift", label: "Lifting" },
+  { value: "run", label: "Running" },
+];
 /** No weight to show: the dash every figure without a value takes. */
 const NO_VALUE = "—";
 
@@ -152,7 +165,7 @@ function LiftPRRow({ pr }: { pr: LiftPR }) {
       key={pr.name}
       to={`/history/exercise/${encodeURIComponent(pr.name)}`}
       onClick={() => haptic("light")}
-      className="flex min-h-[44px] items-center gap-3 px-4 py-3 hover:bg-muted/40 active:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+      className="row-divider flex min-h-[44px] items-center gap-3 px-4 py-3 hover:bg-muted/40 active:bg-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
     >
       {/* The exercise's drawing, as Train's rows and the finish screen's
           new bests show it (DS3). A faded orange bolt stood here on every
@@ -220,7 +233,7 @@ function LiftPRList({
   subtitle,
   emptyText,
   /** Optional cap on visible rows. When the list exceeds the cap,
-   *  shows a "Show all (N)" toggle that expands the rest. Recent-
+   *  shows a "Show all N" toggle that expands the rest. Recent-
    *  bests doesn't pass this (lists are bounded by their 30-day
    *  scope); Lifetime does (a serious lifter accumulates dozens
    *  of distinct exercises). */
@@ -238,7 +251,7 @@ function LiftPRList({
   const [query, setQuery] = useState("");
   const [bucket, setBucket] = useState<MuscleBucket>("All");
 
-  const showFilterControls = searchable && prs.length > 5;
+  const showFilterControls = searchable && prs.length >= LIFT_FILTER_FROM;
   const availableBuckets = useMemo(() => {
     if (!showFilterControls) return [] as MuscleBucket[];
     const present = new Set<MuscleBucket>();
@@ -272,15 +285,15 @@ function LiftPRList({
 
   return (
     <div className="rounded-2xl bg-card overflow-hidden surface-flat">
-      <div className="px-4 pt-4 pb-3 flex flex-wrap items-center gap-2 border-b border-border/40">
+      <div className="px-4 pt-4 pb-1 flex flex-wrap items-center gap-2">
         <Trophy size={16} className="text-achievement shrink-0" />
-        <h3 className="text-base font-bold text-foreground flex-1 min-w-0">
+        <SectionHeading as="h3" size="compact" className="flex-1 min-w-0">
           {title}
-        </h3>
+        </SectionHeading>
         <span className="text-xs text-muted-foreground">{subtitle}</span>
       </div>
       {showFilterControls && (
-        <div className="px-4 py-3 space-y-2 border-b border-border/40">
+        <div className="px-4 py-3 space-y-2">
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -308,7 +321,7 @@ function LiftPRList({
             )}
           </div>
           {availableBuckets.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
+            <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
               {availableBuckets.map((option) => {
                 const selected = bucket === option;
                 return (
@@ -319,7 +332,7 @@ function LiftPRList({
                     variant="secondary"
                     aria-pressed={selected}
                     className={cn(
-                      "min-h-11 px-3 text-xs",
+                      "min-h-11 shrink-0 px-3 text-xs",
                       selected &&
                         "bg-segment-selected text-segment-selected-foreground hover:bg-segment-selected/90 border-transparent"
                     )}
@@ -338,7 +351,7 @@ function LiftPRList({
       )}
       {filtered.length > 0 ? (
         <>
-          <div className="divide-y divide-border/40">
+          <div className="[--row-start:68px]">
             {visible.map((pr) => (
               <LiftPRRow key={pr.name} pr={pr} />
             ))}
@@ -352,9 +365,9 @@ function LiftPRList({
                 haptic("select");
                 setExpanded(true);
               }}
-              className="rounded-none border-t border-border/40 text-xs font-medium text-foreground"
+              className="rounded-none text-sm font-medium text-foreground"
             >
-              Show all ({filtered.length})
+              Show all {filtered.length}
             </Button>
           )}
           {!isFiltered &&
@@ -368,15 +381,15 @@ function LiftPRList({
                   haptic("select");
                   setExpanded(false);
                 }}
-                className="rounded-none border-t border-border/40 text-xs font-medium text-muted-foreground"
+                className="rounded-none text-sm font-medium text-muted-foreground"
               >
                 Show fewer
               </Button>
             )}
         </>
       ) : isFiltered ? (
-        <div className="px-4 py-6 text-center space-y-2">
-          <p className="text-xs text-muted-foreground">No matching exercises</p>
+        <div className="px-4 py-6 space-y-2">
+          <p className="text-sm text-muted-foreground">No matching exercises</p>
           <Button
             type="button"
             variant="secondary"
@@ -390,11 +403,31 @@ function LiftPRList({
           </Button>
         </div>
       ) : emptyText ? (
-        <div className="px-4 py-6 text-center">
-          <p className="text-xs text-muted-foreground">{emptyText}</p>
+        <div className="px-4 py-6">
+          <p className="text-sm text-muted-foreground">{emptyText}</p>
         </div>
       ) : null}
     </div>
+  );
+}
+
+function BestsSkeleton({ cards }: { cards: number }) {
+  return (
+    <section
+      aria-label="Loading bests"
+      role="status"
+      className="space-y-3 mt-4"
+    >
+      {Array.from({ length: cards }, (_, i) => (
+        <div key={i} className="rounded-2xl bg-card p-4 space-y-3 surface-flat">
+          <Skeleton className="h-4 w-32 rounded" />
+          <div className="space-y-2">
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -407,6 +440,13 @@ export default function PRsTab({
   loading = false,
   sportMode = "both",
 }: PRsTabProps) {
+  const [chosen, setChosen] = useState<BestsSport | null>(null);
+  /* Newest first: what a person comes back to see is the one they just
+     set, and its New stands at the top rather than nine rows down. */
+  const newestFirst = useMemo(
+    () => [...lifetimePRs].sort((a, b) => b.date.localeCompare(a.date)),
+    [lifetimePRs]
+  );
   const hasNoPRs = !hasAnyLifetimeRun && !hasAnyLifetimeWorkout;
 
   const runningRecentIsDuplicate = samePRSet(
@@ -421,26 +461,7 @@ export default function PRsTab({
   );
 
   if (hasNoPRs && loading) {
-    return (
-      <section
-        aria-label="Loading bests"
-        role="status"
-        className="space-y-4 mt-4"
-      >
-        {[0, 1].map((i) => (
-          <div
-            key={i}
-            className="rounded-2xl bg-card p-4 space-y-3 surface-flat"
-          >
-            <Skeleton className="h-4 w-32 rounded" />
-            <div className="space-y-2">
-              <Skeleton className="h-10 w-full rounded-xl" />
-              <Skeleton className="h-10 w-full rounded-xl" />
-            </div>
-          </div>
-        ))}
-      </section>
-    );
+    return <BestsSkeleton cards={2} />;
   }
 
   if (hasNoPRs) {
@@ -480,9 +501,27 @@ export default function PRsTab({
     );
   }
 
+  /* A sport with nothing yet is offered only while its read is out, and
+     only to someone who trains it: "none" waits for the server's word. */
+  const lifting = hasAnyLifetimeWorkout || (loading && sportMode !== "run");
+  const running = hasAnyLifetimeRun || (loading && sportMode !== "lift");
+  const both = lifting && running;
+  const first: BestsSport = sportMode === "run" ? "run" : "lift";
+  const sport: BestsSport = both ? (chosen ?? first) : lifting ? "lift" : "run";
+  const waiting = sport === "run" ? !hasAnyLifetimeRun : !hasAnyLifetimeWorkout;
+
   return (
-    <section aria-label="Bests" className="space-y-5 mt-4">
-      {hasAnyLifetimeRun && (
+    <section aria-label="Bests" className="space-y-3 mt-4">
+      {both && (
+        <SegmentedControl
+          ariaLabel="Sport"
+          options={SPORTS}
+          value={sport}
+          onChange={setChosen}
+        />
+      )}
+      {waiting && <BestsSkeleton cards={1} />}
+      {sport === "run" && hasAnyLifetimeRun && (
         <section aria-label="Running bests" className="space-y-3">
           <PRCard
             title="Running bests"
@@ -492,14 +531,12 @@ export default function PRsTab({
                 : "All-time · outdoor GPS only"
             }
             prs={runningPRs.lifetime}
-            accentColor={THEME.running}
           />
           {runningPRs.hasAnyRecent && !runningRecentIsDuplicate && (
             <PRCard
-              title="Recent bests"
-              subtitle="Last 30 days · outdoor GPS only"
+              title="Last 30 days"
+              subtitle="Your best in that time · outdoor GPS only"
               prs={runningPRs.recent30d}
-              accentColor={THEME.running}
             />
           )}
           {runningPRs.hasAnyIndoor && (
@@ -507,16 +544,15 @@ export default function PRsTab({
               title="Indoor bests"
               subtitle="All-time · treadmill / manual"
               prs={runningPRs.indoor}
-              accentColor={THEME.running}
             />
           )}
         </section>
       )}
 
-      {hasAnyLifetimeWorkout && (
+      {sport === "lift" && hasAnyLifetimeWorkout && (
         <section aria-label="Lifting bests" className="space-y-3">
           <LiftPRList
-            prs={lifetimePRs}
+            prs={newestFirst}
             title="Lifting bests"
             subtitle={
               liftRecentIsDuplicate ? "All-time and last 30 days" : "All-time"
@@ -528,8 +564,8 @@ export default function PRsTab({
           {recentLiftPRs.length > 0 && !liftRecentIsDuplicate && (
             <LiftPRList
               prs={recentLiftPRs}
-              title="Recent bests"
-              subtitle="Last 30 days"
+              title="Last 30 days"
+              subtitle="Your best in that time"
             />
           )}
         </section>

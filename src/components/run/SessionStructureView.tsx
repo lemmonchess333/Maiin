@@ -35,10 +35,8 @@ function Block({
         style={{ background: color }}
       />
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold leading-tight">{label}</p>
-        <p className="text-xs text-muted-foreground leading-tight mt-0.5">
-          {detail}
-        </p>
+        <p className="text-sm font-semibold">{label}</p>
+        <p className="text-xs text-muted-foreground mt-0.5">{detail}</p>
       </div>
     </div>
   );

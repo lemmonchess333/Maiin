@@ -88,7 +88,12 @@ or coloured `rgba()` into components.
   `#A03D00` / `#E5752A` / `#4A1C04` light).
 - **Data scales:** Finished run route/splits use `THEME.routePace` within
   coral (`#A8344F`, `#D4637A`, `#EDA8B7`). HR Zone 5 uses `THEME.hrZoneMax`
-  (`#CD1D93`). The live pace bar has no scale: it says fast or slow in
+  (`#CD1D93`). A split's bar runs out from the run's own average, right
+  for faster and left for slower (`run/PaceBar.tsx`): from zero, every bar
+  of a steady run is the same length. A chart names its lines: the heights
+  or loads they stand at beside them, and where it starts and ends under
+  it. A control on a run's map is `run/MapDisc.tsx`, a 44 px card disc,
+  and a map a page opens on reaches the top edge. The live pace bar has no scale: it says fast or slow in
   words, and its target range turns coral while the runner is inside it.
 - **Surfaces:** Dark mode is the runtime default (`#0E0E11` page, `#17171B`
   card, `#212127` raised, `#F4F4F6` text). Light is white cards on a cool

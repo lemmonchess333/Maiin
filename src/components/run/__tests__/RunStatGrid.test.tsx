@@ -31,10 +31,10 @@ describe("RunStatGrid", () => {
     );
   });
 
-  it("gives a run with no climb three figures, the last across the card", () => {
+  it("stands a run with no climb's three figures in a row, the last across the card where they will not fit", () => {
     render(<RunStatGrid stats={[stats[0], stats[1], stats[3]]} />);
     const calories = screen.getByText("Calories").parentElement!;
-    expect(calories).toHaveClass("col-span-2");
+    expect(calories).toHaveClass("@max-[20em]:col-span-2");
     expect(calories).not.toHaveClass("border-r");
     expect(screen.getByText("Time").parentElement).toHaveClass("border-r");
     expect(screen.queryByText("Elevation gain")).toBeNull();
@@ -64,10 +64,7 @@ describe("RunStatGrid", () => {
     expect(figure).toHaveTextContent("28:50");
     const detail = figure.nextElementSibling as HTMLElement;
     expect(detail.textContent).toBe("Elapsed time 30:00");
-    // A number in a line of text: the text face, tabular (DESIGN_GUIDE §0).
-    expect(within(detail).getByText("30:00")).toHaveClass(
-      "font-mono",
-      "tabular-nums"
-    );
+    // A number at rest in a line of text keeps the text's own figures.
+    expect(within(detail).getByText("30:00")).not.toHaveClass("tabular-nums");
   });
 });

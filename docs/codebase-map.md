@@ -91,6 +91,7 @@ its test: add the row with the route, and remove it with the page.
 | `Food.tsx`                             | `/food`                            | Food/meal logging with camera, NL parsing, barcode                              |
 | `History.tsx`                          | `/history`                         | Progress: opens on one story, with Lifting / Running / Body / Food (`?view=`)   |
 | `TrainingHistory.tsx`                  | `/history/sessions`                | Saved lifts and runs, with period, sport and name filters                       |
+| `YourRoutes.tsx`                       | `/history/routes`                  | Every run's route as a shape, newest first (G-3)                                |
 | `ExerciseHistory.tsx`                  | `/history/exercise/:name`          | Progress, Form, and on a barbell lift a Leaderboard of who you follow           |
 | `Program.tsx`                          | `/program`                         | Train; it and the session pages share one engine (`ProgramEngineRoute`)         |
 | `TrainingPlan.tsx`                     | `/program/plan`                    | Combined training week, rotation-based next lift and reviewed one-off run moves |

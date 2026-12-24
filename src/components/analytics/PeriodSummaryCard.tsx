@@ -268,7 +268,7 @@ export default function PeriodSummaryCard({
                   selected && "bg-muted ring-1 ring-inset ring-border"
                 )}
               >
-                <span className="block text-h2 font-extrabold font-figure tabular-nums leading-tight text-foreground">
+                <span className="block text-h2 font-extrabold font-figure text-foreground">
                   {f.value}
                 </span>
                 <span className="block text-sm text-muted-foreground truncate">
@@ -418,7 +418,7 @@ export default function PeriodSummaryCard({
                      larger text. Where they are narrower than the longest
                      word, the row below takes over. */
                   className={cn(
-                    "min-w-0 leading-tight",
+                    "min-w-0",
                     span.align === "left" && "text-left",
                     span.align === "center" && "text-center",
                     span.align === "right" && "text-right",
@@ -440,7 +440,7 @@ export default function PeriodSummaryCard({
               need more card before each is named (`binAxis`): six weeks,
               on a Monday, need more than five. Wide-first. */}
           <div
-            className={`mt-1 hidden ${axis.ends} justify-between gap-2 text-xs leading-tight text-muted-foreground`}
+            className={`mt-1 hidden ${axis.ends} justify-between gap-2 text-xs text-muted-foreground`}
             data-testid="axis-ends"
             aria-hidden="true"
           >

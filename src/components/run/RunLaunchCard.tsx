@@ -188,7 +188,9 @@ export default function RunLaunchCard({
       onHelp={onHelp}
     >
       <div className="space-y-3">
-        <div className="rounded-2xl border border-border/50 bg-card p-4 surface-flat dark:border-transparent">
+        {/* On the sheet itself: a card here was a card inside a card, and
+            the run you picked yourself has none. */}
+        <div>
           <div className="flex items-center gap-2">
             <RunTemplateIcon
               icon={workout.icon}
@@ -199,24 +201,24 @@ export default function RunLaunchCard({
             </p>
           </div>
 
-          <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <h1 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground text-balance">
+          <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+            <h1 className="text-h1 font-extrabold text-foreground text-balance">
               {name}
             </h1>
             {distanceKm != null && (
-              <span className="shrink-0 font-mono text-xl font-bold tabular-nums text-running">
+              <span className="shrink-0 text-xl font-bold text-running-strong">
                 {compactDistance(distanceKm)}
               </span>
             )}
             {distanceKm == null && timeMin != null && (
-              <span className="shrink-0 font-mono text-xl font-bold tabular-nums text-running">
+              <span className="shrink-0 text-xl font-bold text-running-strong">
                 {timeMin} min
               </span>
             )}
           </div>
 
           {(paceLabel || intervals || racePaceLine) && (
-            <p className="text-sm font-mono tabular-nums text-muted-foreground mt-3">
+            <p className="text-sm text-muted-foreground mt-2">
               {[intervals, paceLabel, racePaceLine]
                 .filter(Boolean)
                 .join("  ·  ")}
@@ -267,7 +269,7 @@ export default function RunLaunchCard({
               </p>
             </div>
             <Button
-              variant="outline"
+              variant="secondary"
               fullWidth
               onClick={() => {
                 haptic("light");
@@ -297,7 +299,6 @@ export default function RunLaunchCard({
               haptic("light");
               onStart();
             }}
-            className="text-lg"
             data-guide-anchor="first-run"
           >
             {effectivePlace === "treadmill"

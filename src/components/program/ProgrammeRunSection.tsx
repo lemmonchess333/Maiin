@@ -2278,6 +2278,7 @@ export default function ProgrammeRunSection({
               currentWeek={raceCockpitVM.currentWeek}
               totalWeeks={raceCockpitVM.totalWeeks}
               phaseLabel={raceCockpitVM.phaseLabel}
+              phaseWeeks={raceCockpitVM.phaseWeeks}
               inTaper={raceCockpitVM.inTaper}
               compressed={raceCockpitVM.compressed}
               /* belowFloor implies compressed but must be surfaced
@@ -2466,7 +2467,7 @@ export default function ProgrammeRunSection({
                 }}
               >
                 <Timer className="size-4 text-running" aria-hidden="true" />
-                Race pacing &amp; fueling
+                Race pacing &amp; fuelling
               </Button>
             )}
         </div>

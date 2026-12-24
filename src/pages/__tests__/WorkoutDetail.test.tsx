@@ -51,8 +51,12 @@ vi.mock("@/lib/auth", () => ({
 // The share-card sheet pulls in html-to-image + the full renderer; the page's
 // contract with it is "opens with this workout's numbers", which the feed
 // sheet already covers structurally. Stub so this file tests the page.
+const shared = vi.hoisted(() => ({ data: null as unknown }));
 vi.mock("@/components/share/ShareCardSheet", () => ({
-  default: () => null,
+  default: ({ data }: { data: unknown }) => {
+    shared.data = data;
+    return null;
+  },
 }));
 vi.mock("@/components/social/CircleShareSheet", () => ({
   default: () => null,
@@ -513,6 +517,28 @@ describe("WorkoutDetail — the sets that were new bests", () => {
     await waitFor(() => expect(screen.getAllByText("Best")).toHaveLength(1));
     expect(screen.getByText("Set 2: 62.5 kg, 8 reps, a new best")).toBeTruthy();
     expect(screen.getByText("Set 1: 60 kg, 8 reps")).toBeTruthy();
+  });
+
+  it("shares the card the finish would have: its name, best and drawing", async () => {
+    seedFirestore({
+      "users/u1/workouts/a": bench("2026-07-20", [[60, 8]]),
+      "users/u1/workouts/b": bench("2026-07-24", [[60, 8]]),
+      "users/u1/workouts/c": bench("2026-07-28", [[60, 8]]),
+      "users/u1/workouts/w1": bench("2026-08-01", [[62.5, 8]]),
+    });
+    renderAt("w1");
+    await screen.findByText("Best");
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() =>
+      expect(shared.data).toMatchObject({
+        headline: expect.stringMatching(/ done$/),
+        prCount: 1,
+        prExercise: "Barbell Bench Press",
+        tone: "achievement",
+        line: expect.stringContaining("a new best"),
+        artSrc: expect.any(String),
+      })
+    );
   });
 
   it("marks a run of equal sets once when one of them was the best", async () => {
