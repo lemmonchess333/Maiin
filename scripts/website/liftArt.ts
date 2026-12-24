@@ -3,8 +3,9 @@
  * `src/website/lifting/art/`:
  *
  * - `<lift>-1.webp` and on: the poses of one repetition, cut out of their
- *   black ground in one box, so they stack without a jump. Squat's are
- *   already in `src/website/home/art/`.
+ *   black ground in one box, so they stack without a jump, with the ground
+ *   that shows between a leg and the bar cleared too. Squat's go to
+ *   `src/website/home/art/`, whose Monday they stand in.
  * - `thumb-<id>.webp`: a card cut-out at twice the size a list draws it,
  *   and `lift-<id>.webp`, the same for the lift being logged.
  *
@@ -14,7 +15,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
-import { contentBox, cutOut } from "../art/keying";
+import { clearEnclosedBlack, contentBox, cutOut } from "../art/keying";
 import { MOVES, SWAPS } from "../../src/website/lifting/figures";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -24,11 +25,13 @@ mkdirSync(out, { recursive: true });
 /** Each lift's poses, in the order they are first seen: the rest of its six
  *  frames repeat one of these. */
 const POSES = {
-  "barbell-row": { frames: [1, 2, 3, 4], width: 900 },
-  "db-curl": { frames: [1, 2, 3], width: 480 },
+  squat: { frames: [1, 2, 3, 4], width: 720, home: true },
+  "barbell-row": { frames: [1, 2, 3, 4], width: 900, home: false },
+  "db-curl": { frames: [1, 2, 3], width: 480, home: false },
 } as const;
+const homeArt = join(root, "src/website/home/art");
 
-for (const [lift, { frames, width }] of Object.entries(POSES)) {
+for (const [lift, { frames, width, home }] of Object.entries(POSES)) {
   const cuts = await Promise.all(
     frames.map((n) =>
       cutOut(join(root, `public/form-frames/${lift}/${n}.webp`))
@@ -37,10 +40,14 @@ for (const [lift, { frames, width }] of Object.entries(POSES)) {
   const boxes = cuts.map((c) => contentBox(c.rgba, c.width, c.height));
   const left = Math.min(...boxes.map((b) => b.left));
   const top = Math.min(...boxes.map((b) => b.top));
+  // The smallest gap is judged at the size it is drawn, as the app's cards'
+  // are.
+  for (const cut of cuts)
+    clearEnclosedBlack(cut.rgba, cut.width, cut.height, 480 / cut.height);
   const right = Math.max(...boxes.map((b) => b.left + b.width));
   const foot = Math.max(...boxes.map((b) => b.top + b.height));
   for (const [i, cut] of cuts.entries()) {
-    const file = join(out, `${lift}-${String(i + 1)}.webp`);
+    const file = join(home ? homeArt : out, `${lift}-${String(i + 1)}.webp`);
     const info = await sharp(cut.rgba, {
       raw: { width: cut.width, height: cut.height, channels: 4 },
     })
@@ -54,36 +61,6 @@ for (const [lift, { frames, width }] of Object.entries(POSES)) {
   }
 }
 
-/** A lit muscle's purple. A few drawings light theirs in magenta, which
- *  shows once several stand in one list: those turn to the others' hue. */
-const HUE = 248;
-
-async function oneHue(id: string) {
-  const from = join(root, `public/form-art/${id}.webp`);
-  if (!existsSync(from)) throw new Error(`no drawing of ${id}`);
-  const { data, info } = await sharp(from)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  for (let i = 0; i < data.length; i += 4) {
-    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-    const max = Math.max(r, g, b);
-    const spread = max - Math.min(r, g, b);
-    if (spread < 12) continue;
-    // Blue or red leads and green is least: purple, on to magenta.
-    const hue = max === b ? 240 + (60 * (r - g)) / spread : 330;
-    if (g > r || g > b || max !== b || hue <= HUE + 4) continue;
-    // The same light, at the others' hue: red falls back towards green.
-    const red = g + ((HUE - 240) / 60) * spread;
-    const lost = 0.3 * (r - red);
-    data[i] = Math.min(255, red + lost);
-    data[i + 1] = Math.min(255, g + lost);
-  }
-  return sharp(data, {
-    raw: { width: info.width, height: info.height, channels: 4 },
-  });
-}
-
 /** The lifts of the session a visitor logs. */
 const SESSION = ["squat", "bench-press", "pull-ups", "romanian-deadlift"];
 
@@ -92,7 +69,8 @@ for (const swaps of Object.values(SWAPS))
   for (const swap of swaps) thumbs.add(swap.toId);
 let bytes = 0;
 for (const id of thumbs) {
-  const drawing = await (await oneHue(id)).png().toBuffer();
+  const drawing = join(root, `public/form-art/${id}.webp`);
+  if (!existsSync(drawing)) throw new Error(`no drawing of ${id}`);
   const file = async (name: string, size: number, quality: number) => {
     const info = await sharp(drawing)
       .trim()

@@ -3,7 +3,7 @@
 @layer components {
   .lift-figure {
     position: relative;
-    aspect-ratio: 720 / 1138;
+    aspect-ratio: 720 / 1097;
     content-visibility: auto;
   }
   .lift-figure img {

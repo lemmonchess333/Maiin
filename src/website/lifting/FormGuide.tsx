@@ -25,7 +25,7 @@ const POSES: Record<
 > = {
   squat: {
     width: 720,
-    height: 1138,
+    height: 1097,
     poses: [squat1, squat2, squat3, squat4],
     short: "Squat",
   },

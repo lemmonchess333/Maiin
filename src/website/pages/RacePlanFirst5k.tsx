@@ -43,7 +43,8 @@ export default function RacePlanFirst5k() {
         <div className="site-container">
           <PlansCrumb />
           <SiteHeadline className="max-w-[11em]">
-            From a one-minute run to 30 minutes
+            From a <span className="whitespace-nowrap">one-minute</span> run to
+            30 minutes
           </SiteHeadline>
           <p className="site-lede mt-5 mb-8 max-w-[36em] text-muted-foreground md:mt-7 md:mb-12">
             {capital(STAGES)} stages, from one-minute runs with walks to 30

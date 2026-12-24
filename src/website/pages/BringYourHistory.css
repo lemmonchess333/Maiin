@@ -1,8 +1,5 @@
 @layer components {
   /* Balanced, a phone's middle line is "you’ve" alone. */
-  .bring-opening h1 {
-    text-wrap: pretty;
-  }
   .from-apps > div {
     display: flex;
     flex-wrap: wrap;

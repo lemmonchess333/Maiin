@@ -10,7 +10,7 @@ import bottom from "@/website/home/art/squat-4.webp";
 const MOVING = [lower, low, bottom];
 const SIZE = {
   width: 720,
-  height: 1138,
+  height: 1097,
   decoding: "async",
   draggable: false,
 } as const;
