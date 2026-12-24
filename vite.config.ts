@@ -21,6 +21,8 @@ const isCapacitor = process.env.CAPACITOR_BUILD === "true";
 // HOSTING_TARGET=firebase for the root-based website (websiteEntryPlugin).
 // GitHub Pages serves the whole app under /Maiin/, the development surface.
 const isFirebaseHosting = process.env.HOSTING_TARGET === "firebase";
+/** This build is the website, not the app. */
+const isWebsite = isFirebaseHosting && !isCapacitor;
 
 /**
  * Plugin that emits `dist/TROPOS_E2E_BUILD_DO_NOT_DEPLOY` whenever
@@ -115,7 +117,7 @@ function firstPaintFontsPlugin(): Plugin {
         return firstPaintFontPreloads(
           Object.keys(ctx.bundle ?? {}),
           base,
-          isFirebaseHosting ? WEBSITE_FIRST_PAINT_FONTS : FIRST_PAINT_FONTS
+          isWebsite ? WEBSITE_FIRST_PAINT_FONTS : FIRST_PAINT_FONTS
         );
       },
     },
@@ -208,15 +210,12 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     releaseDebugTokenGuard(),
     telemetryMeterPlugin(),
-    universalLinksPlugin(
-      process.env.IOS_APP_ID_PREFIX,
-      isFirebaseHosting && !isCapacitor
-    ),
+    universalLinksPlugin(process.env.IOS_APP_ID_PREFIX, isWebsite),
     // troposfit.com is the website, not the app (App1 Q52): the Hosting
     // build's index.html is website.html. Pages and the iPhone app keep
     // the app's index.html.
-    websiteEntryPlugin(import.meta.dirname, isFirebaseHosting && !isCapacitor),
-    websiteStylesPlugin(import.meta.dirname, isFirebaseHosting && !isCapacitor),
+    websiteEntryPlugin(import.meta.dirname, isWebsite),
+    websiteStylesPlugin(import.meta.dirname, isWebsite),
     shrinkFormFramesPlugin(),
     firstPaintFontsPlugin(),
     react(),
@@ -303,12 +302,24 @@ export default defineConfig(({ mode }) => ({
               minShareCount: 2,
               debugName: "leaf shared app helpers",
             },
-          ],
+          ].filter(
+            (group) => !isWebsite || !APP_ONLY_GROUPS.has(group.debugName)
+          ),
         },
       },
     },
   },
 }));
+
+/** The groups tuned to what the app's cold start and its tabs share. On the
+ *  website they put the native bridge and the app's helpers in every page's
+ *  first script for one or two pages' sake, so there the bundler places
+ *  those modules itself. */
+const APP_ONLY_GROUPS: ReadonlySet<string> = new Set([
+  "cold-start core runtime",
+  "leaf shared UI primitives",
+  "leaf shared app helpers",
+]);
 
 /** The chunk a module is pinned to, or undefined to let Rolldown place it.
  *  Only packages are pinned: the app's own code follows its imports. */

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import BrandMark from "@/components/ui/BrandMark";
 import { APP_STORE_URL } from "@/lib/publicLinks";
-import { cn } from "@/lib/utils";
+import { clsx } from "clsx";
 import SiteLink from "@/website/chrome/SiteLink";
 import WeekStrip from "@/website/chrome/WeekStrip";
 import { FOOT_COLUMNS } from "@/website/chrome/footPages";
@@ -112,7 +112,7 @@ export default function SiteHeader({
 
   return (
     <header
-      className={cn(
+      className={clsx(
         "site-header",
         (ground === "photo" || place?.dark) && "dark"
       )}

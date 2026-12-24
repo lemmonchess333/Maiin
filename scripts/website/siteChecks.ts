@@ -1,0 +1,299 @@
+/**
+ * What `check-site.ts` asks of a page beyond answering: its budgets, axe,
+ * Reduce Motion, no script, and the parts a keyboard works. Each returns
+ * what is wrong, in words, or nothing.
+ */
+import { gzipSync } from "node:zlib";
+import AxeBuilder from "@axe-core/playwright";
+import type { Page, Response } from "@playwright/test";
+
+const kB = (bytes: number) => Math.round(bytes / 100) / 10;
+
+/** Gzipped, in kilobytes, as Hosting would send them at worst. Lower these
+ *  as pages get lighter; raise one only with the reason in the pull
+ *  request. */
+const BUDGET = {
+  script: { home: 105, other: 95 },
+  sharedStyles: 24,
+  pageStyles: 8,
+  fonts: 60,
+  /** Before anything is scrolled. */
+  pictures: { 393: 150, 1440: 320 } as Record<number, number>,
+  /** How far content may jump while a page arrives and is scrolled. */
+  shift: 0.02,
+};
+
+/** How tall a page may be before it says so: a warning, not a failure. */
+const LONG = {
+  home: { 393: 11_000, 1440: 11_600 } as Record<number, number>,
+  other: 14_200,
+};
+
+/** Libraries of the app's that no marketing page needs. */
+const NOT_HERE =
+  /\/(maplibre|firebase|capacitor|three|charts|barcode|site-account)[-.\w]*\.js$/;
+
+/** The app's own legal pages are shared with it, words and weight. */
+const LEGAL = ["/privacy", "/terms"];
+/** Pages that sign a person in have their own, larger budget. */
+const SIGNS_IN = ["/pro/buy", "/account"];
+
+export async function budgetProblems(
+  page: Page,
+  origin: string,
+  path: string,
+  refused: readonly string[]
+): Promise<{ problems: string[]; line: string }> {
+  const width = page.viewportSize()?.width ?? 0;
+  const responses: Response[] = [];
+  page.on("response", (response) => responses.push(response));
+  await page.addInitScript(() => {
+    const at = window as unknown as { siteShift: number };
+    at.siteShift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as unknown as {
+        value: number;
+        hadRecentInput: boolean;
+      }[])
+        if (!entry.hadRecentInput) at.siteShift += entry.value;
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  await page.goto(origin + path, { waitUntil: "networkidle" });
+
+  const size = { script: 0, shared: 0, own: 0, fonts: 0, pictures: 0 };
+  const names: string[] = [];
+  for (const response of responses.splice(0)) {
+    if (response.status() !== 200) continue;
+    const url = new URL(response.url());
+    const body = await response.body().catch(() => Buffer.alloc(0));
+    const type = response.request().resourceType();
+    if (/\.js$/.test(url.pathname)) {
+      size.script += gzipSync(body).length;
+      names.push(url.pathname);
+    } else if (/\.css$/.test(url.pathname)) {
+      const shared = /\/website-[^/]+\.css$/.test(url.pathname);
+      size[shared ? "shared" : "own"] += gzipSync(body).length;
+    } else if (/\.woff2$/.test(url.pathname)) size.fonts += body.length;
+    else if (type === "image") size.pictures += body.length;
+  }
+
+  // Through the page once, for what arrives late.
+  const height = await page.evaluate(async () => {
+    const step = window.innerHeight * 0.8;
+    for (let y = 0; y < document.body.scrollHeight; y += step) {
+      window.scrollTo({ top: y, behavior: "instant" });
+      await new Promise((done) => setTimeout(done, 60));
+    }
+    return document.documentElement.scrollHeight;
+  });
+  const shift = await page.evaluate(
+    () => (window as unknown as { siteShift: number }).siteShift
+  );
+
+  const problems: string[] = [];
+  const over = (what: string, bytes: number, budget: number) => {
+    if (kB(bytes) > budget)
+      problems.push(`${what} ${kB(bytes)} kB, over ${budget} kB`);
+  };
+  const home = path === "/";
+  if (!LEGAL.includes(path) && !SIGNS_IN.includes(path)) {
+    over(
+      "script",
+      size.script,
+      home ? BUDGET.script.home : BUDGET.script.other
+    );
+    for (const name of names)
+      if (NOT_HERE.test(name)) problems.push(`it loads ${name}`);
+  }
+  over("shared styles", size.shared, BUDGET.sharedStyles);
+  over("the page's styles", size.own, BUDGET.pageStyles);
+  over("fonts", size.fonts, BUDGET.fonts);
+  over("first pictures", size.pictures, BUDGET.pictures[width]);
+  // The app's legal shell reads its list of sections from the page once a
+  // script runs (`LegalPage`), which is one jump of a line's height.
+  if (shift > (LEGAL.includes(path) ? 0.15 : BUDGET.shift))
+    problems.push(`its content jumps by ${shift.toFixed(3)}`);
+  for (const url of refused) problems.push(`it asks for ${url}`);
+  const long = home ? LONG.home[width] : LONG.other;
+  if (height > long)
+    console.log(`  long: ${path} is ${height} px at ${width}, over ${long}`);
+  return {
+    problems,
+    line: `script ${kB(size.script)}, styles ${kB(size.shared)} + ${kB(size.own)}, fonts ${kB(size.fonts)}, pictures ${kB(size.pictures)} kB, ${height} px`,
+  };
+}
+
+export async function axeProblems(page: Page, url: string): Promise<string[]> {
+  await page.goto(url, { waitUntil: "networkidle" });
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+  return violations.map(
+    (v) =>
+      `${v.id}: ${v.help} (${v.nodes
+        .slice(0, 3)
+        .map((n) => n.target.join(" "))
+        .join(", ")})`
+  );
+}
+
+/** With Reduce Motion nothing is moving, at the top or part way down. */
+export async function reducedMotionProblems(
+  page: Page,
+  url: string
+): Promise<string[]> {
+  await page.goto(url, { waitUntil: "networkidle" });
+  return page.evaluate(async () => {
+    const moving = new Set<string>();
+    for (let y = 0; y < document.body.scrollHeight; y += window.innerHeight) {
+      window.scrollTo({ top: y, behavior: "instant" });
+      await new Promise((done) => setTimeout(done, 80));
+      for (const animation of document.getAnimations()) {
+        const timing = animation.effect?.getComputedTiming();
+        // The app's rule cuts every animation to 0.01 ms.
+        if (Number(timing?.duration ?? 0) * (timing?.iterations ?? 1) < 20)
+          continue;
+        const el = (animation.effect as KeyframeEffect).target;
+        moving.add(`it moves: ${el?.tagName} ${el?.className.toString()}`);
+      }
+    }
+    return [...moving];
+  });
+}
+
+/** With no script the page still says what it is, leads somewhere, and
+ *  shows its pictures; Pro still says what it costs. */
+export async function scriptlessProblems(
+  page: Page,
+  origin: string,
+  path: string
+): Promise<string[]> {
+  await page.goto(origin + path);
+  const problems: string[] = [];
+  if (!(await page.locator("h1").isVisible())) problems.push("no headline");
+  const menu = page.locator(".site-menu > summary");
+  if ((await menu.count()) > 0) {
+    await menu.click();
+    if (!(await page.locator(".site-menu-panel").isVisible()))
+      problems.push("the menu does not open");
+  }
+  const text = await page.locator("main, #main").first().innerText();
+  if (text.length < 80) problems.push("the page is empty");
+  if (path === "/pro")
+    for (const price of ["£39.99", "£8.99"])
+      if (!text.includes(price)) problems.push(`no ${price}`);
+  if (/^\/race-plans\/./.test(path) && !/week/i.test(text))
+    problems.push("no plan");
+  return problems;
+}
+
+/** The header, its menu and the price card, by keyboard alone. */
+export async function keyboardProblems(
+  page: Page,
+  origin: string,
+  width: number
+): Promise<string[]> {
+  const problems: string[] = [];
+  const focused = () =>
+    page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      const box = el?.getBoundingClientRect();
+      const style = el ? getComputedStyle(el) : null;
+      return {
+        name: el?.getAttribute("aria-label") ?? el?.innerText.trim() ?? "",
+        seen: !!box && box.top >= 0 && box.width > 0,
+        ring: style?.outlineStyle !== "none",
+      };
+    });
+
+  await page.goto(`${origin}/pro`, { waitUntil: "networkidle" });
+  await page.keyboard.press("Tab");
+  const skip = await focused();
+  if (skip.name !== "Skip to the page" || !skip.seen)
+    problems.push(`the first Tab reaches "${skip.name}", not the way past`);
+  await page.keyboard.press("Enter");
+  if ((await page.evaluate(() => document.activeElement?.id)) !== "main")
+    problems.push("the way past does not reach the page");
+  // Past the header, the next stop is in the page: the chosen price.
+  await page.keyboard.press("Tab");
+  const terms = page.locator('[data-plan="monthly"]').first();
+  if (await terms.isVisible()) problems.push("a price's terms show unchosen");
+  await page.keyboard.press("ArrowDown");
+  if (!(await terms.isVisible()))
+    problems.push("the arrow keys do not choose the monthly price");
+
+  if (width < 1120) {
+    await page.locator(".site-menu > summary").focus();
+    await page.keyboard.press("Enter");
+    const panel = page.locator(".site-menu-panel");
+    if (!(await panel.isVisible())) problems.push("Enter opens no menu");
+    await page.keyboard.press("Tab");
+    const first = await focused();
+    if (first.name !== "Lifting" || !first.ring)
+      problems.push(`the menu starts at "${first.name}"`);
+    await page.keyboard.press("Escape");
+    if (await panel.isVisible()) problems.push("Escape leaves the menu open");
+    if ((await focused()).name !== "Menu")
+      problems.push("closing the menu loses the focus");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+  } else {
+    await page.locator(".site-nav a").first().focus();
+    await page.keyboard.press("Enter");
+  }
+  await page.waitForURL(`${origin}/lifting`);
+  await page
+    .waitForFunction(
+      () => document.activeElement?.tagName === "H1",
+      undefined,
+      { timeout: 5000 }
+    )
+    .catch(() => problems.push("a new page does not start at its headline"));
+  return problems;
+}
+
+/** Home's week: each day in turn is the one the header names, and a press
+ *  on a day goes to it. */
+export async function weekProblems(
+  page: Page,
+  origin: string
+): Promise<string[]> {
+  const problems: string[] = [];
+  await page.goto(`${origin}/`, { waitUntil: "networkidle" });
+  const strip = page.locator(".site-days");
+  if (await strip.isVisible()) problems.push("the days show before Monday");
+  const ids = await page.$$eval("[data-day]", (els) => els.map((el) => el.id));
+  if (ids.length !== 7) return [`${ids.length} days, not 7`];
+  await page.evaluate(() =>
+    document.getElementById("monday")?.scrollIntoView({ behavior: "instant" })
+  );
+  await strip.waitFor({ timeout: 3000 });
+  for (const id of ids) {
+    await strip.locator(`a[href="#${id}"]`).click();
+    const reached = await page
+      .waitForFunction(
+        (day) => {
+          const now = document.querySelector(".site-days [aria-current]");
+          const top = document.getElementById(day)?.getBoundingClientRect().top;
+          return (
+            now?.getAttribute("href") === `#${day}` && Math.abs(top ?? 999) < 8
+          );
+        },
+        id,
+        { timeout: 4000 }
+      )
+      .then(() => true)
+      .catch(() => false);
+    if (!reached) problems.push(`the header does not reach ${id}`);
+  }
+  await page.evaluate(() =>
+    window.scrollTo({
+      top: document.body.scrollHeight,
+      behavior: "instant",
+    })
+  );
+  await page.waitForTimeout(300);
+  if (await strip.isVisible()) problems.push("the days stay past Sunday");
+  return problems;
+}

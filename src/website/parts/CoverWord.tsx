@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { cn } from "@/lib/utils";
+import { clsx } from "clsx";
 import { COVER_WORDS, type CoverWordName } from "@/website/art/coverWords";
 
 export type CoverTone = "lift" | "run" | "food" | "rest" | "ink" | "white";
@@ -27,7 +27,7 @@ export default function CoverWord({
 }) {
   const art = COVER_WORDS[word];
   return (
-    <As id={id} className={cn("relative leading-none", className)}>
+    <As id={id} className={clsx("relative leading-none", className)}>
       <span className="sr-only">{word}</span>
       <span
         aria-hidden="true"

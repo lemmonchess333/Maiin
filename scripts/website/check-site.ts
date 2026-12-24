@@ -1,11 +1,21 @@
 /**
- * Opens troposfit.com as Firebase Hosting would serve it, in Chromium, at
- * a phone's width (393 px) and a computer's (1440 px), and fails on what
- * the unit tests cannot see: a page that does not answer as its address
- * says it should, a console error (a failed hydration among them), a page
- * wider than the screen, or a picture that did not load.
+ * Opens troposfit.com as Firebase Hosting would serve it, in Chromium, from
+ * a small phone's width (320 px) to a computer's (1440 px), and fails on
+ * what the unit tests cannot see:
+ *
+ * - a page that does not answer as its address says it should, a console
+ *   error (a failed hydration among them), a page wider than the screen or
+ *   a picture that did not load;
+ * - a page over its budget of script, styles, fonts or first pictures, one
+ *   that asks another host for anything, or one whose content jumps as it
+ *   arrives (`siteChecks.ts`);
+ * - a page that says nothing without a script, that moves with Reduce
+ *   Motion on, or whose header, week and price card cannot be worked by
+ *   keyboard;
+ * - what axe finds wrong.
  *
  *   npm run build:hosting && npm run check:site
+ *   CHECK_SITE_ONLY=/pro,/running npm run check:site
  *
  * It serves `dist/` with `serveHosting.ts` (firebase.json's slashes,
  * rewrites and headers, and the real `publicPostPage` over one demo post)
@@ -18,7 +28,20 @@
 import { spawn } from "node:child_process";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type Page } from "@playwright/test";
+import {
+  chromium,
+  type Browser,
+  type BrowserContextOptions,
+  type Page,
+} from "@playwright/test";
+import {
+  axeProblems,
+  budgetProblems,
+  keyboardProblems,
+  reducedMotionProblems,
+  scriptlessProblems,
+  weekProblems,
+} from "./siteChecks";
 import {
   APP_ADDRESS_PREFIXES,
   NOT_FOUND_TITLE,
@@ -32,19 +55,25 @@ import {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const PORT = Number(process.env.CHECK_SITE_PORT ?? 5057);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
+/** Only these pages, while one is being built. */
+const ONLY = process.env.CHECK_SITE_ONLY?.split(",").filter(Boolean);
+const PAGES = SITE_PAGES.map((page) => page.path).filter(
+  (path) => !ONLY || ONLY.includes(path)
+);
+const WIDTHS = [320, 393, 768, 1440];
+const heightOf = (width: number) =>
+  width === 1440 ? 900 : width === 768 ? 1024 : width === 393 ? 852 : 568;
 const HOME_TITLE = sitePage("home").title;
 /** A shared post's page names the post, not the website (WebsiteRoutes). */
 const POST_TITLE = "Tropos";
 
-/** Every page, each with its slash, a page by its file's name, every
+/** Each page with its slash, a page by its file's name, every
  *  address of the app's, the addresses a link hands out, a shared post
  *  and one nobody hands out. */
-function addresses(): string[] {
+function otherAddresses(): string[] {
   const out = new Set<string>();
-  for (const page of SITE_PAGES) {
-    out.add(page.path);
+  for (const page of SITE_PAGES)
     if (page.path !== "/") out.add(`${page.path}/`);
-  }
   out.add("/index.html");
   out.add("/lifting/index.html");
   for (const prefix of APP_ADDRESS_PREFIXES) {
@@ -56,6 +85,8 @@ function addresses(): string[] {
   out.add("/space/brighton-marathon/post/p1");
   out.add("/activity/demo-run");
   out.add("/activity/no-such-post");
+  out.add("/pro/buy");
+  out.add("/account");
   out.add("/blog");
   out.add("/no-such-page/deeper");
   return [...out];
@@ -114,6 +145,10 @@ async function brokenPictures(page: Page): Promise<string[]> {
   );
 }
 
+const LOST = "the browser did not answer";
+const LOST_TAB =
+  /did not answer|crashed|has been closed|browser has disconnected/i;
+
 async function check(page: Page, address: string): Promise<string[]> {
   const want = expected(address);
   const errors: string[] = [];
@@ -147,6 +182,7 @@ async function check(page: Page, address: string): Promise<string[]> {
     for (const src of await brokenPictures(page))
       problems.push(`picture did not load: ${src}`);
   } catch (error) {
+    if (LOST_TAB.test(String(error))) throw error;
     problems.push(String(error));
   } finally {
     page.off("console", onConsole);
@@ -175,43 +211,142 @@ const server = spawn(
 );
 
 let failed = 0;
-try {
-  await waitForServer();
-  const browser = await chromium.launch(
+let passed = 0;
+function report(what: string, problems: readonly string[]): void {
+  if (problems.length === 0) {
+    passed++;
+    console.log(`✓ ${what}`);
+  } else {
+    failed++;
+    console.log(`✗ ${what}\n    ${problems.join("\n    ")}`);
+  }
+}
+
+const launch = () =>
+  chromium.launch(
     process.env.PW_CHROMIUM
       ? { executablePath: process.env.PW_CHROMIUM }
       : undefined
   );
-  try {
-    for (const width of [393, 1440]) {
+let browser: Browser | null = null;
+
+/** The longest one check takes, on a slow machine. */
+const LIMIT = 90_000;
+
+/**
+ * One check, in a window of its own that reaches nothing off the served
+ * build: no production, no font host. A machine short of memory ends a
+ * tab, and what was asked of it then never answers, which says nothing of
+ * the page: so a check has a limit, and a lost one runs again in a new
+ * browser.
+ */
+async function inWindow<T>(
+  width: number,
+  options: BrowserContextOptions,
+  look: (page: Page, refused: readonly string[]) => Promise<T>
+): Promise<T> {
+  for (let go = 1; ; go++) {
+    let timer: NodeJS.Timeout | undefined;
+    const lost = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(LOST)), LIMIT);
+    });
+    lost.catch(() => undefined);
+    try {
+      browser ??= await launch();
       const context = await browser.newContext({
-        viewport: { width, height: width === 393 ? 852 : 900 },
+        viewport: { width, height: heightOf(width) },
+        ...options,
       });
-      // Nothing off the served build: no production, no font host.
-      await context.route("**/*", (route) =>
-        route.request().url().startsWith(ORIGIN)
-          ? route.continue()
-          : route.abort()
-      );
-      const page = await context.newPage();
-      for (const address of addresses()) {
-        const problems = await check(page, address);
-        if (problems.length) {
-          failed++;
-          console.log(`✗ ${width} ${address}\n    ${problems.join("\n    ")}`);
-        } else {
-          console.log(`✓ ${width} ${address}`);
-        }
-      }
+      const refused: string[] = [];
+      await context.route("**/*", (route) => {
+        const url = route.request().url();
+        if (url.startsWith(ORIGIN)) return route.continue();
+        refused.push(url);
+        return route.abort();
+      });
+      const found = await Promise.race([
+        look(await context.newPage(), refused),
+        lost,
+      ]);
       await context.close();
+      return found;
+    } catch (error) {
+      if (go === 3 || !LOST_TAB.test(String(error))) throw error;
+      console.log(`  the browser was lost; again (${go})`);
+      const old = browser;
+      browser = null;
+      await Promise.race([
+        old?.close().catch(() => undefined),
+        new Promise((done) => setTimeout(done, 5000)),
+      ]);
+    } finally {
+      clearTimeout(timer);
     }
-  } finally {
-    await browser.close();
   }
+}
+
+/** What went wrong, for a check that threw. */
+const orThrown = (error: unknown) => [String(error).slice(0, 300)];
+
+try {
+  await waitForServer();
+  for (const width of WIDTHS) {
+    // An address that only leads to a page is the same at every width.
+    const at = width === 393 && !ONLY ? [...PAGES, ...otherAddresses()] : PAGES;
+    for (const address of at)
+      report(
+        `${width} ${address}`,
+        await inWindow(width, {}, (page) => check(page, address)).catch(
+          orThrown
+        )
+      );
+  }
+
+  for (const path of PAGES) {
+    const url = ORIGIN + path;
+    for (const width of [393, 1440]) {
+      const { problems, line } = await inWindow(width, {}, (page, refused) =>
+        budgetProblems(page, ORIGIN, path, refused)
+      ).catch((error) => ({ problems: orThrown(error), line: "not measured" }));
+      report(`budget ${width} ${path}: ${line}`, problems);
+    }
+    report(
+      `axe ${path}`,
+      await inWindow(393, {}, (page) => axeProblems(page, url)).catch(orThrown)
+    );
+    report(
+      `reduced motion ${path}`,
+      await inWindow(393, { reducedMotion: "reduce" }, (page) =>
+        reducedMotionProblems(page, url)
+      ).catch(orThrown)
+    );
+    report(
+      `no script ${path}`,
+      await inWindow(393, { javaScriptEnabled: false }, (page) =>
+        scriptlessProblems(page, ORIGIN, path)
+      ).catch(orThrown)
+    );
+  }
+
+  if (!ONLY || ONLY.includes("/"))
+    for (const width of [393, 1440]) {
+      report(
+        `keyboard ${width}`,
+        await inWindow(width, {}, (page) =>
+          keyboardProblems(page, ORIGIN, width)
+        ).catch(orThrown)
+      );
+      report(
+        `the week ${width}`,
+        await inWindow(width, {}, (page) => weekProblems(page, ORIGIN)).catch(
+          orThrown
+        )
+      );
+    }
+  await browser?.close();
 } finally {
   server.kill();
 }
 
-const total = addresses().length * 2;
-console.log(`check-site: ${total - failed} of ${total} passed`);
+console.log(`check-site: ${passed} of ${passed + failed} passed`);
 if (failed) process.exit(1);

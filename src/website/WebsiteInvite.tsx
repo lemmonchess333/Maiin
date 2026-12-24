@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { Copy, UserPlus } from "lucide-react";
-import { Button } from "@/components/ui/Button";
 import { formatInviteCode } from "@/lib/inviteCode";
 import { lookupInviterName } from "@/website/inviterName";
 
@@ -74,14 +73,14 @@ export default function WebsiteInvite({ code }: { code: string }) {
           <p className="font-mono tabular-nums font-semibold select-all">
             {formatInviteCode(code)}
           </p>
-          <Button
-            variant="outline"
-            className="max-w-full"
+          <button
+            type="button"
+            className="site-button site-button--small site-button--quiet max-w-full"
             onClick={() => void copyCode()}
-            leftIcon={<Copy className="size-4" aria-hidden="true" />}
           >
+            <Copy className="size-4" aria-hidden="true" />
             Copy invite code
-          </Button>
+          </button>
         </div>
         <p className="text-muted-foreground">
           After installing, paste it into “Invited by a friend?” during setup.

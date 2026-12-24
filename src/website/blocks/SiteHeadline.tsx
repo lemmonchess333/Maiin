@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { clsx } from "clsx";
 import { takePageMove } from "@/website/pageMove";
 
 /**
@@ -36,7 +36,7 @@ export default function SiteHeadline({
       ref={heading}
       id={id}
       tabIndex={-1}
-      className={cn("site-h1", className)}
+      className={clsx("site-h1", className)}
     >
       {children}
     </h1>

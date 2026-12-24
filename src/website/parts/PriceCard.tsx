@@ -7,7 +7,7 @@ import {
   yearlySavingPercent,
   type ProPlan,
 } from "@/lib/proPlans";
-import { cn } from "@/lib/utils";
+import { clsx } from "clsx";
 import AppStoreBadge from "@/website/AppStoreBadge";
 
 /** The line under a plan's price, worked out from the plans themselves. */
@@ -45,7 +45,7 @@ export default function PriceCard({
 }) {
   const name = useId();
   return (
-    <div className={cn("site-card site-price", className)}>
+    <div className={clsx("site-card site-price", className)}>
       <fieldset>
         <legend className="sr-only">How often you pay</legend>
         {PRO_PLANS.map((plan) => (

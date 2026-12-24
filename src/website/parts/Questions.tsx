@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { clsx } from "clsx";
 
 export interface Question {
   /** The address that opens it: `/help#cancel`. */
@@ -28,7 +28,7 @@ export default function Questions({
   className?: string;
 }) {
   return (
-    <section className={cn("site-section", className)}>
+    <section className={clsx("site-section", className)}>
       <div className="site-container">
         <div className="mx-auto max-w-[760px]">
           <h2 className="site-h2 mb-6 md:mb-8">{title}</h2>

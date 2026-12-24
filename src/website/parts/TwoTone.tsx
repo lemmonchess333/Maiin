@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { clsx } from "clsx";
 
 const SIZES = {
   body: "",
@@ -23,7 +23,7 @@ export default function TwoTone({
   className?: string;
 }) {
   return (
-    <p className={cn("site-two-tone", SIZES[size], className)}>
+    <p className={clsx("site-two-tone", SIZES[size], className)}>
       <b>{lead}</b>
       {children && <> {children}</>}
     </p>

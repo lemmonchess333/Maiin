@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { cn } from "@/lib/utils";
+import { clsx } from "clsx";
 import { sitePhoto, type SitePhotoName } from "@/website/photos";
 
 /**
@@ -35,7 +35,7 @@ export default function SportPhoto({
   const photo = sitePhoto(name);
   return (
     <span
-      className={cn("site-photo", className)}
+      className={clsx("site-photo", className)}
       data-tint={tint}
       style={
         {

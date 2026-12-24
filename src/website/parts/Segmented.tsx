@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { clsx } from "clsx";
 
 /**
  * One of a few short choices, side by side. Native radios, so the arrow
@@ -23,7 +23,7 @@ export default function Segmented<T extends string>({
 }) {
   const name = useId();
   return (
-    <fieldset className={cn("min-w-0", className)}>
+    <fieldset className={clsx("min-w-0", className)}>
       <legend
         className={showLabel ? "mb-2 text-base font-semibold" : "sr-only"}
       >

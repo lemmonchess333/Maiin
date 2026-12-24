@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { clsx } from "clsx";
 
 export interface ChoiceOption<T extends string> {
   value: T;
@@ -29,7 +29,7 @@ export default function Choice<T extends string>({
 }) {
   const name = useId();
   return (
-    <fieldset className={cn("min-w-0", className)}>
+    <fieldset className={clsx("min-w-0", className)}>
       <legend className="sr-only">{label}</legend>
       <div className="grid gap-1">
         {options.map((option) => (
