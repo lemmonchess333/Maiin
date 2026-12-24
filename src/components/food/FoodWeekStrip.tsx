@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import WeekDayLetter from "@/components/ui/WeekDayLetter";
 import type { FoodWeekDay } from "@/lib/foodWeek";
@@ -67,7 +68,7 @@ function eatingLabel(day: FoodWeekDay): string {
  * 3.6 to 1 on the page. `--nutrition-strong`, which these bars were, is
  * the step for words, and read as brown beside the orange.
  */
-export default function FoodWeekStrip({
+function FoodWeekStrip({
   days,
   onSelect,
 }: {
@@ -149,3 +150,7 @@ export default function FoodWeekStrip({
     </div>
   );
 }
+
+/* Memoised: Food draws again on every letter typed in its box, and this
+   changes only with the day's data. */
+export default memo(FoodWeekStrip);

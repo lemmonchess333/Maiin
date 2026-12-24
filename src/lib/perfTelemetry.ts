@@ -463,7 +463,13 @@ export function recordFrameSample(dtMs: number, route?: string): void {
   const rounded = Math.round(dtMs);
   const isJank = dtMs > JANK_FRAME_MS;
   const isSevere = dtMs > SEVERE_FRAME_MS;
-  const nextRoute = route ? redactPagePath(route) : currentRedactedRoute();
+  // Read for a new worst frame only: this runs on every frame after a tap.
+  const nextRoute =
+    rounded > framesTotal.maxFrameMs || rounded > framesDelta.maxFrameMs
+      ? route
+        ? redactPagePath(route)
+        : currentRedactedRoute()
+      : null;
 
   framesTotal = {
     totalFrames: framesTotal.totalFrames + 1,
