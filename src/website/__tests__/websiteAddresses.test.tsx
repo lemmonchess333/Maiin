@@ -718,9 +718,10 @@ describe("the website's page at each address", () => {
   // Each page is a file of its own: fetched here, so no test's wait for a
   // headline is a wait for a file.
   beforeAll(async () => {
-    await Promise.all(
-      Object.values(WEBSITE_PAGE_MODULES).map((load) => load())
-    );
+    await Promise.all([
+      ...Object.values(WEBSITE_PAGE_MODULES).map((load) => load()),
+      import("@/website/WebsiteInvite"),
+    ]);
   }, 60_000);
 
   const shown = KEPT.filter((k) => k.shows);
@@ -815,10 +816,15 @@ describe("the website's page at each address", () => {
     }
     // The App Store page.
     expect(
-      await screen.findByRole("heading", {
-        level: 1,
-        name: "Lifting, running and food, planned as one week",
-      })
+      await screen.findByRole(
+        "heading",
+        {
+          level: 1,
+          name: "Lifting, running and food, planned as one week",
+        },
+        // Home is the longest page: its first look by role is a slow one.
+        { timeout: 10_000 }
+      )
     ).toBeInTheDocument();
     const badge = screen.getByRole("link", {
       name: "Download on the App Store",

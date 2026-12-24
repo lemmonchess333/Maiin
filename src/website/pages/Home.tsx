@@ -2,11 +2,10 @@ import "./Home.css";
 // The styles of the two parts fetched on their own: their HTML is here first.
 import "@/website/parts/RouteFlight.css";
 import "@/website/parts/VoiceClip.css";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { ArrowRight, Mail, MapPin } from "lucide-react";
 import AppStoreBadge from "@/website/AppStoreBadge";
-import WebsiteInvite from "@/website/WebsiteInvite";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import HeroWeek, { type HeroPlanWeek } from "@/website/blocks/HeroWeek";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
@@ -35,7 +34,26 @@ import Segmented from "@/website/parts/Segmented";
 import { sitePage } from "@/website/sitePages";
 import { useLandingContext } from "@/website/useLandingContext";
 import { usePageHead } from "@/website/usePageHead";
+import { landingContext } from "@/website/websiteAddress";
 import { landingHead } from "@/website/websiteHead";
+
+/** Fetched only by a visitor a friend's invite brought. If it cannot be,
+ *  the code still has to be there: nothing else on the page holds it. */
+const loadInvite = () =>
+  import("@/website/WebsiteInvite").catch(() => ({
+    default: ({ code }: { code: string }) => (
+      <p className="text-lg">
+        A friend’s invite code: <b className="select-all">{code}</b>
+      </p>
+    ),
+  }));
+const WebsiteInvite = lazy(loadInvite);
+// Asked for with the page's own script, so the card is not a step behind.
+if (
+  typeof window !== "undefined" &&
+  landingContext(window.location.pathname, window.location.search).invite
+)
+  void loadInvite();
 
 const RACES = [
   { value: "5k", label: "5K" },
@@ -165,7 +183,9 @@ export default function Home() {
           )}
           {invite && (
             <div className="mb-8 max-w-[40rem]">
-              <WebsiteInvite code={invite} />
+              <Suspense>
+                <WebsiteInvite code={invite} />
+              </Suspense>
             </div>
           )}
           <SiteHeadline>
