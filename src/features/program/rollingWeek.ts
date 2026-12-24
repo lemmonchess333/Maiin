@@ -9,8 +9,10 @@ import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { getWeeklyRunTarget, type ScheduleDay } from "@/lib/scheduleUtils";
 import {
   comingBackOn,
+  type ComingBack,
   type DatedRun,
   type LayoffClass,
+  type PlannedRunsRecord,
 } from "./layoffDetection";
 import {
   cameThroughStarter,
@@ -119,6 +121,8 @@ export function rollingWeeksFrom(input: {
   newRunnerUntil?: string | null;
   /** Run24 (8): the plan's first quality week (`RunPlan.qualityFrom`). */
   qualityFrom?: string | null;
+  /** A2: the return the plan was last built for (`RunPlan.comingBack`). */
+  comingBack?: ComingBack | null;
 }): ScheduledRunDay[][] {
   const runner = rollingRunnerOf(input.profile);
   return generateRollingPlan({
@@ -141,6 +145,7 @@ export function rollingWeeksFrom(input: {
     qualityFrom: input.qualityFrom ?? null,
     recentRuns: input.recentRuns,
     recentRunsAsOf: input.recentRunsAsOf,
+    comingBack: input.comingBack,
   });
 }
 
@@ -251,6 +256,8 @@ export function regenerateRollingPlan(input: {
   recentLayoff: LayoffClass;
   recentRuns: readonly DatedRun[] | null;
   recentRunsAsOf?: string;
+  /** Required, as on `regenerateRacePlan`: the programme as it stands. */
+  record: PlannedRunsRecord | null;
   prior?: {
     runDays: readonly ScheduledRunDay[];
     manualCompletions?: Record<string, ManualCompletion>;
@@ -292,6 +299,14 @@ export function regenerateRollingPlan(input: {
     input.qualityFrom,
     input.recentRuns
   );
+  /** The return from a break the runs show, which the week is built for. */
+  const comingBack = input.recentRuns
+    ? comingBackOn(
+        input.recentRuns,
+        input.recentRunsAsOf ?? input.currentDate,
+        input.record
+      )
+    : null;
   const generate = (from: { currentDate: string; weekStart: string }) => ({
     weeks: generateRollingPlan({
       goal: input.goal,
@@ -310,12 +325,9 @@ export function regenerateRollingPlan(input: {
       qualityFrom,
       recentRuns: input.recentRuns,
       recentRunsAsOf: input.recentRunsAsOf,
+      comingBack,
     }),
   });
-  /** The return from a break the runs show, which the week is built for. */
-  const comingBack = input.recentRuns
-    ? comingBackOn(input.recentRuns, input.recentRunsAsOf ?? input.currentDate)
-    : null;
   let runDays: ScheduledRunDay[];
   let weekStart = input.weekStart;
   let manualCompletions: Record<string, ManualCompletion> | undefined;

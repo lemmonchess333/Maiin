@@ -1,4 +1,5 @@
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
+import { returnRunWhy } from "@/lib/returnRunWhy";
 import { weekDone } from "@/lib/trainingWeek";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import {
@@ -1074,6 +1075,12 @@ export default function ProgrammeRunSection({
           rolling: selectedRun.runDay.weekKey
             ? rollingContexts?.get(selectedRun.runDay.weekKey)
             : null,
+          returning: returnRunWhy(
+            selectedRun.runDay,
+            runDays,
+            programState?.runPlan?.comingBack,
+            unit
+          ),
         })
       : { purpose: null, weekLabel: null };
   // Non-breaking spaces: on a narrow card the eyebrow breaks before the

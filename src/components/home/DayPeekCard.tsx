@@ -1,4 +1,5 @@
 import { DURATION_BASE, DURATION_FAST, EASE_OUT } from "@/lib/motion";
+import { returnRunWhy } from "@/lib/returnRunWhy";
 import { liftDayNameIn } from "@/lib/liftDayLabel";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunAbout from "@/components/run/RunAbout";
@@ -512,6 +513,14 @@ export default function DayPeekCard({
           rolling: resolved.run.runDay?.weekKey
             ? rollingContexts?.get(resolved.run.runDay.weekKey)
             : null,
+          returning:
+            resolved.run.runDay &&
+            returnRunWhy(
+              resolved.run.runDay,
+              programState?.runDays,
+              programState?.runPlan?.comingBack,
+              unit
+            ),
         }).purpose
       : null;
   // Q5 P69 — extras on the Home peek surface. Cap-at-2 (P71)

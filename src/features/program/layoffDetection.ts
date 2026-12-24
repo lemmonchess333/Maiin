@@ -354,38 +354,173 @@ export function inFirstWeeksBack(
   );
 }
 
-/** A runner's return from a break of `LAYOFF_DETRAINED_DAYS` or more, as
- *  their runs show it on a day (A1, 23 December 2026). Kept on the plan its
- *  week was built for (`RunPlan.comingBack`). */
+/*
+ * A2 (23 December 2026): how a return from a break is eased, from the days
+ * off and the planned runs missed in them. `returnWeek.ts` says what the
+ * weeks then hold.
+ */
+
+/**
+ * How a return is eased, mildest first.
+ *
+ *   - `hold`      the same kinds of run, no hard session above the last one
+ *                 done and no first race-pace session;
+ *   - `eased`     a week of easy running with a few strides, then a week
+ *                 with one hard session;
+ *   - `detrained` the return week after three weeks or more off (Run15).
+ */
+export type ReturnStep = "hold" | "eased" | "detrained";
+
+/** The steps in order, for a rebuild that may only ever ease further. */
+export const RETURN_STEPS: readonly ReturnStep[] = [
+  "hold",
+  "eased",
+  "detrained",
+];
+
+/** Days off, short of `LAYOFF_DETRAINED_DAYS`, that ease the first week back
+ *  when `EASED_MISSED_RUNS` planned runs went by, and that ease it when one
+ *  did. Tropos heuristics: no trial sets a return step after 7 to 20 days
+ *  off. Fitness holds for weeks on far less running (Spiering 2021, doi
+ *  10.1519/jsc.0000000000003964, abstract), so one easier week costs
+ *  little. */
+export const EASED_GAP_DAYS = 10;
+export const EASED_LONG_GAP_DAYS = 14;
+
+/** Planned runs missed that make a week or more off a break. One missed
+ *  Wednesday is a seven-day gap for someone who runs twice a week, and is
+ *  not one. A Tropos heuristic. */
+export const EASED_MISSED_RUNS = 2;
+
+/** The step for `daysOff` days between runs with `missed` planned runs in
+ *  them, or "none". */
+export function returnEase(
+  daysOff: number,
+  missed: number
+): ReturnStep | "none" {
+  if (daysOff >= LAYOFF_DETRAINED_DAYS) return "detrained";
+  if (daysOff >= EASED_LONG_GAP_DAYS && missed >= 1) return "eased";
+  if (missed < EASED_MISSED_RUNS) return "none";
+  if (daysOff >= EASED_GAP_DAYS) return "eased";
+  return daysOff >= LAYOFF_GAP_DAYS ? "hold" : "none";
+}
+
+/** A runner's return from a break, as their runs show it on a day. Kept on
+ *  the plan its week was built for (`RunPlan.comingBack`). */
 export interface ComingBack {
   /** The last day run before the break, "YYYY-MM-DD". */
   lastRun: string;
   /** The day of the first run after it, or the day asked about while they
    *  are still away: the plan reads them as coming back that day. */
   back: string;
+  step: ReturnStep;
+}
+
+/** A plan's planned runs, as the programme keeps them: this week's and the
+ *  weeks just ended (`runWeekHistory`). A `ProgramState` is one. */
+export interface PlannedRunsRecord {
+  runDays?: readonly PlannedRunDay[];
+  manualCompletions?: Readonly<Record<string, unknown>>;
+  runWeekHistory?: readonly {
+    runDays: readonly PlannedRunDay[];
+    manualCompletions?: Readonly<Record<string, unknown>>;
+  }[];
+  runPlan?: { comingBack?: ComingBack } | null;
+}
+interface PlannedRunDay {
+  id?: string;
+  date?: string;
+  completed?: boolean;
+  status?: string;
 }
 
 /**
- * The return the runs show on `asOfKey`: the latest gap of
- * `LAYOFF_DETRAINED_DAYS` or more between their days, the one still running
- * among them, while its re-entry lasts (`LAYOFF_REENTRY_DAYS` from the day
- * back). Null for anyone else, and with no run before the gap to count it
- * from.
+ * The planned runs that went by between `lastRun` and `back`, neither day
+ * counted: the days of the plan's own runs with none done. A run marked done
+ * by hand was run. One skipped was not, whatever the reason: this weighs the
+ * running missed, and says nothing about whose fault it was. A recovery or
+ * another week that planned no run misses none.
+ */
+export function missedPlannedRuns(
+  record: PlannedRunsRecord | null | undefined,
+  lastRun: string,
+  back: string
+): number {
+  if (!record) return 0;
+  const days = new Set<string>();
+  for (const week of [
+    ...(record.runWeekHistory ?? []),
+    {
+      runDays: record.runDays ?? [],
+      manualCompletions: record.manualCompletions,
+    },
+  ])
+    for (const run of week.runDays) {
+      if (!run.date || run.date <= lastRun || run.date >= back) continue;
+      if (
+        run.completed ||
+        run.status?.startsWith("completed") ||
+        (run.id && week.manualCompletions?.[run.id])
+      )
+        continue;
+      days.add(run.date);
+    }
+  return days.size;
+}
+
+/** How long after coming back a return still shapes a week: the week of
+ *  the return, and the two after it for one late in its week. */
+const COMING_BACK_DAYS = 21;
+
+/**
+ * The return the runs show on `asOfKey`: the latest break of
+ * `LAYOFF_GAP_DAYS` or more that the planned runs missed in it make one
+ * (`returnEase`), while it still shapes a week. The step the plan was last
+ * built with (`record.runPlan.comingBack`) stands where it is the harder
+ * one: a second break before the first return is over, or a week whose
+ * missed runs the plan no longer keeps, is not eased less for it.
  */
 export function comingBackOn(
-  runs: readonly DatedRun[] | null | undefined,
-  asOfKey: string
+  runs: readonly DatedRun[],
+  asOfKey: string,
+  record: PlannedRunsRecord | null | undefined
 ): ComingBack | null {
-  const days = [...new Set(runSessionDays(runs ?? []))]
+  const dates = [...new Set(runSessionDays(runs))]
     .filter((day) => day <= asOfKey)
     .sort();
-  for (let i = days.length - 1; i >= 0; i--) {
-    const back = days[i + 1] ?? asOfKey;
-    if (wholeDaysTo(back, asOfKey) > LAYOFF_REENTRY_DAYS) return null;
-    if (wholeDaysTo(days[i], back) >= LAYOFF_DETRAINED_DAYS)
-      return { lastRun: days[i], back };
+  let shown: ComingBack | null = null;
+  // The break still running first, then each one the runs have ended.
+  for (let i = dates.length - 1; i >= 0 && !shown; i--) {
+    const back = dates[i + 1] ?? asOfKey;
+    if (wholeDaysTo(back, asOfKey) > COMING_BACK_DAYS) break;
+    const daysOff = wholeDaysTo(dates[i], back);
+    if (daysOff < LAYOFF_GAP_DAYS) continue;
+    const step = returnEase(daysOff, missedPlannedRuns(record, dates[i], back));
+    if (step !== "none") shown = { lastRun: dates[i], back, step };
   }
-  return null;
+  const kept = record?.runPlan?.comingBack;
+  if (
+    !kept ||
+    kept.back > asOfKey ||
+    // Runs saved since (a watch's, days later) that fill the break in.
+    dates.some((day) => day > kept.lastRun && day < kept.back)
+  )
+    return shown;
+  if (!shown) {
+    // The day back is the first run's, where the plan was built for one
+    // while they were still away.
+    const back = dates.find((day) => day >= kept.back) ?? asOfKey;
+    return wholeDaysTo(back, asOfKey) <= COMING_BACK_DAYS
+      ? { ...kept, back }
+      : null;
+  }
+  const stillReturning =
+    kept.lastRun === shown.lastRun ||
+    wholeDaysTo(kept.back, shown.lastRun) < EASED_LONG_GAP_DAYS;
+  return stillReturning &&
+    RETURN_STEPS.indexOf(kept.step) > RETURN_STEPS.indexOf(shown.step)
+    ? { ...shown, step: kept.step }
+    : shown;
 }
 
 /*

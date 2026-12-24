@@ -41,7 +41,11 @@ import {
 } from "@/lib/dateHelpers";
 import { type DistanceUnit, resolveDistanceUnit } from "@/lib/distanceUnits";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
-import type { DatedRun, LayoffClass } from "./layoffDetection";
+import {
+  comingBackOn,
+  type DatedRun,
+  type LayoffClass,
+} from "./layoffDetection";
 import { rollingGoalOf, runWeekKeyOf } from "./programMaintenance";
 import type { ProgramState, ScheduledRunDay } from "./programTypes";
 import { weekHolds, type WeekHolds } from "./raceWeeksAhead";
@@ -228,6 +232,9 @@ function walkRollingWeeks(
     newRunnerUntil: planNewRunnerUntil(profile, state.runPlan),
     // Run24 (8): and its first quality week as the plan keeps it.
     qualityFrom: state.runPlan?.qualityFrom,
+    comingBack: input.recentRuns
+      ? comingBackOn(input.recentRuns, input.today, state)
+      : null,
   });
   ahead.forEach((runDays, offset) => {
     weeks.push(

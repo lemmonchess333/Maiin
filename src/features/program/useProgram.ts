@@ -527,6 +527,7 @@ export function useProgram() {
           const read = await recentRunsFor(user.uid, today);
           if (cancelled || auth.currentUser?.uid !== user.uid) return;
           const runs = regenerateRacePlan({
+            record: next,
             recentLayoff: read.layoff,
             recentRuns: read.runs,
             profile,
@@ -606,6 +607,7 @@ export function useProgram() {
           const read = await recentRunsFor(user.uid, today);
           if (cancelled || auth.currentUser?.uid !== user.uid) return;
           ({ runDays, runPlan } = regenerateRacePlan({
+            record: null,
             recentLayoff: read.layoff,
             recentRuns: read.runs,
             profile,
@@ -1243,8 +1245,8 @@ export function useProgram() {
     const liftsBehind =
       !!programState.liftWeekKey && programState.liftWeekKey < todayKeyG;
     if (runDayWeekKey >= todayKeyG && !liftsBehind) {
-      // A1: a break that passed three weeks since this week was built: its
-      // runs again from today, once.
+      // A1, A2: a break this week was not built for: its runs again from
+      // today.
       if (
         rebuiltOnReturn(programState, profile, today, recentLayoff, recentRuns)
       ) {

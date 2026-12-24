@@ -11,7 +11,10 @@ import { describe, expect, it } from "vitest";
 import type { UserProfile } from "@/lib/auth";
 import {
   absenceFromDays,
+  comingBackOn,
   layoffFromRuns,
+  missedPlannedRuns,
+  returnEase,
   runSessionDays,
   type DatedRun,
 } from "../layoffDetection";
@@ -162,5 +165,96 @@ describe("one rule for both sports", () => {
       liftingPlan(week(["rest", "run", "rest", "run", "rest", "rest", "rest"]))
     ).toBe(false);
     expect(liftingPlan(null)).toBe(false);
+  });
+});
+
+describe("how a return to running is eased (A2)", () => {
+  it.each([
+    // days off, planned runs missed, step
+    [6, 5, "none"],
+    [7, 1, "none"],
+    [7, 2, "hold"],
+    [9, 2, "hold"],
+    [9, 6, "hold"],
+    [10, 1, "none"],
+    [10, 2, "eased"],
+    [13, 2, "eased"],
+    [13, 1, "none"],
+    [14, 0, "none"],
+    [14, 1, "eased"],
+    [20, 1, "eased"],
+    [21, 0, "detrained"],
+    [60, 0, "detrained"],
+  ] as const)(
+    "%i days off, %i planned runs missed: %s",
+    (days, missed, step) => {
+      expect(returnEase(days, missed)).toBe(step);
+    }
+  );
+
+  const planned = (n: number, extra: object = {}) => ({
+    id: `run-${String(n)}`,
+    date: daysBefore(n),
+    completed: false,
+    status: "planned",
+    ...extra,
+  });
+
+  it("counts the planned runs between the last run and the first back, and no run done", () => {
+    const record = {
+      runDays: [planned(0), planned(2)],
+      runWeekHistory: [
+        {
+          runDays: [
+            planned(12),
+            planned(9, { status: "skipped" }),
+            planned(8, { completed: true, status: "completed_exact" }),
+            planned(6),
+          ],
+          manualCompletions: { "run-6": {} },
+        },
+      ],
+    };
+    // Days 9 and 2: 12 was the last run's day, 8 done, 6 marked done, 0 is
+    // today's, still to come.
+    expect(missedPlannedRuns(record, daysBefore(12), daysBefore(0))).toBe(2);
+    expect(missedPlannedRuns(null, daysBefore(12), daysBefore(0))).toBe(0);
+  });
+
+  it("two runs a week with one Wednesday missed is no return", () => {
+    // Sunday, then the Sunday after.
+    const record = { runDays: [planned(4), planned(0)] };
+    expect(comingBackOn([ran(0), ran(7)], daysBefore(0), record)).toBeNull();
+  });
+
+  it("a break with nothing planned in it is no return until three weeks", () => {
+    expect(comingBackOn([ran(18)], daysBefore(0), { runDays: [] })).toBeNull();
+    expect(comingBackOn([ran(21)], daysBefore(0), null)).toEqual({
+      lastRun: daysBefore(21),
+      back: daysBefore(0),
+      step: "detrained",
+    });
+  });
+
+  it("keeps the step the plan was built with once its weeks are no longer kept", () => {
+    const comingBack = {
+      lastRun: daysBefore(20),
+      back: daysBefore(6),
+      step: "eased" as const,
+    };
+    const runs = [ran(0), ran(6), ran(20)];
+    expect(
+      comingBackOn(runs, daysBefore(0), {
+        runDays: [],
+        runPlan: { comingBack },
+      })
+    ).toEqual(comingBack);
+    // Until a run saved later, from a watch, fills the break.
+    expect(
+      comingBackOn([...runs, ran(13)], daysBefore(0), {
+        runDays: [],
+        runPlan: { comingBack },
+      })
+    ).toBeNull();
   });
 });

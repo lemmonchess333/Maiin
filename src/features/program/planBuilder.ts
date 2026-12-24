@@ -96,11 +96,7 @@ import {
   raceLiftWeek,
 } from "./weekPrescription";
 import { mainRepAnchor } from "./roleTable";
-import {
-  deloadWeekKey,
-  easeWeekKey,
-  isSnapshotOfWeek,
-} from "./reductionWeek";
+import { deloadWeekKey, easeWeekKey, isSnapshotOfWeek } from "./reductionWeek";
 import { starterWeekFrom } from "./starterWeek";
 import { isRollingGoal, type RollingGoal } from "./rollingPlan";
 import {
@@ -131,6 +127,7 @@ import {
   standInForMissingKit,
   withoutKitSwapNotes,
 } from "./matchTemplate";
+import { comingBackOn } from "./layoffDetection";
 import { heldForInjury } from "./injurySubstitutions";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import {
@@ -1148,6 +1145,7 @@ function buildRunPlan(
         })
       : 0;
     const { runDays, runPlan } = regenerateRollingPlan({
+      record: input.existingState ?? null,
       runner,
       goal,
       runWalk: continuing ? existing.runWalk : undefined,
@@ -1220,6 +1218,10 @@ function buildRunPlan(
       };
     }
     const raceGoal = input.raceGoal;
+    // A2: a plan made or changed in a return keeps its easier weeks.
+    const comingBack = input.recentRuns
+      ? comingBackOn(input.recentRuns, input.currentDate, input.existingState)
+      : null;
     // Run19: the week from today, or next week's when none of its run days
     // is left (`raceWeekFromToday`).
     const { plan: racePlan, runDays } = raceWeekFromToday(
@@ -1246,6 +1248,7 @@ function buildRunPlan(
           blockInputs: continued?.blockInputs,
           shortBase: continued?.shortBase,
           recentRuns: input.recentRuns,
+          comingBack,
         }),
       { currentDate: input.currentDate, weekStart },
       input.currentDate,
@@ -1261,6 +1264,7 @@ function buildRunPlan(
       leadInWeek: _keptLeadIn,
       blockInputs: _keptInputs,
       shortBase: _keptShortBase,
+      comingBack: _keptComingBack,
       ...kept
     } = continued ?? {};
     return {
@@ -1290,6 +1294,7 @@ function buildRunPlan(
         // Run24 (2): the block's shorter base, as the generator kept or
         // decided it.
         ...(racePlan.shortBase ? { shortBase: true } : {}),
+        ...(comingBack ? { comingBack } : {}),
       },
     };
   }

@@ -22,11 +22,14 @@ import {
   rebuildOn,
   seasonDay,
   seasonMornings,
+  tenKRunner,
+  typeOf,
   type ReturnRunner,
   type SeasonAt,
 } from "@/test/runReturns";
 import type { ScheduledRunDay } from "../programTypes";
 import {
+  easedWeek,
   noLongerThanReplaced,
   returnEasyMinutes,
   returnLongCap,
@@ -152,7 +155,7 @@ describe("back near the race (A1)", () => {
           for (const day of [0, 3]) {
             const from = addDays(seasonDay(backWeek, day), -days);
             if (!mornings.has(from)) continue;
-            const { at, back } = comeBack(mornings, from, days);
+            const { at, back } = comeBack(mornings, from, days, "mondays");
             const before = longKmOf(idsOf(plannedFrom(at, back)));
             const after = longKmOf(
               idsOf(plannedFrom(rebuildOn(at, back), back))
@@ -163,7 +166,7 @@ describe("back near the race (A1)", () => {
             compared += 1;
           }
     expect(compared).toBeGreaterThanOrEqual(36);
-  });
+  }, 20_000);
 
   it("rebuilds a week once, keeping the days already changed", () => {
     // Last run on Wednesday of week 10, the app opened every day after it:
@@ -185,10 +188,13 @@ describe("back near the race (A1)", () => {
         ),
       },
     };
-    expect(at.state.runPlan?.comingBack).toBeUndefined();
+    expect(at.state.runPlan?.comingBack?.step).toBe("eased");
     // `openOn` fails on a second rebuild the same day.
     const rebuilt = openOn(at, wednesday);
-    expect(rebuilt.state.runPlan?.comingBack?.back).toBe(wednesday);
+    expect(rebuilt.state.runPlan?.comingBack).toMatchObject({
+      back: wednesday,
+      step: "detrained",
+    });
     expect(longKmOf(idsOf(plannedFrom(rebuilt, wednesday)))).toBe(12);
     expect(
       rebuilt.state.runDays!.find((run) => run.id === skipped.id)?.status
@@ -196,6 +202,144 @@ describe("back near the race (A1)", () => {
     const nextDay = openOn(rebuilt, addDays(wednesday, 1));
     expect(nextDay.state).toBe(rebuilt.state);
   });
+});
+
+describe("the first weeks back after missed runs (A2)", () => {
+  const tenK = seasonMornings(tenKRunner(), 9);
+  const keepFit = seasonMornings(noDateRunner(), 12);
+  const isHard = (id: string) => ["tempo", "intervals"].includes(typeOf(id));
+  const RACE_PACE = /^(5k|10k)_pace|_mp|_hmp/;
+
+  /** The weeks a returner runs, followed, from the day back. */
+  const weeksBack = (
+    { at, back }: ReturnType<typeof comeBack>,
+    count: number
+  ) => {
+    const runs: { date: string; id: string }[] = [];
+    for (let day = back; day < addDays(mondayOf(back), 7 * count);) {
+      at = openOn(at, day);
+      for (const run of plannedFrom(at, day))
+        runs.push({ date: run.date!, id: run.userOverride ?? run.templateId });
+      const next = addDays(mondayOf(day), 7);
+      at = follow(at, day, next);
+      day = next;
+    }
+    return runs;
+  };
+  const idsIn = (runs: { date: string; id: string }[], week: string) =>
+    runs.filter((run) => mondayOf(run.date) === week).map((run) => run.id);
+
+  it("a 10K runner off for two weeks: a week of easy running, then one hard session", () => {
+    const { at, back } = comeBack(tenK, seasonDay(7), 14);
+    const runs = weeksBack({ at, back }, 2);
+    expect(idsIn(runs, seasonDay(9))).toEqual([
+      "easy_50",
+      "easy_40_strides",
+      "easy_40",
+      "long_10k",
+    ]);
+    const second = idsIn(runs, seasonDay(10));
+    expect(second.filter(isHard)).toEqual(["8x200"]);
+    expect(longKmOf(second)).toBeLessThanOrEqual(12);
+  });
+
+  it("a week off with its runs missed keeps the plan's kinds, no hard session above the last done", () => {
+    const from = seasonDay(7);
+    const { at, back } = comeBack(tenK, from, 8);
+    expect(at.state.runPlan?.comingBack?.step).toBe("hold");
+    const hard = idsOf(plannedFrom(at, back)).filter(isHard);
+    expect(hard).toEqual(["6x2min"]);
+  });
+
+  it("the first run back is easy where the week has an easy run to change places with", () => {
+    // A long run on Friday, the easy run after it on Sunday.
+    const week = plannedFrom(
+      openOn(tenK.get(seasonDay(7))!, seasonDay(7)),
+      seasonDay(7)
+    );
+    const [friday, sunday] = week.slice(-2);
+    const laid = [
+      { ...friday, templateId: "long_10k", type: "long" },
+      { ...sunday, templateId: "easy_40_strides", type: "easy" },
+    ];
+    const eased = easedWeek(
+      laid,
+      seasonDay(7),
+      { lastRun: seasonDay(5), back: friday.date!, step: "eased" },
+      { ladders: {}, families: { tempo: [], intervals: [] } },
+      []
+    );
+    expect(eased.map((run) => [run.date, run.templateId])).toEqual([
+      [friday.date, "easy_40"],
+      [sunday.date, "long_10k"],
+    ]);
+  });
+
+  it.each([
+    ["10K", tenK, 8],
+    ["half", half, 12],
+    ["marathon", marathon, 13],
+    ["no race date", keepFit, 10],
+  ] as const)(
+    "%s: no hard session in the first seven days back after 10 to 20 days with runs missed, and no first race-pace session after any",
+    (_, mornings, lastWeek) => {
+      let returns = 0;
+      for (const days of [8, 10, 14, 17, 19])
+        for (let week = 4; week <= lastWeek; week += 1)
+          for (const day of [0, 3]) {
+            const from = seasonDay(week, day);
+            const label = `${from}, ${String(days)} days`;
+            const cameBack = comeBack(mornings, from, days, "closed");
+            const { back } = cameBack;
+            const step = cameBack.at.state.runPlan?.comingBack?.step;
+            const first = weeksBack(cameBack, 2).filter(
+              (run) => run.date < addDays(back, 7)
+            );
+            returns += 1;
+            expect(step, label).toBe(days < 9 ? "hold" : "eased");
+            if (step === "eased")
+              expect(
+                first.filter((run) => isHard(run.id)),
+                label
+              ).toEqual([]);
+            const doneAtPace = mornings
+              .get(from)!
+              .runs.some((run) => RACE_PACE.test(run.templateId ?? ""));
+            if (!doneAtPace)
+              expect(
+                first.filter((run) => RACE_PACE.test(run.id)),
+                label
+              ).toEqual([]);
+          }
+      expect(returns).toBeGreaterThanOrEqual(50);
+    },
+    20_000
+  );
+
+  it.each([
+    ["10K", tenK, 7, 0, 14],
+    ["10K", tenK, 7, 0, 8],
+    ["half", half, 9, 1, 12],
+    ["marathon", marathon, 11, 0, 14],
+    ["no race date", keepFit, 7, 3, 16],
+  ] as const)(
+    "%s from week %#: the same week with the app opened, closed or rebuilt",
+    (_, mornings, week, day, days) => {
+      const [opened, closed, rebuilt] = (
+        ["opened", "closed", "rebuilt"] as const
+      ).map((how) => {
+        const { at, back } = comeBack(
+          mornings,
+          seasonDay(week, day),
+          days,
+          how
+        );
+        return idsOf(plannedFrom(at, back));
+      });
+      expect(closed).toEqual(opened);
+      expect(rebuilt).toEqual(opened);
+    }
+  );
 });
 
 describe("a plan nobody stopped running", () => {

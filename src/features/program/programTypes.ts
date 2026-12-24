@@ -844,10 +844,11 @@ export interface RunPlan {
    *  starting point and runs change. Absent: the plan's base is
    *  `BASE_SHARE`, as every plan without it reads. */
   shortBase?: boolean;
-  /** A1: the return from a break this week was built for (`comingBackOn`),
-   *  so a week already built when the runs come to show one is built again
-   *  from that day, once (`rebuiltOnReturn`). Absent for anyone who hasn't
-   *  been away. */
+  /** A1, A2: the return from a break the plan's weeks were last built for
+   *  (`comingBackOn`): what a week already built when the runs come to show
+   *  one, or a longer one, is built again by (`rebuiltOnReturn`), and what
+   *  the weeks after it are eased by (`returnWeekKind`). Absent for anyone
+   *  who hasn't been away. */
   comingBack?: ComingBack;
 }
 

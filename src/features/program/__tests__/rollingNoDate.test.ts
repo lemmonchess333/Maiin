@@ -240,6 +240,7 @@ const runner = {
 describe("a plan's week from today (Run19, as a race plan's)", () => {
   it("plans no run before today, and starts next week when none of this week's is left", () => {
     const thursday = regenerateRollingPlan({
+      record: null,
       runner: { ...runner },
       goal: "keep_fit",
       planWeek: 0,
@@ -267,6 +268,7 @@ describe("a plan's week from today (Run19, as a race plan's)", () => {
       { day: 6, type: "run" },
     ] as const;
     const madeSunday = regenerateRollingPlan({
+      record: null,
       runner: { ...runner },
       goal: "keep_fit",
       planWeek: 0,
@@ -285,6 +287,7 @@ describe("a plan's week from today (Run19, as a race plan's)", () => {
     );
     // ...while a plan already running moves on a week with the calendar.
     const lateSunday = regenerateRollingPlan({
+      record: null,
       runner: { ...runner },
       goal: "keep_fit",
       planWeek: 0,

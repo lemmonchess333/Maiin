@@ -297,6 +297,7 @@ describe("a plan made partway through a week starts with a lead-in (D)", () => {
       ...made.profileUpdates,
     } as unknown as UserProfile;
     const rebuilt = regenerateRacePlan({
+      record: null,
       profile,
       raceGoal: input.raceGoal!,
       weekSchedule: made.weekSchedule,
@@ -722,9 +723,11 @@ describe("the climb from what was done, at the runner's own pace", () => {
   it("keeps a benchmark's pace: the recent runs' pace sizes nothing for a benchmarked runner", () => {
     // Runs at 4:00 /km, a benchmark at 8:00: the climb's 6 km is 48
     // minutes, after 10, 20, 30 and 40.
+    // The latest is last week's: three weeks after it the plan would climb
+    // back from a break instead (A1).
     const fast = [
-      { date: "2026-10-27", distance: 7500, duration: 1800 },
-      { date: "2026-10-29", distance: 7500, duration: 1800 },
+      { date: shift(MONDAY, 3 * 7 - 5), distance: 7500, duration: 1800 },
+      { date: shift(MONDAY, 3 * 7 - 3), distance: 7500, duration: 1800 },
     ];
     const pace = 480;
     const sized = runningClimb(OWNER, shift(MONDAY, 3 * 7), {

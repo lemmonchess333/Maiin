@@ -259,16 +259,20 @@ export function follow(at: SeasonAt, from: string, to: string): SeasonAt {
   return at;
 }
 
-/** Days `from` up to but not `to` with nothing run; `opened` is whether the
- *  app was. */
+/** How the app was used through a break: opened every day, on its Mondays,
+ *  not at all, or every day and then "Rebuild my plan" on the day back. */
+export type BreakUse = "opened" | "mondays" | "closed" | "rebuilt";
+
+/** Days `from` up to but not `to` with nothing run. */
 export function away(
   at: SeasonAt,
   from: string,
   to: string,
-  opened: boolean
+  how: BreakUse
 ): SeasonAt {
-  if (!opened) return at;
-  for (let day = from; day < to; day = addDays(day, 1)) at = openOn(at, day);
+  if (how === "closed") return at;
+  for (let day = from; day < to; day = addDays(day, 1))
+    if (how !== "mondays" || day === mondayOf(day)) at = openOn(at, day);
   return at;
 }
 
@@ -293,13 +297,10 @@ export function comeBack(
   mornings: ReadonlyMap<string, SeasonAt>,
   from: string,
   days: number,
-  how: "opened" | "closed" | "rebuilt" = "opened"
+  how: BreakUse = "opened"
 ): { at: SeasonAt; back: string } {
   const back = addDays(from, days);
-  const at = openOn(
-    away(mornings.get(from)!, from, back, how !== "closed"),
-    back
-  );
+  const at = openOn(away(mornings.get(from)!, from, back, how), back);
   return { at: how === "rebuilt" ? rebuildOn(at, back) : at, back };
 }
 export { addDays };

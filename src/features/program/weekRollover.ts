@@ -25,6 +25,7 @@ import {
   localDateString,
   localWeekKey,
   parseLocalDate,
+  weekPosition,
 } from "@/lib/dateHelpers";
 import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
@@ -39,7 +40,10 @@ import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import {
   comingBackOn,
   layoffFromRuns,
+  RETURN_STEPS,
   returnWeekKey,
+  runSessionDays,
+  type PlannedRunsRecord,
   type DatedRun,
   type LayoffClass,
 } from "./layoffDetection";
@@ -185,7 +189,12 @@ export function regenerateRacePlan({
   carry,
   prior,
   plannedFrom,
+  record,
 }: {
+  /** The programme as it stands, for the planned runs a break missed
+   *  (`comingBackOn`): required, and null only for a first plan, so no
+   *  site drops a return's easier week by leaving it out. */
+  record: PlannedRunsRecord | null;
   /** The runner. Pgm6's tuning (`runTuningFromProfile`), Run17's confirmed
    *  easy pace (`planningEasyPaceSPerKm`), the run time limits and the
    *  running baseline all come from here: a plan built without one would
@@ -275,6 +284,10 @@ export function regenerateRacePlan({
    *  when none of its run days is left (`raceWeekFromToday`). */
   runWeekStart: string;
 } {
+  /** The return from a break the runs show, which the week is built for. */
+  const comingBack = recentRuns
+    ? comingBackOn(recentRuns, recentRunsAsOf ?? currentDate, record)
+    : null;
   const generate = (from: RaceWeekStart) =>
     generateRacePlanV2({
       raceGoal,
@@ -303,11 +316,8 @@ export function regenerateRacePlan({
       shortBase: carry?.shortBase,
       recentRuns,
       recentRunsAsOf,
+      comingBack,
     });
-  /** The return from a break the runs show, which the week is built for. */
-  const comingBack = recentRuns
-    ? comingBackOn(recentRuns, recentRunsAsOf ?? currentDate)
-    : null;
   let v2: ReturnType<typeof generate>;
   let runDays: ScheduledRunDay[];
   let carriedManualCompletions: Record<string, ManualCompletion> | undefined;
@@ -473,6 +483,32 @@ function lastWeekEasedOff(current: ProgramState): boolean {
     (phase !== "base" && phase !== "build") ||
     isRunStepBackWeek(block.weekIndex, block.totalWeeks, block.distance)
   );
+}
+
+/** The programme as a return reads it on the way into a week
+ *  (`comingBackOn`), with that week's run days before the day it is reached:
+ *  they were planned and went by whether or not the app was opened to build
+ *  them, so an app opened every day and one opened today count the same
+ *  missed runs. */
+function recordInto(
+  current: ProgramState,
+  next: { weekStart: string; plannedFrom?: string },
+  weekSchedule: readonly { day: number; type: string }[]
+): PlannedRunsRecord {
+  const from = next.plannedFrom;
+  if (!from || from === next.weekStart) return current;
+  const gone = weekSchedule
+    .filter(({ type }) => type === "run" || type === "both")
+    .map(({ day }) => ({
+      date: localDateString(
+        addLocalDays(parseLocalDate(next.weekStart), weekPosition(day))
+      ),
+    }))
+    .filter(({ date }) => date < from);
+  return {
+    ...current,
+    runWeekHistory: [...(current.runWeekHistory ?? []), { runDays: gone }],
+  };
 }
 
 /** The run side of the week moved into (`nextRunWeek`). */
@@ -641,6 +677,7 @@ export function nextRunWeek(
       recentLayoff,
       recentRuns,
       recentRunsAsOf,
+      record: recordInto(current, next, weekSchedule),
       ...(next.plannedFrom ? { plannedFrom: next.plannedFrom } : {}),
     });
     return {
@@ -693,6 +730,7 @@ export function nextRunWeek(
   ) {
     const regenerated = regenerateRacePlan({
       profile,
+      record: recordInto(current, next, weekSchedule),
       recentLayoff,
       recentRuns,
       recentRunsAsOf,
@@ -1036,6 +1074,7 @@ export function rebuiltFromToday(
   };
   if (profile.runMode === "race_prep" && profile.raceGoal) {
     const { runDays, runPlan, manualCompletions } = regenerateRacePlan({
+      record: state,
       recentLayoff,
       recentRuns,
       profile,
@@ -1078,6 +1117,7 @@ export function rebuiltFromToday(
     weekStart,
     recentLayoff,
     recentRuns,
+    record: state,
     plannedFrom: today,
     prior,
   });
@@ -1090,14 +1130,15 @@ export function rebuiltFromToday(
 }
 
 /**
- * A1: this week's runs built again when a break passes three weeks inside
- * a week already built, or null when nothing changed. The rollover builds a
- * week on the day the app is first opened in it, so a marathon runner back
- * on day 24, whose app was opened on day 20, was handed that week's 26 km
- * as their second run back; with the app closed they were handed 14. The
- * week is rebuilt from today, once for each return
- * (`RunPlan.comingBack`), and the app is given the same week whichever day
- * it was opened on.
+ * This week's runs built again for a return the week was not built for, or
+ * null when nothing changed (A1, A2). The rollover builds a week on the day
+ * the app is first opened in it, so a marathon runner back on day 24, whose
+ * app was opened on day 20, was handed that week's 26 km as their second run
+ * back; with the app closed they were handed 14. The week is rebuilt from
+ * today when the break shows in it, when it grows into the next step
+ * (`RETURN_STEPS`), and while the person is still away if the days gone by
+ * change what the rest of it holds. Once they are back it stands. So the
+ * week is the same whichever days the app was opened on.
  */
 export function rebuiltOnReturn(
   state: ProgramState,
@@ -1118,15 +1159,39 @@ export function rebuiltOnReturn(
     (profile.raceGoal && today >= profile.raceGoal.targetDate)
   )
     return null;
-  const shown = comingBackOn(recentRuns, today);
-  if (
-    !shown ||
-    localWeekKey(parseLocalDate(shown.back)) !== weekStart ||
-    shown.lastRun === plan.comingBack?.lastRun
-  )
+  const shown = comingBackOn(recentRuns, today, state);
+  if (!shown || localWeekKey(parseLocalDate(shown.back)) !== weekStart)
     return null;
-  return rebuiltFromToday(state, profile, today, recentLayoff, recentRuns);
+  const built = plan.comingBack;
+  const known =
+    built?.lastRun === shown.lastRun &&
+    RETURN_STEPS.indexOf(built.step) >= RETURN_STEPS.indexOf(shown.step);
+  // Built for this return, and the person is back: their week stands.
+  if (known && (shown.back < today || ranOn(recentRuns, today))) return null;
+  const rebuilt = rebuiltFromToday(
+    state,
+    profile,
+    today,
+    recentLayoff,
+    recentRuns
+  );
+  // Still away: the days gone by may have left the long run first.
+  return known && rebuilt && sameRuns(rebuilt.runDays, state.runDays)
+    ? null
+    : rebuilt;
 }
+
+const ranOn = (runs: readonly DatedRun[], day: string) =>
+  runSessionDays(runs).includes(day);
+
+const sameRuns = (
+  a: readonly ScheduledRunDay[] = [],
+  b: readonly ScheduledRunDay[] = []
+) =>
+  a.length === b.length &&
+  a.every(
+    (run, i) => run.templateId === b[i].templateId && run.date === b[i].date
+  );
 
 /**
  * The rollover for a plan that follows its lifts (D1): a pure lifter, or a

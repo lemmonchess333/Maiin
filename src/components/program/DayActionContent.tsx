@@ -1,4 +1,5 @@
 import { liftDayNameIn } from "@/lib/liftDayLabel";
+import { returnRunWhy } from "@/lib/returnRunWhy";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunPlanPurpose from "@/components/run/RunPlanPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
@@ -356,6 +357,12 @@ export default function DayActionContent({
       rolling: run.runDay.weekKey
         ? rollingContexts?.get(run.runDay.weekKey)
         : null,
+      returning: returnRunWhy(
+        run.runDay,
+        programState?.runDays,
+        rp?.comingBack,
+        unit
+      ),
     }).purpose;
   })();
   // Race-day detection by TEMPLATE TYPE, not by `templateId === "race"`.
