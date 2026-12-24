@@ -5,7 +5,6 @@
  * run is asked to be run at keeps the confirmed benchmark (RUN-EV-08).
  */
 import type { RunPlan } from "@/features/program/programTypes";
-import type { RunningBaseline } from "@/features/program/runningBaseline";
 import { distanceIn, KM_PER_MILE, type DistanceUnit } from "./distanceUnits";
 import { planningEasyPaceSPerKm, type RunFitnessInput } from "./runPaces";
 
@@ -16,7 +15,12 @@ import { planningEasyPaceSPerKm, type RunFitnessInput } from "./runPaces";
 const FASTEST_STATED_S_PER_KM = 180;
 const SLOWEST_STATED_S_PER_KM = 900;
 
-type LongestRun = Pick<RunningBaseline, "longestRunMinutes" | "longestRunKm">;
+/** The part of a starting point (`RunningBaseline`) a pace is read from,
+ *  spelled out because that module imports this one. */
+interface LongestRun {
+  longestRunMinutes: number;
+  longestRunKm?: number;
+}
 
 /** Whether a longest run's distance is one its minutes can go with: a
  *  distance to one decimal, at a pace between 3:00 and 15:00 a km. */

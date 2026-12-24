@@ -13,7 +13,6 @@ import { catalogueName } from "@/lib/exerciseNames";
    function, so the inference module must not import back from here. */
 import type { MovementCategory } from "@/lib/exerciseMovementCategory";
 export type { MovementCategory } from "@/lib/exerciseMovementCategory";
-import type { ComingBack } from "./layoffDetection";
 
 export type SplitType =
   | "full_body"
@@ -733,6 +732,28 @@ export interface RunWalkProgress {
 /** The goals a plan with no race date can have (Run24 (3)); its specs and
  *  words are `rollingPlan.ts`'s. */
 export type RollingGoal = "build_5k" | "build_10k" | "faster_5k" | "keep_fit";
+
+/**
+ * How a return is eased, mildest first.
+ *
+ *   - `hold`      the same kinds of run, no hard session above the last one
+ *                 done and no first race-pace session;
+ *   - `eased`     a week of easy running with a few strides, then a week
+ *                 with one hard session;
+ *   - `detrained` the return week after three weeks or more off (Run15).
+ */
+export type ReturnStep = "hold" | "eased" | "detrained";
+
+/** A runner's return from a break, as their runs show it on a day. Kept on
+ *  the plan its week was built for (`RunPlan.comingBack`). */
+export interface ComingBack {
+  /** The last day run before the break, "YYYY-MM-DD". */
+  lastRun: string;
+  /** The day of the first run after it, or the day asked about while they
+   *  are still away: the plan reads them as coming back that day. */
+  back: string;
+  step: ReturnStep;
+}
 
 export interface RunPlan {
   /** `starter`: Run9's starter goal, 30 minutes without stopping, a week

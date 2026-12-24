@@ -50,6 +50,11 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+import type { ComingBack, ReturnStep } from "./programTypes";
+
+/* Declared beside the plan that stores it: this module reads the run
+   templates, which programTypes must not reach. */
+export type { ComingBack };
 
 /**
  * Days away past which the plan's assumption about the runner's fitness is no
@@ -360,17 +365,6 @@ export function inFirstWeeksBack(
  * weeks then hold.
  */
 
-/**
- * How a return is eased, mildest first.
- *
- *   - `hold`      the same kinds of run, no hard session above the last one
- *                 done and no first race-pace session;
- *   - `eased`     a week of easy running with a few strides, then a week
- *                 with one hard session;
- *   - `detrained` the return week after three weeks or more off (Run15).
- */
-export type ReturnStep = "hold" | "eased" | "detrained";
-
 /** The steps in order, for a rebuild that may only ever ease further. */
 export const RETURN_STEPS: readonly ReturnStep[] = [
   "hold",
@@ -403,17 +397,6 @@ export function returnEase(
   if (missed < EASED_MISSED_RUNS) return "none";
   if (daysOff >= EASED_GAP_DAYS) return "eased";
   return daysOff >= LAYOFF_GAP_DAYS ? "hold" : "none";
-}
-
-/** A runner's return from a break, as their runs show it on a day. Kept on
- *  the plan its week was built for (`RunPlan.comingBack`). */
-export interface ComingBack {
-  /** The last day run before the break, "YYYY-MM-DD". */
-  lastRun: string;
-  /** The day of the first run after it, or the day asked about while they
-   *  are still away: the plan reads them as coming back that day. */
-  back: string;
-  step: ReturnStep;
 }
 
 /** A plan's planned runs, as the programme keeps them: this week's and the

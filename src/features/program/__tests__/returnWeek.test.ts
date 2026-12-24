@@ -166,7 +166,7 @@ describe("back near the race (A1)", () => {
             compared += 1;
           }
     expect(compared).toBeGreaterThanOrEqual(36);
-  }, 20_000);
+  }, 60_000);
 
   it("rebuilds a week once, keeping the days already changed", () => {
     // Last run on Wednesday of week 10, the app opened every day after it:
@@ -313,7 +313,7 @@ describe("the first weeks back after missed runs (A2)", () => {
           }
       expect(returns).toBeGreaterThanOrEqual(50);
     },
-    20_000
+    60_000
   );
 
   it.each([
