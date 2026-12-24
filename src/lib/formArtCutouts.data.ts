@@ -1074,8 +1074,8 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
     keyed: true,
     source: "form-frames/reverse-barbell-curl/3.webp",
     sourceSha256:
-      "1c97fa7efe1c70f022958ced0c59da4971370587bd31d8a68fba16f06dbae4eb",
-    sha256: "cee58580ab13cb8c4b009634e3585bb7b32bd03924f01a0f41a8d20923659646",
+      "5921b7054b86625857c373ce3305c4c1840e62cadb66a17f3c15fd10ff6ae598",
+    sha256: "04f627417ed7dba293b570001582076240f9aedd596f03b5acfac6dfe66a5a11",
   },
   "reverse-flyes": {
     src: "form-art/reverse-flyes.webp",
