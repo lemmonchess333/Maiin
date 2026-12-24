@@ -14,6 +14,9 @@ import {
   AI_ANALYSIS_OFF_MESSAGE,
   AI_ANALYSIS_OFF_REASON,
 } from "@/lib/aiConsent";
+import { AI_LIMIT_REASON } from "@/lib/dailyAiLimits";
+import { nextScanQuotaReset } from "@/lib/scanQuotaDay";
+import { formatTimeOfDay } from "@/utils/formatters";
 
 const FUNCTION_URL = functionEndpoint("analyzeFood");
 const TEXT_FUNCTION_URL = functionEndpoint("analyzeFoodText");
@@ -97,6 +100,14 @@ function traceModelStatus(label: string, errorBody: unknown): void {
     traceBoot(`${label}: the AI model answered ${status}`);
 }
 
+/** The fields of a refused answer this hook reads. */
+interface FoodErrorBody {
+  message?: string;
+  error?: string;
+  reason?: string;
+  limit?: number;
+}
+
 /* Map the HTTP status returned by the analyzeFood callable into copy
    the user can act on. The server message is preferred when present
    (e.g. rate-limit and quota failures carry the useful text); otherwise
@@ -106,14 +117,21 @@ function traceModelStatus(label: string, errorBody: unknown): void {
    them user-facing. */
 function friendlyFoodAnalysisError(
   status: number,
-  serverMessage?: string,
-  reason?: string
+  body: FoodErrorBody | null
 ): string {
   /* The account has turned AI analysis off (functions/lib/aiConsent.js
      refuses it by this reason). The client asks before it sends, so this
      is the server's backstop: the answer was changed on another device,
      or the profile here is out of date. Say how to turn it back on. */
-  if (reason === AI_ANALYSIS_OFF_REASON) return AI_ANALYSIS_OFF_MESSAGE;
+  if (body?.reason === AI_ANALYSIS_OFF_REASON) return AI_ANALYSIS_OFF_MESSAGE;
+  /* The day's reads are used: say how many there were and when they come
+     back. The server counts by the UTC day and does not know the phone's
+     zone, so the time is added here. */
+  if (body?.reason === AI_LIMIT_REASON) {
+    const reads = body.limit ? `${body.limit} AI reads` : "AI reads";
+    return `You’ve used today’s ${reads}. They come back at ${formatTimeOfDay(nextScanQuotaReset())}.`;
+  }
+  const serverMessage = body?.message || body?.error;
   if (serverMessage) return serverMessage;
   if (status === 401 || status === 403) return "Sign in again to log food.";
   if (status === 429)
@@ -149,6 +167,19 @@ export interface FoodAnalysis {
 export interface FoodAnalysisOutcome {
   data: FoodAnalysis | null;
   errorMessage: string | null;
+  /** The day's AI reads are used, so another try cannot work until they
+   *  come back: the scanner offers typing first, and a typed meal read on
+   *  the phone says why. */
+  limitReached?: boolean;
+}
+
+/** A refused request, carrying whether the day's reads were the reason. */
+class FoodAnalysisRefused extends Error {
+  readonly limitReached: boolean;
+  constructor(status: number, body: FoodErrorBody | null) {
+    super(friendlyFoodAnalysisError(status, body));
+    this.limitReached = body?.reason === AI_LIMIT_REASON;
+  }
 }
 
 export function useFoodAnalysis() {
@@ -201,13 +232,7 @@ export function useFoodAnalysis() {
       if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
         traceModelStatus("Scan", errorBody);
-        throw new Error(
-          friendlyFoodAnalysisError(
-            response.status,
-            errorBody?.message || errorBody?.error,
-            errorBody?.reason
-          )
-        );
+        throw new FoodAnalysisRefused(response.status, errorBody);
       }
 
       const data = await response.json();
@@ -238,23 +263,32 @@ export function useFoodAnalysis() {
               ? err.message
               : "Couldn’t analyse this photo. Try again.";
       if (!keepResult) setError(message);
-      return { data: null, errorMessage: message };
+      return {
+        data: null,
+        errorMessage: message,
+        ...(err instanceof FoodAnalysisRefused && err.limitReached
+          ? { limitReached: true }
+          : {}),
+      };
     } finally {
       clearTimeout(timeout);
       setLoading(false);
     }
   };
 
+  /* No message for a failure: the composer reads the meal on the phone and
+     logs it. The one thing it says is that the day's reads are used, since
+     every typed meal until they come back is read that way. */
   const analyzeFoodText = async (
     text: string
-  ): Promise<FoodAnalysis | null> => {
+  ): Promise<Pick<FoodAnalysisOutcome, "data" | "limitReached">> => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
     const started = Date.now();
     traceBoot("Typed meal: sending");
     try {
       const user = auth.currentUser;
-      if (!user) return null;
+      if (!user) return { data: null };
 
       const response = await tracedPost(
         "Typed meal",
@@ -267,22 +301,25 @@ export function useFoodAnalysis() {
       );
 
       if (!response.ok) {
-        /* Null either way: the composer reads the meal on the phone and
-           logs it. A refusal because AI analysis is off is the person's
-           own setting doing its job, so it is noted, not reported. */
+        /* A refusal because AI analysis is off is the person's own
+           setting doing its job, and one because the day's reads are used
+           is the limit doing its: each is noted, not reported. */
         const errorBody = await response.json().catch(() => null);
         traceModelStatus("Typed meal", errorBody);
         if (errorBody?.reason === AI_ANALYSIS_OFF_REASON) {
           logger.warn("[analyzeFoodText] AI analysis is off for this account");
+        } else if (errorBody?.reason === AI_LIMIT_REASON) {
+          logger.warn("[analyzeFoodText] the day's AI reads are used");
+          return { data: null, limitReached: true };
         } else {
           logger.error("[analyzeFoodText] HTTP error", response.status);
         }
-        return null;
+        return { data: null };
       }
-      return await response.json();
+      return { data: await response.json() };
     } catch (e) {
       logger.error("[analyzeFoodText] failed", e);
-      return null;
+      return { data: null };
     } finally {
       clearTimeout(timeout);
     }

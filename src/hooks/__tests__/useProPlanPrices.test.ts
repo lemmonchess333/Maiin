@@ -18,7 +18,7 @@ import {
   findPlan,
   getCheckoutCtaLabel,
   getInlinePriceSummary,
-  weeklyPriceLabel,
+  perMonthLabel,
   type StorePrice,
 } from "@/lib/proPlans";
 
@@ -73,8 +73,8 @@ describe("useProPlanPrices", () => {
     expect(result.current.failed).toBe(false);
     await waitFor(() =>
       expect(result.current.plans?.map((p) => p.price)).toEqual([
-        "$4.99",
         "$39.99",
+        "$4.99",
       ])
     );
     expect(storePrices).toHaveBeenCalledTimes(2);
@@ -95,10 +95,9 @@ describe("useProPlanPrices", () => {
       "Start Pro · $39.99/yr"
     );
     expect(getInlinePriceSummary(plans)).toBe("$4.99 a month or $39.99 a year");
-    for (const plan of plans) {
-      expect(weeklyPriceLabel(plan)).toContain("$");
-      expect(weeklyPriceLabel(plan)).not.toContain("£");
-    }
+    const perMonth = perMonthLabel(findPlan(plans, "yearly"));
+    expect(perMonth).toContain("$");
+    expect(perMonth).not.toContain("£");
     // The saving is these prices' own: $4.99 × 12 against $39.99.
     expect(findPlan(plans, "yearly").savingsLabel).toBe("Save 33%");
   });

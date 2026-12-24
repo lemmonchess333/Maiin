@@ -153,8 +153,8 @@ export function resolveTaper(
         phase: days === 0 ? "race" : "carb_load",
         taperedCalories: Math.round(anchorCalories * (1 + CARB_LOAD_BUMP)),
         carbLoad: true,
-        // Descriptive of the race-week PLAN, not an assertion the user's macros
-        // changed (the move is Pro-gated — see useEffectiveTargets).
+        // Descriptive of the race-week PLAN, not an assertion that the
+        // person's macros changed: a manual target keeps its own number.
         annotation: "Race week, carb load",
       };
     }
@@ -185,6 +185,29 @@ export function resolveTaper(
     carbLoad: false,
     annotation: "Taper week",
   };
+}
+
+/**
+ * The target a set of logged days was told, on average: the taper gives each
+ * its own number, so a race week is judged against their mean and not against
+ * the usual target. The client's copy of the server's `taperedScoringTarget`
+ * (functions/lib/calorieTargetResolution.js), so the weekly review quotes the
+ * number the score used. A manual target wins, as it does on Food.
+ */
+export function averageToldCalories(
+  usualTarget: number,
+  profile: UserProfile | null | undefined,
+  foodDayKeys: string[]
+): number {
+  if (profile?.customCalorieTarget || foodDayKeys.length === 0) {
+    return usualTarget;
+  }
+  const told = foodDayKeys.map(
+    (key) =>
+      resolveTaper(parseLocalDate(key), profile, usualTarget)
+        ?.taperedCalories ?? usualTarget
+  );
+  return Math.round(told.reduce((a, b) => a + b, 0) / told.length);
 }
 
 /**

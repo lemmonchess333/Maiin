@@ -1,17 +1,21 @@
 import { Crown } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
+import type { RacePlanAfterPro } from "@/lib/racePlanAccess";
 
 /**
  * TrialEndedDialog — the one-time prompt on Home when the 7-day trial
  * lapses.
  *
- * Says what actually changed, in the house register: photo logging is
- * paused, and the calorie target has stopped adapting when it had started
- * to (`targetAdapted`) — the two things Pro gates (Sub2) — and what has
- * not: typing, search and the programme. The target needs 14 days of
- * weigh-ins, so most of a 7-day trial never saw it adapt; naming it for
- * them named a loss they never had (owner, Q67, 13 Nov 2026).
+ * Says what actually changed, in the house register, and what has not. What
+ * stops is what this person had of it: meals read with AI, photos, labels
+ * and typed ones alike (a typed meal is read on the phone from that day;
+ * the dialog said typing worked as before); the calorie target, only once
+ * it had started to adapt (`targetAdapted`: it needs 14 days of weigh-ins,
+ * so naming it to most of a 7-day trial named a loss they never had, owner,
+ * Q67, 13 Nov 2026); the training-day macros, only where theirs moved; and
+ * a long race plan, now or when its free first week is over. The dialog
+ * shows once, so a plan that locks next Monday is said here or never.
  * Performance insights are NOT on the list: they are free (Sub2), and a
  * popup that names a free feature as the reason to pay is the
  * paywall-honesty failure in one sentence.
@@ -25,26 +29,35 @@ interface Props {
   onKeep: () => void;
   /** Whether the adaptive target ever set a number for this person. */
   targetAdapted: boolean;
-  /** Whether a half, marathon, or ultra race plan is now locked without Pro. */
-  racePlanLocked?: boolean;
+  /** Whether Pro moved their macros on training days (`trainingDayMacros`). */
+  macrosShifted?: boolean;
+  /** What the end of Pro does to a half, marathon or ultra plan. */
+  racePlan?: RacePlanAfterPro;
 }
+
+const RACE_LINE = {
+  locked: (race: string) =>
+    `Your ${race} plan is paused. Race day and recovery stay free.`,
+  first_week: (race: string) =>
+    `Your ${race} plan is free until the end of its first week. After that it is part of Pro. Race day and recovery stay free.`,
+};
 
 export default function TrialEndedDialog({
   onDismiss,
   onKeep,
   targetAdapted,
-  racePlanLocked = false,
+  macrosShifted = false,
+  racePlan = null,
 }: Props) {
-  const pausedLine = racePlanLocked
-    ? targetAdapted
-      ? "Photo logging, your race plan and adaptive calorie targets are paused."
-      : "Photo logging and your race plan are paused."
-    : targetAdapted
-      ? "Photo logging is paused and your calorie target has stopped adapting."
-      : "Photo logging is paused.";
-  const freeLine = racePlanLocked
-    ? "Typing, search, lifting and free runs work as before."
-    : "Typing, search and your programme work as before.";
+  const changed = [
+    "Reading meals with AI is paused, for photos, labels and typed meals.",
+    targetAdapted && "Your calorie target is back to the formula’s number.",
+    macrosShifted && "Your macros are the same every day again.",
+    racePlan && RACE_LINE[racePlan.state](racePlan.race),
+  ].filter(Boolean);
+  const kept = `Typed meals are read on your phone. Search, barcode scanning${
+    racePlan ? ", lifting and free runs" : " and your programme"
+  } work as before.`;
   /* The shared dialog: focus moves in (to Not now) and stays there,
      Escape and the device's Back mean Not now, and focus goes back where
      it was. Home mounts this only while the prompt is due. */
@@ -66,9 +79,10 @@ export default function TrialEndedDialog({
             Your free trial has ended
           </p>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {pausedLine} {freeLine}
-        </p>
+        <div className="space-y-2 text-sm text-muted-foreground">
+          <p>{changed.join(" ")}</p>
+          <p>{kept}</p>
+        </div>
         <div className="flex gap-3">
           <Button
             variant="ghost"

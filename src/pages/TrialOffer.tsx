@@ -3,9 +3,9 @@
  *
  * One screen, after `completeOnboarding` has built the plan and before
  * Home: the plan just built, its week as Home will draw it
- * (`TrialPlanCard`, owner, 19 December 2026, DESIGN_DECISIONS §14y), what
- * Pro does from the first day, beside a meal photo being read
- * (`ScanTile`), the trial with what it then costs, and a plain Not now.
+ * (`TrialPlanCard`, owner, 19 December 2026, DESIGN_DECISIONS §14y; on a
+ * short screen it follows the offer), what Pro does from the first day,
+ * beside a meal photo being read (`ScanTile`), the trial with what it then costs, and a plain Not now.
  * Every way off it goes Home: Not now, a purchase, a sheet closed, a
  * purchase that failed (its toast says why) and one the store is still
  * approving (its toast says what is awaited). One trial per account
@@ -45,12 +45,12 @@ import { trackTrialOfferViewed } from "@/lib/firstRunEvents";
 import {
   forgetTrialOfferWebCheckout,
   meetsTrialOffer,
+  trialOfferDayOne,
+  trialOfferLead,
+  trialOfferRaceLine,
   TRIAL_OFFER_COPY,
 } from "@/lib/trialOffer";
-import {
-  FREE_KEEPS,
-  TRAINING_MACROS,
-} from "@/components/paywall/proIncludesCopy";
+import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
 import TrialPlanCard from "@/components/paywall/TrialPlanCard";
 import { useFirstWeek } from "@/hooks/useFirstWeek";
 import { trialPlanCard } from "@/lib/trialPlanCard";
@@ -64,11 +64,21 @@ import ProNotOnSale from "@/components/paywall/ProNotOnSale";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import TrialTimeline from "@/components/TrialTimeline";
 import StepDetails from "@/components/StepDetails";
-import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
+import { SkeletonText } from "@/components/LoadingSkeleton";
+import { RaceLead } from "@/components/paywall/ProJobLead";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { raceExample, trainingDayMacros } from "@/lib/proExamples";
+import { cn } from "@/lib/utils";
+import { isProRaceDistance } from "@/lib/racePlanAccess";
+import { trainingKind } from "@/lib/trainingKind";
 
 /** The analytics source of every paywall event this screen sends: the
  *  offer that follows setup. */
 const SOURCE = "onboarding" as const;
+
+/** An iPhone SE, or a small phone set to Display Zoom: 568 pt tall. The plan
+ *  card and the footer left no line of the offer on it. */
+const SHORT_SCREEN = "(max-height: 640px)";
 
 export default function TrialOffer() {
   const { user, profile } = useAuth();
@@ -91,6 +101,7 @@ export default function TrialOffer() {
     selectedPlan
   );
   const { loading, error, startCheckout } = useProCheckout();
+  const short = useMediaQuery(SHORT_SCREEN);
   /* The plan just built, as Home will draw its week (`TrialPlanCard`). */
   const { read: weekRead, today } = useFirstWeek();
   const planWords =
@@ -180,17 +191,51 @@ export default function TrialOffer() {
   };
 
   const canBuy = onSale && !!plans && !!selected;
-  const raceGoalBullet = isProRaceDistance(profile?.raceGoal?.distance)
-    ? `Your full ${proRaceName(profile.raceGoal.distance)} plan beyond week 1`
-    : undefined;
+  const plan = weekRead.status === "ready" ? weekRead.programState : null;
+  const raceDistance = profile?.raceGoal?.distance;
+  const freeWeekUsed = profile?.racePlanFreeWeekUsed === true;
+  const proRace = isProRaceDistance(raceDistance) ? raceDistance : null;
   /* The macros line is said of the plan on the card while it has sessions
      in it, and while the week is read, which most plans do: a line that
      changed when the read landed would move the list under it. */
-  const planMacros = weekRead.status === "loading" || planWords !== null;
-  const dayOne = TRIAL_OFFER_COPY.dayOne.map((line) =>
-    line === TRAINING_MACROS && planMacros ? TRIAL_OFFER_COPY.planMacros : line
+  const macrosShift = trainingDayMacros(profile) !== null;
+  const raceLine = trialOfferRaceLine({
+    proRace,
+    freeWeekUsed,
+    runPlan: plan?.runPlan,
+    today,
+    withTrial: onSale && withTrial,
+  });
+  const dayOneBullets = trialOfferDayOne({
+    proRace,
+    freeWeekUsed,
+    macrosShift,
+    planMacros: weekRead.status === "loading" || planWords !== null,
+  });
+
+  const planCard = (
+    <TrialPlanCard read={weekRead} today={today} words={planWords} />
   );
-  const dayOneBullets = raceGoalBullet ? [...dayOne, raceGoalBullet] : dayOne;
+  // The picture is of the line that leads: the race plan's weeks for a plan
+  // that waits on Pro today, a meal being read for everyone else.
+  const raceLeads = proRace !== null && freeWeekUsed;
+  const benefits = (
+    <ul
+      aria-label="What Pro adds from your first day"
+      className="min-w-0 flex-1 space-y-2 self-center"
+    >
+      {dayOneBullets.map((line) => (
+        <li key={line} className="flex items-start gap-2 text-sm">
+          <Check
+            className="size-4 text-primary mt-0.5 shrink-0"
+            strokeWidth={3}
+            aria-hidden="true"
+          />
+          <span>{line}</span>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <div
@@ -204,146 +249,189 @@ export default function TrialOffer() {
         paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
       }}
     >
-      <div className="flex-1 md:flex-none overflow-y-auto md:overflow-visible min-h-0 pt-5 pb-6 space-y-5">
-        <section className="space-y-3" aria-labelledby="trial-offer-heading">
-          <TrialPlanCard read={weekRead} today={today} words={planWords} />
-          <h1
-            id="trial-offer-heading"
-            className="text-h1 font-extrabold text-balance"
-          >
-            {/* Where nothing is on sale, no trial is promised. */}
-            {TRIAL_OFFER_COPY.title(onSale && withTrial)}
-          </h1>
-          <p className="text-base text-muted-foreground">
-            {TRIAL_OFFER_COPY.lead}
-          </p>
-          {/* The product beside its words (owner, 6 December 2026,
+      {/* The offer scrolls over a pinned footer. On a small phone with large
+          text the footer left one line of it, so there (in em, which
+          follows the text) the two scroll as one. */}
+      <div className="@container flex min-h-0 flex-1 flex-col md:flex-none">
+        <div className="flex min-h-0 flex-1 flex-col @max-[14em]:block @max-[14em]:overflow-y-auto">
+          <div className="flex-1 md:flex-none overflow-y-auto md:overflow-visible min-h-0 pt-5 pb-6 space-y-5 @max-[14em]:overflow-visible">
+            <section
+              className="space-y-3"
+              aria-labelledby="trial-offer-heading"
+            >
+              {!short && planCard}
+              <h1
+                id="trial-offer-heading"
+                className="text-h1 font-extrabold text-balance"
+              >
+                {/* Where nothing is on sale, no trial is promised. */}
+                {TRIAL_OFFER_COPY.title(onSale && withTrial)}
+              </h1>
+              <p className="text-base text-muted-foreground">
+                {trialOfferLead({
+                  proRace,
+                  lifts: trainingKind(profile, plan).lifts,
+                  freeWeekUsed,
+                })}
+              </p>
+              {/* The product beside its words (owner, 6 December 2026,
               DESIGN_GUIDE §14w): a meal photo being read, as tall as the
               list. Where the text is large enough that the list needs
               the whole width, the photo gives way. Its widest is in rem,
               as its height is: in px it stayed 124 wide wherever large
               text still left room for it (a wider phone, the iPhone Duo),
               and its caption overflowed the tile. */}
-          <div className="@container pt-1">
-            <div className="flex items-stretch gap-3">
-              <ScanTile className="min-h-[7rem] w-[32%] max-w-[7.75rem] shrink-0 @max-[16em]:hidden" />
-              <ul
-                aria-label="What Pro adds from your first day"
-                className="min-w-0 flex-1 space-y-2 self-center"
+              {raceLeads ? (
+                <div
+                  className={cn(
+                    "flex gap-3 pt-1",
+                    // A short screen has room for the list, not both.
+                    short ? "flex-col-reverse" : "flex-col"
+                  )}
+                >
+                  <RaceLead
+                    race={raceExample(profile, plan)}
+                    loading={weekRead.status === "loading"}
+                  />
+                  {benefits}
+                </div>
+              ) : (
+                <div className="@container pt-1">
+                  <div className="flex items-stretch gap-3">
+                    <ScanTile className="min-h-[7rem] w-[32%] max-w-[7.75rem] shrink-0 @max-[16em]:hidden" />
+                    {benefits}
+                  </div>
+                </div>
+              )}
+              {raceLine && (
+                <p className="min-h-[2.75em] text-sm text-foreground leading-snug text-pretty">
+                  {weekRead.status === "loading" ? (
+                    <SkeletonText>{raceLine}</SkeletonText>
+                  ) : (
+                    raceLine
+                  )}
+                </p>
+              )}
+              <p className="text-xs text-muted-foreground leading-snug">
+                {TRIAL_OFFER_COPY.later}
+                {!macrosShift && ` ${TRIAL_OFFER_COPY.laterReadiness}`}
+              </p>
+              {short && planCard}
+            </section>
+
+            {!onSale ? (
+              <ProNotOnSale />
+            ) : !plans || !selected ? (
+              <PlanPricesPending failed={failed} onRetry={retry} />
+            ) : (
+              <div className="space-y-4">
+                <PlanPicker
+                  plans={plans}
+                  selectedPlan={selectedPlan}
+                  onSelect={(plan) => {
+                    setSelectedPlan(plan);
+                    track("paywall_plan_selected", {
+                      source: SOURCE,
+                      selectedPlan: plan,
+                      platform,
+                    });
+                  }}
+                  disabled={loading || restoring}
+                />
+                <p className="text-xs text-muted-foreground leading-snug text-pretty">
+                  {FREE_KEEPS}
+                </p>
+                {withTrial && <TrialTimeline plan={selected} />}
+              </div>
+            )}
+
+            {error && (
+              <p
+                role="alert"
+                className="text-xs text-destructive-strong bg-destructive/10 rounded-lg px-3 py-2"
               >
-                {dayOneBullets.map((line) => (
-                  <li key={line} className="flex items-start gap-2 text-sm">
+                {error}
+              </p>
+            )}
+
+            <div className="space-y-2">
+              {platform === "ios" && onSale && (
+                <p className="text-micro text-muted-foreground text-center">
+                  Already purchased?{" "}
+                  <button
+                    type="button"
+                    onClick={() => void restore()}
+                    disabled={loading || restoring}
+                    className="inline-flex items-center min-h-11 px-1 underline underline-offset-2 disabled:opacity-50"
+                  >
+                    {restoring ? "Restoring…" : "Restore"}
+                  </button>
+                </p>
+              )}
+              <PaywallLegalLinks />
+              {short && canBuy && (
+                <RenewalDisclosure
+                  plan={selected}
+                  platform={platform}
+                  withTrial={withTrial}
+                  part="terms"
+                />
+              )}
+            </div>
+          </div>
+
+          <footer
+            className={cn(
+              "shrink-0 border-t border-border space-y-2",
+              short ? "pt-3" : "pt-4"
+            )}
+          >
+            {canBuy && (
+              <>
+                {withTrial && (
+                  <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
                     <Check
-                      className="size-4 text-primary mt-0.5 shrink-0"
+                      className="size-4 text-primary"
                       strokeWidth={3}
                       aria-hidden="true"
                     />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground leading-snug">
-            As you train, Pro also unlocks an adaptive calorie target, adaptive
-            running paces, Apple Health readiness, and full history.
-          </p>
-          <p className="text-xs text-muted-foreground">{FREE_KEEPS}</p>
-        </section>
-
-        {!onSale ? (
-          <ProNotOnSale />
-        ) : !plans || !selected ? (
-          <PlanPricesPending failed={failed} onRetry={retry} />
-        ) : (
-          <div className="space-y-4">
-            <PlanPicker
-              plans={plans}
-              selectedPlan={selectedPlan}
-              onSelect={(plan) => {
-                setSelectedPlan(plan);
-                track("paywall_plan_selected", {
-                  source: SOURCE,
-                  selectedPlan: plan,
-                  platform,
-                });
-              }}
-              disabled={loading || restoring}
-            />
-            {withTrial && <TrialTimeline plan={selected} />}
-          </div>
-        )}
-
-        {error && (
-          <p
-            role="alert"
-            className="text-xs text-destructive-strong bg-destructive/10 rounded-lg px-3 py-2"
-          >
-            {error}
-          </p>
-        )}
-
-        <div className="space-y-2">
-          {platform === "ios" && onSale && (
-            <p className="text-micro text-muted-foreground text-center">
-              Already purchased?{" "}
-              <button
-                type="button"
-                onClick={() => void restore()}
-                disabled={loading || restoring}
-                className="inline-flex items-center min-h-11 px-1 underline underline-offset-2 disabled:opacity-50"
-              >
-                {restoring ? "Restoring…" : "Restore"}
-              </button>
-            </p>
-          )}
-          <PaywallLegalLinks />
-        </div>
-      </div>
-
-      <footer className="shrink-0 border-t border-border pt-4 space-y-2">
-        {canBuy && (
-          <>
-            {withTrial && (
-              <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
-                <Check
-                  className="size-4 text-primary"
-                  strokeWidth={3}
-                  aria-hidden="true"
+                    No payment due today
+                  </p>
+                )}
+                <Button
+                  variant="neutral"
+                  size="lg"
+                  fullWidth
+                  loading={loading}
+                  onClick={() => void startTrial()}
+                >
+                  {getCheckoutCtaLabel(selected, withTrial)}
+                </Button>
+                <RenewalDisclosure
+                  plan={selected}
+                  platform={platform}
+                  withTrial={withTrial}
+                  // The renewal terms scroll with the offer on a short
+                  // screen. The price stays under the button, and so does
+                  // the way out.
+                  part={short ? "price" : undefined}
                 />
-                No payment due today
-              </p>
+                <StepDetails failed={!!error} waiting={loading} />
+              </>
             )}
             <Button
-              variant="neutral"
-              size="lg"
+              variant={canBuy ? "ghost" : "secondary"}
+              size={canBuy ? "md" : "lg"}
               fullWidth
-              loading={loading}
-              onClick={() => void startTrial()}
+              className={canBuy ? "text-muted-foreground" : undefined}
+              disabled={loading}
+              onClick={goHome}
             >
-              {withTrial
-                ? TRIAL_OFFER_COPY.start
-                : getCheckoutCtaLabel(selected, false)}
+              {TRIAL_OFFER_COPY.notNow}
             </Button>
-            <RenewalDisclosure
-              plan={selected}
-              platform={platform}
-              withTrial={withTrial}
-            />
-            <StepDetails failed={!!error} waiting={loading} />
-          </>
-        )}
-        <Button
-          variant={canBuy ? "ghost" : "secondary"}
-          size={canBuy ? "md" : "lg"}
-          fullWidth
-          className={canBuy ? "text-muted-foreground" : undefined}
-          disabled={loading}
-          onClick={goHome}
-        >
-          {TRIAL_OFFER_COPY.notNow}
-        </Button>
-      </footer>
+          </footer>
+        </div>
+      </div>
     </div>
   );
 }

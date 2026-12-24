@@ -22,6 +22,7 @@ import {
   weekRolloverAnchor,
 } from "./programMaintenance";
 import { raceRestSkips } from "./raceRest";
+import { racePlanStartedOn } from "./racePlanContinuation";
 import {
   completionLandsOn,
   markDayDone,
@@ -542,6 +543,7 @@ export function useProgram() {
                   leadInWeek: next.runPlan.leadInWeek,
                   blockInputs: next.runPlan.blockInputs,
                   shortBase: next.runPlan.shortBase,
+                  startedOn: racePlanStartedOn(next.runPlan, today),
                   completedRaces: next.runPlan.completedRaces,
                 }
               : undefined,
@@ -3753,6 +3755,7 @@ export function useProgram() {
             leadInWeek: prevRunPlan?.leadInWeek,
             blockInputs: prevRunPlan?.blockInputs,
             shortBase: prevRunPlan?.shortBase,
+            startedOn: racePlanStartedOn(prevRunPlan, today),
             completedRaces: prevRunPlan?.completedRaces,
           },
           prior: {

@@ -36,9 +36,10 @@ store returns "product not found":
    **exact** product IDs above:
    - `com.tropos.app.pro.monthly` — duration **1 month**
    - `com.tropos.app.pro.yearly` — duration **1 year**
-   - Set a price for each (your call; a common shape is yearly ≈ 10× monthly so
-     the annual plan reads as a discount). Add a localised display name +
-     description for each (required before review).
+   - Set the UK base price of each: **£8.99** a month and **£39.99** a year, the
+     prices in `src/lib/proPlans.ts`, and let App Store Connect work out the
+     other storefronts from them. Add a localised display name + description for
+     each (required before review).
 
 5. **Add the free-trial introductory offer.** On **each** product → Introductory
    Offer → **Free**, duration **7 days**, for **New subscribers**.

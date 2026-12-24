@@ -27,9 +27,8 @@ import { useProCtaLabel } from "@/hooks/useProCtaLabel";
  * So: a text-micro line, a lock glyph, the link, and a dismiss that
  * persists on this device. No "your trial has ended" — the observation
  * is true and the register is a shame-nag; the house voice states what
- * is, not what was missed. The gate itself (tier, unlimited, loading)
- * is the strip's unchanged contract, so a consumable quota that merely
- * ran low is still the quota caption's business, never this line's.
+ * is, not what was missed. A Pro account whose reads ran low is
+ * the quota caption's business (`ScanQuotaIndicator`), never this line's.
  *
  * Dismissal is a DEVICE preference, like the calorie ring's mode: it
  * is not a fact about the account, and a shared phone sharing it costs
@@ -38,20 +37,18 @@ import { useProCtaLabel } from "@/hooks/useProCtaLabel";
 const DISMISSED_KEY = "tropos.food.proHintDismissed";
 
 interface Props {
-  /** The image-AI cap for the user's tier. 0 = Pro-only for this tier. */
-  limit: number;
-  isUnlimited: boolean;
+  isPro: boolean;
   loading: boolean;
 }
 
-export default function FoodProHint({ limit, isUnlimited, loading }: Props) {
+export default function FoodProHint({ isPro, loading }: Props) {
   const navigate = useNavigate();
   const rawCtaLabel = useProCtaLabel();
   const ctaLabel = canSellInThisBuild() ? rawCtaLabel : "See Pro";
   const [dismissed, setDismissed] = useState(
     () => readString(DISMISSED_KEY) === "1"
   );
-  if (loading || isUnlimited || limit !== 0 || dismissed) return null;
+  if (loading || isPro || dismissed) return null;
 
   return (
     <div

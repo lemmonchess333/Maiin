@@ -24,6 +24,7 @@ import {
 } from "./rollingAfterRecovery";
 import { scheduleRecoveryWeekV2, type RunTuning } from "./runScheduler";
 import { starterWeekFrom } from "./starterWeek";
+import { racePlanStartedOn } from "./racePlanContinuation";
 import { regenerateRacePlan, withRecoveryWeekKey } from "./weekRollover";
 
 /**
@@ -117,6 +118,7 @@ export function layoutRunWeek(input: {
         leadInWeek: plan?.leadInWeek,
         blockInputs: plan?.blockInputs,
         shortBase: plan?.shortBase,
+        startedOn: racePlanStartedOn(plan, today),
         completedRaces: plan?.completedRaces,
       },
     }));

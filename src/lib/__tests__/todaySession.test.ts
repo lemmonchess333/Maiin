@@ -5,6 +5,7 @@ import {
   type TodaySessionInput,
 } from "../todaySession";
 import { layOutWeek } from "../layOutWeek";
+import { heroLead } from "../homeHero";
 import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { DayType } from "@/lib/scheduleUtils";
@@ -450,29 +451,36 @@ describe("todaySession — a run day", () => {
 });
 
 /* A half, marathon or ultra plan past its free first week (Q85): its
-   planned sessions wait on Pro, the race itself does not. Home's stack
-   offers only what can be started (owner's recording, 23 Nov 2026:
-   "Also today · Easy 10 · See Pro" with a lock), and Train keeps the Pro
-   offer. */
+   planned sessions wait on Pro, the race itself does not. Home left them
+   out from 23 November to 23 December 2026, so on a lifting day
+   the plan vanished with nothing said; the run is now named, marked locked,
+   and its Start is a free run's. */
 describe("todaySession — a planned run on a locked race plan", () => {
-  it("leaves it out under a lift, and the lift leads alone", () => {
+  it("names it under a lift, which leads", () => {
     const both = {
-      profile: profileWith({ 3: "both" }),
+      profile: profileWith({ 3: "both" }, { primaryGoal: "running" }),
       programState: programStateWith({
         workouts: [PUSH],
         runDays: [runDay(WEDNESDAY)],
       }),
     };
-    // Anchored: unlocked, the same day offers both.
-    expect(todaySession(input(both)).run?.runDay?.id).toBe(`rd-${WEDNESDAY}`);
+    // Anchored: unlocked, the same day offers both, and the run leads.
+    const open = todaySession(input(both));
+    expect(open.run?.locked).toBeUndefined();
+    expect(heroLead(open)).toBe("run");
     const session = todaySession(input({ ...both, runPlanLocked: true }));
-    expect(session.type).toBe("lift");
+    expect(session.type).toBe("both");
     expect(session.lift?.workout?.dayName).toBe("Push — Chest Focus");
-    expect(session.run).toBeNull();
+    expect(session.run).toMatchObject({
+      locked: true,
+      name: open.run?.name,
+      startTarget: runStartTarget(null),
+    });
+    expect(heroLead(session)).toBe("lift");
     expect(session.rest).toBeNull();
   });
 
-  it("offers a free run in its place on a day with no lift", () => {
+  it("is the day's session on a day with no lift, and starts a free run", () => {
     const session = todaySession(
       input({
         profile: profileWith({ 3: "run" }, { runMode: "race_prep" }),
@@ -480,11 +488,13 @@ describe("todaySession — a planned run on a locked race plan", () => {
         runPlanLocked: true,
       })
     );
-    expect(session.run).toBeNull();
-    expect(session.rest).toEqual({
-      kind: "free-run",
-      startTarget: runStartTarget(null),
-    });
+    expect(session.type).toBe("run");
+    expect(session.run?.runDay?.id).toBe(`rd-${WEDNESDAY}`);
+    expect(session.run?.locked).toBe(true);
+    expect(session.run?.startTarget).toBe(runStartTarget(null));
+    // Not "Your first run" over a run that does not start.
+    expect(session.run?.isFirst).toBe(false);
+    expect(session.rest).toBeNull();
   });
 
   it("keeps the race itself, which starts on any plan", () => {
@@ -516,6 +526,7 @@ describe("todaySession — a planned run on a locked race plan", () => {
       })
     );
     expect(session.run?.completed).toBe(true);
+    expect(session.run?.locked).toBeUndefined();
   });
 });
 

@@ -3,16 +3,17 @@ import { useAuth } from "@/lib/auth";
 import { logger } from "@/lib/logger";
 import { useSubscription } from "@/lib/subscription";
 import {
+  proEndedAt,
   racePlanFreeWeekToRecord,
   racePlanLocked,
   type RacePlanLockInput,
 } from "@/lib/racePlanAccess";
 
 /**
- * Whether this account's half, marathon or ultra plan has moved past its
- * free first week (whole-app grill Q85, Run27 (18)). `runPlan` is the
- * caller's `programState.runPlan`; the account's tier and race come from
- * here.
+ * Whether this account's half, marathon or ultra plan has passed its free
+ * first week without Pro (whole-app grill Q85, Run27 (18)). `runPlan` is
+ * the caller's `programState.runPlan`; the account's tier, its race and the
+ * day its Pro ended come from here.
  *
  * The free week is once per account: the first time a free account's plan
  * passes it, this records it on the profile (`racePlanFreeWeekUsed`), so a
@@ -29,6 +30,7 @@ export function useRacePlanLocked(
     runPlan,
     raceDistance: profile?.raceGoal?.distance ?? null,
     freeWeekUsed: profile?.racePlanFreeWeekUsed === true,
+    proEndedAt: proEndedAt(profile),
   };
   const record = !!profile && racePlanFreeWeekToRecord(input);
   useEffect(() => {

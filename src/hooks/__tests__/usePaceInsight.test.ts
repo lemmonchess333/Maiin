@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * usePaceInsightFromRuns — Pro-gated controller with UID-scoped dismissal and
+ * usePaceInsightFromRuns — the controller, with UID-scoped dismissal and
  * an honest 3-state accept. Pins the correctness fixes: dismissals can't leak
  * across accounts, and a failed persistence is a real "failure" (not a silent
  * success), while an account switch mid-write is "stale" (no A feedback under
@@ -21,7 +21,6 @@ const H = vi.hoisted(() => ({
     } | null,
     updateProfile: undefined as unknown,
   },
-  isPro: true,
   fbAuth: { currentUser: { uid: "A" } as { uid: string } | null },
   engineInsight: null as PaceInsight | null,
   /** The runs the engine was handed last. */
@@ -33,9 +32,6 @@ const fbAuth = H.fbAuth;
 vi.mock("@/lib/auth", () => ({
   useAuth: () => H.authState,
   useUid: () => H.authState.user?.uid ?? null,
-}));
-vi.mock("@/lib/subscription", () => ({
-  useSubscription: () => ({ isPro: H.isPro }),
 }));
 vi.mock("@/lib/firebase", () => ({ auth: H.fbAuth }));
 // Partial: the efforts read a break from the runs' days, by the real
@@ -82,7 +78,6 @@ beforeEach(() => {
   authState.user = { uid: "A" };
   authState.profile = { uid: "A", runFitness: { vdot: 42 } };
   authState.updateProfile = vi.fn().mockResolvedValue({ ok: true });
-  H.isPro = true;
   fbAuth.currentUser = { uid: "A" };
   H.engineInsight = INSIGHT;
   try {
@@ -93,85 +88,50 @@ beforeEach(() => {
 });
 afterEach(() => vi.clearAllMocks());
 
-describe("usePaceInsightFromRuns — gating", () => {
-  it("free users get no suggestion from the continuous form", () => {
-    H.isPro = false;
-    const { result } = renderHook(() => usePaceInsightFromRuns([run()]));
-    expect(result.current.insight).toBeNull();
-  });
-
-  it("the run summary works it out for every account (Run24 (4))", () => {
-    H.isPro = false;
-    const { result } = renderHook(() =>
-      usePaceInsightFromRuns([run()], { everyAccount: true })
-    );
-    expect(result.current.insight).toEqual(INSIGHT);
-  });
-
-  it("offers a runner with no confirmed paces their first on the run summary (Run24 (4))", () => {
-    H.isPro = false;
+describe("usePaceInsightFromRuns — what it offers", () => {
+  /* No plan is read anywhere here: there is no subscription to mock, so a
+     gate put back would fail every case in this file. */
+  it("offers a runner with no confirmed paces their first, where asked to (Run24 (4))", () => {
     authState.profile = { uid: "A", runFitness: null };
     const none = renderHook(() =>
-      usePaceInsightFromRuns([run()], { everyAccount: true })
+      usePaceInsightFromRuns([run()], { firstPaces: true })
     );
     expect(none.result.current.insight?.direction).toBe("first");
-    // Eng1 call 11: first paces, after the plan's own time trial or another
-    // effort, are every account's to take; faster ones after them are Pro's.
-    expect(none.result.current.locked).toBe(false);
     authState.profile = {
       uid: "A",
       runFitness: { vdot: 45, pendingConfirmation: true },
     };
     const pending = renderHook(() =>
-      usePaceInsightFromRuns([run()], { everyAccount: true })
+      usePaceInsightFromRuns([run()], { firstPaces: true })
     );
     expect(pending.result.current.insight?.direction).toBe("first");
-    // Settings' continuous form keeps its own rule.
+    // Settings asks about an unconfirmed benchmark itself.
     authState.profile = { uid: "A", runFitness: null };
-    H.isPro = true;
     const settings = renderHook(() => usePaceInsightFromRuns([run()]));
     expect(settings.result.current.insight).toBeNull();
   });
 
-  it("faster paces on a free account are shown locked and cannot be taken", async () => {
-    H.isPro = false;
-    const { result } = renderHook(() =>
-      usePaceInsightFromRuns([run()], { everyAccount: true })
-    );
-    expect(result.current.locked).toBe(true);
-    let outcome: string | undefined;
-    await act(async () => {
-      outcome = await result.current.accept();
-    });
-    expect(outcome).toBe("failure");
-    expect(authState.updateProfile).not.toHaveBeenCalled();
-  });
-
-  it("slower paces stay one tap for a free account", async () => {
-    H.isPro = false;
-    H.engineInsight = { ...INSIGHT, suggestedVdot: 40, direction: "slower" };
-    const { result } = renderHook(() =>
-      usePaceInsightFromRuns([run()], { everyAccount: true })
-    );
-    expect(result.current.locked).toBe(false);
-    let outcome: string | undefined;
-    await act(async () => {
-      outcome = await result.current.accept();
-    });
-    expect(outcome).toBe("success");
-    expect(authState.updateProfile).toHaveBeenCalled();
-    // Slower paces are free, so they are not kept as Pro's (App1 Q56).
-    expect(authState.updateProfile).not.toHaveBeenCalledWith(
-      expect.objectContaining({ proChanges: expect.anything() })
-    );
-  });
-
-  it("a Pro account takes faster paces with no lock", () => {
-    const { result } = renderHook(() =>
-      usePaceInsightFromRuns([run()], { everyAccount: true })
-    );
-    expect(result.current.locked).toBe(false);
-  });
+  it.each(["faster", "slower"] as const)(
+    "%s paces are one tap, and the paces are all it writes",
+    async (direction) => {
+      H.engineInsight = { ...INSIGHT, direction };
+      const { result } = renderHook(() =>
+        usePaceInsightFromRuns([run()], { firstPaces: true })
+      );
+      expect(result.current.insight?.direction).toBe(direction);
+      let outcome: string | undefined;
+      await act(async () => {
+        outcome = await result.current.accept();
+      });
+      expect(outcome).toBe("success");
+      // Nothing Pro did, so nothing is kept for its report.
+      expect(authState.updateProfile).toHaveBeenCalledTimes(1);
+      expect(authState.updateProfile).toHaveBeenCalledWith(
+        { runFitness: expect.objectContaining({ vdot: 45 }) },
+        { throwOnError: true }
+      );
+    }
+  );
 
   it("loading or missing fitness returns null", () => {
     const a = renderHook(() =>
@@ -189,7 +149,7 @@ describe("usePaceInsightFromRuns — gating", () => {
     expect(result.current.insight).toBeNull();
   });
 
-  it("surfaces the engine's insight for a Pro user", () => {
+  it("surfaces the engine's insight", () => {
     const { result } = renderHook(() => usePaceInsightFromRuns([run()]));
     expect(result.current.insight).toEqual(INSIGHT);
   });
@@ -339,13 +299,6 @@ describe("usePaceInsightFromRuns — accept is honest", () => {
       }),
       { throwOnError: true }
     );
-    // Faster paces are Pro's, kept for what Pro did (App1 Q56) in a write
-    // of their own.
-    expect(authState.updateProfile).toHaveBeenCalledWith({
-      proChanges: [
-        expect.objectContaining({ kind: "paces", from: 42, to: 45 }),
-      ],
-    });
   });
 
   it("a failed persistence returns 'failure' (retryable)", async () => {

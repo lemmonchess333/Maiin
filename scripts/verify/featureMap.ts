@@ -1005,17 +1005,31 @@ export const FEATURES: Feature[] = [
     sources: [
       "src/pages/Upgrade.tsx",
       "src/components/paywall/**",
+      "src/lib/proExamples.ts",
+      "src/lib/proJobs.ts",
       "src/lib/subscription.ts",
       "src/lib/purchaseProvider.ts",
     ],
     route: "/upgrade",
     steps: [
       { goto: "upgrade" },
-      { see: { role: "heading", name: "Log a meal from a photo", level: 1 } },
+      // The job that leads suits the person (`proJobs.ts`): for this
+      // account, which has not let AI read its meals, the calorie target.
+      {
+        see: {
+          role: "heading",
+          name: "Your calorie target, kept up to date",
+          level: 1,
+        },
+      },
+      { see: { role: "list", name: "Also in Pro" } },
+      // Until their numbers are read the card holds its place, empty.
+      { see: { css: "[data-pro-lead]:not([aria-busy])" } },
     ],
     expected:
-      "The Pro offer led by meal photos, the plans with their prices and " +
-      "trial, and one way to start; no Stripe SDK loaded.",
+      "The Pro offer led by the account's own calorie target, the other " +
+      "jobs with a picture each, the price with what the year comes to a " +
+      "month, and one way to start; no Stripe SDK loaded.",
   },
   {
     id: "diagnostics",

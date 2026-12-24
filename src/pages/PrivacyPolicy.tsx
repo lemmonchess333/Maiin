@@ -215,7 +215,7 @@ export default function PrivacyPolicy() {
                 <strong className="text-foreground">
                   Apple Health (optional):
                 </strong>{" "}
-                if you connect it, your daily step count, which Pro compares
+                if you connect it, your daily step count, which Tropos compares
                 with your activity level. With Pro, if you add them, your sleep,
                 resting heart rate and heart rate variability for readiness. If
                 you say yes, your running workouts, which Tropos adds as runs.
@@ -1005,11 +1005,11 @@ export default function PrivacyPolicy() {
             <p>
               <strong className="text-foreground">Apple Health.</strong> If you
               connect steps, Tropos reads your daily step count on your phone.
-              With Pro, it compares last week’s average with the activity level
-              your calorie target assumes, and offers to change the level when
-              they differ; nothing changes unless you accept, and then only the
-              new activity level is saved. The step count is not stored or sent
-              to Tropos. With Pro, if you add sleep and heart, Tropos reads your
+              It compares last week’s average with the activity level your
+              calorie target assumes, and offers to change the level when they
+              differ; nothing changes unless you accept, and then only the new
+              activity level is saved. The step count is not stored or sent to
+              Tropos. With Pro, if you add sleep and heart, Tropos reads your
               sleep, resting heart rate and heart rate variability for the last
               four weeks to say how ready you are for today’s session. They are
               read on your phone each time and are not stored or sent to Tropos.

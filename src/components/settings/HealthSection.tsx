@@ -333,8 +333,7 @@ export default function HealthSection({
             <div className={LABEL}>
               <p className="text-sm text-foreground">Connect Apple Health</p>
               <p className="text-xs text-muted-foreground">
-                With Pro, Food checks your activity level against a week of your
-                steps.
+                Food checks your activity level against a week of your steps.
               </p>
             </div>
             <Button
