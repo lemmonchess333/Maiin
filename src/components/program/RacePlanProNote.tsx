@@ -5,9 +5,9 @@ import { isProRaceDistance } from "@/lib/racePlanAccess";
 
 /**
  * Said where a race's distance is chosen (setup, Settings → Run plan): a
- * plan for a half marathon or longer is Pro between its first week and its
- * taper (whole-app grill Q85, Run27 (18)), and what Pro costs, so a free
- * account knows before it builds the plan rather than finding out in week 2.
+ * plan for a half marathon or longer is Pro after its first week (whole-app
+ * grill Q85, Run27 (18)), and what Pro costs, so a free account knows
+ * before it builds the plan rather than finding out in week 2.
  * The free week is once per account, so an account that has had it is told a
  * new plan is Pro from its start. Nothing for Pro, a trial, or a 5K or 10K.
  */
@@ -45,8 +45,8 @@ function Note({ freeWeekUsed }: { freeWeekUsed: boolean }) {
       {freeWeekUsed
         ? "You’ve had your free week, so plans for a half marathon or longer are part of Pro"
         : "The first week is free. After that, plans for a half marathon or longer are part of Pro"}
-      {price}. The taper, race day and recovery are free. 5K and 10K plans are
-      free throughout.
+      {price}. Race day and recovery are free. 5K and 10K plans are free
+      throughout.
     </p>
   );
 }

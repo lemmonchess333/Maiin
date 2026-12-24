@@ -179,9 +179,11 @@ describe("RunCTACard — a planned run that waits on Pro (Q85)", () => {
     }
   );
 
-  it("says on the hero why it does not start, and when it opens again", () => {
+  it("says on the hero why it does not start", () => {
     show("hero");
-    expect(screen.getByText("Part of Pro until the taper")).toBeInTheDocument();
+    expect(
+      screen.getByText("Your race plan is part of Pro")
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Your free week is over. Runs you record stay free.")
     ).toBeInTheDocument();

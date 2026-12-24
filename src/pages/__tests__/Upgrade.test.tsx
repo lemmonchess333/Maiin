@@ -896,7 +896,7 @@ describe("Upgrade — where 'not now' goes", () => {
     // food or pace changes that are not this plan's.
     expect(
       screen.getByText(
-        "Pro continues your half marathon, marathon or ultra plan past week 1. The taper, race day and recovery are free."
+        "Pro continues your half marathon, marathon or ultra plan past week 1. Race day and recovery are free."
       )
     ).toBeInTheDocument();
     cleanup();

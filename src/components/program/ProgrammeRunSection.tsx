@@ -1988,7 +1988,7 @@ export default function ProgrammeRunSection({
                      is "What it is", in "Why this run" below. */
                         description={
                           selectedLocked
-                            ? "Your free week is over, so your race plan is part of Pro until the taper. Runs you record stay free."
+                            ? "After your free week, your race plan is part of Pro. Runs you record stay free."
                             : selectedTemplate
                               ? runSessionAbout(selectedTemplate, {
                                   racePace: selectedRacePace,

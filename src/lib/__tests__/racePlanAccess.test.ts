@@ -2,11 +2,11 @@ import { describe, it, expect } from "vitest";
 import {
   isProRaceDistance,
   lockedPlanRunStarts,
+  proEndedAt,
   proRaceName,
   racePlanFreeWeekToRecord,
-  racePlanHasProWeeks,
   racePlanLocked,
-  racePlanPastFirstWeek,
+  TAPER_KEPT_WEEKS_BEFORE,
 } from "../racePlanAccess";
 import { getPhaseForWeek } from "@/features/program/runPlanTiming";
 
@@ -153,80 +153,114 @@ describe("racePlanLocked (whole-app grill Q85)", () => {
   });
 });
 
-/* Being cut off two or three weeks before a race is the one way this lock
-   could hurt someone, so the taper is free up to the race (owner,
-   23 December 2026). */
-describe("the taper is free", () => {
-  const PRO_DISTANCES = ["half", "marathon", "50k", "50mi", "100k"] as const;
-  const at = (distance: string, currentWeek: number, totalWeeks?: number) => ({
+/* Owner, 24 December 2026: a lapsed payment never takes away the weeks that
+   ease a runner into a race they trained for with Pro. Nobody else is given
+   them, and no screen says so. */
+describe("the taper after Pro ends", () => {
+  /** A 16-week marathon raced on Sunday 18 April 2027. Its race week starts
+   *  on Monday 12 April, its taper on 22 March, and the four weeks before
+   *  the taper on 22 February. Week 1 started on 28 December. */
+  const RACE = { distance: "marathon", targetDate: "2027-04-18" };
+  const TAPER = 12;
+  const at = (
+    currentWeek: number,
+    endedAt: Date | null,
+    extra: Record<string, unknown> = {}
+  ) => ({
     isPro: false,
+    freeWeekUsed: true,
+    proEndedAt: endedAt,
     runPlan: marathonWeek(currentWeek, {
-      raceGoal: { distance },
-      ...(totalWeeks !== undefined && { totalWeeks }),
+      totalWeeks: 16,
+      raceGoal: RACE,
+      ...extra,
     }),
-    raceDistance: distance,
+  });
+  const day = (month: number, date: number, hour = 12) =>
+    new Date(2027, month - 1, date, hour);
+
+  it("stays open, race week included, when Pro ended in it", () => {
+    const ended = day(3, 30);
+    for (const week of [TAPER, 13, 14, 15])
+      expect(racePlanLocked(at(week, ended))).toBe(false);
   });
 
-  it("opens two weeks before race week for a half, three for longer", () => {
-    // A 12-week half: the taper is weeks 10 and 11, the race week 12.
-    expect(racePlanLocked(at("half", 8, 12))).toBe(true);
-    expect(racePlanLocked(at("half", 9, 12))).toBe(false);
-    expect(racePlanLocked(at("half", 11, 12))).toBe(false);
-    // A 16-week marathon: weeks 13 to 15, the race week 16.
-    expect(racePlanLocked(at("marathon", 11, 16))).toBe(true);
-    expect(racePlanLocked(at("marathon", 12, 16))).toBe(false);
+  it("opens when Pro ended in the four weeks before it, and not before then", () => {
+    const ended = day(3, 5);
+    expect(racePlanLocked(at(9, ended))).toBe(true);
+    expect(racePlanLocked(at(TAPER - 1, ended))).toBe(true);
+    expect(racePlanLocked(at(TAPER, ended))).toBe(false);
   });
 
-  it("locks exactly the base and build weeks the plan itself names", () => {
-    for (const distance of PRO_DISTANCES) {
-      for (let total = 1; total <= 40; total += 1) {
-        for (let week = 0; week < total; week += 1) {
-          const phase = getPhaseForWeek(week, total, distance);
-          expect(
-            racePlanLocked({
-              ...at(distance, week, total),
-              freeWeekUsed: true,
-            }),
-            `${distance}, week ${week} of ${total}`
-          ).toBe(phase === "base" || phase === "build");
-        }
+  it("counts the four weeks from the first day of the taper", () => {
+    expect(TAPER_KEPT_WEEKS_BEFORE).toBe(4);
+    expect(racePlanLocked(at(TAPER, day(2, 22, 0)))).toBe(false);
+    expect(racePlanLocked(at(TAPER, day(2, 21, 23)))).toBe(true);
+  });
+
+  it("opens in exactly the weeks the plan calls its taper and race", () => {
+    for (const distance of ["half", "marathon", "50k", "50mi", "100k"] as const)
+      for (let week = 1; week < 16; week += 1) {
+        const phase = getPhaseForWeek(week, 16, distance);
+        // Ended the day the taper of the longest of them starts.
+        const input = at(week, day(3, 22), {
+          raceGoal: { ...RACE, distance },
+        });
+        expect(racePlanLocked(input), `${distance}, week ${week}`).toBe(
+          phase === "base" || phase === "build"
+        );
       }
-    }
   });
 
-  it("a plan whose length is not known keeps the lock past week 1", () => {
-    expect(racePlanLocked(at("half", 9))).toBe(true);
-  });
-
-  it("a plan that starts in its taper is free throughout and uses up no free week", () => {
-    for (let week = 0; week < 3; week += 1) {
-      expect(racePlanLocked(at("half", week, 3))).toBe(false);
-      expect(racePlanFreeWeekToRecord(at("half", week, 3))).toBe(false);
-    }
-    // One week longer has a free week, and passing it records it though
-    // week 2 is the taper and never locks.
-    expect(racePlanLocked(at("half", 1, 4))).toBe(false);
-    expect(racePlanFreeWeekToRecord(at("half", 0, 4))).toBe(false);
-    expect(racePlanFreeWeekToRecord(at("half", 1, 4))).toBe(true);
-  });
-
-  it("knows whether Pro adds any week to a plan", () => {
-    expect(racePlanHasProWeeks("half", 12)).toBe(true);
-    expect(racePlanHasProWeeks("half", 5)).toBe(true);
-    expect(racePlanHasProWeeks("half", 4)).toBe(false);
-    expect(racePlanHasProWeeks("half", 4, true)).toBe(true);
-    expect(racePlanHasProWeeks("half", 3, true)).toBe(false);
-    expect(racePlanHasProWeeks("marathon", undefined)).toBe(true);
-    expect(racePlanHasProWeeks("10k", 12)).toBe(false);
-  });
-
-  it("still counts the taper as past the first week, for the Pro month", () => {
-    const { runPlan } = at("half", 10, 12);
-    expect(racePlanPastFirstWeek(runPlan, "half")).toBe(true);
-    expect(racePlanPastFirstWeek(at("half", 0, 12).runPlan, "half")).toBe(
-      false
+  it("is locked for an account that never had Pro", () => {
+    expect(racePlanLocked(at(TAPER, null))).toBe(true);
+    expect(racePlanLocked({ ...at(TAPER, null), freeWeekUsed: false })).toBe(
+      true
     );
-    expect(racePlanPastFirstWeek(runPlan, "10k")).toBe(false);
+  });
+
+  it("is locked on a plan begun after Pro ended", () => {
+    // Four weeks to the race: the plan is its first week, then its taper.
+    // Pro ended inside the four weeks before that taper, on another plan.
+    const short = { totalWeeks: 4 };
+    expect(racePlanLocked(at(1, day(3, 19), short))).toBe(true);
+    expect(racePlanLocked(at(1, day(3, 26), short))).toBe(false);
+  });
+
+  it("is locked where the taper's dates cannot be worked out", () => {
+    const ended = day(3, 30);
+    expect(racePlanLocked(at(TAPER, ended, { totalWeeks: undefined }))).toBe(
+      true
+    );
+    expect(
+      racePlanLocked(at(TAPER, ended, { raceGoal: { distance: "marathon" } }))
+    ).toBe(true);
+  });
+
+  it("still uses up the free week, so the next race's plan starts as Pro", () => {
+    const kept = { ...at(TAPER, day(3, 30)), freeWeekUsed: false };
+    expect(racePlanLocked(kept)).toBe(false);
+    expect(racePlanFreeWeekToRecord(kept)).toBe(true);
+  });
+});
+
+describe("proEndedAt", () => {
+  const now = new Date("2027-03-24T10:00:00.000Z");
+  const ended = (subscriptionExpiresAt?: string | null) =>
+    proEndedAt({ subscriptionExpiresAt }, now);
+
+  it("is the expiry the server kept, once it has passed", () => {
+    expect(ended("2027-03-10T09:00:00.000Z")).toEqual(
+      new Date("2027-03-10T09:00:00.000Z")
+    );
+    expect(ended("2027-04-10T09:00:00.000Z")).toBeNull();
+  });
+
+  it("is null without a date to read", () => {
+    expect(ended(null)).toBeNull();
+    expect(ended(undefined)).toBeNull();
+    expect(ended("soon")).toBeNull();
+    expect(proEndedAt(null, now)).toBeNull();
   });
 });
 

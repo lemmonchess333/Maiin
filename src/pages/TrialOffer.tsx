@@ -65,7 +65,7 @@ import ProNotOnSale from "@/components/paywall/ProNotOnSale";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import TrialTimeline from "@/components/TrialTimeline";
 import StepDetails from "@/components/StepDetails";
-import { proRaceName, racePlanHasProWeeks } from "@/lib/racePlanAccess";
+import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
 import { trainingKind } from "@/lib/trainingKind";
 
 /** The analytics source of every paywall event this screen sends: the
@@ -182,18 +182,10 @@ export default function TrialOffer() {
   };
 
   const canBuy = onSale && !!plans && !!selected;
-  /* A race so close that its plan is all first week and taper is free
-     throughout, so Pro adds no week to it. */
   const plan = weekRead.status === "ready" ? weekRead.programState : null;
   const raceDistance = profile?.raceGoal?.distance;
   const freeWeekUsed = profile?.racePlanFreeWeekUsed === true;
-  const proRace = racePlanHasProWeeks(
-    raceDistance,
-    plan?.runPlan?.totalWeeks,
-    freeWeekUsed
-  )
-    ? raceDistance
-    : null;
+  const proRace = isProRaceDistance(raceDistance) ? raceDistance : null;
   const raceGoalBullet = proRace
     ? `Your full ${proRaceName(proRace)} plan${freeWeekUsed ? "" : " beyond week 1"}`
     : undefined;

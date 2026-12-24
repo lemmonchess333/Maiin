@@ -77,10 +77,9 @@ import type { StoredRunSummary } from "@/lib/runResumeStorage";
  *    today), where it opens and its muscle groups;
  *  - on a run day, the planned run, whether it is done, and whether it is a
  *    new person's first. A planned run that waits on Pro, on a half,
- *    marathon or ultra plan between its free week and its taper
- *    (`runPlanLocked`, Q85), is still today's: it is named and marked
- *    `locked`, and its Start is a free run's, which every account can
- *    record. Home left it out until 23 December 2026, and a runner's plan
+ *    marathon or ultra plan past its free week (`runPlanLocked`, Q85), is
+ *    still today's: it is named and marked `locked`, and its Start is a
+ *    free run's, which every account can record. Home left it out until 23 December 2026, and a runner's plan
  *    vanished from a lifting day with nothing said;
  *  - on a rest day, what the card offers instead: a new lifter's first
  *    workout, a run for someone who runs freely, a new person's first meal,
@@ -125,9 +124,9 @@ export interface TodaySessionInput {
    *  and sessions: which lift each day holds. Home's strip and day card
    *  read the same one. */
   week: WeekLayout;
-  /** A half, marathon or ultra plan between its free first week and its
-   *  taper (`useRacePlanLocked`): its planned sessions do not start, the
-   *  race itself does. Absent reads as not locked. */
+  /** A half, marathon or ultra plan past its free first week
+   *  (`useRacePlanLocked`): its planned sessions do not start, the race
+   *  itself does. Absent reads as not locked. */
   runPlanLocked?: boolean;
   /** The sessions under way on this phone (`useSessionsInFlight`). Absent
    *  reads as none. */

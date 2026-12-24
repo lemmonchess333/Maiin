@@ -587,7 +587,7 @@ export default function Upgrade() {
               case "race_plan":
                 return {
                   heading: "Every week of your race plan",
-                  sub: "Pro continues your half marathon, marathon or ultra plan past week 1. The taper, race day and recovery are free.",
+                  sub: "Pro continues your half marathon, marathon or ultra plan past week 1. Race day and recovery are free.",
                   feature: undefined,
                 };
               case "trial_end":

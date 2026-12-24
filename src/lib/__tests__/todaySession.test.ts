@@ -450,9 +450,9 @@ describe("todaySession — a run day", () => {
   });
 });
 
-/* A half, marathon or ultra plan between its free first week and its taper
-   (Q85): its planned sessions wait on Pro, the race itself does not. Home
-   left them out from 23 November to 23 December 2026, so on a lifting day
+/* A half, marathon or ultra plan past its free first week (Q85): its
+   planned sessions wait on Pro, the race itself does not. Home left them
+   out from 23 November to 23 December 2026, so on a lifting day
    the plan vanished with nothing said; the run is now named, marked locked,
    and its Start is a free run's. */
 describe("todaySession — a planned run on a locked race plan", () => {

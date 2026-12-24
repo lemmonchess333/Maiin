@@ -82,29 +82,28 @@ describe("useRacePlanLocked: one free week per account", () => {
     expect(result.current).toBe(false);
   });
 
-  it("a plan that starts in its taper is open and leaves the free week for a later one", () => {
-    profile = { uid: "u1", raceGoal: { distance: "marathon" } };
-    const { result } = renderHook(() =>
-      useRacePlanLocked(marathonPlan(2, { totalWeeks: 4 }))
-    );
-    expect(result.current).toBe(false);
-    expect(updateProfile).not.toHaveBeenCalled();
-  });
-
-  it("the taper opens for an account that used its free week", () => {
-    profile = {
-      uid: "u1",
-      raceGoal: { distance: "marathon" },
-      racePlanFreeWeekUsed: true,
+  it("keeps the taper for a runner whose Pro ended just before it", () => {
+    // A 16-week marathon: the taper is weeks 13 to 15, from 22 March.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(2027, 2, 24) });
+    const plan = (week: number) =>
+      marathonPlan(week, {
+        totalWeeks: 16,
+        raceGoal: { distance: "marathon", targetDate: "2027-04-18" },
+      });
+    const locked = (subscriptionExpiresAt: string | null, week: number) => {
+      profile = {
+        uid: "u1",
+        raceGoal: { distance: "marathon" },
+        racePlanFreeWeekUsed: true,
+        subscriptionExpiresAt,
+      };
+      return renderHook(() => useRacePlanLocked(plan(week))).result.current;
     };
-    const plan = (week: number) => marathonPlan(week, { totalWeeks: 16 });
-    const { result, rerender } = renderHook(
-      ({ week }) => useRacePlanLocked(plan(week)),
-      { initialProps: { week: 11 } }
-    );
-    expect(result.current).toBe(true);
-    rerender({ week: 12 });
-    expect(result.current).toBe(false);
+    const ended = new Date(2027, 2, 10).toISOString();
+    expect(locked(ended, 11)).toBe(true);
+    expect(locked(ended, 12)).toBe(false);
+    expect(locked(null, 12)).toBe(true);
+    vi.useRealTimers();
   });
 
   it("Pro and trials are never locked and never record it", () => {

@@ -30,7 +30,7 @@ import { isHeatAdjustable } from "@/lib/heatAdjustment";
 
 /** Why a planned run on a locked race plan does not start. */
 const LOCKED_LINE: HeroLine = {
-  title: "Part of Pro until the taper",
+  title: "Your race plan is part of Pro",
   detail: "Your free week is over. Runs you record stay free.",
   mark: "run",
 };

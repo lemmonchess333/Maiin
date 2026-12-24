@@ -30,7 +30,7 @@ import { addLocalDays, localDateString, parseLocalDate } from "./dateHelpers";
 import {
   isProRaceDistance,
   proRaceName,
-  racePlanPastFirstWeek,
+  racePlanLocked,
   type ProRaceDistance,
 } from "./racePlanAccess";
 import { formatMonth } from "@/utils/formatters";
@@ -178,8 +178,8 @@ export function proReportLines(input: ProReportInput): ProLine[] {
 
 /**
  * The plan Pro is building, when it is a half, marathon or ultra plan past
- * its first week (`racePlanPastFirstWeek`), its taper included though that is
- * free: its week now and its length. Null for anything else.
+ * the week a free account may use (`racePlanLocked` asked as for a free
+ * account): its week now and its length. Null for anything else.
  */
 export function proRacePlan(
   runPlan:
@@ -194,7 +194,7 @@ export function proRacePlan(
     | undefined,
   raceDistance: string | null | undefined
 ): ProRacePlan | null {
-  if (!runPlan || !racePlanPastFirstWeek(runPlan, raceDistance)) {
+  if (!runPlan || !racePlanLocked({ isPro: false, runPlan, raceDistance })) {
     return null;
   }
   const distance = raceDistance ?? runPlan.raceGoal?.distance;

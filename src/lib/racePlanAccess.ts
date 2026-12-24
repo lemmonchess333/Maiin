@@ -9,10 +9,8 @@
  *
  * What stays free, always: recording any run, general training, the 5K
  * starter, a 5K or 10K race plan, the plan's first week (and the lead-in
- * days before it, which are week 0 too), the taper, the race itself, and
- * the recovery weeks after it (anything that protects a person stays free,
- * Q46; a plan cut off two or three weeks before its race is the one way
- * this lock could hurt someone). The
+ * days before it, which are week 0 too), the race itself, and the recovery
+ * weeks after it (anything that protects a person stays free, Q46). The
  * plan keeps moving week by week for a free account, so taking Pro lands
  * on the week the race needs.
  *
@@ -23,12 +21,21 @@
  * on a later half, marathon or ultra plan's first week is past it too. The
  * profile, not the programme document, holds it: a new race goal and setup
  * both replace the programme document whole, and neither touches that field.
- * A plan so short that it starts in its taper is free throughout and uses up
- * no free week.
+ *
+ * One quiet exception (owner, 24 December 2026), `keepsTaperAfterPro`: a
+ * runner who trained on the plan with Pro, and whose Pro ended as the race
+ * came near, keeps the weeks that ease off before it. It is there so a
+ * lapsed payment does not take away the rest someone needs, and it is never
+ * a reason to buy or not to: no screen, website or store line names it.
  */
 
 import type { RaceDistance } from "@/features/program/programTypes";
 import { TAPER_WEEKS_BY_DISTANCE } from "@/features/program/runPlanTiming";
+import {
+  addLocalDays,
+  parseLocalDate,
+  startOfLocalWeek,
+} from "@/lib/dateHelpers";
 
 /** The race distances whose plans are Pro after week 1: the half and the
  *  marathon (Q85), and the ultras (Run27 (18)). */
@@ -73,7 +80,7 @@ export interface RacePlanLockInput {
         currentWeek?: number;
         totalWeeks?: number;
         phase?: string;
-        raceGoal?: { distance?: string } | null;
+        raceGoal?: { distance?: string; targetDate?: string } | null;
       }
     | null
     | undefined;
@@ -84,79 +91,79 @@ export interface RacePlanLockInput {
    *  half, full marathon or ultra plan, so this plan's first week is past
    *  it. */
   freeWeekUsed?: boolean;
+  /** When this account's Pro ended (`proEndedAt`), null for one that never
+   *  had Pro or whose end is not known. */
+  proEndedAt?: Date | null;
 }
 
-/** The distance of a half, marathon or ultra plan before its race; null for
- *  any other plan, and for one in recovery. */
-function proPlanDistance(
-  plan: RacePlanLockInput["runPlan"],
-  raceDistance: string | null | undefined
-): ProRaceDistance | null {
-  if (!plan || plan.mode !== "race_prep") return null;
-  if (plan.phase === "recovery") return null;
-  const distance = raceDistance ?? plan.raceGoal?.distance ?? null;
-  return isProRaceDistance(distance) ? distance : null;
+/**
+ * When an account's last Pro ended, trial or paid. The server writes
+ * `subscriptionExpiresAt` from the store's own expiry and leaves it on the
+ * account when it takes Pro away (`planEntitlementWrite` in
+ * functions/lib/revenueCatEntitlement.js; a refund brings the expiry
+ * forward), and the rules let no client write it, so the day needs no field
+ * of its own. Null while Pro is on, and where the server has no date: an
+ * account that never had Pro, and one whose purchase the store no longer
+ * knows.
+ */
+export function proEndedAt(
+  profile: { subscriptionExpiresAt?: string | null } | null | undefined,
+  now: Date = new Date()
+): Date | null {
+  const ms = Date.parse(profile?.subscriptionExpiresAt ?? "");
+  return Number.isFinite(ms) && ms <= now.getTime() ? new Date(ms) : null;
 }
 
-/** The first week of a plan's taper, from 0, as `getPhaseForWeek` counts it;
- *  null for a plan whose length is not known. */
-function taperStartWeek(
-  totalWeeks: number | undefined,
-  distance: ProRaceDistance
-): number | null {
-  if (typeof totalWeeks !== "number" || !(totalWeeks > 0)) return null;
-  return Math.max(0, totalWeeks - 1 - TAPER_WEEKS_BY_DISTANCE[distance]);
+/** How long before the taper Pro may have ended for the taper to stay open:
+ *  four weeks. A Tropos heuristic, not a source rule: long enough that the
+ *  runner's last hard weeks were built with Pro, short enough that a plan
+ *  dropped in the autumn does not come back in the spring. */
+export const TAPER_KEPT_WEEKS_BEFORE = 4;
+
+/**
+ * Whether this runner keeps the taper though their Pro has ended: the plan
+ * is in its taper or its race week, and Pro ended after the plan began and
+ * no earlier than `TAPER_KEPT_WEEKS_BEFORE` weeks before the taper did. An
+ * account that never trained on this plan with Pro, or a plan with no
+ * length or race date to work the weeks out from, is not one.
+ */
+function keepsTaperAfterPro(
+  plan: NonNullable<RacePlanLockInput["runPlan"]>,
+  distance: ProRaceDistance,
+  endedAt: Date | null | undefined
+): boolean {
+  const { totalWeeks, currentWeek = 0 } = plan;
+  const targetDate = plan.raceGoal?.targetDate;
+  if (!endedAt || !totalWeeks || !targetDate) return false;
+  const taperWeeks = TAPER_WEEKS_BY_DISTANCE[distance];
+  if (currentWeek < totalWeeks - 1 - taperWeeks) return false;
+  const raceWeek = startOfLocalWeek(parseLocalDate(targetDate));
+  const planStart = addLocalDays(raceWeek, -7 * (totalWeeks - 1));
+  const keptFrom = addLocalDays(
+    raceWeek,
+    -7 * (taperWeeks + TAPER_KEPT_WEEKS_BEFORE)
+  );
+  return endedAt > planStart && endedAt >= keptFrom;
 }
 
 /** Whether this account's race plan waits on Pro: past the week it may use
- *  free, and not yet in its taper, which is free up to the race. */
+ *  free, and not a taper it keeps after its Pro ended. */
 export function racePlanLocked(input: RacePlanLockInput): boolean {
   if (input.isPro) return false;
   const plan = input.runPlan;
-  const distance = proPlanDistance(plan, input.raceDistance);
-  if (!plan || !distance) return false;
-  const week = plan.currentWeek ?? 0;
-  const taper = taperStartWeek(plan.totalWeeks, distance);
-  if (taper !== null && week >= taper) return false;
-  return input.freeWeekUsed === true || week >= 1;
-}
-
-/** Whether a half, marathon or ultra plan is past its first week, whoever
- *  holds it. Its taper counts: the Pro month tells a Pro account about the
- *  plan it is on, not about what a free one could open. */
-export function racePlanPastFirstWeek(
-  runPlan: RacePlanLockInput["runPlan"],
-  raceDistance: string | null | undefined
-): boolean {
-  return (
-    proPlanDistance(runPlan, raceDistance) !== null &&
-    (runPlan?.currentWeek ?? 0) >= 1
-  );
-}
-
-/** Whether the account's free week is used up now and not yet recorded: a
- *  free account's plan is past its first week. A plan that started inside
- *  its taper never had a free week to use, so it records nothing. */
-export function racePlanFreeWeekToRecord(input: RacePlanLockInput): boolean {
-  if (input.isPro || input.freeWeekUsed) return false;
-  const plan = input.runPlan;
-  const distance = proPlanDistance(plan, input.raceDistance);
-  if (!distance || taperStartWeek(plan?.totalWeeks, distance) === 0)
-    return false;
-  return racePlanPastFirstWeek(plan, input.raceDistance);
-}
-
-/** Whether Pro adds any week to a plan of this length: one between its free
- *  week and its taper. A plan whose length is not known is read as having
- *  them. */
-export function racePlanHasProWeeks(
-  distance: string | null | undefined,
-  totalWeeks: number | undefined,
-  freeWeekUsed = false
-): boolean {
+  if (!plan || plan.mode !== "race_prep") return false;
+  if (plan.phase === "recovery") return false;
+  const distance = input.raceDistance ?? plan.raceGoal?.distance ?? null;
   if (!isProRaceDistance(distance)) return false;
-  const taper = taperStartWeek(totalWeeks, distance);
-  return taper === null || taper > (freeWeekUsed ? 0 : 1);
+  if (!input.freeWeekUsed && (plan.currentWeek ?? 0) < 1) return false;
+  return !keepsTaperAfterPro(plan, distance, input.proEndedAt);
+}
+
+/** Whether the account's free week is used up now and not yet recorded: the
+ *  plan is past its free week, the moment `racePlanLocked` is first true for
+ *  it. A taper kept after Pro ended is past it all the same. */
+export function racePlanFreeWeekToRecord(input: RacePlanLockInput): boolean {
+  return !input.freeWeekUsed && racePlanLocked({ ...input, proEndedAt: null });
 }
 
 /** Whether a planned run on a locked plan still starts: the race itself

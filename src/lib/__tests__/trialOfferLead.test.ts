@@ -10,7 +10,7 @@ const lead = (over: Partial<Parameters<typeof trialOfferLead>[0]> = {}) =>
   });
 
 describe("trialOfferLead: what stays free, said truly", () => {
-  it("the whole plan, for every plan with no Pro weeks in it", () => {
+  it("the whole plan, for every plan that is free throughout", () => {
     for (const proRace of [null, undefined, "5k", "10k"])
       expect(lead({ proRace })).toBe(TRIAL_OFFER_COPY.lead);
   });
@@ -29,10 +29,10 @@ describe("trialOfferLead: what stays free, said truly", () => {
       "Week 1 of your half marathon plan stays free. From day one, Pro adds:"
     );
     expect(lead({ freeWeekUsed: true })).toBe(
-      "Your lifting plan stays free, and so do the taper and race day of your half marathon plan. From day one, Pro adds:"
+      "Your lifting plan stays free, and so does race day of your half marathon plan. From day one, Pro adds:"
     );
     expect(lead({ lifts: false, freeWeekUsed: true })).toBe(
-      "The taper and race day of your half marathon plan stay free. From day one, Pro adds:"
+      "Race day of your half marathon plan stays free. From day one, Pro adds:"
     );
   });
 });

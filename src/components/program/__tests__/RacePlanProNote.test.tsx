@@ -22,7 +22,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const FREE =
-  "The taper, race day and recovery are free. 5K and 10K plans are free throughout.";
+  "Race day and recovery are free. 5K and 10K plans are free throughout.";
 
 describe("RacePlanProNote (whole-app grill Q85, Run27 (18))", () => {
   it("says the price and what is free to an account choosing a half, a marathon or an ultra", () => {

@@ -62,9 +62,9 @@ export const TRIAL_OFFER_COPY = {
   notNow: "Not now",
 } as const;
 
-/** The offer's lead for this account. `proRace` is the distance of a race
- *  plan with weeks that wait on Pro (`racePlanHasProWeeks`), null for any
- *  other plan; `lifts` whether the plan has lifting in it. */
+/** The offer's lead for this account. `proRace` is the distance of a
+ *  plan that is Pro after its first week (`isProRaceDistance`), null for
+ *  any other plan; `lifts` whether the plan has lifting in it. */
 export function trialOfferLead(plan: {
   proRace: string | null | undefined;
   lifts: boolean;
@@ -72,13 +72,10 @@ export function trialOfferLead(plan: {
 }): string {
   if (!isProRaceDistance(plan.proRace)) return TRIAL_OFFER_COPY.lead;
   const race = `your ${proRaceName(plan.proRace)} plan`;
-  const free = plan.freeWeekUsed
-    ? `the taper and race day of ${race}`
-    : `week 1 of ${race}`;
-  const verb = plan.freeWeekUsed ? "do" : "does";
+  const free = plan.freeWeekUsed ? `race day of ${race}` : `week 1 of ${race}`;
   const kept = plan.lifts
-    ? `Your lifting plan stays free, and so ${verb} ${free}.`
-    : `${free[0].toUpperCase()}${free.slice(1)} ${plan.freeWeekUsed ? "stay" : "stays"} free.`;
+    ? `Your lifting plan stays free, and so does ${free}.`
+    : `${free[0].toUpperCase()}${free.slice(1)} stays free.`;
   return `${kept} From day one, Pro adds:`;
 }
 

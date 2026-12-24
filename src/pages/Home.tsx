@@ -586,10 +586,10 @@ export default function Home() {
     storeTrialEligibility,
     DEFAULT_PLAN
   );
-  // A half, marathon or ultra plan between its free first week and its
-  // taper (whole-app grill Q85, Run27 (18)): today's planned run keeps its
-  // card, with Pro and a free run offered on it (`todaySession`); the race
-  // itself still starts.
+  // A half, marathon or ultra plan past its free first week (whole-app
+  // grill Q85, Run27 (18)): today's planned run keeps its card, with Pro
+  // and a free run offered on it (`todaySession`); the race itself still
+  // starts.
   // The hook also records the account's free week as used, once.
   const runPlanLocked = useRacePlanLocked(programState?.runPlan);
   const proStripOffersTrial =

@@ -355,9 +355,8 @@ const ACTIVITIES: ChoiceRadioOption<OnboardingActivity>[] = [
 
 export default function Onboarding() {
   const { user, profile, refreshProfile, signOut } = useAuth();
-  // A half, marathon or ultra plan is Pro between its first week and its
-  // taper (Q85): the distance control says so, and the price, to a free
-  // account.
+  // A half, marathon or ultra plan is Pro after its first week (Q85): the
+  // distance control says so, and the price, to a free account.
   const { isPro: onboardingIsPro } = useSubscription();
   const navigate = useNavigate();
   /* A6: setup is answered before there is an account, and Save your plan
