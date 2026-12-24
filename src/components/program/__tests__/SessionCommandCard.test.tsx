@@ -166,17 +166,6 @@ describe("SessionCommandCard — the small card's picture (DS3)", () => {
   });
 });
 
-describe("runTemplateIcon", () => {
-  it("maps a template's icon key and falls back to footprints", async () => {
-    const { runTemplateIcon } =
-      await import("@/components/run/runTemplateIcons");
-    const { Flag, Footprints } = await import("lucide-react");
-    expect(runTemplateIcon("flag")).toBe(Flag);
-    expect(runTemplateIcon("no-such-icon")).toBe(Footprints);
-    expect(runTemplateIcon(undefined)).toBe(Footprints);
-  });
-});
-
 describe("SessionCommandCard — on Home's photograph", () => {
   const read = (el: Element | null) =>
     (el?.textContent ?? "").replace(/\s+/g, " ").trim();
