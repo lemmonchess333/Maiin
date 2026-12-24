@@ -125,12 +125,17 @@ it("refuses a replace-at below the floor, and writes nothing", async () => {
   await screen.findByText("No shoes added yet");
   openAddForm("Pegasus 41", "-100");
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith(
-      "Replace at needs to be at least 50 km."
-    )
+  // Under the field it is about, and gone once the figure is changed.
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Replace at needs to be at least 50 km."
   );
+  expect(screen.getByLabelText("Replace at")).toBeInvalid();
+  expect(toast.error).not.toHaveBeenCalled();
   expect(addedShoes()).toEqual([]);
+  fireEvent.change(screen.getByLabelText("Replace at"), {
+    target: { value: "500" },
+  });
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("writes one shoe for a double tap on Save", async () => {
