@@ -209,7 +209,7 @@ export default function TrialOffer() {
           <TrialPlanCard read={weekRead} today={today} words={planWords} />
           <h1
             id="trial-offer-heading"
-            className="text-h1 leading-tight tracking-tight font-extrabold text-balance"
+            className="text-h1 font-extrabold text-balance"
           >
             {/* Where nothing is on sale, no trial is promised. */}
             {TRIAL_OFFER_COPY.title(onSale && withTrial)}

@@ -63,6 +63,7 @@ import type { NotificationPreferences } from "@/lib/notificationPreferences";
 import type { ProChange } from "@/lib/proChange";
 import type { EmailConsentRecord } from "@/lib/emailConsent";
 import { auth } from "./firebaseApp";
+import { dropLingeringStreams } from "@/lib/sharedStreamRegistry";
 import { logger } from "./logger";
 import { traceBoot } from "@/lib/bootTrace";
 import { recordAuthResolved, recordProfileReady } from "@/lib/perfTelemetry";
@@ -1333,6 +1334,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       stopWatchRunSyncReconciler = () => {};
       const epoch = ++authEpochRef.current;
       const previousUid = activeUidRef.current;
+      // Streams kept open for a tab opened again belong to one account.
+      dropLingeringStreams(uid);
 
       // True only while THIS callback still owns the account — same epoch,
       // same active uid, and Firebase's current user still matches. Every

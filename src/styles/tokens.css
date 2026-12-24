@@ -47,24 +47,25 @@
   --ds-error: hsl(var(--destructive));
   --ds-error-bg: hsl(var(--destructive-bg));
 
-  /* Typography — 1.25 modular scale from 1rem (16px) body base.
+  /* Typography: 13, 15 and 17px for reading, 20 to 48px for titles.
+     The reading sizes are iOS's own footnote, subheadline and body. They
+     were 12, 14 and 16, a step smaller than every app beside this one.
      The headings are 1rem plus a fixed step, so at larger text on the
      phone (systemTextSize.ts scales 1rem) they grow by as much as body
-     text does, not in proportion: at double text a page title is 47px,
-     not 62px. iOS grows its titles the same way under Dynamic Type, and
+     text does, not in proportion: at double text a page title is 48px,
+     not 64px. iOS grows its titles the same way under Dynamic Type, and
      a title that grew in proportion left single words like "Welcome"
-     wider than a 320pt screen. At the designed size every value is the
-     one it always was. */
+     wider than a 320pt screen. */
   --ds-text-display: calc(1rem + 32px); /* 48px — hero stats */
   /* 36px — a Home or detail hero's headline (DS4, §14m: 25-38 px), the
      screen's largest words. */
   --ds-text-hero: calc(1rem + 20px);
-  --ds-text-h1: calc(1rem + 15.25px); /* ~31px — page titles */
+  --ds-text-h1: calc(1rem + 16px); /* 32px — page titles */
   --ds-text-h2: calc(1rem + 9px); /* 25px — section headers */
   --ds-text-h3: calc(1rem + 4px); /* 20px — card titles */
-  --ds-text-body: 1rem; /* 16px — body text (accessibility baseline) */
-  --ds-text-small: 0.875rem; /* 14px — secondary text */
-  --ds-text-micro: 0.75rem; /* 12px — labels, captions */
+  --ds-text-body: 1.0625rem; /* 17px — body text */
+  --ds-text-small: 0.9375rem; /* 15px — secondary text */
+  --ds-text-micro: 0.8125rem; /* 13px — labels, captions */
   /* 11px — the dense-UI caption step and the HARD accessibility floor.
      Promoted from de-facto convention (text-[11px] ×~55 across dense
      surfaces: section labels, pills, week-rail lanes) to an official scale
@@ -73,33 +74,25 @@
      were floored here. */
   --ds-text-caption: 0.6875rem;
 
-  /* Shadows — subtle, not neon */
-  /* Phase 2 — perceptible soft lift. The previous 0.03–0.05 alphas were
-     so faint that white cards smudged into the grouped page bg (the "muddy
-     middle"). Doubled-ish alpha + a wider ambient layer reads as an
-     intentional, calm lift without going heavy/material. Dark mode keeps
-     its stronger values (separation there leans on card/bg lightness). */
-  /* DS2 — three-layer soft lift (contact + mid + wide ambient), cool-tinted.
-     Reads as intentional premium depth vs the prior near-flat two-layer. */
-  /* Owner, 29 November 2026: cards raised again, and standing out more
-     than before they were flattened. Each layer is about half as strong
-     again (contact 0.05 → 0.08, mid 0.05 → 0.08, ambient 0.1 → 0.14), so
-     a white card parts from the #ECECEE page by its shadow, not a line. */
+  /* A light card's edge (DESIGN_DECISIONS §14al): a hairline of ink all
+     round, then a contact shadow and one soft one below, all mixed from
+     `--lift-ink`. The hairline is the edge; the shadow says "above". */
   --ds-shadow-card:
-    0 1px 2px rgba(16, 16, 24, 0.08), 0 4px 12px -2px rgba(16, 16, 24, 0.08),
-    0 18px 34px -12px rgba(16, 16, 24, 0.14);
+    0 0 0 0.5px hsl(var(--lift-ink) / 0.11),
+    0 1px 2px hsl(var(--lift-ink) / 0.06),
+    0 16px 28px -16px hsl(var(--lift-ink) / 0.26);
   --ds-shadow-card-hover:
-    0 2px 6px rgba(16, 16, 24, 0.1), 0 8px 18px -4px rgba(16, 16, 24, 0.11),
-    0 22px 44px -14px rgba(16, 16, 24, 0.18);
+    0 0 0 0.5px rgb(0 0 0 / 0.08), 0 2px 5px rgb(24 24 44 / 0.06),
+    0 14px 28px -14px rgb(24 24 44 / 0.2);
   --ds-shadow-elevated:
-    0 8px 28px rgba(0, 0, 0, 0.1), 0 2px 8px rgba(0, 0, 0, 0.05);
-  /* A secondary card (`surface-flat`, `tone="flat"`). Visibly raised in both
-     themes (respecting the 29 Nov call not to flatten cards), stepped one
-     subtle notch beneath the hero card (`--ds-shadow-card`) so a screen's
-     primary hero leads cleanly. */
+    0 0 0 0.5px rgb(0 0 0 / 0.08), 0 12px 32px -8px rgb(24 24 44 / 0.18);
+  /* A secondary card (`surface-flat`, `tone="flat"`): raised in both
+     themes (owner, 29 November 2026), one notch under the hero card so a
+     screen's hero leads. */
   --ds-shadow-flat:
-    0 1px 2px rgba(16, 16, 24, 0.06), 0 3px 10px -2px rgba(16, 16, 24, 0.06),
-    0 12px 24px -10px rgba(16, 16, 24, 0.1);
+    0 0 0 0.5px hsl(var(--lift-ink) / 0.1),
+    0 1px 1.5px hsl(var(--lift-ink) / 0.05),
+    0 8px 16px -10px hsl(var(--lift-ink) / 0.18);
   /* A chip's edge and a track's cut (DESIGN_GUIDE §14o). The light theme
      draws neither: its surfaces part by lightness and shadow already.
      They are a transparent shadow and never `none`, because `chip-edge`
@@ -109,13 +102,18 @@
   /* Floating pill badge (e.g. header streak pill): subtle drop + hairline on
      light, lit chip rim on dark. */
   --ds-shadow-pill:
-    0 1px 3px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(0, 0, 0, 0.04);
+    0 0 0 0.5px rgb(0 0 0 / 0.08), 0 1px 2px rgb(24 24 44 / 0.06);
   --ds-shadow-track: 0 0 rgba(0, 0, 0, 0);
   /* A ring's groove, and the light under it where the theme cuts one. */
-  --ds-ring-track: hsl(var(--muted-foreground) / 0.22);
+  --ds-ring-track: hsl(var(--track-fill));
   --ds-ring-lip: transparent;
   --ds-shadow-nav:
-    0 12px 32px -6px rgba(0, 0, 0, 0.14), 0 2px 8px -1px rgba(0, 0, 0, 0.07);
+    0 0 0 0.5px rgb(0 0 0 / 0.1), 0 8px 24px -6px rgb(24 24 44 / 0.16),
+    0 1px 3px rgb(24 24 44 / 0.06);
+  /* A segmented control's thumb on its track. */
+  --ds-shadow-thumb:
+    0 0 0 0.5px rgb(0 0 0 / 0.05), 0 1px 1px rgb(0 0 0 / 0.05),
+    0 3px 8px -1px rgb(0 0 0 / 0.12);
   --ds-shadow-purple-glow: 0 4px 16px rgba(123, 114, 233, 0.22);
   --ds-shadow-orange-glow: 0 4px 16px rgba(232, 115, 22, 0.22);
   --ds-shadow-green-glow: 0 4px 14px rgba(34, 184, 88, 0.2);
@@ -126,18 +124,16 @@
      pages don't ship hardcoded RGBA. The `nutrition` variant is
      used on the Food page composer; analogous variants can be
      added per-section without touching the consumer. */
-  --ds-shadow-input-rest:
-    0 1px 6px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.025);
+  --ds-shadow-input-rest: 0 1px 2px hsl(var(--lift-ink) / 0.05);
   --ds-shadow-input-focus-nutrition:
-    0 4px 14px -8px rgba(217, 136, 78, 0.28),
-    0 0 0 2.5px rgba(217, 136, 78, 0.11);
-  --ds-color-input-border-focus-nutrition: rgba(217, 136, 78, 0.5);
+    0 4px 14px -8px hsl(var(--nutrition) / 0.28),
+    0 0 0 2.5px hsl(var(--nutrition) / 0.11);
+  --ds-color-input-border-focus-nutrition: hsl(var(--nutrition) / 0.5);
   /* `.ds-input` at rest. Light: a card-white box whose edge is the shared
-     control boundary, muted-foreground at 80% (3.19:1 on the page, 3.57:1
-     on the card), since a light fill barely parts from a white card.
-     Dark overrides both below. */
+     control boundary, 3:1 on the page and the card, since a light fill
+     barely parts from a white card. Dark overrides both below. */
   --ds-color-input-fill-rest: hsl(var(--card));
-  --ds-color-input-border-rest: hsl(var(--muted-foreground) / 0.8);
+  --ds-color-input-border-rest: hsl(var(--control-edge));
 
   /* Font Weights
      ─ Use 700 (bold) for section headings, card titles, inline emphasis
@@ -198,6 +194,7 @@
     inset 0 1px 1px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.07);
   --ds-ring-track: hsl(var(--track));
   --ds-ring-lip: rgba(255, 255, 255, 0.07);
+  --ds-shadow-thumb: 0 0 rgba(0, 0, 0, 0);
   --ds-shadow-nav:
     0 14px 36px -6px rgba(0, 0, 0, 0.56), 0 2px 10px rgba(0, 0, 0, 0.34);
   /* Input shadows + borders — slightly higher alphas in dark mode
@@ -218,4 +215,18 @@
      primary. */
   --ds-color-input-fill-rest: hsl(var(--muted));
   --ds-color-input-border-rest: hsl(var(--border));
+}
+
+/* The iPhone's Increase Contrast. A light card is told from the page by a
+   half-pixel line and a shadow, the first things that setting asks to be
+   stronger: a card takes a solid line and no shadow, and that line and
+   every separator go to the 3:1 grey. Dark's cards carry a lit edge
+   already and keep it. */
+@media (prefers-contrast: more) {
+  :root:not(.dark) {
+    --border: var(--control-edge);
+    --ds-shadow-card: 0 0 0 1px hsl(var(--border));
+    --ds-shadow-card-hover: 0 0 0 1px hsl(var(--border));
+    --ds-shadow-flat: 0 0 0 1px hsl(var(--border));
+  }
 }

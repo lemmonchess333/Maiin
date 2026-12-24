@@ -47,16 +47,16 @@ or coloured `rgba()` into components.
 
 ### Semantic meanings (closed palette)
 
-| Meaning                   | Tailwind / CSS token                                                                               | JS (`THEME`)                           | Use                                                                                                                                      |
-| ------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Chrome (neutral)**      | `bg-primary`, `text-primary`, `bg-primary-strong`, `text-primary-foreground`, `--segment-selected` | `THEME.chrome.*`                       | Selection, focus rings, switches, links, generic actions (`Save`, `Done`, `Follow`, `Upgrade`), and a screen's one full-width filled CTA |
-| **Lifting**               | `bg-lifting`, `text-lifting-strong`, `bg-lifting-fill`                                             | `THEME.lifting` (`#7B72E9`)            | Lifting data, active muscles, rest ring, lift controls, brand mark & drawn lift art                                                      |
-| **Running**               | `bg-running`, `text-running-strong`, `bg-running-fill`                                             | `THEME.running` (`#D4637A`)            | Running data, live run HUD/route, run CTAs (`Button` `sport` / `sport-tinted`). Never "slow" or "error"                                  |
-| **Nutrition**             | `bg-nutrition`, `text-nutrition-strong`, `bg-nutrition-fill`                                       | `THEME.semantic.nutrition` (`#D9884E`) | Calorie ring, food composer focus, camera icon, food CTAs                                                                                |
-| **Hydration**             | `bg-teal`, `text-teal`, `text-teal-foreground`                                                     | `THEME.semantic.hydration` (`#52A3BD`) | Water tile and hydration progress                                                                                                        |
-| **Achievement / PR**      | `text-achievement-strong`, `bg-achievement-bg`                                                     | `--achievement`                        | New bests, PR trophies, longest streak only                                                                                              |
-| **Done / Positive**       | `text-success`, `text-success-strong`, `bg-success-bg`                                             | `THEME.semantic.positive` (`#4DB872`)  | Completed ticks beside neutral copy (never PR)                                                                                           |
-| **Warning / Destructive** | `text-warning`, `bg-warning-bg`, `bg-destructive`, `text-destructive`, `bg-destructive-bg`         | `THEME.amber`, `THEME.danger`          | Warning banners / errors & destructive actions (always with icon)                                                                        |
+| Meaning                   | Tailwind / CSS token                                                                               | JS (`THEME`)                          | Use                                                                                                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| **Chrome (neutral)**      | `bg-primary`, `text-primary`, `bg-primary-strong`, `text-primary-foreground`, `--segment-selected` | `THEME.chrome.*`                      | Selection, focus rings, switches, links, generic actions (`Save`, `Done`, `Follow`, `Upgrade`), and a screen's one full-width filled CTA |
+| **Lifting**               | `bg-lifting`, `text-lifting-strong`, `bg-lifting-fill`                                             | `dataColour("lifting")`               | Lifting data, active muscles, rest ring, lift controls, brand mark & drawn lift art                                                      |
+| **Running**               | `bg-running`, `text-running-strong`, `bg-running-fill`                                             | `dataColour("running")`               | Running data, live run HUD/route, run CTAs (`Button` `sport` / `sport-tinted`). Never "slow" or "error"                                  |
+| **Nutrition**             | `bg-nutrition`, `text-nutrition-strong`, `bg-nutrition-fill`                                       | `dataColour("nutrition")`             | Calorie ring, food composer focus, camera icon, food CTAs                                                                                |
+| **Hydration**             | `bg-teal`, `text-teal`, `text-teal-foreground`                                                     | `dataColour("teal")`                  | Water tile and hydration progress                                                                                                        |
+| **Achievement / PR**      | `text-achievement-strong`, `bg-achievement-bg`                                                     | `--achievement`                       | New bests, PR trophies, longest streak only                                                                                              |
+| **Done / Positive**       | `text-success`, `text-success-strong`, `bg-success-bg`                                             | `THEME.semantic.positive` (`#4DB872`) | Completed ticks beside neutral copy (never PR)                                                                                           |
+| **Warning / Destructive** | `text-warning`, `bg-warning-bg`, `bg-destructive`, `text-destructive`, `bg-destructive-bg`         | `THEME.amber`, `THEME.danger`         | Warning banners / errors & destructive actions (always with icon)                                                                        |
 
 ### Colour rules
 
@@ -66,25 +66,47 @@ or coloured `rgba()` into components.
   route, lit muscles), never a generic button. The photograph behind a day's
   session on Home and Train is outside the budget: its colour is skin,
   clothes and light on a dark ground.
+- **A sport's colour is a pair, one per theme.** Dark's soft purple, coral,
+  orange and teal (`#7B72E9`, `#D4637A`, `#D9884E`, `#52A3BD`) read as faded on
+  white, so light has its own (`#6F61EF`, `#E43F66`, `#D95300`, `#006C9E`), each
+  3:1 or more on a white card, on the page and on a grey track
+  (`tokenContrast.test.ts`). In the DOM and in SVG take the class, or
+  `dataColour(name, alpha)` where the code needs a string: both follow the
+  theme. `THEME`'s hexes are dark's, for a canvas, a share card, map paint, a
+  video and a Live Activity. Never glue an alpha onto a hex (`${hex}1f`).
 - **Filled `bg-primary` pairs with `text-primary-foreground`**, never
   `text-white` (dark-mode primary is near-white). Small domain text (< 24 px)
   uses `-strong` tokens (`text-lifting-strong`, `text-running-strong`,
   `text-nutrition-strong`) to clear 4.5:1 AA.
 - **Macros use one unified warm Nutrition hue via `useMacroPalette()`**
-  (`accent`: `#D9884E` dark / `#B45309` light for all labelled individual
+  (`accent`: `#D9884E` dark / `#D95300` light for all labelled individual
   protein, carbs, and fat progress bars, sparklines, and swatches; `text`:
   neutral foreground; `icon`: neutral `muted-foreground` grey). Multi-part
   stacked/donut charts without inline segment labels (`MealMacroBar`,
   `MacroDistribution`) take `split` — a 3-step monochrome luminance ramp
   inside the same warm Nutrition hue (`#D9884E` / `#F5D2B0` / `#A85924` dark;
-  `#A34B08` / `#D47E3E` / `#5A2406` light).
+  `#A03D00` / `#E5752A` / `#4A1C04` light).
 - **Data scales:** Finished run route/splits use `THEME.routePace` within
   coral (`#A8344F`, `#D4637A`, `#EDA8B7`). HR Zone 5 uses `THEME.hrZoneMax`
   (`#CD1D93`). The live pace bar has no scale: it says fast or slow in
   words, and its target range turns coral while the runner is inside it.
 - **Surfaces:** Dark mode is the runtime default (`#0E0E11` page, `#17171B`
-  card, `#212127` raised, `#F4F4F6` text); light mode uses warm grouped
-  surfaces. Always verify both themes.
+  card, `#212127` raised, `#F4F4F6` text). Light is white cards on a cool
+  near-white page, as iOS groups a list. A grey surface inside a card
+  (`bg-muted`) is see-through grey in light, so it reads on a card, on the
+  page and on a tint alike; where it must cover what is behind it, use
+  `hsl(var(--muted))`. Always verify both themes. Every colour dark mode has
+  is pinned (`darkUnchanged.test.ts`), so a change to light cannot move dark
+  by accident; a change meant for dark changes the pinned file with it.
+- **An outline means "type here".** A field and a number box have the one 3:1
+  edge (`FIELD_EDGE`, `border-control-edge`). A labelled button is a grey plate
+  (`bg-muted`), or a white one standing on the page (`on="page"`), with no
+  outline: its word is what identifies it.
+- **Picked looks one way.** On a track (`SegmentedControl`), a raised plate, white in
+  light, under the one bold label. In a list of options, `optionTile(picked)`
+  with an `OptionMark`: a grey tile, or a white one with a solid line and a
+  filled mark. A loose chip or day is a filled pill. Never a sport's tint: it
+  says "running" where it means "chosen".
 
 ---
 
@@ -172,6 +194,12 @@ pills, hardware device mockups, website frames).
 
 ### Elevation ladder (tokens only)
 
+A light card is told from the page by a hairline and a soft shadow, both
+neutral and both in one token, never by a tinted rim. With Increase Contrast
+on, it is a solid line and no shadow. One line stands between two rows:
+`row-divider`, half a pixel in light, from where the words start to 16 px short
+of the card's edge.
+
 Shadows flip automatically between light drop-shadows and dark lit rims
 (`tokens.css`). Never use raw `shadow-card` (Tailwind no-op trap) or ad-hoc
 `shadow-[...]` drop shadows.
@@ -186,7 +214,10 @@ Shadows flip automatically between light drop-shadows and dark lit rims
 Glass (`backdrop-blur-*`) is restricted to floating chrome over scrolling
 content (bottom nav capsule, sheets, toasts) — never data cards — and must
 always pair with `transparency-reduce:backdrop-blur-none` plus a solid
-`transparency-reduce:bg-*` fallback.
+`transparency-reduce:bg-*` fallback. In light the tab bar is a plain frost with
+a flat grey lens, and a page's collapsed header is the page's own colour: the
+dome, rim and refraction are dark's. A toast is dark in both themes, and the
+scrim behind a sheet only dims, 30% in light and 45% in dark, with no blur.
 
 ---
 
@@ -208,7 +239,11 @@ durations (pinned by `motionCurves.test.ts`):
   - `DURATION_INSTANT` (`0.08s`) — immediate micro-swap / press response
   - `DURATION_FAST` (`0.15s` / `--ds-transition-fast` / `duration-150`) — controls, chips, press states
   - `DURATION_BASE` (`0.25s` / `--ds-transition-normal` / `duration-200`) — standard panels, banners, reveals
-  - `DURATION_SLOW` (`0.35s` / `duration-300`) — sheets, hero transitions, ring/bar swaps
+  - `DURATION_SLOW` (`0.35s` / `duration-300`) — hero transitions, ring/bar swaps
+  - A sheet rises in `0.5s` on `ease-drawer`, vaul's own, and then follows the finger.
+- **Under a finger** (`buttonClasses.ts`, all in 120 ms): a card gives 2%
+  (`PRESS_CARD`), a button 3% (`PRESS_BUTTON`), a round button 5% (`PRESS_ROUND`),
+  and a card that is a photograph also darkens by 12% (`PRESS_PHOTO`).
 
 **Motion rules:**
 
@@ -219,7 +254,9 @@ durations (pinned by `motionCurves.test.ts`):
 
 ### Haptics (`src/lib/haptic.ts` & `TroposHapticsPlugin.swift`)
 
-- Use semantic patterns only (`"select"`, `"light"`, `"medium"`, `"heavy"`, `"success"`, `"warning"`, `"error"`, `"split"`, `"newBest"`, `"celebration"`). Never pass raw millisecond numbers or arrays.
+- Use semantic patterns only (`"select"`, `"light"`, `"medium"`, `"heavy"`, `"success"`, `"warning"`, `"error"`, `"split"`, `"setLogged"`, `"newBest"`, `"restOver"`, `"finish"`). Never pass raw millisecond numbers or arrays.
+- `light` is for a value that changed or a thing that was saved. A tap that opens another page is silent, whatever its call site asks for (`haptic.ts` drops it): the page arriving is the answer.
+- The person can turn haptics off (`hapticsPreference.ts`), and nothing plays then.
 - Native iOS pre-warms `light` and `selection` UIKit generators on plugin load.
 
 ---
@@ -284,7 +321,12 @@ reference at `/dev/ui`):
   2. **No results:** Explain what missed and offer a direct recovery action.
   3. **Loading / saving:** Match loaded geometry with `LoadingSkeleton` /
      `Held` / `useRememberedHeight` — never render `0` as a loading state or
-     shift layout on arrival.
+     shift layout on arrival. The placeholder is the page's own shape: a page
+     pushed over a tab has its own (`RoutePlaceholder`), never the tab's. In
+     light a placeholder is grey, a photograph's included, never black. A tab
+     opened again within five minutes shows what it showed, live, with no
+     placeholder (`sharedStreamRegistry.ts`). A count or a sum waits for the
+     server's answer (`settled`), four seconds at most online.
   4. **Offline / queued:** Claim device durability only where backed by
      `offlineQueue` / save queues.
   5. **Error / interruption:** State what failed, what was preserved, and the
@@ -298,8 +340,12 @@ reference at `/dev/ui`):
 - **Touch targets:** >= 44 × 44 CSS px on every interactive control with clear
   spacing and `focus-visible` ring (`ring-2 ring-primary ring-offset-2`).
 - **Contrast:** WCAG AA (>= 4.5:1 normal text, >= 3:1 large text & UI control
-  boundaries) in both light and dark modes.
-- **Text:** >= 16 px body, >= 12 px labels, >= 11 px `text-caption` floor,
+  boundaries) in both light and dark modes. The sum is measured on every
+  ground a colour stands on, in `tokenContrast.test.ts` and
+  `controlBoundaries.test.ts`. A segment on a track is told by its bold label
+  in the text colour, not by its plate.
+- **Text:** 17 px body, 15 px secondary, 13 px labels, and an 11 px
+  `text-caption` floor for a chart's ticks alone,
   Dynamic Type safe up to 2×.
 - **Semantics & keyboard:** Native `<button>`/`<a>`/`<select>`, proper ARIA
   roles/labels, Escape & focus return on sheets/dialogs, Reduce Motion and

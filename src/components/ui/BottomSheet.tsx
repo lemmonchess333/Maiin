@@ -122,7 +122,10 @@ export function BottomSheet({
       <Drawer.Portal>
         <Drawer.Overlay
           className={cn(
-            "fixed inset-0 z-40 bg-black/45 backdrop-blur-[6px] transparency-reduce:backdrop-blur-none transparency-reduce:bg-black/60",
+            /* A dim, not a fog: the page behind stays itself, as under an
+               iOS sheet. z-50, so it dims a workout too (that is z-50, and
+               the sheet comes after it in the page). */
+            "fixed inset-0 z-50 bg-black/30 dark:bg-black/45",
             overlayClassName
           )}
         />

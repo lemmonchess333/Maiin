@@ -1,7 +1,5 @@
 import { Button } from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import RestrictedNotice from "@/components/social/RestrictedNotice";
-import { cn } from "@/lib/utils";
 import { lockedLine, showsJoinedCount } from "./league";
 import { JOIN_ACTION, JOIN_STACK } from "./leagueCardBoxes";
 import LeagueJoinedBar from "./LeagueJoinedBar";
@@ -84,7 +82,7 @@ export default function LeagueJoin({
           fullWidth
           loading={busy}
           onClick={onJoin}
-          className={cn(SECONDARY_ON_CARD_EDGE, JOIN_ACTION)}
+          className={JOIN_ACTION}
         >
           Join the league
         </Button>

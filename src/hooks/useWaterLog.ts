@@ -31,7 +31,11 @@ import {
   type WaterReceipt,
 } from "@/lib/waterActions";
 import { readJson, scopedKey } from "@/lib/localStore";
-import { registerSharedStreamReset } from "@/lib/sharedStreamRegistry";
+import {
+  keepStream,
+  lingerStream,
+  registerSharedStreamReset,
+} from "@/lib/sharedStreamRegistry";
 import { toast } from "@/lib/toast";
 export interface WaterLog {
   ml: number;
@@ -137,20 +141,26 @@ function subscribeWaterStream(
     sharedWaterStreams.set(key, stream);
   }
   const bound = stream;
+  const returning = keepStream(bound);
   bound.listeners.add(listener);
-  if (!bound.unsubscribe) {
+  // One that failed while no screen was on it is asked again.
+  if (!bound.unsubscribe || (returning && bound.snapshot.readError)) {
     attachWaterStream(bound);
   }
   return () => {
     bound.listeners.delete(listener);
-    if (bound.listeners.size === 0) {
+    if (bound.listeners.size > 0 || sharedWaterStreams.get(key) !== bound)
+      return;
+    const close = () => {
       bound.gen += 1;
       bound.unsubscribe?.();
       bound.unsubscribe = null;
       if (sharedWaterStreams.get(key) === bound) {
         sharedWaterStreams.delete(key);
       }
-    }
+    };
+    if (bound.snapshot.readError) close();
+    else lingerStream(bound, uid, close);
   };
 }
 

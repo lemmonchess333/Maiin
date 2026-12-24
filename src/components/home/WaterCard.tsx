@@ -1,5 +1,4 @@
 import Button from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { m } from "framer-motion";
 import { Droplets, Plus, Minus } from "lucide-react";
@@ -74,10 +73,7 @@ function WaterPresetRow({ onPick }: { onPick: (ml: number) => void }) {
           key={preset.id}
           variant="secondary"
           aria-label={`Log ${formatWaterVolume(preset.ml)}`}
-          className={cn(
-            "min-w-fit flex-1 basis-0 rounded-full px-2",
-            SECONDARY_ON_CARD_EDGE
-          )}
+          className="min-w-fit flex-1 basis-0 rounded-full px-2"
           onClick={() => onPick(preset.ml)}
         >
           {/* One span: the Button lays its children out with a gap, which

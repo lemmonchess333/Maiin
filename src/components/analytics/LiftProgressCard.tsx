@@ -33,8 +33,10 @@ function statusLine(row: LiftProgressRow, unit: LiftUnit): string {
       `${n} ${n === 1 ? "session" : "sessions"}`
     )}`;
   }
-  const from = `${setText(row.first, unit)} on ${day(row.first.date)}`;
-  if (row.direction === "up") return `Up from ${from}`;
+  // Short enough for one line beside the drawing. The climb is in the line
+  // and the two numbers, so only the other two directions are said.
+  const from = `${setText(row.first, unit)}, ${day(row.first.date)}`;
+  if (row.direction === "up") return `From ${from}`;
   if (row.direction === "down") return `Down from ${from}`;
   return `Level with ${from}`;
 }
@@ -46,7 +48,7 @@ function statusLine(row: LiftProgressRow, unit: LiftUnit): string {
  * A lifter opens Analytics to ask whether their lifts are going up. The
  * page answered with a month's tonnage, which a heavier leg day moves more
  * than any bench press ever will. This answers per lift, in sets they
- * lifted: "82.5 kg × 6, up from 75 kg × 6 on 28 Aug". A lift that has
+ * lifted: "82.5 kg × 6, from 75 kg × 6, 28 Aug". A lift that has
  * stopped moving says so plainly, with how long and how many sessions,
  * because a stall is the most useful thing on the page and "Level" would
  * hide it. Gold marks a best set this week and nothing else.

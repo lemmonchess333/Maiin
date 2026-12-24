@@ -60,7 +60,7 @@ const VARIANT_CLASSES: Record<ChoiceVariant, string> = {
   primary:
     "bg-primary-strong text-primary-foreground hover:bg-primary-strong/90 text-sm font-semibold",
   secondary:
-    "bg-muted border border-muted-foreground/80 dark:border-0 chip-edge text-foreground hover:bg-muted/80 text-sm font-semibold",
+    "bg-muted chip-edge text-foreground hover:bg-muted/80 text-sm font-semibold",
   ghost: "text-muted-foreground hover:text-foreground text-sm font-medium",
   /* The running CTA, added when a second consumer surfaced it exactly as
      this file's header anticipated: FellBehindSheet is a run surface,

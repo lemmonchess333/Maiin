@@ -30,7 +30,9 @@ export default function StatFigure({
     <div className="px-2 text-center">
       <p
         className={cn(
-          "font-extrabold font-figure tabular-nums leading-tight text-foreground",
+          "font-extrabold font-figure text-foreground",
+          // Equal widths only while it counts up.
+          count && "tabular-nums",
           size === "lg" ? "text-h2" : "text-h3"
         )}
       >

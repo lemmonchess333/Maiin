@@ -31,7 +31,6 @@ import { challengeGoal, formatChallengeValue } from "./challengeFormat";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { Button } from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import PhotoCaption from "@/components/ui/PhotoCaption";
 import SectionLabel from "@/components/ui/SectionLabel";
 import ProfileLink from "@/components/social/ProfileLink";
@@ -424,7 +423,6 @@ export function ChallengeCard({
              fill its 3:1 against the white card. */
           <Button
             variant="secondary"
-            className={SECONDARY_ON_CARD_EDGE}
             onClick={handleJoin}
             loading={busy === "joining"}
           >

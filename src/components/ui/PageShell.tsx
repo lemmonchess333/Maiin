@@ -184,8 +184,7 @@ export default function PageShell({
     window.scrollTo({ top: 0 });
   };
 
-  const titleClass =
-    "text-h1 leading-tight tracking-tight font-extrabold text-foreground";
+  const titleClass = "text-h1 font-extrabold text-foreground";
 
   /* Under the title row, which is the actions' 44pt and so already
      leaves room below the title's 39, the line needs no gap of its own. */
@@ -222,15 +221,13 @@ export default function PageShell({
                   key="compact-page-header"
                   data-testid="compact-page-header"
                   initial={
-                    prefersReducedMotion
-                      ? false
-                      : { opacity: 0, y: -10, scale: 0.94 }
+                    prefersReducedMotion ? false : { opacity: 0, y: -10 }
                   }
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  animate={{ opacity: 1, y: 0 }}
                   exit={
                     prefersReducedMotion
                       ? { opacity: 0 }
-                      : { opacity: 0, y: -8, scale: 0.96 }
+                      : { opacity: 0, y: -8 }
                   }
                   transition={
                     prefersReducedMotion

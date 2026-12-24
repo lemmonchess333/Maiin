@@ -571,8 +571,8 @@ describe("RunPlanSettings", () => {
       );
       expect(selected).toHaveLength(1);
       expect(
-        selected[0].className.includes("bg-segment-selected") ||
-          selected[0].querySelector(".bg-segment-selected") !== null,
+        selected[0].className.includes("bg-segment-thumb") ||
+          selected[0].querySelector(".bg-segment-thumb") !== null,
         name
       ).toBe(true);
     }

@@ -15,6 +15,7 @@ vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 vi.mock("@/lib/auth", () => ({ useUid: () => "runner" }));
 
+import { dropLingeringStreams } from "@/lib/sharedStreamRegistry";
 import { useSavedRuns } from "../useSavedRuns";
 import {
   activeSharedSessionStreamCount,
@@ -26,6 +27,7 @@ import {
   failNextFirestore,
   resetFirestore,
   seedFirestore,
+  setSnapshotMetadata,
   unfiredFailures,
 } from "@/test/firestoreHarness";
 import { savedRunDoc, savedWorkoutDoc } from "@/test/sessionFixtures";
@@ -205,8 +207,20 @@ describe("the same engine for workouts", () => {
   });
 });
 
+describe("a count or a sum waits for `settled`", () => {
+  it("is answered by the cache, and settled by the server", async () => {
+    setSnapshotMetadata("users/runner/runs", { fromCache: true });
+    const { result } = renderHook(() => useSavedRuns(WINDOW));
+    await waitFor(() => expect(result.current.answered).toBe(true));
+    expect(result.current.settled).toBe(false);
+
+    act(() => setSnapshotMetadata("users/runner/runs", { fromCache: false }));
+    await waitFor(() => expect(result.current.settled).toBe(true));
+  });
+});
+
 describe("shared ref-counted live session pool", () => {
-  it("deduplicates concurrent subscribers with the same window and tears down when the last unmounts", async () => {
+  it("deduplicates concurrent subscribers with the same window and keeps the stream a while after the last unmounts", async () => {
     const first = renderHook(() => useSavedRuns(WINDOW));
     const second = renderHook(() => useSavedRuns(WINDOW));
     await waitFor(() => expect(first.result.current.answered).toBe(true));
@@ -223,10 +237,17 @@ describe("shared ref-counted live session pool", () => {
     second.unmount();
     expect(activeSharedSessionStreamCount()).toBe(1);
     third.unmount();
+    // Kept: the next screen is answered on its first render.
+    expect(activeSharedSessionStreamCount()).toBe(1);
+    const fourth = renderHook(() => useSavedRuns(WINDOW));
+    expect(fourth.result.current.answered).toBe(true);
+    expect(fourth.result.current.runs.map((r) => r.id)).toEqual(["old"]);
+    fourth.unmount();
+    dropLingeringStreams(null);
     expect(activeSharedSessionStreamCount()).toBe(0);
   });
 
-  it("borrows an active covering superset stream and transparently rebinds when the host unmounts", async () => {
+  it("borrows an active covering superset stream and rebinds when the host is closed", async () => {
     seedFirestore({
       "users/runner/runs/aug": savedRunDoc("2026-08-15", { distance: 6000 }),
       "users/runner/runs/sep": savedRunDoc("2026-09-10", { distance: 10000 }),
@@ -243,13 +264,19 @@ describe("shared ref-counted live session pool", () => {
     expect(narrow.result.current.answered).toBe(true);
     expect(narrow.result.current.runs.map((r) => r.id)).toEqual(["sep", "old"]);
 
-    // When the heavyweight `{ all: true }` host unmounts, narrow cleanly rebinds to its own stream.
+    // The wide screen closes: its stream is kept, and narrow stays on it.
     wide.unmount();
+    expect(activeSharedSessionStreamCount()).toBe(1);
+    expect(narrow.result.current.answered).toBe(true);
+
+    // The wide stream is closed for good: narrow opens its own.
+    act(() => dropLingeringStreams(null));
     await waitFor(() => expect(narrow.result.current.answered).toBe(true));
     expect(activeSharedSessionStreamCount()).toBe(1);
     expect(narrow.result.current.runs.map((r) => r.id)).toEqual(["sep", "old"]);
 
     narrow.unmount();
+    dropLingeringStreams(null);
     expect(activeSharedSessionStreamCount()).toBe(0);
   });
 });

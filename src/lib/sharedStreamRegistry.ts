@@ -1,14 +1,96 @@
 /**
- * Registry of module-level shared Firestore stream pools so test teardown
- * (`resetFirestore`) can cleanly detach and clear cached streams between
- * runs even if an earlier hook mount wasn't unmounted first.
+ * What the shared Firestore stream pools have in common: how long one is
+ * kept after its last reader leaves, and when every one of them must go.
+ *
+ * A stream used to close the moment its screen did, so a tab opened again
+ * two seconds later read everything again: Food's wheel emptied and drew
+ * itself in, Progress showed its placeholders, and the numbers a person had
+ * just been looking at were gone and back. Now it stays open for a few
+ * minutes, live, and the next screen that asks is answered at once.
  */
 const resetters = new Set<() => void>();
+
+/** How long a stream outlives its last reader: a look round the other tabs
+ *  and back. The listener is live all that time, so what a returning
+ *  screen shows is current, not remembered. */
+export const STREAM_LINGER_MS = 300_000;
+
+/** Food opens a stream for each week a person looks back at. Only the most
+ *  recent few are worth holding open. */
+export const STREAM_LINGER_MAX = 12;
+
+/** How long an answer from this phone's cache is held back while the server's
+ *  is on its way. A phone new to the account has some of its data cached, so
+ *  the first answer said "19 of 30 days logged", then 20, then 26. */
+export const CACHED_ANSWER_WAIT_MS = 4_000;
+
+/** Whether an answer is worth drawing as the answer: the server's, or the
+ *  cache's when no other is coming. */
+export function answerIsFinal(fromCache: boolean | undefined): boolean {
+  return !fromCache || (typeof navigator !== "undefined" && !navigator.onLine);
+}
+
+interface Lingering {
+  uid: string;
+  timer: ReturnType<typeof setTimeout>;
+  close: (forced: boolean) => void;
+}
+
+/** Oldest first, as a Map keeps them. */
+const lingering = new Map<object, Lingering>();
+
+function closeNow(stream: object, forced: boolean) {
+  const held = lingering.get(stream);
+  if (!held) return;
+  clearTimeout(held.timer);
+  lingering.delete(stream);
+  held.close(forced);
+}
+
+/** The last reader has left: `close` runs in a few minutes, unless a reader
+ *  comes back first (`keepStream`). `forced` says it may not ask for longer.
+ *  Never for a stream whose read failed: close that one at once, so the
+ *  next screen asks again. */
+export function lingerStream(
+  stream: object,
+  uid: string,
+  close: (forced: boolean) => void
+) {
+  keepStream(stream);
+  lingering.set(stream, {
+    uid,
+    timer: setTimeout(() => closeNow(stream, false), STREAM_LINGER_MS),
+    close,
+  });
+  for (const oldest of lingering.keys()) {
+    if (lingering.size <= STREAM_LINGER_MAX) break;
+    closeNow(oldest, true);
+  }
+}
+
+/** A reader is back, so the stream stays. True when it had been waiting. */
+export function keepStream(stream: object): boolean {
+  const held = lingering.get(stream);
+  if (!held) return false;
+  clearTimeout(held.timer);
+  return lingering.delete(stream);
+}
+
+/** Signed out, or another account: nothing read for anyone else stays open.
+ *  Called as the account changes, before a screen draws the new one. */
+export function dropLingeringStreams(exceptUid: string | null) {
+  for (const [stream, held] of [...lingering])
+    if (held.uid !== exceptUid) closeNow(stream, true);
+}
 
 export function registerSharedStreamReset(reset: () => void): void {
   resetters.add(reset);
 }
 
+/** Every pool emptied at once, readers or not: test teardown
+ *  (`resetFirestore`), for a hook an earlier test never unmounted. */
 export function resetSharedStreams(): void {
+  for (const { timer } of lingering.values()) clearTimeout(timer);
+  lingering.clear();
   for (const reset of resetters) reset();
 }

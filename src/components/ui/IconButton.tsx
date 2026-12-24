@@ -29,6 +29,7 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ButtonVariant } from "./Button";
+import { PRESS_ROUND } from "./buttonClasses";
 
 export type IconButtonSize = "sm" | "md" | "lg";
 
@@ -53,7 +54,7 @@ type IconButtonProps = Omit<
 const BASE_CLASSES = [
   "inline-flex items-center justify-center shrink-0",
   "rounded-xl select-none",
-  "active:scale-[0.97] transition-transform duration-150",
+  PRESS_ROUND,
   "disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
 ].join(" ");
@@ -72,7 +73,8 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   "destructive-tinted":
     "bg-destructive/10 text-destructive-strong hover:bg-destructive/20 chip-edge",
   ghost: "bg-transparent text-foreground hover:bg-muted",
-  outline: "bg-transparent text-foreground border border-border hover:bg-muted",
+  outline:
+    "bg-muted text-foreground border border-transparent hover:bg-muted/80 dark:bg-transparent dark:border-border dark:hover:bg-muted",
   sport: "bg-running-fill text-white hover:bg-running-fill/90",
   // Mirrors Button.tsx — the sport variants resolve via three coral
   // tokens: --running-fill under white, --running/10 as the tint, and

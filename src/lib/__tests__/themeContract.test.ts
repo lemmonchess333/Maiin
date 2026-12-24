@@ -182,18 +182,18 @@ describe("DS1 sport-colour token contract — --running / --lifting bridge + fix
     });
   }
 
-  // Load-bearing invariant: sport colours are a FIXED identity — the
-  // SAME in light + dark. A future agent must NOT silently theme-split
-  // them; that would make coral/purple drift between modes and diverge
-  // from the chart/gradient sites that still consume the single THEME
-  // hex. Pin the identity so the decision can't be quietly reversed.
+  /* A sport's colour is one hue, at the value each theme needs (owner's
+     light mode, 23 December 2026). It was one value for both until then,
+     which on white read as a grey pink and a grey purple. What must hold
+     is that it is still the same colour: a light coral that drifted
+     towards orange or red would mean something else. */
   for (const name of ["--running", "--lifting"]) {
-    it(`${name} is identical in :root and .dark (fixed sport colour)`, () => {
+    it(`${name} has a value for each theme, within 5 degrees of one hue`, () => {
       const re = new RegExp(`${name.replace(/-/g, "\\-")}\\s*:\\s*([^;]+);`);
-      const r = re.exec(rootBlock)?.[1].trim();
-      const d = re.exec(darkBlock)?.[1].trim();
-      expect(r).toBeTruthy();
-      expect(d).toBe(r);
+      const r = re.exec(rootBlock)?.[1].trim() ?? "";
+      const d = re.exec(darkBlock)?.[1].trim() ?? "";
+      expect(r).not.toBe(d);
+      expect(Math.abs(parseFloat(r) - parseFloat(d))).toBeLessThanOrEqual(5);
     });
   }
 });
@@ -247,27 +247,34 @@ describe("Nutrition domain-colour token contract — --nutrition / --nutrition-s
       .exec(block)?.[1]
       .trim();
 
-  // Fixed domain identity — orange is the SAME in light + dark, like the
-  // sport colours. A future agent must not silently theme-split it.
-  //
-  // `--nutrition-fill` joins it: it sits UNDER white text, so it has to
-  // stay dark on both themes; there is no theme in which a light fill is
-  // correct for white type.
+  // One hue at each theme's own value, as the sport colours are. The fill
+  // sits UNDER white text, so in both themes it is darker than the
+  // identity; there is no theme in which a light fill is right for white
+  // type.
   for (const name of ["--nutrition", "--nutrition-fill"]) {
-    it(`${name} is identical in :root and .dark (fixed domain colour)`, () => {
-      const r = valueOf(rootBlock, name);
-      expect(r).toBeTruthy();
-      expect(valueOf(darkBlock, name)).toBe(r);
+    it(`${name} has a value for each theme, within 5 degrees of one hue`, () => {
+      const r = valueOf(rootBlock, name) ?? "";
+      const d = valueOf(darkBlock, name) ?? "";
+      expect(r).not.toBe(d);
+      expect(Math.abs(parseFloat(r) - parseFloat(d))).toBeLessThanOrEqual(5);
     });
   }
 
+  const lightness = (block: string, name: string) =>
+    Number(/([\d.]+)%$/.exec(valueOf(block, name) ?? "")?.[1]);
+  it("the fill is darker than the identity in both themes", () => {
+    for (const b of [rootBlock, darkBlock])
+      expect(lightness(b, "--nutrition-fill")).toBeLessThan(
+        lightness(b, "--nutrition")
+      );
+  });
+
   /**
-   * `--nutrition-strong` is the OPPOSITE contract, and it used to be in
-   * the fixed list above by mistake.
+   * `--nutrition-strong` turns the other way with the theme.
    *
    * It is the AA step for orange TEXT ON a light tint, so its requirement
    * inverts with the surface: dark orange on a white card, light orange on
-   * a near-black one. Holding it fixed pinned the light-mode value into
+   * a near-black one. Holding it fixed, as it once was, pinned the light-mode value into
    * dark mode, where `bg-nutrition/10 text-nutrition-strong` measured
    * 2.44:1 — below even the 3:1 non-text floor. The app's own
    * `useMacroPalette` already switched orange text back to the identity in

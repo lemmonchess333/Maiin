@@ -286,6 +286,7 @@ describe("Training history", () => {
       failed: true,
       readFailed: false,
       evidenceReady: false,
+      settled: false,
       refresh: vi.fn(),
     });
     open();
@@ -305,6 +306,7 @@ describe("Training history", () => {
       failed: false,
       readFailed: false,
       evidenceReady: false,
+      settled: false,
       refresh: vi.fn(),
     });
     open("?q=tempo");
@@ -528,6 +530,7 @@ describe("Training history while its reads are out", () => {
     failed: false,
     readFailed: false,
     evidenceReady: answered,
+    settled: answered,
     refresh: vi.fn(),
   });
   const NOT_ASKED = read([], false);

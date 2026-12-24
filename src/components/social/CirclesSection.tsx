@@ -47,7 +47,6 @@ import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cardClasses } from "@/components/ui/cardClasses";
 import CircleRow from "./CircleRow";
@@ -1349,7 +1348,7 @@ export default function CirclesSection({
                             <div className="flex gap-2">
                               <Button
                                 variant="secondary"
-                                className={cn("flex-1", SECONDARY_ON_CARD_EDGE)}
+                                className="flex-1"
                                 loading={targetBusy}
                                 disabled={!newTargetDate}
                                 onClick={() =>
@@ -1373,7 +1372,7 @@ export default function CirclesSection({
                           <div className="flex gap-2">
                             <Button
                               variant="secondary"
-                              className={cn("flex-1", SECONDARY_ON_CARD_EDGE)}
+                              className="flex-1"
                               disabled={targetBusy}
                               onClick={() => {
                                 haptic("light");

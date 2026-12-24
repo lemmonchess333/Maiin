@@ -15,13 +15,21 @@ import {
   uniqueSessionDocs,
   type SavedSessionSource,
 } from "@/lib/savedSessions";
-import { registerSharedStreamReset } from "@/lib/sharedStreamRegistry";
+import {
+  CACHED_ANSWER_WAIT_MS,
+  answerIsFinal,
+  keepStream,
+  lingerStream,
+  registerSharedStreamReset,
+} from "@/lib/sharedStreamRegistry";
 
 interface StreamSnapshot<T> {
   items: T[];
   answered: boolean;
   failed: boolean;
   authoritative: boolean;
+  /** The answer is the one to draw totals from (`SavedSessionsResult`). */
+  settled: boolean;
 }
 
 const PENDING_SNAPSHOT: StreamSnapshot<never> = {
@@ -29,6 +37,7 @@ const PENDING_SNAPSHOT: StreamSnapshot<never> = {
   answered: false,
   failed: false,
   authoritative: false,
+  settled: false,
 };
 
 interface GenericWindow {
@@ -147,6 +156,9 @@ function attachStream<T, W>(
       answered: false,
       failed: false,
       authoritative: false,
+      // What was on screen as the answer stays on screen while it is asked
+      // again.
+      settled: stream.snapshot.settled,
     };
     emitStream(stream as SharedStream);
   }
@@ -155,8 +167,10 @@ function attachStream<T, W>(
   const answers: Array<{
     docs: { id: string; data: () => Record<string, unknown> }[];
     authoritative: boolean;
+    final: boolean;
   } | null> = queries.map(() => null);
   let readFailed = false;
+  let wait: ReturnType<typeof setTimeout> | undefined;
 
   stream.unsubscribes = queries.map((q, index) =>
     onSnapshot(
@@ -168,6 +182,7 @@ function attachStream<T, W>(
           docs: snap.docs,
           authoritative:
             !snap.metadata?.fromCache && !snap.metadata?.hasPendingWrites,
+          final: answerIsFinal(snap.metadata?.fromCache),
         };
         // A partial answer cannot prove that a day has no run. Wait for
         // both event-day and legacy completion-time reads before exposing
@@ -177,11 +192,21 @@ function attachStream<T, W>(
         const items = stream.source
           .parseDocs(uniqueSessionDocs(complete.map((answer) => answer.docs)))
           .filter((item) => stream.source.inWindow(item, stream.window));
+        const settled =
+          stream.snapshot.settled || complete.every((answer) => answer.final);
+        if (settled) clearTimeout(wait);
+        else
+          wait ??= setTimeout(() => {
+            if (stream.gen !== myGen) return;
+            stream.snapshot = { ...stream.snapshot, settled: true };
+            emitStream(stream as SharedStream);
+          }, CACHED_ANSWER_WAIT_MS);
         stream.snapshot = {
           items,
           answered: true,
           failed: false,
           authoritative: complete.every((answer) => answer.authoritative),
+          settled,
         };
         emitStream(stream as SharedStream);
       },
@@ -193,11 +218,13 @@ function attachStream<T, W>(
         // rows already shown stay; another account's never do.
         if (stream.gen !== myGen) return;
         readFailed = true;
+        clearTimeout(wait);
         stream.snapshot = {
           items: stream.snapshot.items,
           answered: true,
           failed: true,
           authoritative: false,
+          settled: true,
         };
         emitStream(stream as SharedStream);
         logger.error(
@@ -207,6 +234,7 @@ function attachStream<T, W>(
       }
     )
   );
+  stream.unsubscribes.push(() => clearTimeout(wait));
 }
 
 function findCoveringStream<T, W>(
@@ -221,7 +249,9 @@ function findCoveringStream<T, W>(
     if (
       candidate.collection === source.collection &&
       candidate.uid === uid &&
-      candidate.directListeners.size > 0 &&
+      // Attached, with a reader of its own or not: one a screen left a
+      // minute ago is still live and still answers a narrower question.
+      candidate.unsubscribes.length > 0 &&
       !candidate.snapshot.failed &&
       windowCovers(candidate.window, window)
     ) {
@@ -229,6 +259,25 @@ function findCoveringStream<T, W>(
     }
   }
   return null;
+}
+
+/** The last direct reader has left. */
+function release(stream: SharedStream) {
+  if (
+    stream.directListeners.size > 0 ||
+    sharedStreams.get(stream.key) !== stream
+  )
+    return;
+  if (stream.snapshot.failed) {
+    teardownIfUnused(stream);
+    return;
+  }
+  lingerStream(stream, stream.uid, (forced) => {
+    // Narrower readers are still on it: closing would put them back to
+    // loading to ask for rows they are already showing.
+    if (!forced && stream.borrowedListeners.size > 0) release(stream);
+    else teardownIfUnused(stream);
+  });
 }
 
 function teardownIfUnused(stream: SharedStream) {
@@ -296,8 +345,13 @@ function subscribeSessionStream<T, W>(
     }
     boundStream = stream;
     boundMode = "direct";
+    const returning = keepStream(stream);
     stream.directListeners.add(directSub);
-    if (stream.unsubscribes.length === 0) {
+    // One that failed while no screen was on it is asked again.
+    if (
+      stream.unsubscribes.length === 0 ||
+      (returning && stream.snapshot.failed)
+    ) {
       attachStream(stream, false);
     }
   }
@@ -311,7 +365,7 @@ function subscribeSessionStream<T, W>(
       boundStream.borrowedListeners.delete(borrowedSub);
     } else if (boundMode === "direct") {
       boundStream.directListeners.delete(directSub);
-      teardownIfUnused(boundStream as SharedStream);
+      release(boundStream as SharedStream);
     }
     boundStream = null;
     boundMode = null;
@@ -358,6 +412,11 @@ export interface SavedSessionsResult<T> {
    *  reader that saves what it derives (the streak) waits for this, or it
    *  would save a figure computed from that one session alone. */
   answered: boolean;
+  /** The answer is the server's, or the cache's when no other is coming
+   *  (offline, or four seconds online). A phone new to the account has only
+   *  some sessions cached, so a total drawn on `answered` counted up through
+   *  wrong figures: a screen that shows a count or a sum waits for this. */
+  settled: boolean;
   /** The last read threw and there is nothing to show: "we couldn't load
    *  these", which is otherwise the same empty list as "there are none". */
   failed: boolean;
@@ -483,6 +542,7 @@ export function useSavedSessions<T, W>(
     loading:
       active && !answered && !hasQueuedCreate(account, source.collection),
     answered,
+    settled: active && snapshot.settled,
     failed: failed && items.length === 0,
     readFailed: answered && failed,
     evidenceReady:

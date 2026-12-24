@@ -1,7 +1,6 @@
 import { useState } from "react";
 import ExerciseThumb from "@/components/program/ExerciseThumb";
 import { Button } from "@/components/ui/Button";
-import { SECONDARY_ON_CARD_EDGE } from "@/components/ui/buttonClasses";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
@@ -130,8 +129,7 @@ export default function CompactRestTimer({
             <Button
               variant="secondary"
               className={cn(
-                "whitespace-nowrap px-3 text-sm @max-[15em]:hidden",
-                SECONDARY_ON_CARD_EDGE
+                "whitespace-nowrap px-3 text-sm @max-[15em]:hidden"
               )}
               aria-label="Remove 15 seconds of rest"
               onClick={() => {
@@ -146,10 +144,7 @@ export default function CompactRestTimer({
           )}
           <Button
             variant="secondary"
-            className={cn(
-              "whitespace-nowrap px-3 text-sm @max-[15em]:hidden",
-              SECONDARY_ON_CARD_EDGE
-            )}
+            className="whitespace-nowrap px-3 text-sm @max-[15em]:hidden"
             aria-label="Add 15 seconds of rest"
             onClick={() => {
               haptic("light");
@@ -163,8 +158,7 @@ export default function CompactRestTimer({
           <Button
             variant="secondary"
             className={cn(
-              "whitespace-nowrap px-3 text-sm @max-[15em]:px-[12px]",
-              SECONDARY_ON_CARD_EDGE
+              "whitespace-nowrap px-3 text-sm @max-[15em]:px-[12px]"
             )}
             onClick={() => {
               haptic("light");
@@ -185,10 +179,7 @@ export default function CompactRestTimer({
             <Button
               key={preset.seconds}
               variant="secondary"
-              className={cn(
-                "font-mono tabular-nums px-3 text-sm",
-                SECONDARY_ON_CARD_EDGE
-              )}
+              className="font-mono tabular-nums px-3 text-sm"
               onClick={() => {
                 haptic("select");
                 onExtend(preset.seconds - (target - seconds));
