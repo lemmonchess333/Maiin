@@ -3,10 +3,10 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import FigureField from "./FigureField";
+import FoodNameField from "./FoodNameField";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { validateFoodEntry } from "@/lib/foodValidation";
-import { FOOD_NAME_MAX } from "@/lib/mealEntry";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import type { CustomFoodInput, FoodFavourite } from "@/hooks/useFoodFavourites";
 
@@ -57,6 +57,8 @@ export default function CustomFoodSheet({
   /* Why the figures cannot be saved, said under them rather than in a
      toast over them. */
   const [blocked, setBlocked] = useState<string | null>(null);
+  /* The name the last save was refused for. */
+  const [taken, setTaken] = useState<string | null>(null);
   const [warnPending, setWarnPending] = useState<{
     title: string;
     description: string;
@@ -95,9 +97,7 @@ export default function CustomFoodSheet({
       const handler = andLog && onSaveAndLog ? onSaveAndLog : onSave;
       const result = await handler(input);
       if (result === "taken") {
-        toast.error(`${input.name} is already in your pantry.`, {
-          id: "custom-food-name-taken",
-        });
+        setTaken(input.name);
         return;
       }
       if (result === "failed") {
@@ -181,28 +181,18 @@ export default function CustomFoodSheet({
         maxHeight="max-h-[85dvh]"
       >
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-4">
-          <div className="space-y-2">
-            <label
-              htmlFor="custom-food-name"
-              className="text-sm font-medium text-muted-foreground"
-            >
-              Name
-            </label>
-            <input
-              id="custom-food-name"
-              type="text"
-              value={name}
-              placeholder="e.g. Protein oats"
-              maxLength={FOOD_NAME_MAX}
-              disabled={saving}
-              onChange={(e) => setName(e.target.value)}
-              className="ds-input px-3 py-3 text-base"
-            />
-          </div>
-          <div className="space-y-2">
+          <FoodNameField
+            id="custom-food-name"
+            value={name}
+            onChange={setName}
+            taken={taken}
+            placeholder="e.g. Protein oats"
+            disabled={saving}
+          />
+          <div className="space-y-1">
             <label
               htmlFor="custom-food-serving"
-              className="text-sm font-medium text-muted-foreground"
+              className="block text-sm text-muted-foreground"
             >
               Serving
             </label>

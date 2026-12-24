@@ -26,6 +26,7 @@ import {
   type RecipeInput,
 } from "@/hooks/useFoodFavourites";
 import { formatRecipeSummary, isKeptFood } from "@/lib/recipeMath";
+import FoodNameField from "@/components/food/FoodNameField";
 import FigureField from "@/components/food/FigureField";
 import SettingsSection from "@/components/settings/SettingsSection";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
@@ -37,7 +38,6 @@ import { Button } from "@/components/ui/Button";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import { validateFoodEntry } from "@/lib/foodValidation";
-import { FOOD_NAME_MAX } from "@/lib/mealEntry";
 import {
   CALORIE_UNIT,
   formatCalories,
@@ -74,6 +74,7 @@ const MACRO_FIELDS = [
 ] as const;
 type MacroKey = (typeof MACRO_FIELDS)[number]["key"];
 
+type SaveResult = "saved" | "taken" | "failed";
 type PantryChanges = Pick<
   FoodFavourite,
   "name" | "servingSize" | "calories" | "protein" | "carbs" | "fat"
@@ -87,7 +88,7 @@ function PantryFoodSheet({
 }: {
   food: FoodFavourite;
   onClose: () => void;
-  onSave: (changes: PantryChanges) => Promise<boolean>;
+  onSave: (changes: PantryChanges) => Promise<SaveResult>;
   onDelete: () => void;
 }) {
   const [name, setName] = useState(food.name);
@@ -102,6 +103,8 @@ function PantryFoodSheet({
   /* Why the figures cannot be saved, said under them: a toast went after
      four seconds, over the fields it was about. */
   const [blocked, setBlocked] = useState<string | null>(null);
+  /* The name the last save was refused for. */
+  const [taken, setTaken] = useState<string | null>(null);
   const [warnPending, setWarnPending] = useState<{
     title: string;
     description: string;
@@ -122,7 +125,9 @@ function PantryFoodSheet({
   const commitSave = async (changes: PantryChanges) => {
     setSaving(true);
     try {
-      if (await onSave(changes)) onClose();
+      const result = await onSave(changes);
+      if (result === "saved") onClose();
+      else if (result === "taken") setTaken(changes.name);
     } finally {
       setSaving(false);
     }
@@ -187,27 +192,17 @@ function PantryFoodSheet({
         maxHeight="max-h-[85dvh]"
       >
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-4">
-          <div className="space-y-2">
-            <label
-              htmlFor="pantry-name"
-              className="text-sm font-medium text-muted-foreground"
-            >
-              Name
-            </label>
-            <input
-              id="pantry-name"
-              type="text"
-              value={name}
-              maxLength={FOOD_NAME_MAX}
-              disabled={saving}
-              onChange={(e) => setName(e.target.value)}
-              className="ds-input px-3 py-3 text-base"
-            />
-          </div>
+          <FoodNameField
+            id="pantry-name"
+            value={name}
+            onChange={setName}
+            taken={taken}
+            disabled={saving}
+          />
           <div className="space-y-2">
             <label
               htmlFor="pantry-serving"
-              className="text-sm font-medium text-muted-foreground"
+              className="block text-sm text-muted-foreground"
             >
               Serving
             </label>
@@ -404,25 +399,18 @@ export default function SettingsPantry() {
   const save = async (
     food: FoodFavourite,
     changes: Parameters<typeof updateFavourite>[1]
-  ): Promise<boolean> => {
+  ): Promise<SaveResult> => {
     const result = await updateFavourite(food, changes);
-    if (result === "taken") {
-      toast.error(`${changes.name} is already in your pantry.`, {
-        id: "pantry-name-taken",
-      });
-      return false;
-    }
-    if (result === "failed") {
+    if (result === "failed")
       toast.error("Couldn’t save. Try again.", { id: "pantry-save-error" });
-      return false;
-    }
-    toast.success(`Saved ${changes.name}`, { id: `pantry-saved-${food.id}` });
-    return true;
+    else if (result === "saved")
+      toast.success(`Saved ${changes.name}`, { id: `pantry-saved-${food.id}` });
+    return result;
   };
 
   const handleCreateCustomFood = async (
     input: CustomFoodInput
-  ): Promise<"saved" | "taken" | "failed"> => {
+  ): Promise<SaveResult> => {
     if (!saveCustomFood) return "failed";
     const result = await saveCustomFood(input);
     if (result === "saved") {
@@ -433,7 +421,7 @@ export default function SettingsPantry() {
 
   const handleCreateRecipe = async (
     input: RecipeInput
-  ): Promise<"saved" | "taken" | "failed"> => {
+  ): Promise<SaveResult> => {
     if (!saveRecipe) return "failed";
     const result = await saveRecipe(input);
     if (result === "saved") {
@@ -445,7 +433,7 @@ export default function SettingsPantry() {
   const handleUpdateRecipe = async (
     food: FoodFavourite,
     input: RecipeInput
-  ): Promise<"saved" | "taken" | "failed"> => {
+  ): Promise<SaveResult> => {
     const result = await updateFavourite(food, {
       name: input.name,
       servingSize: "1 serving",

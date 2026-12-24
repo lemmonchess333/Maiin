@@ -5,12 +5,9 @@ import { Button } from "@/components/ui/Button";
 import { OFF_CREDIT } from "@/lib/offNutrition";
 import { parseAmount } from "@/lib/mealPortion";
 import PortionAmountField from "./PortionAmountField";
+import PortionFigures from "./PortionFigures";
 import PortionLeftLine from "./PortionLeftLine";
 import type { DayBudget } from "@/lib/portionLeft";
-import MacroSwatch from "@/components/food/MacroSwatch";
-import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
-
-const MACRO_NAME = { protein: "Protein", carbs: "Carbs", fat: "Fat" } as const;
 
 interface Props {
   food: {
@@ -122,27 +119,14 @@ export function ServingSizeDrawer({
         {/* What this amount holds, as an entry's sheet and Quick add say
             it: the calories large, then the three macros under them. Four
             tinted tiles gave the calories and the fat one weight. */}
-        <p>
-          <span className="font-figure text-hero font-bold text-foreground">
-            {formatCalories(food.calories * previewServings)}
-          </span>{" "}
-          <span className="text-base text-muted-foreground">
-            {CALORIE_UNIT}
-          </span>
-        </p>
-        <dl className="mt-2 grid grid-cols-3 gap-2">
-          {(["protein", "carbs", "fat"] as const).map((macro) => (
-            <div key={macro} className="min-w-0">
-              <dt className="flex items-center gap-1 text-sm text-muted-foreground">
-                <MacroSwatch macro={macro} />
-                {MACRO_NAME[macro]}
-              </dt>
-              <dd className="text-base font-semibold text-foreground">
-                {Math.round(food[macro] * previewServings)}g
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <PortionFigures
+          figures={{
+            calories: food.calories * previewServings,
+            protein: food.protein * previewServings,
+            carbs: food.carbs * previewServings,
+            fat: food.fat * previewServings,
+          }}
+        />
         <PortionLeftLine
           className="mt-3"
           day={day}

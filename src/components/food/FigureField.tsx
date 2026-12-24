@@ -24,7 +24,8 @@ export default function FigureField({
 }: {
   id: string;
   label: string;
-  unit: string;
+  /** Left out where the label is the unit ("Servings"). */
+  unit?: string;
   value: string;
   onChange: (next: string) => void;
   /** Its name when the label alone is not enough ("Per-serving fat"). */
@@ -61,24 +62,28 @@ export default function FigureField({
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
           className={cn(
-            "ds-input text-right [appearance:textfield] disabled:opacity-60 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+            "ds-input text-right placeholder:font-normal [appearance:textfield] disabled:opacity-60 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
             large
               ? "h-16 py-0 pr-[3.9rem] text-2xl font-bold"
-              : unit.length > 1
-                ? "pr-[3.1rem] pl-[8px] font-semibold"
-                : "pr-[1.9rem] pl-[8px] font-semibold",
+              : !unit
+                ? "px-[12px] font-semibold"
+                : unit.length > 1
+                  ? "pr-[3.1rem] pl-[8px] font-semibold"
+                  : "pr-[1.9rem] pl-[8px] font-semibold",
             invalid && "border-destructive"
           )}
         />
-        <span
-          aria-hidden="true"
-          className={cn(
-            "pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground",
-            large ? "right-[16px] text-base" : "right-[12px] text-sm"
-          )}
-        >
-          {unit}
-        </span>
+        {unit && (
+          <span
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted-foreground",
+              large ? "right-[16px] text-base" : "right-[12px] text-sm"
+            )}
+          >
+            {unit}
+          </span>
+        )}
       </div>
     </div>
   );
