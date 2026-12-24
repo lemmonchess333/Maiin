@@ -205,6 +205,16 @@ const AREA_WORDS: Readonly<Record<InjuryCategory, string>> = {
   elbow: "elbow",
 };
 
+/** Why a lift is in the plan, when a sore area ruled its slot's own lift out:
+ *  "In place of Barbell Squat, for your knee." */
+export const injurySwapNote = (
+  originalName: string,
+  areas: readonly InjuryCategory[]
+): string => `In place of ${originalName}, for your ${areaList(areas)}.`;
+
+export const isInjurySwapNote = (note: string | undefined): boolean =>
+  /^In place of .+, for your .+\.$/.test(note ?? "");
+
 /** Areas in a sentence: "knee", "shoulder and wrist". */
 export function areaList(areas: readonly InjuryCategory[]): string {
   const words = areas.map((area) => AREA_WORDS[area]);
@@ -218,7 +228,11 @@ export function areaList(areas: readonly InjuryCategory[]): string {
  * split squat is first on the list, and it takes balance: every beginner
  * with a sore knee opened leg day on one (10,800 plans of 10,800, December
  * 2026). A beginner takes the goblet squat to a bench instead, and a lifter
- * past that goes past it. Every other substitute suits everyone.
+ * past that goes past it. Every other substitute suits everyone. The other
+ * one is never handed over, even with nothing else left on the day: a sore
+ * knee and back at home, whose second squat had the first one's place taken,
+ * got it, and more leg work than with no limits. That slot goes, or takes
+ * the nearest lift (`standInForMissingKit`).
  */
 export function suitsLevel(
   exerciseId: string,
@@ -228,6 +242,12 @@ export function suitsLevel(
   if (exerciseId === "goblet-box-squat") return experience === "beginner";
   return true;
 }
+
+/** The two squats a level chooses between (`suitsLevel`). */
+export const LEVEL_SQUATS: readonly string[] = [
+  "bulgarian-split",
+  "goblet-box-squat",
+];
 
 /** The injuries, of `injuries`, a lift is contraindicated for. */
 export function contraindicatedFor(
@@ -1257,15 +1277,7 @@ export function findSafeSubstitute(
    * (`MAX_WEEKLY_LIFT_EXPOSURES`), so a swap prefers a lift the week has
    * fewer than twice. Never a filter: it can't leave an injury unswapped.
    */
-  isPreferred?: (exerciseId: string) => boolean,
-  /**
-   * Optional level predicate, between the two: among the substitutes the
-   * equipment preference leaves, those that suit the person's level
-   * (`suitsLevel`) when any does. Never a filter, as safety outranks
-   * simplicity: a lift above their level still beats one an injury rules
-   * out.
-   */
-  isAtLevel?: (exerciseId: string) => boolean
+  isPreferred?: (exerciseId: string) => boolean
 ): SafeSubstitute | null {
   const candidates = INJURY_SUBSTITUTIONS[originalId];
   if (!candidates || candidates.length === 0) return null;
@@ -1296,8 +1308,6 @@ export function findSafeSubstitute(
   const performable = isAvailable
     ? safe.filter((c) => isAvailable(c.id))
     : safe;
-  const usable = performable.length > 0 ? performable : safe;
-  const atLevel = isAtLevel ? usable.filter((c) => isAtLevel(c.id)) : usable;
-  const pool = atLevel.length > 0 ? atLevel : usable;
+  const pool = performable.length > 0 ? performable : safe;
   return pool.find((c) => isPreferred?.(c.id)) ?? pool[0];
 }

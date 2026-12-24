@@ -185,6 +185,12 @@ export function liftPlanInput({
     // re-fits the plan the person has, sets only.
     sessionMinutes: draft.sessionMinutes,
     previousSessionMinutes: saved.sessionMinutes,
+    previousLimits: {
+      injuries: saved.injuries,
+      equipment: saved.equipment,
+      barbellAtHome: saved.barbellAtHome,
+      pullUpBar: saved.pullUpBar,
+    },
     // Pgm5 (Q1): the split is not chosen here; the stored value is threaded
     // inertly so the profile updates stay consistent.
     preferredSplit:

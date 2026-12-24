@@ -4,12 +4,16 @@ import type {
   WorkoutDay,
 } from "./programTypes";
 import { getExerciseById } from "@/lib/exercises";
+import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
 import {
   areaList,
   CONTRAINDICATED,
   contraindicatedFor,
   findSafeSubstitute,
   INJURY_SWAP_LOAD_SHARE,
+  injurySwapNote,
+  isInjurySwapNote,
+  LEVEL_SQUATS,
   suitsLevel,
 } from "./injurySubstitutions";
 import { repUnitForExerciseId } from "./repUnits";
@@ -161,6 +165,13 @@ function replaceExercise(
  * recalibrated and its history starts again, as any swap's; the builder then
  * gives it its role's numbers. Runs before the filters, which swap anything
  * still ruled out.
+ *
+ * An original the kit doesn't have can't come back, so where this save lifts
+ * the limit that moved it, or changes the kit (`previous`), its slot is
+ * picked again from the original: the squat a home plan had for a barbell
+ * squat, once the knee is fine, and home's dumbbell bench press after a
+ * week of push-ups away. The filters choose, and `keepSameLifts` gives a
+ * lift they chose again its weight and history.
  */
 export function restoreSwappedLifts(
   workouts: readonly WorkoutDay[],
@@ -169,10 +180,28 @@ export function restoreSwappedLifts(
   loadCtx?: StartingLoadContext,
   barbellAtHome?: boolean,
   /** A pull-up bar at home (`hasPullUpBar`). */
-  pullUpBar?: boolean
+  pullUpBar?: boolean,
+  /** The limits the plan was last saved with; absent in a plan being built. */
+  previous?: LiftLimits
 ): WorkoutDay[] {
   const owned = ownedKit(equipment, barbellAtHome, pullUpBar);
   const usable = (id: string) => !owned || owned(id);
+  const kitChanged =
+    previous !== undefined &&
+    (previous.equipment !== equipment ||
+      !!previous.barbellAtHome !== !!barbellAtHome ||
+      hasPullUpBar(previous.equipment, previous.pullUpBar) !==
+        hasPullUpBar(equipment, pullUpBar));
+  const limitLifted = (previous?.injuries ?? []).some(
+    (area) => area !== "none" && !injuries.includes(area)
+  );
+  /** Whether a slot whose original the kit lacks is picked again: the sore
+   *  area moved the original, or the kit's own stand-in for it. */
+  const pickedAgain = (ex: ProgramExercise, original: string) =>
+    kitChanged ||
+    (limitLifted &&
+      (isInjurySwapNote(ex.notes) ||
+        contraindicatedFor(original, previous?.injuries ?? []).length > 0));
   return workouts.map((day) => {
     const ids = new Set(day.exercises.map((e) => e.exerciseId));
     return {
@@ -182,8 +211,9 @@ export function restoreSwappedLifts(
         if (
           !back ||
           ids.has(back) ||
-          contraindicatedFor(back, injuries).length > 0 ||
-          !usable(back)
+          (contraindicatedFor(back, injuries).length > 0
+            ? !kitChanged
+            : !usable(back) && !pickedAgain(ex, back))
         ) {
           return ex;
         }
@@ -196,6 +226,51 @@ export function restoreSwappedLifts(
       }),
     };
   });
+}
+
+/** The limits a lift plan is fitted to. */
+export interface LiftLimits {
+  injuries: readonly string[];
+  equipment: string;
+  barbellAtHome?: boolean;
+  pullUpBar?: boolean;
+}
+
+/**
+ * After the filters, for a plan the person has: a slot picked again
+ * (`restoreSwappedLifts`) that ended on the lift it had keeps that lift, its
+ * weight and its history. Its note follows the new limits, so a lift no
+ * longer says it is for a knee that is fine. One that ended on another lift
+ * carries no kit note where the kit already lacked the original: a home plan
+ * never gave them the barbell squat it would name.
+ */
+export function keepSameLifts(
+  before: readonly WorkoutDay[],
+  after: readonly WorkoutDay[],
+  previous: LiftLimits
+): WorkoutDay[] {
+  const hadKitFor = ownedKit(
+    previous.equipment,
+    previous.barbellAtHome,
+    previous.pullUpBar
+  );
+  return after.map((day, d) => ({
+    ...day,
+    exercises: day.exercises.map((ex, e) => {
+      const was = before[d]?.exercises[e];
+      if (!was?.swappedFrom || !ex.swappedFrom) return ex;
+      const same = was.exerciseId === ex.exerciseId;
+      const { notes, ...rest } = same ? { ...was, notes: ex.notes } : ex;
+      const said =
+        same && isKitSwapNote(was.notes)
+          ? was.notes
+          : isKitSwapNote(notes) &&
+              hadKitFor?.(ex.swappedFrom.exerciseId) === false
+            ? undefined
+            : notes;
+      return said ? { ...rest, notes: said } : rest;
+    }),
+  }));
 }
 
 /**
@@ -226,8 +301,7 @@ export function restoreSwappedLifts(
  * safety map, and if the only movement that spares an injured knee is a
  * technical one, an injured novice still needs it. Safety outranks
  * simplicity, the one documented exception to the complexity gate. The level
- * only ranks the squat's substitutes, among those safe and in the kit
- * (`suitsLevel`, H1).
+ * only decides which of two squats a slot may take (`suitsLevel`, H1).
  */
 export function applyInjuryFiltersToWorkouts(
   workouts: readonly WorkoutDay[],
@@ -239,8 +313,7 @@ export function applyInjuryFiltersToWorkouts(
   barbellAtHome?: boolean,
   /** A pull-up bar at home (`hasPullUpBar`). */
   pullUpBar?: boolean,
-  /** Ranks the squat's substitutes by level (`suitsLevel`); absent, their
-   *  order alone decides. */
+  /** Which squat a slot may take (`suitsLevel`); absent, either. */
   experience?: Experience
 ): WorkoutDay[] {
   const cloneDay = (d: WorkoutDay): WorkoutDay => ({
@@ -256,6 +329,10 @@ export function applyInjuryFiltersToWorkouts(
   const unsafe = Object.keys(CONTRAINDICATED).filter(
     (id) => contraindicatedFor(id, injuries).length > 0
   );
+  const offLevel =
+    experience === undefined
+      ? []
+      : LEVEL_SQUATS.filter((id) => !suitsLevel(id, experience));
   const isAvailable = ownedKit(equipment, barbellAtHome, pullUpBar);
 
   const out = workouts.map(cloneDay);
@@ -282,10 +359,17 @@ export function applyInjuryFiltersToWorkouts(
     const safe = findSafeSubstitute(
       ex.exerciseId,
       relevant,
-      new Set([...usedIds, ...unsafe]),
+      new Set([
+        ...usedIds,
+        ...unsafe,
+        ...offLevel,
+        // A supporting lift's slot doesn't squat a sore knee a third day.
+        ...(ex.isAccessory
+          ? LEVEL_SQUATS.filter((id) => !week.underCap(id))
+          : []),
+      ]),
       isAvailable,
-      week.underCap,
-      experience === undefined ? undefined : (id) => suitsLevel(id, experience)
+      week.underCap
     );
     if (safe) {
       usedIds.add(safe.id);
@@ -294,7 +378,7 @@ export function applyInjuryFiltersToWorkouts(
         ex,
         safe.id,
         loadCtx,
-        `In place of ${ex.name}, for your ${areaList(relevant)}.`,
+        injurySwapNote(ex.name, relevant),
         INJURY_SWAP_LOAD_SHARE
       );
       continue;
@@ -468,6 +552,30 @@ export function applyEquipmentFilterToWorkouts(
     (day) => new Set(day.exercises.map((e) => e.exerciseId))
   );
 
+  /** The kit's first lift for a movement, for someone with nothing sore. */
+  const kitsOwn = (original: string): string | undefined => {
+    const category = inferMovementCategory(
+      exerciseDisplayName(original),
+      original
+    );
+    return [
+      ...(exerciseBank[category] ?? []),
+      ...(standIns?.[category] ?? []),
+    ].find((o) => isAvailable(o.id) && offerableTo(experience, o))?.id;
+  };
+  /** A lift that is here for a sore area says so, whichever filter chose it:
+   *  with no equipment a shoulder's plank read as the kit's, or said
+   *  nothing. Not where the kit alone would have given it. */
+  const kitSwapNote = (ex: ProgramExercise, id: string): string => {
+    const original = ex.swappedFrom?.exerciseId;
+    return ex.notes &&
+      isInjurySwapNote(ex.notes) &&
+      original &&
+      kitsOwn(original) !== id
+      ? ex.notes
+      : `Swapped from ${ex.name}${KIT_SWAP_NOTE_TAIL}`;
+  };
+
   const swapFor = (
     ex: ProgramExercise,
     usedIds: Set<string>
@@ -476,12 +584,7 @@ export function applyEquipmentFilterToWorkouts(
       usedIds.delete(ex.exerciseId);
       usedIds.add(id);
       week.swapped(ex.exerciseId, id);
-      return replaceExercise(
-        ex,
-        id,
-        loadCtx,
-        `Swapped from ${ex.name}${KIT_SWAP_NOTE_TAIL}`
-      );
+      return replaceExercise(ex, id, loadCtx, kitSwapNote(ex, id));
     };
     // Catalogue-pinned slots (direct calf work): their bank category pool
     // is squat-pattern lifts, so the generic swap below would replace the
@@ -529,7 +632,10 @@ export function applyEquipmentFilterToWorkouts(
       o.id !== ex.exerciseId &&
       !usedIds.has(o.id) &&
       isAvailable(o.id) &&
-      !isInjuryContra(o.id);
+      !isInjuryContra(o.id) &&
+      // A squat chosen for a sore knee is the one that suits the level.
+      (!injuries.includes("knee") ||
+        suitsLevel(o.id, toExperience(experience)));
     // No lift more than twice a week (`weekLifts`): of the options a pick
     // chooses from, the first the week has fewer than twice, and the first
     // only when the week has every one of them twice. The level gate ranks
@@ -597,9 +703,11 @@ export function applyEquipmentFilterToWorkouts(
     // No fitting alternative — keep but flag.
     return {
       ...ex,
-      notes:
-        `${ex.name} needs equipment you don’t have. Replace it yourself ` +
-        `or use a bodyweight variation.`,
+      // One here for a sore area keeps saying so to `standInForMissingKit`.
+      notes: isInjurySwapNote(ex.notes)
+        ? ex.notes
+        : `${ex.name} needs equipment you don’t have. Replace it yourself ` +
+          `or use a bodyweight variation.`,
     };
   };
 
@@ -622,7 +730,9 @@ export function applyEquipmentFilterToWorkouts(
  * have", in every home plan of four days at 45 minutes or more, and every
  * five-day one, for a sore shoulder with a sore back or wrist. A lift the
  * person can't do trains nothing, so it goes whatever the day holds, and the
- * time fit gives its minutes to the lifts that stay.
+ * time fit gives its minutes to the lifts that stay. The same for one a sore
+ * area rules out with nothing safe left to stand in: a second squat for a
+ * sore knee and back.
  *
  * A main lift stays for `standInForMissingKit`, and so does the last lift of
  * a day that would be left empty.
@@ -636,13 +746,16 @@ export function dropUnavailableAccessories(
   equipment: string | undefined,
   barbellAtHome?: boolean,
   /** A pull-up bar at home (`hasPullUpBar`). */
-  pullUpBar?: boolean
+  pullUpBar?: boolean,
+  injuries: readonly string[] = []
 ): WorkoutDay[] {
   const owned = ownedKit(equipment, barbellAtHome, pullUpBar);
-  if (!owned) return [...workouts];
   return workouts.map((day) => {
     const kept = day.exercises.filter(
-      (ex) => !ex.isAccessory || owned(ex.exerciseId)
+      (ex) =>
+        !ex.isAccessory ||
+        ((!owned || owned(ex.exerciseId)) &&
+          contraindicatedFor(ex.exerciseId, injuries).length === 0)
     );
     return kept.length === day.exercises.length || kept.length === 0
       ? day
@@ -681,11 +794,14 @@ const NEAREST_MOVEMENTS: Readonly<
  * It meets a main lift whose whole movement the injuries rule out (a sore
  * shoulder, elbow and wrist leave a floor push day no push), or, in a plan
  * the person has, any lift with nothing in its movement to stand in for it.
+ * A lift a sore area rules out, with no safe substitute left on its day, is
+ * met the same way at any kit.
  *
  * In a plan the person has, this stands where Lift14's drop does in a new
  * one: the slot keeps its place, the lift its swap came from is recorded
  * (`swappedFrom`), and a save with the kit back brings it back
- * (`restoreSwappedLifts`), so a week away from the gym costs no lifts.
+ * (`restoreSwappedLifts`), or its slot is picked again from it where the kit
+ * never had it, so a week away costs no lifts at a gym or at home.
  * A lift with nothing left keeps the equipment filter's flag.
  */
 export function standInForMissingKit(
@@ -702,8 +818,10 @@ export function standInForMissingKit(
    *  place of the same lift further down its day, rather than a hold. */
   building = false
 ): WorkoutDay[] {
-  const owned = ownedKit(equipment, barbellAtHome, pullUpBar);
-  if (!owned) return [...workouts];
+  const owned: KitCheck =
+    ownedKit(equipment, barbellAtHome, pullUpBar) ?? (() => true);
+  const allowed = (id: string) =>
+    owned(id) && contraindicatedFor(id, injuries).length === 0;
   const nearest = (category: MovementCategory): readonly string[] =>
     equipment === "no_equipment"
       ? []
@@ -720,11 +838,9 @@ export function standInForMissingKit(
   const emptied = new Set<ProgramExercise>();
   for (const [d, e] of swapOrder(out)) {
     const ex = out[d].exercises[e];
-    if (owned(ex.exerciseId)) continue;
+    if (allowed(ex.exerciseId)) continue;
     const day = out[d].exercises;
     const holds = (id: string) => day.some((x) => x.exerciseId === id);
-    const allowed = (id: string) =>
-      owned(id) && contraindicatedFor(id, injuries).length === 0;
     const near = nearest(ex.movementCategory).filter(allowed);
     // In a plan being built, a supporting lift further down the day moves
     // up into the main slot: a push day whose third lift is the dumbbell
@@ -744,11 +860,21 @@ export function standInForMissingKit(
     // A moved lift is on as many days as before.
     if (moves(id)) emptied.add(day[lower(id)]);
     else week.swapped(ex.exerciseId, id);
+    // Named for the lift a sore area rules out: the one the plan had, or
+    // the kit's own stand-in for it.
+    const from = ex.swappedFrom?.exerciseId ?? ex.exerciseId;
+    const original =
+      contraindicatedFor(from, injuries).length > 0 ? from : ex.exerciseId;
+    const sore = contraindicatedFor(original, injuries);
     out[d].exercises[e] = replaceExercise(
       ex,
       id,
       loadCtx,
-      `Swapped from ${ex.name}${KIT_SWAP_NOTE_TAIL}`
+      sore.length > 0
+        ? injurySwapNote(exerciseDisplayName(original), sore)
+        : ex.notes && isInjurySwapNote(ex.notes)
+          ? ex.notes
+          : `Swapped from ${ex.name}${KIT_SWAP_NOTE_TAIL}`
     );
   }
   if (emptied.size === 0) return out;

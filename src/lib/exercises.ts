@@ -1439,12 +1439,11 @@ export const EXERCISES: Exercise[] = [
     instructions: [
       "Stand just in front of a bench or a sturdy chair, feet shoulder-width, a dumbbell held upright against your chest.",
       "Push your hips back and bend your knees, chest up, as if sitting down.",
-      "Touch the bench lightly without resting on it.",
+      "Touch the bench lightly without resting on it. A folded mat or a cushion on the bench makes the squat shorter.",
       "Stand up through your whole foot, keeping the dumbbell at your chest.",
     ],
-    tip: "A folded mat or a cushion on the bench makes the squat shorter. Lower it as the movement gets easier.",
+    tip: "Don’t drop onto the bench. Lower for about two seconds and touch it lightly.",
     commonMistakes: [
-      "Dropping onto the bench. Lower for about two seconds and touch it lightly.",
       "Rocking back to stand up. Keep your weight over your whole foot and drive straight up.",
       "Letting the dumbbell drift away from your chest, which tips you forward.",
     ],

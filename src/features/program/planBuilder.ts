@@ -123,11 +123,13 @@ import { exerciseBank, exerciseDisplayName } from "./variationBank";
 import {
   applyInjuryFiltersToWorkouts,
   applyEquipmentFilterToWorkouts,
+  keepSameLifts,
   restoreSwappedLifts,
+  type LiftLimits,
   standInForMissingKit,
   withoutKitSwapNotes,
 } from "./matchTemplate";
-import { comingBackOn } from "./layoffDetection";
+import { doneByHand, readReturn } from "./layoffDetection";
 import { heldForInjury } from "./injurySubstitutions";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import {
@@ -189,6 +191,9 @@ export interface PlanBuilderInput {
    * builds a first plan, does not pass it.
    */
   previousSessionMinutes?: number;
+  /** The limits and kit as the settings form found them, for the lifts a
+   *  save that changes them picks again (`restoreSwappedLifts`). */
+  previousLimits?: LiftLimits;
 
   /** Bodyweight (kg), sex and age in years: seed bodyweight-relative
    *  cold-start starting loads (D-LIFT-5). Optional: with no bodyweight the
@@ -480,6 +485,7 @@ type LiftProgramInput = Pick<
   | "updateSupportingSets"
   | "sessionMinutes"
   | "previousSessionMinutes"
+  | "previousLimits"
   | "bodyweightKg"
   | "sex"
   | "age"
@@ -635,7 +641,8 @@ function buildLiftProgram(
       input.equipment,
       loadCtx,
       input.barbellAtHome,
-      input.pullUpBar
+      input.pullUpBar,
+      preserve ? input.previousLimits : undefined
     ),
     input.injuries,
     input.equipment,
@@ -648,7 +655,7 @@ function buildLiftProgram(
   // were swapped in the generator, before its role table. A lift nothing in
   // its movement can stand in for takes the nearest that fits in its slot,
   // and comes back with the kit (`standInForMissingKit`).
-  const swapped = represcribeSwapped(
+  const represcribed = represcribeSwapped(
     levelled,
     standInForMissingKit(
       applyEquipmentFilterToWorkouts(
@@ -673,6 +680,10 @@ function buildLiftProgram(
     input.injuries,
     (input.existingState?.settings?.smallPlates ?? input.smallPlates) === true
   );
+  const swapped =
+    preserve && input.previousLimits
+      ? keepSameLifts(levelled, represcribed, input.previousLimits)
+      : represcribed;
   // A plan being built carries no kit swap's note: it names a lift the
   // person was never given. A swap in the plan they have keeps its note.
   // With no equipment, the superman hold keeps to 3 sets a session and about
@@ -1226,18 +1237,27 @@ function buildRunPlan(
     }
     const raceGoal = input.raceGoal;
     // A2: a plan made or changed in a return keeps its easier weeks.
-    const comingBack = input.recentRuns
-      ? comingBackOn(input.recentRuns, input.currentDate, input.existingState)
-      : null;
+    const recentRuns = input.recentRuns ?? null;
+    const coming = readReturn(
+      recentRuns,
+      // New plans have no prior layoff read; settings pass the same
+      // account-scoped evidence as the live weekly generator.
+      input.recentLayoff ?? "none",
+      input.currentDate,
+      input.existingState
+    );
+    const { comingBack } = coming;
+    const marked = doneByHand(
+      recentRuns,
+      input.currentDate,
+      input.existingState
+    );
     // Run19: the week from today, or next week's when none of its run days
     // is left (`raceWeekFromToday`).
     const { plan: racePlan, runDays } = raceWeekFromToday(
       (from) =>
         generateRacePlanV2({
           weekSchedule,
-          // New plans have no prior layoff read; settings pass the same
-          // account-scoped evidence as the live weekly generator.
-          recentLayoff: input.recentLayoff ?? "none",
           raceGoal,
           weeklyRunDays: input.weeklyRunDays,
           currentDate: from.currentDate,
@@ -1255,7 +1275,7 @@ function buildRunPlan(
           blockInputs: continued?.blockInputs,
           shortBase: continued?.shortBase,
           recentRuns: input.recentRuns,
-          comingBack,
+          ...coming,
         }),
       { currentDate: input.currentDate, weekStart },
       input.currentDate,
@@ -1272,6 +1292,7 @@ function buildRunPlan(
       blockInputs: _keptInputs,
       shortBase: _keptShortBase,
       comingBack: _keptComingBack,
+      doneByHand: _keptMarks,
       ...kept
     } = continued ?? {};
     return {
@@ -1302,6 +1323,7 @@ function buildRunPlan(
         // decided it.
         ...(racePlan.shortBase ? { shortBase: true } : {}),
         ...(comingBack ? { comingBack } : {}),
+        ...(marked.length > 0 ? { doneByHand: marked } : {}),
       },
     };
   }
