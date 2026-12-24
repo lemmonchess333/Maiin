@@ -257,7 +257,7 @@ export default function RunLaunchCard({
           <div
             role="note"
             aria-label="Readiness"
-            className="rounded-2xl border border-border/50 bg-card p-4 space-y-2 surface-flat dark:border-transparent"
+            className="rounded-2xl border border-transparent bg-card p-4 space-y-2 surface-flat"
           >
             <div className="space-y-1">
               <p className="text-sm font-semibold text-foreground">

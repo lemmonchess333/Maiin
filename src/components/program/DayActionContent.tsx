@@ -35,7 +35,6 @@ import MetaLine from "@/components/ui/MetaLine";
 import Select from "@/components/ui/Select";
 import { Check, X, TriangleAlert, RotateCcw, CalendarDays } from "lucide-react";
 import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
-import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import {
   RUN_TEMPLATES,
@@ -637,6 +636,7 @@ export default function DayActionContent({
                   {!isRaceTemplate && (
                     <Button
                       variant="outline"
+                      on="page"
                       fullWidth
                       disabled={pending}
                       leftIcon={<Check className="size-4" />}
@@ -726,6 +726,7 @@ export default function DayActionContent({
                     <>
                       <Button
                         variant="outline"
+                        on="page"
                         fullWidth
                         disabled={pending}
                         onClick={() => setShowMovePicker((v) => !v)}
@@ -773,21 +774,18 @@ export default function DayActionContent({
                                   className={cn(
                                     "min-h-[44px] rounded-lg text-xs font-bold flex flex-col items-center justify-center gap-0.5 transition-transform",
                                     opt.available
-                                      ? "bg-background border border-border active:scale-[0.95]"
+                                      ? "bg-card border border-transparent surface-flat dark:border-border dark:bg-background active:scale-[0.95]"
                                       : "bg-muted/40 text-muted-foreground cursor-not-allowed"
                                   )}
                                   style={
                                     opt.warning
-                                      ? { borderColor: THEME.warning }
+                                      ? { borderColor: "hsl(var(--warning))" }
                                       : undefined
                                   }
                                 >
                                   <span>{label}</span>
                                   {opt.warning && (
-                                    <TriangleAlert
-                                      className="size-3"
-                                      style={{ color: THEME.warning }}
-                                    />
+                                    <TriangleAlert className="size-3 text-warning" />
                                   )}
                                 </button>
                               );
@@ -808,6 +806,7 @@ export default function DayActionContent({
             {(run.status === "skipped" || run.status === "race_no_show") && (
               <Button
                 variant="outline"
+                on="page"
                 fullWidth
                 disabled={pending}
                 leftIcon={<RotateCcw className="size-4" />}
@@ -892,6 +891,7 @@ export default function DayActionContent({
           {lift.status === "skipped" && lift.index !== null && (
             <Button
               variant="outline"
+              on="page"
               fullWidth
               disabled={pending}
               leftIcon={<RotateCcw className="size-4" />}

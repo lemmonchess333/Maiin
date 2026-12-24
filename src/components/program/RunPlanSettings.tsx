@@ -1,4 +1,3 @@
-import { OptionMark } from "@/components/ui/OptionMark";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { STARTER_MOST_RUNS_A_WEEK } from "@/features/program/starterPlan";
 import { STARTER_GOAL_NAME } from "@/features/program/starterProgress";

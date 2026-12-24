@@ -1,6 +1,6 @@
 import { Trophy } from "lucide-react";
 import { cardClasses } from "@/components/ui/cardClasses";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import { BADGE_ART, BADGE_ICONS, type BadgeDef } from "./badges";
 import { BadgeHex } from "./BadgeHex";
 import { ProgressRing } from "./BadgeProgressRing";
@@ -63,7 +63,7 @@ export default function StreakStandingBand({
             {next && !art.earned && (
               <ProgressRing
                 pct={pct}
-                color={THEME.brand}
+                color={dataColour("lifting")}
                 size={48}
                 strokeWidth={2.5}
               />
@@ -90,7 +90,10 @@ export default function StreakStandingBand({
             >
               <div
                 className="h-full rounded-full"
-                style={{ width: `${pct * 100}%`, background: THEME.brand }}
+                style={{
+                  width: `${pct * 100}%`,
+                  background: dataColour("lifting"),
+                }}
               />
             </div>
           )}

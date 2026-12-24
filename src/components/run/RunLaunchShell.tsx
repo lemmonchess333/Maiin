@@ -210,7 +210,7 @@ export default function RunLaunchShell({
             <div
               role="note"
               aria-label="Location access"
-              className="relative z-10 w-full max-w-xs rounded-2xl border border-border/50 bg-card p-4 text-left space-y-3 surface-flat dark:border-transparent"
+              className="relative z-10 w-full max-w-xs rounded-2xl border border-transparent bg-card p-4 text-left space-y-3 surface-flat"
             >
               <div className="flex items-center gap-2">
                 <span

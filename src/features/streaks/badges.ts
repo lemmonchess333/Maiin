@@ -1,5 +1,4 @@
 import {
-  Footprints,
   Sparkles,
   Flame,
   Gem,
@@ -7,19 +6,23 @@ import {
   Medal,
   Trophy,
   Sunrise,
-  Dumbbell,
   ClipboardCheck,
   Zap,
   Target,
   Map,
   Beef,
-  Droplets,
-  UtensilsCrossed,
-  Scale,
   Crown,
   Star,
   type LucideIcon,
 } from "lucide-react";
+import {
+  BodyWeightIcon,
+  FoodIcon,
+  LiftIcon,
+  RunIcon,
+  WaterIcon,
+  type TroposIcon,
+} from "@/components/icons/TroposIcons";
 import { THEME } from "@/lib/theme";
 import type { LiftUnit } from "@/lib/liftLoad";
 
@@ -28,15 +31,16 @@ export type BadgeTier = "bronze" | "silver" | "gold" | "platinum";
 export const TIER_COLORS: Record<BadgeTier, string> = THEME.tier;
 
 /**
- * Map from BadgeDef.lucideIcon (PascalCase string) to the actual lucide
- * component. Centralised so BadgeGrid, BadgeEarnedModal, and any future
+ * Map from BadgeDef.lucideIcon (PascalCase string) to the glyph drawn for
+ * it: lucide's, or Tropos's own for a sport, food, water and body weight.
+ * Centralised so BadgeGrid, BadgeEarnedModal, and any future
  * surface can render the icon by looking up this table instead of doing
  * `{badge.icon}` — which prints the kebab-case string literally ("footprints",
  * "sparkles", etc.). Fall callers back to Trophy if a definition references
  * an icon that isn't in the map.
  */
-export const BADGE_ICONS: Record<string, LucideIcon> = {
-  Footprints,
+export const BADGE_ICONS: Record<string, LucideIcon | TroposIcon> = {
+  Footprints: RunIcon,
   Sparkles,
   Flame,
   Gem,
@@ -44,15 +48,15 @@ export const BADGE_ICONS: Record<string, LucideIcon> = {
   Medal,
   Trophy,
   Sunrise,
-  Dumbbell,
+  Dumbbell: LiftIcon,
   ClipboardCheck,
   Zap,
   Target,
   Map,
   Beef,
-  Droplets,
-  UtensilsCrossed,
-  Scale,
+  Droplets: WaterIcon,
+  UtensilsCrossed: FoodIcon,
+  Scale: BodyWeightIcon,
   Crown,
   Star,
 };

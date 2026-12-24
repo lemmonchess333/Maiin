@@ -1,5 +1,6 @@
+import { WaterIcon } from "@/components/icons/TroposIcons";
 import { Suspense, useEffect, useState } from "react";
-import { ChevronRight, Droplets } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -97,7 +98,7 @@ export default function FoodWaterRow({ date }: { date: string }) {
           }}
           className="flex min-w-0 grow basis-[8em] min-h-[44px] items-center gap-2 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary active:opacity-80 transition-opacity disabled:opacity-70"
         >
-          <Droplets className="size-4 shrink-0 text-teal" aria-hidden="true" />
+          <WaterIcon className="size-4 shrink-0 text-teal" aria-hidden="true" />
           <span className="min-w-0 flex-1 block">
             <span className="flex items-center gap-0.5 text-sm font-semibold text-foreground">
               <span>Water</span>

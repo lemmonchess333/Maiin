@@ -1,4 +1,3 @@
-import type { TroposIcon } from "@/components/icons/TroposIcons";
 import { Link } from "react-router-dom";
 import { m } from "framer-motion";
 import { EASE_OUT } from "@/lib/motion";

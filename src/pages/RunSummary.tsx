@@ -280,6 +280,12 @@ const RunFlyoverModal = lazyRetry(
 );
 import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
 import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
+import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
+import { loadCircleShareSheet } from "@/components/social/loadCircleShareSheet";
+import { useLoadAhead } from "@/hooks/useLoadAhead";
+
+/** The two sheets behind Share, fetched once the screen has settled. */
+const SHEETS_AHEAD = [loadShareCardSheet, loadCircleShareSheet];
 
 interface InvalidRunReviewProps {
   unit: DistanceUnit;
@@ -691,6 +697,7 @@ export default function RunSummary() {
       setReconciliation("dismissed");
   }
   const [shareOpen, setShareOpen] = useState(false);
+  useLoadAhead(SHEETS_AHEAD);
   // CIRCLE-SESSION-01 — explicit summary-only Circle share, offered
   // only after a PLANNED run is saved. The sheet mounts lazily so its
   // Goal Space reads never fire unless the user taps the action.
@@ -2647,7 +2654,7 @@ export default function RunSummary() {
           {/* A race plan's week. The week's runs against the plan's are
               the card's above: this row counted them a second time. */}
           {raceWeek && (
-            <div className="mx-4 mb-4 px-3 py-2.5 rounded-xl bg-card border border-border/40 flex items-center justify-center text-xs surface-flat dark:border-transparent">
+            <div className="mx-4 mb-4 px-3 py-2.5 rounded-xl bg-card border border-transparent flex items-center justify-center text-xs surface-flat">
               <span className="font-semibold text-foreground">
                 {racePlanWeekLabel(raceWeek, "long")}
               </span>

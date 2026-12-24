@@ -1,6 +1,6 @@
 import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { useRef } from "react";
-import { Check } from "lucide-react";
+import { OptionMark } from "@/components/ui/OptionMark";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 
@@ -10,9 +10,8 @@ import { cn } from "@/lib/utils";
  * or Both; Lift plan's focus; DESIGN_GUIDE §14m rule 26). Each card is a
  * photograph cut to a fixed band with only its name on it, in white at its
  * foot, and the card's fact under the photograph in the muted text, so the
- * words never cover the picture. The chosen one has its tone's ring and a
- * tick: the running colour, the lifting colour, or the chrome's where a
- * selection is neutral (DS10 call 1).
+ * words never cover the picture. The chosen one has the solid line and the
+ * tick every other choice has, whatever its sport.
  *
  * The same radiogroup as `SegmentedControl` (role, roving tabindex, arrows,
  * Home and End): a card's name is its label alone, and its fact is its
@@ -28,22 +27,7 @@ export interface PhotoChoice<T extends string> {
   photo: string;
   /** Where the photograph's subject sits, as CSS object-position. */
   focus?: string;
-  /** This card's tone where it differs from the group's (setup's goals:
-   *  Support my running is a running card among lifting ones). */
-  tone?: PhotoChoiceTone;
 }
-
-export type PhotoChoiceTone = "running" | "lifting" | "neutral";
-
-/** The chosen card's ring, and its tick's fill and mark. */
-const TONE: Record<PhotoChoiceTone, { ring: string; tick: string }> = {
-  running: { ring: "ring-running", tick: "bg-running text-white" },
-  lifting: { ring: "ring-lifting", tick: "bg-lifting text-white" },
-  neutral: {
-    ring: "ring-foreground",
-    tick: "bg-foreground text-background",
-  },
-};
 
 export default function PhotoChoiceCards<T extends string>({
   ariaLabel,
@@ -51,7 +35,6 @@ export default function PhotoChoiceCards<T extends string>({
   value,
   onChange,
   large = false,
-  tone = "running",
   selectionRole = "radio",
 }: {
   ariaLabel: string;
@@ -61,8 +44,6 @@ export default function PhotoChoiceCards<T extends string>({
   /** One to a row and taller, for a screen that asks this alone (setup's
    *  first question, DS12): the photograph shows the person whole. */
   large?: boolean;
-  /** The chosen card's colour: the running colour unless said. */
-  tone?: PhotoChoiceTone;
   /** `radio` (default) uses roving-tabindex radiogroup semantics; `button`
    *  uses standard button group + `aria-pressed` semantics so questions
    *  shared with AddLiftingFlow / RunPlanSettings keep button roles. */
@@ -123,7 +104,6 @@ export default function PhotoChoiceCards<T extends string>({
     >
       {options.map((option, index) => {
         const selected = index === selectedIndex;
-        const toneClasses = TONE[option.tone ?? tone];
         const id = `${ariaLabel}-${option.value}`.replace(/\s+/g, "-");
         return (
           <button
@@ -156,10 +136,8 @@ export default function PhotoChoiceCards<T extends string>({
                  edge. Not an outline: a tapped card has focus, and the
                  global :focus:not(:focus-visible) rule (index.css) takes
                  the outline off it, so the chosen card had no edge. */
-              selected && [
-                "ring-2 ring-offset-2 ring-offset-background",
-                toneClasses.ring,
-              ]
+              selected &&
+                "ring-2 ring-primary ring-offset-2 ring-offset-background"
             )}
           >
             {/* The photograph's band: the 1.8:1 every plan photograph is
@@ -203,15 +181,7 @@ export default function PhotoChoiceCards<T extends string>({
                 {option.label}
               </span>
               {selected && (
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    "absolute right-2 top-2 flex size-5 items-center justify-center rounded-full",
-                    toneClasses.tick
-                  )}
-                >
-                  <Check className="size-3.5" strokeWidth={3} />
-                </span>
+                <OptionMark picked className="absolute right-2 top-2" />
               )}
             </span>
             <span

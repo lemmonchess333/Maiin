@@ -39,6 +39,9 @@ const SPLITTER = "getAdjustedTargets";
 const ALLOWED_SPLITTER_IMPORTERS = new Set<string>([
   "src/hooks/useEffectiveTargets.ts",
   "src/lib/phaseNutrition.ts",
+  // The Pro page's worked example: the person's own targets, for the page
+  // that says what Pro would do with them. No screen of food reads it.
+  "src/lib/proExamples.ts",
 ]);
 
 /** Walk every .ts/.tsx under src, skipping tests + node_modules. */

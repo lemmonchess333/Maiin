@@ -358,7 +358,7 @@ export default function SpacePostCard({
                   />
                   <div
                     {...menu.menuProps}
-                    className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
+                    className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right rounded-xl border border-transparent dark:border-border bg-card py-1 elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                   >
                     {isAuthor ? (
                       <button

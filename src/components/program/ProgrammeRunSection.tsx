@@ -101,16 +101,15 @@ import { readString, writeString } from "@/lib/localStore";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowRight,
-  Bike,
   Check,
   Play,
   ChevronRight,
   Lock,
-  MoreVertical,
+  MoreHorizontal,
   Timer,
   X,
 } from "lucide-react";
-import { RaceIcon, RunIcon } from "@/components/icons/TroposIcons";
+import { BikeIcon, RaceIcon, RunIcon } from "@/components/icons/TroposIcons";
 
 const CrossTrainingSheet = lazyRetry(
   () => import("@/components/run/CrossTrainingSheet")
@@ -1820,7 +1819,7 @@ export default function ProgrammeRunSection({
                   ? "More options for this run"
                   : "More options for race day"
               }
-              icon={<MoreVertical aria-hidden="true" />}
+              icon={<MoreHorizontal aria-hidden="true" />}
               className="shrink-0 -mr-2 -mt-1"
             />
           </div>
@@ -1859,7 +1858,7 @@ export default function ProgrammeRunSection({
               server owns the race_no_show flip at T+3 (PR-L — the client
               never writes that status). */}
       {heroState === "race-recent" && raceGoal && !raceRecentDismissed && (
-        <div className="w-full rounded-2xl border border-border/50 bg-card p-4 space-y-3 surface-flat dark:border-transparent">
+        <div className="w-full rounded-2xl border border-transparent bg-card p-4 space-y-3 surface-flat">
           <div className="flex items-start gap-3">
             <RunIcon
               className="mt-0.5 size-5 shrink-0 text-running"
@@ -2099,7 +2098,7 @@ export default function ProgrammeRunSection({
                           {runFormLink}
                         </div>
                       ) : (
-                        <div className="divide-y divide-border/40 rounded-2xl border border-border/50 bg-card px-3.5 surface-flat dark:border-transparent">
+                        <div className="divide-y divide-border/40 rounded-2xl border border-transparent bg-card px-3.5 surface-flat">
                           <RunPlanPurpose
                             purpose={selectedPurpose.purpose}
                             template={
@@ -2444,7 +2443,7 @@ export default function ProgrammeRunSection({
               setShowCrossTraining(true);
             }}
           >
-            <Bike className="size-4 text-running" aria-hidden="true" />
+            <BikeIcon className="size-4 text-running" aria-hidden="true" />
             {weekCrossTraining.totalMinutes > 0 ? (
               <span>
                 Cross-training ·{" "}

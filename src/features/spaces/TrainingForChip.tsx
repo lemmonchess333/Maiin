@@ -1,5 +1,6 @@
+import { RaceIcon } from "@/components/icons/TroposIcons";
 import { Link } from "react-router-dom";
-import { Flag } from "lucide-react";
+
 import { spaceDef } from "./spaceDefs";
 import { resolveRaceEvent, useRaceEventOverrides } from "./raceEventOverrides";
 import { localDateString, wholeWeeksBetween } from "@/lib/dateHelpers";
@@ -44,7 +45,7 @@ export default function TrainingForChip({ spaceId }: { spaceId: string }) {
         PRESS_BUTTON
       )}
     >
-      <Flag className="size-3.5 shrink-0" aria-hidden />
+      <RaceIcon className="size-3.5 shrink-0" aria-hidden />
       <span className="min-w-0 break-words">
         Training for {def.name}
         {"\u00A0· "}

@@ -22,10 +22,10 @@
  * highlight always corresponds to a phase the scheduler can emit.
  */
 
+import { RaceIcon } from "@/components/icons/TroposIcons";
 import { Fragment, type ReactNode } from "react";
 import {
   ChevronRight,
-  Flag,
   SlidersHorizontal,
   Timer,
   UserPlus,
@@ -165,7 +165,7 @@ export default function RaceCockpitCard({
           as="span"
           className="inline-flex items-center gap-1.5 font-bold text-stage-foreground/85"
         >
-          <Flag className="size-3.5" aria-hidden="true" />
+          <RaceIcon className="size-3.5" aria-hidden="true" />
           Race plan
         </SectionLabel>
         <h3 className="text-xl font-extrabold">{eventName || distanceLabel}</h3>

@@ -289,7 +289,7 @@ export default function ShoesManager() {
               <div
                 role="listbox"
                 aria-label="Shoe suggestions"
-                className="absolute left-0 right-0 top-full mt-1 z-10 rounded-xl bg-card border border-border elevated-shadow overflow-hidden"
+                className="absolute left-0 right-0 top-full mt-1 z-10 rounded-xl bg-card border border-transparent dark:border-border elevated-shadow overflow-hidden"
               >
                 {suggestions.map((s) => (
                   <button

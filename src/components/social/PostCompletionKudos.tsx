@@ -33,7 +33,7 @@ export default function PostCompletionKudos({
         : `${candidate.authorName} ${verb} recently`;
 
   return (
-    <div className="rounded-2xl bg-card border border-border/60 dark:border-transparent surface-flat p-4">
+    <div className="rounded-2xl bg-card border border-transparent surface-flat p-4">
       <div className="flex items-center gap-3">
         <BlockAwareAvatar
           uid={candidate.authorId}
@@ -74,11 +74,7 @@ export default function PostCompletionKudos({
           >
             {sending ? "Sending…" : "Give props"}
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onDismiss}
-          >
+          <Button type="button" variant="secondary" onClick={onDismiss}>
             Not now
           </Button>
         </div>

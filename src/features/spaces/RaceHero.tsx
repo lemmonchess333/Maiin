@@ -1,5 +1,6 @@
+import { RaceIcon } from "@/components/icons/TroposIcons";
 import { Link } from "react-router-dom";
-import { Flag } from "lucide-react";
+
 import { useAuth } from "@/lib/auth";
 import { dataColour, THEME } from "@/lib/theme";
 import { joinFacts } from "@/utils/formatters";
@@ -63,7 +64,7 @@ export default function RaceHero() {
           decoding="async"
         />
       ) : (
-        <Flag
+        <RaceIcon
           size={160}
           className="absolute -right-6 -bottom-8"
           style={{

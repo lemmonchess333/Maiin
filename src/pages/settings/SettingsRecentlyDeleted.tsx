@@ -13,8 +13,9 @@
  * lists every soft-deleted meal still stored, one whose 30 days are up
  * included, since until the job reaches it the meal can still be restored.
  */
+import { FoodIcon } from "@/components/icons/TroposIcons";
 import { useState } from "react";
-import { Trash2, RotateCcw, Utensils } from "lucide-react";
+import { Trash2, RotateCcw } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { type Meal } from "@/hooks/useMeals";
 import { restoreMealEntries, hardDeleteMealWithPhoto } from "@/lib/mealEntry";
@@ -160,7 +161,7 @@ export default function SettingsRecentlyDeleted() {
         <Card tone="flat">
           <EmptyState
             compact
-            icon={Utensils}
+            icon={FoodIcon}
             headline="No recently deleted meals"
             sub={`Meals you delete stay here for ${DELETED_MEAL_RETENTION_DAYS} days so you can restore them.`}
           />

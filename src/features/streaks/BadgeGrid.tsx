@@ -40,7 +40,7 @@ function BadgeGridSkeleton() {
         {SUMMARY_LABELS.map((label) => (
           <div
             key={label}
-            className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent"
+            className="p-3 rounded-xl bg-card border border-transparent surface-flat"
           >
             <Skeleton className="mx-auto h-9 w-10" />
             <p className="text-xs text-muted-foreground mt-1">{label}</p>
@@ -131,7 +131,7 @@ export function BadgeGrid() {
         <m.div
           initial={reduce ? false : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="relative flex items-center gap-4 p-4 rounded-2xl bg-card border border-border/50 overflow-hidden surface-flat dark:border-transparent"
+          className="relative flex items-center gap-4 p-4 rounded-2xl bg-card border border-transparent overflow-hidden surface-flat"
         >
           <div className="relative shrink-0" style={{ width: 96, height: 96 }}>
             <ProgressRing pct={next.progress.pct} color={nextColor} />
@@ -167,7 +167,7 @@ export function BadgeGrid() {
       {/* Streak summary. */}
       <div className="@container">
         <div className="grid grid-cols-3 @max-[16rem]:grid-cols-1 gap-3 text-center">
-          <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
+          <div className="p-3 rounded-xl bg-card border border-transparent surface-flat">
             {/* Gold is for bests only (DS10 call 4): the longest streak is
                 the record, so it is gold, and the current one is the text
                 colour. */}
@@ -176,13 +176,13 @@ export function BadgeGrid() {
             </p>
             <p className="text-xs text-muted-foreground mt-1">Current streak</p>
           </div>
-          <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
+          <div className="p-3 rounded-xl bg-card border border-transparent surface-flat">
             <p className="text-3xl font-extrabold font-figure text-achievement-strong">
               {Number.isFinite(longestStreak) ? longestStreak : 0}
             </p>
             <p className="text-xs text-muted-foreground mt-1">Longest streak</p>
           </div>
-          <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
+          <div className="p-3 rounded-xl bg-card border border-transparent surface-flat">
             <p className="text-3xl font-extrabold font-figure text-foreground">
               {earnedBadges.length}
             </p>
@@ -285,7 +285,7 @@ export function BadgeGrid() {
                           : { scale: 1.02 }
                     }
                     className={cn(
-                      "relative rounded-xl bg-card border border-border/50 text-center flex flex-col surface-flat dark:border-transparent",
+                      "relative rounded-xl bg-card border border-transparent text-center flex flex-col surface-flat",
                       !earned && "p-3"
                     )}
                     style={{ transformStyle: "preserve-3d" }}

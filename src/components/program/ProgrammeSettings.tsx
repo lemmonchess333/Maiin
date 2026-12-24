@@ -62,8 +62,6 @@ import { Toggle } from "@/components/ui/Toggle";
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import BaseSectionLabel from "@/components/ui/SectionLabel";
-import OptionMark from "@/components/ui/OptionMark";
-import { optionTile } from "@/components/ui/buttonClasses";
 import { LiftIcon, PlatesIcon } from "@/components/icons/TroposIcons";
 import { logger } from "@/lib/logger";
 import { buildPlan } from "@/features/program/planBuilder";

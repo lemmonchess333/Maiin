@@ -43,7 +43,7 @@ describe("CrossTrainingSheet", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Delete Swimming session on 2026-12-08",
+        name: "Delete Swimming session on Tue 8 Dec",
       })
     );
     expect(screen.queryByText(/Swimming ·/i)).toBeNull();

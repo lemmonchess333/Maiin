@@ -127,8 +127,8 @@ or coloured `rgba()` into components.
    sixth heavier, a wider word space and a "×" that stands apart, so "80 kg × 8"
    reads as three things at 13 px. Change the build
    (`scripts/fonts/build-barlow.py`), never the files. It sets all UI copy, inline
-   numbers (`font-mono tabular-nums`), and every figure that stands alone
-   (`font-figure tabular-nums`), from a tile's to the largest: the live run,
+   numbers (`font-mono`), and every figure that stands alone
+   (`font-figure`), from a tile's to the largest: the live run,
    the 3-2-1, a circuit, a hold, a rest, the flyover and a finish
    (`.ds-display-figure`, `54–120 px`, `700`, upright).
    `--font-weight-extrabold` maps to real `700`.
@@ -170,8 +170,10 @@ and Barlow's letters are narrower than the system's.
   quiet meta. Never mix `700` and `800` in the same tier.
 - **Sentence case everywhere.** Spaced uppercase (`uppercase tracking-*`) is
   not used in UI chrome. Units keep their symbol casing (`km`, `kcal`, `kg`).
-- **Numbers & units:** Always `tabular-nums` via `font-figure` (standalone
-  figure) or `font-mono` (inline in text, matching surrounding weight). Units
+- **Numbers & units:** a figure that stands alone is `font-figure`, and one
+  inside a line is `font-mono`, at the words' weight. Digits keep their own
+  widths; `tabular-nums` goes with either face where a number moves (a clock,
+  a count) or stands in a column (a set table, splits, an axis). Units
   inside a figure step back to `font-sans` (`81.7 kg`, `250 ml`; food grams
   stay unspaced `128g`). Keep number + unit together (`whitespace-nowrap` /
   `keepTogether()`).

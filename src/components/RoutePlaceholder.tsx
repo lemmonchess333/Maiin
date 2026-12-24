@@ -45,9 +45,12 @@ function PlainCard({ children }: { children: ReactNode }) {
 /** Rows in a card: a name, its line, and the control at the end. */
 function Rows({ count, picture }: { count: number; picture?: boolean }) {
   return (
-    <div className="divide-y divide-border/60 rounded-2xl bg-card px-[16px] surface-flat">
+    <div className="rounded-2xl bg-card px-[16px] surface-flat">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex items-center gap-[12px] py-[16px]">
+        <div
+          key={i}
+          className="row-divider flex items-center gap-[12px] py-[16px] [--row-end:0px]"
+        >
           {picture && <Bar className="size-[44px] shrink-0 rounded-xl" />}
           <div className="min-w-0 flex-1 space-y-[8px]">
             <Bar className="h-[16px] w-3/5" />

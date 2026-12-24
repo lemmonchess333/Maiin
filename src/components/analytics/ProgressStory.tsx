@@ -31,7 +31,7 @@ const BODY_LABEL: Partial<Record<Story["kind"], string>> = {
  *  row opens it. At larger text the figures drop under the name. */
 function Row({ row }: { row: StoryRow }) {
   return (
-    <li>
+    <li className="row-divider [--row-end:0px]">
       <Link
         to={row.href}
         onClick={() => haptic("light")}
@@ -150,7 +150,7 @@ export default function ProgressStory({
         )}
       </div>
       {words.rows.length > 0 && (
-        <ul className="mt-4 divide-y divide-border">
+        <ul className="mt-4">
           {words.rows.map((row) => (
             <Row key={row.key} row={row} />
           ))}

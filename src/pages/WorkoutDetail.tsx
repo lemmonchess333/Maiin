@@ -113,12 +113,19 @@ const CorrectWorkoutSheet = lazyRetry(
 );
 import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
 import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
+import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
+import { loadCircleShareSheet } from "@/components/social/loadCircleShareSheet";
+import { useLoadAhead } from "@/hooks/useLoadAhead";
+import { shareCardLifts } from "@/lib/shareCard/liftRows";
 const WorkoutFeedShareSheet = lazyRetry(
   () => import("@/components/workout/WorkoutFeedShareSheet")
 );
 const SaveRoutineSheet = lazyRetry(
   () => import("@/components/social/SaveRoutineSheet")
 );
+
+/** The two sheets behind Share, fetched once the page has settled. */
+const SHEETS_AHEAD = [loadShareCardSheet, loadCircleShareSheet];
 
 /** Working sets only. Warm-ups are logged on the same list but are not the
  *  session's work, and counting them inflates every set total on the page —
@@ -413,6 +420,7 @@ function WorkoutDetailContent() {
     retry,
   } = useSessionDoc<Workout & { id: string }>(user?.uid, "workouts", workoutId);
   const [cardOpen, setCardOpen] = useState(false);
+  useLoadAhead(SHEETS_AHEAD);
   const [circleOpen, setCircleOpen] = useState(false);
   const [feedOpen, setFeedOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
@@ -567,6 +575,23 @@ function WorkoutDetailContent() {
       .filter((set) => !!set)
       .sort((a, b) => b.weightKg - a.weightKg || b.reps - a.reps)[0];
     return top ? [{ ex, top }] : [];
+  });
+  /* What the card lists: each lift's heaviest working set, or its longest
+     hold, as the finish screen gives it. */
+  const cardLifts = exercises.map((ex) => {
+    const held = ex.repUnit === "seconds";
+    const top = [...workingSets(ex)].sort((a, b) =>
+      held || (a.weightKg === 0 && b.weightKg === 0)
+        ? b.reps - a.reps
+        : b.weightKg * b.reps - a.weightKg * a.reps
+    )[0];
+    return {
+      name: ex.exerciseName,
+      exerciseId: ex.exerciseId,
+      repUnit: ex.repUnit,
+      bestWeight: top?.weightKg ?? 0,
+      bestReps: top?.reps ?? 0,
+    };
   });
   const lead = bestLifts[0];
   const cardStory = liftCardStory({
@@ -855,6 +880,10 @@ function WorkoutDetailContent() {
             totalVolumeKg: tonnage,
             totalReps,
             exerciseCount: exercises.length,
+            lifts: shareCardLifts(
+              cardLifts,
+              bestLifts.map(({ ex }) => ex.exerciseName)
+            ),
             durationSec: (workout.durationMinutes ?? 0) * 60,
             ...cardStory,
           }}

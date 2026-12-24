@@ -2,11 +2,11 @@ import { useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
 import { m } from "framer-motion";
-import { Trophy, X } from "lucide-react";
+import { Medal, X } from "lucide-react";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
 import { useMotionSafe } from "@/hooks/useMotionSafe";
 import { haptic } from "@/lib/haptic";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import {
   TIER_COLORS,
   type Challenge,
@@ -60,7 +60,7 @@ export function ChallengeFinaleCard({
   const medal = medalFromChallenge(challenge, myProgress);
 
   const tier = myProgress.tierAchieved;
-  const accent = tier ? TIER_COLORS[tier] : THEME.brand;
+  const rim = tier ? `${TIER_COLORS[tier]}40` : dataColour("lifting", 0.25);
   const rankIdx = selfUid
     ? leaderboard.findIndex((p) => p.uid === selfUid)
     : -1;
@@ -71,7 +71,7 @@ export function ChallengeFinaleCard({
       animate={{ opacity: 1, y: 0 }}
       className="relative rounded-2xl bg-card border overflow-hidden p-4 surface-flat"
       style={{
-        borderColor: `${accent}40`,
+        borderColor: rim,
       }}
     >
       <div className="flex items-start gap-3">
@@ -84,10 +84,10 @@ export function ChallengeFinaleCard({
             className="size-10 rounded-xl flex items-center justify-center shrink-0 text-foreground"
             style={{ boxShadow: `inset 0 0 0 2px ${TIER_COLORS[tier]}` }}
           >
-            <Trophy size={18} />
+            <Medal size={18} />
           </div>
         ) : (
-          <Trophy
+          <Medal
             size={18}
             className="mt-0.5 shrink-0 text-muted-foreground"
             aria-hidden="true"

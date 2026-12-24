@@ -540,7 +540,7 @@ function ProfileContent({
                     />
                     <div
                       {...menuProps}
-                      className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-border/50 bg-card elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
+                      className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right overflow-hidden rounded-xl border border-transparent dark:border-border/50 bg-card elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                     >
                       <button
                         type="button"
@@ -775,7 +775,7 @@ function ProfileContent({
                     <Link
                       to={`/activity/${encodeURIComponent(highlights.run.postId)}`}
                       state={{ from: location.pathname }}
-                      className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="rounded-xl bg-card surface-flat border border-transparent dark:border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
@@ -810,7 +810,7 @@ function ProfileContent({
                     <Link
                       to={`/activity/${encodeURIComponent(highlights.lift.postId)}`}
                       state={{ from: location.pathname }}
-                      className="rounded-xl bg-card surface-flat border border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      className="rounded-xl bg-card surface-flat border border-transparent dark:border-border/50 p-3 space-y-1 transition-colors active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">

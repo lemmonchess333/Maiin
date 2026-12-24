@@ -8,7 +8,7 @@ import {
   localDateString,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import { THEME } from "@/lib/theme";
+import { THEME, dataColour } from "@/lib/theme";
 import HistoryLine from "./HistoryLine";
 import ProLeadCard from "./ProLeadCard";
 import { SAMPLE_SCORE } from "./proSamples";
@@ -90,8 +90,8 @@ export default function ScoreLead() {
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-4 gap-y-3">
         {(
           [
-            ["Lift load", parts.lift, THEME.lifting],
-            ["Run load", parts.run, THEME.running],
+            ["Lift load", parts.lift, dataColour("lifting")],
+            ["Run load", parts.run, dataColour("running")],
             ["Recovery", parts.recovery, THEME.chrome.text],
             ["Adherence", parts.adherence, THEME.chrome.text],
           ] as const

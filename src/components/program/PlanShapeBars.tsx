@@ -16,8 +16,9 @@
  * animations.css): about 40 ms apart, 420 ms each, transform only, then
  * the dot and the flag fade in. Under Reduce Motion they are simply there.
  */
+import { RaceIcon } from "@/components/icons/TroposIcons";
 import type { CSSProperties } from "react";
-import { Flag } from "lucide-react";
+
 import type {
   PlanPhase,
   PlanShape,
@@ -223,7 +224,7 @@ export default function PlanShapeBars({
                     } as CSSProperties
                   }
                 >
-                  <Flag className="size-3" strokeWidth={2.4} />
+                  <RaceIcon className="size-3" filled />
                 </span>
               ) : (
                 <span

@@ -5,7 +5,6 @@ import {
   MessageCircle,
   UserPlus,
   UserCheck,
-  Trophy,
   Bell,
   Users,
   HeartHandshake,
@@ -55,9 +54,9 @@ const TYPE_ICON: Record<
   follow: { Icon: UserPlus, color: THEME.chrome.text },
   follow_request: { Icon: UserPlus, color: THEME.chrome.text },
   follow_accepted: { Icon: UserCheck, color: THEME.chrome.text },
-  challenge_milestone: { Icon: Trophy, color: THEME.chrome.text },
+  challenge_milestone: { Icon: Medal, color: THEME.chrome.text },
   circle_focus_backed: { Icon: Users, color: THEME.chrome.text },
-  circle_milestone: { Icon: Trophy, color: THEME.chrome.text },
+  circle_milestone: { Icon: Medal, color: THEME.chrome.text },
   circle_needs_support: { Icon: HeartHandshake, color: THEME.chrome.text },
   circle_joined: { Icon: UserPlus, color: THEME.chrome.text },
   circle_routine_shared: { Icon: ClipboardList, color: THEME.chrome.text },
@@ -178,7 +177,7 @@ export default function NotificationsSheet({
           <EmptyState
             compact
             icon={Bell}
-            accent={THEME.warning}
+            accent="hsl(var(--warning))"
             headline="Notifications unavailable"
             sub="Couldn’t load your notifications. Check your connection and try again."
             action={

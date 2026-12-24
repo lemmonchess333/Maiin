@@ -1383,7 +1383,7 @@ export default function FoodAnalyzer({
                   informs, it doesn't block. */}
               {activeResult.confidence === "low" && (
                 <div
-                  className="sticky top-0 z-10 px-3 py-2.5 rounded-xl border border-border bg-muted text-foreground flex items-start gap-2"
+                  className="sticky top-0 z-10 px-3 py-2.5 rounded-xl border border-transparent dark:border-border bg-muted text-foreground flex items-start gap-2"
                   role="status"
                 >
                   <AlertTriangle

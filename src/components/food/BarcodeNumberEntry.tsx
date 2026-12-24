@@ -61,7 +61,7 @@ export default function BarcodeNumberEntry({ onLookUp, onCancel }: Props) {
         onSubmit={submit}
         className="m-auto w-full max-w-[340px] rounded-3xl border border-white/10 bg-stage-raised p-[20px] text-stage-foreground"
       >
-        <h2 id={titleId} className="text-lg font-semibold">
+        <h2 id={titleId} className="text-h3 font-semibold">
           Type the barcode number
         </h2>
         <p

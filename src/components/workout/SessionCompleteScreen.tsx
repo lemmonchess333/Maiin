@@ -65,6 +65,13 @@ import { postedActivityId, type SessionShareAction } from "@/lib/sessionPost";
 
 import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
 import CircleShareSheet from "@/components/social/CircleShareSheetLazy";
+import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
+import { loadCircleShareSheet } from "@/components/social/loadCircleShareSheet";
+import { useLoadAhead } from "@/hooks/useLoadAhead";
+import { shareCardLifts } from "@/lib/shareCard/liftRows";
+
+/** The two sheets behind Share, fetched once the screen has settled. */
+const SHEETS_AHEAD = [loadShareCardSheet, loadCircleShareSheet];
 
 /* What the run's finish has and the lift's lacked (App1 Q30): the props
    prompt, once the session is saved, and the Circle share, whose sheet
@@ -169,6 +176,7 @@ export default function SessionCompleteScreen({
   const liftUnit = useLiftUnit();
   const { user, profile } = useAuth();
   const [shareOpen, setShareOpen] = useState(false);
+  useLoadAhead(SHEETS_AHEAD);
   const [circleShareOpen, setCircleShareOpen] = useState(false);
   // The day as Train and the workout screen name it ("Legs B"), handed
   // down by the workout screen. A routine's own name is itself.
@@ -961,6 +969,10 @@ export default function SessionCompleteScreen({
             totalVolumeKg: totalVolume,
             totalReps,
             exerciseCount: exerciseSummary.length,
+            lifts: shareCardLifts(
+              exerciseSummary,
+              bests.map(({ name }) => name)
+            ),
             durationSec: Math.round(sessionDurationMinutes * 60),
             ...liftCardStory({
               headline: heading,

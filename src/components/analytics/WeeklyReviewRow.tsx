@@ -26,7 +26,7 @@ export default function WeeklyReviewRow() {
         navigate("/review");
       }}
       className={cn(
-        "w-full flex items-center gap-[12px] p-[12px] rounded-xl bg-card border border-border/50 text-left hover:bg-muted min-h-[44px] surface-flat dark:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        "w-full flex items-center gap-[12px] p-[12px] rounded-xl bg-card border border-transparent text-left hover:bg-muted min-h-[44px] surface-flat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         PRESS_CARD
       )}
     >

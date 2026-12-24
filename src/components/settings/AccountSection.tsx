@@ -635,7 +635,12 @@ function AccountSectionContent({
                   Support reference: {deletion.supportCode}
                 </p>
               )}
-              <Button variant="outline" fullWidth onClick={safeSignOut}>
+              <Button
+                variant="outline"
+                on="page"
+                fullWidth
+                onClick={safeSignOut}
+              >
                 Sign out
               </Button>
               <a
@@ -670,6 +675,7 @@ function AccountSectionContent({
               <div className="flex gap-2">
                 <Button
                   variant="outline"
+                  on="page"
                   className="flex-1"
                   onClick={dismiss}
                   disabled={busy}
@@ -756,6 +762,7 @@ function AccountSectionContent({
               </div>
               <Button
                 variant="outline"
+                on="page"
                 fullWidth
                 onClick={dismiss}
                 disabled={busy}

@@ -30,7 +30,7 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import { cn } from "@/lib/utils";
 import {
   DAY_LABELS,
-  SCHEDULE_TYPE_META,
+  SCHEDULE_TYPE_LABEL,
   getWeeklyRunTarget,
   type ScheduleDay,
 } from "@/lib/scheduleUtils";
@@ -239,8 +239,8 @@ function ScheduleLayoutSheetBody({
                           {DAY_LABELS[change.day]}
                         </span>
                         <span className="text-right text-muted-foreground">
-                          {SCHEDULE_TYPE_META[change.before].label} →{" "}
-                          {SCHEDULE_TYPE_META[change.after].label}
+                          {SCHEDULE_TYPE_LABEL[change.before]} →{" "}
+                          {SCHEDULE_TYPE_LABEL[change.after]}
                         </span>
                       </li>
                     ))}

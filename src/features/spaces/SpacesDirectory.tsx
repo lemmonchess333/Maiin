@@ -39,7 +39,6 @@ import {
 import { Link } from "react-router-dom";
 import {
   Check,
-  Flag,
   Heart,
   Medal,
   Mountain,
@@ -64,6 +63,7 @@ import { formatRaceEventDate } from "./raceDates";
 import { FILLING_UP, roomPeople } from "@/lib/fillingUp";
 import {
   LiftIcon,
+  RaceIcon,
   RunIcon,
   type TroposIcon,
 } from "@/components/icons/TroposIcons";
@@ -85,7 +85,7 @@ const ICON_MAP: Record<string, LucideIcon | TroposIcon> = {
   dumbbell: LiftIcon,
   medal: Medal,
   plane: Plane,
-  flag: Flag,
+  flag: RaceIcon,
 };
 
 /* The same accents as chip INK — theme-aware -strong steps for the
@@ -467,7 +467,7 @@ export default function SpacesDirectory() {
           ) : (
             <EmptyState
               compact
-              icon={Flag}
+              icon={RaceIcon}
               accent={dataColour("running")}
               headline="No matching races"
               sub="Try another country or distance."
