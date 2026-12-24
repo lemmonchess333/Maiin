@@ -26,7 +26,8 @@ headings it came from.
 
 **The count.** 127 backlog rows became 48 checks: 20 on the phone, 13 in
 consoles and 15 an agent can prove from this repo; phone check 21 was
-added on 1 December 2026 and phone check 22 on 19 December. All 15 agent checks were proven on 29 November
+added on 1 December 2026, phone check 22 on 19 December and console check
+14 on 24 December. All 15 agent checks were proven on 29 November
 and are ticked below with their evidence. 11 rows were obsolete and are
 ticked in the backlog with what replaced them. The other 824 rows are
 after-launch work.
@@ -134,6 +135,13 @@ submitting".
       locked. Phone check 13's video is ready to attach if asked.
       From: "A restriction stops what reaches other people"; "A Bluetooth
       heart rate sensor, and easy runs on heart rate".
+
+- [ ] **14. The website sells nothing yet.** Added 24 December 2026.
+      GitHub, Settings, Secrets and variables, Actions, Variables. Passing:
+      `REVENUECAT_WEB_PURCHASE_TOKEN` is not set, and
+      `https://troposfit.com/pro/buy` answers 404. It stays that way until
+      every row under "Pro by card on the website" passes.
+      From: "Pro by card on the website".
 
 ## On the phone
 

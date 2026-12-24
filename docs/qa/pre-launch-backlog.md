@@ -3990,18 +3990,32 @@ The owner said yes on 15 November to Q52 after the audit found troposfit.com ser
 
 ## troposfit.com's pages (the website, 2026-11-18)
 
-The marketing site on top of Q52's page (`docs/website/design.md`): Home, Lifting, Running, Food, Social, Pro, About, Press kit and a 404, each written into its own HTML after the Hosting build (`scripts/website/prerender.ts`). Checked in Chromium against the Hosting build served with firebase.json's rules and on the Hosting emulator; only the live site, a phone and the owner's consoles can confirm the rest.
+The marketing site on top of Q52's page (`docs/website/design.md`), rebuilt on 24 December 2026 as twenty-five pages, each written into its own HTML after the Hosting build (`scripts/website/prerender.ts`). Checked in Chromium against the Hosting build served with firebase.json's rules and on the Hosting emulator; only the live site, a phone and the owner's consoles can confirm the rest.
 
-- [ ] **Every page on a phone and a computer.** After Deploy production, open `https://troposfit.com`, `/lifting`, `/running`, `/food`, `/social`, `/pro`, `/about` and `/press` in Safari on an iPhone and in a desktop browser. Passing: each opens with its words already drawn (no blank page first), the header's pages move between them without a reload, Apple's badge opens the App Store listing, and on a computer the foot's QR code opens the listing on a phone.
+- [ ] **Every page on a phone and a computer.** After Deploy production, open `https://troposfit.com` and every page in its foot in Safari on an iPhone and in a desktop browser. Passing: each opens with its words already drawn (no blank page first), the header's pages move between them without a reload, Apple's badge opens the App Store listing, and on a computer the foot's QR code opens the listing on a phone.
 - [ ] **No trailing slash.** `https://troposfit.com/lifting/` and `/privacy/` redirect (301) to `/lifting` and `/privacy`; `/privacy`, the App Store listing's address, answers 200 with no redirect.
-- [ ] **A real 404.** `https://troposfit.com/no-such-page` answers 404 (DevTools, Network) with "There’s no page at this address"; `/space/<id>` still answers 200 with Home, and `/upgrade` with the Pro page. `/settings/account` and `/account` open Pro's account page once `VITE_WEB_ACCOUNT` is on, and answer 404 until then.
+- [ ] **A real 404.** `https://troposfit.com/no-such-page` answers 404 (DevTools, Network) with "That page isn’t here"; `/space/<id>` still answers 200 with Home, and `/upgrade` with the Pro page. `/settings/account` and `/account` open Pro's account page once `VITE_WEB_ACCOUNT` is on, and answer 404 until then.
 - [ ] **`/upgrade` and the search engines.** `https://troposfit.com/upgrade?checkout=success` opens the Pro page with "If you just paid, Pro is on for your account in the Tropos app." above its headline; DevTools, Network shows `X-Robots-Tag: noindex` on `/upgrade` and `/settings/account`, and none on `/pro` or `/`.
 - [ ] **The Smart App Banner.** In Safari on an iPhone, `https://troposfit.com/lifting` shows Tropos's banner above the page (Install, or Open with the app on the phone) and `https://troposfit.com` shows none; a shared post's link shows one that opens the post.
 - [ ] **Link previews.** Paste `https://troposfit.com`, `/lifting` and `/pro` into Messages and Slack. Passing: each shows its own title and its own picture (`/og/<page>.jpg`). A shared post's link still shows the post (`publicPostPage`, unchanged).
 - [ ] **Lighthouse on the live site.** Chrome DevTools, Lighthouse, mobile, on Home and Social. Passing: performance 90 or more, accessibility, best practices and SEO 100 (93 to 98 and 100 locally, with Hosting's compression emulated).
 - [ ] **Search Console (owner).** Add troposfit.com as a property, verify it through the domain's DNS, and submit `https://troposfit.com/sitemap.xml`.
 - [ ] **App Store Connect (owner).** Set the listing's Marketing URL to `https://troposfit.com` (docs/app-store/listing.md left it empty until the site had a home page).
-- [ ] **The app screens are current.** The site's screens are the newest rig captures on main from 11 to 13 November (`src/website/screens/README.md`); the rig could not run where the site was built. Once it can, capture Home, a lift day, Train's next run, Food and a weekly challenge again on the season athlete's account, add a run with its map for the Running page, and replace the files under the same names.
+- [ ] **The week on a real iPhone.** `https://troposfit.com` in Safari, slowly from top to bottom. Passing: the seven days come into the header at Monday and leave after Sunday, a tap on each lands on that day, Monday's sets log themselves once and stop, no picture is missing, and nothing scrolls sideways.
+- [ ] **By voice.** VoiceOver on Home and `/pro`. Passing: the headings read in order, each day's name is read once, a switch or a radio says what it chooses, and nothing that only decorates is read.
+- [ ] **A calculator on a phone.** `/tools/pace-calculator`: type a time. Passing: the number keyboard opens, the page does not zoom, and the paces change as you type.
+- [ ] **The app screens are current.** The site's screens are one made-up runner's app, taken on the rig on 24 December 2026 (`src/website/screens/README.md`, which has the commands). Take them again after a change to the plan, the drawings or a screen's layout, and run `npm run website:plans` first so the figures beside them agree.
+
+## Pro by card on the website (24 December 2026)
+
+Nothing sells until the owner sets the switches (`docs/iap/revenuecat-setup.md`, Part W). The checkout, the account page and every state of them were driven in Chromium against the Auth emulator with a stand-in for the server's answer; no real sign-in, card or email has been through them. All of these before `REVENUECAT_WEB_PURCHASE_TOKEN` is set:
+
+- [ ] **troposfit.com may sign people in.** Firebase console, Authentication, Settings, Authorised domains lists `troposfit.com`; Apple's Services ID and Google's OAuth client both list `https://troposfit.com/__/auth/handler` as a return address. Passing: the next row.
+- [ ] **Apple and Google sign-in, on a computer and on a phone.** With `VITE_WEB_ACCOUNT` on, open `/account` and sign in with each. Passing: the account's own email shows, on a phone after a full-page redirect, and a sign-in with an Apple or Google account Tropos has never seen makes no account and says so.
+- [ ] **A sandbox purchase, there and back.** Signed in as a uid on `REVENUECAT_SANDBOX_UIDS`, pay the sandbox link with a Stripe test card. Passing: `/account` says Pro is on within 30 seconds, the confirmation email arrives with the seller's address and the cancellation form, and the iPhone app shows Pro after it is opened again.
+- [ ] **Cancel it.** From `/account`, "Cancel, change card or get invoices" opens RevenueCat's portal; cancel. Passing: `/account` says when Pro ends and that it will not renew.
+- [ ] **Already paying Apple.** On an account with Pro from the App Store, `/pro/buy` shows no payment button and says where to manage it.
+- [ ] **The words (owner, solicitor).** `/pro/information`, `/pro/buy` and Terms section 4, against the UK subscription rules in force from 1 January 2027; and the owner agrees "We’ll refund the second payment made here" for somebody paying twice.
 
 ## App Review submission checks (launch audit, 2026-11-18)
 
@@ -6696,7 +6710,8 @@ phone has not drawn it, and nothing here can film a cold start.
 
 Affects: the welcome's lockup (`.welcome-lockup` in `components.css`, the
 top shade in `.welcome-photos::after`), the website header over Home's
-photographs (`website.css`), and `welcome-4-overhead.webp` and
+photographs (the site no longer has any: it is light since 24 December
+2026), and `welcome-4-overhead.webp` and
 `welcome-5-underpass.webp` in `src/assets/welcome/` (`welcomePhotos.ts`).
 Captured in Chromium at 393 and 375 px; Chromium has no status bar, so on a
 phone the lockup sits 47 to 59 px lower, further into each photograph.
@@ -9351,3 +9366,20 @@ barbell curl and the front squat among them. No phone has played one:
 - [ ] **The Lock Screen's drawings.** Start a lift whose picture used to be a
       pinker purple (bench press). Passing: the Live Activity's figure is the
       same purple as the workout screen's.
+
+## A run flown over the map in 3D (24 December 2026)
+
+The website may say "Watch your run back in 3D" only once these pass
+(`PROVEN.flight` in `src/website/claims.ts`, which reads the ticks here). On
+an iPhone, a saved outdoor run of 5 km or more, its page, 3D Flyover:
+
+- [ ] **It flies.** Passing: the camera follows the route from start to
+      finish over a tilted map with no stall, no blank tiles for more than a
+      moment and no jump of the camera, on an iPhone three years old or newer.
+- [ ] **The line goes anywhere.** Drag the timeline back and forth. Passing:
+      the runner's dot, the distance and the pace keep up with the finger.
+- [ ] **It saves as a video.** Export it, then open it in Photos. Passing: it
+      plays from start to finish, sharp, with the run's figures and the map's
+      credit on it.
+- [ ] **It is free.** The same on an account without Pro. Passing: no offer
+      stands in the way.

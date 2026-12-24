@@ -22,7 +22,7 @@ const FIREBASE = {
   VITE_FIREBASE_PROJECT_ID: "x",
   VITE_FIREBASE_APP_ID: "x",
 };
-const TOKEN = { VITE_REVENUECAT_WEB_PURCHASE_TOKEN: "token" };
+const TOKEN = { VITE_REVENUECAT_WEB_PURCHASE_TOKEN: "abcdef123" };
 const ON = { VITE_WEB_ACCOUNT: "on" };
 const ADDRESS = { VITE_WEB_SELLER_ADDRESS: "1 Example Street, London" };
 
@@ -42,6 +42,18 @@ describe("the website's checkout settings", () => {
       /WEB_SELLER_ADDRESS is not/
     );
     expect(check({ ...TOKEN, VITE_WEB_ACCOUNT: "off" })).toHaveLength(2);
+  });
+
+  it("refuses the whole link where its token goes", () => {
+    const pasted = (token: string) =>
+      check({
+        ...ON,
+        ...ADDRESS,
+        VITE_REVENUECAT_WEB_PURCHASE_TOKEN: token,
+      }).join();
+    expect(pasted("https://pay.rev.cat/abcdef123")).toMatch(/not a token/);
+    expect(pasted("abc")).toMatch(/not a token/);
+    expect(pasted("abcdef123")).toBe("");
   });
 
   it("says when the switch is set to something it does not know", () => {

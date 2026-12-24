@@ -45,7 +45,15 @@ export function checkWebSales(env) {
       `VITE_WEB_ACCOUNT is "${account}". Set it to on, or to off, or remove it.`
     );
   }
-  if (!value("VITE_REVENUECAT_WEB_PURCHASE_TOKEN")) return problems;
+  const token = value("VITE_REVENUECAT_WEB_PURCHASE_TOKEN");
+  if (!token) return problems;
+  // As src/lib/webPurchaseLink.ts reads it: with any other shape the site
+  // would build, and say Pro is not on sale.
+  if (!/^[A-Za-z0-9_-]{6,80}$/.test(token)) {
+    problems.push(
+      "REVENUECAT_WEB_PURCHASE_TOKEN is not a token. It is the last part of the Web Purchase Link, letters and digits, not the whole address."
+    );
+  }
   if (account !== "on") {
     problems.push(
       "REVENUECAT_WEB_PURCHASE_TOKEN is set and VITE_WEB_ACCOUNT is not on, so the site would sell Pro with no page to cancel it on. Set the repository variable VITE_WEB_ACCOUNT to on."

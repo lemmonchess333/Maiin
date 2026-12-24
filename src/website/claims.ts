@@ -8,7 +8,8 @@
 export const PROVEN = {
   /** A finished run flown over the map in 3D, and its video. */
   flight: false,
-  /** The last run on the same route, beside you as you run. */
+  /** The last run on the same route, beside you as you run (its section
+   *  holds the live ghost's rows as step 2). */
   ghost: false,
   /** Lottie and Adam calling a run on a locked iPhone. */
   voices: false,
@@ -22,8 +23,9 @@ export type PhoneClaim = keyof typeof PROVEN;
  *  the backlog has no rows for it yet. Write the rows first: with none, the
  *  flag cannot be turned on. */
 export const BACKLOG_HEADING: Record<PhoneClaim, string | null> = {
-  flight: null,
-  ghost: null,
+  flight: "A run flown over the map in 3D (24 December 2026)",
+  ghost:
+    "The ghost of your own run on the same route (Run32 step 1, 2026-12-19)",
   voices: "The recorded coaches (23 December 2026)",
   healthRuns:
     "Before Watch runs and Health export reach anyone (review, 2026-11-10)",
