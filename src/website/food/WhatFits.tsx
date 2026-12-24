@@ -12,8 +12,8 @@ export default function WhatFits() {
             What fits the rest of today
           </h2>
           <p className="site-lede text-muted-foreground">
-            Ask in the evening and Tropos looks through what you’ve eaten
-            before for something that lands inside your target.
+            With a week of food logged, Tropos offers foods you already eat, at
+            a portion that lands inside your target.
           </p>
         </div>
         <div className="fits">

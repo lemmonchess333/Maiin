@@ -1,13 +1,23 @@
 import { useId, useRef, useState, type CSSProperties } from "react";
 import { Barcode, Camera, Mic, Repeat2, Search } from "lucide-react";
 import { TYPED_FREE, TYPED_PRO } from "@/website/copy";
-import { TYPED_EXAMPLES } from "@/website/data/food";
+import { FOOD_LOG, TYPED_EXAMPLES } from "@/website/data/food";
 import type { SiteMeal } from "@/website/data/types";
 import { FOOD_TARGET } from "@/website/home/facts";
 import FoodRing from "@/website/parts/FoodRing";
 
-/** The app's drawing for each line. */
-const DRAWN = ["eggs", "plate", "grains", "fruit"];
+/** Four lines to choose, each with the app's drawing of it: that is why the
+ *  jacket potato gives way to a dinner the app has a drawing for. */
+const DRAWN = new Map([
+  ["2 eggs on toast", "eggs"],
+  ["150g salmon, 200g rice and 100g broccoli", "plate"],
+  ["tuna pasta", "grains"],
+  ["an apple and a banana", "fruit"],
+]);
+const LINES = [...DRAWN.keys()].flatMap((typed) => {
+  const line = [...TYPED_EXAMPLES, ...FOOD_LOG].find((m) => m.typed === typed);
+  return line ? [line] : [];
+});
 
 const OTHER_WAYS = [
   {
@@ -39,7 +49,7 @@ export default function SayIt() {
   const name = useId();
   const chosen = useRef(false);
   const [at, setAt] = useState(0);
-  const meal = TYPED_EXAMPLES[at];
+  const meal = LINES[at];
   return (
     <section className="site-section" aria-labelledby="say-title">
       <div className="site-container">
@@ -54,7 +64,7 @@ export default function SayIt() {
         <div className="say-it">
           <fieldset className="say-lines">
             <legend className="sr-only">Choose a meal to type</legend>
-            {TYPED_EXAMPLES.map((line, i) => (
+            {LINES.map((line, i) => (
               <label key={line.typed} className="say-line">
                 <input
                   type="radio"
@@ -67,7 +77,7 @@ export default function SayIt() {
                   }}
                 />
                 <img
-                  src={`/food-art/${DRAWN[i]}.webp`}
+                  src={`/food-art/${String(DRAWN.get(line.typed))}.webp`}
                   alt=""
                   width={56}
                   height={56}

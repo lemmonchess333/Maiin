@@ -12,13 +12,13 @@ export const BOTH_OR_ONE = {
   rows: [
     {
       name: "Muscle size",
-      found: "No difference found",
+      found: "No difference",
       at: -0.01,
       range: [-0.16, 0.18],
     },
     {
       name: "Maximum strength",
-      found: "No difference found",
+      found: "No difference",
       at: -0.06,
       range: [-0.2, 0.09],
     },
@@ -30,7 +30,7 @@ export const BOTH_OR_ONE = {
     },
   ],
   source: {
-    name: "Schumann and others, Sports Medicine, 2022",
+    name: "Schumann and others, 2022",
     href: "https://doi.org/10.1007/s40279-021-01587-7",
   },
 } as const;
@@ -42,7 +42,7 @@ export const RUNNERS_WHO_LIFT = {
   measured: 20,
   percent: [2, 8],
   source: {
-    name: "Blagrove and others, Sports Medicine, 2018",
+    name: "Blagrove and others, 2018",
     href: "https://doi.org/10.1007/s40279-017-0835-7",
   },
 } as const;

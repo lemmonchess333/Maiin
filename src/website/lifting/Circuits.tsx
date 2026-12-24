@@ -63,8 +63,10 @@ export default function Circuits() {
           <p className="circuit-head">
             <b className="site-session">{minutes}-minute circuit</b>
             <span className="text-muted-foreground">
-              {rounds} rounds of {moves.length} moves, {work} s on and {rest} s
-              off
+              {rounds} rounds of {moves.length} moves,{" "}
+              <span className="whitespace-nowrap">
+                {work} s on and {rest} s off
+              </span>
             </span>
           </p>
           <ol

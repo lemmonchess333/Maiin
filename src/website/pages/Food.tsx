@@ -25,7 +25,7 @@ export default function Food() {
         word="Food"
         tone="food"
         title="Eat for the plan you’re on"
-        lede="A daily target with protein, carbs and fat, worked out from your goal and your training week."
+        lede="A daily target with protein, carbs and fat, worked out from your body, your goal and how active you are."
         picture={
           <>
             {/* The owner's own photograph (`src/assets/pro-demo/README.md`). */}

@@ -8,10 +8,20 @@ import { DAY_NAME } from "@/website/parts/weekDays";
 
 type Trouble = "mon" | "thu" | "run";
 
-const { mon, thu } = MISSED;
+/** "Upper A" stays on one line. */
+const whole = (name: string) => name.replaceAll(" ", "\u00a0");
+const named = <T extends (typeof MISSED)["mon"]>(lift: T): T => ({
+  ...lift,
+  session: whole(lift.session),
+  ahead: whole(lift.ahead),
+  waits: whole(lift.waits),
+  nextWeek: whole(lift.nextWeek),
+});
+const mon = named(MISSED.mon);
+const thu = named(MISSED.thu);
 /** The day the lift itself lands on. */
 const LANDS = mon.days.find((day) =>
-  day.sessions.some((session) => session.name === mon.session)
+  day.sessions.some((session) => session.name === MISSED.mon.session)
 )!.key;
 const HARD = FOUR_LIFTS.find((day) => day.sessions[0].kind === "hard")!;
 const LONG = FOUR_LIFTS.findIndex((day) => day.sessions[0].kind === "long");

@@ -76,14 +76,16 @@ export default function WithPro() {
         </figure>
 
         <figure className="photo-read">
-          <img
-            src={rigatoni}
-            alt="A plate of rigatoni with prawns, from above."
-            width={900}
-            height={1200}
-            loading="lazy"
-            decoding="async"
-          />
+          <span className="photo-read-frame">
+            <img
+              src={rigatoni}
+              alt="A plate of rigatoni with basil, close up."
+              width={900}
+              height={1200}
+              loading="lazy"
+              decoding="async"
+            />
+          </span>
           <figcaption className="site-card">
             <p className="photo-read-head">
               <b>{SCAN.title}</b>

@@ -29,8 +29,9 @@ export default function BothSports() {
           Lift and run on the same week
         </SiteHeadline>
         <p className="site-lede text-muted-foreground">
-          Most plans treat the other sport as rest-day filler. Tropos plans
-          both, on the days you choose.
+          Most plans treat the other sport as{" "}
+          <span className="whitespace-nowrap">rest-day</span> filler. Tropos
+          plans both, on the days you choose.
         </p>
       </div>
       <div className="both-halves">

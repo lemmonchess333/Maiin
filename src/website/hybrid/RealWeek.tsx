@@ -72,7 +72,15 @@ export default function RealWeek() {
         <div className="hybrid-week-says">
           <div aria-live={pressed ? "polite" : "off"}>
             <TwoTone
-              lead={`${capital(inWords(week.runs))} runs and ${inWords(week.lifts)} lifts, about ${formatDuration((week.runMinutes + week.liftMinutes) * 60)}.`}
+              lead={
+                <>
+                  {capital(inWords(week.runs))} runs and {inWords(week.lifts)}{" "}
+                  lifts, about{" "}
+                  <span className="whitespace-nowrap">
+                    {formatDuration((week.runMinutes + week.liftMinutes) * 60)}.
+                  </span>
+                </>
+              }
             >
               {before(drawn.lifts)}
             </TwoTone>

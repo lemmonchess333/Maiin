@@ -20,12 +20,14 @@ export default function EatForBoth() {
             Eating for both
           </h2>
           <p className="site-lede mt-4 text-muted-foreground">
-            Lifts and runs count towards one daily calorie target. On free, it
-            splits into protein, carbs and fat the same way every day.
+            One daily calorie target, worked out from your body, your goal and
+            how active you are. On free, it splits into protein, carbs and fat
+            the same way every day.
           </p>
           <p className="site-lede mt-4 text-muted-foreground">
-            On Pro, the days you train get more of it as carbs and less as fat.
-            The calories don’t change.
+            On Pro, the days you lift or run get more of it as carbs and less as
+            fat. After 14 days of logging, the target itself follows what you
+            eat and how your weight moves.
           </p>
           <SiteLink to={sitePage("pro").path} className="site-link mt-5">
             See what Pro adds

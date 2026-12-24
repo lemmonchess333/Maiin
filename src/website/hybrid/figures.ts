@@ -3,10 +3,14 @@
 import type { DayKey } from "@/website/data/types";
 import type { HybridDay, MissedLift } from "./types";
 
-/** For 2, 3 and 4 lifts: the lift the day before the long run, where it has the least leg work of its week. The planner aims for that and cannot always have it. */
-export const LIGHTEST_LEGS_BEFORE_LONG: Readonly<
-  Record<2 | 3 | 4, { day: DayKey; session: string } | null>
-> = { "2": { day: "fri", session: "Full Body B" }, "3": null, "4": null };
+/** For 2, 3 and 4 lifts: the lift the day before the long run, where no other of its week has less leg work, and whether it has any. The planner aims for that and cannot always have it. */
+export const BEFORE_LONG_RUN: Readonly<
+  Record<2 | 3 | 4, { day: DayKey; session: string; legs: boolean } | null>
+> = {
+  "2": { day: "fri", session: "Full Body B", legs: true },
+  "3": null,
+  "4": { day: "fri", session: "Upper B", legs: false },
+};
 
 /** Week 6 of the 10K plan with four lifts. */
 export const FOUR_LIFTS: readonly HybridDay[] = [
