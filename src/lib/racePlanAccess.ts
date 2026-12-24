@@ -161,6 +161,31 @@ export function racePlanLocked(input: RacePlanLockInput): boolean {
   return !keepsTaperAfterPro(plan, distance, input.proEndedAt);
 }
 
+/** What the end of Pro did to a race plan, for the one message that says
+ *  so: it waits on Pro now, or it will once its free first week is over.
+ *  Null for a plan nothing changes for. */
+export type RacePlanAfterPro = {
+  state: "locked" | "first_week";
+  /** "marathon", for "your marathon plan". */
+  race: string;
+} | null;
+
+export function racePlanAfterPro(
+  input: Omit<RacePlanLockInput, "isPro">
+): RacePlanAfterPro {
+  const now = { ...input, isPro: false };
+  const race = proRaceName(
+    input.raceDistance ?? input.runPlan?.raceGoal?.distance
+  );
+  if (racePlanLocked(now)) return { state: "locked", race };
+  // Open today, and locked if the free week were over: the first week, or
+  // the days before it.
+  return (input.runPlan?.currentWeek ?? 0) < 1 &&
+    racePlanLocked({ ...now, freeWeekUsed: true })
+    ? { state: "first_week", race }
+    : null;
+}
+
 /** Whether the account's free week is used up now and not yet recorded: the
  *  plan is past its free week, the moment `racePlanLocked` is first true for
  *  it. A taper kept after Pro ended is past it all the same. */

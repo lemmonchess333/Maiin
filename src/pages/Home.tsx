@@ -140,6 +140,8 @@ import TrialEndedDialog from "@/components/home/TrialEndedDialog";
 import { targetHasAdapted } from "@/hooks/useTrialReminder";
 import { shouldShowHomeProStrip } from "@/lib/homeProStrip";
 import { useRacePlanLocked } from "@/hooks/useRacePlanLock";
+import { trainingDayMacros } from "@/lib/proExamples";
+import { proEndedAt, racePlanAfterPro } from "@/lib/racePlanAccess";
 import { usePriorHomeVisit } from "@/hooks/usePriorHomeVisit";
 import { isCheckoutTrialEligible } from "@/lib/subscription";
 import { DEFAULT_PLAN } from "@/lib/proPlans";
@@ -2005,7 +2007,13 @@ export default function Home() {
         {trialSurface.active && (
           <TrialEndedDialog
             targetAdapted={targetHasAdapted(profile?.adaptiveCapState)}
-            racePlanLocked={runPlanLocked}
+            macrosShifted={trainingDayMacros(profile, programState) !== null}
+            racePlan={racePlanAfterPro({
+              runPlan: programState?.runPlan,
+              raceDistance: profile?.raceGoal?.distance,
+              freeWeekUsed: profile?.racePlanFreeWeekUsed === true,
+              proEndedAt: proEndedAt(profile),
+            })}
             onDismiss={function () {
               trialSurface.dismiss();
               updateProfile({ trialExpiryPromptShown: true });

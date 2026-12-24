@@ -320,6 +320,7 @@ describe("the stored plan", () => {
           leadInWeek: week5.runPlan?.leadInWeek,
           blockInputs: week5.runPlan?.blockInputs,
           shortBase: week5.runPlan?.shortBase,
+          startedOn: week5.runPlan?.startedOn,
         },
       })
     );

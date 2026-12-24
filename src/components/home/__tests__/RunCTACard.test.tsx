@@ -11,6 +11,12 @@ import { track as trackHomeEvent } from "@/lib/homeAnalytics";
 import { track as trackPaywall } from "@/lib/paywallAnalytics";
 import { runStartTarget } from "@/lib/todaySession";
 
+const account = vi.hoisted(() => ({
+  profile: { hasUsedTrial: true } as Record<string, unknown>,
+}));
+vi.mock("@/lib/auth", () => ({
+  useAuth: () => ({ profile: account.profile }),
+}));
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
 vi.mock("@/lib/homeAnalytics", () => ({ track: vi.fn() }));
 vi.mock("@/lib/paywallAnalytics", () => ({ track: vi.fn() }));
@@ -179,14 +185,25 @@ describe("RunCTACard — a planned run that waits on Pro (Q85)", () => {
     }
   );
 
-  it("says on the hero why it does not start", () => {
+  it.each(["hero", "compact"] as const)(
+    "says on the %s card why it does not start",
+    (variant) => {
+      show(variant);
+      expect(
+        screen.getByText("Your race plan is part of Pro")
+      ).toBeInTheDocument();
+      // Said of a lapsed Pro member too, who may have had no free week.
+      expect(document.body).not.toHaveTextContent(/free week/i);
+    }
+  );
+
+  it("names the trial while the account has one, as Train does", () => {
+    account.profile = { hasUsedTrial: false };
     show("hero");
     expect(
-      screen.getByText("Your race plan is part of Pro")
+      screen.getByRole("button", { name: "Try Pro free" })
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Your free week is over. Runs you record stay free.")
-    ).toBeInTheDocument();
+    account.profile = { hasUsedTrial: true };
   });
 });
 

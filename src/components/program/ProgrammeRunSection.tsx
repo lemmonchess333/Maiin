@@ -1988,7 +1988,7 @@ export default function ProgrammeRunSection({
                      is "What it is", in "Why this run" below. */
                         description={
                           selectedLocked
-                            ? "After your free week, your race plan is part of Pro. Runs you record stay free."
+                            ? "Your race plan is part of Pro. Race day and the runs you record stay free."
                             : selectedTemplate
                               ? runSessionAbout(selectedTemplate, {
                                   racePace: selectedRacePace,
@@ -2004,13 +2004,10 @@ export default function ProgrammeRunSection({
                      Start does (`startOnArrival`). Another day's opens the
                      run's own card to look it over (secondary ArrowRight rather
                      than a filled Play button so future days read calmly). */
-                        /* A button that opens Pro carries Pro's lock, as the
-                     pace card's does: the play mark says start, and this
-                     starts nothing (owner's recording, 29 November 2026). */
+                        /* A locked day leads with the run that is free, as
+                     Home does; Pro is beside it, under its lock. */
                         primaryActionIcon={
-                          selectedLocked ? (
-                            <Lock className="size-4" aria-hidden="true" />
-                          ) : !selectedIsToday ? (
+                          !selectedIsToday ? (
                             <ArrowRight className="size-4" aria-hidden="true" />
                           ) : undefined
                         }
@@ -2022,7 +2019,7 @@ export default function ProgrammeRunSection({
                         }
                         primaryActionLabel={
                           selectedLocked
-                            ? proCtaLabel
+                            ? "Free run"
                             : selectedIsToday
                               ? selectedIsRace
                                 ? "Start race"
@@ -2033,16 +2030,11 @@ export default function ProgrammeRunSection({
                         }
                         onPrimaryAction={() => {
                           haptic();
-                          if (selectedLocked) {
-                            trackPaywall("paywall_cta_clicked", {
-                              source: "race_plan",
-                            });
-                            navigate(RACE_PLAN_UPGRADE_PATH);
-                            return;
-                          }
                           // startUrl carries ?template=&scheduledRunId= so the run
                           // fulfils this exact planned slot (claim-map binding).
-                          const url = selectedRun.startUrl ?? FREE_RUN_URL;
+                          const url =
+                            (!selectedLocked && selectedRun.startUrl) ||
+                            FREE_RUN_URL;
                           if (selectedIsToday) unlockSpeech();
                           navigate(
                             selectedIsToday ? withStartOnArrival(url) : url
@@ -2060,10 +2052,14 @@ export default function ProgrammeRunSection({
                             className="flex-auto max-w-full"
                             onClick={() => {
                               haptic();
-                              navigate(FREE_RUN_URL);
+                              trackPaywall("paywall_cta_clicked", {
+                                source: "race_plan",
+                              });
+                              navigate(RACE_PLAN_UPGRADE_PATH);
                             }}
                           >
-                            Free run
+                            <Lock className="size-4" aria-hidden="true" />
+                            {proCtaLabel}
                           </Button>
                           <Button
                             variant="secondary"

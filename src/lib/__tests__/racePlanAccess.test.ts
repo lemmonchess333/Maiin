@@ -4,6 +4,7 @@ import {
   lockedPlanRunStarts,
   proEndedAt,
   proRaceName,
+  racePlanAfterPro,
   racePlanFreeWeekToRecord,
   racePlanLocked,
   TAPER_KEPT_WEEKS_BEFORE,
@@ -249,6 +250,33 @@ describe("the taper after Pro ends", () => {
     const kept = { ...at(TAPER, day(3, 30)), freeWeekUsed: false };
     expect(racePlanLocked(kept)).toBe(false);
     expect(racePlanFreeWeekToRecord(kept)).toBe(true);
+  });
+});
+
+describe("racePlanAfterPro", () => {
+  it("a trial that ends in the plan's first week: free until that week is over", () => {
+    expect(racePlanAfterPro({ runPlan: marathonWeek(0) })).toEqual({
+      state: "first_week",
+      race: "marathon",
+    });
+  });
+
+  it("a trial that ends from the second week on, or on an account whose free week is used: locked now", () => {
+    const locked = { state: "locked", race: "marathon" };
+    expect(racePlanAfterPro({ runPlan: marathonWeek(1) })).toEqual(locked);
+    expect(
+      racePlanAfterPro({ runPlan: marathonWeek(0), freeWeekUsed: true })
+    ).toEqual(locked);
+  });
+
+  it("says nothing of a plan the end of Pro does not touch", () => {
+    for (const runPlan of [
+      null,
+      { mode: "starter", currentWeek: 0 },
+      marathonWeek(0, { raceGoal: { distance: "10k" } }),
+      marathonWeek(16, { phase: "recovery" }),
+    ])
+      expect(racePlanAfterPro({ runPlan })).toBeNull();
   });
 });
 

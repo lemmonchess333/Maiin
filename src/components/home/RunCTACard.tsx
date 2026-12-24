@@ -25,15 +25,47 @@ import SessionHero from "@/components/home/SessionHero";
 import type { TodayReadiness } from "@/hooks/useTodayReadiness";
 import type { SessionInProgress } from "@/lib/sessionsInFlight";
 import { useEffect } from "react";
+import { useProCtaLabel } from "@/hooks/useProCtaLabel";
 import { getCurrentWeather } from "@/lib/weather";
 import { isHeatAdjustable } from "@/lib/heatAdjustment";
 
-/** Why a planned run on a locked race plan does not start. */
+/** Why a planned run on a locked race plan does not start. True of someone
+ *  whose free week is over and of someone whose Pro is, who may never have
+ *  used a free week. */
 const LOCKED_LINE: HeroLine = {
   title: "Your race plan is part of Pro",
-  detail: "Your free week is over. Runs you record stay free.",
+  detail: "Race day and the runs you record stay free.",
   mark: "run",
 };
+
+/** The lock's way to Pro, in the words Train's gives it for the same run. */
+function ProButton({
+  hero,
+  navigate,
+}: {
+  hero: boolean;
+  navigate: (p: string) => void;
+}) {
+  const label = useProCtaLabel();
+  return (
+    <Button
+      variant={hero ? "secondary" : "ghost"}
+      className={
+        hero
+          ? "pointer-events-auto w-full text-base"
+          : "pointer-events-auto shrink-0"
+      }
+      onClick={() => {
+        haptic();
+        trackPaywall("paywall_cta_clicked", { source: "race_plan" });
+        navigate(RACE_PLAN_UPGRADE_PATH);
+      }}
+    >
+      <Lock className="size-4" aria-hidden="true" />
+      {label}
+    </Button>
+  );
+}
 
 /**
  * Today's run, as Home's hero (DS4; `SessionHero` draws it). Twin of
@@ -169,12 +201,6 @@ export default function RunCTACard({
     navigate(startTarget);
   };
 
-  const seePro = function () {
-    haptic();
-    trackPaywall("paywall_cta_clicked", { source: "race_plan" });
-    navigate(RACE_PLAN_UPGRADE_PATH);
-  };
-
   const action =
     startable && inProgress ? (
       <InProgressStrip
@@ -207,18 +233,7 @@ export default function RunCTACard({
           <Play className="size-4 fill-current" aria-hidden="true" />
           Free run
         </Button>
-        <Button
-          variant={variant === "hero" ? "secondary" : "ghost"}
-          className={
-            variant === "hero"
-              ? "pointer-events-auto w-full text-base"
-              : "pointer-events-auto shrink-0"
-          }
-          onClick={seePro}
-        >
-          <Lock className="size-4" aria-hidden="true" />
-          See Pro
-        </Button>
+        <ProButton hero={variant === "hero"} navigate={navigate} />
       </div>
     ) : startable ? (
       variant === "hero" ? (
@@ -294,6 +309,10 @@ export default function RunCTACard({
       variant={variant}
       title={runLabel}
       meta={meta}
+      /* The compact card draws no line, so a locked run says why here. */
+      description={
+        locked && variant === "compact" ? LOCKED_LINE.title : undefined
+      }
       photo={runPhoto(tmpl?.type, day)}
       line={line}
       action={action}
