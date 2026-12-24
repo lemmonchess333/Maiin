@@ -64,10 +64,7 @@ describe("RunStatGrid", () => {
     expect(figure).toHaveTextContent("28:50");
     const detail = figure.nextElementSibling as HTMLElement;
     expect(detail.textContent).toBe("Elapsed time 30:00");
-    // A number in a line of text: the text face, tabular (DESIGN_GUIDE §0).
-    expect(within(detail).getByText("30:00")).toHaveClass(
-      "font-mono",
-      "tabular-nums"
-    );
+    // A number at rest in a line of text keeps the text's own figures.
+    expect(within(detail).getByText("30:00")).not.toHaveClass("tabular-nums");
   });
 });
