@@ -99,7 +99,7 @@ export function sessionMusclesInWeek({
   sessionId?: string | null;
   /** Each muscle's range (`volumeTargetsFor`), as Progress judges it. */
   targets: ReadonlyMap<JudgementMuscle, VolumeLandmark>;
-  /** The week is over: a muscle under its floor is short, not to go. */
+  /** The week is over: a muscle under its floor is short. */
   weekEnded: boolean;
 }): SessionWeekRow[] {
   const others = week.filter((w) => !sessionId || w.id !== sessionId);

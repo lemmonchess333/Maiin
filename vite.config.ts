@@ -373,7 +373,7 @@ const SAFE_EXTERNAL_LEAF_RE =
   /node_modules\/(?:react|react-dom|react-router|react-router-dom|scheduler|clsx|tailwind-merge|lucide-react|sonner|react-is|tiny-invariant|use-sync-external-store)\//;
 
 const EXCLUDED_LEAF_RE =
-  /\/src\/(?:lib\/(?:bodyRig|exercises|formArtCutouts|formMotion|releasedFormPlacards|foodDatabase|nlFoodParser|workoutTemplates|programEngine|spaceDefs|routeMapImage|basemap|maplibreWorker|auth|firebase)|components\/ui\/BottomSheet)\b/;
+  /\/src\/(?:lib\/(?:anatomyFigure|bodyRig|exercises|formArtCutouts|formMotion|releasedFormPlacards|foodDatabase|nlFoodParser|workoutTemplates|programEngine|spaceDefs|routeMapImage|basemap|maplibreWorker|auth|firebase)|components\/ui\/BottomSheet)\b/;
 
 interface MinimalModuleInfo {
   isEntry?: boolean;
