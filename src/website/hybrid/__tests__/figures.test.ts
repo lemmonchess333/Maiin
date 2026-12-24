@@ -183,7 +183,7 @@ function missed(from: DayKey): MissedLift {
     ahead,
     waits: waiting,
     waitsFor: laid.find((d) => d.sessions.some((s) => s.name === waiting))!.key,
-    nextWeek: names[layout.stillToDo[0].index]!,
+    nextWeek: names[layout.stillToDo[0].index!]!,
     days: laid,
   };
 }
