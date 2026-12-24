@@ -46,14 +46,16 @@ import { logger } from "@/lib/logger";
 import { localDateString, localWeekKey } from "@/lib/dateHelpers";
 import { clearEasedWeekKey, setEasedWeekKey } from "@/lib/easeWeekNudgeMarkers";
 import {
-  crowdedWeekChoices,
   planEasierWeek,
-  runsCounted,
-  type CrowdedWeek,
-  type CrowdedWeekContext,
   type EasySwap,
   type HeldLongRun,
 } from "@/lib/adjustWeek";
+import {
+  crowdedWeekChoices,
+  runsCounted,
+  type CrowdedWeek,
+  type CrowdedWeekContext,
+} from "@/lib/crowdedWeek";
 import { isNotThisWeek } from "@/lib/scheduledRunStatus";
 import { runTemplateName } from "@/lib/runLabels";
 import type { DistanceUnit } from "@/lib/distanceUnits";

@@ -153,7 +153,7 @@ import {
   pausedPlan,
   stillPaused,
 } from "@/features/program/runPauseChange";
-import { crowdedWeekLine, planCrowdedWeek } from "@/lib/adjustWeek";
+import { crowdedWeekLine, planCrowdedWeek } from "@/lib/crowdedWeek";
 import { planDeloadWeek } from "@/lib/planDeloadWeek";
 import { resolveRunMoveOptions, canRescheduleRun } from "@/lib/runReschedule";
 import { buildEasierSession } from "@/features/program/easierToday";

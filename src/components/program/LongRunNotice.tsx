@@ -3,7 +3,7 @@ import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import type { LongRunOffer } from "@/features/program/carriedRun";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
-import { runCalled } from "@/lib/adjustWeek";
+import { runCalled } from "@/lib/crowdedWeek";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { haptic } from "@/lib/haptic";
 import { runTemplateName } from "@/lib/runLabels";

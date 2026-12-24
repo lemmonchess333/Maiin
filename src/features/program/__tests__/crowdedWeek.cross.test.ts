@@ -1,7 +1,7 @@
 /**
  * D1: "My week is crowded" is read in four places, and each has its own
  * copy of what a run taken out of the week is: the phone while the save is
- * on its way (`adjustWeek.ts`), the server that saves it
+ * on its way (`crowdedWeek.ts`), the server that saves it
  * (`programCommands.js`), the Monday check (`fellBehindWeek.js`) and the
  * week every screen counts (`trainingWeek.ts`). Run here end to end on the
  * plan setup builds, so the four can't come apart.
@@ -12,7 +12,7 @@ import {
   cutCrowdedRuns,
   planCrowdedWeek,
   restoreCrowdedRuns,
-} from "@/lib/adjustWeek";
+} from "@/lib/crowdedWeek";
 import type { UserProfile } from "@/lib/auth";
 import {
   addLocalDays,

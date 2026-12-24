@@ -25,7 +25,7 @@ import {
 import type { LongRunOffer } from "@/features/program/carriedRun";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
-import { runCalled } from "@/lib/adjustWeek";
+import { runCalled } from "@/lib/crowdedWeek";
 import type { SavedRun } from "@/lib/savedRuns";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";

@@ -18,7 +18,7 @@ import {
   type CrowdedRun,
   type CrowdedWeek,
   type CrowdedWeekContext,
-} from "@/lib/adjustWeek";
+} from "@/lib/crowdedWeek";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { runTemplateName } from "@/lib/runLabels";

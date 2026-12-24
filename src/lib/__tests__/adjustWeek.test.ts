@@ -1,17 +1,19 @@
 import { describe, it, expect } from "vitest";
 import {
+  easierLongRunId,
+  planEasierWeek,
+  EASY_TEMPLATE_ID,
+} from "../adjustWeek";
+import {
   crowdedWeekChoices,
   crowdedWeekLine,
   crowdedWeekMove,
   cutCrowdedRuns,
-  easierLongRunId,
   planCrowdedWeek,
-  planEasierWeek,
   restoreCrowdedRuns,
   runsCounted,
-  EASY_TEMPLATE_ID,
   type CrowdedWeekContext,
-} from "../adjustWeek";
+} from "../crowdedWeek";
 import { isNotThisWeek } from "../scheduledRunStatus";
 import { RUN_TEMPLATES } from "../workoutTemplates";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
