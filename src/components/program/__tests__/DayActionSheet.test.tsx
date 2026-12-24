@@ -26,6 +26,7 @@
  * queries the entire document) or `document.querySelector` for
  * raw element access.
  */
+import { STARTER } from "@/test/journeyScreens";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   act,
@@ -763,6 +764,39 @@ describe("DayActionSheet — planned run", () => {
     );
     fireEvent.click(screen.getByText(/Mark as done/i));
     expect(callbacks.markManualComplete).toHaveBeenCalledWith(runDay.id);
+  });
+
+  it("asks whether all of a run-walk session was run, and marks it with the answer (E1)", () => {
+    for (const [label, ranAll] of [
+      ["Yes", "all"],
+      ["Walked some", "some"],
+      ["Stopped early", "short"],
+    ]) {
+      const { profile, callbacks, runDay } = setup();
+      const programState = makeProgramState([
+        { ...runDay, templateId: "run_walk_3" },
+      ]);
+      render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={profile}
+          programState={programState}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      fireEvent.click(screen.getByText(STARTER.markDone));
+      expect(callbacks.markManualComplete).not.toHaveBeenCalled();
+      expect(screen.getByText(STARTER.ranAll)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      expect(callbacks.markManualComplete).toHaveBeenCalledWith(runDay.id, {
+        ranAll,
+      });
+      cleanup();
+    }
   });
 
   it("offers an unplanned run from earlier in the week in place of Mark as done (Eng2 call 2)", () => {

@@ -4,7 +4,7 @@ import { Timestamp } from "firebase/firestore";
 import { useRunningStats } from "@/hooks/useRunningStats";
 import { starterProgress } from "@/features/program/starterProgress";
 import { starterWeekFrom } from "@/features/program/starterWeek";
-import { runEvidenceDate } from "@/lib/runExecutionEvidence";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
 import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
 import { STARTER } from "@/test/journeyScreens";
 import { journeyRunFields } from "../../../../e2e/helpers/journeyRunDoc";
@@ -36,7 +36,7 @@ function LiveStarterGoal() {
   const progress = starterProgress(
     plan,
     { startedOn: "2026-11-09" },
-    runs.map(runEvidenceDate)
+    datedRuns(runs)
   );
   return (
     <>
@@ -84,9 +84,7 @@ it("counts the journey's saved runs as their days arrive, without remounting", a
   // both, so waiting longer cannot make the starter week done.
   await screen.findByText("0 saved runs");
   expect(
-    screen.getByText(
-      "This stage again: 2 more runs on separate days to move on."
-    )
+    screen.getByText("Same week again. Two full runs move you on.")
   ).toBeVisible();
   expect(screen.queryByText(STARTER.weekDone)).not.toBeInTheDocument();
 

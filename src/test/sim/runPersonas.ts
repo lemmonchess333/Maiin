@@ -101,6 +101,14 @@ export const COUCH_TO_5K: LiftPersona = {
   },
 };
 
+/** The same person, walking parts of every session and saying so (E1): the
+ *  ladder waits on its first stage. */
+export const COUCH_TO_5K_WALKER: LiftPersona = {
+  ...COUCH_TO_5K,
+  name: "couch-to-5k-walker",
+  running: { ...COUCH_TO_5K.running!, ranAll: "some" },
+};
+
 /** C. A 3:45 marathoner after sub-3:30 in 16 weeks: +3.6 VDOT by the
  *  marathon's own equivalence, against a typical +1.5–3 (§6.5). The 3:45
  *  came on about 48 km a week, so their VDOT over shorter races is the one

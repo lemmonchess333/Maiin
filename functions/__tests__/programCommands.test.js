@@ -589,6 +589,22 @@ describe("preconditionless commands", () => {
     });
   });
 
+  it('setManualRunCompletion takes "Did you run all of it?" with a mark of its own', () => {
+    const mark = {
+      kind: "setManualRunCompletion",
+      commandId: CMD_ID,
+      runDayId: "run-1",
+      completed: true,
+    };
+    for (const ranAll of ["all", "some", "short"])
+      expect(assertClientProgramCommand({ ...mark, ranAll })).toMatchObject({
+        ranAll,
+      });
+    expectRejected({ ...mark, ranAll: "yes" });
+    expectRejected({ ...mark, ranAll: "all", completed: false });
+    expectRejected({ ...mark, ranAll: "all", savedRunId: "saved-run-1" });
+  });
+
   // Widened from skipped-only when `restoreRunDay` migrated to the boundary
   // (SESSION-RESTORE-01). These are the two USER-initiated transitions; the
   // completed_* states stay engine-only, which is what this still pins.
@@ -2074,6 +2090,20 @@ describe("run-day commands", () => {
     expect(state.manualCompletions["run-1"]).toEqual({
       completedAt: NOW,
       savedRunId: "saved-run-1",
+    });
+  });
+
+  it('setManualRunCompletion keeps the answer to "Did you run all of it?"', () => {
+    const { state } = apply({
+      kind: "setManualRunCompletion",
+      commandId: CMD,
+      runDayId: "run-1",
+      completed: true,
+      ranAll: "some",
+    });
+    expect(state.manualCompletions["run-1"]).toEqual({
+      completedAt: NOW,
+      ranAll: "some",
     });
   });
 

@@ -136,13 +136,12 @@ export function backFromPause(
 export function pauseAfterWeek(
   pause: RunPause,
   weekLeft: string,
-  /** The days run, null when they couldn't be read. */
-  runDays: readonly string[] | null
+  runs: readonly DatedRun[] | null
 ): RunPause | null {
   if (pause.kind !== "ladder") return pause;
   const stage = pause.stage ?? 1;
   const started = pause.stageStartedWeek ?? weekLeft;
-  const step = nextStarterStage(stage, weekLeft, runDays, started);
+  const step = nextStarterStage(stage, weekLeft, runs, started);
   if (step.finished) return null;
   return step.stage === stage
     ? { ...pause, stage, stageStartedWeek: started }

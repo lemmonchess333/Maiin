@@ -2,6 +2,7 @@
    PROGRAM ENGINE TYPES
 ================================ */
 
+import type { RanAll } from "@/types/run";
 import type { LiftUnit } from "@/lib/liftLoad";
 import { inferMovementCategory } from "@/lib/exerciseMovementCategory";
 import { catalogueName } from "@/lib/exerciseNames";
@@ -997,7 +998,18 @@ export interface ManualCompletion {
    *  map gives the planned run that run (`computeClaims`), and the week
    *  counts it once. Absent for a plain Mark as done. */
   savedRunId?: string;
+  /** "Did you run all of it?", asked as a run-walk or non-stop session is
+   *  marked done: the run-walk ladder counts a mark with "all"
+   *  (`countsForLadder`). Absent for every other session, and on a mark
+   *  that counts a saved run, which carries its own answer. */
+  ranAll?: RanAll;
 }
+
+/** What Mark as done says besides that the run was done: the saved run it
+ *  counts, or the answer to "Did you run all of it?". One or the other. */
+export type ManualMark =
+  | { savedRunId: string; ranAll?: undefined }
+  | { ranAll: RanAll; savedRunId?: undefined };
 
 /**
  * How hard a training block asks the user to go (Blk2).

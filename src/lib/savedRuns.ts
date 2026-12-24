@@ -57,7 +57,7 @@ import { detectBestEfforts, hasImpossibleStep, type GPSPoint } from "./gps";
 import { pinnedWorkPace, type SessionSegment } from "./runSegments";
 import { isTreadmillRun } from "./runGuards";
 import { elapsedSecondsOf } from "./runElapsed";
-import type { RunPlace } from "@/types/run";
+import type { RanAll, RunPlace } from "@/types/run";
 import type { RunStartWeather } from "./heatAdjustment";
 import { healthImportOf, type HealthImport } from "./healthRunRecord";
 
@@ -85,6 +85,9 @@ export interface RunSummaryItem {
   /** Post-run effort check-in (#1523). null when skipped. Read by the
    *  Run14 ease-week nudge (harder-streak trigger). */
   relativeEffort: "easier" | "matched" | "harder" | null;
+  /** "Did you run all of it?" (`ranAllOfIt.ts`). Absent when it was skipped
+   *  or never asked, as for a run from Apple Health. */
+  ranAll?: RanAll;
   /** A6: persisted pace-verdict tone. null when the session had no
    *  judgeable target (freeform / custom / pre-A6 runs). Read by the
    *  adaptive-intensity trigger + post-ease bounce check. Optional so
@@ -386,6 +389,11 @@ export function parseSavedRun(id: string, data: DocumentData): SavedRun | null {
       data.relativeEffort === "harder"
         ? data.relativeEffort
         : null,
+    ...(data.ranAll === "all" ||
+    data.ranAll === "some" ||
+    data.ranAll === "short"
+      ? { ranAll: data.ranAll }
+      : {}),
     paceVerdictTone:
       data.paceVerdictTone === "on" ||
       data.paceVerdictTone === "fast" ||

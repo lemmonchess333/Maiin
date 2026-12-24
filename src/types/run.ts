@@ -37,3 +37,12 @@ export type ActivityType =
  * the run as `place` (null for a run that was not on one).
  */
 export type RunPlace = "treadmill";
+
+/**
+ * The runner's answer to "Did you run all of it?", asked after a run-walk or
+ * non-stop session: "Yes", "Walked some" or "Stopped early". Saved on the
+ * run as `ranAll` (null when skipped) and on a run marked done by hand
+ * (`ManualCompletion.ranAll`). The run-walk ladder reads it
+ * (`ranAllOfIt.ts`).
+ */
+export type RanAll = "all" | "some" | "short";

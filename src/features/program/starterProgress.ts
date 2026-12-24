@@ -2,11 +2,12 @@ import type { UserProfile } from "@/lib/auth";
 import type { ProgramState } from "./programTypes";
 import {
   clampStarterStage,
-  runsInWeek,
   STARTER_RUNS_FOR_A_DONE_WEEK,
   STARTER_STAGES,
-  starterStageRunDays,
+  starterStageCredit,
 } from "./starterPlan";
+import type { DatedRun } from "./layoffDetection";
+import { withMarkedRuns } from "./ranAllOfIt";
 
 /** The device's record that a goal's Done was answered: per goal, keyed
  *  by the day it began, so a later goal gets its own Done
@@ -18,6 +19,13 @@ export function starterDoneKey(startedOn: string): string {
 /** The starter goal's name, as Train, Home and setup say it. */
 export const STARTER_GOAL_NAME = "30 minutes without stopping";
 
+/** What a starter's week is read from: the plan, and the runs marked done
+ *  by hand in it and the weeks it kept. */
+type StarterState = Pick<
+  ProgramState,
+  "runPlan" | "runDays" | "manualCompletions" | "runWeekHistory"
+>;
+
 /** Where a running starter goal stands this week, as Train shows it. */
 export interface StarterProgress {
   stage: number;
@@ -25,11 +33,14 @@ export interface StarterProgress {
   weekLabel: string;
   /** Remaining stages, never a promised completion date or duration. */
   toGoLabel: string;
-  /** Saved runs in the plan's week so far, and how many make it done. */
-  runsThisWeek: number;
-  /** Distinct days completed at this stage, including earlier repeated weeks. */
-  runsThisStage?: number;
-  runsForTheWeek: number;
+  /** Distinct days at this stage with a run that counts for it
+   *  (`countsForLadder`), an earlier repeated week's among them, and how
+   *  many move it on. */
+  runsThisStage: number;
+  runsForTheStage: number;
+  /** The last stage has its runs, but no "Yes" to "Did you run all of it?",
+   *  which the goal waits for. */
+  needsYes: boolean;
   /** The stage is last week's again: the rollover kept it, so it began
    *  in an earlier week (`stageStartedWeek`). */
   repeated: boolean;
@@ -39,15 +50,16 @@ export interface StarterProgress {
 }
 
 /**
- * A running starter's week: its stage, weeks to go, the runs saved in it,
- * whether it repeats last week's stage and whether it reaches the goal.
- * `runDays` are the days of the saved runs. Null for a plan that is not the
+ * A running starter's week: its stage, weeks to go, the runs that count for
+ * it, whether it repeats last week's stage and whether it reaches the goal.
+ * `runs` are the saved runs (`datedRuns`); the plan's own marks are read
+ * beside them, as the rollover reads them. Null for a plan that is not the
  * starter's.
  */
 export function starterProgress(
-  programState: Pick<ProgramState, "runPlan"> | null | undefined,
+  programState: StarterState | null | undefined,
   starterGoal: UserProfile["starterGoal"],
-  runDays: readonly string[]
+  runs: readonly DatedRun[]
 ): StarterProgress | null {
   const plan = programState?.runPlan;
   if (plan?.mode !== "starter" || !plan.stageWeekKey) return null;
@@ -60,8 +72,9 @@ export function starterProgress(
   // last week alone being short no longer means the stage stayed.
   const goalLastWeek =
     !!starterGoal?.startedOn && starterGoal.startedOn < weekKey;
-  const stageDays = starterStageRunDays(
-    runDays,
+  const credit = starterStageCredit(
+    stage,
+    withMarkedRuns(runs, programState),
     weekKey,
     plan.stageStartedWeek ?? weekKey
   );
@@ -69,16 +82,14 @@ export function starterProgress(
     stage,
     weekLabel: `Stage ${stage} of ${STARTER_STAGES}`,
     toGoLabel: weeksToGo <= 1 ? "the last stage" : `${weeksToGo} stages to go`,
-    runsThisWeek: runsInWeek(runDays, weekKey),
-    runsThisStage: stageDays.length,
-    runsForTheWeek: STARTER_RUNS_FOR_A_DONE_WEEK,
+    runsThisStage: credit.days.length,
+    runsForTheStage: STARTER_RUNS_FOR_A_DONE_WEEK,
+    needsYes: credit.needsYes,
     repeated:
       goalLastWeek &&
       !!plan.stageStartedWeek &&
       plan.stageStartedWeek < weekKey,
-    reached:
-      stage >= STARTER_STAGES &&
-      stageDays.length >= STARTER_RUNS_FOR_A_DONE_WEEK,
+    reached: stage >= STARTER_STAGES && credit.doneOn !== null,
   };
 }
 
@@ -90,12 +101,12 @@ export function starterProgress(
  */
 export function starterGoalReached(
   profile: Pick<UserProfile, "runMode" | "starterGoal"> | null | undefined,
-  programState: Pick<ProgramState, "runPlan"> | null | undefined,
-  runDays: readonly string[]
+  programState: StarterState | null | undefined,
+  runs: readonly DatedRun[]
 ): boolean {
   const goal = profile?.starterGoal;
   if (!goal) return false;
   if (goal.finishedOn) return profile?.runMode !== "race_prep";
   if (profile?.runMode !== "starter") return false;
-  return !!starterProgress(programState, goal, runDays)?.reached;
+  return !!starterProgress(programState, goal, runs)?.reached;
 }

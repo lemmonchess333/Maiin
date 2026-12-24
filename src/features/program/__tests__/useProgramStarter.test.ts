@@ -113,6 +113,8 @@ function seedRuns(days: string[]): void {
     tree[`users/${USER.uid}/runs/r${i}`] = savedRunDoc(day, {
       distance: 3000,
       duration: 1800,
+      plannedTemplateId: "run_walk_3",
+      ranAll: "all",
     });
   });
   seedFirestore(tree);

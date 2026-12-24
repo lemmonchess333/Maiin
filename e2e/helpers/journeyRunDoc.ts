@@ -15,9 +15,11 @@ import {
   type RunConfig,
 } from "../../src/components/run/runConfigDefaults";
 import { localDateString } from "../../src/lib/dateHelpers";
+import { asksRanAll } from "../../src/features/program/ranAllOfIt";
 import {
   computePlanMetadata,
   finalisePlanMetadata,
+  runTemplateIdOf,
   type PlanMode,
 } from "../../src/lib/runPlanMetadata";
 import type {
@@ -87,6 +89,10 @@ export function journeyRunFields(input: JourneyRun) {
     date: localDateString(input.finishedAt),
     notes: "",
     relativeEffort: null,
+    // The runner runs all of a run-walk session, and says so.
+    ...(asksRanAll(runTemplateIdOf(plan), input.runMode === "starter")
+      ? { ranAll: "all" as const }
+      : {}),
     paceVerdictTone: null,
     visibility: "followers" as const,
     type: "run",

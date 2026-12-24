@@ -193,6 +193,7 @@ import RaceDayPlanCard from "./RaceDayPlanCard";
 import { recentRunningContext } from "@/lib/recentRunningContext";
 import RaceWeeksAhead from "./RaceWeeksAhead";
 import RollingPlanCard from "./RollingPlanCard";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import {
   isRoadDistance,
@@ -815,14 +816,14 @@ export default function ProgrammeRunSection({
     // Runs taken off are not runs done.
     !runsAreOff(programState?.runPlan?.pause);
 
-  // Run9's starter goal: where it stands this week, weighed by the days of
-  // the saved runs as the rollover weighs them, and whether it is reached.
-  const savedRunDays = useMemo(() => runs.map(runEvidenceDate), [runs]);
+  // Run9's starter goal: where it stands this week, weighed by the saved
+  // runs as the rollover weighs them, and whether it is reached.
+  const savedRuns = useMemo(() => datedRuns(runs), [runs]);
   const starterView =
     currentMode === "starter"
-      ? starterProgress(programState, profile.starterGoal, savedRunDays)
+      ? starterProgress(programState, profile.starterGoal, savedRuns)
       : null;
-  const starterDone = starterGoalReached(profile, programState, savedRunDays);
+  const starterDone = starterGoalReached(profile, programState, savedRuns);
   // Done's answer, held here as well as by the card: while Done shows, it
   // is the next goal on offer, and the race prompt waits.
   const starterDoneAnswer = useDismissOnce(

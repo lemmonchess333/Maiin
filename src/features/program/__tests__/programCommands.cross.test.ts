@@ -1,3 +1,4 @@
+import { RAN_ALL_OPTIONS } from "../ranAllOfIt";
 import { describe, it, expect } from "vitest";
 import { createRequire } from "node:module";
 
@@ -24,6 +25,7 @@ import type { AnyScheduledRunStatus } from "@/lib/scheduledRunStatus";
  */
 const require = createRequire(import.meta.url);
 const cf = require("../../../../functions/lib/programCommands") as {
+  assertClientProgramCommand: (command: unknown) => { ranAll?: string };
   transitionStatus: (from: string, to: string) => boolean;
   getScheduledRunStatus: (rd: unknown) => string;
   isScheduledRunEditable: (status: string) => boolean;
@@ -42,6 +44,19 @@ const STATUSES: AnyScheduledRunStatus[] = [
 ];
 
 describe("CF reducer ↔ client parity", () => {
+  it('takes every answer to "Did you run all of it?" the client offers', () => {
+    for (const { value } of RAN_ALL_OPTIONS)
+      expect(
+        cf.assertClientProgramCommand({
+          kind: "setManualRunCompletion",
+          commandId: "00000000-0000-4000-8000-000000000001",
+          runDayId: "run-1",
+          completed: true,
+          ranAll: value,
+        }).ranAll
+      ).toBe(value);
+  });
+
   it("transitionStatus agrees across every from×to pair", () => {
     for (const from of STATUSES) {
       for (const to of STATUSES) {

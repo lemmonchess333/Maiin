@@ -33,6 +33,7 @@ import {
 import { liftTrace } from "@/test/sim/liftTrace";
 import { runCoachingFindings } from "@/test/sim/runCoaching";
 import {
+  COUCH_TO_5K_WALKER,
   HALF_ON_3_DAYS,
   RUN_PERSONAS,
   ULTRA_PERSONAS,
@@ -232,6 +233,24 @@ describe.each(
     TIMEOUT
   );
 });
+
+/* E1: the runs of a walk count for the week, and move no stage on. The same
+   person running every session is on run-walk 6 by their seventh week. */
+it(
+  "couch-to-5k-walker stays on the ladder's first stage",
+  () => {
+    const season = simulateLiftSeason(COUCH_TO_5K_WALKER, {
+      weeks: 8,
+      seed: SEED,
+    });
+    const planned = season.runWeeks.flatMap((week) =>
+      week.planned.map((run) => run.split(":")[1])
+    );
+    expect(planned.length).toBeGreaterThan(18);
+    expect([...new Set(planned)]).toEqual(["run_walk_1"]);
+  },
+  TIMEOUT
+);
 
 describe("the run simulator", () => {
   it(

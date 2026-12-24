@@ -14,8 +14,9 @@ const progress = (p: Partial<StarterProgress> = {}): StarterProgress => ({
   stage: 3,
   weekLabel: "Stage 3 of 9",
   toGoLabel: "7 stages to go",
-  runsThisWeek: 0,
-  runsForTheWeek: 2,
+  runsThisStage: 0,
+  runsForTheStage: 2,
+  needsYes: false,
   repeated: false,
   reached: false,
   ...p,
@@ -50,22 +51,47 @@ describe("StarterGoalCard", () => {
       />
     );
     expect(
+      screen.getByText("Same week again. Two full runs move you on.")
+    ).toBeInTheDocument();
+  });
+
+  it("says what one full run leaves, with nothing about the one that didn't count", () => {
+    const { rerender } = render(
+      <StarterGoalCard
+        onAdjustWeek={vi.fn()}
+        progress={progress({ runsThisStage: 1, repeated: true })}
+      />
+    );
+    expect(
       screen.getByText(
-        "This stage again: 2 more runs on separate days to move on."
+        "Same week again. One more full run, on another day, moves you on."
       )
     ).toBeInTheDocument();
+    rerender(<StarterGoalCard onAdjustWeek={vi.fn()} progress={progress()} />);
+    expect(screen.getByText("Two full runs move you on.")).toBeInTheDocument();
+  });
+
+  it("asks for the Yes the last stage waits on", () => {
+    render(
+      <StarterGoalCard
+        onAdjustWeek={vi.fn()}
+        progress={progress({ stage: 9, runsThisStage: 2, needsYes: true })}
+      />
+    );
+    expect(screen.getByText(/^Two runs done\. If you ran all/)).toBeVisible();
+    expect(screen.queryByText("You’ve done it.")).not.toBeInTheDocument();
   });
 
   it("says when the week is done, and when the goal is", () => {
     const { rerender } = render(
       <StarterGoalCard
         onAdjustWeek={vi.fn()}
-        progress={progress({ runsThisWeek: 2, repeated: true })}
+        progress={progress({ runsThisStage: 2, repeated: true })}
       />
     );
     // The name the journey waits on (src/test/journeyScreens.ts).
     expect(screen.getByText(STARTER.weekDone)).toBeInTheDocument();
-    expect(screen.queryByText(/This week again/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Same week again/)).not.toBeInTheDocument();
     rerender(
       <StarterGoalCard
         onAdjustWeek={vi.fn()}
@@ -73,7 +99,7 @@ describe("StarterGoalCard", () => {
           stage: 9,
           weekLabel: "Stage 9 of 9",
           toGoLabel: "the last stage",
-          runsThisWeek: 2,
+          runsThisStage: 2,
           reached: true,
         })}
       />

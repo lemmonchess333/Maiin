@@ -80,9 +80,27 @@ test("a new runner repeats a week, moves on, and finishes the 30-minute goal", a
       true
     );
 
-    // Week one: one run of three. The week repeats.
+    // Week one: one run in full, and one marked done by hand that was
+    // partly walked (E1). The walked one doesn't count, so the week repeats.
     await moveDay(page, runDaysOf(plan)[0].date!);
     await fastForwardRun(account, runDaysOf(plan)[0], plan, "starter");
+    await moveDay(page, runDaysOf(plan)[1].date!);
+    await openTab(page, TABS.train);
+    await page.getByRole("button", { name: "Manage session" }).click();
+    await page.getByRole("button", { name: STARTER.markDone }).click();
+    await page
+      .getByRole("group", { name: STARTER.ranAll })
+      .getByRole("button", { name: "Walked some" })
+      .click();
+    await expect
+      .poll(
+        async () =>
+          (await programme(account!.uid)).manualCompletions?.[
+            runDaysOf(plan)[1].id!
+          ]?.ranAll,
+        { message: "the mark keeps its answer", timeout: 20_000 }
+      )
+      .toBe("some");
     plan = await advanceTo(page, account, week(1));
     expect(plan.runPlan).toMatchObject({ stage: 1, stageWeekKey: week(1) });
     await openTab(page, TABS.train);
@@ -92,7 +110,7 @@ test("a new runner repeats a week, moves on, and finishes the 30-minute goal", a
     ).toBeVisible({ timeout: 20_000 });
     await expect(
       page.getByText(
-        "This stage again: 1 more run on separate days to move on."
+        "Same week again. One more full run, on another day, moves you on."
       )
     ).toBeVisible();
 

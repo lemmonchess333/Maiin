@@ -323,6 +323,9 @@ export const STARTER = {
   notNow: "Not now",
   /** Train's starter card once this week's runs are in. */
   weekDone: "This stage is complete. The next one starts on Monday.",
+  /** A run-walk day's button, and the question it opens (E1). */
+  markDone: "Mark as done",
+  ranAll: "Did you run all of it?",
 } as const;
 
 /**

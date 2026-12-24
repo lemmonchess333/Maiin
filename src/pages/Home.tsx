@@ -39,6 +39,7 @@ import { unlockSpeech } from "@/lib/speechUnlock";
 import FirstWeekCard from "@/components/home/FirstWeekCard";
 import StarterDoneCard from "@/components/run/StarterDoneCard";
 import { starterGoalReached } from "@/features/program/starterProgress";
+import { datedRuns } from "@/features/program/fetchRecentLayoff";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { recordHomeReady } from "@/lib/perfTelemetry";
 import NewBadgeRow from "@/components/home/NewBadgeRow";
@@ -386,15 +387,10 @@ export default function Home() {
     refresh: refreshClaimMap,
   } = useClaimMapForProgram(programState);
 
-  // Run9's starter goal reached, by the days of the saved runs as the
-  // rollover weighs them: Home says Done, with the next goal offered once.
+  // Run9's starter goal reached, by the saved runs as the rollover weighs
+  // them: Home says Done, with the next goal offered once.
   const starterDone = useMemo(
-    () =>
-      starterGoalReached(
-        profile,
-        programState,
-        savedRuns.map((run) => run.day)
-      ),
+    () => starterGoalReached(profile, programState, datedRuns(savedRuns)),
     [profile, programState, savedRuns]
   );
 

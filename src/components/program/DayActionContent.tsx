@@ -102,7 +102,12 @@ import {
 import { earlierRunToPair, type SavedRunDoc } from "@/lib/runClaims";
 import type { UserProfile } from "@/lib/auth";
 import type { RollingSessionContext } from "@/features/program/rollingWeeksAhead";
-import type { ProgramState } from "@/features/program/programTypes";
+import type { ManualMark, ProgramState } from "@/features/program/programTypes";
+import {
+  asksRanAll,
+  RAN_ALL_OPTIONS,
+  RAN_ALL_QUESTION,
+} from "@/features/program/ranAllOfIt";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
 import { Button } from "@/components/ui/Button";
 import { cardClasses } from "@/components/ui/cardClasses";
@@ -142,7 +147,7 @@ export interface DayActionContentProps {
    *  surfaces ✅ via the claim map (Q2 P27). */
   markManualComplete: (
     runDayId: string,
-    pairing?: { savedRunId: string }
+    mark?: ManualMark
   ) => Promise<ProgramOutcome>;
   skipRunDay: (idOrDayIndex: string | number) => Promise<ProgramOutcome>;
   skipWorkoutDay: (dayIndex: number) => Promise<ProgramOutcome>;
@@ -225,6 +230,8 @@ export default function DayActionContent({
   const todayKey = useLocalDateKey();
   // RUN-RESCHEDULE-01: reveal the destination-day picker inline.
   const [showMovePicker, setShowMovePicker] = useState(false);
+  // Mark as done, on a run-walk session, asks how it went first.
+  const [askingRanAll, setAskingRanAll] = useState(false);
   /* One action at a time, and each once: its buttons are disabled while
    * its command is on its way, so a second tap cannot run it again or,
    * on a run's page, go back twice and past Train. The ref holds it
@@ -318,6 +325,13 @@ export default function DayActionContent({
       : null;
   const mondayType = profile?.weekSchedule?.find((d) => d.day === 1)?.type;
   const carried = run.runDay?.carried;
+  // A mark that counts a saved run asks nothing: that run has its answer.
+  const markAsksRanAll =
+    !pairWith &&
+    asksRanAll(
+      run.runDay?.userOverride || run.runDay?.templateId,
+      programState?.runPlan?.mode === "starter"
+    );
   // Run-scoped invocations (Programme Run tab) never surface the lift block —
   // see the `scope` prop doc. Home keeps the full whole-day view.
   const showLift = scope === "day" && hasLift;
@@ -720,27 +734,74 @@ export default function DayActionContent({
                       slot. Skip stays available — see Q1 P7 (skip
                       is reversible). */}
                   {!isRaceTemplate && (
-                    <Button
-                      variant="outline"
-                      fullWidth
-                      disabled={pending}
-                      leftIcon={<Check className="size-4" />}
-                      onClick={() =>
-                        void act(async () => {
-                          if (!run.runDay?.id) return;
-                          // Eng2 call 2: the pairing the person chose, or a mark.
-                          await (pairWith
-                            ? markManualComplete(run.runDay.id, {
-                                savedRunId: pairWith.id,
-                              })
-                            : markManualComplete(run.runDay.id));
-                        })
-                      }
-                    >
-                      {pairWith?.date
-                        ? `Count ${formatWeekday(parseLocalDate(pairWith.date))}’s run for this`
-                        : "Mark as done"}
-                    </Button>
+                    <>
+                      <Button
+                        variant="outline"
+                        fullWidth
+                        disabled={pending}
+                        leftIcon={<Check className="size-4" />}
+                        {...(markAsksRanAll
+                          ? { "aria-expanded": askingRanAll }
+                          : {})}
+                        onClick={() => {
+                          if (markAsksRanAll) {
+                            setAskingRanAll((asking) => !asking);
+                            return;
+                          }
+                          void act(async () => {
+                            if (!run.runDay?.id) return;
+                            // Eng2 call 2: the pairing the person chose, or a mark.
+                            await (pairWith
+                              ? markManualComplete(run.runDay.id, {
+                                  savedRunId: pairWith.id,
+                                })
+                              : markManualComplete(run.runDay.id));
+                          });
+                        }}
+                      >
+                        {pairWith?.date
+                          ? `Count ${formatWeekday(parseLocalDate(pairWith.date))}’s run for this`
+                          : "Mark as done"}
+                      </Button>
+                      {/* The run-walk ladder counts a mark by its answer
+                          (`countsForLadder`), so each answer is the mark. */}
+                      {markAsksRanAll && (
+                        <Collapse open={askingRanAll}>
+                          {() => (
+                            <div
+                              role="group"
+                              aria-label={RAN_ALL_QUESTION}
+                              className="space-y-2 py-1"
+                            >
+                              <p className="text-sm font-bold text-foreground">
+                                {RAN_ALL_QUESTION}
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                {RAN_ALL_OPTIONS.map((option) => (
+                                  <Button
+                                    key={option.value}
+                                    variant="secondary"
+                                    className="flex-1 whitespace-nowrap"
+                                    disabled={pending}
+                                    onClick={() =>
+                                      void act(async () => {
+                                        if (!run.runDay?.id) return;
+                                        await markManualComplete(
+                                          run.runDay.id,
+                                          { ranAll: option.value }
+                                        );
+                                      })
+                                    }
+                                  >
+                                    {option.label}
+                                  </Button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </Collapse>
+                      )}
+                    </>
                   )}
                   {/* Skip — only on planned slots. A skipped slot
                     surfaced for the P86 reconciliation path

@@ -45,6 +45,7 @@
 import { isVolumeEligible, type RunRecord } from "@/lib/runStatsEligibility";
 import { isNotThisWeek } from "@/lib/scheduledRunStatus";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import type { RanAll } from "@/types/run";
 import {
   addLocalDays,
   localDateString,
@@ -115,6 +116,12 @@ export interface DatedRun extends RunRecord {
   /** The run's work was at a pace the plan pinned (`SavedRun
    *  .workPacePinned`): a goal-pace tempo, a long run's race-pace work. */
   workPacePinned?: boolean;
+  /** "Did you run all of it?" (`SavedRun.ranAll`). Absent: not answered. */
+  ranAll?: RanAll;
+  /** Not a saved run but a planned one marked done by hand, set beside the
+   *  saved runs for the run-walk ladder alone (`withMarkedRuns`). It has no
+   *  distance, so `isVolumeEligible` refuses it. */
+  markedDone?: boolean;
 }
 
 /** The kinds of run whose pace is quicker than the runner's own on

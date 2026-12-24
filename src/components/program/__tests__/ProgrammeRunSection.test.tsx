@@ -2827,6 +2827,9 @@ describe("ProgrammeRunSection — the starter goal (Run9)", () => {
     calories: 200,
     activityType: "easy",
     completedAt: new Date(parseLocalDate(day).getTime() + 12 * 3600 * 1000),
+    day,
+    templateId: "run_nonstop_30",
+    ranAll: "all",
   });
 
   beforeEach(() => {

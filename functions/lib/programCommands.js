@@ -169,6 +169,9 @@ const PROGRAM_GOALS = new Set(["cut", "lean bulk", "recomp"]);
 // cross-test pins set-equal to the client union — so a new goal cannot be
 // accepted here without the prescription table gaining a row for it.
 const PRIMARY_GOAL_SET = new Set(require("./represcribe").PRIMARY_GOALS);
+// The answers to "Did you run all of it?" (`RanAll`, src/types/run.ts),
+// pinned to the client's by programCommands.cross.test.ts.
+const RAN_ALL_ANSWERS = new Set(["all", "some", "short"]);
 const BLOCK_PACES = new Set(["full", "lighter", "easing"]);
 const BLOCK_DURATION_WEEKS = new Set([4, 8, 12]);
 const MAX_ANCHOR_EXERCISE_IDS = 3;
@@ -829,7 +832,7 @@ const KIND_VALIDATORS = {
       command,
       "setManualRunCompletion",
       ["kind", "commandId", "runDayId", "completed"],
-      ["savedRunId"]
+      ["savedRunId", "ranAll"]
     );
     out.runDayId = assertString(command.runDayId, "runDayId", MAX_ID_LEN);
     out.completed = assertBoolean(command.completed, "completed");
@@ -838,6 +841,13 @@ const KIND_VALIDATORS = {
     if (command.savedRunId !== undefined) {
       out.savedRunId = assertString(command.savedRunId, "savedRunId", MAX_ID_LEN);
       if (!out.completed) invalidCommand("savedRunId comes only with a mark.");
+    }
+    // "Did you run all of it?", asked as a run-walk session is marked done.
+    // A mark that counts a saved run has none: that run has its own answer.
+    if (command.ranAll !== undefined) {
+      out.ranAll = assertEnum(command.ranAll, "ranAll", RAN_ALL_ANSWERS);
+      if (!out.completed || out.savedRunId)
+        invalidCommand("ranAll comes only with a mark of its own.");
     }
   },
 
@@ -1635,6 +1645,7 @@ function setManualRunCompletion(state, command, now) {
         [command.runDayId]: {
           completedAt: now,
           ...(command.savedRunId ? { savedRunId: command.savedRunId } : {}),
+          ...(command.ranAll ? { ranAll: command.ranAll } : {}),
         },
       },
     };

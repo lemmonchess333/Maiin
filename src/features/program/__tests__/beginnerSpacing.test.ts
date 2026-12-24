@@ -1,3 +1,4 @@
+import { ranAllOn } from "@/test/ladderRuns";
 import { describe, expect, it } from "vitest";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import {
@@ -112,13 +113,15 @@ describe("beginner prescribed running spacing", () => {
 
 describe("starter duplicate activity migration", () => {
   it("does not earn a stage from two records on one day, without mutating history", () => {
-    const history = [start, start];
+    const history = ranAllOn(start, start);
     expect(nextStarterStage(4, start, history)).toEqual({
       finished: false,
       stage: 4,
     });
-    expect(history).toEqual([start, start]);
-    expect(nextStarterStage(4, start, [...history, "2026-09-09"])).toEqual({
+    expect(history).toEqual(ranAllOn(start, start));
+    expect(
+      nextStarterStage(4, start, [...history, ...ranAllOn("2026-09-09")])
+    ).toEqual({
       finished: false,
       stage: 5,
     });
@@ -140,7 +143,7 @@ it("a one-day starter earns the next stage over two weeks without reusing prior-
     runPlan: { mode: "starter", stage: 1, stageWeekKey: start },
     runDays: [],
   } as unknown as ProgramState;
-  const firstRun = { date: start, distance: 1000, duration: 1200 };
+  const [firstRun] = ranAllOn(start);
   const held = nextRunWeek(
     current,
     { weekStart: "2026-09-14", date: "2026-09-14" },
@@ -151,10 +154,10 @@ it("a one-day starter earns the next stage over two weeks without reusing prior-
   expect(held.runPlan).toMatchObject({ stage: 1, stageStartedWeek: start });
   const secondRun = { ...firstRun, date: "2026-09-14" };
   const view = starterProgress(held, profile.starterGoal, [
-    start,
-    secondRun.date,
+    firstRun,
+    secondRun,
   ]);
-  expect(view).toMatchObject({ runsThisWeek: 1, runsThisStage: 2 });
+  expect(view).toMatchObject({ runsThisStage: 2, repeated: true });
   const advanced = nextRunWeek(
     { ...current, ...held },
     { weekStart: "2026-09-21", date: "2026-09-21" },
@@ -176,7 +179,7 @@ it("a one-day starter earns the next stage over two weeks without reusing prior-
 
 it("does not reuse stale stage credits after a long absence or advance on unreadable history", () => {
   expect(
-    nextStarterStage(4, "2026-10-12", [start, "2026-10-12"], start)
+    nextStarterStage(4, "2026-10-12", ranAllOn(start, "2026-10-12"), start)
   ).toEqual({ finished: false, stage: 4 });
   expect(nextStarterStage(4, "2026-10-12", null, start)).toEqual({
     finished: false,

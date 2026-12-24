@@ -209,21 +209,21 @@ export function isRunWalkProgress(value: unknown): value is RunWalkProgress {
  * Eng1 call 14 (owner, 28 November 2026; Run20 (5) changed): the run-walk
  * ladder moved on by the weeks done, from `progress` to the week starting
  * `weekKey`, as the starter goal's does (`nextStarterStage`): each week
- * before it not yet weighed is weighed by the days of `runDays` (the saved
- * runs' Lift3 days). A week at a stage with two running days moves the
- * ladder on, so the day the first weeks end stays where it was; a week
- * short of them repeats its stage, a week later; the week that makes three
+ * before it not yet weighed is weighed by `runs` (the saved runs, and the
+ * runs marked done by hand). A week at a stage with two days run in full
+ * (`countsForLadder`) moves the ladder on, so the day the first weeks end
+ * stays where it was; a week short of them repeats its stage, a week later; the week that makes three
  * in a row with no run steps it back one, two weeks later. Weeks from the
  * day the run-walk weeks end move nothing: the build after them counts from
- * that day (`newRunnerBuildMinutes`). `runDays` null: the runs couldn't be
+ * that day (`newRunnerBuildMinutes`). `runs` null: the runs couldn't be
  * read, and nothing is weighed, so a later read weighs those weeks.
  */
 export function advanceRunWalk(
   progress: RunWalkProgress,
   weekKey: string,
-  runDays: readonly string[] | null
+  runs: readonly DatedRun[] | null
 ): RunWalkProgress {
-  if (!runDays) return progress;
+  if (!runs) return progress;
   let at = progress;
   while (at.weighedTo < weekKey) {
     const week = at.weighedTo;
@@ -233,7 +233,7 @@ export function advanceRunWalk(
       at = { ...at, weighedTo: next };
       continue;
     }
-    const step = nextStarterStage(stage, week, runDays, at.stageStartedWeek);
+    const step = nextStarterStage(stage, week, runs, at.stageStartedWeek);
     at =
       step.stage > stage
         ? { until: at.until, stageStartedWeek: next, weighedTo: next }
@@ -280,10 +280,6 @@ export function runWalkProgressFor(input: {
     start,
     readWeek < weekKey ? readWeek : weekKey,
     input.runs
-      ? input.runs
-          .filter((run) => !!run?.date && isVolumeEligible(run))
-          .map((run) => run.date!)
-      : null
   );
   return moved.until < calendarUntil
     ? { ...moved, until: calendarUntil }

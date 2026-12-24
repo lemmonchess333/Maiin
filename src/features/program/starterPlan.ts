@@ -10,6 +10,8 @@ import {
   RUN_WALK_TEMPLATE_IDS,
   STARTER_NONSTOP_TEMPLATE_IDS,
 } from "@/lib/workoutTemplates";
+import type { DatedRun } from "./layoffDetection";
+import { countsForLadder, ranThatDay } from "./ranAllOfIt";
 
 /**
  * The starter goal (Run9's reopening): a new runner's plan to 30 minutes
@@ -21,8 +23,9 @@ import {
  * so the end has no date.
  *
  * What a week moving on does with the stage is here, as pure functions of
- * the stage and the days the runner's saved runs fall on. Placing a week's
- * runs is `scheduleStarterWeek` in `runScheduler.ts`.
+ * the stage and the runner's runs. Which of them count is decided in
+ * `ranAllOfIt.ts`. Placing a week's runs is `scheduleStarterWeek` in
+ * `runScheduler.ts`.
  */
 export const STARTER_STAGE_TEMPLATE_IDS = [
   ...RUN_WALK_TEMPLATE_IDS,
@@ -34,8 +37,9 @@ export const STARTER_STAGES = STARTER_STAGE_TEMPLATE_IDS.length;
 
 /**
  * Distinct running days in a week that make it done, the stage then moving on. Two of
- * three planned is enough; with two a week, both. A saved run outside the plan counts too, one
- * credit per day, so duplicate imports cannot advance the stage.
+ * three planned is enough; with two a week, both. Only a run that was run in full counts
+ * (`countsForLadder`), one outside the plan too, and one credit per day, so duplicate
+ * imports cannot advance the stage.
  */
 export const STARTER_RUNS_FOR_A_DONE_WEEK = 2;
 
@@ -118,42 +122,91 @@ export function starterStageRunDays(
   ].sort();
 }
 
-/** Where the starter stands once the week left behind is weighed. */
-export type StarterStep =
-  { finished: false; stage: number } | { finished: true; stage: number };
+/** What a stage's runs so far come to (`starterStageCredit`). */
+export interface StarterStageCredit {
+  /** The distinct days with a run that counts, oldest first. */
+  days: string[];
+  /** The day the stage was done, null while it isn't. */
+  doneOn: string | null;
+  /** The last stage has its runs, but none the runner said they ran all
+   *  of. */
+  needsYes: boolean;
+}
 
 /**
- * The stage for the week after the one starting `weekLeft`, given the days
- * the runner's saved runs fall on. Distinct days since this stage began
- * accumulate across weeks, so one available day does not block progress. The
- * last stage's done week finishes the goal. A week not done repeats the
+ * The runs counted for `stage` by the end of the week starting `weekKey`
+ * (`countsForLadder`, over `starterStageRunDays`'s window), and the day they
+ * made it done. The last stage is the goal itself, so it takes one "Yes"
+ * besides: a length alone can't say that 30 minutes held no walking.
+ */
+export function starterStageCredit(
+  stage: number,
+  runs: readonly DatedRun[],
+  weekKey: string,
+  stageStartedWeek = weekKey
+): StarterStageCredit {
+  const session = starterTemplateId(stage);
+  const daysOf = (counted: readonly DatedRun[]) =>
+    starterStageRunDays(
+      counted.flatMap((run) => (run.date ? [run.date] : [])),
+      weekKey,
+      stageStartedWeek
+    );
+  const counted = runs.filter((run) => countsForLadder(run, session));
+  const days = daysOf(counted);
+  const enough = days[STARTER_RUNS_FOR_A_DONE_WEEK - 1] ?? null;
+  if (enough === null || clampStarterStage(stage) < STARTER_STAGES)
+    return { days, doneOn: enough, needsYes: false };
+  const said = daysOf(counted.filter((run) => run.ranAll === "all"))[0];
+  if (!said) return { days, doneOn: null, needsYes: true };
+  return { days, doneOn: said > enough ? said : enough, needsYes: false };
+}
+
+/** Where the starter stands once the week left behind is weighed. */
+export type StarterStep =
+  | { finished: false; stage: number }
+  | { finished: true; stage: number; on: string };
+
+/**
+ * The stage for the week after the one starting `weekLeft`, given the
+ * runner's recent runs and marks (`withMarkedRuns`). Distinct days since this
+ * stage began accumulate across weeks, so one available day does not block
+ * progress. The last stage's done week finishes the goal, `on` the day it was
+ * done. A week not done repeats the
  * stage, except that the week completing a gap of
  * `STARTER_STEP_BACK_EMPTY_WEEKS` with no run steps it back one: once for a
- * gap, however long it grows, and never below the first.
+ * gap, however long it grows, and never below the first. A run that did not
+ * count still fills its week.
  *
- * `runDays` null means the runs could not be read: the stage holds, rather
+ * `runs` null means the runs could not be read: the stage holds, rather
  * than be weighed against a week that looks empty and isn't.
  *
- * The days are the most recent saved runs (`fetchRecentLayoff`'s window).
+ * They are the most recent saved runs (`fetchRecentLayoff`'s window).
  * A week weighed is never older than the weeks since the plan last moved,
  * so the window holds it unless more runs were saved since than it reads.
  */
 export function nextStarterStage(
   stage: number,
   weekLeft: string,
-  runDays: readonly string[] | null,
+  runs: readonly DatedRun[] | null,
   stageStartedWeek: string = weekLeft
 ): StarterStep {
   const current = clampStarterStage(stage);
-  if (!runDays) return { finished: false, stage: current };
-  if (
-    starterStageRunDays(runDays, weekLeft, stageStartedWeek).length >=
-    STARTER_RUNS_FOR_A_DONE_WEEK
-  ) {
+  if (!runs) return { finished: false, stage: current };
+  const { doneOn } = starterStageCredit(
+    current,
+    runs,
+    weekLeft,
+    stageStartedWeek
+  );
+  if (doneOn) {
     return current >= STARTER_STAGES
-      ? { finished: true, stage: current }
+      ? { finished: true, stage: current, on: doneOn }
       : { finished: false, stage: current + 1 };
   }
+  const runDays = runs.flatMap((run) =>
+    run.date && ranThatDay(run) ? [run.date] : []
+  );
   if (
     emptyWeeksEndingWith(runDays, weekLeft) === STARTER_STEP_BACK_EMPTY_WEEKS
   ) {

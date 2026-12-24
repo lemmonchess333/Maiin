@@ -67,6 +67,7 @@ import type {
   BlockDurationWeeks,
   BlockPace,
   ManualCompletion,
+  ManualMark,
   PrimaryGoal,
   ProgramState,
   ProgramSettings,
@@ -1890,13 +1891,12 @@ export function useProgram() {
    *
    * Eng2 call 2: `savedRunId` pairs the mark with a run done earlier in
    * the week ("Count Monday's run for this"), which then fills the
-   * planned run and is counted once.
+   * planned run and is counted once. `ranAll` is the answer to "Did you run
+   * all of it?", which a run-walk session's mark counts by
+   * (`countsForLadder`).
    */
   const markManualComplete = useCallback(
-    async (
-      runDayId: string,
-      pairing?: { savedRunId: string }
-    ): Promise<ProgramOutcome> => {
+    async (runDayId: string, mark?: ManualMark): Promise<ProgramOutcome> => {
       if (!programState?.runDays || !user) return FAILED;
       const targetIndex = programState.runDays.findIndex(
         (rd) => rd.id === runDayId
@@ -1945,7 +1945,7 @@ export function useProgram() {
         ...(programState.manualCompletions ?? {}),
         [runDayId]: {
           completedAt: new Date(),
-          ...(pairing ? { savedRunId: pairing.savedRunId } : {}),
+          ...mark,
         },
       };
 
@@ -1955,7 +1955,7 @@ export function useProgram() {
           commandId: generateInstanceId(),
           runDayId,
           completed: true,
-          ...(pairing ? { savedRunId: pairing.savedRunId } : {}),
+          ...mark,
         },
         (state) => ({
           ...state,

@@ -41,7 +41,6 @@ import {
   recoveryRaceOf,
   waitsOnRecovery,
 } from "./rollingAfterRecovery";
-import { isVolumeEligible } from "@/lib/runStatsEligibility";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import {
   comingBackOn,
@@ -101,12 +100,8 @@ import {
   type RunTuning,
   heldOverPlannedWeek,
 } from "./runScheduler";
-import {
-  clampStarterStage,
-  nextStarterStage,
-  starterStageRunDays,
-  STARTER_RUNS_FOR_A_DONE_WEEK,
-} from "./starterPlan";
+import { clampStarterStage, nextStarterStage } from "./starterPlan";
+import { withMarkedRuns } from "./ranAllOfIt";
 import {
   backFromPause,
   keepPause,
@@ -565,7 +560,7 @@ export interface NextRunWeek extends Pick<ProgramState, "runDays" | "runPlan"> {
 }
 
 /**
- * A starter plan's next week: the week left weighed by the runs saved in
+ * A starter plan's next week: the week left weighed by the runs done in
  * it (`nextStarterStage`), then the stage's session on the week's run days.
  * The week moved into, when it is today's, is built from today
  * (`starterWeekFrom`). The goal finishes as its last stage's done week is
@@ -575,23 +570,20 @@ function nextStarterWeek(
   current: ProgramState,
   next: { weekStart: string; date: string; plannedFrom?: string },
   weekSchedule: NonNullable<UserProfile["weekSchedule"]>,
-  recentRunDays: readonly string[] | null
+  recentRuns: readonly DatedRun[] | null
 ): NextRunWeek {
   const stage = current.runPlan?.stage ?? 1;
   const weekLeft = runWeekKeyOf(current);
   const startedWeek = current.runPlan?.stageStartedWeek ?? weekLeft;
   const step = weekLeft
-    ? nextStarterStage(stage, weekLeft, recentRunDays, startedWeek ?? weekLeft)
-    : { finished: false, stage: clampStarterStage(stage) };
-  if (step.finished && weekLeft && recentRunDays) {
+    ? nextStarterStage(stage, weekLeft, recentRuns, startedWeek ?? weekLeft)
+    : { finished: false as const, stage: clampStarterStage(stage) };
+  if (step.finished) {
     return {
       runDays: [],
       runPlan: undefined,
       raceBlock: null,
-      starterFinishedOn:
-        starterStageRunDays(recentRunDays, weekLeft, startedWeek ?? weekLeft)[
-          STARTER_RUNS_FOR_A_DONE_WEEK - 1
-        ] ?? next.date,
+      starterFinishedOn: step.on,
     };
   }
   const stageStartedWeek =
@@ -612,18 +604,6 @@ function nextStarterWeek(
         runPlan: starterRunPlan(step.stage, next.weekStart, stageStartedWeek),
       };
   return { ...week, raceBlock: null };
-}
-
-/** The days the recent runs that count fall on, which a starter week is
- *  weighed by. A run saved anyway, flagged invalid or too short counts
- *  nowhere (`isVolumeEligible`), so it moves no stage on: two 20-second
- *  mis-starts moved couch-to-5K's first stage on while Home said 0 of 3
- *  (engine audit, 30 November 2026, C8). */
-function runDaysOf(runs: readonly DatedRun[]): string[] {
-  return runs
-    .filter((run) => isVolumeEligible(run))
-    .map((run) => run.date)
-    .filter((day): day is string => !!day);
 }
 
 /**
@@ -653,8 +633,9 @@ export function withRecoveryWeekKey(
  * person is standing in, part gone: its race runs are planned from today,
  * as a plan made mid-week is (Run19).
  *
- * A starter week is weighed by the days of `recentRuns`; null or left out,
- * a starter's stage holds.
+ * A starter week, and a new runner's run-walk week, is weighed by
+ * `recentRuns` with the plan's runs marked done by hand beside them
+ * (`withMarkedRuns`, `countsForLadder`); null or left out, the stage holds.
  */
 export function nextRunWeek(
   current: ProgramState,
@@ -662,8 +643,8 @@ export function nextRunWeek(
   profile: UserProfile,
   recentLayoff: LayoffClass,
   /** The recent saved runs (`regenerateRacePlan`'s `recentRuns`), null
-   *  when they couldn't be read. A starter week is weighed by their days. */
-  recentRuns: readonly DatedRun[] | null = null,
+   *  when they couldn't be read. */
+  savedRuns: readonly DatedRun[] | null = null,
   /** The day they were read, when it is before `next`'s week: its weeks
    *  climb as if followed (`regenerateRacePlan`'s `recentRunsAsOf`). */
   recentRunsAsOf?: string
@@ -677,7 +658,7 @@ export function nextRunWeek(
       plan.pause,
       runWeekKeyOf(current) ??
         localWeekKey(addLocalDays(parseLocalDate(next.weekStart), -7)),
-      recentRuns ? runDaysOf(recentRuns) : null
+      savedRuns && withMarkedRuns(savedRuns, current)
     );
     const week = plannedRunWeek(
       {
@@ -691,7 +672,7 @@ export function nextRunWeek(
               comingBack: backFromPause(
                 plan.pause,
                 next.plannedFrom ?? next.date,
-                recentRuns
+                savedRuns
               ),
             },
       },
@@ -700,7 +681,7 @@ export function nextRunWeek(
       recentLayoff,
       // A starter goal's stage holds while its runs are eased: they are not
       // the stage's own.
-      plan.mode === "starter" && !runsAreOff(plan.pause) ? null : recentRuns,
+      plan.mode === "starter" && !runsAreOff(plan.pause) ? null : savedRuns,
       recentRunsAsOf
     );
     return paused
@@ -715,7 +696,7 @@ export function nextRunWeek(
     next,
     profile,
     recentLayoff,
-    recentRuns,
+    savedRuns,
     recentRunsAsOf
   );
 }
@@ -726,18 +707,14 @@ function plannedRunWeek(
   next: { weekStart: string; date: string; plannedFrom?: string },
   profile: UserProfile,
   recentLayoff: LayoffClass,
-  recentRuns: readonly DatedRun[] | null,
+  savedRuns: readonly DatedRun[] | null,
   recentRunsAsOf: string | undefined
 ): NextRunWeek {
   const weekSchedule = profile.weekSchedule ?? [];
   const runPlan = current.runPlan;
+  const recentRuns = savedRuns && withMarkedRuns(savedRuns, current);
   if (isStarterPlanRunning(current, profile)) {
-    return nextStarterWeek(
-      current,
-      next,
-      weekSchedule,
-      recentRuns ? runDaysOf(recentRuns) : null
-    );
+    return nextStarterWeek(current, next, weekSchedule, recentRuns);
   }
   // Eng3 call 3 (L1): a goal with no race date chosen during a race's
   // recovery waits for it. Its weeks until the Monday after the recovery
