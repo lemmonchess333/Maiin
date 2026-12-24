@@ -207,151 +207,161 @@ export default function TrialOffer() {
         paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
       }}
     >
-      <div className="flex-1 md:flex-none overflow-y-auto md:overflow-visible min-h-0 pt-5 pb-6 space-y-5">
-        <section className="space-y-3" aria-labelledby="trial-offer-heading">
-          <TrialPlanCard read={weekRead} today={today} words={planWords} />
-          <h1
-            id="trial-offer-heading"
-            className="text-h1 leading-tight tracking-tight font-extrabold text-balance"
-          >
-            {/* Where nothing is on sale, no trial is promised. */}
-            {TRIAL_OFFER_COPY.title(onSale && withTrial)}
-          </h1>
-          <p className="text-base text-muted-foreground">
-            {trialOfferLead({
-              proRace,
-              lifts: trainingKind(profile, plan).lifts,
-              freeWeekUsed,
-            })}
-          </p>
-          {/* The product beside its words (owner, 6 December 2026,
+      {/* The offer scrolls over a pinned footer. On a small phone with large
+          text the footer left one line of it, so there (in em, which
+          follows the text) the two scroll as one. */}
+      <div className="@container flex min-h-0 flex-1 flex-col md:flex-none">
+        <div className="flex min-h-0 flex-1 flex-col @max-[14em]:block @max-[14em]:overflow-y-auto">
+          <div className="flex-1 md:flex-none overflow-y-auto md:overflow-visible min-h-0 pt-5 pb-6 space-y-5 @max-[14em]:overflow-visible">
+            <section
+              className="space-y-3"
+              aria-labelledby="trial-offer-heading"
+            >
+              <TrialPlanCard read={weekRead} today={today} words={planWords} />
+              <h1
+                id="trial-offer-heading"
+                className="text-h1 leading-tight tracking-tight font-extrabold text-balance"
+              >
+                {/* Where nothing is on sale, no trial is promised. */}
+                {TRIAL_OFFER_COPY.title(onSale && withTrial)}
+              </h1>
+              <p className="text-base text-muted-foreground">
+                {trialOfferLead({
+                  proRace,
+                  lifts: trainingKind(profile, plan).lifts,
+                  freeWeekUsed,
+                })}
+              </p>
+              {/* The product beside its words (owner, 6 December 2026,
               DESIGN_GUIDE §14w): a meal photo being read, as tall as the
               list. Where the text is large enough that the list needs
               the whole width, the photo gives way. Its widest is in rem,
               as its height is: in px it stayed 124 wide wherever large
               text still left room for it (a wider phone, the iPhone Duo),
               and its caption overflowed the tile. */}
-          <div className="@container pt-1">
-            <div className="flex items-stretch gap-3">
-              <ScanTile className="min-h-[7rem] w-[32%] max-w-[7.75rem] shrink-0 @max-[16em]:hidden" />
-              <ul
-                aria-label="What Pro adds from your first day"
-                className="min-w-0 flex-1 space-y-2 self-center"
+              <div className="@container pt-1">
+                <div className="flex items-stretch gap-3">
+                  <ScanTile className="min-h-[7rem] w-[32%] max-w-[7.75rem] shrink-0 @max-[16em]:hidden" />
+                  <ul
+                    aria-label="What Pro adds from your first day"
+                    className="min-w-0 flex-1 space-y-2 self-center"
+                  >
+                    {dayOneBullets.map((line) => (
+                      <li key={line} className="flex items-start gap-2 text-sm">
+                        <Check
+                          className="size-4 text-primary mt-0.5 shrink-0"
+                          strokeWidth={3}
+                          aria-hidden="true"
+                        />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground leading-snug">
+                {TRIAL_OFFER_COPY.later}
+              </p>
+            </section>
+
+            {!onSale ? (
+              <ProNotOnSale />
+            ) : !plans || !selected ? (
+              <PlanPricesPending failed={failed} onRetry={retry} />
+            ) : (
+              <div className="space-y-4">
+                <PlanPicker
+                  plans={plans}
+                  selectedPlan={selectedPlan}
+                  onSelect={(plan) => {
+                    setSelectedPlan(plan);
+                    track("paywall_plan_selected", {
+                      source: SOURCE,
+                      selectedPlan: plan,
+                      platform,
+                    });
+                  }}
+                  disabled={loading || restoring}
+                />
+                <p className="text-xs text-muted-foreground leading-snug text-pretty">
+                  {FREE_KEEPS}
+                </p>
+                {withTrial && <TrialTimeline plan={selected} />}
+              </div>
+            )}
+
+            {error && (
+              <p
+                role="alert"
+                className="text-xs text-destructive-strong bg-destructive/10 rounded-lg px-3 py-2"
               >
-                {dayOneBullets.map((line) => (
-                  <li key={line} className="flex items-start gap-2 text-sm">
+                {error}
+              </p>
+            )}
+
+            <div className="space-y-2">
+              {platform === "ios" && onSale && (
+                <p className="text-micro text-muted-foreground text-center">
+                  Already purchased?{" "}
+                  <button
+                    type="button"
+                    onClick={() => void restore()}
+                    disabled={loading || restoring}
+                    className="inline-flex items-center min-h-11 px-1 underline underline-offset-2 disabled:opacity-50"
+                  >
+                    {restoring ? "Restoring…" : "Restore"}
+                  </button>
+                </p>
+              )}
+              <PaywallLegalLinks />
+            </div>
+          </div>
+
+          <footer className="shrink-0 border-t border-border pt-4 space-y-2">
+            {canBuy && (
+              <>
+                {withTrial && (
+                  <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
                     <Check
-                      className="size-4 text-primary mt-0.5 shrink-0"
+                      className="size-4 text-primary"
                       strokeWidth={3}
                       aria-hidden="true"
                     />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground leading-snug">
-            {TRIAL_OFFER_COPY.later}
-          </p>
-        </section>
-
-        {!onSale ? (
-          <ProNotOnSale />
-        ) : !plans || !selected ? (
-          <PlanPricesPending failed={failed} onRetry={retry} />
-        ) : (
-          <div className="space-y-4">
-            <PlanPicker
-              plans={plans}
-              selectedPlan={selectedPlan}
-              onSelect={(plan) => {
-                setSelectedPlan(plan);
-                track("paywall_plan_selected", {
-                  source: SOURCE,
-                  selectedPlan: plan,
-                  platform,
-                });
-              }}
-              disabled={loading || restoring}
-            />
-            <p className="text-xs text-muted-foreground leading-snug text-pretty">
-              {FREE_KEEPS}
-            </p>
-            {withTrial && <TrialTimeline plan={selected} />}
-          </div>
-        )}
-
-        {error && (
-          <p
-            role="alert"
-            className="text-xs text-destructive-strong bg-destructive/10 rounded-lg px-3 py-2"
-          >
-            {error}
-          </p>
-        )}
-
-        <div className="space-y-2">
-          {platform === "ios" && onSale && (
-            <p className="text-micro text-muted-foreground text-center">
-              Already purchased?{" "}
-              <button
-                type="button"
-                onClick={() => void restore()}
-                disabled={loading || restoring}
-                className="inline-flex items-center min-h-11 px-1 underline underline-offset-2 disabled:opacity-50"
-              >
-                {restoring ? "Restoring…" : "Restore"}
-              </button>
-            </p>
-          )}
-          <PaywallLegalLinks />
-        </div>
-      </div>
-
-      <footer className="shrink-0 border-t border-border pt-4 space-y-2">
-        {canBuy && (
-          <>
-            {withTrial && (
-              <p className="flex items-center justify-center gap-1.5 text-sm text-muted-foreground">
-                <Check
-                  className="size-4 text-primary"
-                  strokeWidth={3}
-                  aria-hidden="true"
+                    No payment due today
+                  </p>
+                )}
+                <Button
+                  variant="neutral"
+                  size="lg"
+                  fullWidth
+                  loading={loading}
+                  onClick={() => void startTrial()}
+                >
+                  {withTrial
+                    ? TRIAL_OFFER_COPY.start
+                    : getCheckoutCtaLabel(selected, false)}
+                </Button>
+                <RenewalDisclosure
+                  plan={selected}
+                  platform={platform}
+                  withTrial={withTrial}
                 />
-                No payment due today
-              </p>
+                <StepDetails failed={!!error} waiting={loading} />
+              </>
             )}
             <Button
-              variant="neutral"
-              size="lg"
+              variant={canBuy ? "ghost" : "secondary"}
+              size={canBuy ? "md" : "lg"}
               fullWidth
-              loading={loading}
-              onClick={() => void startTrial()}
+              className={canBuy ? "text-muted-foreground" : undefined}
+              disabled={loading}
+              onClick={goHome}
             >
-              {withTrial
-                ? TRIAL_OFFER_COPY.start
-                : getCheckoutCtaLabel(selected, false)}
+              {TRIAL_OFFER_COPY.notNow}
             </Button>
-            <RenewalDisclosure
-              plan={selected}
-              platform={platform}
-              withTrial={withTrial}
-            />
-            <StepDetails failed={!!error} waiting={loading} />
-          </>
-        )}
-        <Button
-          variant={canBuy ? "ghost" : "secondary"}
-          size={canBuy ? "md" : "lg"}
-          fullWidth
-          className={canBuy ? "text-muted-foreground" : undefined}
-          disabled={loading}
-          onClick={goHome}
-        >
-          {TRIAL_OFFER_COPY.notNow}
-        </Button>
-      </footer>
+          </footer>
+        </div>
+      </div>
     </div>
   );
 }

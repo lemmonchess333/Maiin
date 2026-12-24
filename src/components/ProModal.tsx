@@ -230,141 +230,150 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
       maxHeight="max-h-[92dvh]"
       dismissible={!loading}
     >
-      {/* Header strip — visual drag handle + close X. hideHeader on
+      <div className="@container flex min-h-0 flex-1 flex-col">
+        {/* Header strip — visual drag handle + close X. hideHeader on
           the primitive lets us own this layout; BottomSheet emits a
           sr-only Drawer.Title + Drawer.Description for SRs. */}
-      <div className="relative shrink-0 px-5 pt-3 pb-1">
-        <div
-          className="w-10 h-1 rounded-full sheet-handle mx-auto"
-          aria-hidden="true"
-        />
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close upgrade modal"
-          disabled={loading}
-          className="absolute top-2 right-3 size-11 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-40"
-        >
-          <X className="size-4" aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Scrollable body: the job that leads, drawn from the person's own
-          numbers where there are some, the rest a picture and a line each,
-          then the plans with what stays free under them. */}
-      <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-4">
-        <div className="space-y-2 pr-8">
-          <p className="text-xs font-semibold text-primary">Tropos Pro</p>
-          <h2 className="text-h2 font-extrabold leading-tight tracking-tight text-foreground text-balance">
-            {title}
-          </h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {words.sub}
-          </p>
+        <div className="relative shrink-0 px-5 pt-3 pb-1 @max-[14em]:min-h-[56px]">
+          <div
+            className="w-10 h-1 rounded-full sheet-handle mx-auto"
+            aria-hidden="true"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close upgrade modal"
+            disabled={loading}
+            className="absolute top-2 right-3 size-11 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-40"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
 
-        <ProJobLead
-          job={leadJob}
-          examples={examples}
-          meal={<ScanTile className="h-[176px]" />}
-        />
-        <ProJobRows jobs={otherJobs} examples={examples} />
+        {/* Scrollable body: the job that leads, drawn from the person's own
+          numbers where there are some, the rest a picture and a line each,
+          then the plans with what stays free under them. On a small phone
+          with large text the pinned footer left one line of it, so there
+          (in em, which follows the text) the two scroll as one, under a
+          header tall enough to keep the button clear of the close X. */}
+        <div className="flex min-h-0 flex-1 flex-col @max-[14em]:block @max-[14em]:overflow-y-auto">
+          <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-4 @max-[14em]:overflow-visible">
+            <div className="space-y-2 pr-8">
+              <p className="text-xs font-semibold text-primary">Tropos Pro</p>
+              <h2 className="text-h2 font-extrabold leading-tight tracking-tight text-foreground text-balance">
+                {title}
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {words.sub}
+              </p>
+            </div>
 
-        {/* Plan selector — shared with the Upgrade page. */}
-        {!onSale ? (
-          <ProNotOnSale />
-        ) : plans ? (
-          <div className="space-y-4">
-            <PlanPicker
-              plans={plans}
-              selectedPlan={selectedPlan}
-              onSelect={handlePlanSelect}
-              disabled={loading}
+            <ProJobLead
+              job={leadJob}
+              examples={examples}
+              meal={<ScanTile className="h-[176px]" />}
             />
-            <p className="text-xs text-muted-foreground leading-snug text-pretty">
-              {FREE_KEEPS}
-            </p>
-            {/* Sub1a trial transparency — lives in the scroll body so short
+            <ProJobRows jobs={otherJobs} examples={examples} />
+
+            {/* Plan selector — shared with the Upgrade page. */}
+            {!onSale ? (
+              <ProNotOnSale />
+            ) : plans ? (
+              <div className="space-y-4">
+                <PlanPicker
+                  plans={plans}
+                  selectedPlan={selectedPlan}
+                  onSelect={handlePlanSelect}
+                  disabled={loading}
+                />
+                <p className="text-xs text-muted-foreground leading-snug text-pretty">
+                  {FREE_KEEPS}
+                </p>
+                {/* Sub1a trial transparency — lives in the scroll body so short
                 phones and 2x text keep room for the plans above the footer. */}
-            {selected && withTrial ? <TrialTimeline plan={selected} /> : null}
+                {selected && withTrial ? (
+                  <TrialTimeline plan={selected} />
+                ) : null}
+              </div>
+            ) : (
+              <PlanPricesPending failed={pricesFailed} onRetry={retryPrices} />
+            )}
           </div>
-        ) : (
-          <PlanPricesPending failed={pricesFailed} onRetry={retryPrices} />
-        )}
-      </div>
 
-      {/* Sticky footer — CTA + disclosure + optional restore. */}
-      <div className="shrink-0 border-t border-border bg-background px-5 pt-3 pb-3 space-y-2">
-        {error ? (
-          <p
-            role="alert"
-            className="text-xs text-destructive-strong bg-destructive/10 rounded-lg px-3 py-2"
-          >
-            {error}
-          </p>
-        ) : null}
-        {notice ? (
-          <p
-            role="status"
-            className="text-xs text-foreground bg-muted rounded-lg px-3 py-2"
-          >
-            {notice}
-          </p>
-        ) : null}
+          {/* Sticky footer — CTA + disclosure + optional restore. */}
+          <div className="shrink-0 border-t border-border bg-background px-5 pt-3 pb-3 space-y-2">
+            {error ? (
+              <p
+                role="alert"
+                className="text-xs text-destructive-strong bg-destructive/10 rounded-lg px-3 py-2"
+              >
+                {error}
+              </p>
+            ) : null}
+            {notice ? (
+              <p
+                role="status"
+                className="text-xs text-foreground bg-muted rounded-lg px-3 py-2"
+              >
+                {notice}
+              </p>
+            ) : null}
 
-        {onSale && selected ? (
-          <>
-            {/* The app's primary button, as Upgrade's are: it was a
+            {onSale && selected ? (
+              <>
+                {/* The app's primary button, as Upgrade's are: it was a
                 purple-to-teal gradient. */}
-            <Button
-              size="lg"
-              fullWidth
-              onClick={handleCheckout}
-              disabled={loading}
-            >
-              {loading ? (
-                <>
-                  <Spinner
-                    size="sm"
-                    variant="inverse"
-                    label="Starting checkout"
-                  />
-                  <span>Starting checkout…</span>
-                </>
-              ) : (
-                <span>{ctaLabel}</span>
-              )}
-            </Button>
+                <Button
+                  size="lg"
+                  fullWidth
+                  onClick={handleCheckout}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <Spinner
+                        size="sm"
+                        variant="inverse"
+                        label="Starting checkout"
+                      />
+                      <span>Starting checkout…</span>
+                    </>
+                  ) : (
+                    <span>{ctaLabel}</span>
+                  )}
+                </Button>
 
-            {/* Directly beneath the button: what it charges, after the trial
+                {/* Directly beneath the button: what it charges, after the trial
                 when there is one, and that it renews. */}
-            <RenewalDisclosure
-              plan={selected}
-              platform={platform}
-              withTrial={withTrial}
-            />
-            <StepDetails failed={!!error} waiting={loading} />
-          </>
-        ) : onSale ? null : (
-          <Button size="lg" variant="secondary" fullWidth onClick={onClose}>
-            Close
-          </Button>
-        )}
+                <RenewalDisclosure
+                  plan={selected}
+                  platform={platform}
+                  withTrial={withTrial}
+                />
+                <StepDetails failed={!!error} waiting={loading} />
+              </>
+            ) : onSale ? null : (
+              <Button size="lg" variant="secondary" fullWidth onClick={onClose}>
+                Close
+              </Button>
+            )}
 
-        {showRestore ? (
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={handleRestore}
-              disabled={loading}
-              className="inline-flex items-center justify-center min-h-[44px] px-2 text-micro text-muted-foreground underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
-            >
-              Restore purchases
-            </button>
+            {showRestore ? (
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={handleRestore}
+                  disabled={loading}
+                  className="inline-flex items-center justify-center min-h-[44px] px-2 text-micro text-muted-foreground underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+                >
+                  Restore purchases
+                </button>
+              </div>
+            ) : null}
+
+            <PaywallLegalLinks />
           </div>
-        ) : null}
-
-        <PaywallLegalLinks />
+        </div>
       </div>
     </BottomSheet>
   );
