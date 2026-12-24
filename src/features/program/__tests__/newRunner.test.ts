@@ -419,8 +419,7 @@ describe("a new runner's runs after the run-walk weeks", () => {
           else if (own.templateId === "long_8k")
             expect(run.templateId).toBe("long_6k");
           // The 15% weekly hold reads the shorter long run beside it.
-          else if (own.type === "easy")
-            expect(run.type).toBe(own.type);
+          else if (own.type === "easy") expect(run.type).toBe(own.type);
           else expect(run).toEqual(own);
         }
       });
@@ -497,9 +496,10 @@ describe("a new runner's runs after the run-walk weeks", () => {
 
   it("are no one else's", () => {
     expect(newRunnerBuildMinutes("2026-10-26", null)).toBeNull();
-    // Week 7 holds a time trial in place of its tempo (Run24 (4)).
+    // Week 7 holds a time trial in place of its tempo (Run24 (4)), and a
+    // long run with race-pace blocks (B6).
     expect(plan("half", 16, null).weeks[6].map((r) => r.templateId)).toEqual([
-      "long_14k",
+      "long_14k_hmp",
       "easy_50",
       "time_trial_5k",
     ]);

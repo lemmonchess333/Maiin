@@ -388,6 +388,37 @@ export function isRunStepBackWeek(
   return last > 0 && isRampStepBack(weekIndex, last, totalWeeks);
 }
 
+/**
+ * B6: the weeks of a marathon's or a half's build whose long run holds
+ * race-pace blocks, counted back from the race: the week before the peak
+ * long run, then every second week before it over the whole build. A turn
+ * that falls on a step-back week goes to the week before it, so two are
+ * always at least two calendar weeks apart. Counted forward from the build's
+ * second half, and leaving out the time trials' weeks, a marathon block held
+ * one in 12, 14, 15, 17 and 18 weeks and none in 13.
+ *
+ * The count (three in a 12-week marathon, five in 18) is a Tropos heuristic
+ * on published plans, not a trial: a sub-3 marathon plan with several
+ * (runna.com/pace-guides/sub-3-marathon), an outline of Pfitzinger's
+ * (runningwithrock.com/pfitzinger-marathon-plan), and every two to three
+ * weeks late in a block (running-evidence.md, 5.16).
+ */
+export function racePaceLongWeeks(input: {
+  /** The ramp's last week, whose long run is the block's longest. */
+  lastRampWeek: number;
+  isBuild: (week: number) => boolean;
+  stepsBack: (week: number) => boolean;
+}): number[] {
+  const weeks: number[] = [];
+  let w = input.lastRampWeek - 1;
+  while (input.isBuild(w)) {
+    if (input.stepsBack(w)) w -= 1;
+    if (input.isBuild(w)) weeks.unshift(w);
+    w -= 2;
+  }
+  return weeks;
+}
+
 /** Run9 phase-3 (Slice B) — the taper-safe FLOOR, in weeks, per distance.
  *
  *  Floor = taperWeeks + 1 (locked 2026-05-29). Below this there isn't even

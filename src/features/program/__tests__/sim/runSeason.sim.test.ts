@@ -88,8 +88,9 @@ const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {};
  *   within a quarter of it, 166 minutes after 139 where it was 163 after
  *   129 (`volume-jump`), and the 10K's own sharpener, 4 × 1 km at 10K pace,
  *   holds their first taper week at 94 minutes of the build's 180, where
- *   8 × 400 m held 90 of 182 (`taper-cut`). Sub-3:30 keeps its
- *   `volume-jump` with a second quality day.
+ *   8 × 400 m held 90 of 182 (`taper-cut`). Sub-3:30 kept its
+ *   `volume-jump` with a second quality day until B6: a week whose long run
+ *   holds race-pace blocks has one session beside it, and is shorter.
  * - F4 `lift:misses`: the lifting side's, on a hybrid.
  */
 const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
@@ -100,7 +101,7 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      the week after a cutback is over a quarter on it, as every race plan's
      are. */
   "older-half-runner": ["spike", "volume-jump"],
-  "sub-3-30": ["spike", "volume-jump"],
+  "sub-3-30": ["spike"],
   "fit-short-runway": ["spike"],
   "sick-six-weeks": ["spike", "volume-jump"],
   "new-runner-marathon": ["long-share", "spike", "volume-jump"],

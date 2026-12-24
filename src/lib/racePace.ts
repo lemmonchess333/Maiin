@@ -17,8 +17,8 @@ import {
 import type {
   RaceDistance,
   RoadRaceDistance,
+  RunPlan,
 } from "@/features/program/programTypes";
-import type { RunPlan } from "@/features/program/runScheduler";
 import {
   goalPaceHeldBack,
   paceTableFromFitness,

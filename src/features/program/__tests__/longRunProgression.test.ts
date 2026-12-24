@@ -155,8 +155,9 @@ describe("LONG_RUN_TIERS ↔ RUN_TEMPLATES", () => {
     // Run24 (6): `long_15k` and `long_25k` stay in the registry so a plan
     // that holds them still reads; the 2 km ladder climbs past them.
     // Run24 (5): a long run with race-pace blocks is a plain rung's twin,
-    // held in place of it in a later build week; each twin's rung is one
-    // the plans reach, and every twin a plan holds is one of the ladders'.
+    // held in place of it in a build week, so a rung is reached by either
+    // (B6); each twin's rung is one the plans reach, and every twin a plan
+    // holds is one of the ladders'.
     // A3: 7 and 9 km are a new runner's first plan's (`newRunnerReturns`).
     const retired = OFF_LADDER_RUN_TEMPLATE_IDS;
     const isTwin = (id: string) =>
@@ -172,9 +173,9 @@ describe("LONG_RUN_TIERS ↔ RUN_TEMPLATES", () => {
         .map(([id]) => id)
     );
     const emitted = emittedLongIds();
-    expect(new Set([...emitted].filter((id) => !isTwin(id)))).toEqual(
-      reachable
-    );
+    const rungOf = (id: string) =>
+      isTwin(id) ? `long_${LONG_KM_BY_ID.get(id)}k` : id;
+    expect(new Set([...emitted].map(rungOf))).toEqual(reachable);
     const twins = new Set([
       ...RACE_PACE_LONG_LADDERS.marathon,
       ...RACE_PACE_LONG_LADDERS.half,

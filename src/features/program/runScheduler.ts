@@ -39,6 +39,7 @@ import {
   TIME_ON_FEET_LONG_MINUTES,
   timeOnFeetLongId,
 } from "@/lib/workoutTemplates";
+import { buildTempoAtRacePace } from "@/lib/racePace";
 import {
   breaksInRuns,
   trialWaits,
@@ -124,6 +125,7 @@ import {
   startsPartway,
   TAPER_WEEKS_BY_DISTANCE,
   trainingWeeksOf,
+  racePaceLongWeeks,
 } from "./runPlanTiming";
 export {
   clampPlanWeek,
@@ -2916,22 +2918,44 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           distance: input.raceGoal.distance,
           difficulty: tuning.difficulty,
         };
+        const flavoursOf = (k: number) =>
+          qualityFlavoursForWeek({
+            weekIndex: k,
+            phase: phaseOf(k),
+            ...rules,
+            secondQuality: secondQualityIn(k),
+          });
+        /** B6: which of week `k`'s two sessions its race-pace long run
+         *  makes easy (`easedBesideRacePace`), null for a week with one or
+         *  with no such long run. */
+        const easedIn = (k: number): "tempo" | "intervals" | null => {
+          if (!racePaceWeeks.has(k)) return null;
+          const known = racePaceEased.get(k);
+          if (known !== undefined) return known;
+          const eased =
+            flavoursOf(k).length < 2 || holdsNoQuality(k)
+              ? null
+              : !trialWeeks.has(k) &&
+                  tempoRunsAtRacePace(k, sessionOf("tempo", true, k))
+                ? "tempo"
+                : "intervals";
+          racePaceEased.set(k, eased);
+          return eased;
+        };
         /* Run20: the highest rung each ladder reached in the block's
            earlier weeks, walked under the same rules, so the first session
            of each kind is its first rung and a regenerated week climbs on
            from where the plan had got to; and how many of the week's
            families' turns they took (Run24 (5)). */
-        const ladderBefore = (flavour: "tempo" | "intervals") => {
+        const ladderBefore = (
+          flavour: "tempo" | "intervals",
+          at: number
+        ): { highest: number; turns: number } => {
           const tiers = flavour === "tempo" ? TEMPO_TIERS : INTERVAL_TIERS;
           let highest = -1;
           let turns = 0;
-          for (let k = 0; k < w; k++) {
-            const planned = qualityFlavoursForWeek({
-              weekIndex: k,
-              phase: phaseOf(k),
-              ...rules,
-              secondQuality: secondQualityIn(k),
-            });
+          for (let k = 0; k < at; k++) {
+            const planned = flavoursOf(k);
             if (!planned.includes(flavour)) continue;
             // Run24 (4): a week's time trial takes its tempo, or its one
             // quality session, which then climbs nothing and takes no
@@ -2945,6 +2969,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             // took a family's turn, so a beginner's first session of each
             // kind is its first family's, at its first rung (Run24 (8)).
             if (holdsNoQuality(k)) continue;
+            // B6: the session a race-pace long run's week holds easy waits
+            // for its flavour's next week.
+            if (easedIn(k) === flavour) continue;
             turns += 1;
             const id = qualityTemplateId({
               ...ladder,
@@ -2964,9 +2991,10 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         const sessionOf = (
           flavour: "tempo" | "intervals",
           /** The week holds a tempo's turn as well. */
-          besideTempo: boolean
-        ) => {
-          const before = ladderBefore(flavour);
+          besideTempo: boolean,
+          at = w
+        ): string => {
+          const before = ladderBefore(flavour, at);
           const families = (
             trail
               ? trailFamilies(descentHeavy)
@@ -2975,7 +3003,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           const rung = qualityTemplateId({
             ...ladder,
             flavour,
-            weekIndex: w,
+            weekIndex: at,
             highestBefore: before.highest,
           });
           const session = librarySessionId(
@@ -3241,15 +3269,14 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       if (fits(at)) trialWeeks.add(at);
     }
   }
-  /* Run24 (5), deep dive D5: a marathon's or a half's later build weeks
-     hold a session of their own at race pace, a long run with blocks at it
-     (`racePaceLongTemplateId`: 2 or 3 x 3 km), every other week from the
-     build's second half, in place of the plain long run. It is the same
-     distance and minutes, so the week runs as far and the weekly hold is
-     the plain run's. Not in a step-back week, the ramp's last (the peak
-     long run stays easy), nor a time trial's, nor a new runner's, a
-     detrained, compressed or gentler block. The order and the turns are a
-     Tropos heuristic. */
+  /* Run24 (5), deep dive D5: a marathon's or a half's build weeks hold a
+     session of their own at race pace, a long run with blocks at it
+     (`racePaceLongTemplateId`), in place of the plain long run, counted
+     back from the race (B6, `racePaceLongWeeks`). It is the same distance
+     and minutes, so the week runs as far and the weekly hold is the plain
+     run's. Not in a step-back week, nor the ramp's last (the peak long run
+     stays easy), nor a new runner's, a detrained, compressed or gentler
+     block. */
   const racePaceRace =
     !ladder.inTime &&
     (input.raceGoal.distance === "marathon" ||
@@ -3265,18 +3292,16 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     !belowFloor &&
     tuning.difficulty !== "gentler"
   ) {
-    const build = Array.from({ length: blockWeeks }, (_, w) => w).filter(
-      (w) => phaseOf(w) === "build"
-    );
-    const from = (build[0] ?? 0) + Math.floor(build.length / 2);
-    let turn = 0;
-    for (const w of build) {
-      if (w < from || stepsBack(w) || w === lastRampWeek || trialWeeks.has(w))
-        continue;
-      if (turn % 2 === 0) racePaceWeeks.add(w);
-      turn += 1;
-    }
+    for (const w of racePaceLongWeeks({
+      lastRampWeek,
+      isBuild: (k) => k >= 0 && phaseOf(k) === "build",
+      stepsBack,
+    }))
+      racePaceWeeks.add(w);
   }
+  /** B6: the session week `w` runs easy when its long run holds race-pace
+   *  blocks (`easedBesideRacePace`), by flavour, once asked. */
+  const racePaceEased = new Map<number, "tempo" | "intervals" | null>();
   /* Run26 (2): an ultra's back-to-back weeks (`BACK_TO_BACK_WEEKS`): its
      last build weeks before the taper, counting back from the peak, never
      a step-back week, where the week has a run day beside the long run.
@@ -3309,7 +3334,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
    *  Eng1 call 12 made the blocks the only race pace a long run holds; read
    *  from every run of the week, a climb that held one easy run or session
    *  short kept the long run plain in every week that would hold them, so a
-   *  runner with a starting point (every plan since R5) never ran them. */
+   *  runner with a starting point (every plan since R5) never ran them.
+   *  B6: a climb held short keeps them out for a runner still building the
+   *  habit. A regular runner's long run is often a rung or two under the
+   *  ramp's all the way to the taper, so the sub-3:30 marathoner whose
+   *  plans this session is for ran none; theirs holds the blocks of the
+   *  distance they do run, fewer kilometres in a shorter run. Who counts as
+   *  regular is their own answer, and the rule is a Tropos heuristic. */
   const withRacePaceLong = (
     week: ScheduledRunDay[],
     w: number
@@ -3318,24 +3349,35 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       !racePaceRace ||
       !racePaceWeeks.has(w) ||
       longHeldBack.has(w) ||
-      week.some((run) => run.type === "long" && run.trainingBasis) ||
+      (baseline?.experience !== "regular" &&
+        week.some((run) => run.type === "long" && run.trainingBasis)) ||
       returnWeekOf(comingBack, week[0]?.weekKey ?? "") !== null
     )
       return week;
-    return week.map((run) => {
-      if (run.type !== "long" || run.userOverride) return run;
-      const templateId = racePaceLongTemplateId(run.templateId, racePaceRace);
-      return templateId
-        ? {
-            ...run,
-            templateId,
-            id: generateScheduledRunId(
-              { dayIndex: run.dayIndex, templateId },
-              run.weekKey!
-            ),
-          }
-        : run;
+    const long = week.find((run) => run.type === "long" && !run.userOverride);
+    const twin = long && racePaceLongTemplateId(long.templateId, racePaceRace);
+    if (!twin) return week;
+    const eased = easedBesideRacePace(week, w);
+    const as = (
+      run: ScheduledRunDay,
+      templateId: string,
+      type: ScheduledRunDay["type"]
+    ): ScheduledRunDay => ({
+      ...run,
+      templateId,
+      type,
+      id: generateScheduledRunId(
+        { dayIndex: run.dayIndex, templateId },
+        run.weekKey!
+      ),
     });
+    return week.map((run) =>
+      run === long
+        ? as(run, twin, "long")
+        : run === eased
+          ? as(run, easyInPlaceOf(run.templateId), "easy")
+          : run
+    );
   };
 
   /* Eng3 call 5 (running 13): the breaks between the runs, for the time
@@ -4167,6 +4209,56 @@ function withTimeTrial(
         }
       : run
   );
+}
+
+/** Whether build week `w`'s tempo runs at race pace (`racePaceWork`): a
+ *  tempo's blocks, never a progression run's finish or cruise intervals. */
+const tempoRunsAtRacePace = (w: number, templateId: string): boolean =>
+  !!RUN_TEMPLATES.find((t) => t.id === templateId)?.config.tempo &&
+  buildTempoAtRacePace(w, templateId);
+
+/**
+ * B6: the session that is run easy in a week whose long run holds race-pace
+ * blocks. Those blocks are a hard session, so a week with two others keeps
+ * one of them: the tempo gives way where it would be at race pace too
+ * (`tempoRunsAtRacePace`), else the repeats do, and a time trial stays. A
+ * week with one other keeps it. Holding such a week to two hard runs, and
+ * which one gives way, are Tropos heuristics.
+ */
+function easedBesideRacePace(
+  week: readonly ScheduledRunDay[],
+  w: number
+): ScheduledRunDay | null {
+  const hard = week.filter(
+    (run) => run.type === "tempo" || run.type === "intervals"
+  );
+  if (hard.length < 2) return null;
+  const may = hard.filter(
+    (run) => !run.userOverride && !run.templateId.startsWith("time_trial")
+  );
+  const trial = hard.some((run) => run.templateId.startsWith("time_trial"));
+  return (
+    (trial
+      ? undefined
+      : may.find((run) => tempoRunsAtRacePace(w, run.templateId))) ??
+    may.find((run) => run.type === "intervals") ??
+    null
+  );
+}
+
+/**
+ * The easy run that takes a session's place, of its length: the longest
+ * everyday easy rung (30 to 50 minutes) not past the session's minutes. B6:
+ * the second session of a week whose long run holds race-pace blocks.
+ */
+function easyInPlaceOf(sessionId: string): string {
+  const minutes =
+    RUN_TEMPLATES.find((t) => t.id === sessionId)?.estimatedDuration ??
+    EASY_BASE_MINUTES;
+  const everyday = EASY_RUN_TIERS.filter((t) => t.minutes <= 50);
+  return (
+    [...everyday].reverse().find((t) => t.minutes <= minutes) ?? everyday[0]
+  ).id;
 }
 
 /** A rolling run's level in one week: the long run's rung, an easy run's

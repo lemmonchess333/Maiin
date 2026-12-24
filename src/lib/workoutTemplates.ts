@@ -205,14 +205,14 @@ export const OFF_LADDER_RUN_TEMPLATE_IDS: ReadonlySet<string> = new Set([
 /**
  * Run24 (5), deep dive D5: the long-run rungs that have a race-pace twin
  * (`racePaceLongTemplateId`), by race. A marathon's from 16 km, so its
- * easy running before the blocks is 8 km or more, and a half's from 14 km.
- * The rungs past them have none, so a plan that holds one keeps it plain.
+ * easy running before the blocks is 8 km or more, and a half's from 14 km
+ * to the 30 km a strong half runner's plan reaches (B6).
  */
 export const RACE_PACE_LONG_RUNGS_KM: Readonly<
   Record<RacePaceBlocks["race"], readonly number[]>
 > = {
   marathon: [16, 18, 20, 22, 24, 26, 28, 30, 32],
-  half: [14, 16, 18, 20, 22, 24],
+  half: [14, 16, 18, 20, 22, 24, 26, 28, 30],
 };
 
 /** The id of a long-run rung's race-pace twin. */
@@ -220,25 +220,44 @@ const racePaceLongId = (km: number, race: RacePaceBlocks["race"]) =>
   `long_${km}k_${race === "marathon" ? "mp" : "hmp"}`;
 
 /**
- * Run24 (5): a long run's blocks at race pace, by its distance. Blocks of
- * 3 km, about 13 to 21 minutes from a 3-hour to a 5-hour marathon, inside
- * the lock's 15 to 20; three of them in a marathon's long run from 22 km,
- * two below it and in a half's, whose pace is harder to hold; 1 km easy
- * between; and 2 km easy to finish from 18 km, 1 km under it. A Tropos
- * heuristic, conservative beside Pfitzinger's (up to 16 km at marathon pace
- * in a 29 km run).
+ * Run24 (5): a long run's blocks at race pace, by its distance, so they grow
+ * as the long run does (B6). A marathon's go from 6 km in a 16 km run to
+ * 12 km at 26 km and 16 km at 32 km: "about 5 km to 12 to 16 km" for a
+ * recreational runner (running-evidence.md, 5.16), and under Daniels' limit
+ * of 110 minutes for one run (5.6). A half's stop at 8 km, whose pace is
+ * harder to hold. 1 km is easy between them; the end is 2 km easy from 18 km
+ * up, 1 km under it. How the kilometres are cut into blocks is a Tropos
+ * heuristic.
  */
+const RACE_PACE_BLOCKS: Readonly<
+  Record<
+    RacePaceBlocks["race"],
+    readonly { fromKm: number; reps: number; blockKm: number }[]
+  >
+> = {
+  marathon: [
+    { fromKm: 32, reps: 2, blockKm: 8 },
+    { fromKm: 30, reps: 2, blockKm: 7 },
+    { fromKm: 26, reps: 3, blockKm: 4 },
+    { fromKm: 24, reps: 2, blockKm: 5 },
+    { fromKm: 22, reps: 3, blockKm: 3 },
+    { fromKm: 20, reps: 2, blockKm: 4 },
+    { fromKm: 0, reps: 2, blockKm: 3 },
+  ],
+  half: [
+    { fromKm: 20, reps: 2, blockKm: 4 },
+    { fromKm: 0, reps: 2, blockKm: 3 },
+  ],
+};
+
 function racePaceBlocksFor(
   km: number,
   race: RacePaceBlocks["race"]
 ): RacePaceBlocks {
-  return {
-    race,
-    reps: race === "marathon" && km >= 22 ? 3 : 2,
-    blockKm: 3,
-    floatKm: 1,
-    finishKm: km >= 18 ? 2 : 1,
-  };
+  const { reps, blockKm } = RACE_PACE_BLOCKS[race].find(
+    (row) => km >= row.fromKm
+  )!;
+  return { race, reps, blockKm, floatKm: 1, finishKm: km >= 18 ? 2 : 1 };
 }
 
 /** A long-run rung's race-pace twin: the same distance and minutes, so a

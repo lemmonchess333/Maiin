@@ -95,9 +95,9 @@ w18 2026-07-06  build, plan week 17 of 25  counted 2/5  plan 258 min, long 18.0 
   runner  VDOT 32.01 · fitness 153 min · easy own 7:14–8:07, prescribed none
 w19 2026-07-13  build, plan week 18 of 25  counted 3/4  plan 267 min, long 20.0 km, quality 1
   planned Mon:easy_30_strides · Wed:cruise_3x10 · Fri:easy_20 · Sun:long_20k_mp
-  ran     Mon easy_30_strides 4.0 km/30 min 7:28 · Fri easy_20 2.6 km/20 min 7:38 · Sun long_20k_mp 20.0 km/146 min 7:19
-  week    196 min · 26.6 km · easy 80% · longest ×1.11 the month's
-  runner  VDOT 32.29 · fitness 163 min · easy own 7:12–8:04, prescribed none
+  ran     Mon easy_30_strides 4.0 km/30 min 7:28 · Fri easy_20 2.6 km/20 min 7:38 · Sun long_20k_mp 20.0 km/144 min 7:11
+  week    194 min · 26.6 km · easy 73% · longest ×1.11 the month's
+  runner  VDOT 32.29 · fitness 162 min · easy own 7:12–8:04, prescribed none
   · 2026-07-13: server flagged the week of 2026-07-06 as fallen behind
 w20 2026-07-20  build, plan week 19 of 25  counted 5/5  plan 269 min, long 20.0 km, quality 1
   planned Mon:easy_20 · Tue:easy_20 · Wed:4x4min · Fri:easy_20 · Sun:long_20k
@@ -108,12 +108,12 @@ w21 2026-07-27  build, plan week 20 of 25  counted 3/4  plan 279 min, long 20.0 
   planned Mon:easy_30_strides · Wed:progression_60 · Fri:easy_20 · Sun:long_20k_mp
   ran     Mon easy_30_strides 3.9 km/30 min 7:36 · Wed progression_60 8.5 km/60 min 7:04 · Fri easy_20 2.6 km/20 min 7:38
   week    110 min · 15.1 km · easy 81% · longest ×0.42 the month's
-  runner  VDOT 32.44 · fitness 168 min · easy own 7:00–7:51, prescribed none
+  runner  VDOT 32.44 · fitness 168 min · easy own 7:00–7:52, prescribed none
 w22 2026-08-03  build, plan week 21 of 25  counted 4/5  plan 276 min, long 20.0 km, quality 1
   planned Mon:easy_20 · Tue:easy_20 · Wed:5x4min · Fri:easy_20 · Sun:long_20k
   ran     Mon easy_20 2.6 km/20 min 7:39 · Wed 5x4min 7.3 km/47 min 6:29 · Fri easy_20 2.6 km/20 min 7:34 · Sun long_20k 20.0 km/152 min 7:35
   week    239 min · 32.5 km · easy 92% · longest ×1.00 the month's
-  runner  VDOT 32.81 · fitness 181 min · easy own 7:05–7:57, prescribed none
+  runner  VDOT 32.81 · fitness 180 min · easy own 7:05–7:57, prescribed none
 w23 2026-08-10  taper, plan week 22 of 25  counted 5/5  plan 219 min, long 14.0 km, quality 1
   planned Mon:easy_20 · Tue:easy_20 · Wed:sharpener_marathon · Fri:easy_20 · Sun:long_14k
   ran     Mon easy_20 2.7 km/20 min 7:30 · Tue easy_20 2.6 km/20 min 7:34 · Wed sharpener_marathon 6.1 km/41 min 6:41 · Fri easy_20 2.7 km/20 min 7:32 · Sun long_14k 14.0 km/105 min 7:31
