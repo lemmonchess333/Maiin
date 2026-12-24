@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "sonner";
+import { toast as appToast } from "@/lib/toast";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { restoreRealTimers } from "@/test/fakeTimers";
 import type { Meal } from "@/hooks/useMeals";
@@ -818,5 +819,74 @@ describe("food daily log consistency", () => {
         meals: 0,
       })
     );
+  });
+});
+
+/* The online search failing said "Couldn’t search foods" in a toast across
+   the top foods the phone had just found. With foods to pick it is a line
+   under them; with none it is the toast, whose Log manually is the way on. */
+describe("the online search failing", () => {
+  const search = async (text: string, fetchMock: typeof fetch) => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <MemoryRouter>
+        <Food />
+      </MemoryRouter>
+    );
+    const input = screen.getByLabelText("What did you eat");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: text } });
+    return input;
+  };
+  const down = () => vi.fn(async () => Promise.reject(new Error("down")));
+
+  it("is a line under the foods found, and never a toast over them", async () => {
+    const error = vi.spyOn(toast, "error");
+    try {
+      const fetchMock = down();
+      await search("banana", fetchMock);
+      const line = await screen.findByText("Couldn’t search online for more.");
+      expect(screen.getByText("Banana")).toBeInTheDocument();
+      expect(error).not.toHaveBeenCalled();
+
+      // Retry asks again, says so, and the line goes once it works.
+      fetchMock.mockImplementation(
+        async () =>
+          ({ ok: true, json: async () => ({ products: [] }) }) as never
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      expect(line).toHaveTextContent("Searching online…");
+      await waitFor(() => expect(line).not.toBeInTheDocument());
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("Banana")).toBeInTheDocument();
+    } finally {
+      error.mockRestore();
+    }
+  });
+
+  it("is a toast with both ways on when nothing was found", async () => {
+    const error = vi.spyOn(toast, "error");
+    const dismiss = vi.spyOn(appToast, "dismiss");
+    try {
+      const input = await search("zzqxv", down());
+      await waitFor(() =>
+        expect(error).toHaveBeenCalledWith(
+          "Couldn’t search foods.",
+          expect.objectContaining({
+            action: expect.objectContaining({ label: "Retry" }),
+            cancel: expect.objectContaining({ label: "Log manually" }),
+          })
+        )
+      );
+      expect(screen.queryByText("Couldn’t search online for more.")).toBeNull();
+      // The next words are another search: the old one's error goes.
+      dismiss.mockClear();
+      fireEvent.change(input, { target: { value: "banana" } });
+      expect(dismiss).toHaveBeenCalledWith("food-off-error");
+    } finally {
+      error.mockRestore();
+      dismiss.mockRestore();
+    }
   });
 });

@@ -122,7 +122,7 @@ describe("ChallengeList — the weekly card across an account switch", () => {
       await screen.findByRole("button", { name: "Join challenge" })
     ).toBeInTheDocument();
     expect(screen.queryByText("You’re on the board")).toBeNull();
-    expect(screen.queryByText("1 of 2 sessions this week.")).toBeNull();
+    expect(screen.queryByText("1 of 2 lifts this week.")).toBeNull();
     expect(
       screen.queryByRole("list", { name: "Leading this week" })
     ).toBeNull();

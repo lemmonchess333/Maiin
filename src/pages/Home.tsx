@@ -813,7 +813,6 @@ export default function Home() {
       lifetimeRunCount,
     ]
   );
-  const weekSessionCount = weekSessions(weekCounts);
   const nextSession = nextSessionLine(session.next, session);
   // Relative time string for weight tile
   const weightRelativeTime = useMemo(
@@ -1043,6 +1042,7 @@ export default function Home() {
     () => trainingKind(profile, programState),
     [profile, programState]
   );
+  const weekSessionCount = weekSessions(weekCounts, planKind.runs);
   const firstWeekLifts = planKind.lifts;
   const firstWeekRuns = planKind.runs;
   const racePlanNeedsBuild =

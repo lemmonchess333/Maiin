@@ -924,23 +924,19 @@ function SpaceContent({ spaceId }: { spaceId: string | undefined }) {
                   }
                   accent={accent}
                   compact
+                  // A visitor's one action is Join, at the top of the page.
                   action={
-                    joined === false && !restricted
-                      ? {
-                          label: "Join space",
-                          onClick: () => void join(),
-                        }
-                      : joined !== true
-                        ? undefined
-                        : sessions.length > 0
-                          ? {
-                              label: "Share your last session",
-                              onClick: () => openComposer(true),
-                            }
-                          : {
-                              label: "Write a post",
-                              onClick: () => openComposer(false),
-                            }
+                    joined !== true
+                      ? undefined
+                      : sessions.length > 0
+                        ? {
+                            label: "Share your last session",
+                            onClick: () => openComposer(true),
+                          }
+                        : {
+                            label: "Write a post",
+                            onClick: () => openComposer(false),
+                          }
                   }
                 />
               ) : (

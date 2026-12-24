@@ -148,19 +148,6 @@ test.describe("food suggestion actions", () => {
     );
   }
 
-  /* The rig has no network, so the Open Food Facts fetch fails and
-     raises "Couldn't search foods." over the rows this spec exists to
-     film. Correct app behaviour, wrong thing to photograph. */
-  async function dismissSearchError(page: Page) {
-    await page
-      .getByRole("button", { name: /close|dismiss/i })
-      .last()
-      .click({ timeout: 1500 })
-      .catch(() => {});
-    await page.keyboard.press("Escape").catch(() => {});
-    await page.waitForTimeout(200);
-  }
-
   async function openComposer(page: Page) {
     await page.goto("food");
     await page
@@ -189,7 +176,8 @@ test.describe("food suggestion actions", () => {
     // showing the pantry-vs-local contrast that is the point here.
     await input.fill("chicken");
     await page.waitForTimeout(1500);
-    await dismissSearchError(page);
+    // The rig has no network: the foods stand, with one line under them
+    // saying the online search failed.
     await shootLightDark(page, "food-suggest-typed");
   });
 });

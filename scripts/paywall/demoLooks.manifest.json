@@ -3,7 +3,7 @@
   "screens": {
     "src/pages/Food.tsx": {
       "draws": "the Food page: its order, wheel to food log",
-      "look": "811cc03043e566b9"
+      "look": "3056754eab959ec4"
     },
     "src/components/food/FoodDateBar.tsx": {
       "draws": "the Food page's header row",
@@ -11,7 +11,7 @@
     },
     "src/components/food/FoodComposerCard.tsx": {
       "draws": "the field: pencil and camera",
-      "look": "c33280d87e250512"
+      "look": "65c680c7759edf92"
     },
     "src/components/food/FoodRow.tsx": {
       "draws": "a meal's row in the food log",

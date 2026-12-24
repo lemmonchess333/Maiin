@@ -255,3 +255,34 @@ export function computeWarmupProgress(
   const fraction = result.ready ? 1 : Math.min(clamped, 0.99);
   return { fraction, ready: result.ready };
 }
+
+/**
+ * What the gate is furthest from having, for the warmup bar's one line: a
+ * first weigh-in in the window, more weigh-ins, more days with food logged,
+ * or only the two weeks to pass. Someone who logs every meal and never
+ * weighs in sat at 0% with nothing to say why (audit, 23 December 2026).
+ *
+ * It names the thing and never a count of it: the window slides, so "3 of 8
+ * weigh-ins" would go down by itself (Nutr2 Q2, the numberless bar). Null
+ * once the gate is clear.
+ */
+export type WarmupNeed = "firstWeighIn" | "weighIns" | "food" | "time";
+
+export function warmupNeed(
+  result: Pick<
+    AdaptiveTdeeResult,
+    "ready" | "trustedDays" | "weighInCount" | "spanDays"
+  >
+): WarmupNeed | null {
+  if (result.ready) return null;
+  if (result.weighInCount === 0) return "firstWeighIn";
+  const { minTrustedDays, minWeighIns, minSpanDays } = ADAPTIVE_TDEE_DEFAULTS;
+  const food = result.trustedDays / minTrustedDays;
+  const weighIns = result.weighInCount / minWeighIns;
+  // One weigh-in spans no time at all, so until there are two the span's
+  // zero is a weigh-in short, not time.
+  const time =
+    result.weighInCount < 2 ? weighIns : result.spanDays / minSpanDays;
+  if (food < Math.min(weighIns, time)) return "food";
+  return weighIns <= time ? "weighIns" : "time";
+}

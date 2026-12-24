@@ -10,10 +10,24 @@ const read = (el: Element) =>
 describe("the week's count over its days", () => {
   it("says the sessions done of the plan's, the extra ones and the next", () => {
     const { container } = render(
-      <WeekSessions done={2} of={4} extra={1} next="Pull A tomorrow" />
+      <WeekSessions
+        done={2}
+        of={4}
+        extra={{ lifts: 0, runs: 1 }}
+        next="Pull A tomorrow"
+      />
     );
     expect(read(container)).toBe(
-      "2 of 4 sessions this week · +1 extraPull A tomorrow"
+      "2 of 4 sessions this week · +1 runPull A tomorrow"
+    );
+  });
+
+  it("names each sport done beyond the plan", () => {
+    const { container } = render(
+      <WeekSessions done={6} of={6} extra={{ lifts: 1, runs: 2 }} next={null} />
+    );
+    expect(read(container)).toBe(
+      "6 of 6 sessions this week · +1 lift · +2 runs"
     );
   });
 
@@ -26,10 +40,16 @@ describe("the week's count over its days", () => {
 
   it("holds the count's place while the sessions are read, never a zero", () => {
     const { container } = render(
-      <WeekSessions done={0} of={4} extra={2} counted={false} next={null} />
+      <WeekSessions
+        done={0}
+        of={4}
+        extra={{ lifts: 0, runs: 2 }}
+        counted={false}
+        next={null}
+      />
     );
     const held = container.querySelector("[data-week-pending]");
     expect(held).toHaveAttribute("aria-hidden", "true");
-    expect(screen.queryByText(/extra/)).toBeNull();
+    expect(screen.queryByText(/\+|run/)).toBeNull();
   });
 });

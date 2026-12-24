@@ -133,9 +133,6 @@ vi.mock("@/components/analytics/HybridLoadCard", () => ({
 vi.mock("@/components/analytics/RacePredictionsCard", () => ({
   default: () => <p>Race predictions</p>,
 }));
-vi.mock("@/components/analytics/AnalyticsTrends", () => ({
-  default: () => <section aria-label="Trends" />,
-}));
 
 import History from "../History";
 

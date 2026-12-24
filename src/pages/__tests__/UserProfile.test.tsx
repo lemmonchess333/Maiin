@@ -641,6 +641,37 @@ describe("the week card is one height, whatever it says", () => {
   });
 });
 
+/* The page said "Nothing yet." over "Nothing shared yet" (audit, 23
+   December 2026). The week card says it; under it, what will come here. */
+describe("a profile with nothing shared", () => {
+  it("says so once on your own, with the way to begin", async () => {
+    H.viewer = "alice";
+    seedFirestore({
+      "users/alice": { displayName: "Alice" },
+      "users/alice/public/profile": { displayName: "Alice" },
+    });
+    renderAt("/user/alice");
+    expect(
+      await screen.findByText("Share a session and it shows here")
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/^nothing|yet/i)).toHaveLength(1);
+    expect(
+      screen.getByRole("link", { name: "Start a workout" })
+    ).toHaveAttribute("href", "/program");
+  });
+
+  it("says so once on someone else's", async () => {
+    seedFirestore({
+      "users/alice/public/profile": { displayName: "Alice" },
+    });
+    renderAt("/user/alice");
+    expect(
+      await screen.findByText("When Alice shares a session, it shows here")
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/^nothing|yet/i)).toHaveLength(1);
+  });
+});
+
 describe("your own profile", () => {
   it("shows what other people see, so no private sessions", async () => {
     H.viewer = "alice";

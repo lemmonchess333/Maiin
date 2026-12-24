@@ -1,0 +1,275 @@
+/**
+ * The words of Progress's story: what each step says, with the numbers it
+ * says it from, in the person's own units.
+ */
+import { describe, expect, it } from "vitest";
+import { progressStory, type StoryInput } from "../progressStory";
+import { storyWords, type StoryUnits } from "../progressStoryWords";
+import {
+  account,
+  daysOn,
+  lifted,
+  ran,
+  storyDay,
+  type Sets,
+} from "@/test/storyAccount";
+
+const METRIC: StoryUnits = {
+  lift: "kg",
+  distance: "km",
+  bodyWeight: "kg",
+  todayKey: storyDay(0),
+};
+const plain = (text: string) => text.replace(/\u00a0/g, " ");
+
+function tell(over: Partial<StoryInput>, units: Partial<StoryUnits> = {}) {
+  const words = storyWords(progressStory(account(over))!, {
+    ...METRIC,
+    ...units,
+  });
+  return {
+    headline: plain(words.headline.map((p) => p.text).join("")),
+    coloured: words.headline.filter((p) => p.sport).map((p) => p.text),
+    evidence: plain(words.evidence),
+    rows: words.rows.map((r) =>
+      plain(`${r.name} | ${r.detail} | ${r.from ? `${r.from} → ` : ""}${r.to}`)
+    ),
+    hrefs: words.rows.map((r) => r.href),
+  };
+}
+
+const THREE = [1, 3, 5];
+const BASE: Sets = [
+  ["Bench Press", 60, 8],
+  ["Barbell Row", 50, 8],
+  ["Barbell Squat", 80, 5],
+];
+const DOWN: Sets = [
+  ["Bench Press", 55, 8],
+  ["Barbell Row", 45, 8],
+  ["Barbell Squat", 72.5, 5],
+];
+const months = (now: Sets, nowDays = daysOn(27, 0, THREE)) => [
+  ...daysOn(83, 28, THREE).map((n) => lifted(n, BASE)),
+  ...nowDays.map((n) => lifted(n, now)),
+];
+
+describe("stronger", () => {
+  const workouts = months([
+    ["Bench Press", 65, 8],
+    ["Barbell Row", 50, 10],
+    ["Barbell Squat", 85, 3],
+  ]);
+
+  it("shows what each lift was and is, in the fewest true words", () => {
+    const told = tell({ workouts });
+    expect(told.headline).toBe("You’re stronger than a month ago");
+    expect(told.coloured).toEqual(["stronger"]);
+    expect(told.evidence).toBe("2 of 3 lifts went up in the last 4 weeks.");
+    expect(told.rows).toEqual([
+      expect.stringMatching(/^Bench Press \| 8 reps · since .+ \| 60 → 65 kg$/),
+      expect.stringMatching(
+        /^Barbell Row \| At 50 kg · since .+ \| 8 → 10 reps$/
+      ),
+    ]);
+    expect(told.hrefs[0]).toBe("/history/exercise/Bench%20Press");
+  });
+
+  it("speaks pounds to someone who lifts in them", () => {
+    expect(tell({ workouts }, { lift: "lbs" }).rows[0]).toMatch(
+      /→ \d+(\.\d)? lb$/
+    );
+  });
+
+  it("names a single lift", () => {
+    const told = tell({
+      workouts: months([["Bench Press", 65, 8], BASE[1], BASE[2]]),
+    });
+    expect(told.headline).toBe("You’re stronger on Bench Press");
+    expect(told.evidence).toBe("1 of 3 lifts went up in the last 4 weeks.");
+  });
+
+  it("compares with the start for someone who has no month before", () => {
+    const told = tell({
+      workouts: [
+        lifted(20, BASE),
+        lifted(13, BASE),
+        lifted(3, [
+          ["Bench Press", 65, 8],
+          ["Barbell Row", 55, 8],
+        ]),
+      ],
+    });
+    expect(told.headline).toBe("You’re stronger than when you started");
+    expect(told.evidence).toBe("Both lifts went up since you first did them.");
+  });
+});
+
+describe("running", () => {
+  const easy = [
+    ...daysOn(83, 28, THREE).map((n) =>
+      ran(n, 6, 370, { heartRate: { averageBpm: 143 } })
+    ),
+    ...daysOn(27, 0, THREE).map((n) =>
+      ran(n, 6, 358, { heartRate: { averageBpm: 143 } })
+    ),
+  ];
+
+  it("says the effort was the same only when it was measured", () => {
+    const told = tell({ runs: easy });
+    expect(told.headline).toBe("Your easy runs are getting faster");
+    expect(told.evidence).toBe(
+      "12 easy runs at 143 bpm, no harder than the 12 before."
+    );
+    expect(told.rows).toEqual([
+      "Easy pace | Average over 4 weeks | 6:10 → 5:58 /km",
+    ]);
+    expect(
+      tell({ runs: easy.map((r) => ({ ...r, heartRate: undefined })) }).evidence
+    ).toBe("12 easy runs in 4 weeks, against 12 in the 4 before.");
+  });
+
+  it("speaks miles to someone who runs in them", () => {
+    expect(tell({ runs: easy }, { distance: "mi" }).rows[0]).toMatch(/\/mi$/);
+  });
+
+  it("says the longest run, and what it beat", () => {
+    const told = tell({
+      runs: [
+        ...daysOn(83, 9, [2]).map((n) => ran(n, 10, 370)),
+        ran(3, 14, 375, { activityType: "long" }),
+      ],
+    });
+    expect(told.headline).toBe("Your longest run yet");
+    expect(told.evidence).toBe("You ran it on Sunday 20 December.");
+    expect(told.rows[0]).toMatch(
+      /^Longest run \| Since .+ \| 10\.0 → 14\.0 km$/
+    );
+    expect(told.hrefs[0]).toBe("/run/run-3");
+  });
+
+  it("puts lifting and running in one sentence", () => {
+    const told = tell({
+      workouts: months([
+        ["Bench Press", 65, 8],
+        ["Barbell Row", 55, 8],
+        ["Barbell Squat", 85, 5],
+      ]),
+      runs: easy,
+    });
+    expect(told.headline).toBe("You’re stronger and faster this month");
+    expect(told.coloured).toEqual(["stronger", "faster"]);
+    expect(told.evidence).toBe(
+      "All 3 lifts went up in the last 4 weeks. Your easy runs got faster."
+    );
+    // Two lifts and the run, so both halves of the claim are on show.
+    expect(told.rows).toHaveLength(3);
+    expect(told.rows[2]).toMatch(/^Easy pace/);
+  });
+});
+
+describe("the first weeks", () => {
+  it("counts one session and several", () => {
+    const one = tell({ workouts: [lifted(1, BASE)] });
+    expect(one.headline).toBe("Your first session is in");
+    expect(one.evidence).toBe(
+      "Repeat a lift for two weeks and this page shows if it moved."
+    );
+    const two = tell({ workouts: [lifted(3, BASE)], runs: [ran(1, 3.2, 400)] });
+    expect(two.headline).toBe("Your first 2 sessions are in");
+    expect(two.rows).toEqual([
+      "Bench Press | Top set · 20 December | 60 kg × 8",
+      "Barbell Row | Top set · 20 December | 50 kg × 8",
+      "Your run | 22 December | 3.2 km",
+    ]);
+  });
+
+  it("talks to a runner about running", () => {
+    expect(tell({ runs: [ran(1, 3.4, 400)] }).evidence).toBe(
+      "A month of runs and this page shows what changed."
+    );
+  });
+
+  it("does not ask for repeats that are already there", () => {
+    expect(
+      tell({ workouts: [20, 15, 8, 2].map((n) => lifted(n, BASE)) }).evidence
+    ).toBe("Too early to call your lifts up or down.");
+  });
+});
+
+describe("time away", () => {
+  it("opens on where they left off, without scolding", () => {
+    const told = tell({
+      workouts: daysOn(80, 14, THREE).map((n) => lifted(n, BASE)),
+    });
+    expect(told.headline).toBe("Pick up where you left off");
+    expect(told.evidence).toBe(
+      "29 lifts so far. The last was on Tuesday 8 December."
+    );
+    expect(told.rows[0]).toBe("Bench Press | Top set · 8 December | 60 kg × 8");
+  });
+
+  it("counts the lifts that held after a break, and the ones that did not", () => {
+    const told = tell({
+      workouts: [
+        ...daysOn(83, 30, THREE).map((n) => lifted(n, BASE)),
+        ...[6, 3, 1].map((n) =>
+          lifted(n, [BASE[0], BASE[1], ["Barbell Squat", 70, 5]])
+        ),
+      ],
+    });
+    expect(told.headline).toBe("You’re back");
+    expect(told.evidence).toBe(
+      "3 sessions since 17 December, after 24 days off. 2 of 3 lifts held."
+    );
+    expect(told.rows[0]).toBe(
+      "Bench Press | Same as before the break | 60 kg × 8"
+    );
+  });
+});
+
+describe("a month without a gain", () => {
+  it("says a kept month plainly", () => {
+    const told = tell({ workouts: months(BASE) });
+    expect(told.headline).toBe("You’ve trained every week for 13 weeks");
+    expect(told.evidence).toBe("12 sessions in 4 weeks, 12 in the 4 before.");
+    expect(told.rows[0]).toMatch(/^Bench Press \| Same as .+ \| 60 kg × 8$/);
+  });
+
+  it("never hides that the lifts came down", () => {
+    expect(tell({ workouts: months(DOWN) }).evidence).toBe(
+      "12 sessions in 4 weeks, 12 in the 4 before. 3 of 3 lifts came down."
+    );
+    const quiet = tell({ workouts: months(DOWN, [23, 16, 9, 2]) });
+    expect(quiet.headline).toBe("A quieter month");
+    expect(quiet.evidence).toBe(
+      "4 sessions in 4 weeks, 12 in the 4 before. 3 of 3 lifts came down."
+    );
+    expect(quiet.rows[0]).toMatch(/60 → 55 kg$/);
+  });
+
+  it("puts the weight lost beside the strength kept, in their unit", () => {
+    const cut = {
+      workouts: months(BASE),
+      weightDown: { kg: 1.8, sinceKey: storyDay(27) },
+    };
+    const told = tell(cut);
+    expect(told.headline).toBe("You kept your strength while losing weight");
+    expect(told.evidence).toBe(
+      "Down 1.8 kg since 26 November. 3 of 3 lifts held or went up."
+    );
+    expect(tell(cut, { bodyWeight: "lbs" }).evidence).toMatch(
+      /^Down 4\.0 lb since /
+    );
+  });
+});
+
+it("never sets the person beside anyone else", () => {
+  const all = [
+    tell({ workouts: months(BASE) }),
+    tell({ workouts: months(DOWN) }),
+    tell({ workouts: [lifted(1, BASE)] }),
+  ];
+  for (const { headline, evidence } of all)
+    expect(`${headline} ${evidence}`).not.toMatch(/%|people|average|others/i);
+});

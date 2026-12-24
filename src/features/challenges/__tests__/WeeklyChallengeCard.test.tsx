@@ -113,12 +113,12 @@ describe("WeeklyChallengeCard — the challenge's own leaders", () => {
     const rows = within(leaders() as HTMLElement).getAllByRole("listitem");
     expect(rows).toHaveLength(3);
     expect(rows[0]).toHaveTextContent("Ana");
-    expect(rows[0]).toHaveTextContent("5 sessions");
+    expect(rows[0]).toHaveTextContent("5 lifts");
     expect(rows[1]).toHaveTextContent("Ben");
-    // Their own row says You, and one session is singular.
+    // Their own row says You, and one lift is singular.
     expect(rows[2]).toHaveTextContent("You");
-    expect(rows[2]).toHaveTextContent("1 session");
-    expect(rows[2]).not.toHaveTextContent("1 sessions");
+    expect(rows[2]).toHaveTextContent("1 lift");
+    expect(rows[2]).not.toHaveTextContent("1 lifts");
     expect(screen.queryByText("Dee")).toBeNull();
   });
 
@@ -142,7 +142,7 @@ describe("WeeklyChallengeCard — the challenge's own leaders", () => {
     card({ progress: mine(0) });
     expect(leaders()).toBeNull();
     expect(
-      screen.getByRole("button", { name: /Start today’s session/ })
+      screen.getByRole("button", { name: /Start your next lift/ })
     ).toBeInTheDocument();
   });
 
@@ -375,7 +375,7 @@ describe("WeeklyChallengeCard — while its board is being read", () => {
     });
     expect(root().style.minHeight).toBe("");
     notJoined.unmount();
-    // In it, with no session counted yet.
+    // In it, with no lift counted yet.
     card({ boardPending: true, leaderboard: undefined, progress: mine(0) });
     expect(root().style.minHeight).toBe("");
   });

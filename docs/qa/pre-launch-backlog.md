@@ -9233,6 +9233,21 @@ Chromium at 393 and 320 px with a moving location.
 - [ ] **Lock, then a pocket.** Lock the screen and put the phone away for a
       minute. Passing: it is still locked, and two quick taps unlock it.
 
+## Progress opens with one story (2026-12-23)
+
+Affects: Progress's overview (`ProgressStory`, `progressStory.ts`).
+
+- [ ] **The story is true of your own training.** Open Progress on an
+      account with two months of sessions. Passing: the sentence, and each
+      row's "was → is", match what those lifts and runs show when you tap
+      them.
+- [ ] **It arrives once.** Close the app, open it on Progress. Passing: a
+      grey placeholder, then one story; it does not change to another a
+      second later, and what is under it does not jump.
+- [ ] **VoiceOver.** Swipe through the story. Passing: the sentence is a
+      heading, the picture is one item that says what it shows, and a row
+      reads "80 to 82.5 kg".
+
 ## The muscle map's man (23 December 2026)
 
 - [ ] **Both cards on a real iPhone.** Open a saved workout, then Progress ›
