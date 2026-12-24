@@ -1,0 +1,52 @@
+/* The first screen of Lifting and Food. */
+@layer components {
+  .sport-opening {
+    display: grid;
+    gap: 28px;
+    padding-top: 12px;
+  }
+  .sport-opening-picture {
+    position: relative;
+    height: 116vw;
+    max-height: 560px;
+    margin-inline: calc(var(--site-side) * -1);
+  }
+  .sport-opening-picture > .site-photo {
+    height: 100%;
+  }
+  @media (min-width: 768px) {
+    .sport-opening {
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      padding-top: 28px;
+    }
+    .sport-opening-word {
+      grid-column: 1 / -1;
+    }
+    .sport-opening-words {
+      align-self: end;
+    }
+    .sport-opening-picture {
+      height: 520px;
+      max-height: none;
+      margin: 0;
+    }
+    .sport-opening-picture > .site-photo {
+      border-radius: 28px;
+    }
+  }
+  @media (min-width: 1200px) {
+    .sport-opening {
+      grid-template-columns: 5fr 7fr;
+      gap: 40px 56px;
+      padding-top: 24px;
+    }
+    .sport-opening-words {
+      align-self: start;
+      padding-top: 8px;
+    }
+    .sport-opening-picture {
+      height: 640px;
+    }
+  }
+}
