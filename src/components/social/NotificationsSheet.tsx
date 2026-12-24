@@ -28,6 +28,8 @@ import type {
 import { notificationTarget } from "@/lib/notificationTarget";
 import { useFollowRequests } from "@/hooks/useFollowRequests";
 import FollowRequestAnswer from "@/components/social/FollowRequestAnswer";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 /**
  * The in-app notification tray (kudos / comment / follow / milestone).
@@ -220,7 +222,10 @@ export default function NotificationsSheet({
                         navigate(target.to);
                       }
                     }}
-                    className="flex min-h-[44px] min-w-[min(12em,100%)] flex-1 items-center gap-3 py-3 text-left active:scale-[0.99] transition-transform"
+                    className={cn(
+                      "flex min-h-[44px] min-w-[min(12em,100%)] flex-1 items-center gap-3 py-3 text-left",
+                      PRESS_CARD
+                    )}
                   >
                     <Icon
                       className="size-5 shrink-0"

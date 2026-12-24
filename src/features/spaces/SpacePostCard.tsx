@@ -47,6 +47,7 @@ import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
 import { deleteDocGuarded } from "@/lib/firestoreWrite";
 import { spacePostReportTargetId } from "@/lib/reportTargetIds";
+import { PRESS_ROUND } from "@/components/ui/buttonClasses";
 
 export default function SpacePostCard({
   spaceId,
@@ -457,7 +458,8 @@ export default function SpacePostCard({
                   }
                   aria-pressed={liked}
                   className={cn(
-                    "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5 active:scale-90 transition-transform",
+                    "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
+                    PRESS_ROUND,
                     liked && "text-achievement-strong"
                   )}
                 >
@@ -509,7 +511,10 @@ export default function SpacePostCard({
                         ? `${displayCommentCount} ${displayCommentCount === 1 ? "comment" : "comments"}`
                         : "Comments"
                     }
-                    className="flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5 active:scale-90 transition-transform"
+                    className={cn(
+                      "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
+                      PRESS_ROUND
+                    )}
                   >
                     <MessageCircle className="size-4" aria-hidden />
                     {displayCommentCount > 0 ? displayCommentCount : ""}

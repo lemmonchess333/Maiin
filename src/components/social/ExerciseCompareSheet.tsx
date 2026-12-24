@@ -231,13 +231,9 @@ export default function ExerciseCompareSheet({
           />
         </ProfileLink>
 
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-full min-h-[44px] py-3 rounded-xl bg-muted chip-edge text-foreground text-sm font-medium transition-transform active:scale-[0.98]"
-        >
+        <Button variant="secondary" fullWidth onClick={onClose}>
           Close
-        </button>
+        </Button>
       </div>
     </BottomSheet>
   );

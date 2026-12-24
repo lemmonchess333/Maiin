@@ -48,13 +48,14 @@ import { goBackOr } from "@/lib/backNavigation";
 import { haptic } from "@/lib/haptic";
 import { POST_PHOTOS_COPY } from "@/components/social/postPhotosCopy";
 import { lazyRetry } from "@/lib/lazyRetry";
+import { useLoadAhead } from "@/hooks/useLoadAhead";
 import { postPhotosOf, type PostPhoto } from "@/lib/postPhotos";
 import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 
 /* Loaded the first time the author opens it. */
-const PostPhotosSheet = lazyRetry(
-  () => import("@/components/social/PostPhotosSheet")
-);
+const loadPhotosSheet = () => import("@/components/social/PostPhotosSheet");
+const PostPhotosSheet = lazyRetry(loadPhotosSheet);
+const SHEETS_AHEAD = [loadPhotosSheet];
 
 type PostRead =
   | { status: "loading" }
@@ -264,6 +265,7 @@ function OwnPostPhotos({
   onOpenChange: (open: boolean) => void;
   onPhotosChange: (photos: PostPhoto[]) => void;
 }) {
+  useLoadAhead(SHEETS_AHEAD);
   return (
     <div className="space-y-2">
       <Button

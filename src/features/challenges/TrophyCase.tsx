@@ -90,7 +90,7 @@ export default function TrophyCase({
           <li key={medal.challengeId} className="min-w-0">
             <Button
               variant="ghost"
-              className="w-full h-full flex-col items-center justify-start gap-1.5 rounded-2xl bg-card surface-flat border border-border/50 px-2 py-3 font-normal transition-transform duration-150 motion-safe:hover:-translate-y-0.5 active:scale-[0.97]"
+              className="w-full h-full flex-col items-center justify-start gap-1.5 rounded-2xl bg-card surface-flat px-2 py-3 font-normal"
               onClick={() => setOpen(medal)}
             >
               <MedalArt

@@ -14,6 +14,8 @@ import {
   weeksToGoLine,
 } from "./planGroup";
 import { useRaceCohort } from "./useRaceCohort";
+import { PRESS_CARD, PRESS_PHOTO } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 /**
  * Together's hero while the person is training for a race (Soc16): the
@@ -44,7 +46,11 @@ export default function RaceHero() {
   return (
     <Link
       to={`/space/${race.def.id}`}
-      className={`relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl card-shadow transition-transform active:scale-[0.99]${photo ? " bg-stage" : " bg-running/10"}`}
+      className={cn(
+        "relative flex min-h-[280px] flex-col justify-end overflow-hidden rounded-2xl card-shadow",
+        photo ? "bg-stage" : "bg-running/10",
+        photo ? PRESS_PHOTO : PRESS_CARD
+      )}
       data-testid="race-hero"
     >
       {photo ? (

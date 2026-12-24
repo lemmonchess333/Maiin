@@ -37,6 +37,7 @@ import LeagueJoinedBar from "./LeagueJoinedBar";
 import TierBadge from "./TierBadge";
 import { useLeague } from "./useLeague";
 import { useLeagueJoin } from "./useLeagueJoin";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 
 /**
  * The weekly league on Social (Soc15 call 3), in Together's "This week",
@@ -157,8 +158,10 @@ export default function LeagueCard({ uid }: { uid: string }) {
         onClick={() => toast.dismiss()}
         className={cardClasses({
           tone: "flat",
-          className:
-            "relative flex flex-wrap items-start gap-[12px] transition-transform active:scale-[0.99]",
+          className: cn(
+            "relative flex flex-wrap items-start gap-[12px]",
+            PRESS_CARD
+          ),
         })}
       >
         <TierBadge
@@ -206,7 +209,8 @@ export default function LeagueCard({ uid }: { uid: string }) {
       aria-label={`${tierName(tier)} league: ${ordinal(me.rank)} of ${ranked.length}, ${pointsLine(me.points)}, ${sessionsLine(me.done, me.planned)}. ${endsLine(weekKey)}. See the league`}
       className={cn(
         cardClasses({ tone: "flat", padded: false }),
-        "relative block overflow-hidden transition-transform active:scale-[0.99]"
+        "relative block overflow-hidden",
+        PRESS_CARD
       )}
       data-testid="league-card"
     >

@@ -13,6 +13,8 @@ import {
   collectiveTotal,
   showsCollectiveGoal,
 } from "./collectiveGoal";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 /**
  * SOC-P1e — the collective-kilometres pulse strip.
@@ -104,16 +106,15 @@ export default function CollectivePulse({
       <button
         type="button"
         onClick={onOpen}
-        className="w-full min-h-[44px] text-left p-3 rounded-xl bg-card border border-border/40 surface-flat dark:border-transparent active:scale-[0.99] transition-transform"
+        className={cn(
+          "w-full min-h-[44px] text-left p-3 rounded-xl bg-card surface-flat",
+          PRESS_CARD
+        )}
       >
         {inner}
       </button>
     );
   }
 
-  return (
-    <div className="p-3 rounded-xl bg-card border border-border/40 surface-flat dark:border-transparent">
-      {inner}
-    </div>
-  );
+  return <div className="p-3 rounded-xl bg-card surface-flat">{inner}</div>;
 }

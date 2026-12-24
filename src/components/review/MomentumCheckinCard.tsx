@@ -36,6 +36,7 @@ import {
   type PlanFeel,
   checkinDocPath,
 } from "@/lib/momentumCheckin";
+import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
 
 interface Props {
   uid: string;
@@ -49,7 +50,8 @@ function checkinRef(uid: string, weekKey: string) {
 
 function pillClass(selected: boolean): string {
   return cn(
-    "min-h-[44px] px-3 rounded-xl text-xs font-semibold transition-[transform,background-color,color] active:scale-[0.97]",
+    "min-h-[44px] px-3 rounded-xl text-xs font-semibold ",
+    PRESS_BUTTON,
     selected
       ? "bg-primary-strong text-primary-foreground"
       : "bg-muted chip-edge text-foreground"

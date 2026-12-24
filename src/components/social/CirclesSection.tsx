@@ -53,9 +53,9 @@ import CircleRow from "./CircleRow";
 import ProfileLink from "./ProfileLink";
 import Avatar from "@/components/Avatar";
 import {
-  optionTile,
-  PRESS_BUTTON,
   PRESS_CARD,
+  PRESS_BUTTON,
+  optionTile,
 } from "@/components/ui/buttonClasses";
 import { OptionMark } from "@/components/ui/OptionMark";
 import type { DistanceUnit } from "@/lib/distanceUnits";
@@ -93,6 +93,7 @@ import {
 } from "@/features/goalSpace/inviteCode";
 import CircleWeeklyFocusSheet from "./CircleWeeklyFocusSheet";
 import { lazyRetry } from "@/lib/lazyRetry";
+import { useLoadAhead } from "@/hooks/useLoadAhead";
 import {
   defaultMeetupSport,
   meetupTypedWords,
@@ -115,7 +116,9 @@ import { appInviteUrl } from "@/lib/publicLinks";
    the list when a Circle is opened, the plan sheet when it is first asked
    for. */
 const CircleMeetupList = lazyRetry(() => import("./CircleMeetupList"));
-const CircleMeetupSheet = lazyRetry(() => import("./CircleMeetupSheet"));
+const loadMeetupSheet = () => import("./CircleMeetupSheet");
+const CircleMeetupSheet = lazyRetry(loadMeetupSheet);
+const SHEETS_AHEAD = [loadMeetupSheet];
 
 const MEETUP_OBJECTIONABLE_MESSAGE =
   "This meet-up contains objectionable language. Reword it and try again.";
@@ -341,6 +344,7 @@ export default function CirclesSection({
    *  Optional so other mounts don't need to care. */
   refreshRef?: MutableRefObject<(() => Promise<void>) | null>;
 }) {
+  useLoadAhead(SHEETS_AHEAD);
   const {
     loading: circlesLoading,
     circles,
@@ -1230,7 +1234,7 @@ export default function CirclesSection({
           }
         >
           {listRows.length > 0 && (
-            <ul aria-label="Your circles" className="divide-y divide-border/40">
+            <ul aria-label="Your circles">
               {listRows.map((c) => {
                 const isFeatured = c.space.id === featuredId;
                 const targetReached = isTargetReached(c.space, uid);
@@ -1477,7 +1481,10 @@ export default function CirclesSection({
                 setGoalPrechosen(true); // goal chosen here — skip the re-pick
                 setShowCreate(true);
               }}
-              className="w-full min-h-[44px] p-3 rounded-xl text-left bg-muted transition active:scale-[0.97] chip-edge"
+              className={cn(
+                "w-full min-h-[44px] p-3 rounded-xl text-left bg-muted chip-edge",
+                PRESS_BUTTON
+              )}
             >
               <p className="text-sm font-semibold text-foreground">{t.label}</p>
               <p className="text-xs text-muted-foreground">{t.description}</p>
@@ -1490,7 +1497,10 @@ export default function CirclesSection({
               setChooserOpen(false);
               navigate("/review");
             }}
-            className="w-full min-h-[44px] p-3 rounded-xl text-left bg-muted transition active:scale-[0.97] chip-edge"
+            className={cn(
+              "w-full min-h-[44px] p-3 rounded-xl text-left bg-muted chip-edge",
+              PRESS_BUTTON
+            )}
           >
             <p className="text-sm font-semibold text-foreground">
               Private progress

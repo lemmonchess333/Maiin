@@ -73,6 +73,8 @@ import {
   useSpacesDirectory,
   type SpaceDirectoryEntry,
 } from "./useSpacesDirectory";
+import { PRESS_CARD, PRESS_PHOTO } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 const ICON_MAP: Record<string, LucideIcon | TroposIcon> = {
   sprout: Sprout,
@@ -128,7 +130,11 @@ function SpaceCard({
   return (
     <Link
       to={`/space/${def.id}`}
-      className={`relative shrink-0 snap-start rounded-2xl overflow-hidden surface-flat active:scale-[0.98] transition-transform ${CARD_SIZE[size].box}`}
+      className={cn(
+        "relative shrink-0 snap-start rounded-2xl overflow-hidden surface-flat",
+        CARD_SIZE[size].box,
+        photo ? PRESS_PHOTO : PRESS_CARD
+      )}
       style={photo ? undefined : { backgroundColor: accent(0.08) }}
     >
       {/* Every photo card on the one dark shade (PhotoCaption's scrim),
@@ -310,7 +316,10 @@ function SpaceSearchRow({ def }: { def: SpaceDef }) {
   return (
     <Link
       to={`/space/${def.id}`}
-      className="flex items-center gap-3 min-h-14 rounded-xl bg-card surface-flat p-3 active:scale-[0.98] transition-transform"
+      className={cn(
+        "flex items-center gap-3 min-h-14 rounded-xl bg-card surface-flat p-3",
+        PRESS_CARD
+      )}
     >
       <span
         className="relative size-11 shrink-0 overflow-hidden rounded-lg"

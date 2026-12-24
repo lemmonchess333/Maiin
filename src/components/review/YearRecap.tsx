@@ -14,11 +14,15 @@ import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
 import StatRow from "@/components/review/StatRow";
 import { ProLines } from "@/components/review/ProMonthCard";
 import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
+import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
+import { useLoadAhead } from "@/hooks/useLoadAhead";
 import { haptic } from "@/lib/haptic";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { Spinner } from "@/components/ui/Spinner";
+
+const SHEETS_AHEAD = [loadShareCardSheet];
 
 /** The recap's counts land as the weekly review's do. */
 const COUNT_SECONDS = 0.6;
@@ -151,6 +155,7 @@ export default function YearRecap({
   const { profile } = useAuth();
   const { loading, failed, data, retry } = useYearRecap(due);
   const [shareOpen, setShareOpen] = useState(false);
+  useLoadAhead(SHEETS_AHEAD);
   const shownRef = useRef(false);
   useEffect(() => {
     if (!data || shownRef.current) return;

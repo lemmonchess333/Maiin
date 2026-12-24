@@ -22,7 +22,7 @@
  * first tap as a tap outside itself and closes).
  */
 import { useState } from "react";
-import { optionTile } from "@/components/ui/buttonClasses";
+import { PRESS_CARD, optionTile } from "@/components/ui/buttonClasses";
 import { OptionMark } from "@/components/ui/OptionMark";
 import SectionLabel from "@/components/ui/SectionLabel";
 import {
@@ -339,7 +339,7 @@ function ActionCheckbox({
       }}
       className={cn(
         "w-full min-h-11 flex items-start gap-3 px-3 py-2.5 rounded-lg border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-        "motion-safe:transition motion-safe:active:scale-[0.99]",
+        PRESS_CARD,
         checked
           ? "border-primary/30 bg-primary/5"
           : "border-border/50 bg-card hover:bg-muted/30 surface-flat dark:border-transparent"

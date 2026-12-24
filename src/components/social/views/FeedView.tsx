@@ -1,9 +1,7 @@
 import { formatDayMonthYear } from "@/utils/formatters";
 import { useSocialFeed, type FeedItem } from "@/hooks/useSocialFeed";
-import {
-  ShareCardSheet,
-  type ShareCardSheetData,
-} from "@/components/share/ShareCardSheet";
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
+import type { ShareCardSheetData } from "@/components/share/ShareCardSheet";
 import { useDiscoverFeed } from "@/hooks/useDiscoverFeed";
 import { useFeedSubTabFreshness } from "@/hooks/useFeedSubTabFreshness";
 import { useUid } from "@/lib/auth";

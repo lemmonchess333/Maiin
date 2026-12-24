@@ -18,6 +18,8 @@ import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import MedalSheet from "./MedalSheet";
 import { medalFromChallenge } from "./medals";
+import { PRESS_ROUND } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 const TIER_LABELS: Record<ChallengeTier, string> = {
   bronze: "Bronze",
@@ -155,7 +157,10 @@ export function ChallengeFinaleCard({
             dismiss();
           }}
           aria-label="Dismiss challenge result"
-          className="size-11 -m-2 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0"
+          className={cn(
+            "size-11 -m-2 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0",
+            PRESS_ROUND
+          )}
         >
           <X className="size-4" />
         </button>

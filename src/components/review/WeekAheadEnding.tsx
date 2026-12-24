@@ -102,7 +102,7 @@ function DayRow({ day }: { day: WeekAheadDay }) {
   const date = parseLocalDate(day.dateKey);
   const quiet = day.past || day.beforeStart;
   return (
-    <li className="flex min-h-11 items-start gap-3 py-2">
+    <li className="row-divider flex min-h-11 items-start gap-3 py-2 [--row-start:calc(3.5*var(--text-sm)+0.75rem)] [--row-end:0px]">
       {/* In ems, so the column grows with larger text and "Today" stays
           inside it. */}
       <p className="w-[3.5em] shrink-0 text-sm leading-snug">
@@ -213,7 +213,7 @@ function WeekPlan({
           Train when it suits you. Log it and it counts.
         </p>
       )}
-      <ul aria-label="Your week" className="divide-y divide-border/60">
+      <ul aria-label="Your week">
         {days.map((day) => (
           <DayRow key={day.dateKey} day={day} />
         ))}

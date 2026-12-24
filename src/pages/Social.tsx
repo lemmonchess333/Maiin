@@ -23,9 +23,8 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { lazyRetry } from "@/lib/lazyRetry";
-const NotificationsSheet = lazyRetry(
-  () => import("@/components/social/NotificationsSheet")
-);
+import { useLoadAhead } from "@/hooks/useLoadAhead";
+import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
 import { shouldShowFollowingFeed } from "@/lib/socialGates";
 import PageShell from "@/components/ui/PageShell";
 import { useBackDismiss } from "@/lib/backDismiss";
@@ -45,7 +44,15 @@ import type {
 } from "../components/social/views/socialTabs";
 export type { SocialTab, FeedSubTab };
 
+const loadNotifications = () =>
+  import("@/components/social/NotificationsSheet");
+const NotificationsSheet = lazyRetry(loadNotifications);
+/* The bell is on both tabs, a feed card's Share on one: both are ready
+   before the first tap. */
+const SHEETS_AHEAD = [loadNotifications, loadShareCardSheet];
+
 export default function Social() {
+  useLoadAhead(SHEETS_AHEAD);
   const uid = useUid();
   const {
     count: followingCount,

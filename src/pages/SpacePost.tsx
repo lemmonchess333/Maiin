@@ -48,6 +48,8 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { goBackOr } from "@/lib/backNavigation";
 import { haptic } from "@/lib/haptic";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 type PostRead =
   | { status: "loading" }
@@ -187,7 +189,10 @@ function SpacePostPage({
               race header's link to the official website. */}
           <Link
             to={spacePath}
-            className="flex items-center justify-between gap-2 min-h-[44px] rounded-xl bg-muted/50 px-3.5 text-sm font-medium text-foreground active:scale-[0.98] transition-transform"
+            className={cn(
+              "flex items-center justify-between gap-2 min-h-[44px] rounded-xl bg-card surface-flat px-4 text-sm font-medium text-foreground",
+              PRESS_CARD
+            )}
           >
             <span className="min-w-0">{shown.def.name}</span>
             <ChevronRight
@@ -214,7 +219,10 @@ function SpacePostPage({
                 haptic("light");
                 setCommentsOpen(true);
               }}
-              className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-2xl bg-card surface-flat px-4 py-3 text-left text-sm text-muted-foreground hover:text-foreground active:scale-[0.99] transition-[color,transform]"
+              className={cn(
+                "w-full min-h-[44px] flex items-center justify-between gap-2 rounded-2xl bg-card surface-flat px-4 py-3 text-left text-sm text-muted-foreground hover:text-foreground",
+                PRESS_CARD
+              )}
             >
               <span>
                 {(shown.post.commentCount ?? 0) + commentDelta > 0

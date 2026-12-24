@@ -5,6 +5,8 @@ import RecapStory, { type RecapSlide } from "@/components/review/RecapStory";
 import StatRow from "@/components/review/StatRow";
 import RecapCalendar, { RecapMonths } from "@/components/review/RecapCalendar";
 import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
+import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
+import { useLoadAhead } from "@/hooks/useLoadAhead";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
@@ -36,6 +38,8 @@ import { distanceLabel, finishTimeLabel, storedKmLabel } from "@/lib/runLabels";
 import { runPoseUrl } from "@/lib/runPoses";
 import { formatDayMonth, formatMonthYear } from "@/utils/formatters";
 import "@/styles/archivo-cover.css";
+
+const SHEETS_AHEAD = [loadShareCardSheet];
 
 /** The recap's counts land as the weekly review's do. */
 const COUNT_SECONDS = 0.6;
@@ -311,6 +315,7 @@ export function TrainingRecapPages({
   const { profile } = useAuth();
   const navigate = useNavigate();
   const [shareOpen, setShareOpen] = useState(false);
+  useLoadAhead(SHEETS_AHEAD);
   const thin = recap.sessions < RECAP_MIN_SESSIONS;
   const best = recap.bests[0]?.best ?? null;
 
