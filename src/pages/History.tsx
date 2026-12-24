@@ -151,7 +151,8 @@ import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
-import { Footprints, Trophy, UtensilsCrossed } from "lucide-react";
+import { Trophy, UtensilsCrossed } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import {
   Skeleton,
@@ -1761,9 +1762,7 @@ export default function History() {
                      tinted form (§14i), as Train's Realign does: History
                      draws no coloured filled button (§14m rules 10, 12). */
                   <SectionEmptyCTA
-                    icon={
-                      <Footprints className="size-5 shrink-0 text-running" />
-                    }
+                    icon={<RunIcon className="size-5 shrink-0 text-running" />}
                     text="Complete your first run to see running analytics here"
                     to="/run"
                     ctaLabel="Start run"
@@ -2288,7 +2287,7 @@ export default function History() {
                     <dl className="grid grid-cols-3 @max-[16em]:grid-cols-1 gap-x-4 gap-y-3">
                       <div>
                         <dt className="sr-only">Distance run</dt>
-                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
+                        <dd className="text-h3 font-extrabold font-figure text-foreground">
                           {/* In the reader's unit. */}
                           {abbreviateK(
                             distanceIn(lifetimeTotals.runKm * 1000, unit)
@@ -2304,7 +2303,7 @@ export default function History() {
                       </div>
                       <div>
                         <dt className="sr-only">Weight lifted</dt>
-                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
+                        <dd className="text-h3 font-extrabold font-figure text-foreground">
                           {lifetimeVolume.value}
                           {lifetimeVolume.unit && " "}
                           {lifetimeVolume.unit && (
@@ -2322,7 +2321,7 @@ export default function History() {
                       </div>
                       <div>
                         <dt className="sr-only">Food</dt>
-                        <dd className="text-lg font-extrabold font-figure tabular-nums text-foreground leading-tight">
+                        <dd className="text-h3 font-extrabold font-figure text-foreground">
                           {lifetimeTotals.daysLogged.toLocaleString()}{" "}
                           <span className="font-sans text-xs font-medium text-muted-foreground">
                             {lifetimeTotals.daysLogged === 1 ? "day" : "days"}

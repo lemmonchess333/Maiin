@@ -226,19 +226,17 @@ export default function WeightTile({
                 className="size-4 flex-shrink-0 text-muted-foreground"
                 aria-hidden="true"
               />
-              <p className="text-lg font-bold leading-snug text-foreground">
-                {trendPhrase}
-              </p>
+              <p className="text-h3 font-bold text-foreground">{trendPhrase}</p>
             </div>
           ) : stoneParts ? (
             <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0.5">
-              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums tracking-tight">
+              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
                 {stoneParts.stone}
               </span>{" "}
               <span className="text-sm font-medium text-muted-foreground">
                 st
               </span>{" "}
-              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums tracking-tight">
+              <span className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
                 {stoneParts.pounds}
               </span>{" "}
               <span className="text-sm font-medium text-muted-foreground">
@@ -247,7 +245,7 @@ export default function WeightTile({
             </div>
           ) : (
             <div className="flex flex-wrap items-baseline gap-x-1 gap-y-1">
-              <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums tracking-tight">
+              <p className="text-2xl font-extrabold leading-none text-foreground font-figure tabular-nums">
                 {lastWeight ? lastWeight : "\u2014"}
               </p>{" "}
               {lastWeight && (

@@ -213,7 +213,11 @@ export default function StreakSheet({
           to={badgesTo}
           state={{ from: "home" }}
           onClick={() => onOpenChange(false)}
-          className={buttonClasses({ variant: "secondary", fullWidth: true })}
+          className={buttonClasses({
+            variant: "secondary",
+            on: "page",
+            fullWidth: true,
+          })}
         >
           See your badges
         </Link>

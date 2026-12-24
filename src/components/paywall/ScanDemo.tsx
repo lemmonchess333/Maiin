@@ -897,11 +897,11 @@ function Macros({ totals }: { totals: typeof AFTER }) {
   );
 }
 
-/** A diary row's height with its line, as FoodRow draws it: 10px above
- *  and below the text, which is taller than the 48px picture (the name,
- *  when and the macros line: 55px), and the 1px line between rows.
- *  Measured in Chromium on /dev/ui, 19 December 2026. */
-const LOG_ROW_H = 75 + 1;
+/** A diary row's height, as FoodRow draws it: 10px above and below the
+ *  text, which is taller than the 48px picture. The line between rows is
+ *  drawn over it and takes no room. Measured in Chromium on /dev/ui, 24
+ *  December 2026. */
+const LOG_ROW_H = 79;
 
 function LogRow({
   name,
@@ -934,18 +934,21 @@ function LogRow({
       />
       <div className="flex min-w-0 flex-1 items-center justify-between">
         <div className="mr-2 min-w-0 flex-1">
-          <p className="truncate text-sm text-foreground">{name}</p>
+          <p className="truncate text-sm font-medium text-foreground">{name}</p>
           <p className="mt-0.5 truncate text-micro text-muted-foreground">
             {meal}
             {" · "}
-            <span className="font-mono tabular-nums">{time}</span>
+            {time}
           </p>
-          <p className="mt-0.5 text-caption font-mono tabular-nums text-muted-foreground">
+          <p className="text-micro text-muted-foreground">
             {`${macros.protein}g P · ${macros.carbs}g C · ${macros.fat}g F`}
           </p>
         </div>
-        <span className="shrink-0 text-xs font-mono tabular-nums text-muted-foreground">
-          {calories} {CALORIE_UNIT}
+        <span className="shrink-0 text-base font-semibold font-mono text-foreground">
+          {calories}{" "}
+          <span className="text-xs font-normal text-muted-foreground">
+            {CALORIE_UNIT}
+          </span>
         </span>
       </div>
     </div>
@@ -1055,9 +1058,13 @@ function FoodScreen({ live, tabBar }: { live: boolean; tabBar: TabBarLook }) {
             <SettingsIcon className="size-5" />
           </span>
         </div>
-        <div className="space-y-4">
-          {/* The wheel on the flat page, with Details under it
-              (FoodHeroCard). */}
+        {/* The wheel, the week and the macros: one white card in light, on
+            the page in dark, as the Food page draws them. The card stands
+            behind them and takes its room from the gaps, so the wheel and
+            the field stay where the flight is measured in both themes. */}
+        <div className="relative space-y-4 px-4 dark:px-0">
+          <div className="food-day-card absolute inset-x-0 -inset-y-2 my-0! dark:hidden" />
+          {/* The wheel, with Details under it (FoodHeroCard). */}
           <div className="relative flex flex-col items-center">
             <BeforeAfter
               live={live}
@@ -1120,7 +1127,7 @@ function FoodScreen({ live, tabBar }: { live: boolean; tabBar: TabBarLook }) {
           {live && (
             <m.div
               data-beat="logged"
-              className="border-b border-border/12"
+              className="row-divider [--row-start:72px]"
               initial={{ opacity: 0 }}
               {...from(COUNT)}
             >
@@ -1153,14 +1160,16 @@ function FoodScreen({ live, tabBar }: { live: boolean; tabBar: TabBarLook }) {
                 : undefined
             }
           >
-            <LogRow
-              name="Greek yogurt"
-              meal="Snacks"
-              time={dayTime(16, 24)}
-              calories={180}
-              macros={{ protein: 17, carbs: 12, fat: 7 }}
-            />
-            <div className="border-t border-border/12">
+            <div className="row-divider [--row-start:72px]">
+              <LogRow
+                name="Greek yogurt"
+                meal="Snacks"
+                time={dayTime(16, 24)}
+                calories={180}
+                macros={{ protein: 17, carbs: 12, fat: 7 }}
+              />
+            </div>
+            <div>
               <LogRow
                 name="Chicken & rice"
                 meal="Lunch"

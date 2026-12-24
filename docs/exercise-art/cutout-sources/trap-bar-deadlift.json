@@ -1,8 +1,8 @@
 {
   "reviewStatus": "reviewed",
   "image": "trap-bar-deadlift.png",
-  "imageSha256": "283e5c3b512a9c70cdf03b2d9a177ed2470604c9d505a8e299ae8480a2ba1416",
+  "imageSha256": "ef8f6aa8f45aa0e24a5850ff18bd9847a62fa4eac4f0ca31653e9522365e75ed",
   "reference": "form-frames/trap-bar-deadlift/1.webp",
   "referenceSha256": "207c628d2e29d21a1423b3f1bfa2d2085c816005f84389c7c7a5cd10428478b2",
-  "method": "Keyed from the released frame as scripts/art/keying.ts does, and the small black gaps the body closes off (under an arm, between the legs) are clear too."
+  "method": "Keyed from the released frame as scripts/art/keying.ts does, and the small black gaps the body closes off (under an arm, between the legs) are clear too. The holes inside the bar and beside the forearm were cleared on 24 December 2026."
 }

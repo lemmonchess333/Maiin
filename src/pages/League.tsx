@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowDown, ArrowUp, ChevronLeft } from "lucide-react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { useAuth, useUid } from "@/lib/auth";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { useRestrictedStatus } from "@/hooks/useRestrictedStatus";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import Avatar from "@/components/Avatar";
 import BlockAwareAvatar from "@/components/social/BlockAwareAvatar";
 import ProfileLink from "@/components/social/ProfileLink";
+import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { cardClasses } from "@/components/ui/cardClasses";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -142,7 +143,7 @@ export default function League() {
                 size={48}
                 className="shrink-0"
               />
-              <h2 className="min-w-0 flex-1 text-h3 font-semibold leading-tight">
+              <h2 className="min-w-0 flex-1 text-h3 font-semibold">
                 {locked ? "You’re in" : `${tierName(state.tier)} league`}
               </h2>
             </div>
@@ -192,19 +193,16 @@ export default function League() {
 
   return (
     <div className="space-y-4">
-      <Button
+      <BackButton
+        label="Back"
+        aria-label="Back"
+        quiet
         onClick={() => {
           haptic("light");
           goBackOr(navigate, "/social");
         }}
-        variant="ghost"
-        size="md"
-        leftIcon={<ChevronLeft className="size-4" />}
-        className="-ml-2 text-muted-foreground hover:text-foreground"
-      >
-        Back
-      </Button>
-      <h1 className="text-h1 font-extrabold tracking-tight">League</h1>
+      />
+      <h1 className="text-h1 font-extrabold text-foreground">League</h1>
       {body}
       <ConfirmDialog
         open={confirmLeave}
@@ -303,9 +301,7 @@ function Standings({
       >
         <div className="relative flex flex-col items-center gap-2 p-4 text-center">
           <TierBadge tier={tier} size={72} />
-          <h2 className="text-h2 font-extrabold leading-tight">
-            {tierName(tier)} league
-          </h2>
+          <h2 className="text-h2 font-extrabold">{tierName(tier)} league</h2>
           <p className="text-sm font-medium text-foreground" role="timer">
             {countdown}
           </p>

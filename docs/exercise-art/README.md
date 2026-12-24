@@ -37,6 +37,14 @@ All **152 sets** are owner releases with findings
 nobody has signed the eleven strict checks on the new files. A later strict
 approval of a set takes over from its owner release.
 
+The cards were cut out again that evening. On the light theme 124 of the 152
+showed black in a gap the drawing closes off (under an arm, inside a machine's
+frame), and a black bench or panel could be missing from its own card.
+[keying.ts](../../scripts/art/keying.ts) now tells the backdrop from dark
+equipment by how black it is. A drawing with a pool of light on the floor goes
+in `SOFT_FLOOR` in `cut-out-form-art.ts`. The food and running cut-outs were
+compared, gained nothing and were left as they are.
+
 ## Previous checkpoint — 7 November 2026
 
 The owner had Straight-Arm Pulldown redrawn ("looks bad", "needs redoing").
