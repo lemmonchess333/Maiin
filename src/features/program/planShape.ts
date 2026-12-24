@@ -11,7 +11,9 @@
  * follows its lifts), walked from the plan as it stands, as the race
  * plan's outline is (`raceWeeksAhead`):
  *
- *   - this week is the plan as it is, the person's swaps and skips with it;
+ *   - this week is the plan as it is, the person's swaps and skips with it,
+ *     and in the week the account began only what the days left hold, as
+ *     every count of that week says it (`firstWeekOf`);
  *   - the weeks after it, the walk from it, as if each week were followed
  *     (its sessions done, so the lighter weeks, which count trained weeks,
  *     come where the calendar puts them);
@@ -45,6 +47,12 @@ import {
   parseLocalDate,
 } from "@/lib/dateHelpers";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
+import {
+  beforeStart,
+  scheduledDaysSinceStart,
+  startDayKey,
+} from "@/lib/startDay";
+import { weekScheduleFor } from "@/lib/trainingResolver";
 import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
 import { estimateSessionMinutes } from "./expressSession";
 import {
@@ -189,6 +197,44 @@ function rewound(
   };
 }
 
+/**
+ * This week's plan, less what came before the account began. Someone who
+ * joins on a Wednesday has their whole plan from that day (TrainWk1), but
+ * the week has only its days from Wednesday, and the lifts those cannot
+ * hold wait for the next. The week's count is of those days (`trainingWeek`),
+ * so the chart read "3 sessions" over a list that said "Lifts 0 of 2". The
+ * lifts kept are the ones done, then the next in order. Any later week is
+ * the plan as it stands.
+ */
+function firstWeekOf(
+  state: ProgramState,
+  profile: PlanShapeInput["profile"],
+  weekKey: string
+): ProgramState {
+  const startKey = startDayKey(profile.createdAt);
+  if (!beforeStart(weekKey, startKey)) return state;
+  const days = scheduledDaysSinceStart(
+    weekScheduleFor(profile),
+    ["lift", "both"],
+    weekKey,
+    startKey
+  );
+  const planned = state.workouts.filter((day) => day.skipped !== true);
+  const done = planned.filter((day) => day.completed);
+  return {
+    ...state,
+    workouts: [
+      ...done,
+      ...planned
+        .filter((day) => !day.completed)
+        .slice(0, Math.max(0, days - done.length)),
+    ],
+    runDays: (state.runDays ?? []).filter(
+      (day) => !day.date || !beforeStart(day.date, startKey)
+    ),
+  };
+}
+
 /** What the picture reads of a week's sessions, from the plan in it. */
 function figuresOf(
   state: ProgramState,
@@ -258,7 +304,7 @@ export function planShape(input: PlanShapeInput): PlanShape | null {
       plan = past;
     } else if (slot.when === "now") {
       // This week, as the plan holds it.
-      plan = state;
+      plan = firstWeekOf(state, input.profile, slot.weekKey);
     } else {
       // The weeks after it, as the rollover will build them.
       ahead = stepInto(ahead, frame, input, slot.weekKey, true);

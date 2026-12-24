@@ -75,6 +75,14 @@ describe("Social & privacy, the health-details agreement", () => {
     expect(row).toHaveTextContent(
       `Agreed on ${formatDayMonthYear(day)}. ${HEALTH_CONSENT_SETTINGS_COPY.withdraw}`
     );
+    // Under a heading of its own, not the one before it, "Your feed".
+    const headings = screen.getAllByRole("heading").filter((heading) =>
+      // The last heading above the row in the page's order.
+      heading.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING
+        ? true
+        : false
+    );
+    expect(headings.at(-1)).toHaveTextContent("Health");
     fireEvent.click(row);
     expect(screen.getByLabelText("Current route")).toHaveTextContent(
       "/settings/account#delete-account"

@@ -68,7 +68,7 @@ it("reports a rejected default change, preserves the choice, and lets the user r
    not stop a typed 0 or negative limit, which flagged the shoe as worn out
    on its first run. */
 function openAddForm(name: string, replaceAt: string) {
-  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add your shoes" }));
   fireEvent.change(screen.getByLabelText("Shoe name"), {
     target: { value: name },
   });
@@ -76,6 +76,29 @@ function openAddForm(name: string, replaceAt: string) {
     target: { value: replaceAt },
   });
 }
+
+it("before the first pair, says what the page is for with one way to add them", async () => {
+  render(<ShoesManager />);
+  await screen.findByText("No shoes added yet");
+  expect(
+    screen.getByText(/so you know when to replace them/)
+  ).toBeInTheDocument();
+  expect(screen.getAllByRole("button")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Add your shoes" }));
+  expect(screen.getByLabelText("Shoe name")).toBeInTheDocument();
+  // The form can be put away again.
+  fireEvent.click(screen.getByRole("button", { name: "Add" }));
+  expect(screen.queryByLabelText("Shoe name")).toBeNull();
+  expect(screen.getByText("No shoes added yet")).toBeInTheDocument();
+});
+
+it("does not say none were added once every pair is retired", async () => {
+  seedFirestore({ "users/u1/shoes/a": { name: "A", retired: true } });
+  render(<ShoesManager />);
+  expect(await screen.findByText("No shoes in use")).toBeInTheDocument();
+  expect(screen.queryByText("No shoes added yet")).toBeNull();
+});
+
 // The fake logs an addDoc as the `set` of its new document.
 const addedShoes = () =>
   writeLog().filter(

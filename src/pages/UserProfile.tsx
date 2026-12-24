@@ -904,18 +904,18 @@ function ProfileContent({
                   <ActivityCard feedItem={item} onDeleted={retry} />
                 </div>
               ))
-            ) : isOwnProfile ? (
+            ) : /* What comes here, and no second "nothing yet": the week card
+                 above has just said that. */
+            isOwnProfile ? (
               <EmptyState
                 icon={Users}
-                headline="Nothing shared yet"
-                sub="Share a session and it shows here."
+                headline="Share a session and it shows here"
                 action={{ label: "Start a workout", href: "/program" }}
               />
             ) : (
               <EmptyState
                 icon={Users}
-                headline="No shared sessions yet"
-                sub={`When ${name} shares a workout or run, it shows here.`}
+                headline={`When ${name} shares a session, it shows here`}
               />
             )}
           </section>

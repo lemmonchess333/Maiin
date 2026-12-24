@@ -18,7 +18,10 @@ import type {
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { parseLocalDate, weekPosition } from "@/lib/dateHelpers";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
-import type { WorkspaceActivity, WorkspaceDay } from "@/lib/trainingPlanWorkspace";
+import type {
+  WorkspaceActivity,
+  WorkspaceDay,
+} from "@/lib/trainingPlanWorkspace";
 import { formatShortWeekday } from "@/utils/formatters";
 
 const HARD_RUN_TYPES = new Set(["tempo", "intervals", "long", "race"]);
@@ -78,7 +81,13 @@ export function weekRoleNote(
   outline: Pick<PlanShapeOutline, "kind">,
   week: Pick<
     PlanShapeWeek,
-    "phase" | "raceWeek" | "lighter" | "runStepBack" | "liftSessions" | "runs" | "longKm"
+    | "phase"
+    | "raceWeek"
+    | "lighter"
+    | "runStepBack"
+    | "liftSessions"
+    | "runs"
+    | "longKm"
   >
 ): string | null {
   const hasLift = week.liftSessions > 0;
@@ -201,10 +210,21 @@ export function buildWeekRhythm(
 
   const hasAnyLift = rhythmDays.some((d) => d.hasLift);
   const hasAnyRun = rhythmDays.some((d) => d.hasRun);
+  // What the plan put on each day, whether or not it was done. A lift not
+  // done draws no capsule, but the day was its day all the same: left out,
+  // a lift and a run on one Tuesday read as "separate days", and its own
+  // day as a recovery day.
+  const kindsOn = (day: WorkspaceDay) =>
+    new Set(day.beforeStart ? [] : day.activities.map((a) => a.kind));
   const spacingInsight = computeSpacingInsight(
     rhythmDays,
     hasAnyLift,
-    hasAnyRun
+    hasAnyRun,
+    {
+      clearDays: days.filter((d) => !d.beforeStart && kindsOn(d).size === 0)
+        .length,
+      separate: days.every((d) => kindsOn(d).size < 2),
+    }
   );
 
   return {
@@ -218,7 +238,13 @@ export function buildWeekRhythm(
 function computeSpacingInsight(
   days: readonly WeekRhythmDay[],
   hasAnyLift: boolean,
-  hasAnyRun: boolean
+  hasAnyRun: boolean,
+  planned: {
+    /** Days the plan put nothing on. */
+    clearDays: number;
+    /** No day held both a lift and a run. */
+    separate: boolean;
+  }
 ): WeekSpacingInsight | null {
   if (!hasAnyLift && !hasAnyRun) return null;
 
@@ -232,7 +258,7 @@ function computeSpacingInsight(
     }
   }
 
-  const restCount = days.filter((d) => d.isRest && !d.beforeStart).length;
+  const restCount = planned.clearDays;
 
   if (hasAnyLift && hasAnyRun) {
     const stackedHard = days.find((d) => d.hasLift && d.hasHardRun);
@@ -257,6 +283,14 @@ function computeSpacingInsight(
         text: `${doubleDay.shortLabel} pairs an easy run with lifting, keeping ${restCount} ${restCount === 1 ? "day" : "days"} clear for recovery.`,
       };
     }
+
+    if (!planned.separate)
+      return restCount > 0
+        ? {
+            tone: "hybrid",
+            text: `${restCount} recovery ${restCount === 1 ? "day" : "days"} built in this week.`,
+          }
+        : null;
 
     return {
       tone: "hybrid",
@@ -303,7 +337,15 @@ export interface MoveRunPreviewSlot {
   isTarget: boolean;
 }
 
-const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const WEEKDAY_SHORT = [
+  "Sun",
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+] as const;
 
 /**
  * Projects a 7-day Mon–Sun preview strip for `MoveRunSheet` showing where
@@ -322,9 +364,7 @@ export function buildMoveRunPreview(
       .map((s) => s.day)
   );
   const otherRunDays = new Set(
-    allRuns
-      .filter((r) => r.id !== source?.id)
-      .map((r) => r.dayIndex)
+    allRuns.filter((r) => r.id !== source?.id).map((r) => r.dayIndex)
   );
   const effectiveTarget = targetDayIndex ?? source?.dayIndex ?? null;
 
@@ -332,11 +372,12 @@ export function buildMoveRunPreview(
     .slice()
     .sort((a, b) => weekPosition(a) - weekPosition(b))
     .map((dayIndex) => {
-      const isTarget =
-        targetDayIndex !== null && dayIndex === targetDayIndex;
-      const isSource = source?.dayIndex === dayIndex && targetDayIndex !== null && targetDayIndex !== dayIndex;
-      const hasRun =
-        otherRunDays.has(dayIndex) || effectiveTarget === dayIndex;
+      const isTarget = targetDayIndex !== null && dayIndex === targetDayIndex;
+      const isSource =
+        source?.dayIndex === dayIndex &&
+        targetDayIndex !== null &&
+        targetDayIndex !== dayIndex;
+      const hasRun = otherRunDays.has(dayIndex) || effectiveTarget === dayIndex;
       return {
         dayIndex,
         shortLabel: WEEKDAY_SHORT[dayIndex],

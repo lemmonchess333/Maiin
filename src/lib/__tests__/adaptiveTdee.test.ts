@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   estimateAdaptiveTDEE,
   computeWarmupProgress,
+  warmupNeed,
   ADAPTIVE_TDEE_DEFAULTS,
   type AdaptiveTdeeInput,
 } from "../adaptiveTdee";
@@ -365,5 +366,55 @@ describe("computeWarmupProgress", () => {
     });
     expect(p.fraction).toBe(1);
     expect(p.ready).toBe(true);
+  });
+});
+
+describe("warmupNeed", () => {
+  const need = (trustedDays: number, weighInCount: number, spanDays: number) =>
+    warmupNeed({ ready: false, trustedDays, weighInCount, spanDays });
+
+  it("is the first weigh-in for someone who logs food and never weighs in", () => {
+    expect(need(21, 0, 0)).toBe("firstWeighIn");
+    expect(need(0, 0, 0)).toBe("firstWeighIn");
+  });
+
+  it("is more weigh-ins, more food days, or time: whichever is furthest off", () => {
+    expect(need(10, 1, 0)).toBe("weighIns");
+    expect(need(10, 3, 12)).toBe("weighIns");
+    expect(need(2, 8, 14)).toBe("food");
+    expect(need(0, 1, 0)).toBe("food");
+    expect(need(5, 5, 4)).toBe("time");
+  });
+
+  it("is always the condition that holds the bar", () => {
+    const { minTrustedDays, minWeighIns, minSpanDays } = ADAPTIVE_TDEE_DEFAULTS;
+    for (let food = 0; food <= minTrustedDays; food += 2)
+      for (let weighIns = 2; weighIns <= minWeighIns; weighIns += 2)
+        for (let span = 1; span <= minSpanDays; span += 3) {
+          const ratio = {
+            firstWeighIn: 0,
+            weighIns: weighIns / minWeighIns,
+            food: food / minTrustedDays,
+            time: span / minSpanDays,
+          }[need(food, weighIns, span)!];
+          const { fraction } = computeWarmupProgress({
+            ready: false,
+            trustedDays: food,
+            weighInCount: weighIns,
+            spanDays: span,
+          });
+          expect(Math.min(ratio, 0.99)).toBeCloseTo(fraction, 10);
+        }
+  });
+
+  it("is nothing once the estimate is ready", () => {
+    expect(
+      warmupNeed({
+        ready: true,
+        trustedDays: 10,
+        weighInCount: 8,
+        spanDays: 14,
+      })
+    ).toBeNull();
   });
 });

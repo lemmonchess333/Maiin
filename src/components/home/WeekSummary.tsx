@@ -19,16 +19,20 @@ interface Part {
  * sessions this week") read the same counts, so Home said the week twice.
  * The two are one card now, and the segments are its picture.
  *
- * Lifts and runs are listed only when the week holds both. With one of
- * them, the line above the segments is already its count, and saying it
- * again is what this card stopped doing. The lift's finish screen has no
+ * Lifts and runs are listed only when the week plans both, or neither and
+ * has done both. With one of them planned, the line above the segments is
+ * already its count, and saying it again is what this card stopped doing:
+ * a run beside a lifting plan is that line's "+1 run", where the two read
+ * "1 of 6 sessions this week · +1 extra" over "Lifts 1 of 6, Runs 1". The
+ * lift's finish screen has no
  * such line over its week (`FinishWeek`), so there they are listed
  * whichever the week holds (`standalone`).
  *
  * A discipline the week has neither planned nor logged is left out, so a
  * runner who does not lift is not shown "0 lifts" every week. A runner
  * always has Runs (Home4 (1)): on a free-run plan nothing is planned, and
- * it would otherwise appear only after the week's first run.
+ * it would otherwise appear only after the week's first run. Beside a
+ * lifting plan it is listed alone, since the line above has the lifts.
  *
  * Food is listed once the week's meals are known. It is the one every
  * week has, and nothing else on Home counts its days. Its days are food
@@ -70,8 +74,19 @@ export default function WeekSummary({
       done: counts.runs.done,
       of: counts.runs.planned,
     });
+  // The line above counts a lone planned discipline, and names the other's
+  // sessions as extras, but for a free runner's runs, which are said here.
+  const lifts = counts.lifts.planned !== null;
+  const runs = counts.runs.planned !== null;
+  const listed = standalone
+    ? training
+    : lifts === runs
+      ? training.length > 1
+        ? training
+        : []
+      : training.filter((p) => runner && lifts && p.key === "runs");
   const parts: Part[] = [
-    ...(training.length > 1 || standalone ? training : []),
+    ...listed,
     ...(counts.foodDays !== null
       ? [
           {

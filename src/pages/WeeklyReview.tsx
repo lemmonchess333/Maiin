@@ -225,12 +225,13 @@ function YourWeek({
               </p>
             )}
             {nutrition.retuned && (
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground">
+              <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
                 <Sparkles
-                  className="size-3.5 text-foreground"
+                  className="mt-[3px] size-3.5 shrink-0 text-foreground"
                   aria-hidden="true"
                 />
-                Your expenditure estimate updated this week.
+                Your calorie target was updated this week, from your meals and
+                weigh-ins.
               </p>
             )}
           </StatRow>

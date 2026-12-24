@@ -1,4 +1,15 @@
+import type { ReactNode } from "react";
+import type { WarmupNeed } from "@/lib/adaptiveTdee";
 import { THEME } from "@/lib/theme";
+
+/** The line under the bar: the one thing it is furthest from having, and
+ *  never a count of it (Nutr2 Q2). */
+const NEED_LINE: Record<WarmupNeed, string> = {
+  firstWeighIn: "It starts with a weigh-in.",
+  weighIns: "It needs more weigh-ins, a few a week.",
+  food: "It needs food logged on more days.",
+  time: "Keep logging. It takes about two weeks.",
+};
 
 /**
  * Nutr2 / #981 — the "Learning your metabolism" warmup indicator.
@@ -7,8 +18,10 @@ import { THEME } from "@/lib/theme";
  * annotates the calorie target while the adaptive-TDEE estimator collects
  * enough data. `fraction` is the gate-completeness (0..1) and only reaches 1
  * when the gate truly clears, so the bar can't promise an unlock it won't
- * honor. `stalled` (the user has fallen behind the rolling window) swaps the
- * sub-label for a gentle "keep logging" nudge.
+ * honor. Under it, one line says what it is waiting for (`need`), with the
+ * action beside it where there is one: at 0% with every meal logged, the bar
+ * gave no hint that it was a weigh-in short. `stalled` (the user has fallen
+ * behind the rolling window) says the gentle "keep logging" nudge instead.
  *
  * Purely presentational — all logic lives in `useAdaptiveTdee` + the pure
  * `adaptiveTdee`/`adaptiveTarget` helpers.
@@ -16,13 +29,22 @@ import { THEME } from "@/lib/theme";
 export default function AdaptiveWarmupBar({
   fraction,
   stalled,
+  need = null,
+  action,
 }: {
   /** 0..1 fill (already latched/clamped upstream). */
   fraction: number;
   /** True when progress has slipped behind the window. */
   stalled: boolean;
+  /** What the estimate is furthest from having. */
+  need?: WarmupNeed | null;
+  /** The way to give it that, beside the line ("Weigh in"). */
+  action?: ReactNode;
 }) {
   const pct = Math.round(Math.max(0, Math.min(fraction, 1)) * 100);
+  const line = stalled
+    ? "Keep logging meals and weigh-ins to keep learning."
+    : need && NEED_LINE[need];
 
   return (
     <div className="mt-2 mb-3" role="status" aria-live="polite">
@@ -46,10 +68,13 @@ export default function AdaptiveWarmupBar({
           style={{ width: `${pct}%`, background: THEME.semantic.nutrition }}
         />
       </div>
-      {stalled && (
-        <p className="mt-1 text-micro leading-snug text-muted-foreground">
-          Keep logging meals and weigh-ins to keep learning.
-        </p>
+      {line && (
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3">
+          <p className="min-w-[min(10em,100%)] flex-1 text-micro leading-snug text-muted-foreground">
+            {line}
+          </p>
+          {action}
+        </div>
       )}
     </div>
   );

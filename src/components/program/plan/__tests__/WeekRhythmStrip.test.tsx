@@ -45,7 +45,12 @@ const sampleDays: WorkspaceDay[] = [
         href: "/program?tab=run",
         completed: false,
         canMove: true,
-        runDay: { id: "r1", dayIndex: 2, type: "tempo", completed: false } as ScheduledRunDay,
+        runDay: {
+          id: "r1",
+          dayIndex: 2,
+          type: "tempo",
+          completed: false,
+        } as ScheduledRunDay,
       },
       {
         id: "l2",
@@ -83,8 +88,12 @@ describe("WeekRhythmStrip", () => {
 
     expect(screen.getByTestId("week-rhythm-strip")).toBeInTheDocument();
     expect(screen.getByTestId("week-spacing-insight")).toBeInTheDocument();
-    expect(container.querySelectorAll('[data-rhythm-sport="lift"]')).toHaveLength(2);
-    expect(container.querySelectorAll('[data-rhythm-sport="run"]')).toHaveLength(1);
+    expect(
+      container.querySelectorAll('[data-rhythm-sport="lift"]')
+    ).toHaveLength(2);
+    expect(
+      container.querySelectorAll('[data-rhythm-sport="run"]')
+    ).toHaveLength(1);
 
     const buttons = screen.getAllByRole("button");
     expect(buttons).toHaveLength(3);
@@ -92,6 +101,28 @@ describe("WeekRhythmStrip", () => {
 
     fireEvent.click(buttons[0]);
     expect(onSelectDay).toHaveBeenCalledWith("2026-07-13");
+  });
+
+  /* It scrolled sideways under 332 px: a 320 px phone cut Saturday in half
+     and hid Sunday, with nothing to say it was there. jsdom has no layout,
+     so this holds the two things that made it; the large-text spec measures
+     the page at 320. */
+  it("shares its width between the days and never scrolls to show one", () => {
+    render(
+      <WeekRhythmStrip
+        model={buildWeekRhythm(sampleDays)}
+        focusedDateKey={null}
+        onSelectDay={vi.fn()}
+      />
+    );
+    const row = screen.getByRole("group", { name: "This week’s rhythm" });
+    expect(row.className).not.toMatch(/min-w-/);
+    expect(row.closest('[class*="overflow-x"]')).toBeNull();
+    for (const day of screen.getAllByRole("button")) {
+      expect(day).toHaveClass("min-w-0");
+      expect(day.className).not.toMatch(/min-w-\[\d/);
+      expect(day).toHaveAccessibleName(/^(Mon|Tue|Wed) 1\d/);
+    }
   });
 
   it("hides sport capsules and insight while held during initial load", () => {
