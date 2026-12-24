@@ -1,0 +1,141 @@
+{
+  "exerciseId": "calf-raise",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 718,
+  "height": 928,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/calf-raise/3.webp",
+    "sha256": "5874675a1bbbf1fdbcdbf2fc30bf0e9894fa3d926f9da21eb88bb027478a4caa"
+  },
+  "cueSha256": "2f242605e505975db3cd60a9d9dd8bac4f336397481a008f3ba2438c0fae8f21",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/calf-raise/1.webp",
+      "sha256": "da40d524c6227e1f0dfe42dbc9b66d97a6436dd83817f8d80eddb9dfeeb53cc5",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/calf-raise/2026-12-24-redraw/1.webp",
+        "sha256": "3674d5b0dae48b01f812fd09ec7d6f1cae3d4b951c1125958634a454d9cf6bd0"
+      }
+    },
+    {
+      "path": "form-frames/calf-raise/2.webp",
+      "sha256": "1a8005908cacac4c701452075084b0484c8b86683f0422027b72ad11f9162081",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/calf-raise/2026-12-24-redraw/2.webp",
+        "sha256": "965593e8d2a29deff835d3dcf58c88fdf1a9dc221ca850a4a6bcd02c0ca8757c"
+      }
+    },
+    {
+      "path": "form-frames/calf-raise/3.webp",
+      "sha256": "5874675a1bbbf1fdbcdbf2fc30bf0e9894fa3d926f9da21eb88bb027478a4caa",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/calf-raise/2026-12-24-redraw/3.webp",
+        "sha256": "0e60ad861fcc3871ba33b05abbd6d315b2185b0176756928308ef270f3ed5472"
+      }
+    },
+    {
+      "path": "form-frames/calf-raise/4.webp",
+      "sha256": "5874675a1bbbf1fdbcdbf2fc30bf0e9894fa3d926f9da21eb88bb027478a4caa",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/calf-raise/2026-12-24-redraw/3.webp",
+        "sha256": "0e60ad861fcc3871ba33b05abbd6d315b2185b0176756928308ef270f3ed5472"
+      }
+    },
+    {
+      "path": "form-frames/calf-raise/5.webp",
+      "sha256": "1a8005908cacac4c701452075084b0484c8b86683f0422027b72ad11f9162081",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/calf-raise/2026-12-24-redraw/2.webp",
+        "sha256": "965593e8d2a29deff835d3dcf58c88fdf1a9dc221ca850a4a6bcd02c0ca8757c"
+      }
+    },
+    {
+      "path": "form-frames/calf-raise/6.webp",
+      "sha256": "da40d524c6227e1f0dfe42dbc9b66d97a6436dd83817f8d80eddb9dfeeb53cc5",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/calf-raise/2026-12-24-redraw/1.webp",
+        "sha256": "3674d5b0dae48b01f812fd09ec7d6f1cae3d4b951c1125958634a454d9cf6bd0"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-strict-review/calf-raise.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-20-strict-review/calf-raise.json"
+  }
+}

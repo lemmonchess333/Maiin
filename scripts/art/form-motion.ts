@@ -34,6 +34,7 @@ const { values } = parseArgs({ options: { review: { type: "string" } } });
  *  range the steps under it do not describe. */
 const KEEPS_FRAMES: Readonly<Record<string, string>> = {
   deadlift: "clip from the front, guide from behind",
+  "trap-bar-deadlift": "clip shows the bar as it was before 24 December 2026",
 };
 
 /** Side of the square the comparison is made on, in pixels. */

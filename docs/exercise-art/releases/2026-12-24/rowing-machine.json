@@ -1,0 +1,146 @@
+{
+  "exerciseId": "rowing-machine",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1416,
+  "height": 830,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/rowing-machine/3.webp",
+    "sha256": "9aa22b3d99a44ee61230ebab4a435a476cf84ca3cf09c4756c71fedf319fc575"
+  },
+  "cueSha256": "2ec87c73d52fa54044118e1264b23883168530dc0717c2e987eec2da14ec49c3",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/rowing-machine/1.webp",
+      "sha256": "92fc9453e51b0276c1890e95838ee9aa95d066575f38f263b051cf20c8abd7ba",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/rowing-machine/1.webp",
+        "sha256": "a1fa9793f679c2406885ba5782c111658bed16c0c49bc9482200b579111b15e2",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/rowing-machine/2.webp",
+      "sha256": "d3cd1fac026b169b8d80b63bffe4f554c9f61481e0718abb947c070e9d8ca808",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/rowing-machine/2.webp",
+        "sha256": "2c4d033e55298b8382f78c1d89e1c8945ddc603e21d6bacdc781275e1319b771",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/rowing-machine/3.webp",
+      "sha256": "9aa22b3d99a44ee61230ebab4a435a476cf84ca3cf09c4756c71fedf319fc575",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/rowing-machine/3.webp",
+        "sha256": "da6997e4fc48e388991798cb2b7691c32e5a34796d04b00fa059f9f096470d01",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/rowing-machine/4.webp",
+      "sha256": "9aa22b3d99a44ee61230ebab4a435a476cf84ca3cf09c4756c71fedf319fc575",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/rowing-machine/4.webp",
+        "sha256": "da6997e4fc48e388991798cb2b7691c32e5a34796d04b00fa059f9f096470d01",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/rowing-machine/5.webp",
+      "sha256": "d3cd1fac026b169b8d80b63bffe4f554c9f61481e0718abb947c070e9d8ca808",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/rowing-machine/5.webp",
+        "sha256": "2c4d033e55298b8382f78c1d89e1c8945ddc603e21d6bacdc781275e1319b771",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/rowing-machine/6.webp",
+      "sha256": "92fc9453e51b0276c1890e95838ee9aa95d066575f38f263b051cf20c8abd7ba",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/rowing-machine/6.webp",
+        "sha256": "a1fa9793f679c2406885ba5782c111658bed16c0c49bc9482200b579111b15e2",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-strict-review/rowing-machine.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-20-strict-review/rowing-machine.json"
+  }
+}

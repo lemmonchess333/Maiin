@@ -1111,6 +1111,12 @@ card.
       moves the countdown on; End rest or the next set takes the card away
       at once. After the lift, no ended rest cards are left on the Lock
       Screen.
+- [ ] **The new drawings, on a phone.** On a build with the 24 December 2026
+      drawings, start a lift session and lock the phone, then open a few
+      form guides (Leg Press, Elliptical, Front Squat, Trap Bar Deadlift).
+      Passing: the card's figure has the same deep and pale purple as the
+      guide's, no guide shows an older drawing for a moment first, and each
+      step's words match the drawing over them.
 - [ ] **A run on the lock screen.** On a build with the runner's drawing
       (Wid2, 2026-11-12 or later), start an outdoor run and lock the phone.
       Passing: a dark card with the runner drawn on the left in a coral

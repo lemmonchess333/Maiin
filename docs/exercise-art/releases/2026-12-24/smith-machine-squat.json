@@ -1,0 +1,146 @@
+{
+  "exerciseId": "smith-machine-squat",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1072,
+  "height": 1496,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/smith-machine-squat/1.webp",
+    "sha256": "5f18b511ae1d4e327b062cc39bc03c11d3ea1a4771f4f54f008e178a2f445d7e"
+  },
+  "cueSha256": "97e6dd24eda38ef6a34926438537d77e9e74ebf95c95dd639e0d0f4d5f5a4100",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/smith-machine-squat/1.webp",
+      "sha256": "5f18b511ae1d4e327b062cc39bc03c11d3ea1a4771f4f54f008e178a2f445d7e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/smith-machine-squat/1.webp",
+        "sha256": "15677b926110ad665191c20234dfefc3c90da5d43f692056af9e93a7e35f592e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/smith-machine-squat/2.webp",
+      "sha256": "26db363cab550647451364fcc26785793ee87a5bc9cb220c7967fcb7b9e1664c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/smith-machine-squat/2.webp",
+        "sha256": "5dd15bf8b361a330bcd38de354e1a272393a4018956a13930c0c72ee9cf8d0f8",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/smith-machine-squat/3.webp",
+      "sha256": "e03a0cf35c3d01e1f21b3f744c5b35f763a29f1e8ba57ee23e6478c180e85af7",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/smith-machine-squat/3.webp",
+        "sha256": "01440e68c4418c6315d388950c268f33062df34a7661b9e157d7be6bcdf91fd4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/smith-machine-squat/4.webp",
+      "sha256": "e03a0cf35c3d01e1f21b3f744c5b35f763a29f1e8ba57ee23e6478c180e85af7",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/smith-machine-squat/4.webp",
+        "sha256": "01440e68c4418c6315d388950c268f33062df34a7661b9e157d7be6bcdf91fd4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/smith-machine-squat/5.webp",
+      "sha256": "26db363cab550647451364fcc26785793ee87a5bc9cb220c7967fcb7b9e1664c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/smith-machine-squat/5.webp",
+        "sha256": "5dd15bf8b361a330bcd38de354e1a272393a4018956a13930c0c72ee9cf8d0f8",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/smith-machine-squat/6.webp",
+      "sha256": "5f18b511ae1d4e327b062cc39bc03c11d3ea1a4771f4f54f008e178a2f445d7e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/smith-machine-squat/6.webp",
+        "sha256": "15677b926110ad665191c20234dfefc3c90da5d43f692056af9e93a7e35f592e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-04/smith-machine-squat.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-04/smith-machine-squat.json"
+  }
+}

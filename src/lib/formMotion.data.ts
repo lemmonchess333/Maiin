@@ -11,31 +11,31 @@ export interface FormMotionFit {
 
 export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
   "arnold-press": {
-    box: { left: 0.2855, top: 0.1646, width: 0.3815, height: 0.6517 },
-    beats: [20, 31, 0, 2, 8, 15],
+    box: { left: 0.2856, top: 0.1647, width: 0.3814, height: 0.6514 },
+    beats: [21, 31, 0, 2, 8, 15],
   },
   "barbell-row": {
     box: { left: 0.0084, top: 0.0504, width: 0.9854, height: 0.8766 },
     beats: [17, 23, 28, 33, 3, 11],
   },
   "bench-press": {
-    box: { left: 0.0063, top: 0.0197, width: 1.0202, height: 0.865 },
+    box: { left: 0.0063, top: 0.0196, width: 1.0202, height: 0.865 },
     beats: [3, 10, 15, 17, 26, 33],
   },
   "bulgarian-split": {
-    box: { left: 0.0389, top: 0.0321, width: 0.9487, height: 0.9032 },
+    box: { left: 0.0389, top: 0.0321, width: 0.9486, height: 0.9032 },
     beats: [17, 26, 31, 33, 7, 14],
   },
   "chest-press-machine": {
-    box: { left: 0.1793, top: 0.1646, width: 0.5713, height: 0.6514 },
+    box: { left: 0.1793, top: 0.1647, width: 0.5709, height: 0.6509 },
     beats: [2, 8, 14, 17, 26, 31],
   },
   "chest-supported-db-row": {
-    box: { left: -0.0132, top: 0.0554, width: 1.0312, height: 0.8895 },
+    box: { left: -0.0131, top: 0.0554, width: 1.0313, height: 0.8895 },
     beats: [17, 25, 30, 33, 3, 15],
   },
   "db-bench": {
-    box: { left: 0.1951, top: 0.1796, width: 0.6412, height: 0.6159 },
+    box: { left: 0.195, top: 0.1795, width: 0.6413, height: 0.6159 },
     beats: [2, 9, 11, 17, 25, 33],
   },
   "db-rdl": {
@@ -43,7 +43,7 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [18, 27, 33, 1, 7, 15],
   },
   "db-row": {
-    box: { left: 0.0168, top: 0.0007, width: 0.9759, height: 0.9988 },
+    box: { left: 0.017, top: 0.0007, width: 0.9758, height: 0.9987 },
     beats: [15, 20, 27, 31, 2, 10],
   },
   "db-shoulder-press": {
@@ -51,27 +51,27 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [0, 5, 9, 17, 24, 26],
   },
   "glute-bridge": {
-    box: { left: -0.0334, top: 0.2275, width: 1.066, height: 0.5419 },
+    box: { left: -0.0331, top: 0.2276, width: 1.0658, height: 0.5418 },
     beats: [19, 25, 31, 1, 9, 17],
   },
   "goblet-squat": {
-    box: { left: 0.2944, top: -0.0326, width: 0.385, height: 1.0153 },
+    box: { left: 0.2943, top: -0.0327, width: 0.385, height: 1.0155 },
     beats: [17, 26, 29, 0, 4, 8],
   },
   "hip-thrust": {
     box: { left: 0.0242, top: 0.2002, width: 0.9755, height: 0.6889 },
-    beats: [17, 24, 30, 33, 7, 12],
+    beats: [18, 24, 30, 33, 7, 12],
   },
   "incline-db-press": {
-    box: { left: -0.0006, top: 0.0009, width: 1.0122, height: 0.9912 },
+    box: { left: -0.0005, top: 0.001, width: 1.0121, height: 0.991 },
     beats: [18, 23, 26, 33, 8, 14],
   },
   "inverted-row": {
-    box: { left: 0.0161, top: 0.2163, width: 0.9248, height: 0.5626 },
+    box: { left: 0.0161, top: 0.2162, width: 0.9251, height: 0.5628 },
     beats: [6, 13, 15, 17, 24, 33],
   },
   "kettlebell-swing": {
-    box: { left: 0.1555, top: -0.0358, width: 0.6839, height: 1.0763 },
+    box: { left: 0.1555, top: -0.0361, width: 0.684, height: 1.0765 },
     beats: [18, 25, 31, 33, 8, 15],
   },
   "landmine-press": {
@@ -79,15 +79,15 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [18, 25, 30, 0, 7, 15],
   },
   "overhead-press": {
-    box: { left: 0.1647, top: -0.0285, width: 0.6657, height: 0.9712 },
+    box: { left: 0.1644, top: -0.029, width: 0.6661, height: 0.9718 },
     beats: [15, 17, 25, 32, 1, 8],
   },
   "pull-ups": {
-    box: { left: 0.1252, top: -0.0216, width: 0.744, height: 1.0321 },
-    beats: [1, 3, 15, 17, 31, 33],
+    box: { left: 0.1252, top: -0.0215, width: 0.7439, height: 1.032 },
+    beats: [1, 3, 14, 17, 31, 33],
   },
   "romanian-deadlift": {
-    box: { left: 0.1804, top: 0.12, width: 0.6153, height: 0.7731 },
+    box: { left: 0.1803, top: 0.1199, width: 0.6154, height: 0.7733 },
     beats: [18, 31, 33, 1, 3, 16],
   },
   "shoulder-press-machine": {
@@ -95,11 +95,7 @@ export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
     beats: [17, 21, 25, 0, 9, 13],
   },
   squat: {
-    box: { left: 0.1791, top: -0.0326, width: 0.6514, height: 1.0152 },
-    beats: [18, 25, 28, 1, 9, 16],
-  },
-  "trap-bar-deadlift": {
-    box: { left: 0.1628, top: 0.0764, width: 0.6991, height: 0.8067 },
-    beats: [2, 8, 16, 18, 26, 0],
+    box: { left: 0.1791, top: -0.0325, width: 0.6514, height: 1.0152 },
+    beats: [18, 25, 28, 33, 9, 16],
   },
 };

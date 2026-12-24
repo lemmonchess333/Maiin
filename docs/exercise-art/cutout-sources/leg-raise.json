@@ -1,10 +1,9 @@
 {
-  "reference": "form-frames/leg-raise/3.webp",
-  "referenceSha256": "954e7e5a0044dd972d7a69701b298838628740849e5b3bb8361f3a068f140507",
-  "image": "leg-raise.png",
-  "imageSha256": "719f086e5da240ead7d1c256700af21dd203646758de03745b5b13f9f7c8d9b6",
-  "method": "image_gen.imagegen transparent-background edit of the reviewed endpoint; station uprights removed for compact card framing. Form frames are unchanged.",
   "reviewStatus": "reviewed",
-  "reviewedAt": "2026-10-03T06:01:20.266Z",
+  "image": "leg-raise.png",
+  "imageSha256": "5fe2d2db9a93e0b8a6ab6e717931097dbdad01fdc2684e6f9c2a816d593458e0",
+  "reference": "form-frames/leg-raise/3.webp",
+  "referenceSha256": "f345a15f9fc909c9ed05d27389eef06bdea0dc8dd9f97c67fd87fc262132f2dc",
+  "method": "The earlier prepared cut-out in the shading of 24 December 2026 (scripts/art/form-art-shade.py): main #5C48EB, helping #BEB4FA. Outline and transparency unchanged. Its earlier method: image_gen.imagegen transparent-background edit of the reviewed endpoint; station uprights removed for compact card framing. Form frames are unchanged.",
   "reviewEvidence": "docs/exercise-art/releases/2026-10-03/evidence"
 }

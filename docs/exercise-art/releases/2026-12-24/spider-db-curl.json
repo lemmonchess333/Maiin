@@ -1,0 +1,146 @@
+{
+  "exerciseId": "spider-db-curl",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/spider-db-curl/1.webp",
+    "sha256": "5e23333ef2c15403c11290b22a1b7c3e8193e62ef73387ce477e11e5994e8418"
+  },
+  "cueSha256": "017a7612d39e65af77dd42beb70dd41fec62b91bd7fe4996d4d438319c6d06c2",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/spider-db-curl/1.webp",
+      "sha256": "5e23333ef2c15403c11290b22a1b7c3e8193e62ef73387ce477e11e5994e8418",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/spider-db-curl/1.webp",
+        "sha256": "3c174a2b0e9c5605f8af0f28427bbca75891e3b41f1afac085e172f704ef9bf2",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/spider-db-curl/2.webp",
+      "sha256": "e978a63b3cc4b51bb5468a65284a53e8cee3b45f1d0863df6753d796888bb8c9",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/spider-db-curl/2.webp",
+        "sha256": "6e87af07c422bde4c6d6a015a83dc64a21a6fb1a8907b442abfbbbf133688cbc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/spider-db-curl/3.webp",
+      "sha256": "8d0fc91c60caa95ad56d615ce4d6a6739d09465bd144847d16183a452e9da9e2",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/spider-db-curl/3.webp",
+        "sha256": "526175c4626428c086c0edb3d8ce5eddfbd6b4e0429eeaf2eb4a04d520777ffe",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/spider-db-curl/4.webp",
+      "sha256": "8d0fc91c60caa95ad56d615ce4d6a6739d09465bd144847d16183a452e9da9e2",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/spider-db-curl/4.webp",
+        "sha256": "526175c4626428c086c0edb3d8ce5eddfbd6b4e0429eeaf2eb4a04d520777ffe",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/spider-db-curl/5.webp",
+      "sha256": "e978a63b3cc4b51bb5468a65284a53e8cee3b45f1d0863df6753d796888bb8c9",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/spider-db-curl/5.webp",
+        "sha256": "6e87af07c422bde4c6d6a015a83dc64a21a6fb1a8907b442abfbbbf133688cbc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/spider-db-curl/6.webp",
+      "sha256": "5e23333ef2c15403c11290b22a1b7c3e8193e62ef73387ce477e11e5994e8418",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/spider-db-curl/6.webp",
+        "sha256": "3c174a2b0e9c5605f8af0f28427bbca75891e3b41f1afac085e172f704ef9bf2",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-25/spider-db-curl.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-09-25/spider-db-curl.json"
+  }
+}

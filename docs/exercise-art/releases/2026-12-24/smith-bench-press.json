@@ -1,0 +1,142 @@
+{
+  "exerciseId": "smith-bench-press",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 1120,
+  "height": 895,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/smith-bench-press/1.webp",
+    "sha256": "52294b1eeea13b40617864b306beb0eda2666fc07b047eaf09d96d1d0ba2cf4b"
+  },
+  "cueSha256": "75575508b018416ce939c0cc9e53dd5a51e3b55fd81a4725df0d45ba8c8428bf",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/smith-bench-press/1.webp",
+      "sha256": "52294b1eeea13b40617864b306beb0eda2666fc07b047eaf09d96d1d0ba2cf4b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/smith-bench-press/2026-12-24-redraw/1.webp",
+        "sha256": "8efcffecdf84594be84776751f5c106a923906f33fb14729cd4c9298b0a687ee"
+      }
+    },
+    {
+      "path": "form-frames/smith-bench-press/2.webp",
+      "sha256": "d2966ccfe05297f2ecd1aa97831e39bd59520a5dec6fc4e4d4a4d9f59a91a3c9",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/smith-bench-press/2026-12-24-redraw/2.webp",
+        "sha256": "d0e7447ca4f02afdeb9a6ed2f92575ffb302f9442c60c686b38ce191b8af299d"
+      }
+    },
+    {
+      "path": "form-frames/smith-bench-press/3.webp",
+      "sha256": "a19df3bda1de8ecf000b744f280118d02bb7e7080a733c203da4b049f2ac1a8f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/smith-bench-press/2026-12-24-redraw/4.webp",
+        "sha256": "927321978c8fb59c17d537faf106423416dbd7c0bcdc5eefb9604722449ec249"
+      }
+    },
+    {
+      "path": "form-frames/smith-bench-press/4.webp",
+      "sha256": "a19df3bda1de8ecf000b744f280118d02bb7e7080a733c203da4b049f2ac1a8f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/smith-bench-press/2026-12-24-redraw/4.webp",
+        "sha256": "927321978c8fb59c17d537faf106423416dbd7c0bcdc5eefb9604722449ec249"
+      }
+    },
+    {
+      "path": "form-frames/smith-bench-press/5.webp",
+      "sha256": "515cffa6b3dbda7a69d658612a00b0e9a6918f00006f8e9bf14d57cff88ffb53",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/smith-bench-press/2026-12-24-redraw/3.webp",
+        "sha256": "e413225756b2bac056f27cd1665030ffaed2367d5e0117b8f16a8742283b1daf"
+      }
+    },
+    {
+      "path": "form-frames/smith-bench-press/6.webp",
+      "sha256": "52294b1eeea13b40617864b306beb0eda2666fc07b047eaf09d96d1d0ba2cf4b",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/smith-bench-press/2026-12-24-redraw/1.webp",
+        "sha256": "8efcffecdf84594be84776751f5c106a923906f33fb14729cd4c9298b0a687ee"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "The frames were put in the order the six steps read."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-27/smith-bench-press.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-27/smith-bench-press.json"
+  }
+}

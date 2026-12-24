@@ -1,0 +1,142 @@
+{
+  "exerciseId": "front-raise",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 553,
+  "height": 891,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/front-raise/1.webp",
+    "sha256": "6590e8bebd8fcd719fec81161b3f70fe7e8dd3c66fd0ebe516b1d345d18a5c11"
+  },
+  "cueSha256": "c254e7901915afa29707c81b0ea3a271c5baccfe78010c7ac42d020e3f4370e5",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/front-raise/1.webp",
+      "sha256": "6590e8bebd8fcd719fec81161b3f70fe7e8dd3c66fd0ebe516b1d345d18a5c11",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/front-raise/2026-12-24-redraw/1.webp",
+        "sha256": "cb85d1ec2b0f54c5d40d3ac33aa39eb4dafbf8653477897ccd3151edfe082298"
+      }
+    },
+    {
+      "path": "form-frames/front-raise/2.webp",
+      "sha256": "440ba3a19cfcac18184ec297f059f7011c030b40e345561fed9fd684a593e03d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/front-raise/2026-12-24-redraw/2.webp",
+        "sha256": "7f4478e8755c166ea9216ffb5064a29cc6e6c2741b232004afa9a40b888af320"
+      }
+    },
+    {
+      "path": "form-frames/front-raise/3.webp",
+      "sha256": "537eac7fc28d83a389493d80146d4a6cca49f17cfff6e2235ded70d243aa0ff7",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/front-raise/2026-12-24-redraw/4.webp",
+        "sha256": "f2510f8efbb43cff4dd0e9c3ff71beb48600127e1a372f2edec87560072372e2"
+      }
+    },
+    {
+      "path": "form-frames/front-raise/4.webp",
+      "sha256": "537eac7fc28d83a389493d80146d4a6cca49f17cfff6e2235ded70d243aa0ff7",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/front-raise/2026-12-24-redraw/4.webp",
+        "sha256": "f2510f8efbb43cff4dd0e9c3ff71beb48600127e1a372f2edec87560072372e2"
+      }
+    },
+    {
+      "path": "form-frames/front-raise/5.webp",
+      "sha256": "17d5d3b1fe31ea6d04faa477a8032213dbbd1851b45703c6561cdc7721ed81d0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/front-raise/2026-12-24-redraw/3.webp",
+        "sha256": "19e4c9ae4b216841ab96d1aba43a0cbfb609e2f626cc325da7513ee4e9d0773f"
+      }
+    },
+    {
+      "path": "form-frames/front-raise/6.webp",
+      "sha256": "6590e8bebd8fcd719fec81161b3f70fe7e8dd3c66fd0ebe516b1d345d18a5c11",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/front-raise/2026-12-24-redraw/1.webp",
+        "sha256": "cb85d1ec2b0f54c5d40d3ac33aa39eb4dafbf8653477897ccd3151edfe082298"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "The frames were put in the order the six steps read."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-29/front-raise.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-09-29/front-raise.json"
+  }
+}
