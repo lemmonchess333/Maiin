@@ -1372,7 +1372,11 @@ describe("carryRunToMonday and undoCarriedRun (D4)", () => {
     completed: false,
   };
   const monday = { ...long, id: "mon", dayIndex: 1, date: "2026-03-09" };
-  Object.assign(monday, { weekKey: "2026-03-09", templateId: "easy_30", type: "easy" });
+  Object.assign(monday, {
+    weekKey: "2026-03-09",
+    templateId: "easy_30",
+    type: "easy",
+  });
   const rolled = () => ({
     ...baseState(),
     runDays: [monday],
@@ -1415,7 +1419,12 @@ describe("carryRunToMonday and undoCarriedRun (D4)", () => {
     expectHttps(
       () =>
         apply(
-          { kind: "moveRunDay", commandId: CMD, runDayId: "long", targetDayIndex: 3 },
+          {
+            kind: "moveRunDay",
+            commandId: CMD,
+            runDayId: "long",
+            targetDayIndex: 3,
+          },
           today
         ),
       "failed-precondition"
@@ -1425,8 +1434,18 @@ describe("carryRunToMonday and undoCarriedRun (D4)", () => {
   it("carries only the run's id and the zone", () => {
     for (const kind of ["carryRunToMonday", "undoCarriedRun"]) {
       expectRejected({ kind, commandId: CMD_ID });
-      expectRejected({ kind, commandId: CMD_ID, runDayId: "long", date: "2026-03-09" });
-      expectRejected({ kind, commandId: CMD_ID, runDayId: "long", timeZone: "Mars" });
+      expectRejected({
+        kind,
+        commandId: CMD_ID,
+        runDayId: "long",
+        date: "2026-03-09",
+      });
+      expectRejected({
+        kind,
+        commandId: CMD_ID,
+        runDayId: "long",
+        timeZone: "Mars",
+      });
     }
   });
 });

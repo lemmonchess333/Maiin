@@ -722,7 +722,10 @@ describe("_fellBehindRatio: a crowded week", () => {
     // The week's only run: nothing left to be behind on.
     expect(ratio({ runDays: [carried] }, [])).toBeNull();
     expect(
-      ratio({ ...after, runWeekHistory: [{ weekKey: MONDAY, runDays: [] }] }, [])
+      ratio(
+        { ...after, runWeekHistory: [{ weekKey: MONDAY, runDays: [] }] },
+        []
+      )
     ).toBeNull();
   });
 
