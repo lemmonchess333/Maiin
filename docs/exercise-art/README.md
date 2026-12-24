@@ -28,6 +28,10 @@ that the Donkey Calf Raise's machine was not one they had ever seen. Both are
 [redrawn](releases/2026-12-24-hands-and-machine/README.md), and so is the
 Decline Dumbbell Press, which had the fly's hand.
 
+A close look at every grip before its clip was paid for then found the Reverse
+Barbell Curl drawn underhand and a T-Bar Row bracket that stopped in mid-air.
+Both are [corrected](releases/2026-12-24-reverse-grip/README.md).
+
 All **152 sets** are owner releases with findings
 ([records](releases/2026-12-24/README.md)): the owner agreed the drawings, and
 nobody has signed the eleven strict checks on the new files. A later strict
