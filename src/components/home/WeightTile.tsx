@@ -166,7 +166,7 @@ export default function WeightTile({
   const weightAriaLabel = pending
     ? "Weight loading."
     : !lastWeight
-      ? `Weight, ${lastWeightDate}${sync}. Not yet logged. Tap to log weight.`
+      ? `Weight. ${lastWeightDate}${sync}. Tap to log weight.`
       : hidden
         ? `Weight, ${trendPhrase}, ${lastWeightDate}${sync}. Tap to log weight.`
         : `Weight ${formattedSpokenWeight}, ${lastWeightDate}${sync}. Tap to log weight.`;
