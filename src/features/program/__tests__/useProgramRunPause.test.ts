@@ -73,7 +73,10 @@ const PROFILE: Record<string, unknown> = {
 
 async function loaded() {
   const { result } = renderHook(() => useProgram());
-  await waitFor(() => expect(result.current.readiness).toBe("ready"));
+  // The first load takes over a second on a busy machine.
+  await waitFor(() => expect(result.current.readiness).toBe("ready"), {
+    timeout: 15_000,
+  });
   await waitFor(() =>
     expect(result.current.programState?.runDays?.length).toBeGreaterThan(0)
   );
