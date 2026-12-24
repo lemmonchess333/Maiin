@@ -14,7 +14,7 @@
  * read "Quick add" until Trim1 call 4). This page lists all of
  * them, by name.
  */
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { BookOpen, Plus, Refrigerator, Search } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
@@ -44,12 +44,15 @@ import {
   formatMacro,
 } from "@/utils/formatNutrition";
 
-const CustomFoodSheet = lazyRetry(
-  () => import("@/components/food/CustomFoodSheet")
-);
-const RecipeBuilderSheet = lazyRetry(
-  () => import("@/components/food/RecipeBuilderSheet")
-);
+const loadCustomFoodSheet = () => import("@/components/food/CustomFoodSheet");
+const loadRecipeBuilderSheet = () =>
+  import("@/components/food/RecipeBuilderSheet");
+const CustomFoodSheet = lazyRetry(loadCustomFoodSheet);
+const RecipeBuilderSheet = lazyRetry(loadRecipeBuilderSheet);
+
+/** Once the page has settled: a sheet fetched on its first tap opened late,
+ *  with nothing to say the tap had landed. */
+const PRELOAD_AFTER_MS = 1200;
 
 const SERVING_SIZE_MAX = 60;
 const formatMacroInput = (n: number) => String(Math.round(n * 10) / 10);
@@ -289,6 +292,14 @@ export default function SettingsPantry() {
     saveCustomFood,
     saveRecipe,
   } = useFoodFavourites();
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      // A failed fetch is tried again by the tap itself.
+      void loadCustomFoodSheet().catch(() => {});
+      void loadRecipeBuilderSheet().catch(() => {});
+    }, PRELOAD_AFTER_MS);
+    return () => window.clearTimeout(id);
+  }, []);
   const [editing, setEditing] = useState<FoodFavourite | null>(null);
   const [creating, setCreating] = useState<"custom" | "recipe" | null>(null);
   const [query, setQuery] = useState("");
@@ -469,6 +480,7 @@ export default function SettingsPantry() {
       <div className="grid grid-cols-2 gap-2">
         <Button
           variant="secondary"
+          on="page"
           fullWidth
           onClick={() => {
             haptic("light");
@@ -480,6 +492,7 @@ export default function SettingsPantry() {
         </Button>
         <Button
           variant="secondary"
+          on="page"
           fullWidth
           onClick={() => {
             haptic("light");

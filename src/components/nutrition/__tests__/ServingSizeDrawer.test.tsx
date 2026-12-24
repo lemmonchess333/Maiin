@@ -40,23 +40,6 @@ vi.mock("vaul", () => ({
   },
 }));
 
-vi.mock("@/hooks/useMacroPalette", () => ({
-  useMacroPalette: () => ({
-    accent: {
-      nutrition: "#000",
-      protein: "#000",
-      carbs: "#000",
-      fat: "#000",
-    },
-    text: {
-      nutrition: "#000",
-      protein: "#000",
-      carbs: "#000",
-      fat: "#000",
-    },
-  }),
-}));
-
 import { ServingSizeDrawer } from "../ServingSizeDrawer";
 import { setCalorieRingMode } from "@/hooks/useCalorieRingMode";
 

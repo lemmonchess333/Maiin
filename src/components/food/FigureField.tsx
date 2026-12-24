@@ -63,8 +63,8 @@ export default function FigureField({
           className={cn(
             "ds-input text-right [appearance:textfield] disabled:opacity-60 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
             large
-              ? "h-16 py-0 pr-[60px] text-2xl font-bold"
-              : "pr-[30px] pl-[8px] font-semibold",
+              ? "h-16 py-0 pr-[3.9rem] text-2xl font-bold"
+              : "pr-[1.9rem] pl-[8px] font-semibold",
             invalid && "border-destructive"
           )}
         />

@@ -49,7 +49,9 @@ import {
   User,
   PersonStanding,
   Award,
-  Sparkles,
+  SignalHigh,
+  SignalLow,
+  SignalMedium,
   Bandage,
   AlertTriangle,
   CalendarDays,
@@ -295,19 +297,19 @@ const EXPERIENCE_OPTIONS: {
     id: "beginner",
     label: "Beginner",
     desc: "0 – 6 months of consistent training",
-    icon: <Target size={20} className="text-foreground" />,
+    icon: <SignalLow size={20} className="text-foreground" />,
   },
   {
     id: "intermediate",
     label: "Intermediate",
     desc: "6 months – 2 years of training",
-    icon: <Award size={20} className="text-foreground" />,
+    icon: <SignalMedium size={20} className="text-foreground" />,
   },
   {
     id: "advanced",
     label: "Advanced",
     desc: "2+ years of structured training",
-    icon: <Sparkles size={20} className="text-foreground" />,
+    icon: <SignalHigh size={20} className="text-foreground" />,
   },
 ];
 
@@ -584,7 +586,8 @@ export default function ProgrammeSettings({
 
   function toggleInjury(id: string) {
     if (id === "none") {
-      setInjuries((prev) => (prev.includes("none") ? [] : ["none"]));
+      // Already none, stored as an empty list or as "none": nothing changes.
+      setInjuries((prev) => (prev.some((i) => i !== "none") ? ["none"] : prev));
       return;
     }
     setInjuries((prev) => {
@@ -1323,7 +1326,11 @@ export default function ProgrammeSettings({
             {INJURY_OPTIONS.map((opt) => (
               <PickerOptionRow
                 key={opt.id}
-                selected={injuries.includes(opt.id)}
+                selected={
+                  opt.id === "none"
+                    ? activeInjuries.length === 0
+                    : injuries.includes(opt.id)
+                }
                 onSelect={() => toggleInjury(opt.id)}
                 label={opt.label}
                 desc={opt.desc}
