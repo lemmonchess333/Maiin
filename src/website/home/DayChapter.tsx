@@ -48,7 +48,8 @@ export function DayName({
   const { width, height, share } = COVER_WORDS[word];
   return (
     <div className={className}>
-      {/* The word's own box, so its drawing is fetched as it comes near. */}
+      {/* The word's own box, for a name whose drawing waits until it is near
+          (`Home.css`). */}
       <div
         className="day-word"
         style={
