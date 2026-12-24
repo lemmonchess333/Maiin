@@ -177,6 +177,12 @@ describe("which days get reminded", () => {
     expect(scheduledAt(ID(4))).toBeUndefined(); // Thursday rest
   });
 
+  it("leaves the run days out while the plan has the runs off (D2)", async () => {
+    seedFirestore({ [PATH]: ON });
+    renderHook(() => useWorkoutRemindersInternal(undefined, null, true));
+    await waitFor(() => expect(scheduledIds()).toEqual([ID(1), ID(3), ID(5)]));
+  });
+
   it("reminds EVERY day when the user has no schedule", async () => {
     // A user mid-onboarding has no weekSchedule; defaulting to silence
     // would mean their reminder toggle appears to do nothing.

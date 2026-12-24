@@ -132,6 +132,9 @@ import { showsRpeByDefault, toExperience } from "./experienceModel";
 import { sessionMinutesFor } from "./sessionFit";
 import { logger } from "@/lib/logger";
 import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
+import { hasCurrentHealthConsent } from "@/lib/healthConsent";
+import { PAUSE_REFUSED } from "@/lib/runPause";
+import { changedPause, type RunPauseChange } from "./runPauseChange";
 
 /** Per-set record from an active WorkoutSession run. */
 export interface CompletedSetLog {
@@ -3835,6 +3838,40 @@ export function useProgram() {
     };
   }, [programState, profile, saveProgram, resolveLayoff]);
 
+  /**
+   * D2: "Something hurts", "I'm ill", "Better", "The same" and "Worse", in
+   * one save on the live plan (`changedPause`). A health detail, so it is
+   * written only for an account that has agreed to those being stored
+   * (docs/data-model.md). Never queued: offline, the save fails and says so.
+   */
+  const changeRunPause = useCallback(
+    async (change: RunPauseChange): Promise<ProgramOutcome> => {
+      const refuse = (reason: string) =>
+        declineWithReason("Couldn’t change your runs.", reason);
+      if (!programState || !profile) return FAILED;
+      if (!hasCurrentHealthConsent(profile.healthDataConsent))
+        return refuse(PAUSE_REFUSED.consent);
+      const read = await resolveLayoff();
+      if (change.kind === "better" && !read.runs)
+        return refuse(PAUSE_REFUSED.noRuns);
+      let saved: ProgramState | null;
+      try {
+        saved = await saveProgram((base) =>
+          changedPause(base, profile, change, {
+            today: localDateString(),
+            recentLayoff: read.layoff,
+            recentRuns: read.runs,
+          })
+        );
+      } catch {
+        // saveProgram has already said what went wrong.
+        return FAILED;
+      }
+      return saved ? APPLIED : refuse(PAUSE_REFUSED.notNow);
+    },
+    [programState, profile, saveProgram, resolveLayoff]
+  );
+
   // Week navigation
   const viewWeek = useCallback((historyIndex: number | null) => {
     setViewingHistoryIndex(historyIndex);
@@ -3906,6 +3943,7 @@ export function useProgram() {
     revertEaseWeek,
     applyCrowdedWeek,
     revertCrowdedWeek,
+    changeRunPause,
     realignRacePlan,
     /** Run15 packet — exposed so the FellBehindSheet copy can match the
      *  plan realign will actually produce (the answer to the same read

@@ -210,6 +210,26 @@ function _fellBehindRatio(profile, programState, priorWeekRuns, priorWeekKey) {
     return null;
   }
 
+  // Gate 2a — something hurts, or the person is ill, and said so (D2,
+  // `runPlan.pause`): the plan eased the runs or took them off, so there is
+  // nothing to have fallen behind on, whichever week it was said in. Nor in
+  // a week it was still so (`comingBack.climb`, the return from a pause, on
+  // its day `back`). The reason is a health detail: it is read here as
+  // "paused" and goes no further.
+  if (runPlan && runPlan.pause) {
+    return null;
+  }
+  const back = (runPlan && runPlan.comingBack) || null;
+  if (
+    back &&
+    back.climb &&
+    typeof back.back === "string" &&
+    typeof priorWeekKey === "string" &&
+    back.back >= priorWeekKey
+  ) {
+    return null;
+  }
+
   // Gate 2b — a race plan graded on a week that began after its race holds
   // nothing to fall behind on. Race prep waits for the race's own ending
   // (the no-show, the recovery exit and the return to free running), and

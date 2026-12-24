@@ -1,0 +1,640 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("firebase/firestore");
+vi.mock("@/lib/firebase", () => ({ db: {}, auth: { currentUser: null } }));
+
+import type { UserProfile } from "@/lib/auth";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import {
+  BONE_QUESTION,
+  PAUSE_CHECK,
+  PAUSE_REASONS,
+  PAUSE_REFUSED,
+  PAUSE_SAFETY,
+  PAUSE_SAVED,
+  PAUSE_STATUS,
+  boneQuestionDue,
+  pauseQuestionDue,
+  runsOffInWeek,
+  type RunPauseKind,
+} from "@/lib/runPause";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { BUILD_10K_NO_DATE, HALF_ON_3_DAYS } from "@/test/sim/runPersonas";
+import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
+import type { DatedRun, LayoffClass } from "../layoffDetection";
+import { layoutRunWeek } from "../layoutRunWeek";
+import { raceWeekNeedsBuilding } from "../programMaintenance";
+import type { ProgramState, ScheduledRunDay } from "../programTypes";
+import { raceWeeksAhead } from "../raceWeeksAhead";
+import {
+  betterPlan,
+  changedPause,
+  pausedPlan,
+  stillPaused,
+  type RunPauseChange,
+} from "../runPauseChange";
+import { starterWeekFrom } from "../starterWeek";
+import {
+  rebuiltFromToday,
+  rebuiltOnReturn,
+  rollRunWeeks,
+} from "../weekRollover";
+
+/**
+ * "Something hurts" and "I'm ill" (D2), on plans the app really built: a
+ * season is run to a Monday, and what the person says is put on the plan it
+ * reached.
+ */
+
+interface Home {
+  date: string;
+  state: ProgramState;
+  profile: UserProfile;
+  recentRuns: readonly DatedRun[] | null;
+  recentLayoff: LayoffClass;
+}
+
+const START = "2026-03-09";
+const plus = (day: string, days: number) =>
+  localDateString(addLocalDays(parseLocalDate(day), days));
+
+function homeOn(persona: LiftPersona, date: string): Home {
+  let home: Home | null = null;
+  simulateLiftSeason(persona, {
+    weeks:
+      Math.ceil(
+        (parseLocalDate(date).getTime() - parseLocalDate(START).getTime()) /
+          (7 * 86_400_000)
+      ) + 1,
+    seed: 3,
+    observeHome: (h) => {
+      if (h.date === date)
+        home = { ...h, state: JSON.parse(JSON.stringify(h.state)) };
+    },
+  });
+  if (!home) throw new Error(`no ${date} in the season`);
+  return home;
+}
+
+/** A marathon on five days, about 5 hours a week. */
+const MARATHON: LiftPersona = {
+  ...HALF_ON_3_DAYS,
+  name: "pause-marathon",
+  answers: {
+    ...HALF_ON_3_DAYS.answers,
+    weeklyRunDays: 5,
+    raceDistance: "marathon",
+    raceTargetDate: plus(START, 17 * 7 + 6),
+  },
+  running: {
+    ...HALF_ON_3_DAYS.running!,
+    runShare: 1,
+    runner: { vdot: 46, weeklyMinutes: 320, runningWeeks: 200 },
+  },
+};
+const WEEK_10 = plus(START, 9 * 7);
+const race = homeOn(MARATHON, WEEK_10);
+const rolling = homeOn(BUILD_10K_NO_DATE, plus(START, 6 * 7));
+
+const template = (id: string) => RUN_TEMPLATES.find((t) => t.id === id)!;
+const sessions = (state: ProgramState | null) =>
+  (state?.runDays ?? []).map((run) => run.userOverride || run.templateId);
+const types = (state: ProgramState | null) =>
+  new Set(sessions(state).map((id) => template(id).type));
+const minutes = (runs: readonly ScheduledRunDay[]) =>
+  runs.reduce(
+    (sum, run) => sum + template(run.templateId).estimatedDuration,
+    0
+  );
+const longKm = (state: ProgramState | null) =>
+  Math.max(
+    0,
+    ...sessions(state)
+      .map(template)
+      .filter((t) => t.type === "long")
+      .map((t) => t.config.targetDistanceKm ?? 0)
+  );
+const readingOf = (home: Home, today = home.date) => ({
+  today,
+  recentLayoff: home.recentLayoff,
+  recentRuns: home.recentRuns,
+});
+const say = (home: Home, kind: RunPauseKind, today = home.date) =>
+  pausedPlan(home.state, home.profile, kind, readingOf(home, today))!;
+const intoWeek = (home: Home, state: ProgramState, today: string) =>
+  rollRunWeeks(state, home.profile, today, home.recentLayoff, home.recentRuns)
+    .state;
+
+describe("the plans the answers are given on", () => {
+  it("hold faster runs and a long one", () => {
+    for (const home of [race, rolling]) {
+      expect([...types(home.state)]).toContain("long");
+      expect(
+        types(home.state).has("tempo") || types(home.state).has("intervals")
+      ).toBe(true);
+    }
+  });
+});
+
+describe.each([
+  ["a race plan", race],
+  ["a plan with no race date", rolling],
+] as const)("on %s", (_name, home) => {
+  it("sore: every run is easy, and the long run two rungs shorter", () => {
+    const paused = say(home, "sore");
+    expect([...types(paused)].sort()).toEqual(["easy", "long"]);
+    for (const id of sessions(paused))
+      expect(id).not.toMatch(/strides|pickups|_mp|_hmp|trial|hill/);
+    expect(paused.runDays).toHaveLength(home.state.runDays!.length);
+    expect(longKm(paused)).toBeLessThanOrEqual(longKm(home.state) - 4);
+  });
+
+  it("sore: the long run stays there, week after week", () => {
+    const paused = say(home, "sore");
+    let state = paused;
+    for (let week = 1; week <= 3; week++) {
+      state = intoWeek(home, state, plus(home.date, 7 * week));
+      expect(state.runPlan?.pause?.kind).toBe("sore");
+      expect([...types(state)].sort()).toEqual(["easy", "long"]);
+      expect(longKm(state)).toBeLessThanOrEqual(longKm(paused));
+    }
+  });
+
+  it.each(["stopped", "ill"] as const)(
+    "%s: the runs are off from today, and in the weeks after",
+    (kind) => {
+      const thursday = plus(home.date, 3);
+      const paused = say(home, kind, thursday);
+      expect(paused.runDays!.every((run) => run.date! < thursday)).toBe(true);
+      expect(paused.runDays).toEqual(
+        home.state.runDays!.filter((run) => run.date! < thursday)
+      );
+      const next = intoWeek(home, paused, plus(home.date, 7));
+      expect(next.runDays).toEqual([]);
+      const later = intoWeek(home, next, plus(home.date, 21));
+      expect(later.runDays).toEqual([]);
+      expect(later.runPlan?.pause?.kind).toBe(kind);
+      expect(later.runPlan?.currentWeek).toBe(
+        (home.state.runPlan!.currentWeek ?? 0) + 3
+      );
+    }
+  );
+
+  it("a cold: easy runs of half the length", () => {
+    const paused = say(home, "cold");
+    expect([...types(paused)]).toEqual(["easy"]);
+    paused.runDays!.forEach((run, i) =>
+      expect(template(run.templateId).estimatedDuration).toBeLessThanOrEqual(
+        template(home.state.runDays![i].templateId).estimatedDuration / 2
+      )
+    );
+  });
+
+  it("better: an easy week, whatever the gap, then one hard session", () => {
+    for (const kind of ["sore", "stopped", "ill", "cold"] as const) {
+      const back = plus(home.date, 7);
+      const paused = intoWeek(home, say(home, kind), back);
+      const better = betterPlan(paused, home.profile, readingOf(home, back))!;
+      expect(better.runPlan?.pause).toBeUndefined();
+      expect(types(better).has("tempo")).toBe(false);
+      expect(types(better).has("intervals")).toBe(false);
+      expect(better.runDays!.length).toBeGreaterThan(0);
+      const next = intoWeek(home, better, plus(back, 7));
+      const hard = sessions(next).filter((id) =>
+        ["tempo", "intervals"].includes(template(id).type)
+      );
+      expect(hard.length, kind).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("better: the starting point and the block's inputs are as they were", () => {
+    const back = plus(home.date, 14);
+    for (const kind of ["sore", "ill"] as const) {
+      const paused = intoWeek(home, say(home, kind), back);
+      expect(paused.runPlan?.blockInputs).toEqual(
+        home.state.runPlan?.blockInputs
+      );
+      const better = betterPlan(paused, home.profile, readingOf(home, back))!;
+      expect(better.runPlan?.blockInputs).toEqual(
+        home.state.runPlan?.blockInputs
+      );
+      expect(better.runPlan?.totalWeeks).toBe(home.state.runPlan?.totalWeeks);
+      expect(better.runPlan?.shortBase).toBe(home.state.runPlan?.shortBase);
+    }
+  });
+
+  it("nothing that builds the week again brings a hard run back", () => {
+    const paused = say(home, "sore");
+    const wednesday = plus(home.date, 2);
+    const again = rebuiltFromToday(
+      paused,
+      home.profile,
+      wednesday,
+      home.recentLayoff,
+      home.recentRuns
+    )!;
+    expect(again.runPlan?.pause).toEqual(paused.runPlan?.pause);
+    expect([...types(again)].sort()).toEqual(["easy", "long"]);
+    const laid = layoutRunWeek({
+      base: paused,
+      profile: home.profile,
+      weekSchedule: home.profile.weekSchedule!,
+      weeklyRunDays: 4,
+      today: wednesday,
+      weekStart: home.date,
+      recentLayoff: home.recentLayoff,
+      recentRuns: home.recentRuns,
+    });
+    expect(laid.runPlan?.pause).toEqual(paused.runPlan?.pause);
+    for (const run of laid.runDays)
+      expect(["easy", "long"]).toContain(run.type);
+    expect(
+      rebuiltOnReturn(paused, home.profile, wednesday, "none", home.recentRuns)
+    ).toBeNull();
+  });
+});
+
+describe("the long run after a pause", () => {
+  it("climbs a rung at a time, not to the plan's in one", () => {
+    // Five weeks sore, the runs done as eased, then better.
+    let state = say(race, "sore");
+    const done: DatedRun[] = [...race.recentRuns!];
+    const run = (runs: readonly ScheduledRunDay[]) => {
+      for (const day of runs)
+        done.push({
+          date: day.date!,
+          distance:
+            (template(day.templateId).config.targetDistanceKm ??
+              template(day.templateId).estimatedDuration / 5.5) * 1000,
+          duration: template(day.templateId).estimatedDuration * 60,
+          templateId: day.templateId,
+        } as unknown as DatedRun);
+    };
+    const latest = () =>
+      [...done].sort((a, b) => b.date!.localeCompare(a.date!)).slice(0, 20);
+    const roll = (today: string) =>
+      (state = rollRunWeeks(
+        state,
+        race.profile,
+        today,
+        "none",
+        latest()
+      ).state);
+    for (let week = 1; week <= 5; week++) {
+      run(state.runDays!);
+      roll(plus(WEEK_10, 7 * week));
+    }
+    const back = plus(WEEK_10, 35);
+    state = betterPlan(state, race.profile, {
+      today: back,
+      recentLayoff: "none",
+      recentRuns: latest(),
+    })!;
+    let highest = 0;
+    for (const day of latest())
+      highest = Math.max(
+        highest,
+        day.templateId?.startsWith("long") && day.date! >= WEEK_10
+          ? template(day.templateId).config.targetDistanceKm!
+          : 0
+      );
+    expect(longKm(state)).toBeLessThanOrEqual(longKm(race.state));
+    expect(highest).toBe(state.runPlan ? longKm(say(race, "sore")) : 0);
+    for (let week = 1; week <= 3; week++) {
+      run(state.runDays!);
+      const before = longKm(state);
+      roll(plus(back, 7 * week));
+      expect(longKm(state)).toBeLessThanOrEqual(Math.max(before, highest) + 2);
+    }
+  });
+});
+
+describe("a starter goal", () => {
+  const schedule = race.profile.weekSchedule!;
+  const profile = {
+    ...race.profile,
+    runMode: "starter" as const,
+    raceGoal: undefined,
+  };
+  const starter = {
+    ...race.state,
+    ...starterWeekFrom({ weekSchedule: schedule, stage: 5, today: WEEK_10 }),
+  } as ProgramState;
+  const reading = {
+    today: WEEK_10,
+    recentLayoff: "none" as const,
+    recentRuns: [],
+  };
+
+  it("holds its stage while something is sore", () => {
+    const paused = pausedPlan(starter, profile, "sore", reading)!;
+    expect(sessions(paused)).toEqual(sessions(starter));
+    const next = rollRunWeeks(
+      paused,
+      profile,
+      plus(WEEK_10, 7),
+      "none",
+      []
+    ).state;
+    expect(next.runPlan?.stage).toBe(5);
+    expect(next.runPlan?.pause?.kind).toBe("sore");
+  });
+
+  it("runs the ladder's first session with a cold, and none when ill", () => {
+    const cold = pausedPlan(starter, profile, "cold", reading)!;
+    expect(new Set(sessions(cold))).toEqual(new Set(["run_walk_1"]));
+    const ill = pausedPlan(starter, profile, "ill", reading)!;
+    expect(ill.runDays).toEqual([]);
+    const better = betterPlan(ill, profile, reading)!;
+    expect(sessions(better)).toEqual(sessions(starter));
+    expect(better.runPlan).toMatchObject({ mode: "starter", stage: 5 });
+    expect(better.runPlan?.pause).toBeUndefined();
+  });
+});
+
+describe("back after a bone injury", () => {
+  it("is asked about once, three weeks into a stop", () => {
+    const stopped = say(race, "stopped");
+    const pause = stopped.runPlan!.pause!;
+    expect(boneQuestionDue(pause, plus(WEEK_10, 20))).toBe(false);
+    expect(boneQuestionDue(pause, plus(WEEK_10, 21))).toBe(true);
+    const answered = stillPaused(stopped, plus(WEEK_10, 21), { bone: true })!;
+    expect(boneQuestionDue(answered.runPlan!.pause!, plus(WEEK_10, 28))).toBe(
+      false
+    );
+    expect(
+      boneQuestionDue(say(race, "ill").runPlan!.pause!, plus(WEEK_10, 40))
+    ).toBe(false);
+  });
+
+  it("is run and walk on alternate days, a stage at a time, then the plan", () => {
+    const stopped = say(rolling, "stopped");
+    const monday = plus(rolling.date, 28);
+    let state = pausedPlan(
+      intoWeek(rolling, stopped, monday),
+      rolling.profile,
+      "ladder",
+      { today: monday, recentLayoff: "detrained", recentRuns: [] }
+    )!;
+    const runs: DatedRun[] = [];
+    for (let stage = 1; stage <= 9; stage++) {
+      expect(state.runPlan?.pause?.stage).toBe(stage);
+      const days = state.runDays!;
+      expect(days.length).toBeGreaterThanOrEqual(2);
+      days.forEach((day, i) => {
+        expect(day.templateId).toMatch(/^run_(walk|nonstop)_/);
+        if (i > 0)
+          expect(day.date! > plus(days[i - 1].date!, 1), day.date).toBe(true);
+        runs.unshift({
+          date: day.date!,
+          templateId: day.templateId,
+          duration: template(day.templateId).estimatedDuration * 60,
+          distance: 4000,
+          ranAll: "all",
+        } as unknown as DatedRun);
+      });
+      state = rollRunWeeks(
+        state,
+        rolling.profile,
+        plus(monday, 7 * stage),
+        "none",
+        runs.slice(0, 20)
+      ).state;
+    }
+    // The ladder is done: the plan's own runs, easy, none far past the
+    // longest just run.
+    expect(state.runPlan?.pause).toBeUndefined();
+    expect(types(state).has("tempo")).toBe(false);
+    expect(types(state).has("intervals")).toBe(false);
+    const first = minutes(state.runDays!);
+    const next = rollRunWeeks(
+      state,
+      rolling.profile,
+      plus(monday, 7 * 10),
+      "none",
+      runs.slice(0, 20)
+    ).state;
+    expect(minutes(next.runDays!)).toBeLessThanOrEqual(first * 1.2);
+  });
+});
+
+describe("the plan around a pause", () => {
+  it("is not built again by the load, though its week is empty", () => {
+    const paused = say(race, "ill");
+    expect(paused.runDays).toEqual([]);
+    expect(raceWeekNeedsBuilding(paused, race.profile, race.date)).toBe(false);
+    expect(runsOffInWeek(paused.runPlan, race.date)).toBe(true);
+    expect(runsOffInWeek(paused.runPlan, plus(race.date, -7))).toBe(false);
+  });
+
+  it("keeps race day", () => {
+    const raceDay = {
+      ...race.state.runDays![0],
+      type: "race",
+      templateId: "marathon_race",
+      date: plus(WEEK_10, 6),
+      id: "r",
+    };
+    const state = {
+      ...race.state,
+      runDays: [...race.state.runDays!.slice(0, 2), raceDay],
+    };
+    for (const kind of ["sore", "stopped", "ill", "cold"] as const)
+      expect(
+        pausedPlan(state, race.profile, kind, readingOf(race))!.runDays
+      ).toContainEqual(raceDay);
+  });
+
+  it("leaves a run done or skipped as it was", () => {
+    const [first, second, ...rest] = race.state.runDays!;
+    const done = {
+      ...first,
+      status: "completed_exact" as const,
+      completed: true,
+    };
+    const skipped = { ...second, status: "skipped" as const };
+    const state = { ...race.state, runDays: [done, skipped, ...rest] };
+    const paused = pausedPlan(state, race.profile, "ill", readingOf(race))!;
+    expect(paused.runDays).toEqual([done, skipped]);
+  });
+
+  it("takes the easier week's undo with it, whose runs are the hard ones", () => {
+    const state = {
+      ...race.state,
+      easeSnapshot: {
+        weekNumber: 1,
+        runDays: race.state.runDays!,
+        appliedAt: 1,
+      },
+      deloadSnapshot: {
+        weekNumber: 1,
+        workouts: [],
+        runDays: race.state.runDays!,
+        appliedAt: 1,
+      },
+    } as unknown as ProgramState;
+    const paused = pausedPlan(state, race.profile, "sore", readingOf(race))!;
+    expect(paused.easeSnapshot).toBeUndefined();
+    expect(paused.deloadSnapshot?.runDays).toEqual([]);
+  });
+
+  it("draws the weeks ahead as if it were better on Monday", () => {
+    const ahead = raceWeeksAhead({
+      profile: race.profile,
+      programState: say(race, "ill"),
+      recentLayoff: race.recentLayoff,
+      recentRuns: race.recentRuns,
+      today: race.date,
+    });
+    const asPlanned = raceWeeksAhead({
+      profile: race.profile,
+      programState: race.state,
+      recentLayoff: race.recentLayoff,
+      recentRuns: race.recentRuns,
+      today: race.date,
+    });
+    expect(ahead).toHaveLength(asPlanned.length);
+    expect(ahead[0].holds.long).not.toBeNull();
+    expect(ahead.at(-1)?.holds.race).not.toBeNull();
+  });
+
+  it("asks again each Monday, not before", () => {
+    const pause = say(race, "sore", plus(WEEK_10, 2)).runPlan!.pause!;
+    expect(pauseQuestionDue(pause, plus(WEEK_10, 6))).toBe(false);
+    expect(pauseQuestionDue(pause, plus(WEEK_10, 7))).toBe(true);
+    const same = stillPaused(say(race, "sore"), plus(WEEK_10, 7))!;
+    expect(pauseQuestionDue(same.runPlan!.pause!, plus(WEEK_10, 13))).toBe(
+      false
+    );
+    expect(pauseQuestionDue(same.runPlan!.pause!, plus(WEEK_10, 14))).toBe(
+      true
+    );
+  });
+
+  it("goes from off to easy and back", () => {
+    const off = say(race, "stopped");
+    const easy = pausedPlan(off, race.profile, "sore", readingOf(race))!;
+    expect(easy.runDays!.length).toBe(race.state.runDays!.length);
+    expect([...types(easy)].sort()).toEqual(["easy", "long"]);
+    const again = pausedPlan(easy, race.profile, "stopped", readingOf(race))!;
+    expect(again.runDays).toEqual([]);
+  });
+});
+
+describe("what the plan remembers of the runs it took off", () => {
+  it("keeps the day they came off, through a change and after Better", () => {
+    const off = say(race, "ill");
+    const easy = pausedPlan(off, race.profile, "cold", {
+      ...readingOf(race),
+      today: plus(WEEK_10, 3),
+    })!;
+    expect(easy.runPlan!.pause!.offFrom).toBe(WEEK_10);
+    const back = betterPlan(easy, race.profile, {
+      ...readingOf(race),
+      today: plus(WEEK_10, 5),
+    })!;
+    expect(back.runPlan!.comingBack!.offFrom).toBe(WEEK_10);
+    // Runs that were only eased were never off.
+    const sore = betterPlan(say(race, "sore"), race.profile, readingOf(race))!;
+    expect(sore.runPlan!.comingBack!.offFrom).toBeUndefined();
+  });
+
+  it("doesn't ask about a bone injury again when the ladder hurts", () => {
+    const ladder = pausedPlan(
+      say(race, "stopped"),
+      race.profile,
+      "ladder",
+      readingOf(race)
+    )!;
+    const again = pausedPlan(ladder, race.profile, "stopped", readingOf(race))!;
+    expect(again.runPlan!.pause!.bone).toBe(true);
+  });
+
+  it("answers every change through one door, which takes the fell-behind prompt", () => {
+    const behind: ProgramState = {
+      ...race.state,
+      pendingFellBehindPrompt: {
+        weekKey: WEEK_10,
+        completedRatio: 0,
+        realRunCount: 0,
+        weeklyTarget: 5,
+      },
+    };
+    const change = (state: ProgramState, c: RunPauseChange) =>
+      changedPause(state, race.profile, c, readingOf(race));
+    const stopped = change(behind, { kind: "pause", pause: "stopped" })!;
+    expect(stopped.pendingFellBehindPrompt).toBeUndefined();
+    expect(stopped.runDays).toEqual([]);
+    const same = change(stopped, { kind: "same", bone: false })!;
+    expect(same.runPlan!.pause!.bone).toBe(false);
+    expect(change(same, { kind: "better" })!.runPlan!.pause).toBeUndefined();
+    // Nothing to end, or no runs read to size the easy week from.
+    expect(change(race.state, { kind: "better" })).toBeNull();
+    expect(
+      changedPause(
+        stopped,
+        race.profile,
+        { kind: "better" },
+        {
+          ...readingOf(race),
+          recentRuns: null,
+        }
+      )
+    ).toBeNull();
+  });
+});
+
+/**
+ * The words. Tropos says what the plan does and who to see. It names no
+ * injury or illness of its own, and never treats, heals or diagnoses.
+ */
+describe("the words", () => {
+  const said = JSON.stringify([
+    PAUSE_SAFETY,
+    PAUSE_REASONS,
+    PAUSE_STATUS,
+    BONE_QUESTION,
+    PAUSE_CHECK,
+    PAUSE_SAVED,
+    PAUSE_REFUSED,
+  ]);
+  const sheet = ["AdjustWeekSheet", "RunPauseStep", "ProgrammeRunSection"].map(
+    (name) =>
+      [
+        name,
+        readFileSync(
+          resolve(process.cwd(), `src/components/program/${name}.tsx`),
+          "utf8"
+        )
+          // What is written about the screen is not on it.
+          .replace(/\/\*[\s\S]*?\*\//g, "")
+          .replace(/^\s*\/\/.*$/gm, ""),
+      ] as const
+  );
+
+  it.each([["runPause", said] as const, ...sheet])(
+    "%s says nothing of an injury plan, treating, healing or a diagnosis",
+    (_name, text) => {
+      expect(text).not.toMatch(/injury plan|\btreat|\bheal(?!th)|diagnos/i);
+      // Nor how long it takes, or that it will be fine.
+      expect(text).not.toMatch(/recover in|back in \d|\bcure|\brehab/i);
+    }
+  );
+
+  it("points at who can help, word for word", () => {
+    expect(PAUSE_SAFETY).toEqual([
+      "See a physio or a doctor if it hurts to walk, wakes you at night, or lasts more than two weeks.",
+      "Chest pain, fainting or trouble breathing: stop, and get medical help now.",
+    ]);
+  });
+
+  it("has no exclamation mark or em dash", () => {
+    expect(said).not.toMatch(/[!\u2014]/);
+  });
+});

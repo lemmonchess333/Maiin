@@ -120,6 +120,70 @@ export function easierLongRunId(
   return target && target !== templateId ? target : null;
 }
 
+/** A long run's size on its own ladder: its km, or its minutes for one
+ *  planned in time on feet. */
+export interface LongRunSize {
+  km?: number;
+  minutes?: number;
+}
+
+/**
+ * D2: the most a long run may be while something hurts, two rungs under the
+ * highest the block has held or plans this week, on the long run's own
+ * ladder and never under its first rung. A Tropos heuristic: a rung is what
+ * an easier week takes off (`easierLongRunId`), and this is a second. Null
+ * for a run that is not a long one.
+ */
+export function longRunCeiling(
+  templateId: string,
+  held?: HeldLongRun | null
+): LongRunSize | null {
+  const tpl = RUN_TEMPLATES.find((t) => t.id === templateId);
+  if (!tpl || tpl.type !== "long") return null;
+  const twoUnder = (rungs: readonly number[], highest: number) =>
+    rungs.filter((size) => size < highest).at(-2) ?? rungs[0];
+  return tpl.config.timeOnFeet
+    ? {
+        minutes: twoUnder(
+          TIME_ON_FEET_LONG_MINUTES,
+          Math.max(tpl.config.targetDurationMinutes ?? 0, held?.minutes ?? 0)
+        ),
+      }
+    : {
+        km: twoUnder(
+          KM_RUNGS.map((t) => t.config.targetDistanceKm!),
+          Math.max(tpl.config.targetDistanceKm ?? 0, held?.km ?? 0)
+        ),
+      };
+}
+
+/** A long run held to `ceiling`: the highest rung of its own ladder no
+ *  longer than it or than the run planned, and plain, with no race pace.
+ *  A ceiling kept in the other ladder's size says nothing. */
+export function longRunWithin(
+  templateId: string,
+  ceiling: LongRunSize
+): string {
+  const tpl = RUN_TEMPLATES.find((t) => t.id === templateId);
+  if (!tpl || tpl.type !== "long") return templateId;
+  if (tpl.config.timeOnFeet) {
+    const most = Math.min(
+      tpl.config.targetDurationMinutes ?? 0,
+      ceiling.minutes ?? Infinity
+    );
+    const rung = TIME_ON_FEET_LONG_MINUTES.filter((m) => m <= most).at(-1);
+    return rung ? timeOnFeetLongId(rung) : templateId;
+  }
+  const most = Math.min(
+    tpl.config.targetDistanceKm ?? 0,
+    ceiling.km ?? Infinity
+  );
+  return (
+    KM_RUNGS.filter((t) => t.config.targetDistanceKm! <= most).at(-1)?.id ??
+    templateId
+  );
+}
+
 export interface EasySwap {
   /** overrideRunDay key — the stable runDay id when present, else dayIndex. */
   key: string | number;

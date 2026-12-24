@@ -85,7 +85,7 @@ export function isPlannedRestDay(
   const type = dayTypeFor(
     resolved,
     runsWrittenForWeek(
-      programState?.runDays,
+      programState,
       localWeekKey(parseLocalDate(dateKey)),
       currentWeekKey
     )

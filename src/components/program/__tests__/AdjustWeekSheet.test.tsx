@@ -1,11 +1,9 @@
 /**
- * AdjustWeekSheet intent-list contract.
+ * AdjustWeekSheet: what it offers, and what each answer saves.
  *
- * Guards the Run13 chip set after the no-op "Keep the plan as is" row was
- * removed (it just dismissed the sheet — sheet dismissal already means "no
- * change", so the row led back to where you started). Pins: exactly the three
- * actionable intents render, the no-op row is gone, and an easier-intent tap
- * still advances to the preview (the removed `keep` branch didn't gate it).
+ * The list leads with "Something hurts", "I'm ill" and "I'm tired" (D2),
+ * then "My week is crowded" (D1). It offers no "Keep the plan as is" row:
+ * dismissing the sheet already means "no change".
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import {
@@ -20,10 +18,16 @@ import AdjustWeekSheet from "../AdjustWeekSheet";
 import { getEasedWeekKey, setEasedWeekKey } from "@/lib/easeWeekNudgeMarkers";
 import { localDateString, localWeekKey } from "@/lib/dateHelpers";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
+import { PAUSE_SAFETY, type RunPause } from "@/lib/runPause";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
 
 vi.mock("@/lib/toast", () => ({
   toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+const emitted = vi.fn();
+vi.mock("@/lib/analyticsClient", () => ({
+  emit: (...args: unknown[]) => emitted(...args),
 }));
 
 const UID = "athlete-1";
@@ -43,6 +47,9 @@ function crowdedProps() {
       status: "applied",
     })),
     revertCrowdedWeek: vi.fn(async (): Promise<ProgramOutcome> => ({
+      status: "applied",
+    })),
+    changeRunPause: vi.fn(async (): Promise<ProgramOutcome> => ({
       status: "applied",
     })),
   };
@@ -66,17 +73,19 @@ function setup() {
 }
 
 describe("AdjustWeekSheet — intent list", () => {
-  it("renders exactly the three actionable intents with distinct subtitles", () => {
+  it("leads with what hurts, being ill and being tired, then a crowded week", () => {
     setup();
     expect(
-      screen.getByRole("button", { name: /I’m not feeling 100%/ })
-    ).toHaveTextContent("Take it easy while you recover");
-    expect(
-      screen.getByRole("button", { name: /My week is crowded/ })
-    ).toHaveTextContent("Keep the runs that fit");
-    expect(
-      screen.getByRole("button", { name: /I need easier running/ })
-    ).toHaveTextContent("Swap quality runs to easy pace");
+      screen
+        .getAllByRole("button")
+        .map((b) => b.textContent)
+        .filter((t) => t && t.length > 5)
+    ).toEqual([
+      "Something hurtsEasy runs only, or no runs for now",
+      "I’m illShorter runs, or no runs until you’re better",
+      "I’m tiredSwap faster runs to easy pace this week",
+      "My week is crowdedKeep the runs that fit",
+    ]);
   });
 
   it("no longer offers the no-op 'Keep the plan as is' row", () => {
@@ -85,11 +94,9 @@ describe("AdjustWeekSheet — intent list", () => {
     expect(screen.queryByText(/No changes/i)).toBeNull();
   });
 
-  it("an easier-intent tap still advances to the preview step", () => {
+  it("I’m tired goes on to the easier week's preview", () => {
     setup();
-    fireEvent.click(
-      screen.getByRole("button", { name: /I’m not feeling 100%/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /I’m tired/ }));
     expect(screen.getByText(/Easier week preview/)).toBeInTheDocument();
   });
 });
@@ -154,9 +161,7 @@ function openEaser(props: {
  */
 describe("AdjustWeekSheet — applying an easier week reports the truth", () => {
   function tapEase() {
-    fireEvent.click(
-      screen.getByRole("button", { name: /I need easier running/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /I’m tired/ }));
     fireEvent.click(screen.getByRole("button", { name: /Ease this week/ }));
   }
 
@@ -247,9 +252,7 @@ describe("AdjustWeekSheet — pending changes", () => {
     const applyEaseWeek = vi.fn(() => request.promise);
     const onClose = vi.fn();
     openEaser({ applyEaseWeek, onClose });
-    fireEvent.click(
-      screen.getByRole("button", { name: /I need easier running/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /I’m tired/ }));
     fireEvent.click(screen.getByRole("button", { name: /Ease this week/ }));
     expect(screen.getByRole("status")).toHaveTextContent("Saving changes…");
     expect(screen.getByRole("button", { name: "Back" })).toBeDisabled();
@@ -274,9 +277,7 @@ describe("AdjustWeekSheet — pending changes", () => {
     expect(
       screen.getByRole("button", { name: /My week is crowded/ })
     ).toBeDisabled();
-    expect(
-      screen.queryByRole("button", { name: /I need easier running/ })
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /I’m tired/ })).toBeNull();
     await act(async () => request.resolve({ ok: false }));
     expect(
       screen.getByRole("button", { name: /My week is crowded/ })
@@ -287,9 +288,7 @@ describe("AdjustWeekSheet — pending changes", () => {
     const request = deferred<{ ok: boolean }>();
     const revertEaseWeek = vi.fn(() => request.promise);
     openEaser({ revertEaseWeek });
-    fireEvent.click(
-      screen.getByRole("button", { name: /I need easier running/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /I’m tired/ }));
     fireEvent.click(screen.getByRole("button", { name: /Ease this week/ }));
     const { toast } = await import("@/lib/toast");
     await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
@@ -354,12 +353,7 @@ describe("AdjustWeekSheet — undoing an easier week", () => {
       screen.getByRole("button", { name: /Undo easier week/ })
     ).toBeInTheDocument();
     expect(screen.getByText(/This week is already eased/)).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /I need easier running/ })
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: /I’m not feeling 100%/ })
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /I’m tired/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /My week is crowded/ }));
     expect(
       screen.getByText("How many runs fit this week?")
@@ -412,9 +406,7 @@ describe("AdjustWeekSheet — undoing an easier week", () => {
        none — so easing from Settings recorded nothing and the bounce line
        never appeared for those users at all. */
     openEaser({ applyEaseWeek: vi.fn(async () => null) });
-    fireEvent.click(
-      screen.getByRole("button", { name: /I need easier running/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /I’m tired/ }));
     fireEvent.click(screen.getByRole("button", { name: /Ease this week/ }));
     const { toast } = await import("@/lib/toast");
     await vi.waitFor(() => expect(toast.error).toHaveBeenCalled());
@@ -422,9 +414,7 @@ describe("AdjustWeekSheet — undoing an easier week", () => {
 
     cleanup();
     openEaser({ applyEaseWeek: vi.fn(async () => 2) });
-    fireEvent.click(
-      screen.getByRole("button", { name: /I need easier running/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /I’m tired/ }));
     fireEvent.click(screen.getByRole("button", { name: /Ease this week/ }));
     await vi.waitFor(() =>
       expect(getEasedWeekKey(UID)).toBe(localWeekKey(new Date()))
@@ -493,9 +483,7 @@ describe("AdjustWeekSheet — undoing an easier week", () => {
     // could not survive a reload — pinning them to one path is the point.
     const revertEaseWeek = vi.fn(async () => ({ ok: true }));
     openEaser({ revertEaseWeek });
-    fireEvent.click(
-      screen.getByRole("button", { name: /I need easier running/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /I’m tired/ }));
     fireEvent.click(screen.getByRole("button", { name: /Ease this week/ }));
 
     const { toast } = await import("@/lib/toast");
@@ -540,9 +528,7 @@ describe("AdjustWeekSheet — preview safety", () => {
   it("withdraws the ease preview if another client has already eased the week", () => {
     const props = previewProps();
     const { rerender } = render(<AdjustWeekSheet unit="km" {...props} />);
-    fireEvent.click(
-      screen.getByRole("button", { name: /I need easier running/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /I’m tired/ }));
     expect(
       screen.getByRole("button", { name: "Ease this week" })
     ).toBeEnabled();
@@ -565,9 +551,7 @@ describe("AdjustWeekSheet — preview safety", () => {
       date: string;
     }>;
     const { rerender } = render(<AdjustWeekSheet unit="km" {...props} />);
-    fireEvent.click(
-      screen.getByRole("button", { name: /I need easier running/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /I’m tired/ }));
     const updatedDays = [
       ...originalDays,
       { ...originalDays[0], id: "unseen-run", dayIndex: 6, date: "2999-01-06" },
@@ -617,9 +601,7 @@ describe("AdjustWeekSheet — a new runner's week", () => {
         newRunnerUntil={weekKey}
       />
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: /I need easier running/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /I’m tired/ }));
     fireEvent.click(screen.getByRole("button", { name: /Ease this week/ }));
     await vi.waitFor(() =>
       expect(applyEaseWeek).toHaveBeenCalledWith([
@@ -670,7 +652,7 @@ describe("AdjustWeekSheet — a plan with no race date, and its long run", () =>
       screen.getByRole("button", { name: /My week is crowded/ })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /I need easier running/ })
+      screen.getByRole("button", { name: /I’m tired/ })
     ).toBeInTheDocument();
     expect(screen.getByText("This only shapes the week.")).toBeInTheDocument();
     expect(screen.queryByText(/Your race date stays put/)).toBeNull();
@@ -909,6 +891,171 @@ describe("AdjustWeekSheet: a crowded week", () => {
       expect(toast.success).toHaveBeenCalledWith(
         "Your runs are back in the week."
       )
+    );
+  });
+});
+
+/**
+ * D2: "Something hurts" and "I'm ill". Each answer says what the plan does
+ * before it is saved; the lines about who to see stand on both screens; and
+ * analytics never hears which it was.
+ */
+describe("AdjustWeekSheet — something hurts, or ill", () => {
+  const TODAY = localDateString();
+  const lastWeek = localWeekKey(new Date(Date.now() - 7 * 86_400_000));
+  const pauseOf = (kind: RunPause["kind"], over: Partial<RunPause> = {}) => ({
+    kind,
+    since: TODAY,
+    askedWeek: localWeekKey(new Date()),
+    ...over,
+  });
+
+  function openPause(
+    pause: RunPause | null = null,
+    changeRunPause = vi.fn(async (): Promise<ProgramOutcome> => ({
+      status: "applied",
+    })),
+    easedThisWeek = false
+  ) {
+    const onClose = vi.fn();
+    render(
+      <AdjustWeekSheet
+        unit="km"
+        open
+        onClose={onClose}
+        runDays={RUN_DAYS}
+        {...crowdedProps()}
+        pause={pause}
+        changeRunPause={changeRunPause}
+        applyEaseWeek={vi.fn(async () => 2)}
+        revertEaseWeek={vi.fn(async () => ({ ok: true }))}
+        easedThisWeek={easedThisWeek}
+        uid={UID}
+      />
+    );
+    return { onClose, changeRunPause };
+  }
+  const tap = (name: string | RegExp) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+  const safetyShown = () => {
+    for (const line of PAUSE_SAFETY)
+      expect(screen.getByText(line)).toBeInTheDocument();
+  };
+
+  it.each([
+    [/Something hurts/, /Easy running is fine/, "sore"],
+    [/Something hurts/, /It hurts to run/, "stopped"],
+    [/I’m ill/, /A cold, nothing more/, "cold"],
+    [/I’m ill/, /Fever, chest symptoms/, "ill"],
+  ] as const)("%s, %s saves one answer", async (row, answer, kind) => {
+    const { changeRunPause, onClose } = openPause();
+    tap(row);
+    safetyShown();
+    // Nothing is saved by looking, or by picking.
+    expect(screen.queryByRole("button", { name: "Change my runs" })).toBeNull();
+    tap(answer);
+    expect(changeRunPause).not.toHaveBeenCalled();
+    tap("Change my runs");
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(changeRunPause).toHaveBeenCalledExactlyOnceWith({
+      kind: "pause",
+      pause: kind,
+    });
+  });
+
+  it("tells analytics that the week changed, and never why", async () => {
+    const { onClose } = openPause();
+    tap(/Something hurts/);
+    tap(/It hurts to run/);
+    tap("Change my runs");
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    cleanup();
+    const second = openPause(pauseOf("ill"));
+    tap("Better");
+    await waitFor(() => expect(second.onClose).toHaveBeenCalled());
+    expect(emitted.mock.calls).toEqual([
+      ["program", "adjust_week_applied", { action: "changed" }],
+      ["program", "adjust_week_applied", { action: "changed" }],
+    ]);
+  });
+
+  it("stays open, and says nothing worked, when the writer refuses", async () => {
+    const { changeRunPause, onClose } = openPause(
+      null,
+      vi.fn(async (): Promise<ProgramOutcome> => ({
+        status: "declined",
+        reason: "x",
+      }))
+    );
+    tap(/I’m ill/);
+    tap(/A cold/);
+    tap("Change my runs");
+    await waitFor(() => expect(changeRunPause).toHaveBeenCalled());
+    const { toast } = await import("@/lib/toast");
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows what the plan is doing, and only the ways on from it", () => {
+    openPause(pauseOf("stopped"), undefined, true);
+    expect(screen.getByText("Your runs are off")).toBeInTheDocument();
+    expect(
+      screen.getByText("Running comes back when you say so.")
+    ).toBeInTheDocument();
+    safetyShown();
+    // Easing or cutting a week of no runs, or undoing one, has no meaning.
+    expect(screen.queryByRole("button", { name: /tired|crowded/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Undo/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Better" })).toBeInTheDocument();
+    // The week it was said in, there is nothing to answer yet.
+    expect(screen.queryByRole("button", { name: "Not yet" })).toBeNull();
+  });
+
+  it("asks the Monday after: Better, The same or Worse, with easy runs on", async () => {
+    const { changeRunPause } = openPause(
+      pauseOf("sore", { askedWeek: lastWeek })
+    );
+    expect(screen.getByText("How is it?")).toBeInTheDocument();
+    tap("Worse");
+    // Worse is the answer that is not already so.
+    expect(
+      screen.queryByRole("button", { name: /Easy running is fine/ })
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /It hurts to run/ })
+    ).toBeInTheDocument();
+    tap("Back");
+    tap("The same");
+    await waitFor(() =>
+      expect(changeRunPause).toHaveBeenCalledWith({ kind: "same" })
+    );
+  });
+
+  it("asks about a bone injury once, three weeks in, and waits for their word", async () => {
+    const since = localDateString(new Date(Date.now() - 22 * 86_400_000));
+    const { changeRunPause, onClose } = openPause(
+      pauseOf("stopped", { since, askedWeek: lastWeek })
+    );
+    tap("Yes");
+    await waitFor(() =>
+      expect(changeRunPause).toHaveBeenCalledWith({ kind: "same", bone: true })
+    );
+    // There is more to read once it is answered.
+    expect(onClose).not.toHaveBeenCalled();
+    cleanup();
+
+    const told = openPause(pauseOf("stopped", { since, bone: true }));
+    expect(
+      screen.getByText("Start running again when they say so.")
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Better" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Yes" })).toBeNull();
+    tap("They say I can run");
+    await waitFor(() =>
+      expect(told.changeRunPause).toHaveBeenCalledWith({
+        kind: "pause",
+        pause: "ladder",
+      })
     );
   });
 });

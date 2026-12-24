@@ -80,8 +80,11 @@ export function getScheduledRunStatus(
  * missed. Server copy: `isNotThisWeek` in functions/lib/programCommands.js
  * and fellBehindWeek.js (pinned by crowdedWeek.cross.test.ts).
  */
-export function isNotThisWeek(rd: ScheduledRunDay): boolean {
-  return getScheduledRunStatus(rd) === "skipped" && rd.skipReason === "crowded";
+export function isNotThisWeek(rd: {
+  status?: string;
+  skipReason?: string;
+}): boolean {
+  return rd.status === "skipped" && rd.skipReason === "crowded";
 }
 
 /** A skipped run back on the plan: its day, move and swap as they were, and

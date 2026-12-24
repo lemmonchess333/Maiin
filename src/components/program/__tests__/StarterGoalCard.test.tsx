@@ -4,8 +4,8 @@
  * one plain line on a repeated week, and none of a race plan's phase,
  * compressed or easier-week words.
  */
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import StarterGoalCard from "../StarterGoalCard";
 import type { StarterProgress } from "@/features/program/starterProgress";
 import { STARTER } from "@/test/journeyScreens";
@@ -22,8 +22,17 @@ const progress = (p: Partial<StarterProgress> = {}): StarterProgress => ({
 });
 
 describe("StarterGoalCard", () => {
+  it("opens Adjust this week, where something that hurts can be said (D2)", () => {
+    const onAdjustWeek = vi.fn();
+    render(
+      <StarterGoalCard onAdjustWeek={onAdjustWeek} progress={progress()} />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Adjust this week" }));
+    expect(onAdjustWeek).toHaveBeenCalledTimes(1);
+  });
+
   it("names the goal and the week, in weeks to go", () => {
-    render(<StarterGoalCard progress={progress()} />);
+    render(<StarterGoalCard onAdjustWeek={vi.fn()} progress={progress()} />);
     expect(screen.getByText("30 minutes without stopping")).toBeInTheDocument();
     expect(
       screen.getByText("Stage 3 of 9 · 7 stages to go")
@@ -34,7 +43,12 @@ describe("StarterGoalCard", () => {
   });
 
   it("says once, plainly, that a week repeats", () => {
-    render(<StarterGoalCard progress={progress({ repeated: true })} />);
+    render(
+      <StarterGoalCard
+        onAdjustWeek={vi.fn()}
+        progress={progress({ repeated: true })}
+      />
+    );
     expect(
       screen.getByText(
         "This stage again: 2 more runs on separate days to move on."
@@ -45,6 +59,7 @@ describe("StarterGoalCard", () => {
   it("says when the week is done, and when the goal is", () => {
     const { rerender } = render(
       <StarterGoalCard
+        onAdjustWeek={vi.fn()}
         progress={progress({ runsThisWeek: 2, repeated: true })}
       />
     );
@@ -53,6 +68,7 @@ describe("StarterGoalCard", () => {
     expect(screen.queryByText(/This week again/)).not.toBeInTheDocument();
     rerender(
       <StarterGoalCard
+        onAdjustWeek={vi.fn()}
         progress={progress({
           stage: 9,
           weekLabel: "Stage 9 of 9",

@@ -34,7 +34,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import ProgrammeRunSection from "../ProgrammeRunSection";
 import {
   addLocalDays,
@@ -180,7 +180,7 @@ const toastMock = vi.fn();
 const toastSuccessMock = vi.fn();
 // The adjust sheet as it is, with the props Train hands it kept.
 const adjustSheet = vi.hoisted(() => ({
-  props: [] as { newRunnerUntil?: string | null }[],
+  props: [] as { open?: boolean; newRunnerUntil?: string | null }[],
 }));
 vi.mock("../AdjustWeekSheet", async (importOriginal) => {
   const real = await importOriginal<typeof import("../AdjustWeekSheet")>();
@@ -257,6 +257,7 @@ function commonProps() {
     // overrides. Resolves to how many runs the server actually changed.
     applyCrowdedWeek: vi.fn(async () => ({ status: "applied" as const })),
     revertCrowdedWeek: vi.fn(async () => ({ status: "applied" as const })),
+    changeRunPause: vi.fn(async () => ({ status: "applied" as const })),
     applyEaseWeek: vi.fn(async () => 0),
     revertEaseWeek: vi.fn(async () => ({ ok: true })),
     // PR-J Q2 chunk B2: completeRunDay deleted; replaced by
@@ -2802,7 +2803,11 @@ describe("ProgrammeRunSection — the starter goal (Run9)", () => {
     expect(
       screen.getByText("Stage 2 of 9 · 8 stages to go")
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Adjust this week/i)).not.toBeInTheDocument();
+    // Adjust this week is on every plan's card since D2: something can hurt
+    // on a first run plan too.
+    expect(
+      screen.getByRole("button", { name: "Adjust this week" })
+    ).toBeInTheDocument();
     expect(screen.queryByText(/Race day/i)).not.toBeInTheDocument();
     expect(screen.queryByText("Done")).not.toBeInTheDocument();
   });
@@ -3103,5 +3108,55 @@ describe("the ease-week nudge on every plan with runs (Eng1 call 17)", () => {
     expect(card).not.toHaveClass("rounded-2xl");
     // Secondary button rather than a second competing neutral filled primary CTA
     expect(startBtn.className).toMatch(/bg-muted|border/);
+  });
+});
+
+describe("ProgrammeRunSection — something hurts, or ill (D2)", () => {
+  beforeEachReset();
+  const paused = (kind: "sore" | "stopped") =>
+    makeProgramState(kind === "sore" ? [makeRunDay()] : [], {
+      runPlan: {
+        mode: "race_prep",
+        raceGoal: { distance: "10k", targetDate: "2099-04-18" },
+        totalWeeks: 12,
+        currentWeek: 0,
+        pause: { kind, since: "2026-05-10", askedWeek: "2026-05-10" },
+      },
+      pendingFellBehindPrompt: {
+        weekKey: "2026-05-10",
+        completedRatio: 0.25,
+        realRunCount: 1,
+        weeklyTarget: 4,
+      },
+    });
+
+  it("says what the plan is doing, asks for no missed run back, and opens the question", () => {
+    const props = commonProps();
+    renderSection(props, paused("stopped"));
+    expect(screen.getByText("Your runs are off")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Realign my plan/i })
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "How is it?" }));
+    fireEvent.click(screen.getByRole("button", { name: "Better" }));
+    expect(props.changeRunPause).toHaveBeenCalledWith({ kind: "better" });
+  });
+
+  it("opens the question from Home's link, and drops it from the address once closed", async () => {
+    const props = commonProps();
+    let search = "";
+    const Where = () => {
+      search = useLocation().search;
+      return null;
+    };
+    render(
+      <MemoryRouter initialEntries={["/program?tab=run&adjust=1"]}>
+        <ProgrammeRunSection {...props} programState={paused("sore")} />
+        <Where />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Better" }));
+    await waitFor(() => expect(search).toBe("?tab=run"));
+    expect(adjustSheet.props.at(-1)?.open).toBe(false);
   });
 });

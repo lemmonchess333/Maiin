@@ -182,6 +182,40 @@ describe("_fellBehindRatio", () => {
     ).toBeNull();
   });
 
+  it("never says behind while something hurts or the person is ill, nor for the weeks it lasted (D2)", () => {
+    const paused = (runPlan) =>
+      _fellBehindRatio(
+        profile(),
+        programState({ runPlan: { mode: "race_prep", ...runPlan } }),
+        [],
+        WEEK_KEY
+      );
+    for (const kind of ["sore", "stopped", "ill", "cold", "ladder"]) {
+      expect(
+        paused({ pause: { kind, since: WEEK_KEY, askedWeek: WEEK_KEY } }),
+        kind
+      ).toBeNull();
+    }
+    const comingBack = { lastRun: "2026-05-10", step: "eased", climb: "long" };
+    expect(
+      paused({ comingBack: { ...comingBack, back: "2026-05-27" } })
+    ).toBeNull();
+    // A week that began after they were back is graded as any other, and so
+    // is a return the runs themselves showed.
+    expect(
+      paused({ comingBack: { ...comingBack, back: "2026-05-20" } }).fellBehind
+    ).toBe(true);
+    expect(
+      paused({
+        comingBack: {
+          lastRun: "2026-05-10",
+          step: "eased",
+          back: "2026-05-27",
+        },
+      }).fellBehind
+    ).toBe(true);
+  });
+
   it("computes ratio + fellBehind against the weekly target", () => {
     const s = _fellBehindRatio(
       profile({ weeklyRunDaysTarget: 4 }),

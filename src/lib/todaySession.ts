@@ -27,6 +27,7 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { lockedPlanRunStarts } from "@/lib/racePlanAccess";
 import { START_ON_ARRIVAL_PARAM } from "@/features/run/startOnArrival";
 import { runDoseLine } from "@/lib/runDose";
+import { ADJUST_WEEK_PATH, PAUSE_STATUS, runsAreOff } from "@/lib/runPause";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { racePaceWorkFor, type RacePaceWork } from "@/lib/racePace";
@@ -89,7 +90,9 @@ import type { StoredRunSummary } from "@/lib/runResumeStorage";
  *    card, in Start's place, when the card is that session, and otherwise
  *    on a strip of its own above the cards;
  *  - the next session in the days ahead, for the week's line under the
- *    hero ("Long run tomorrow").
+ *    hero ("Long run tomorrow");
+ *  - what the plan is doing about something that hurts, or an illness
+ *    (D2), until the person says it is better.
  *
  * The lifts are the week's (TrainWk1 step 2): today's card, the rest day's
  * "tomorrow" and the week's line name the lift `layOutWeek` lays on the
@@ -312,6 +315,35 @@ export interface TodaySession {
   /** The next session in the six days after today, whatever today is.
    *  Absent reads as none. */
   next?: NextSession | null;
+  /** D2: the plan is easing the runs, or has taken them off, until the
+   *  person says it is better. Absent reads as not. */
+  pause?: TodayPause | null;
+}
+
+/** What Home's card says about eased or absent runs, and where the weekly
+ *  question is answered. */
+export interface TodayPause {
+  title: string;
+  body: string;
+  /** The runs are off altogether. */
+  off: boolean;
+  target: string;
+}
+
+/** The plan's pause as Home says it (`PAUSE_STATUS`), or null with no plan
+ *  of runs to pause. */
+function todayPause(
+  profile: UserProfile | null,
+  programState: ProgramState | null
+): TodayPause | null {
+  const pause = programState?.runPlan?.pause;
+  if (!pause || runModeWithPlan(profile, programState) === "freeform")
+    return null;
+  return {
+    ...PAUSE_STATUS[pause.kind],
+    off: runsAreOff(pause),
+    target: ADJUST_WEEK_PATH,
+  };
 }
 
 export function todaySession(input: TodaySessionInput): TodaySession {
@@ -359,11 +391,7 @@ export function todaySession(input: TodaySessionInput): TodaySession {
   const running =
     !lockedRun &&
     (resolved.run.runDay !== null ||
-      (!runsWrittenForWeek(
-        programState?.runDays,
-        currentWeekKey,
-        currentWeekKey
-      ) &&
+      (!runsWrittenForWeek(programState, currentWeekKey, currentWeekKey) &&
         (pattern === "run" || pattern === "both")));
   const type: DayType =
     lifting && running ? "both" : lifting ? "lift" : running ? "run" : "rest";
@@ -430,6 +458,7 @@ export function todaySession(input: TodaySessionInput): TodaySession {
           : null,
     ...(profile?.primaryGoal === "running" && { runFirst: true }),
     next: nextSessionAhead(input, NEXT_SESSION_DAYS),
+    pause: todayPause(profile, programState),
   });
 }
 
@@ -679,7 +708,7 @@ function sessionsAhead(
         todayKey: today,
       });
       const written = runsWrittenForWeek(
-        programState?.runDays,
+        programState,
         localWeekKey(date),
         currentWeekKey
       );

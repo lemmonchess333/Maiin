@@ -338,7 +338,8 @@ describe("WeekAheadEnding — a race plan behind", () => {
     program.realignRacePlan.mockResolvedValue({
       status: "applied",
       timing: "healthy",
-      totalWeeks: 10,
+      totalWeeks: 16,
+      weeksLeft: 10,
     });
     renderEnding();
     expect(

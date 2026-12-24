@@ -98,6 +98,7 @@ import {
 import { mainRepAnchor } from "./roleTable";
 import { deloadWeekKey, easeWeekKey, isSnapshotOfWeek } from "./reductionWeek";
 import { starterWeekFrom } from "./starterWeek";
+import { keepPause, unpaused } from "./pausedRunWeek";
 import { isRollingGoal, type RollingGoal } from "./rollingPlan";
 import {
   longRunKmOf,
@@ -1522,7 +1523,25 @@ export function buildPlan(input: PlanBuilderInput): PlanBuilderOutput {
   const weekSchedule = buildWeekSchedule(input);
   // The runs first: the lift order reads where their quality sessions fall
   // in the plan's first full week (the runs never read the lifts).
-  const { runDays, runPlan, firstFullWeek } = buildRunPlan(input, weekSchedule);
+  // D2: a plan saved while something hurts, or ill, keeps the pause: its
+  // week is built as ever, then eased or emptied.
+  const pause = input.preserveHistory
+    ? input.existingState?.runPlan?.pause
+    : undefined;
+  const { runDays, runPlan, firstFullWeek } = keepPause(
+    buildRunPlan(
+      pause && input.existingState
+        ? { ...input, existingState: unpaused(input.existingState) }
+        : input,
+      weekSchedule
+    ),
+    pause,
+    {
+      from: input.currentDate,
+      weekSchedule,
+      previous: input.existingState?.runDays,
+    }
+  );
   const { splitType, workouts, sessionMinutes } = buildLiftProgram(
     input,
     plannedQualityRunDays(firstFullWeek ?? runDays)

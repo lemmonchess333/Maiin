@@ -17,7 +17,7 @@ import {
   NOVICE_WOMAN,
 } from "./liftPersonas";
 import type { LiftPersona } from "./liftSeason";
-import { HALF_ON_3_DAYS, HYBRID_3_4_TRIM } from "./runPersonas";
+import { HALF_ON_3_DAYS, HYBRID_3_4_TRIM, SICK_SIX_WEEKS } from "./runPersonas";
 
 /** The light trainer, tapping "Skip this lift" on each lift day they
  *  don't train, where the light trainer leaves the session to wait. */
@@ -141,6 +141,37 @@ export const HALF_SKIPS_AT_RANDOM: LiftPersona = {
   },
 };
 
+/** D2: the half marathoner on five days whose knee is sore from week 7.
+ *  They say so on the Monday, easy running being fine, answer "the same"
+ *  for two weeks and "Better" on the third. */
+export const SORE_KNEE_HALF: LiftPersona = {
+  ...HALF_CROWDED_WEEKS,
+  name: "sore-knee-half",
+  actions: { pauses: { week: 7, kind: "sore", weeks: 3 } },
+};
+
+/** The same person, saying nothing: the plan as it stood. */
+export const SILENT_KNEE_HALF: LiftPersona = {
+  ...HALF_CROWDED_WEEKS,
+  name: "silent-knee-half",
+  actions: {},
+};
+
+/** D2: the runner off sick for six weeks, who still opens the app: said on
+ *  the first Monday, and better on the seventh; and the same six weeks with
+ *  nothing said. */
+export const ILL_SIX_WEEKS_TOLD: LiftPersona = {
+  ...SICK_SIX_WEEKS,
+  name: "ill-six-weeks-told",
+  awayFromApp: false,
+  actions: { pauses: { week: 6, kind: "ill", weeks: 6 } },
+};
+export const ILL_SIX_WEEKS_SILENT: LiftPersona = {
+  ...ILL_SIX_WEEKS_TOLD,
+  name: "ill-six-weeks-silent",
+  actions: {},
+};
+
 export const ACTION_PERSONAS: readonly {
   persona: LiftPersona;
   weeks: number;
@@ -155,4 +186,5 @@ export const ACTION_PERSONAS: readonly {
   { persona: HYBRID_LIGHTER_WEEK, weeks: 22 },
   { persona: HALF_MOVES_LONG_RUN, weeks: 20 },
   { persona: HALF_CROWDED_WEEKS, weeks: 20 },
+  { persona: SORE_KNEE_HALF, weeks: 20 },
 ];

@@ -10,6 +10,7 @@ import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import { track as trackHomeEvent } from "@/lib/homeAnalytics";
+import { PAUSE_CHECK } from "@/lib/runPause";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import type { LiftUnit } from "@/lib/liftLoad";
 import { heroLead, type HeroLine, type LastSetsOf } from "@/lib/homeHero";
@@ -33,7 +34,9 @@ const fadeUp = {
  * a session under way that is not today's leads on a strip of its own, so
  * it is the first thing seen; on a day with two sessions the second is a
  * compact card under the hero; a lifting day with no workout linked says
- * so. Water, weight and food live further down Home: they are the day's
+ * so. Under them, while something hurts or the person is ill (D2), what
+ * the plan is doing about the runs and the way to say how it is. Water,
+ * weight and food live further down Home: they are the day's
  * vitals, not its session.
  *
  * Which sessions show, and what each says, is decided by `todaySession`;
@@ -76,7 +79,7 @@ export default function StackedCTACards({
   /** Whether the user has Pro photo meal logging (FirstMealCard copy). */
   isPro?: boolean;
 }) {
-  const { lift, run, rest } = session;
+  const { lift, run, rest, pause } = session;
   // On a day with both, the run leads when running is the person's aim,
   // when the lift has no workout to draw, and when the lift is done and
   // the run is not (`heroLead`, which the label beside the date reads too).
@@ -221,8 +224,29 @@ export default function StackedCTACards({
               tomorrow={rest.tomorrow}
               navigate={navigate}
               todayKey={todayKey}
+              runsOff={pause?.off}
             />
           )}
+        </m.div>
+      )}
+      {pause && (
+        <m.div key="pause" variants={fadeUp}>
+          <Banner
+            variant="info"
+            title={pause.title}
+            description={pause.body}
+            action={
+              <Button
+                variant="sport-tinted"
+                onClick={() => {
+                  haptic();
+                  navigate(pause.target);
+                }}
+              >
+                {PAUSE_CHECK.question}
+              </Button>
+            }
+          />
         </m.div>
       )}
     </m.div>

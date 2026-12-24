@@ -40,6 +40,14 @@ import {
   weekPosition,
 } from "@/lib/dateHelpers";
 import { isRunWalkTemplateId, RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import {
+  EASY_TEMPLATE_ID,
+  longRunCeiling,
+  longRunWithin,
+  type HeldLongRun,
+} from "@/lib/adjustWeek";
+import { runsAreOff, type RunPause } from "@/lib/runPause";
+import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
 import type { ComingBack, DatedRun } from "./layoffDetection";
 import type { ScheduledRunDay } from "./programTypes";
 import { easyRunWithin } from "./runningBaseline";
@@ -574,6 +582,113 @@ export function returnAllowsRacePaceLong(
         !!run.templateId && !!templateOf(run.templateId)?.config.racePaceBlocks
     )
   );
+}
+
+/* ─── While something hurts, or ill (D2) ─────────────────────────── */
+
+/** An easy run of half a session's minutes, for a cold: the longest
+ *  everyday easy run no longer than half of it, and ten minutes at the
+ *  least. A run-walk session, which has no shorter form, goes to the
+ *  ladder's first. Half is a Tropos heuristic. */
+const COLD_EASY_MINUTES = [10, ...EVERYDAY_EASY_MINUTES] as const;
+function halfAnEasyRun(templateId: string): string {
+  if (/^run_(walk|nonstop)_/.test(templateId)) return "run_walk_1";
+  const half = (templateOf(templateId)?.estimatedDuration ?? 30) / 2;
+  const held = COLD_EASY_MINUTES.filter((m) => m <= half).at(-1) ?? 10;
+  return `easy_${String(held)}`;
+}
+
+/** An easy run with nothing in it but easy running: no strides or pick-ups,
+ *  and an ultra's second long day an easy run of 50 minutes at most. */
+const onlyEasy = (id: string) =>
+  templateOf(id)?.config.backToBack ? easyInPlaceOf(id) : plainEasy(id);
+
+/** What a week is paused with. */
+export interface PausedWeekContext {
+  /** The first day the pause changes, "YYYY-MM-DD". */
+  from: string;
+  /** Whether a run is done, where its own status does not say. */
+  isDone?: (run: ScheduledRunDay) => boolean;
+  /** The highest long run the block has held (`RunPlan.blockInputs`). */
+  held?: HeldLongRun | null;
+  /** The run and walk ladder's days of this week. */
+  ladder?: readonly ScheduledRunDay[];
+}
+
+/**
+ * A week of the plan as a pause leaves it (`runPause.ts`), and the pause
+ * with the long run's ceiling set the first time a long run is met. Only the
+ * runs still to do from `from` change; a run done, skipped or moved out of
+ * the week stays as it is, and so does a race, which is the person's to
+ * decide on. A session the person chose for a day goes with the rest: every
+ * run is easy.
+ */
+export function pausedWeek(
+  week: readonly ScheduledRunDay[],
+  pause: RunPause,
+  { from, isDone, held, ladder = [] }: PausedWeekContext
+): { runDays: ScheduledRunDay[]; pause: RunPause } {
+  const open = (run: ScheduledRunDay) =>
+    getScheduledRunStatus(run) === "planned" &&
+    run.type !== "race" &&
+    (!run.date || run.date >= from) &&
+    !isDone?.(run);
+  if (runsAreOff(pause) || pause.kind === "ladder") {
+    const kept = week.filter((run) => !open(run));
+    const steps =
+      pause.kind === "ladder"
+        ? ladder.filter(
+            (step) =>
+              (step.date ?? "") >= from &&
+              !kept.some((run) => run.date === step.date)
+          )
+        : [];
+    return { runDays: inDateOrder([...kept, ...steps]), pause };
+  }
+  const sessionOf = (run: ScheduledRunDay) =>
+    run.userOverride || run.templateId;
+  let long = pause.long;
+  if (pause.kind === "sore" && !long)
+    for (const run of week) {
+      // The highest of the week, a long run already done in it included.
+      const ceiling = longRunCeiling(sessionOf(run), held);
+      if (ceiling) long = ceiling;
+    }
+  const eased = (id: string): string => {
+    if (pause.kind === "cold") return halfAnEasyRun(id);
+    switch (templateOf(id)?.type) {
+      case "long":
+        return longRunWithin(id, long ?? {});
+      case "tempo":
+      case "intervals": {
+        // No longer than an easier week gives it ("I'm tired"): what hurts
+        // is not run on for longer than tired legs are.
+        const easy = easyInPlaceOf(id);
+        return easy < EASY_TEMPLATE_ID ? easy : EASY_TEMPLATE_ID;
+      }
+      default:
+        return onlyEasy(id);
+    }
+  };
+  return {
+    runDays: week.map((run) => {
+      if (!open(run)) return run;
+      const templateId = eased(sessionOf(run));
+      if (templateId === run.templateId && !run.userOverride) return run;
+      // What said why the plan's own session was shorter goes with it.
+      const {
+        userOverride: _chosen,
+        clashesWithLift,
+        timeLimit: _limit,
+        trainingBasis: _basis,
+        ...plain
+      } = as(run, templateId);
+      return plain.type === "long" && clashesWithLift
+        ? { ...plain, clashesWithLift }
+        : plain;
+    }),
+    pause: long && !pause.long ? { ...pause, long } : pause,
+  };
 }
 
 /* ─── A rebuild ─────────────────────────────────────────────────── */

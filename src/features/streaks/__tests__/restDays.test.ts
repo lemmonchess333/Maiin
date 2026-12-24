@@ -57,7 +57,51 @@ const TAPERING_RUNNER: StreakPlan = {
   } as unknown as ProgramState,
 };
 
+/** Runs on Tuesday and Thursday, off since the Tuesday of the week before
+ *  last (D2), and back on Wednesday 11 November. */
+const STOPPED_RUNNER = (
+  runPlan: Record<string, unknown>,
+  runDays: unknown[] = []
+): StreakPlan => ({
+  profile: {
+    weekSchedule: week("rest", "rest", "run", "rest", "run", "rest", "rest"),
+  },
+  startKey: "2026-09-01",
+  programState: { runDays, runPlan } as unknown as ProgramState,
+});
+
 describe("the plan's rest days", () => {
+  it("hold every day of the weeks the runs are off for, and keep them once they are back (D2)", () => {
+    const off = STOPPED_RUNNER({
+      mode: "rolling",
+      pause: { kind: "stopped", since: "2026-10-27", askedWeek: "2026-11-09" },
+    });
+    const days = ["2026-10-27", "2026-11-03", "2026-11-10", "2026-11-12"];
+    for (const day of days)
+      expect(isPlannedRestDay(day, off, TODAY), day).toBe(true);
+    // The week before, the plan still held the runs.
+    expect(isPlannedRestDay("2026-10-20", off, TODAY)).toBe(false);
+
+    const back = STOPPED_RUNNER(
+      {
+        mode: "rolling",
+        comingBack: {
+          lastRun: "2026-10-22",
+          back: TODAY,
+          step: "eased",
+          climb: "long",
+          offFrom: "2026-10-27",
+        },
+      },
+      [runDay("2026-11-12", 4)]
+    );
+    // The streak those days kept does not break on the day it is better.
+    expect(isPlannedRestDay("2026-10-29", back, TODAY)).toBe(true);
+    expect(isPlannedRestDay("2026-11-03", back, TODAY)).toBe(true);
+    expect(isPlannedRestDay("2026-11-12", back, TODAY)).toBe(false);
+    expect(isPlannedRestDay("2026-10-20", back, TODAY)).toBe(false);
+  });
+
   it("are the days a three-day lifter's week holds no lift", () => {
     expect([
       ...plannedRestDays(THREE_DAY_LIFTER, "2026-11-09", "2026-11-15", TODAY),

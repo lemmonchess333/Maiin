@@ -108,6 +108,11 @@ const EXPECTED_WRITERS: ReadonlyArray<{
     category: "whole-plan",
     why: "regenerateRacePlan (the run scheduler) — §8.6 re-triaged it here after finding it writes only programState",
   },
+  {
+    owner: "changeRunPause",
+    category: "whole-plan",
+    why: "something hurts, or ill, and better again (D2): `changedPause` lays the weeks out again through the run scheduler and the return's rules, as realignRacePlan does, from the runs the phone has read",
+  },
 ];
 
 /** Call sites, in file order, paired with the callback or effect they sit in. */
@@ -160,8 +165,9 @@ describe("programme document writers outside the command boundary", () => {
   });
 
   it("matches ADR-0011's reasoning for all but one, which is marked", () => {
-    /* Eight are covered by the ADR's reasoning: the six it enumerates,
-       a return's own rebuild (A1), which is realignRacePlan's, and easing
+    /* Nine are covered by the ADR's reasoning: the six it enumerates,
+       a return's own rebuild (A1) and a pause (D2), which are
+       realignRacePlan's, and easing
        back after a break, which its 2026-10-06 update adds for
        the same reason. Two deliberate compatibility writers (legacy reorder and beginner prescription repair). One genuinely outside the
        account.
@@ -172,7 +178,7 @@ describe("programme document writers outside the command boundary", () => {
        to work out for themselves. */
     const byCategory = (c: string) =>
       EXPECTED_WRITERS.filter((w) => w.category === c).length;
-    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(8);
+    expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(9);
     expect(byCategory("deliberate")).toBe(2);
     expect(byCategory("unaccounted")).toBe(1);
   });

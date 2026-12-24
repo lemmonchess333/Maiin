@@ -13,6 +13,7 @@ import { catalogueName } from "@/lib/exerciseNames";
    function, so the inference module must not import back from here. */
 import type { MovementCategory } from "@/lib/exerciseMovementCategory";
 export type { MovementCategory } from "@/lib/exerciseMovementCategory";
+import type { RunPause } from "@/lib/runPause";
 
 export type SplitType =
   | "full_body"
@@ -761,6 +762,18 @@ export interface ComingBack {
    *  are still away: the plan reads them as coming back that day. */
   back: string;
   step: ReturnStep;
+  /** D2: back from a pause the person called (`runPause.ts`), whose easy
+   *  weeks no gap in the runs shows. The long run climbs a rung at a time
+   *  from the longest of the 30 days before it, for `CLIMB_BACK_DAYS`;
+   *  `week` holds each week to the one before it too, after a run and walk
+   *  ladder. */
+  climb?: "long" | "week";
+  /** D2: the day the runs came off, where the pause took them off: the
+   *  weeks from then until `back` planned none (`runsOffInWeek`). */
+  offFrom?: string;
+  /** D2: the weeks ahead of a paused plan, laid as if it were better on
+   *  `back`, a day still to come. A preview's, never stored. */
+  expected?: true;
 }
 
 /** A planned run marked done by hand, with no saved run behind it. */
@@ -895,6 +908,13 @@ export interface RunPlan {
    *  return from a break counts as run: `runWeekHistory` keeps two weeks,
    *  and a break is read over more. Absent for anyone who saves every run. */
   doneByHand?: DoneRun[];
+  /** D2: running is eased or off because the person said something hurts or
+   *  they're ill (Train's Adjust this week), until they say it is better.
+   *  A health detail: written only for an account that has agreed to them
+   *  being stored (`runPause.ts`, docs/data-model.md), and taken off by
+   *  "Better". The starting point and the block's inputs stay as they
+   *  were. */
+  pause?: RunPause;
 }
 
 /* ================================

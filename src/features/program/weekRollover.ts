@@ -101,6 +101,14 @@ import {
   starterStageRunDays,
   STARTER_RUNS_FOR_A_DONE_WEEK,
 } from "./starterPlan";
+import {
+  backFromPause,
+  keepPause,
+  pauseAfterWeek,
+  unpaused,
+  withoutPause,
+} from "./pausedRunWeek";
+import { runsAreOff } from "@/lib/runPause";
 import { starterRunPlan, starterWeekFrom } from "./starterWeek";
 import { raceBlockWeek, type RaceBlockWeek } from "./weekPrescription";
 import {
@@ -466,11 +474,15 @@ function heldToLastWeek(
   // as followed (`raceWeeksAhead`): the runner was back by then.
   const followed =
     !!recentRunsAsOf && lastWeek > localWeekKey(parseLocalDate(recentRunsAsOf));
+  // D2: after a run and walk ladder each week is held to the one before, as
+  // it is after a gap: the runs show no break, and the plan's own week is
+  // twice what the ladder ended on.
   const reentering =
-    !followed &&
-    (recentRuns
-      ? layoffFromRuns(returnRuns, lastWeek) === "detrained"
-      : recentLayoff === "detrained");
+    current.runPlan?.comingBack?.climb === "week" ||
+    (!followed &&
+      (recentRuns
+        ? layoffFromRuns(returnRuns, lastWeek) === "detrained"
+        : recentLayoff === "detrained"));
   if (!reentering && returnWeekKey(returnRuns, next.weekStart) === null)
     return week;
   // A step-back by the calendar while the runner was still re-entering
@@ -647,6 +659,67 @@ export function nextRunWeek(
   /** The day they were read, when it is before `next`'s week: its weeks
    *  climb as if followed (`regenerateRacePlan`'s `recentRunsAsOf`). */
   recentRunsAsOf?: string
+): NextRunWeek {
+  const plan = current.runPlan;
+  // D2: something hurts, or they're ill. The plan's own week is built, and
+  // the pause laid on it; the plan's place in its block moves on with the
+  // calendar, as the race does.
+  if (plan?.pause) {
+    const paused = pauseAfterWeek(
+      plan.pause,
+      runWeekKeyOf(current) ??
+        localWeekKey(addLocalDays(parseLocalDate(next.weekStart), -7)),
+      recentRuns ? runDaysOf(recentRuns) : null
+    );
+    const week = plannedRunWeek(
+      {
+        ...current,
+        runPlan: paused
+          ? withoutPause(plan)
+          : {
+              // A run and walk ladder just finished: back to the plan, by
+              // the same easy week as any other return.
+              ...withoutPause(plan),
+              comingBack: backFromPause(
+                plan.pause,
+                next.plannedFrom ?? next.date,
+                recentRuns
+              ),
+            },
+      },
+      next,
+      profile,
+      recentLayoff,
+      // A starter goal's stage holds while its runs are eased: they are not
+      // the stage's own.
+      plan.mode === "starter" && !runsAreOff(plan.pause) ? null : recentRuns,
+      recentRunsAsOf
+    );
+    return paused
+      ? keepPause(week, paused, {
+          from: next.plannedFrom ?? next.weekStart,
+          weekSchedule: profile.weekSchedule ?? [],
+        })
+      : week;
+  }
+  return plannedRunWeek(
+    current,
+    next,
+    profile,
+    recentLayoff,
+    recentRuns,
+    recentRunsAsOf
+  );
+}
+
+/** The week moved into as the plan alone has it (`nextRunWeek`). */
+function plannedRunWeek(
+  current: ProgramState,
+  next: { weekStart: string; date: string; plannedFrom?: string },
+  profile: UserProfile,
+  recentLayoff: LayoffClass,
+  recentRuns: readonly DatedRun[] | null,
+  recentRunsAsOf: string | undefined
 ): NextRunWeek {
   const weekSchedule = profile.weekSchedule ?? [];
   const runPlan = current.runPlan;
@@ -1112,6 +1185,35 @@ export function rebuiltFromToday(
   recentLayoff: LayoffClass,
   recentRuns: readonly DatedRun[] | null
 ): ProgramState | null {
+  const pause = state.runPlan?.pause;
+  if (!pause)
+    return plannedFromToday(state, profile, today, recentLayoff, recentRuns);
+  // D2: rebuilt under a pause, the week keeps it.
+  const rebuilt = plannedFromToday(
+    unpaused(state),
+    profile,
+    today,
+    recentLayoff,
+    recentRuns
+  );
+  return (
+    rebuilt &&
+    keepPause(rebuilt, pause, {
+      from: today,
+      weekSchedule: profile.weekSchedule ?? [],
+      previous: state.runDays,
+    })
+  );
+}
+
+/** The week rebuilt from today as the plan alone has it. */
+function plannedFromToday(
+  state: ProgramState,
+  profile: UserProfile,
+  today: string,
+  recentLayoff: LayoffClass,
+  recentRuns: readonly DatedRun[] | null
+): ProgramState | null {
   const plan = state.runPlan;
   const weekStart = localWeekKey(parseLocalDate(today));
   const { comingBack } = readReturn(recentRuns, recentLayoff, today, state);
@@ -1207,6 +1309,8 @@ export function rebuiltOnReturn(
   const weekStart = localWeekKey(parseLocalDate(today));
   if (
     !recentRuns ||
+    // D2: paused, the runs wait for "Better", which rebuilds the week.
+    plan?.pause ||
     (plan?.mode !== "race_prep" && plan?.mode !== "rolling") ||
     runWeekKeyOf(state) !== weekStart ||
     isInRecoveryOn(plan, today) ||

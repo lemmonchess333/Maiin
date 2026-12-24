@@ -41,7 +41,9 @@ function LiveStarterGoal() {
   return (
     <>
       <output>{loading ? "Loading runs" : `${runs.length} saved runs`}</output>
-      {progress && <StarterGoalCard progress={progress} />}
+      {progress && (
+        <StarterGoalCard onAdjustWeek={() => {}} progress={progress} />
+      )}
     </>
   );
 }

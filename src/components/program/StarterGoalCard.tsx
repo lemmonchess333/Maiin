@@ -1,4 +1,4 @@
-import { Footprints } from "lucide-react";
+import { Footprints, SlidersHorizontal } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
 import {
@@ -6,17 +6,23 @@ import {
   type StarterProgress,
 } from "@/features/program/starterProgress";
 import { resolveRunCoverPhoto } from "@/lib/planPhotos";
+import PlanCardRow from "./PlanCardRow";
 
 /**
  * Run9's starter goal on Train: opens on the starter goal's editorial
  * photograph to match `RaceCockpitCard` and `RollingPlanCard`, then states
  * where the goal stands in stages rather than a date, since a stage not done
- * repeats and the end moves.
+ * repeats and the end moves. Its row opens Adjust this week, as the other
+ * plans' cards do, so someone new to running can say that something hurts
+ * (D2).
  */
 export default function StarterGoalCard({
   progress,
+  onAdjustWeek,
 }: {
   progress: StarterProgress;
+  /** Opens the Adjust this week sheet. */
+  onAdjustWeek: () => void;
 }) {
   const completed = progress.runsThisStage ?? progress.runsThisWeek;
   const weekDone = completed >= progress.runsForTheWeek;
@@ -61,6 +67,11 @@ export default function StarterGoalCard({
       <p className="text-sm text-muted-foreground">
         Leave a rest day between runs. Completed runs count across weeks.
       </p>
+      <PlanCardRow
+        icon={SlidersHorizontal}
+        label="Adjust this week"
+        onClick={onAdjustWeek}
+      />
     </Card>
   );
 }

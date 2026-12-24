@@ -813,6 +813,32 @@ describe("StackedCTACards — a session under way", function () {
     ).toBeInTheDocument();
   });
 
+  it("says under the hero what the plan is doing while something hurts, and opens the question (D2)", () => {
+    const navigate = vi.fn();
+    const { container } = renderCards(
+      {
+        ...restDay(),
+        pause: {
+          title: "Your runs are off",
+          body: "Running comes back when you say so.",
+          off: true,
+          target: "/program?tab=run&adjust=1",
+        },
+      },
+      navigate
+    );
+    expect(
+      screen.getByText("Running comes back when you say so.")
+    ).toBeInTheDocument();
+    expect(container.firstElementChild?.lastElementChild).toContainElement(
+      screen.getByText("Your runs are off")
+    );
+    // The rest day suggests no walk to someone it hurts to run.
+    expect(screen.queryByText(/A walk/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "How is it?" }));
+    expect(navigate).toHaveBeenCalledWith("/program?tab=run&adjust=1");
+  });
+
   it("leads the stack with a session that is not today's card", function () {
     const { container } = renderCards({
       ...liftDay(),

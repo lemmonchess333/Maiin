@@ -2,20 +2,26 @@
  * Adjust-this-week sheet (Run13 lock, retention-audit RUN-02).
  *
  * The proactive counterpart to the reactive FellBehindSheet: a runner can
- * declare "not feeling 100% / crowded week / want easier running" BEFORE
+ * say something hurts, or they are ill, tired or short of time BEFORE
  * misses accumulate, instead of waiting for the Monday fell-behind flag.
  *
- * Locked v1 shape — a THIN composition over existing writers, zero new
- * scheduler math:
- *   - intent chips are LANGUAGE + TELEMETRY only; they resolve to exactly two
- *     mutations: an easier week (quality→easy swaps, previewed day-by-day)
- *     or a crowded one (D1: as many runs as fit, the rest "Not this week",
- *     `CrowdedWeekStep`). A crowded week used to re-plan the race from
+ * A THIN composition over the writers, with no scheduler math of its own:
+ *   - "Something hurts" and "I'm ill" (D2, `RunPauseStep`) ease the runs or
+ *     take them off until the person says it is better. "I'm not feeling
+ *     100%" stood here and swapped the hard runs of one week, whatever was
+ *     wrong
+ *   - "I'm tired" is an easier week (quality→easy swaps, previewed
+ *     day-by-day)
+ *   - "My week is crowded" is as many runs as fit, the rest "Not this
+ *     week" (D1, `CrowdedWeekStep`). It used to re-plan the race from
  *     today, which gave back the same week; that stays on the fell-behind
  *     sheet
  *   - every change is PREVIEWED and applied only on an explicit tap
  *   - the race date is NEVER changed here
- *   - not a medical feature: copy is scheduling control, no diagnoses
+ *   - not a medical feature: it says what the plan does and who to see,
+ *     never what is wrong or what to do about it
+ *   - what hurts or that someone is ill is a health detail: analytics hears
+ *     that the week changed, and not why
  *
  * RUN-EASE-01 moved the easier week off N per-day `overrideRunDay` calls
  * onto one `applyEaseWeek` command. The composition is still thin, but a
@@ -58,11 +64,22 @@ import {
   changeStands,
   type ProgramOutcome,
 } from "@/features/program/programOutcome";
+import type { RunPauseChange } from "@/features/program/runPauseChange";
+import {
+  PAUSE_REASONS,
+  PAUSE_SAVED,
+  pauseReasonOf,
+  runsAreOff,
+  type PauseReason,
+  type RunPause,
+} from "@/lib/runPause";
 import CrowdedWeekStep from "./CrowdedWeekStep";
+import { RunPauseAsk, RunPauseStatus } from "./RunPauseStep";
 
-type Intent = "not_100" | "crowded" | "easier";
+type Intent = "crowded" | "easier";
 type Step =
   | { kind: "intent" }
+  | { kind: "pause"; reason: PauseReason }
   | { kind: "preview-easier"; intent: Intent; swaps: EasySwap[] }
   | { kind: "crowded" };
 
@@ -82,6 +99,11 @@ interface AdjustWeekSheetProps {
    *  put them back. A refusal is said by the writer. */
   applyCrowdedWeek: (runDayIds: readonly string[]) => Promise<ProgramOutcome>;
   revertCrowdedWeek: () => Promise<ProgramOutcome>;
+  /** D2: what the plan is doing about something that hurts, or an illness,
+   *  until it is better; null when nothing is. */
+  pause?: RunPause | null;
+  /** D2: save what the person said. A refusal is said by the writer. */
+  changeRunPause: (change: RunPauseChange) => Promise<ProgramOutcome>;
   /**
    * Apply the whole easier week as ONE command; resolves to the number of
    * runs the SERVER actually changed, or null if it failed.
@@ -139,21 +161,18 @@ interface AdjustWeekSheetProps {
   heldLong?: HeldLongRun | null;
 }
 
+const PAUSE_ROWS: readonly PauseReason[] = ["hurts", "ill"];
+
 const INTENTS: Array<{ id: Intent; label: string; hint: string }> = [
   {
-    id: "not_100",
-    label: "I’m not feeling 100%",
-    hint: "Take it easy while you recover",
+    id: "easier",
+    label: "I’m tired",
+    hint: "Swap faster runs to easy pace this week",
   },
   {
     id: "crowded",
     label: "My week is crowded",
     hint: "Keep the runs that fit",
-  },
-  {
-    id: "easier",
-    label: "I need easier running",
-    hint: "Swap quality runs to easy pace",
   },
   // No "keep the plan as is" chip — it was a pure no-op (it just dismissed the
   // sheet). Swiping the sheet down / tapping outside already means "no change",
@@ -164,7 +183,7 @@ const INTENTS: Array<{ id: Intent; label: string; hint: string }> = [
 /** What the sheet was told about the week, as last applied to the step. */
 interface StepInputs {
   open: boolean;
-  easedThisWeek: boolean;
+  noEase: boolean;
   initialIntent: Intent | undefined;
   swaps: EasySwap[];
 }
@@ -173,21 +192,54 @@ interface StepInputs {
  * The step once the sheet's inputs have been applied to it.
  *
  * Run14: opened from the ease-week nudge → jump past the chooser to the
- * easier-week preview. Only the easier intents skip the chooser; the nudge
+ * easier-week preview. Only the easier intent skips the chooser; the nudge
  * never sends "crowded". A week that is already eased has no ease
  * left to preview, so an open preview falls back to the chooser, where the
  * Undo row is.
  */
 function applyStepInputs(current: Step, inputs: StepInputs): Step {
-  const { open, easedThisWeek, initialIntent, swaps } = inputs;
+  const { open, noEase, initialIntent, swaps } = inputs;
   if (!open) return current;
-  if (easedThisWeek) {
+  if (noEase) {
     return current.kind === "preview-easier" ? { kind: "intent" } : current;
   }
-  if (initialIntent === "easier" || initialIntent === "not_100") {
+  if (initialIntent === "easier") {
     return { kind: "preview-easier", intent: initialIntent, swaps };
   }
   return current;
+}
+
+/** One thing to say about the week. */
+function ChoiceRow({
+  label,
+  hint,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  hint: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="w-full min-h-[56px] flex items-center gap-[12px] rounded-xl bg-muted px-[16px] py-3 text-left active:scale-[0.97] transition-transform disabled:opacity-50 disabled:pointer-events-none chip-edge"
+    >
+      <div className="flex-1 min-w-0">
+        <span className="block text-sm font-semibold text-foreground">
+          {label}
+        </span>
+        <span className="text-micro text-muted-foreground">{hint}</span>
+      </div>
+      <ArrowRight
+        className="size-[16px] text-muted-foreground shrink-0"
+        aria-hidden="true"
+      />
+    </button>
+  );
 }
 
 export default function AdjustWeekSheet({
@@ -200,6 +252,8 @@ export default function AdjustWeekSheet({
   weekSchedule,
   applyCrowdedWeek,
   revertCrowdedWeek,
+  pause = null,
+  changeRunPause,
   applyEaseWeek,
   revertEaseWeek,
   easedThisWeek = false,
@@ -209,6 +263,9 @@ export default function AdjustWeekSheet({
   heldLong = null,
 }: AdjustWeekSheetProps) {
   const todayKey = localDateString();
+  // Nothing to ease by hand while a week is eased already, or while the
+  // plan is easing the runs itself.
+  const noEase = easedThisWeek || !!pause;
   const swaps = useMemo(
     () => planEasierWeek(runDays, todayKey, newRunnerUntil, heldLong),
     [runDays, todayKey, newRunnerUntil, heldLong]
@@ -218,24 +275,21 @@ export default function AdjustWeekSheet({
   // (see applyStepInputs). Adjusted during render, not in an effect, so the
   // step is right on the frame that opens the sheet.
   const [step, setStep] = useState<Step>(() =>
-    applyStepInputs(
-      { kind: "intent" },
-      { open, easedThisWeek, initialIntent, swaps }
-    )
+    applyStepInputs({ kind: "intent" }, { open, noEase, initialIntent, swaps })
   );
   const [stepInputs, setStepInputs] = useState<StepInputs>({
     open,
-    easedThisWeek,
+    noEase,
     initialIntent,
     swaps,
   });
   if (
     stepInputs.open !== open ||
-    stepInputs.easedThisWeek !== easedThisWeek ||
+    stepInputs.noEase !== noEase ||
     stepInputs.initialIntent !== initialIntent ||
     stepInputs.swaps !== swaps
   ) {
-    const inputs = { open, easedThisWeek, initialIntent, swaps };
+    const inputs = { open, noEase, initialIntent, swaps };
     setStepInputs(inputs);
     setStep((current) => applyStepInputs(current, inputs));
   }
@@ -292,7 +346,7 @@ export default function AdjustWeekSheet({
         return;
       }
       track("adjust_week_applied", {
-        intent: "not_100",
+        intent: "easier",
         action: "easier_week_undone",
       });
       clearEasedWeekKey(uid);
@@ -430,6 +484,40 @@ export default function AdjustWeekSheet({
     }
   };
 
+  /** D2: save what was said about something that hurts, or an illness. */
+  const savePause = async (change: RunPauseChange) => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    setApplying(true);
+    try {
+      // A refusal or a failed save has already been said by the writer.
+      if (!changeStands(await changeRunPause(change))) return;
+      if (change.kind !== "same") {
+        // An easier week's marker goes with the week it was made for.
+        clearEasedWeekKey(uid);
+        track("adjust_week_applied", { action: "changed" });
+      }
+      // Yes to the bone question has more to say, on this sheet.
+      if (change.kind === "same" && change.bone !== undefined) return;
+      toast.success(
+        change.kind === "pause"
+          ? change.pause === "ladder"
+            ? PAUSE_SAVED.ladder
+            : runsAreOff({ kind: change.pause })
+              ? PAUSE_SAVED.off
+              : PAUSE_SAVED.eased
+          : PAUSE_SAVED[change.kind]
+      );
+      close(false);
+    } catch (err) {
+      logger.error("[adjustWeek] run change failed", err);
+      toast.error("Couldn’t change your runs. Try again.");
+    } finally {
+      pendingRef.current = false;
+      setApplying(false);
+    }
+  };
+
   return (
     <BottomSheet
       open={open}
@@ -439,9 +527,13 @@ export default function AdjustWeekSheet({
       }}
       title="Adjust this week"
       description={
-        hasRace
-          ? "Your race date stays put. This only shapes the week."
-          : "This only shapes the week."
+        pause || step.kind === "pause"
+          ? hasRace
+            ? "Your race date stays put. Your plan is kept for when you’re back."
+            : "Your plan is kept for when you’re back."
+          : hasRace
+            ? "Your race date stays put. This only shapes the week."
+            : "This only shapes the week."
       }
     >
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-3 space-y-2">
@@ -450,7 +542,29 @@ export default function AdjustWeekSheet({
             {undoing ? "Restoring your week…" : "Saving changes…"}
           </p>
         )}
-        {step.kind === "intent" && (
+        {step.kind === "pause" && (
+          <RunPauseAsk
+            reason={step.reason}
+            current={pause?.kind ?? null}
+            busy={busy}
+            onBack={() => setStep({ kind: "intent" })}
+            onSave={(kind) => void savePause({ kind: "pause", pause: kind })}
+          />
+        )}
+
+        {step.kind === "intent" && pause && (
+          <RunPauseStatus
+            pause={pause}
+            todayKey={todayKey}
+            busy={busy}
+            onChange={(change) => void savePause(change)}
+            onWorse={() =>
+              setStep({ kind: "pause", reason: pauseReasonOf(pause) })
+            }
+          />
+        )}
+
+        {step.kind === "intent" && !pause && (
           <>
             {/* The durable path back.
 
@@ -518,29 +632,25 @@ export default function AdjustWeekSheet({
                 </Button>
               </div>
             )}
+            {PAUSE_ROWS.map((reason) => (
+              <ChoiceRow
+                key={reason}
+                label={PAUSE_REASONS[reason].label}
+                hint={PAUSE_REASONS[reason].hint}
+                disabled={busy}
+                onClick={() => setStep({ kind: "pause", reason })}
+              />
+            ))}
             {INTENTS.filter((i) =>
               i.id === "crowded" ? canCut : !easedThisWeek
             ).map((i) => (
-              <button
+              <ChoiceRow
                 key={i.id}
-                type="button"
+                label={i.label}
+                hint={i.hint}
                 disabled={busy}
                 onClick={() => pickIntent(i.id)}
-                className="w-full min-h-[56px] flex items-center gap-3 rounded-xl bg-muted px-4 py-3 text-left active:scale-[0.97] transition-transform disabled:opacity-50 disabled:pointer-events-none chip-edge"
-              >
-                <div className="flex-1 min-w-0">
-                  <span className="block text-sm font-semibold text-foreground">
-                    {i.label}
-                  </span>
-                  <span className="text-micro text-muted-foreground">
-                    {i.hint}
-                  </span>
-                </div>
-                <ArrowRight
-                  className="size-4 text-muted-foreground shrink-0"
-                  aria-hidden="true"
-                />
-              </button>
+              />
             ))}
           </>
         )}

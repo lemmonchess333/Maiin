@@ -177,6 +177,8 @@ export function raceWeekNeedsBuilding(
 ): boolean {
   if (profile.runMode !== "race_prep" || !profile.raceGoal) return false;
   if (!state.runDays) return true;
+  // D2: a paused week holds the runs the pause left it, none included.
+  if (state.runPlan?.pause) return false;
   const raceAhead =
     raceIsInFuture(profile.raceGoal, today) &&
     !isInRecoveryOn(state.runPlan, today);

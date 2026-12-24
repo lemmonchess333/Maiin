@@ -3517,6 +3517,16 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       );
       if (done) return easedLongCap(done);
     }
+    // D2: back from a pause the runs show no gap for, the long run climbs a
+    // rung at a time from the month's longest, not to the plan's in one.
+    if (input.comingBack?.climb && weekKey >= input.comingBack.back) {
+      const done = longestCompletedRunInWindow(
+        runsReadFor(weekKey),
+        weekKey,
+        longRunOn
+      );
+      if (done) return returnLongCap(done, returnOpeningSize);
+    }
     // Not coming back by the runs read: running more never makes it so.
     if (returnWeek === null && input.recentLayoff === "none") return null;
     // The read holds the last 20 runs, and every week of a race plan holds
@@ -4930,29 +4940,31 @@ export function generateRollingPlan(
           })
         : fitted;
     // A2: an eased return's two weeks, no run past the month's longest.
+    // D2: and one back from a pause, no long run more than a rung past it.
+    const easedBack = backKind === "eased" || backKind === "one-hard";
     const done =
       weekKey === thisWeekKey &&
       returnRuns &&
-      (backKind === "eased" || backKind === "one-hard")
+      (easedBack || input.comingBack?.climb)
         ? longestCompletedRunInWindow(
             returnRuns,
             weekKey,
             longRunDayOf(limited, weekKey)
           )
         : null;
-    const cap = done && easedLongCap(done);
-    const eased = cap
-      ? withinMonthsLongest(
-          heldToDone.map((row) => {
-            const km = RUN_TEMPLATES.find((t) => t.id === row.templateId)
-              ?.config.targetDistanceKm;
-            return row.type !== "long" || !km || km <= cap.km
-              ? row
-              : { ...row, templateId: longTierForKm(cap.km, climbPace) };
-          }),
-          cap
-        )
+    const cap =
+      done && (easedBack ? easedLongCap(done) : returnLongCap(done, 0));
+    const longHeld = cap
+      ? heldToDone.map((row) => {
+          const km = RUN_TEMPLATES.find((t) => t.id === row.templateId)?.config
+            .targetDistanceKm;
+          return row.type !== "long" || !km || km <= cap.km
+            ? row
+            : { ...row, templateId: longTierForKm(cap.km, climbPace) };
+        })
       : heldToDone;
+    const eased =
+      cap && easedBack ? withinMonthsLongest(longHeld, cap) : longHeld;
     // C1: the long run by time while no pace is known, as a race block's.
     const given =
       climbPace || input.longRunsInKm

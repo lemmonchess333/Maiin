@@ -208,6 +208,8 @@ describe("how a return to running is eased (A2)", () => {
           runDays: [
             planned(12),
             planned(9, { status: "skipped" }),
+            // D1: taken out of a crowded week, which planned it no longer.
+            planned(7, { status: "skipped", skipReason: "crowded" }),
             planned(8, { completed: true, status: "completed_exact" }),
             planned(6),
           ],

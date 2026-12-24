@@ -146,6 +146,12 @@ import {
 } from "./runSeason";
 import type { RunningBaseline } from "@/features/program/runningBaseline";
 import { trainingBands } from "@/lib/runPaces";
+import type { RunPauseKind } from "@/lib/runPause";
+import {
+  betterPlan,
+  pausedPlan,
+  stillPaused,
+} from "@/features/program/runPauseChange";
 import { crowdedWeekLine, planCrowdedWeek } from "@/lib/adjustWeek";
 import { planDeloadWeek } from "@/lib/planDeloadWeek";
 import { resolveRunMoveOptions, canRescheduleRun } from "@/lib/runReschedule";
@@ -233,6 +239,10 @@ export interface PersonActions {
     runs: number;
     atRandom?: boolean;
   };
+  /** "Something hurts" or "I'm ill" on this week's Monday, answered the
+   *  same each Monday until they say it is better, this many weeks on
+   *  (`pausedPlan`, `betterPlan`). */
+  pauses?: { week: number; kind: RunPauseKind; weeks: number };
   /** They move each week's long run to this weekday (0 = Sunday) where the
    *  move sheet allows it (`moveRunDay`). */
   longRunOn?: number;
@@ -1495,6 +1505,29 @@ export function simulateLiftSeason(
             },
             `took a lighter week after ${String(misses)} misses`,
             "loaded"
+          );
+        }
+      }
+      const pauses = actions.pauses;
+      if (pauses && runSide && week >= pauses.week) {
+        const reading = {
+          today: date,
+          recentLayoff: runSide.layoff(date),
+          recentRuns: runSide.recentRuns(),
+        };
+        const at = week - pauses.week;
+        const said =
+          at === 0
+            ? pausedPlan(state, profile, pauses.kind, reading)
+            : at === pauses.weeks
+              ? betterPlan(state, profile, reading)
+              : at < pauses.weeks
+                ? stillPaused(state, date)
+                : null;
+        if (said) {
+          state = { ...said, updatedAt: Date.now() };
+          season.events.push(
+            `${date}: ${at === 0 ? `said it: ${pauses.kind}` : at === pauses.weeks ? "said it is better" : "said it is the same"}`
           );
         }
       }

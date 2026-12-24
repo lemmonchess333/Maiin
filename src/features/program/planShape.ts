@@ -67,6 +67,7 @@ import {
 } from "./planShapeLayout";
 import type { ProgramState, ScheduledRunDay } from "./programTypes";
 import type { RestContext } from "./restTime";
+import { asIfBetter, withoutPause } from "./pausedRunWeek";
 import { advanceLiftWeek, rollRunWeek } from "./weekRollover";
 
 const templateOf = (id: string | null | undefined): RunTemplate | undefined =>
@@ -185,7 +186,7 @@ function rewound(
     ...(runPlan && frame.kind !== "cycle"
       ? {
           runPlan: {
-            ...runPlan,
+            ...withoutPause(runPlan),
             currentWeek: (runPlan.currentWeek ?? 0) - weeks,
             leadInWeek: undefined,
             ...(frame.kind === "rolling" ? { rollingWeekKey: key } : {}),
@@ -291,7 +292,8 @@ export function planShape(input: PlanShapeInput): PlanShape | null {
   const pace = planEasyPace(input.profile, state);
   const weeks: PlanShapeWeek[] = [];
   let past: ProgramState | null = null;
-  let ahead = state;
+  // D2: a paused plan's weeks ahead, as if it were better on Monday.
+  let ahead = asIfBetter(state, input.today, input.recentRuns ?? null);
   for (const slot of slots) {
     let plan: ProgramState;
     if (slot.when === "past") {

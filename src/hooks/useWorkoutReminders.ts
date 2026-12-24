@@ -2,6 +2,7 @@ import type { ReminderActivity } from "./useReminderActivity";
 import { useEffect, useMemo, useRef } from "react";
 import { useReminderPreferences } from "./useReminderPreferences";
 import { useAuth } from "@/lib/auth";
+import { layoutWithRunsOff } from "@/lib/runPause";
 import {
   scheduleNotification,
   cancelNotification,
@@ -41,12 +42,15 @@ const WORKOUT_NOTIFICATION_IDS = WORKOUT_REMINDER_IDS;
  * RemindersProvider.tsx which reads this hook's output from context.
  *
  * `liftName` is the programme's next workout as Home names it
- * (`useNextLiftName`): a lift day's reminder says it ("Upper A today"),
- * and a new name runs the pass again (`workoutReminderCopy`).
+ * (`useReminderProgramme`): a lift day's reminder says it ("Upper A today"),
+ * and a new name runs the pass again (`workoutReminderCopy`). `runsOff`:
+ * something hurts, or the person is ill, and the plan has taken the runs
+ * off (D2), so no run day reminds.
  */
 export function useWorkoutRemindersInternal(
   activity?: ReminderActivity,
-  liftName?: string | null
+  liftName?: string | null,
+  runsOff = false
 ) {
   const { user, profile } = useAuth();
   const uid = user?.uid ?? null;
@@ -103,8 +107,9 @@ export function useWorkoutRemindersInternal(
       )
         return;
 
-      const schedule = profile?.weekSchedule as
-        ReadonlyArray<{ day: number; type: string }> | undefined;
+      const schedule =
+        profile?.weekSchedule &&
+        layoutWithRunsOff(profile.weekSchedule, runsOff);
 
       // Schedule one weekly-repeating notification per workout day.
       // Day index follows the existing `weekSchedule` convention
@@ -148,7 +153,7 @@ export function useWorkoutRemindersInternal(
     return () => {
       cancelled = true;
     };
-  }, [uid, reminders, profile, loading, failed, activity, liftName]);
+  }, [uid, reminders, profile, loading, failed, activity, liftName, runsOff]);
 
   const resolvedLiftName = liftName ?? null;
   const doneDay = activity?.workout ? activity.dateKey : null;

@@ -43,6 +43,7 @@
  * generator, which is the only place that knows what a week should contain.
  */
 import { isVolumeEligible, type RunRecord } from "@/lib/runStatsEligibility";
+import { isNotThisWeek } from "@/lib/scheduledRunStatus";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import {
   addLocalDays,
@@ -399,6 +400,12 @@ export function returnEase(
   return daysOff >= LAYOFF_GAP_DAYS ? "hold" : "none";
 }
 
+/** How long a return from a pause holds the climb: twelve weeks, enough for
+ *  a rung a week from the shortest long run to the longest. It only ever
+ *  shortens a run, and says nothing once the plan is within reach. A Tropos
+ *  heuristic. */
+export const CLIMB_BACK_DAYS = 84;
+
 /** A plan's planned runs, as the programme keeps them: this week's and the
  *  weeks just ended (`runWeekHistory`). A `ProgramState` is one. */
 export interface PlannedRunsRecord {
@@ -421,6 +428,7 @@ interface PlannedRunDay {
   userOverride?: string | null;
   completed?: boolean;
   status?: string;
+  skipReason?: string;
 }
 
 /** Every planned run the programme still holds, and whether it was done:
@@ -459,7 +467,14 @@ export function missedPlannedRuns(
   if (!record) return 0;
   const days = new Set<string>();
   for (const { run, done } of plannedRunsOf(record))
-    if (run.date && run.date > lastRun && run.date < back && !done)
+    if (
+      run.date &&
+      run.date > lastRun &&
+      run.date < back &&
+      !done &&
+      // D1: taken out of a crowded week, which planned it no longer.
+      !isNotThisWeek(run)
+    )
       days.add(run.date);
   return days.size;
 }
@@ -570,6 +585,11 @@ export function comingBackOn(
     if (step !== "none") shown = { lastRun: dates[i], back, step };
   }
   const kept = record?.runPlan?.comingBack;
+  if (kept?.expected)
+    return shown &&
+      RETURN_STEPS.indexOf(shown.step) > RETURN_STEPS.indexOf(kept.step)
+      ? { ...kept, step: shown.step }
+      : kept;
   if (
     !kept ||
     kept.back > asOfKey ||
@@ -579,19 +599,38 @@ export function comingBackOn(
     return shown;
   if (!shown) {
     // The day back is the first run's, where the plan was built for one
-    // while they were still away.
-    const back = dates.find((day) => day >= kept.back) ?? asOfKey;
-    return wholeDaysTo(back, asOfKey) <= COMING_BACK_DAYS
+    // while they were still away. A full read whose oldest run is later
+    // than that has lost the first one, and the day kept stands.
+    const lost =
+      dates.length > 0 &&
+      dates[0] > kept.back &&
+      runs.length >= RECENT_RUN_SCAN_LIMIT;
+    const back = lost
+      ? kept.back
+      : (dates.find((day) => day >= kept.back) ?? asOfKey);
+    return wholeDaysTo(back, asOfKey) <=
+      (kept.climb ? CLIMB_BACK_DAYS : COMING_BACK_DAYS)
       ? { ...kept, back }
       : null;
   }
   const stillReturning =
     kept.lastRun === shown.lastRun ||
     wholeDaysTo(kept.back, shown.lastRun) < EASED_LONG_GAP_DAYS;
-  return stillReturning &&
+  const step =
+    stillReturning &&
     RETURN_STEPS.indexOf(kept.step) > RETURN_STEPS.indexOf(shown.step)
-    ? { ...shown, step: kept.step }
-    : shown;
+      ? kept.step
+      : shown.step;
+  return {
+    ...shown,
+    step,
+    ...(kept.climb && wholeDaysTo(kept.back, asOfKey) <= CLIMB_BACK_DAYS
+      ? {
+          climb: kept.climb,
+          ...(kept.offFrom ? { offFrom: kept.offFrom } : {}),
+        }
+      : {}),
+  };
 }
 
 /** A return as the generators take it (`readReturn`). */

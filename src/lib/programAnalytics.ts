@@ -23,13 +23,17 @@ export type ProgramEvent =
   | "ease_week_nudge_dismissed";
 
 export interface ProgramEventMetadata {
-  /** adjust_week_intent_selected/applied: which intent chip. */
-  intent?: "not_100" | "crowded" | "easier";
+  /** adjust_week_intent_selected/applied: which intent chip. Never set for
+   *  "Something hurts" or "I'm ill" (D2): those are health details, and
+   *  analytics hears only that the week was `changed`. */
+  intent?: "crowded" | "easier";
   /** adjust_week_applied: which mutation ran. `easier_week_undone` is the
    *  8s toast undo, tracked as its own action so a high undo rate reads
    *  as "the suggestion was wrong" instead of being indistinguishable
-   *  from the applied count it would otherwise inflate. */
+   *  from the applied count it would otherwise inflate. `changed` is a pause
+   *  begun, changed or ended, and says no more than that. */
   action?:
+    | "changed"
     | "easier_week"
     | "easier_week_undone"
     | "crowded_week"
