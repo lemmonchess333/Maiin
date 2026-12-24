@@ -78,8 +78,8 @@ export default function Running() {
               One time sets every pace
             </h2>
             <p className="site-lede max-w-[31em] text-muted-foreground">
-              Slide to your own. Run faster than it on a plan and your paces
-              move with you.
+              Slide to your own. After a faster race or time trial, Tropos
+              offers you new paces.
             </p>
           </div>
           <PaceFinder />

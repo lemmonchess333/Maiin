@@ -17,6 +17,10 @@ const stretch = (seconds: number) =>
       ? `${String(seconds)} s`
       : `${String(Math.floor(seconds / 60))} min ${String(seconds % 60)} s`;
 
+/** A figure and its unit stay on one line. */
+const unbroken = (words: string) =>
+  words.replace(/(\d) (min|s)\b/g, "$1\u00a0$2");
+
 /** The longest session's length: every stage is drawn against it. */
 const FULL = Math.max(
   ...STARTER.stages.map((stage) =>
@@ -57,7 +61,7 @@ export default function StarterStages() {
             </b>
             <div>
               <StageBar stage={stage} />
-              <p>{stage.about}</p>
+              <p>{unbroken(stage.about)}</p>
             </div>
             <span className="stage-longest">
               <b>{stretch(longestRun(stage))}</b>

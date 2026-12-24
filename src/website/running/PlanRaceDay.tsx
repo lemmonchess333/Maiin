@@ -1,9 +1,10 @@
+import { PACES, PACES_START } from "@/website/data/paces";
 import { RACE_DAY } from "@/website/data/raceDay";
 import type { PlanKey, SiteRaceDay } from "@/website/data/types";
-import RaceDayLine from "@/website/running/RaceDayLine";
+import RaceDayLine, { PredictedFinish } from "@/website/running/RaceDayLine";
 
 /** Printed for the 10K and the half so far. A plan with none says what the
- *  app does and draws no line. */
+ *  app does, with the time it predicts, and draws no line. */
 const DAYS: Partial<Record<PlanKey, SiteRaceDay>> = RACE_DAY;
 
 /** The end of a plan: the day it is for. */
@@ -35,15 +36,20 @@ export default function PlanRaceDay({
             .
           </p>
         </div>
-        {day && (
-          <div className="mt-10 md:mt-14">
+        <div className="race-day mt-10 md:mt-14">
+          {day ? (
             <RaceDayLine day={day} race={name} />
-            <p className="site-small mt-6 text-muted-foreground">
-              What the app predicts for this runner. It’s a prediction, not a
-              promise.
-            </p>
-          </div>
-        )}
+          ) : (
+            <PredictedFinish
+              race={name}
+              seconds={PACES[PACES_START].predicted[race]}
+            />
+          )}
+          <p className="site-small mt-6 text-muted-foreground">
+            What the app predicts for this runner. It’s a prediction, not a
+            promise.
+          </p>
+        </div>
       </div>
     </section>
   );

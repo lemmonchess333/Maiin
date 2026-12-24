@@ -7,7 +7,6 @@ import { STARTER } from "@/website/data/starter";
 import { PlansCrumb } from "@/website/pages/RacePlan";
 import Questions from "@/website/parts/Questions";
 import TwoTone from "@/website/parts/TwoTone";
-import { costOf } from "@/website/racePlanCopy";
 import StarterStages from "@/website/running/StarterStages";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
@@ -38,7 +37,6 @@ const QUESTIONS = [
 /** `/race-plans/first-5k`: for someone who does not run yet. */
 export default function RacePlanFirst5k() {
   usePageHead(sitePageHead(sitePage("first5k")));
-  const cost = costOf("whole");
   return (
     <SiteLayout>
       <section className="pt-6 pb-(--site-gap) md:pt-10">
@@ -50,19 +48,20 @@ export default function RacePlanFirst5k() {
           <p className="site-lede mt-5 mb-8 max-w-[36em] text-muted-foreground md:mt-7 md:mb-12">
             {capital(STAGES)} stages, from one-minute runs with walks to 30
             minutes without a break. You move on when you’ve done {DONE} of a
-            stage’s {RUNS} runs, and you can stay on one as long as you like.
+            stage’s {RUNS} runs, and a stage waits until you have.
           </p>
           <h2 className="sr-only">The {STAGES} stages</h2>
           <StarterStages />
           <div className="plan-moves">
-            <TwoTone size="big" lead="Three runs a week,">
-              with a day between them. Two are enough to move on.
+            <TwoTone size="big" lead={`${capital(RUNS)} runs a week,`}>
+              with a rest day between them. Runs carry over, so a week with one
+              run in it still counts.
             </TwoTone>
             <TwoTone size="big" lead="No pace to hit.">
               Every run is by feel, slow enough to talk. The app says when to
               run and when to walk.
             </TwoTone>
-            <TwoTone size="big" lead={cost.lead}>
+            <TwoTone size="big" lead="It costs nothing.">
               The whole plan is free, and so is recording every run of it.
             </TwoTone>
           </div>

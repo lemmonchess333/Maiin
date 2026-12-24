@@ -1,0 +1,174 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { describe, expect, it } from "vitest";
+import { STARTER_STEP_BACK_EMPTY_WEEKS } from "@/features/program/starterPlan";
+import { DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
+import { PACES, PACES_START } from "@/website/data/paces";
+import { PLAN_10K } from "@/website/data/plan10k";
+import { PLAN_5K } from "@/website/data/plan5k";
+import { PLAN_HALF } from "@/website/data/planHalf";
+import { PLAN_MARATHON } from "@/website/data/planMarathon";
+import { RACE_DAY } from "@/website/data/raceDay";
+import { STARTER } from "@/website/data/starter";
+import { EXAMPLE_RUN } from "@/website/home/exampleRun";
+import RacePlan from "@/website/pages/RacePlan";
+import RacePlanFirst5k from "@/website/pages/RacePlanFirst5k";
+import RacePlans from "@/website/pages/RacePlans";
+import Running from "@/website/pages/Running";
+import GhostRace from "@/website/running/GhostRace";
+import RaceDayLine from "@/website/running/RaceDayLine";
+import WeekByWeek from "@/website/running/WeekByWeek";
+import { formatClock } from "@/utils/formatters";
+
+const show = (page: React.ReactNode) =>
+  render(<MemoryRouter>{page}</MemoryRouter>);
+
+const PLANS = [PLAN_5K, PLAN_10K, PLAN_HALF, PLAN_MARATHON];
+
+/** Words the site leaves out of every running page. */
+const NEVER = /taper|eases? off|lighter before|rested on race day|!|—|'/i;
+
+describe("the race plan pages", () => {
+  it.each(PLANS)("$key prints every session of the plan as words", (plan) => {
+    const { container } = show(<WeekByWeek plan={plan} />);
+    const weeks = container.querySelectorAll("details");
+    expect(weeks).toHaveLength(plan.weeks);
+    expect(weeks[0].open).toBe(true);
+    plan.plan.forEach((week, i) => {
+      const text = weeks[i].textContent;
+      expect(text).toContain(`${String(week.km)} km`);
+      for (const { sessions } of week.days)
+        for (const session of sessions) {
+          expect(text).toContain(session.name);
+          for (const lift of session.exercises ?? [])
+            expect(text).toContain(lift.name);
+        }
+    });
+  });
+
+  it.each(PLANS)("$key says nothing of the last weeks, and one h1", (plan) => {
+    const { container } = show(<RacePlan plan={plan} />);
+    expect(container.querySelector("main")?.textContent).not.toMatch(NEVER);
+    expect(container.querySelectorAll("h1")).toHaveLength(1);
+  });
+
+  it("a marathon plan answers for its longest run", () => {
+    const { container } = show(<RacePlan plan={PLAN_MARATHON} />);
+    const text = container.textContent;
+    expect(text).toContain(
+      `Why is the longest run ${String(PLAN_MARATHON.longestKm)} km?`
+    );
+    expect(text).toContain("about three hours at your easy pace");
+    // No splits are printed for a marathon: its predicted time stands alone.
+    expect(text).toContain(formatClock(PACES[PACES_START].predicted.marathon));
+  });
+
+  it("the first 5K page draws every stage and says how one ends", () => {
+    const { container } = show(<RacePlanFirst5k />);
+    const text = container.textContent.replaceAll("\u00a0", " ");
+    for (const stage of STARTER.stages) expect(text).toContain(stage.about);
+    expect(container.querySelectorAll(".stage-bar")).toHaveLength(
+      STARTER.stages.length
+    );
+    expect(text).toContain("two of a stage’s three runs");
+    expect(STARTER_STEP_BACK_EMPTY_WEEKS).toBe(3);
+    expect(text).toContain("After three weeks without a run");
+  });
+
+  it("the hub links to all five plans", () => {
+    show(<RacePlans />);
+    const cards = document.querySelectorAll<HTMLAnchorElement>(".plan-card");
+    expect([...cards].map((a) => a.getAttribute("href"))).toEqual([
+      "/race-plans/first-5k",
+      "/race-plans/5k",
+      "/race-plans/10k",
+      "/race-plans/half-marathon",
+      "/race-plans/marathon",
+    ]);
+  });
+});
+
+describe("/running", () => {
+  it("opens on the 10K and brings another plan when it is asked for", async () => {
+    show(<Running />);
+    const plans = document.querySelector<HTMLElement>("#plans");
+    if (!plans) throw new Error("no plans");
+    expect(within(plans).getAllByRole("row")).not.toHaveLength(0);
+    expect(plans.textContent).toContain("The longest run is 12 km.");
+    fireEvent.click(within(plans).getByRole("radio", { name: "Marathon" }));
+    expect(
+      await within(plans).findByText(/Four runs and two lifts a week/)
+    ).toHaveTextContent("The longest run is 24 km.");
+    expect(
+      within(plans).getByRole("link", { name: /Read the marathon plan/ })
+    ).toHaveAttribute("href", "/race-plans/marathon");
+  });
+
+  it("moves through the plan by arrow key, past the rest days", () => {
+    show(<Running />);
+    const chosen = () =>
+      document.querySelector<HTMLElement>('.plan-cell[aria-pressed="true"]');
+    const first = chosen();
+    expect(first?.textContent).toContain("3 × 2K");
+    first?.focus();
+    fireEvent.keyDown(first!, { key: "ArrowRight" });
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    // Thursday is a rest day in every week of this plan.
+    expect(chosen()?.textContent).toContain("Full B");
+    expect(document.activeElement).toBe(chosen());
+  });
+
+  it("changes every pace with the 10K time", () => {
+    show(<Running />);
+    const slider = screen.getByRole("slider");
+    fireEvent.change(slider, { target: { value: "0" } });
+    expect(document.querySelector("#paces output")).toHaveTextContent(
+      formatClock(PACES[0].tenKS)
+    );
+    expect(document.querySelector("#paces")).toHaveTextContent(
+      formatClock(PACES[0].predicted.marathon)
+    );
+  });
+
+  it("hides the ends of a shared run, as the app does, until asked not to", () => {
+    show(<Running />);
+    expect(DEFAULT_CLIP_METERS).toBe(200);
+    expect(screen.getByText(/first and last 200 m/)).toBeInTheDocument();
+    const box = document.querySelector(".doorstep");
+    expect(box).toHaveAttribute("data-hidden");
+    fireEvent.click(
+      screen.getByRole("switch", { name: /Hide the start and end/ })
+    );
+    expect(box).not.toHaveAttribute("data-hidden");
+  });
+
+  it("keeps the flight and the ghost off the page until a phone has proven them", () => {
+    show(<Running />);
+    expect(screen.getByText("Every run, measured")).toBeInTheDocument();
+    expect(document.querySelector("#ghost")).toBeNull();
+    expect(document.querySelector("main")?.textContent).not.toMatch(NEVER);
+  });
+});
+
+describe("race day", () => {
+  it.each(["10k", "half"] as const)("%s shows every split and gel", (key) => {
+    const day = RACE_DAY[key];
+    show(<RaceDayLine day={day} race="Race" />);
+    expect(screen.getByText(formatClock(day.targetS))).toBeInTheDocument();
+    for (const split of day.splits.slice(0, -1))
+      expect(screen.getByText(formatClock(split.atS))).toBeInTheDocument();
+    expect(screen.queryAllByText(/^Gel \d$/)).toHaveLength(day.gels.length);
+  });
+});
+
+describe("the ghost", () => {
+  it("finishes on what the clip says, for the kilometre it is said at", () => {
+    show(<GhostRace />);
+    const text = document.querySelector("#ghost")?.textContent;
+    expect(text).toContain("8 s");
+    expect(text).toContain("8.00");
+    // The recording says 6:52; the example run's eighth kilometre must too.
+    expect(formatClock(EXAMPLE_RUN.splits[7].paceS)).toBe("6:52");
+    expect(text).toContain("8K. Pace 6:52. 8 seconds ahead of last time.");
+  });
+});

@@ -7,7 +7,6 @@ import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import SiteLink from "@/website/chrome/SiteLink";
 import { EXAMPLE_LINE } from "@/website/copy";
-import { EXAMPLE } from "@/website/data/example";
 import { PLAN_FACTS } from "@/website/data/planFacts";
 import type { SitePlan } from "@/website/data/types";
 import Questions from "@/website/parts/Questions";
@@ -87,7 +86,7 @@ export default function RacePlan({ plan }: { plan: SitePlan }) {
 
       <WeekByWeek plan={plan} />
 
-      <PlanPaces race={plan.key} />
+      <PlanPaces />
 
       <section className="site-section">
         <div className="site-container">
@@ -100,8 +99,8 @@ export default function RacePlan({ plan }: { plan: SitePlan }) {
               Adjust that week and the race stays where it is.
             </TwoTone>
             <TwoTone size="big" lead="Got faster?">
-              Your paces move with you. They come from your running, not from a
-              table for {EXAMPLE.tenK}.
+              After a race or a time trial, Tropos offers you new paces. You
+              choose whether to take them.
             </TwoTone>
           </div>
         </div>

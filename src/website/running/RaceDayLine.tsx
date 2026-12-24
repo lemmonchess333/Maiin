@@ -1,10 +1,31 @@
 import "./RaceDayLine.css";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { formatClock, formatDuration } from "@/utils/formatters";
 import type { SiteRaceDay } from "@/website/data/types";
 
 const place = (km: number, day: SiteRaceDay) =>
   ({ "--at": (km / day.distanceKm).toFixed(4) }) as CSSProperties;
+
+/** The time the app predicts, as large as the day is. */
+export function PredictedFinish({
+  race,
+  seconds,
+  children,
+}: {
+  race: string;
+  seconds: number;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="race-day-finish">
+      <p>
+        <span>{race}, predicted</span>
+        <b>{formatClock(seconds)}</b>
+      </p>
+      {children && <p className="site-lede">{children}</p>}
+    </div>
+  );
+}
 
 /** What the app plans for a race: the finish it predicts, when to pass each
  *  marker and where to take a gel, on a line drawn to scale. */
@@ -21,22 +42,16 @@ export default function RaceDayLine({
   const pace = formatClock(day.splits[0].paceS);
   return (
     <div className="race-day">
-      <div className="race-day-finish">
-        <p>
-          <span>{race}, predicted</span>
-          <b>{formatClock(day.targetS)}</b>
-        </p>
-        <p className="site-lede">
-          {even ? (
-            <>An even {pace} /km from the start to the finish.</>
-          ) : (
-            <>
-              A faster finish: <b>{formatClock(day.firstHalfS)}</b> out,{" "}
-              <b>{formatClock(day.secondHalfS)}</b> back.
-            </>
-          )}
-        </p>
-      </div>
+      <PredictedFinish race={race} seconds={day.targetS}>
+        {even ? (
+          <>An even {pace} /km from the start to the finish.</>
+        ) : (
+          <>
+            A faster finish: <b>{formatClock(day.firstHalfS)}</b> out,{" "}
+            <b>{formatClock(day.secondHalfS)}</b> back.
+          </>
+        )}
+      </PredictedFinish>
       <div className="race-day-line">
         <ol aria-label="When to pass each marker">
           {markers.map((split) => (

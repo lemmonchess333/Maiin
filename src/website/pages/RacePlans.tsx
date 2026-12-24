@@ -53,6 +53,27 @@ export default function RacePlans() {
           </p>
 
           <ul className="plan-cards">
+            <li className="plan-card-wide">
+              <SiteLink
+                to={sitePage("first5k").path}
+                className="site-card plan-card"
+              >
+                <div className="plan-card-head">
+                  <h2 className="site-session">First 5K</h2>
+                  <p>Free</p>
+                </div>
+                <div className="plan-card-stages">
+                  {STARTER.stages.map((stage) => (
+                    <StageBar key={stage.stage} stage={stage} />
+                  ))}
+                </div>
+                <p className="plan-card-facts">
+                  <b>{capital(inWords(STARTER.stages.length))} stages.</b> From
+                  one-minute runs with walks to 30 minutes without a break.
+                  <ArrowRight className="size-[20px]" aria-hidden="true" />
+                </p>
+              </SiteLink>
+            </li>
             {PLANS.map(({ key, page }) => {
               const facts = PLAN_FACTS[key];
               return (
@@ -79,27 +100,6 @@ export default function RacePlans() {
                 </li>
               );
             })}
-            <li className="plan-card-wide">
-              <SiteLink
-                to={sitePage("first5k").path}
-                className="site-card plan-card"
-              >
-                <div className="plan-card-head">
-                  <h2 className="site-session">First 5K</h2>
-                  <p>Free</p>
-                </div>
-                <div className="plan-card-stages">
-                  {STARTER.stages.map((stage) => (
-                    <StageBar key={stage.stage} stage={stage} />
-                  ))}
-                </div>
-                <p className="plan-card-facts">
-                  <b>{capital(inWords(STARTER.stages.length))} stages.</b> From
-                  one-minute runs with walks to 30 minutes without a break.
-                  <ArrowRight className="size-[20px]" aria-hidden="true" />
-                </p>
-              </SiteLink>
-            </li>
           </ul>
           <p className="site-small mt-5 text-muted-foreground">
             Each column is a week of running, and all four plans share one

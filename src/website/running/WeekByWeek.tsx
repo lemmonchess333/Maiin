@@ -11,7 +11,7 @@ function inWords(session: SiteSession): string {
   if (session.kind === "rest") return "";
   if (session.kind === "race") return `${session.line} predicted`;
   return [
-    `${String(session.minutes)} min`,
+    formatDuration(session.minutes * 60),
     session.km !== undefined && `${String(session.km)} km`,
     // A lift's line and a long run's are their minutes again.
     session.line !== `${String(session.minutes)} min` &&
@@ -80,7 +80,7 @@ export default function WeekByWeek({ plan }: { plan: SitePlan }) {
                           {session.exercises
                             .map(
                               (lift) =>
-                                `${lift.name} ${String(lift.sets)} × ${String(lift.reps)}${lift.seconds ? " s" : ""}${lift.kg > 0 ? ` at ${String(lift.kg)} kg` : ""}`
+                                `${lift.name} ${String(lift.sets)}\u00a0×\u00a0${String(lift.reps)}${lift.seconds ? " s" : ""}${lift.kg > 0 ? ` at ${String(lift.kg)}\u00a0kg` : ""}`
                             )
                             .join(", ")}
                           .

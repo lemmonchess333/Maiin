@@ -1,5 +1,9 @@
 import { parseLocalDate } from "@/lib/dateHelpers";
-import { formatClock, formatWeekdayDayMonth } from "@/utils/formatters";
+import {
+  formatClock,
+  formatDuration,
+  formatWeekdayDayMonth,
+} from "@/utils/formatters";
 import type { SitePlan, SiteSession } from "@/website/data/types";
 import SportPhoto from "@/website/parts/SportPhoto";
 import type { PlanPlace } from "@/website/parts/PlanGrid";
@@ -59,7 +63,7 @@ export function SessionFacts({
       ) : (
         <div>
           <dt>Time</dt>
-          <dd>{session.minutes} min</dd>
+          <dd>{formatDuration(session.minutes * 60)}</dd>
         </div>
       )}
       {session.km !== undefined && (
@@ -90,6 +94,7 @@ function paceOf(session: SiteSession): string {
     ? `${formatClock(fast)} /km`
     : `${formatClock(fast)} to ${formatClock(slow)} /km`;
 }
+
 /** The chosen session, beside the plan or under its week. */
 export default function SessionPanel({
   plan,
