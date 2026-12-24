@@ -760,6 +760,11 @@ export interface ComingBack {
   /** The days off the return climbs back from: the break's own, and where
    *  it came before an earlier return was over, what was left of that. */
   daysOff: number;
+  /** What was left of an earlier return when this break began, in days. */
+  left?: number;
+  /** They had not run again when this was read, so `back` is not yet the
+   *  day of a run. */
+  isAway?: true;
   before: RunningBefore;
 }
 
