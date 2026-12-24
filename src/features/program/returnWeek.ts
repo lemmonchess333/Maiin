@@ -202,11 +202,10 @@ export function returnWeekKind(
  *
  * Tropos heuristics, between what coaches give: about 70% of planned running
  * after a full week off and near 50% after two (RunnersConnect,
- * runnersconnect.net/running-interviews/mileage-in-the-bank-can-you-really-
- * run-more-now-to-make-up-for-missed-runs-later), and 75% after a week or
+ * https://runnersconnect.net/training-flexibility/), and 75% after a week or
  * less, or 50% then 75% after up to two weeks (RunVermont, a coach's rough
- * guideline, runvermont.org/blog/how-to-get-back-on-track-when-your-
- * marathon-training-takes-a-detour).
+ * guideline,
+ * https://www.runvermont.org/blog/how-to-get-back-on-track-when-your-marathon-training-takes-a-detour).
  */
 export function returnShare(
   comingBack: ComingBack | null | undefined,
