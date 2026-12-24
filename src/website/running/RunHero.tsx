@@ -5,7 +5,7 @@ import SiteLink from "@/website/chrome/SiteLink";
 import { PLAN_FACTS } from "@/website/data/planFacts";
 import type { PlanKey } from "@/website/data/types";
 import SportPhoto from "@/website/parts/SportPhoto";
-import { RACE_KM } from "@/website/running/sessionWords";
+import { RACE_KM } from "@/website/running/raceKm";
 import { sitePage, type SitePageKey } from "@/website/sitePages";
 
 const RACES: readonly { key: PlanKey; name: string; page: SitePageKey }[] = [

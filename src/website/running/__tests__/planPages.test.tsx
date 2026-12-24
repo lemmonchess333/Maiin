@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  configure,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { STARTER_STEP_BACK_EMPTY_WEEKS } from "@/features/program/starterPlan";
@@ -11,7 +17,10 @@ import { PLAN_MARATHON } from "@/website/data/planMarathon";
 import { RACE_DAY } from "@/website/data/raceDay";
 import { STARTER } from "@/website/data/starter";
 import { EXAMPLE_RUN } from "@/website/home/exampleRun";
-import RacePlan from "@/website/pages/RacePlan";
+import RacePlan10k from "@/website/pages/RacePlan10k";
+import RacePlan5k from "@/website/pages/RacePlan5k";
+import RacePlanHalf from "@/website/pages/RacePlanHalf";
+import RacePlanMarathon from "@/website/pages/RacePlanMarathon";
 import RacePlanFirst5k from "@/website/pages/RacePlanFirst5k";
 import RacePlans from "@/website/pages/RacePlans";
 import Running from "@/website/pages/Running";
@@ -19,6 +28,10 @@ import GhostRace from "@/website/running/GhostRace";
 import RaceDayLine from "@/website/running/RaceDayLine";
 import WeekByWeek from "@/website/running/WeekByWeek";
 import { formatClock } from "@/utils/formatters";
+
+// Most of a page here is parts whose scripts load after it, and the first
+// load of each is compiled on the spot: seconds on a busy machine.
+configure({ asyncUtilTimeout: 20_000 });
 
 const show = (page: React.ReactNode) =>
   render(<MemoryRouter>{page}</MemoryRouter>);
@@ -46,14 +59,22 @@ describe("the race plan pages", () => {
     });
   });
 
-  it.each(PLANS)("$key says nothing of the last weeks, and one h1", (plan) => {
-    const { container } = show(<RacePlan plan={plan} />);
+  it.each([
+    ["5k", RacePlan5k],
+    ["10k", RacePlan10k],
+    ["half", RacePlanHalf],
+    ["marathon", RacePlanMarathon],
+  ])("%s says nothing of the last weeks, and one h1", async (_, Page) => {
+    const { container } = show(<Page />);
+    await screen.findByText("What it costs");
+    await screen.findByRole("table");
     expect(container.querySelector("main")?.textContent).not.toMatch(NEVER);
     expect(container.querySelectorAll("h1")).toHaveLength(1);
   });
 
-  it("a marathon plan answers for its longest run", () => {
-    const { container } = show(<RacePlan plan={PLAN_MARATHON} />);
+  it("a marathon plan answers for its longest run", async () => {
+    const { container } = show(<RacePlanMarathon />);
+    await screen.findByText("What it costs");
     const text = container.textContent;
     expect(text).toContain(
       `Why is the longest run ${String(PLAN_MARATHON.longestKm)} km?`
@@ -88,9 +109,20 @@ describe("the race plan pages", () => {
   });
 });
 
+/** The page with every part's script in. */
+async function showRunning() {
+  show(<Running />);
+  await screen.findByRole("slider");
+  await screen.findByRole("table");
+  await screen.findByText("Every run, measured");
+  await screen.findByText("A plan for race day");
+  await screen.findByText("Your streets, your segments");
+  await screen.findByText("Before you run");
+}
+
 describe("/running", () => {
   it("opens on the 10K and brings another plan when it is asked for", async () => {
-    show(<Running />);
+    await showRunning();
     const plans = document.querySelector<HTMLElement>("#plans");
     if (!plans) throw new Error("no plans");
     expect(within(plans).getAllByRole("row")).not.toHaveLength(0);
@@ -104,8 +136,8 @@ describe("/running", () => {
     ).toHaveAttribute("href", "/race-plans/marathon");
   });
 
-  it("moves through the plan by arrow key, past the rest days", () => {
-    show(<Running />);
+  it("moves through the plan by arrow key, past the rest days", async () => {
+    await showRunning();
     const chosen = () =>
       document.querySelector<HTMLElement>('.plan-cell[aria-pressed="true"]');
     const first = chosen();
@@ -118,8 +150,8 @@ describe("/running", () => {
     expect(document.activeElement).toBe(chosen());
   });
 
-  it("changes every pace with the 10K time", () => {
-    show(<Running />);
+  it("changes every pace with the 10K time", async () => {
+    await showRunning();
     const slider = screen.getByRole("slider");
     fireEvent.change(slider, { target: { value: "0" } });
     expect(document.querySelector("#paces output")).toHaveTextContent(
@@ -130,8 +162,8 @@ describe("/running", () => {
     );
   });
 
-  it("hides the ends of a shared run, as the app does, until asked not to", () => {
-    show(<Running />);
+  it("hides the ends of a shared run, as the app does, until asked not to", async () => {
+    await showRunning();
     expect(DEFAULT_CLIP_METERS).toBe(200);
     expect(screen.getByText(/first and last 200 m/)).toBeInTheDocument();
     const box = document.querySelector(".doorstep");
@@ -142,8 +174,8 @@ describe("/running", () => {
     expect(box).not.toHaveAttribute("data-hidden");
   });
 
-  it("keeps the flight and the ghost off the page until a phone has proven them", () => {
-    show(<Running />);
+  it("keeps the flight and the ghost off the page until a phone has proven them", async () => {
+    await showRunning();
     expect(screen.getByText("Every run, measured")).toBeInTheDocument();
     expect(document.querySelector("#ghost")).toBeNull();
     expect(document.querySelector("main")?.textContent).not.toMatch(NEVER);

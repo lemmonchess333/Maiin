@@ -2,7 +2,7 @@ import "./PlanSkyline.css";
 import type { CSSProperties } from "react";
 import { clsx } from "clsx";
 import type { SitePlanFacts } from "@/website/data/types";
-import { RACE_KM } from "@/website/running/sessionWords";
+import { RACE_KM } from "@/website/running/raceKm";
 
 /**
  * A plan's weeks side by side, each as tall as its running is long, with

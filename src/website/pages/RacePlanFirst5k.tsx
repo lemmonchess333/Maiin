@@ -4,7 +4,7 @@ import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import { STARTER } from "@/website/data/starter";
-import { PlansCrumb } from "@/website/pages/RacePlan";
+import PlansCrumb from "@/website/running/PlansCrumb";
 import Questions from "@/website/parts/Questions";
 import TwoTone from "@/website/parts/TwoTone";
 import StarterStages from "@/website/running/StarterStages";

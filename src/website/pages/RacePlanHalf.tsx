@@ -1,6 +1,5 @@
-import { PLAN_HALF } from "@/website/data/planHalf";
-import RacePlan from "@/website/pages/RacePlan";
+import racePlanPage from "@/website/pages/RacePlan";
 
-export default function RacePlanHalf() {
-  return <RacePlan plan={PLAN_HALF} />;
-}
+export default racePlanPage("half", () =>
+  import("@/website/data/planHalf").then((m) => m.PLAN_HALF)
+);
