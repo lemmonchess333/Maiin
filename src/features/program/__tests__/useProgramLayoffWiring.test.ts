@@ -166,7 +166,7 @@ function persistedRunDays(uid: string) {
   for (let i = writes.length - 1; i >= 0; i--) {
     const days = (writes[i].data as { runDays?: unknown[] })?.runDays;
     if (Array.isArray(days) && days.length) {
-      return days as { templateId: string; type: string }[];
+      return days as { templateId: string; type: string; date?: string }[];
     }
   }
   return [];
@@ -305,9 +305,14 @@ describe("the layoff reaches the plan the runner is given", () => {
         ).runPlan?.comingBack?.back
       ).toBe(shift(TODAY, 4))
     );
+    // Saturday's 24 km is the one run left, so it is the first run back:
+    // an easy one, and the long run comes back next week (A2).
+    const saturday = (days: ReturnType<typeof persistedRunDays>) =>
+      days.find((day) => day.date === shift(TODAY, 5))?.type;
+    expect(saturday(week)).toBe("long");
     const rebuilt = persistedRunDays("userA");
-    expect(longestKm(rebuilt)).toBeGreaterThan(0);
-    expect(longestKm(rebuilt)).toBeLessThanOrEqual(12);
+    expect(saturday(rebuilt)).toBe("easy");
+    expect(longestKm(rebuilt)).toBe(0);
   });
 
   it("retains saved time limits when a real hook rolls into a build week", async () => {
