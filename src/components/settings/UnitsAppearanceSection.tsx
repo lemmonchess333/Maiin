@@ -27,9 +27,8 @@ interface UnitsAppearanceSectionProps {
     current: string,
     next?: string
   ) => void;
-  toggleDark: () => void;
-  themeMode?: ThemePreference;
-  selectTheme?: (next: ThemePreference) => void;
+  theme: ThemePreference;
+  selectTheme: (next: ThemePreference) => void;
   toggleHideWeightNumber: () => void;
   inline?: boolean;
 }
@@ -44,14 +43,11 @@ const THEME_CONTROL = "w-[196px] shrink-0";
 export default function UnitsAppearanceSection({
   profile,
   toggleUnit,
-  toggleDark,
-  themeMode,
+  theme,
   selectTheme,
   toggleHideWeightNumber,
   inline = false,
 }: UnitsAppearanceSectionProps) {
-  const theme: ThemePreference =
-    themeMode ?? (profile.darkMode ? "dark" : "light");
   const [haptics, setHaptics] = useHapticsEnabled();
   const liftUnit = resolveLiftUnit(profile.liftingWeightUnit);
   return (
@@ -199,11 +195,7 @@ export default function UnitsAppearanceSection({
                     toggle: "theme",
                     value: next,
                   });
-                  if (selectTheme) {
-                    selectTheme(next);
-                  } else {
-                    toggleDark();
-                  }
+                  selectTheme(next);
                 }}
               />
             }

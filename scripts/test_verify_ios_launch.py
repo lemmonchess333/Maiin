@@ -49,35 +49,44 @@ def png(width, height, pixel, mark=None, channels=4, filt=0):
     )
 
 
-PAGE = (14, 14, 17, 255)  # the app's page colour, #0e0e11
+PAGE = (14, 14, 17, 255)  # the dark page, #0e0e11
+LIGHT_PAGE = (242, 242, 245, 255)  # the light page, #f2f2f5
 WHITE = (255, 255, 255, 255)
 
 
 class LaunchScreenshotTests(unittest.TestCase):
-    def test_black_screen_is_dark(self):
-        self.assertEqual(verifier.lit_share(png(40, 80, (0, 0, 0, 255))), 0.0)
+    def test_black_screen_is_blank(self):
+        self.assertEqual(verifier.drawn_share(png(40, 80, (0, 0, 0, 255))), 0.0)
 
-    def test_the_page_colour_alone_is_dark(self):
-        self.assertEqual(verifier.lit_share(png(40, 80, PAGE)), 0.0)
+    def test_the_page_alone_is_blank_in_either_theme(self):
+        # The web view up with nothing mounted: a Simulator in light shows a
+        # bright screen, which is no more drawn on than a dark one.
+        for page in (PAGE, LIGHT_PAGE, WHITE):
+            self.assertEqual(verifier.drawn_share(png(40, 80, page)), 0.0)
 
-    def test_a_mark_on_the_page_is_lit(self):
-        share = verifier.lit_share(png(40, 80, PAGE, mark=(12, 30, 16, WHITE)))
+    def test_dark_words_on_the_light_page_are_drawn(self):
+        ink = (0x15, 0x15, 0x1A, 255)
+        share = verifier.drawn_share(png(40, 80, LIGHT_PAGE, mark=(12, 30, 16, ink)))
         self.assertGreater(share, 0.05)
 
-    def test_a_status_bar_over_a_black_screen_is_dark(self):
+    def test_a_mark_on_the_page_is_drawn(self):
+        share = verifier.drawn_share(png(40, 80, PAGE, mark=(12, 30, 16, WHITE)))
+        self.assertGreater(share, 0.05)
+
+    def test_a_status_bar_over_a_black_screen_is_blank(self):
         # A scene with no window: the system's clock and battery glyphs in
         # the top band, the home indicator at the foot, black between.
         clock = png(40, 80, (0, 0, 0, 255), mark=(2, 1, 5, WHITE))
-        self.assertEqual(verifier.lit_share(clock, step=1), 0.0)
+        self.assertEqual(verifier.drawn_share(clock, step=1), 0.0)
         indicator = png(40, 80, (0, 0, 0, 255), mark=(15, 77, 3, WHITE))
-        self.assertEqual(verifier.lit_share(indicator, step=1), 0.0)
+        self.assertEqual(verifier.drawn_share(indicator, step=1), 0.0)
 
     def test_filters_and_rgb_decode_alike(self):
         for filt in (0, 1, 2):
             for channels in (3, 4):
                 data = png(24, 24, PAGE, mark=(4, 4, 8, WHITE), channels=channels, filt=filt)
                 # The 24-row frame's middle band is rows 2 to 22: 21 rows.
-                self.assertAlmostEqual(verifier.lit_share(data, step=1), 64 / (21 * 24))
+                self.assertAlmostEqual(verifier.drawn_share(data, step=1), 64 / (21 * 24))
 
     def test_main_fails_a_black_launch_and_passes_a_drawn_one(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -92,25 +101,26 @@ class LaunchScreenshotTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verifier.decode_png(b"not a png")
 
-    def test_a_dark_screen_says_whether_any_window_drew(self):
+    def test_a_blank_screen_says_whether_any_window_drew(self):
         black = png(40, 80, (0, 0, 0, 255))
         page = png(40, 80, PAGE, mark=(0, 0, 4, WHITE))
         self.assertEqual(verifier.commonest(black), (0, 0, 0))
         self.assertEqual(verifier.commonest(page), PAGE[:3])
-        self.assertIn("no window", verifier.dark_reason(verifier.commonest(black)))
+        self.assertIn("no window", verifier.blank_reason(verifier.commonest(black)))
         self.assertIn(
-            "did not mount", verifier.dark_reason(verifier.commonest(page))
+            "did not mount", verifier.blank_reason(verifier.commonest(page))
         )
+        self.assertIn("did not mount", verifier.blank_reason(LIGHT_PAGE[:3]))
         # Colour management may move the page colour a step or two.
-        self.assertIn("did not mount", verifier.dark_reason((13, 15, 18)))
-        self.assertIn("nothing is drawn", verifier.dark_reason((30, 0, 30)))
+        self.assertIn("did not mount", verifier.blank_reason((13, 15, 18)))
+        self.assertIn("nothing is drawn", verifier.blank_reason((30, 0, 30)))
 
     def test_alpha_beside_grey_is_not_a_colour(self):
         dark = png(8, 16, (10, 255), channels=2)
-        self.assertEqual(verifier.lit_share(dark, step=1), 0.0)
+        self.assertEqual(verifier.drawn_share(dark, step=1), 0.0)
         self.assertEqual(verifier.commonest(dark), (10, 10, 10))
 
-    def test_main_tells_an_unreadable_shot_from_a_dark_one(self):
+    def test_main_tells_an_unreadable_shot_from_a_blank_one(self):
         with tempfile.TemporaryDirectory() as tmp:
             garbled = Path(tmp) / "garbled.png"
             garbled.write_bytes(b"not a png")

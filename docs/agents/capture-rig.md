@@ -235,7 +235,10 @@ that way) can be seen before it reaches a phone.
   and covered Train's hero and Food's log, so the signed-in flow closes
   any hint with its Got it before each frame
   (`e2e/ios/subflows/close-hint.yaml`). The seeded account's own theme is
-  light (`darkMode: false`).
+  light (`darkMode: false`). An account with no `darkMode` follows the
+  phone, so every rig says which phone it is: `colorScheme: "dark"` in
+  `playwright.config.ts` and the verify driver, and the Simulator set to
+  dark in `ios-screens.yml`.
 - **Time**: about 15 minutes when the native build comes from the cache
   and the runner is quick; 24 minutes building it on a quick runner and
   51 on a slow one (29 Nov 2026, the build alone 7.5 and 24.5 minutes).

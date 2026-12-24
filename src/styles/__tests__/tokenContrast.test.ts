@@ -906,12 +906,19 @@ describe("a challenge bar's fill against its track — WCAG 1.4.11", () => {
 });
 
 describe("photo captions — the scrim holds through the words", () => {
-  it("Space's hero keeps the full scrim through its caption band, in white", () => {
+  it("Space's hero draws its words on the short photo hero's shade, in white", () => {
+    // Space opens on its photograph (SO-S13), so its words stand on the
+    // shade every photo hero draws, not on a scrim of the page's own.
     const src = readFile("src/pages/Space.tsx");
-    expect(src).toMatch(/\$\{THEME\.scrim\} 0%, \$\{THEME\.scrim\} 40%/);
+    expect(src).toMatch(/<PhotoHeroFrame\s[^>]*short/);
     expect(src).not.toMatch(/text-white\/85/);
-    // White over a 0.55 black scrim over a white photo, the worst ground.
-    const ground = over([0, 0, 0], [1, 1, 1], 0.55);
+    // The shade 80px in, 10px below where the words begin: white over it on
+    // a white photograph, the worst ground.
+    const stop =
+      /\.photo-hero--short > \.photo-hero__photo::before \{[^}]*?\/ ([\d.]+)\) 80px/.exec(
+        readFile("src/styles/components.css")
+      )?.[1];
+    const ground = over(hslToRgb(240, 10, 6), [1, 1, 1], Number(stop));
     expect(contrast([1, 1, 1], ground)).toBeGreaterThanOrEqual(AA_NORMAL);
   });
 });

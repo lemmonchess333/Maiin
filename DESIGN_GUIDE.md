@@ -9,8 +9,8 @@
 
 ## How this guide works
 
-Tropos is a warm, iOS-inspired fitness app: dark by default with a full light
-theme, neutral chrome, five domain colours that sit on the person's own data,
+Tropos is a warm, iOS-inspired fitness app: a light and a dark theme of equal
+standing, the phone's own until a person picks one, neutral chrome, five domain colours that sit on the person's own data,
 two font families, and one clear hero per screen.
 
 - **Fixed floors (never traded):** 44 px touch targets, WCAG AA contrast,

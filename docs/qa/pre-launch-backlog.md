@@ -3298,9 +3298,9 @@ the iPhone app.
       selected label. Long-press a post's text: it still selects.
 - [ ] **Status bar in light theme.** Settings → Units & appearance →
       light: the clock and battery turn dark and stay readable. Back to
-      dark: they turn light. Force-quit and reopen in light: the
-      launch splash is dark with light text, and the text turns dark as
-      the light page appears.
+      dark: they turn light. Force-quit and reopen in light, with the
+      phone in light too: the launch is light with dark text from the
+      first frame.
 - [ ] **Swipe a food row** to delete: still horizontal, the page does
       not scroll with it.
 
@@ -3445,9 +3445,12 @@ what they cannot see is a phone.
 - [ ] **Reduce Motion on the phone:** the whole mark, then a fade.
       (Since 2026-10-10: the chevron fades in where it stays, then the
       fade; nothing breathes and nothing moves.)
-- [ ] **Light mode** (Settings → Units & appearance): the launch stays
-      dark and Home is light as it shows, with no flash of either in
-      between.
+- [ ] **The launch in each theme** (since 24 December 2026). With Settings →
+      Units & appearance → System, cold-start with the phone in light, then
+      in dark. Passing: the launch image, the logo's page and Home are one
+      theme from the first frame, and the clock reads on all of them. Then
+      pick Dark with the phone in light and cold-start. Passing: the light
+      launch image fades to dark once, with no cut and no second change.
 
 ### The launch animation's second pass (2026-10-10)
 
