@@ -798,8 +798,8 @@ export interface BenchmarkEffort {
    *  3.75%), which a runner's first paces take off (`firstPacesEfforts`). */
   heatSlowdown?: number;
   /** Eng3 call 5: run too soon after a break (`soonAfterBreak`: three full
-   *  weeks, and all of a longer return), so it may raise a benchmark and never lowers one
-   *  (`heatHoldsBenchmark`): the runner was not yet back. */
+   *  weeks, and all of a longer return), so it may raise a benchmark and
+   *  never lowers one (`heatHoldsBenchmark`): the runner was not yet back. */
   backFromBreak?: boolean;
 }
 

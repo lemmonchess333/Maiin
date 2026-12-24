@@ -41,7 +41,8 @@
  *   `firstPacesEfforts`).
  * - So is a run in the first three full weeks after a break of 7 days or
  *   more, and in all of a longer return (Eng3 call 5, `backFromBreak`), read
- *   from the runs handed in: the runner was not yet back. A break before the first of them is not seen.
+ *   from the runs handed in: the runner was not yet back. A break before
+ *   the first of them is not seen.
  *
  * The benchmark the app derives (`useRunFitnessAutoDerive`), Pace Insight
  * (`usePaceInsight`) and the simulator all read efforts here, so they can't
