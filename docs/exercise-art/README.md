@@ -37,7 +37,7 @@ All **152 sets** are owner releases with findings
 nobody has signed the eleven strict checks on the new files. A later strict
 approval of a set takes over from its owner release.
 
-The cards were cut out again that evening. On the light theme 125 of the 152
+The cards were cut out again that evening. On the light theme 124 of the 152
 showed black in a gap the drawing closes off (under an arm, inside a machine's
 frame), and a black bench or panel could be missing from its own card.
 [keying.ts](../../scripts/art/keying.ts) now tells the backdrop from dark
