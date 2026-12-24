@@ -28,7 +28,7 @@ import {
   type SeasonAt,
 } from "@/test/runReturns";
 import type { ScheduledRunDay } from "../programTypes";
-import type { ComingBack } from "../layoffDetection";
+import type { ComingBack, DatedRun } from "../layoffDetection";
 import {
   noLongerThanReplaced,
   onReturn,
@@ -60,8 +60,14 @@ const returning = (
   before: { ...before, ...over },
 });
 
-/** What a return makes of weeks on the distance ladder at 6:00 /km. */
-const shaper = (comingBack: ComingBack) => {
+/** What a return makes of weeks on the distance ladder at 6:00 /km, whose
+ *  long run is `long`. */
+const shaper = (
+  comingBack: ComingBack,
+  long = "long_10k",
+  runs: DatedRun[] = [],
+  readOn = "2027-03-01"
+) => {
   const templates = RUN_TEMPLATES.filter(
     (t) => t.type === "long" && /^long_\d+k$/.test(t.id)
   );
@@ -76,7 +82,8 @@ const shaper = (comingBack: ComingBack) => {
     .sort((a, b) => a.km - b.km);
   return onReturn({
     comingBack,
-    runs: [],
+    runs,
+    readOn,
     sizing: {
       minutesOf,
       rungs: rungs.map(({ km }) => ({ km, minutes: km * 6 })),
@@ -85,7 +92,7 @@ const shaper = (comingBack: ComingBack) => {
     },
     sessions: { ladders: {}, families: { tempo: [], intervals: [] } },
     openingRung: 2,
-    longOf: () => "long_10k",
+    longOf: () => long,
   });
 };
 
@@ -498,6 +505,38 @@ describe("the first run back, and what a return may add", () => {
     },
     60_000
   );
+
+  it("a long run missed on the way back is held at the next week, not climbed over", () => {
+    const ran = (date: string, km: number): DatedRun => ({
+      date,
+      distance: km * 1000,
+      duration: km * 360,
+    });
+    const third = "2027-03-15";
+    const longRunOf = (runs: DatedRun[]) =>
+      shaper(returning(28), "long_24k", runs, third)
+        .week(
+          [
+            {
+              id: "long",
+              date: "2027-03-21",
+              weekKey: third,
+              dayIndex: 0,
+              templateId: "long_24k",
+              type: "long",
+            },
+          ],
+          third
+        )
+        .map((run) => run.templateId);
+    const easy = [ran("2027-03-02", 5), ran("2027-03-10", 5)];
+    const first = ran("2027-03-07", 10);
+    expect(longRunOf([...easy, first, ran("2027-03-14", 12)])).toEqual([
+      "long_14k",
+    ]);
+    expect(longRunOf([...easy, first])).toEqual(["long_12k"]);
+    expect(longRunOf(easy)).toEqual(["long_10k"]);
+  });
 
   it("a long run under the ladder's lowest rung is an easy run", () => {
     // Nine minutes a kilometre, and 30 minutes the longest: the lowest rung,
