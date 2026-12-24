@@ -7,7 +7,7 @@
  * shows its own.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { Timestamp } from "firebase/firestore";
 
@@ -254,6 +254,32 @@ describe("WeeklyChallengeCard — who has joined", () => {
   });
 });
 
+/* The week's goal is drawn a segment a lift, so what is left can be counted
+   (24 December 2026). It was one bar, read by its length. */
+describe("WeeklyChallengeCard: the week's segments", () => {
+  const segments = () =>
+    [...document.querySelectorAll("[data-week-segment]")].map((el) =>
+      el.getAttribute("data-week-segment")
+    );
+
+  it("fills one for each lift done and leaves the rest open", async () => {
+    card({ joined: true, progress: mine(1) });
+    await waitFor(() =>
+      expect(segments()).toEqual([
+        "done",
+        ...Array.from({ length: weekly.tiers.bronze - 1 }, () => "open"),
+      ])
+    );
+  });
+
+  it("is one bar where the goal is too many to count at a glance", () => {
+    card({
+      weekly: { ...weekly, tiers: { bronze: 40, silver: 50, gold: 60 } },
+    });
+    expect(segments()).toEqual([]);
+  });
+});
+
 /* While the challenges are being read the card holds its own place. A
    block half the card's height, or the line "No active challenges" said
    before the read, moves the league and Circles under it as the page
@@ -301,10 +327,10 @@ describe("WeeklyChallengeCard — while the challenges are being read", () => {
         "[data-challenge-medal-band-loading]"
       ) as HTMLElement
     );
-    // The line under the band and the button, and nothing else.
+    // The week's segments, the line under them and the button.
     const body = loadingCard().lastElementChild as HTMLElement;
-    expect(body.children).toHaveLength(2);
-    const line = body.firstElementChild?.firstElementChild as HTMLElement;
+    expect(body.children).toHaveLength(3);
+    const line = body.children[1]?.firstElementChild as HTMLElement;
     const button = body.lastElementChild as HTMLElement;
     expect(button.className).toContain("min-h-[44px]");
     loading.unmount();
