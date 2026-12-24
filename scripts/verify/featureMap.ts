@@ -532,11 +532,12 @@ export const FEATURES: Feature[] = [
           exact: true,
         },
       },
-      { see: { text: "30 min", exact: true } },
+      /* The space before the dot is a non-breaking one (`joinFacts`). */
+      { see: { text: /^30\smin\s·\s/ } },
     ],
     expected:
       "The run start with Easy half hour on the Guided run row, Easy " +
-      "picked and 30 min over the types; nothing recorded.",
+      "picked and 30 min under the title; nothing recorded.",
   },
 
   /* ── Progress ───────────────────────────────────────────────── */
@@ -596,7 +597,7 @@ export const FEATURES: Feature[] = [
     route: "/history",
     steps: [
       { goto: "history?view=lifting" },
-      { see: { role: "heading", name: "Progress", level: 1 } },
+      { see: { role: "heading", name: "Lifting", level: 1, exact: true } },
       /* The muscle card's line (MuscleWeekCard), in each of its forms. */
       {
         see: {
