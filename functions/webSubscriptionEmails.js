@@ -34,7 +34,8 @@ const REVENUECAT_REST_KEY = defineSecret("REVENUECAT_REST_KEY");
 
 /** How long an email waits for RevenueCat to answer. After that it goes on
  *  what the last sync said: the end of a contract has to be confirmed
- *  within 24 hours of cancelling. */
+ *  within 24 hours of cancelling. "lapsed" always waits: a payment that
+ *  came in late would make it false. */
 const WAIT_FOR_REFRESH_MS = 12 * 3_600_000;
 const SWEEP_TIME_LIMIT_MS = 240_000;
 
@@ -58,7 +59,7 @@ async function sendOwed(uid, deps) {
       await deps.refresh(uid);
       data = await read();
     } catch (err) {
-      if (nowMs - first.from < WAIT_FOR_REFRESH_MS)
+      if (first.key === "lapsed" || nowMs - first.from < WAIT_FOR_REFRESH_MS)
         return ["revenuecat-unavailable"];
       logger.warn("webSubscriptionSweep: sending without a fresh read", {
         uid,

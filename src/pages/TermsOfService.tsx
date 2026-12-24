@@ -35,6 +35,11 @@ function WebsitePurchases() {
           before.
         </li>
         <li>
+          If a renewal payment doesn’t go through, it is tried again for up to
+          30 days. If none goes through, the subscription ends and we email you
+          to say so.
+        </li>
+        <li>
           If the price changes, we email you at least 30 days before the renewal
           it applies from, so you can cancel first. It never changes a year you
           have already paid for.

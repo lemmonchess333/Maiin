@@ -177,6 +177,43 @@ describe("webSubscriptionSweep", () => {
     ).toEqual({ cancelled: 1 });
   });
 
+  it("says that an unpaid subscription is over only on a fresh read", async () => {
+    const unpaid = { billing_issues_detected_at: iso(ENDS) };
+    const failed = record(unpaid, { stored: confirmed(), nowMs: ENDS + HOUR });
+    const over = ENDS + 31 * DAY + HOUR;
+    put(failed);
+    expect(await run(ENDS + 20 * DAY)).toEqual({});
+    // Days without RevenueCat: a late payment would make it false.
+    const down = async () => {
+      throw new Error("503");
+    };
+    expect(await run(over + 3 * DAY, { refresh: down })).toEqual({
+      "revenuecat-unavailable": 1,
+    });
+    expect(sent).toEqual([]);
+    expect(await run(over + 4 * DAY)).toEqual({ lapsed: 1 });
+    expect(await run(over + 5 * DAY)).toEqual({});
+
+    // Paid on the last day, and the webhook never came.
+    put(failed);
+    sent = [];
+    const paidAt = ENDS + 30 * DAY;
+    const outcomes = await run(over, {
+      refresh: async () =>
+        put(
+          record(
+            {
+              purchase_date: iso(paidAt),
+              expires_date: iso(paidAt + 366 * DAY),
+            },
+            { stored: failed, nowMs: over }
+          )
+        ),
+    });
+    expect(outcomes).toEqual({ renewed: 1 });
+    expect(sent[0].subject).toMatch(/^Tropos Pro has renewed: /);
+  });
+
   it("gives up on an email whose time has passed, and stops looking at it", async () => {
     put({ ...record(), nextNoticeAt: iso(BOUGHT) });
     expect(await run(BOUGHT + 20 * DAY)).toEqual({ "nothing-due": 1 });

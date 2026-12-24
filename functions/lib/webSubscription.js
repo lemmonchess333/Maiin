@@ -29,6 +29,8 @@
  *   renewed       on the renewal day: 14 days to cancel for a refund
  *   cancelled     within 24 hours of cancelling, with the end date
  *   refunded      when the payment has been refunded and Pro has ended
+ *   lapsed        when a renewal was never paid and RevenueCat has stopped
+ *                 trying, which it says nothing about: the day is counted here
  *
  * Only a yearly plan is sold here. A monthly one would owe a reminder every
  * six months, which is not built: such a purchase grants Pro and is logged,
@@ -60,7 +62,8 @@ const LATE_REMINDER_DAYS = 9;
 /** How long after its instant an email is still worth sending. */
 const NOTICE_WINDOW_MS = WEB_REFUND_DAYS * DAY_MS;
 /** RevenueCat retries a failed renewal for up to 30 days; a payment that
- *  lands inside that carries the same contract on. */
+ *  lands inside that carries the same contract on, and none after it means
+ *  that the contract is over. */
 const BILLING_RECOVERY_MS = 31 * DAY_MS;
 
 const NOTICES = Object.freeze([
@@ -68,6 +71,7 @@ const NOTICES = Object.freeze([
   "renewed",
   "refunded",
   "cancelled",
+  "lapsed",
   "reminderEarly",
   "reminderLate",
 ]);
@@ -189,7 +193,13 @@ function planWebSubscription({ stored, subscriptions, nowMs, timeZone }) {
   if (same && stored.sent) {
     sent.confirmation = stored.sent.confirmation ?? null;
     if (samePeriod) {
-      for (const key of ["renewed", "refunded", "reminderEarly", "reminderLate"])
+      for (const key of [
+        "renewed",
+        "refunded",
+        "lapsed",
+        "reminderEarly",
+        "reminderLate",
+      ])
         sent[key] = stored.sent[key] ?? null;
       // Cancelled, turned back on and cancelled again is told again.
       if (stored.cancelledAt === isoOrNull(web.cancelledAtMs))
@@ -246,6 +256,8 @@ function owedNotices(record, timeZone) {
   add("confirmation", startedAt);
   if (periodStartedAt > startedAt) add("renewed", periodStartedAt);
   if (record.status === "cancelled") add("cancelled", dateMs(record.cancelledAt));
+  if (record.status === "billing" || record.status === "ended")
+    add("lapsed", endsAt + BILLING_RECOVERY_MS);
   if (record.status === "renewing") {
     const late = reminderInstant(endsAt, LATE_REMINDER_DAYS, timeZone);
     add("reminderEarly", reminderInstant(endsAt, EARLY_REMINDER_DAYS, timeZone), late);

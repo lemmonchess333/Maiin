@@ -274,6 +274,31 @@ describe("the emails it owes", () => {
     expect(due(twice, at + 3 * DAY)).toBe("cancelled");
   });
 
+  it("says a renewal nobody paid is over, once RevenueCat has stopped trying", () => {
+    const unpaid = {
+      billing_issues_detected_at: iso(ENDS),
+      unsubscribe_detected_at: iso(ENDS),
+    };
+    const failed = record(sub(unpaid), {
+      stored: confirmed(),
+      nowMs: ENDS + HOUR,
+    });
+    // Its 30 days of retries are still going, and it may yet be paid.
+    expect(due(failed, ENDS + 30 * DAY)).toBeNull();
+    expect(failed.nextNoticeAt).toBe(iso(ENDS + 31 * DAY));
+    expect(due(failed, ENDS + 31 * DAY)).toBe("lapsed");
+    const told = sent(failed, "lapsed", ENDS + 31 * DAY);
+    expect(told.nextNoticeAt).toBeNull();
+    // Reading RevenueCat again does not owe it twice.
+    const again = record(sub(unpaid), { stored: told, nowMs: ENDS + 32 * DAY });
+    expect(due(again, ENDS + 32 * DAY)).toBeNull();
+
+    // The same for one that ran out with no reason given.
+    const ended = record(sub(), { stored: confirmed(), nowMs: ENDS + HOUR });
+    expect(ended.status).toBe("ended");
+    expect(due(ended, ENDS + 31 * DAY)).toBe("lapsed");
+  });
+
   it("says a refund and nothing else", () => {
     const at = BOUGHT + 3 * DAY;
     const refunded = record(

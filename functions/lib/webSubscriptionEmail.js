@@ -9,7 +9,8 @@
  *   confirmation             section 257(9): the full information in writing
  *   reminderEarly, -Late     section 259 and Schedule 23 Part 3
  *   renewed                  section 266: the renewal cooling-off notice
- *   cancelled, refunded      section 261: the end of contract notice
+ *   cancelled, refunded,
+ *   lapsed                   section 261: the end of contract notice
  *
  * None of them sells anything. Every day is the person's own, in the
  * house's day-first form with the year, because most of them are a year off.
@@ -155,6 +156,22 @@ function refunded({ record, facts: f }) {
   };
 }
 
+/** `endsAt` is still the day the unpaid renewal was due. */
+function lapsed({ record, facts: f }) {
+  return {
+    subject: "Your Tropos Pro subscription has ended",
+    heading: "Your subscription has ended",
+    paragraphs: [
+      record.status === "billing"
+        ? `The ${f.price} due on ${f.endsOn} for another year of Pro didn’t go through, and we have stopped trying. Your subscription is over, and you won’t be charged for it again.`
+        : `Tropos Pro was due to renew on ${f.endsOn} and didn’t. Your subscription is over, and you won’t be charged for it again.`,
+      "Your workouts, runs and meals stay in your account, and Tropos goes on working without Pro.",
+      `If your bank shows a payment to us after ${f.endsOn}, write to ${SUPPORT_EMAIL}.`,
+    ],
+    footer: "We send this once, to confirm that your subscription has ended.",
+  };
+}
+
 const BUILDERS = {
   confirmation,
   reminderEarly: (args) => reminder({ ...args, second: false }),
@@ -162,6 +179,7 @@ const BUILDERS = {
   renewed,
   cancelled,
   refunded,
+  lapsed,
 };
 
 /**

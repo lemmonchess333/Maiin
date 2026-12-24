@@ -140,6 +140,22 @@ describe("the end of a subscription", () => {
     expect(text).toContain("you can have the full £39.99 back");
   });
 
+  it("says a renewal that was never paid is over, and blames nobody", () => {
+    const at = { nowMs: Date.parse("2028-01-24T16:20:00Z") };
+    const unpaid = email("lapsed", { ...at, record: { status: "billing" } });
+    expect(unpaid.subject).toBe("Your Tropos Pro subscription has ended");
+    expect(unpaid.text).toContain(
+      "The £39.99 due on Friday 24 December 2027 for another year of Pro didn’t go through"
+    );
+    expect(unpaid.text).toContain("you won’t be charged for it again");
+    // Without a reason from RevenueCat, none is given.
+    const ended = email("lapsed", { ...at, record: { status: "ended" } });
+    expect(ended.text).toContain(
+      "was due to renew on Friday 24 December 2027 and didn’t"
+    );
+    for (const { text } of [unpaid, ended]) expect(text).not.toMatch(/cancel/i);
+  });
+
   it("confirms a refund on the day it was made", () => {
     const { subject, text } = email("refunded");
     expect(subject).toBe(

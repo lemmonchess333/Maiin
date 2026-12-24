@@ -1080,6 +1080,7 @@ describe("what the policy says about the build, food searches, alerts and errors
     expect([...NOTICES].sort()).toEqual([
       "cancelled",
       "confirmation",
+      "lapsed",
       "refunded",
       "reminderEarly",
       "reminderLate",

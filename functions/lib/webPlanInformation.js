@@ -87,6 +87,7 @@ function webPlanInformation({ yearly, sellerAddress = "" }) {
       paragraphs: [
         "Your subscription carries on for another year at the end of each year, and you pay for that year on the day it renews. There is no minimum period beyond the year you have paid for.",
         "We email you twice before each renewal: about 30 days before, and again 7 to 10 days before.",
+        "If a renewal payment doesn’t go through, it is tried again for up to 30 days. If none goes through, the subscription ends and we email you to say so.",
         "If the price changes, the new price applies from a later renewal, never to a year you have already paid for. We email you at least 30 days before, so you can cancel first.",
       ],
     },
