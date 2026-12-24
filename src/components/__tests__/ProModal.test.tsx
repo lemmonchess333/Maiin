@@ -268,7 +268,7 @@ describe("ProModal — feature-specific hero", () => {
     // pre-unification this used to silently fall back to the generic
     // "Upgrade to Pro" hero because the lookup key didn't match.
     const headings = screen.getAllByRole("heading", {
-      name: "Adaptive TDEE is part of Pro",
+      name: "A calorie target that adapts is part of Pro",
     });
     const visible = headings.find((h) => !h.className.includes("sr-only"));
     expect(visible).toBeTruthy();

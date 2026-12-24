@@ -18,7 +18,10 @@ import {
 import type { UserProfile } from "@/lib/auth";
 import { TRIAL_DAYS } from "@/lib/proPlans";
 import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
-import { PRO_FROM_DAY_ONE } from "@/components/paywall/proIncludesCopy";
+import {
+  PRO_FROM_DAY_ONE,
+  PRO_JOB_LINES,
+} from "@/components/paywall/proIncludesCopy";
 import {
   readSessionString,
   removeSessionKey,
@@ -57,7 +60,9 @@ export const TRIAL_OFFER_COPY = {
    *  (`TrialPlanCard`): Pro moves fat to carbs on a training day and
    *  keeps the day's calories (`dayIntensity`). */
   planMacros: "Higher carbs on training days, same daily calories",
-  dayOne: PRO_FROM_DAY_ONE,
+  /** What Pro starts doing later, so nobody waits a week for it. */
+  later:
+    "Once you’ve logged about two weeks of meals and weigh-ins, Pro also adapts your calorie target. After 3 months it keeps drawing your charts.",
   start: "Start free trial",
   notNow: "Not now",
 } as const;
@@ -77,6 +82,29 @@ export function trialOfferLead(plan: {
     ? `Your lifting plan stays free, and so does ${free}.`
     : `${free[0].toUpperCase()}${free.slice(1)} stays free.`;
   return `${kept} From day one, Pro adds:`;
+}
+
+/** What Pro does from the first day, for this person: their race plan first
+ *  when Pro carries it on, then the meals it reads, then the macros, or the
+ *  readiness read where their macros would not move (`trainingDayMacros`).
+ *  `planMacros` says the macros line of the week on the card. */
+export function trialOfferDayOne(plan: {
+  proRace: string | null | undefined;
+  freeWeekUsed: boolean;
+  macrosShift: boolean;
+  planMacros: boolean;
+}): string[] {
+  const jobs = PRO_FROM_DAY_ONE.map((job) => {
+    if (job !== "training_macros") return PRO_JOB_LINES[job];
+    if (!plan.macrosShift) return PRO_JOB_LINES.readiness;
+    return plan.planMacros ? TRIAL_OFFER_COPY.planMacros : PRO_JOB_LINES[job];
+  });
+  return isProRaceDistance(plan.proRace)
+    ? [
+        `Your full ${proRaceName(plan.proRace)} plan${plan.freeWeekUsed ? "" : " beyond week 1"}`,
+        ...jobs,
+      ]
+    : jobs;
 }
 
 /* The website's checkout leaves the app and returns to /upgrade, where its

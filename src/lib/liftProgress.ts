@@ -49,6 +49,8 @@ export interface LiftProgressRow {
   latest: TopSet;
   /** Each session's top-set e1RM inside the range, oldest first. */
   series: number[];
+  /** The day of each point in `series`. */
+  days: string[];
   /** The latest top set against the first, on e1RM. */
   direction: "up" | "down" | "level";
   /** The lift's best ever, when it beat an earlier session in the last
@@ -177,6 +179,7 @@ export function liftProgress(
         first,
         latest,
         series: inRange.map((s) => s.e1rm),
+        days: inRange.map((s) => s.date),
         direction:
           change > LEVEL_BAND ? "up" : change < -LEVEL_BAND ? "down" : "level",
         newBest,

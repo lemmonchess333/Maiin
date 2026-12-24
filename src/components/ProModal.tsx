@@ -49,12 +49,8 @@ import {
   useStoreTrialEligibility,
 } from "@/hooks/useStoreTrialEligibility";
 import { track } from "@/lib/paywallAnalytics";
-import {
-  DAILY_AI_LIMITS,
-  isCheckoutTrialEligible,
-  useSubscription,
-} from "@/lib/subscription";
-import { Check, X } from "lucide-react";
+import { isCheckoutTrialEligible, useSubscription } from "@/lib/subscription";
+import { X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
@@ -63,29 +59,13 @@ import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import PlanPricesPending from "@/components/paywall/PlanPricesPending";
 import PlanPicker from "@/components/paywall/PlanPicker";
 import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
-import ProPreview from "@/components/paywall/ProPreview";
+import ProJobLead from "@/components/paywall/ProJobLead";
+import ProJobRows from "@/components/paywall/ProJobRows";
 import ScanTile from "@/components/paywall/ScanTile";
 import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
-
-const DEFAULT_HERO = {
-  title: "Upgrade to Pro",
-  tagline: "AI food logging, plus a calorie target that adapts to you.",
-};
-
-const PRO_FEATURE_BULLETS: {
-  label: string;
-  sub: string;
-}[] = [
-  {
-    // Not "unlimited": the server caps Pro's AI reads (DAILY_AI_LIMITS).
-    label: "AI food logging",
-    sub: `Meals read from a photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`,
-  },
-  {
-    label: "Adaptive calorie target",
-    sub: "Your target learns from your real intake and weight trend.",
-  },
-];
+import { PRO_JOB_WORDS, jobForFeature } from "@/components/paywall/proJobWords";
+import { useProExamples } from "@/hooks/useProExamples";
+import { orderProJobs, proLooker } from "@/lib/proJobs";
 
 interface Props {
   onClose: () => void;
@@ -172,18 +152,14 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
   const onSale = canSellInThisBuild();
   const showRestore = isNativeIOS() && onSale;
 
-  const feature = getProFeature(featureKey);
-  const showsTargetPreview =
-    featureKey === "adaptive_tdee" || featureKey === "adaptive_macros";
-
-  // Hero derived from the registry when a featureKey is supplied,
-  // otherwise the generic upgrade hero.
-  const hero = feature
-    ? {
-        title: feature.title,
-        tagline: feature.tagline,
-      }
-    : DEFAULT_HERO;
+  // The feature a lock names leads; opened from Home's offer, the job that
+  // carries on what this person already does does (`proJobs.ts`).
+  const [leadJob, ...otherJobs] = orderProJobs(
+    proLooker(profile, jobForFeature(featureKey))
+  );
+  const examples = useProExamples();
+  const words = PRO_JOB_WORDS[leadJob];
+  const title = getProFeature(featureKey)?.title ?? words.heading;
 
   const handlePlanSelect = (plan: PlanId) => {
     setSelectedPlan(plan);
@@ -242,39 +218,14 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
       ? getCheckoutCtaLabel(selected, withTrial)
       : null;
 
-  const featureList = (
-    <ul
-      className="min-w-0 flex-1 space-y-2 self-center"
-      aria-label="Pro features"
-    >
-      {PRO_FEATURE_BULLETS.map((f) => (
-        <li key={f.label} className="flex items-start gap-2.5">
-          <Check
-            className="mt-0.5 size-4 shrink-0 text-primary"
-            strokeWidth={3}
-            aria-hidden="true"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold leading-tight text-foreground">
-              {f.label}
-            </p>
-            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-              {f.sub}
-            </p>
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-
   return (
     <BottomSheet
       open
       onOpenChange={(next) => {
         if (!next && !loading) onClose();
       }}
-      title={hero.title}
-      description={hero.tagline}
+      title={title}
+      description={words.sub}
       hideHeader
       maxHeight="max-h-[92dvh]"
       dismissible={!loading}
@@ -298,44 +249,26 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
         </button>
       </div>
 
-      {/* Scrollable body — matches TrialOffer's §14w layout so the product,
-          features, and PlanPicker fit comfortably without tinted icon boxes. */}
+      {/* Scrollable body: the job that leads, drawn from the person's own
+          numbers where there are some, the rest a picture and a line each,
+          then the plans with what stays free under them. */}
       <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-4">
         <div className="space-y-2 pr-8">
           <p className="text-xs font-semibold text-primary">Tropos Pro</p>
           <h2 className="text-h2 font-extrabold leading-tight tracking-tight text-foreground text-balance">
-            {hero.title}
+            {title}
           </h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            {hero.tagline}
+            {words.sub}
           </p>
         </div>
 
-        {showsTargetPreview ? (
-          <>
-            <ProPreview frames={["target"]} variant="single" />
-            {featureList}
-          </>
-        ) : (
-          <div className="@container">
-            <div className="flex items-stretch gap-3">
-              {/* Its widest in rem, as the trial offer's is: in px its
-                  caption overflowed at large text on a wide screen. */}
-              <ScanTile className="min-h-[7rem] w-[32%] max-w-[7.75rem] shrink-0 @max-[16em]:hidden" />
-              {featureList}
-            </div>
-          </div>
-        )}
-
-        <div className="space-y-1">
-          <p className="text-xs text-muted-foreground leading-snug">
-            Also includes training-day macros, Apple Health readiness, full
-            history, and half, full, and ultra race plans.
-          </p>
-          <p className="text-xs text-muted-foreground leading-snug">
-            {FREE_KEEPS}
-          </p>
-        </div>
+        <ProJobLead
+          job={leadJob}
+          examples={examples}
+          meal={<ScanTile className="h-[176px]" />}
+        />
+        <ProJobRows jobs={otherJobs} examples={examples} />
 
         {/* Plan selector — shared with the Upgrade page. */}
         {!onSale ? (
@@ -348,6 +281,9 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
               onSelect={handlePlanSelect}
               disabled={loading}
             />
+            <p className="text-xs text-muted-foreground leading-snug text-pretty">
+              {FREE_KEEPS}
+            </p>
             {/* Sub1a trial transparency — lives in the scroll body so short
                 phones and 2x text keep room for the plans above the footer. */}
             {selected && withTrial ? <TrialTimeline plan={selected} /> : null}

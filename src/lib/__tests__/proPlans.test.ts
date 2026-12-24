@@ -28,7 +28,6 @@ import {
   localizePlans,
   yearlySavingPercent,
   type PlanId,
-  type ProPlan,
   type StorePrice,
   perMonthLabel,
 } from "../proPlans";

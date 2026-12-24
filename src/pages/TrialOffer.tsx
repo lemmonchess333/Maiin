@@ -45,13 +45,11 @@ import { trackTrialOfferViewed } from "@/lib/firstRunEvents";
 import {
   forgetTrialOfferWebCheckout,
   meetsTrialOffer,
+  trialOfferDayOne,
   trialOfferLead,
   TRIAL_OFFER_COPY,
 } from "@/lib/trialOffer";
-import {
-  FREE_KEEPS,
-  TRAINING_MACROS,
-} from "@/components/paywall/proIncludesCopy";
+import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
 import TrialPlanCard from "@/components/paywall/TrialPlanCard";
 import { useFirstWeek } from "@/hooks/useFirstWeek";
 import { trialPlanCard } from "@/lib/trialPlanCard";
@@ -65,7 +63,8 @@ import ProNotOnSale from "@/components/paywall/ProNotOnSale";
 import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import TrialTimeline from "@/components/TrialTimeline";
 import StepDetails from "@/components/StepDetails";
-import { isProRaceDistance, proRaceName } from "@/lib/racePlanAccess";
+import { trainingDayMacros } from "@/lib/proExamples";
+import { isProRaceDistance } from "@/lib/racePlanAccess";
 import { trainingKind } from "@/lib/trainingKind";
 
 /** The analytics source of every paywall event this screen sends: the
@@ -186,17 +185,15 @@ export default function TrialOffer() {
   const raceDistance = profile?.raceGoal?.distance;
   const freeWeekUsed = profile?.racePlanFreeWeekUsed === true;
   const proRace = isProRaceDistance(raceDistance) ? raceDistance : null;
-  const raceGoalBullet = proRace
-    ? `Your full ${proRaceName(proRace)} plan${freeWeekUsed ? "" : " beyond week 1"}`
-    : undefined;
   /* The macros line is said of the plan on the card while it has sessions
      in it, and while the week is read, which most plans do: a line that
      changed when the read landed would move the list under it. */
-  const planMacros = weekRead.status === "loading" || planWords !== null;
-  const dayOne = TRIAL_OFFER_COPY.dayOne.map((line) =>
-    line === TRAINING_MACROS && planMacros ? TRIAL_OFFER_COPY.planMacros : line
-  );
-  const dayOneBullets = raceGoalBullet ? [...dayOne, raceGoalBullet] : dayOne;
+  const dayOneBullets = trialOfferDayOne({
+    proRace,
+    freeWeekUsed,
+    macrosShift: trainingDayMacros(profile) !== null,
+    planMacros: weekRead.status === "loading" || planWords !== null,
+  });
 
   return (
     <div
@@ -255,10 +252,8 @@ export default function TrialOffer() {
             </div>
           </div>
           <p className="text-xs text-muted-foreground leading-snug">
-            As you train, Pro also unlocks an adaptive calorie target, adaptive
-            running paces, Apple Health readiness, and full history.
+            {TRIAL_OFFER_COPY.later}
           </p>
-          <p className="text-xs text-muted-foreground">{FREE_KEEPS}</p>
         </section>
 
         {!onSale ? (
@@ -280,6 +275,9 @@ export default function TrialOffer() {
               }}
               disabled={loading || restoring}
             />
+            <p className="text-xs text-muted-foreground leading-snug text-pretty">
+              {FREE_KEEPS}
+            </p>
             {withTrial && <TrialTimeline plan={selected} />}
           </div>
         )}
