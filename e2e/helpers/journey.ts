@@ -387,6 +387,8 @@ export async function setUpPlan(
         .getByRole("radiogroup", { name: SETUP.runningPlan })
         .getByRole("radio", { name: SETUP.racePrep, exact: true })
         .click();
+      // The race has a screen of its own.
+      await next(page);
       await page
         .getByRole("radiogroup", { name: SETUP.runsPerWeek })
         .getByRole("radio", {

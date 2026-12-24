@@ -385,7 +385,8 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   older journey). Setup's About you chapter opens on the agreement to
   store health details (Priv1 call 1), before any body question, so a
   lifter's setup is the sport (Strength first, Running first or Run +
-  strength, asked first since DS12), goal, week, kit, the agreement, limitations,
+  strength, asked first since DS12), goal, week (with a screen for the race or the ongoing
+  plan where one is chosen), kit, the agreement, limitations,
   numbers (which open on the name, since 24 December 2026) and the review. Since A6 (owner, 22 November 2026) the welcome's Get
   started opens setup before any account, and setup ends on Save your plan
   (Apple, then Google, then email), then the plan, then the trial offer

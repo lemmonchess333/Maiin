@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Check, ChevronDown, Flag } from "lucide-react";
-import { THEME } from "@/lib/theme";
+import { Check, ChevronDown } from "lucide-react";
+import { RaceIcon } from "@/components/icons/TroposIcons";
+import { dataColour } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { parseLocalDate } from "@/lib/dateHelpers";
@@ -81,14 +82,14 @@ export default function UpcomingRacePicker({
         className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2.5 text-left chip-edge"
       >
         <span className="flex items-center gap-2 min-w-0">
-          <Flag className="size-4 shrink-0 text-running" aria-hidden />
+          <RaceIcon className="size-4 shrink-0 text-running" aria-hidden />
           <span className="text-sm font-medium text-foreground truncate">
             {selected ? selected.name : "Choose an upcoming race"}
           </span>
         </span>
         <ChevronDown
           className={cn(
-            "size-4 shrink-0 text-muted-foreground transition-transform",
+            "size-4 shrink-0 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none",
             open && "rotate-180"
           )}
           aria-hidden
@@ -107,8 +108,8 @@ export default function UpcomingRacePicker({
           {raceDays.length === 0 ? (
             <EmptyState
               compact
-              icon={Flag}
-              accent={THEME.running}
+              icon={RaceIcon}
+              accent={dataColour("running")}
               headline="No matching races"
               sub="Clear the filters or enter your race below."
               action={{
@@ -154,7 +155,10 @@ export default function UpcomingRacePicker({
                     }}
                     className={cn(
                       "race-pick-row relative w-full min-h-[72px] overflow-hidden flex flex-col justify-center items-start gap-1 rounded-xl bg-card px-3 py-2.5 text-left border transition-colors",
-                      isSelected ? "border-running" : "border-border/50"
+                      // Picked is the app's one line, whatever the sport.
+                      isSelected
+                        ? "border-primary ring-1 ring-primary"
+                        : "border-border/50"
                     )}
                   >
                     {/* The race's real place (Soc16), as Runna's race

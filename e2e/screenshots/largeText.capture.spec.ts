@@ -527,6 +527,8 @@ test.describe("large text", () => {
       await next();
       await page.getByRole("button", { name: /regular runner/i }).click();
       await page.getByRole("radio", { name: /race plan/i }).click();
+      await measure(page, "setup-running-level", width, found);
+      await next();
       await page.getByRole("radio", { name: /^full$/i }).click();
       // Run9: nothing is chosen for a new goal's event, and setup holds
       // until it is.
