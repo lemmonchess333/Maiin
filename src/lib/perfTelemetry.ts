@@ -197,7 +197,8 @@ export function classifyHttpStatus(status: number): CallableStatusBucket {
   return "unknown";
 }
 
-function initialPathIsHome(): boolean {
+/** The app opened on Home, in view. */
+export function initialPathIsHome(): boolean {
   if (typeof window === "undefined") return false;
   if (typeof document !== "undefined" && document.visibilityState === "hidden")
     return false;

@@ -296,6 +296,7 @@ function attachMealsStream(stream: SharedMealsStream, resetAnswered: boolean) {
     emitMealsStream(stream);
   }
   let firstSnapshot = true;
+  let wasAnswered = false;
   const mealsRef = collection(db, "users", stream.uid, "meals");
   const q =
     stream.from && stream.to
@@ -311,11 +312,17 @@ function attachMealsStream(stream: SharedMealsStream, resetAnswered: boolean) {
     { includeMetadataChanges: true },
     (result) => {
       if (stream.gen !== myGen) return;
+      // The server agreeing with the cache changes no meal: keep the list as
+      // it is, so nothing drawn from it is worked out again.
+      const unchanged = wasAnswered && result.docChanges?.().length === 0;
+      wasAnswered = true;
       stream.snapshot = {
         answered: true,
-        meals: result.docs.map((d) =>
-          parseMealDoc(d.id, d.data() as Record<string, unknown>)
-        ),
+        meals: unchanged
+          ? stream.snapshot.meals
+          : result.docs.map((d) =>
+              parseMealDoc(d.id, d.data() as Record<string, unknown>)
+            ),
         lastDoc: result.docs.at(-1) ?? null,
         hasMore: !stream.from && result.docs.length >= MEALS_PAGE_SIZE,
         error: null,
@@ -349,6 +356,71 @@ function attachMealsStream(stream: SharedMealsStream, resetAnswered: boolean) {
   );
 }
 
+/**
+ * The stream that answers a window: its own, or an open one whose days
+ * include it. Home's week and today's reminders lie inside the four weeks
+ * the energy target learns from, so the three are one listener. A borrower
+ * holds the stream as its own readers do, so it stays while either is on it.
+ */
+function mealsStreamFor(
+  uid: string,
+  from: string | undefined,
+  to: string | undefined
+): SharedMealsStream | undefined {
+  const exact = sharedMealsStreams.get(mealsScope(uid, from, to));
+  if (exact || !from || !to) return exact;
+  for (const stream of sharedMealsStreams.values())
+    if (
+      stream.uid === uid &&
+      stream.from &&
+      stream.to &&
+      stream.from <= from &&
+      stream.to >= to
+    )
+      return stream;
+  return undefined;
+}
+
+const mealsScope = (
+  uid: string,
+  from: string | undefined,
+  to: string | undefined
+) => `${uid}:${from ?? ""}:${to ?? ""}`;
+
+/**
+ * A window's meals, live, for a reader that is not a component, deleted ones
+ * included and not this phone's unsynced ones. `onChange` is called at once
+ * when they are already held, then as they change; `onError` when the read
+ * fails.
+ */
+export function subscribeMealsWindow(
+  uid: string,
+  from: string,
+  to: string,
+  onChange: (meals: Meal[]) => void,
+  onError: () => void = () => {}
+): () => void {
+  let held: Meal[] | null = null;
+  let failed = false;
+  const deliver = () => {
+    const snapshot = getMealsStreamSnapshot(uid, from, to);
+    if (!snapshot.answered) return;
+    if (snapshot.error) {
+      if (!failed) onError();
+      failed = true;
+      held = null;
+      return;
+    }
+    failed = false;
+    if (snapshot.meals === held) return;
+    held = snapshot.meals;
+    onChange(held.filter((meal) => meal.date >= from && meal.date <= to));
+  };
+  const stop = subscribeMealsStream(uid, from, to, deliver);
+  if (held === null && !failed) deliver();
+  return stop;
+}
+
 function subscribeMealsStream(
   uid: string | null,
   from: string | undefined,
@@ -356,9 +428,9 @@ function subscribeMealsStream(
   listener: () => void
 ): () => void {
   if (!uid) return () => {};
-  const scope = `${uid}:${from ?? ""}:${to ?? ""}`;
-  let stream = sharedMealsStreams.get(scope);
+  let stream = mealsStreamFor(uid, from, to);
   if (!stream) {
+    const scope = mealsScope(uid, from, to);
     stream = {
       scope,
       uid,
@@ -381,6 +453,7 @@ function subscribeMealsStream(
   }
   return () => {
     bound.listeners.delete(listener);
+    const { scope } = bound;
     if (bound.listeners.size > 0 || sharedMealsStreams.get(scope) !== bound)
       return;
     const close = () => {
@@ -403,8 +476,7 @@ function getMealsStreamSnapshot(
   to: string | undefined
 ): MealsStreamSnapshot {
   if (!uid) return EMPTY_MEALS_SNAPSHOT;
-  const scope = `${uid}:${from ?? ""}:${to ?? ""}`;
-  return sharedMealsStreams.get(scope)?.snapshot ?? EMPTY_MEALS_SNAPSHOT;
+  return mealsStreamFor(uid, from, to)?.snapshot ?? EMPTY_MEALS_SNAPSHOT;
 }
 
 /** Food supplies the window needed by the selected day, its week and
@@ -415,7 +487,6 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
   const uid = useUid();
   const from = dateWindow?.from;
   const to = dateWindow?.to;
-  const scope = `${uid ?? ""}:${from ?? ""}:${to ?? ""}`;
 
   const subscribe = useCallback(
     (listener: () => void) => subscribeMealsStream(uid, from, to, listener),
@@ -434,7 +505,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
           resolve();
           return;
         }
-        const stream = sharedMealsStreams.get(scope);
+        const stream = mealsStreamFor(uid, from, to);
         if (!stream) {
           resolve();
           return;
@@ -442,7 +513,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
         stream.waiters.push(resolve);
         attachMealsStream(stream, true);
       }),
-    [uid, scope]
+    [uid, from, to]
   );
 
   const queueVersion = useSyncExternalStore(
@@ -493,7 +564,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
   const lastDoc = uid ? snapshot.lastDoc : null;
   const loadMore = useCallback(async () => {
     if (!uid || from || !lastDoc || !hasMore) return;
-    const stream = sharedMealsStreams.get(scope);
+    const stream = mealsStreamFor(uid, from, to);
     const startGen = stream?.gen;
     const result = await getDocs(
       query(
@@ -506,7 +577,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
     const data = result.docs.map((d) =>
       parseMealDoc(d.id, d.data() as Record<string, unknown>)
     );
-    const current = sharedMealsStreams.get(scope);
+    const current = mealsStreamFor(uid, from, to);
     if (current && current.gen === startGen) {
       current.snapshot = {
         ...current.snapshot,
@@ -516,7 +587,7 @@ export function useMeals(dateWindow?: { from: string; to: string }) {
       };
       emitMealsStream(current);
     }
-  }, [uid, from, lastDoc, hasMore, scope]);
+  }, [uid, from, to, lastDoc, hasMore]);
 
   // F5c — soft-delete: queues `deletedAt: Timestamp.now()` instead
   // of removing the doc. Restoration clears `deletedAt`.

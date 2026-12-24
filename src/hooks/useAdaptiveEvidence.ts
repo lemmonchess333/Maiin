@@ -23,6 +23,8 @@ import {
   getIncompleteFoodDaysSnapshot,
   subscribeIncompleteFoodDays,
 } from "@/lib/incompleteFoodDays";
+import { recentMealsWindow } from "@/lib/recentMealsWindow";
+import { subscribeMealsWindow } from "./useMeals";
 
 interface Evidence {
   intakeByDay: { dateKey: string; kcal: number }[];
@@ -57,7 +59,20 @@ function buildIntakeRows(
   return rows;
 }
 
-function subscribe(uid: string, today: string, notify: () => void): () => void {
+function sameIntake(
+  a: ReadonlyMap<string, number>,
+  b: ReadonlyMap<string, number>
+): boolean {
+  if (a.size !== b.size) return false;
+  for (const [day, kcal] of a) if (b.get(day) !== kcal) return false;
+  return true;
+}
+
+export function subscribeAdaptiveEvidence(
+  uid: string,
+  today: string,
+  notify: () => void
+): () => void {
   const key = `${uid}/${today}`;
   let entry = entries.get(key);
   if (!entry) {
@@ -94,24 +109,26 @@ function subscribe(uid: string, today: string, notify: () => void): () => void {
     // plausibility floor, pulled the learned TDEE down every afternoon
     // (2,400 read as 2,313) and back up at midnight, and the weekly step
     // took whichever the hour gave it. Weigh-ins still run through today.
-    const stopMeals = onSnapshot(
-      query(
-        collection(db, "users", uid, "meals"),
-        where("date", ">=", start),
-        where("date", "<", today)
-      ),
-      (snapshot) => {
+    //
+    // The stream itself is wider (`recentMealsWindow`), so the days this is
+    // not about are left out below.
+    const window = recentMealsWindow(today);
+    const stopMeals = subscribeMealsWindow(
+      uid,
+      window.from,
+      window.to,
+      (meals) => {
         const byDay = new Map<string, number>();
-        for (const document of snapshot.docs) {
-          const row = document.data();
-          if (typeof row.date !== "string" || !isActiveMealDoc(row)) continue;
-          const kcal =
-            typeof row.totalCalories === "number" &&
-            Number.isFinite(row.totalCalories)
-              ? row.totalCalories
-              : 0;
-          byDay.set(row.date, (byDay.get(row.date) ?? 0) + kcal);
+        for (const meal of meals) {
+          if (meal.date < start || meal.date >= today) continue;
+          if (!isActiveMealDoc(meal)) continue;
+          byDay.set(
+            meal.date,
+            (byDay.get(meal.date) ?? 0) + meal.totalCalories
+          );
         }
+        // A meal logged today changes nothing learned from the days before.
+        if (mealsReady && sameIntake(rawIntakeByDay, byDay)) return;
         rawIntakeByDay = byDay;
         mealsReady = true;
         publish({
@@ -185,7 +202,8 @@ export function useAdaptiveEvidence(
   today: string
 ): Evidence {
   const listen = useCallback(
-    (notify: () => void) => (uid ? subscribe(uid, today, notify) : () => {}),
+    (notify: () => void) =>
+      uid ? subscribeAdaptiveEvidence(uid, today, notify) : () => {},
     [uid, today]
   );
   const snapshot = useCallback(

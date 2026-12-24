@@ -49,19 +49,32 @@ interface GenericWindow {
   before?: string;
 }
 
+/** The most documents each of a window's queries can return, or null. */
+function windowLimit(windowRaw: unknown): number | null {
+  const window = windowRaw as GenericWindow;
+  return window.latest ?? window.cap ?? null;
+}
+
 /**
- * Whether an active host stream's window is mathematically guaranteed to
- * contain every document required by a narrower requested window.
+ * Whether an active host stream's window is guaranteed to contain every
+ * document required by a narrower requested window.
  *
- * Capped `since` streams (`cap != null`) and `before`-bounded `latest`
- * streams are excluded from hosting narrower windows so truncation can never
- * hide older in-window items.
+ * A window with a limit (the newest N, a capped `since`) holds everything
+ * from its first day on for as long as it is not full. `reachesBack` is that:
+ * the caller's word that the host's limit has cut nothing off. A reader
+ * borrows such a stream before it answers, and is given a read of its own if
+ * the answer comes back full (`releaseUncovered`). A `before`-bounded
+ * stream hosts nobody.
  */
-function windowCovers(hostRaw: unknown, reqRaw: unknown): boolean {
+function windowCovers(
+  hostRaw: unknown,
+  reqRaw: unknown,
+  reachesBack: boolean
+): boolean {
   const host = hostRaw as GenericWindow;
   const req = reqRaw as GenericWindow;
   if (host.all === true) return true;
-  if (typeof host.since === "string" && host.cap == null) {
+  if (typeof host.since === "string" && (host.cap == null || reachesBack)) {
     if (typeof req.since === "string" && req.since >= host.since) {
       if (host.until == null) return true;
       if (typeof req.until === "string" && req.until <= host.until) return true;
@@ -75,6 +88,7 @@ function windowCovers(hostRaw: unknown, reqRaw: unknown): boolean {
     ) {
       return true;
     }
+    if (reachesBack && typeof req.since === "string") return true;
   }
   return false;
 }
@@ -97,6 +111,8 @@ interface DirectSubscriber {
 
 interface BorrowedSubscriber {
   notify: () => void;
+  /** Whether `stream`, as it now stands, still holds this reader's window. */
+  coveredBy: (stream: SharedStream) => boolean;
   /** Read for itself, starting from what the lost stream last held. */
   rebind: (held: StreamSnapshot<unknown>) => void;
 }
@@ -108,6 +124,9 @@ interface SharedStream<T = unknown, W = unknown> {
   uid: string;
   window: W;
   gen: number;
+  /** A query came back with as many documents as its limit allows, so there
+   *  may be older ones it left out. */
+  full: boolean;
   snapshot: StreamSnapshot<T>;
   directListeners: Set<DirectSubscriber>;
   borrowedListeners: Set<BorrowedSubscriber>;
@@ -165,12 +184,14 @@ function attachStream<T, W>(
   }
 
   const queries = sessionQueries(stream.source, stream.uid, stream.window);
+  const limit = windowLimit(stream.window);
   const answers: Array<{
     docs: { id: string; data: () => Record<string, unknown> }[];
     authoritative: boolean;
     final: boolean;
   } | null> = queries.map(() => null);
   let readFailed = false;
+  let wasAnswered = false;
   let wait: ReturnType<typeof setTimeout> | undefined;
 
   stream.unsubscribes = queries.map((q, index) =>
@@ -190,9 +211,23 @@ function attachStream<T, W>(
         // the set to any completion or coaching writer.
         if (answers.some((answer) => answer === null)) return;
         const complete = answers as NonNullable<(typeof answers)[number]>[];
-        const items = stream.source
-          .parseDocs(uniqueSessionDocs(complete.map((answer) => answer.docs)))
-          .filter((item) => stream.source.inWindow(item, stream.window));
+        // The server agreeing with the cache changes no document: keep the
+        // rows as they are, so nothing drawn from them is worked out again.
+        const unchanged = wasAnswered && snap.docChanges?.().length === 0;
+        wasAnswered = true;
+        const held = stream.snapshot;
+        const items = unchanged
+          ? held.items
+          : stream.source
+              .parseDocs(
+                uniqueSessionDocs(complete.map((answer) => answer.docs))
+              )
+              .filter((item) => stream.source.inWindow(item, stream.window));
+        // Once full, never lent again: a reader sent to a stream of its own
+        // stays on it.
+        stream.full ||=
+          limit !== null &&
+          complete.some((answer) => answer.docs.length >= limit);
         const settled =
           stream.snapshot.settled || complete.every((answer) => answer.final);
         if (settled) clearTimeout(wait);
@@ -209,6 +244,7 @@ function attachStream<T, W>(
           authoritative: complete.every((answer) => answer.authoritative),
           settled,
         };
+        if (stream.full) releaseUncovered(stream as SharedStream);
         emitStream(stream as SharedStream);
       },
       (error) => {
@@ -258,7 +294,7 @@ function findCoveringStream<T, W>(
       // minute ago is still live and still answers a narrower question.
       candidate.unsubscribes.length > 0 &&
       !candidate.snapshot.failed &&
-      windowCovers(candidate.window, window)
+      windowCovers(candidate.window, window, !candidate.full)
     ) {
       return candidate as SharedStream<T, W>;
     }
@@ -295,6 +331,17 @@ function releaseBorrowers(stream: SharedStream, held: StreamSnapshot<unknown>) {
   }
 }
 
+/** A stream whose limit has now cut something off: readers it no longer
+ *  answers for move to a read of their own, keeping what they had. */
+function releaseUncovered(stream: SharedStream) {
+  for (const borrower of [...stream.borrowedListeners]) {
+    if (borrower.coveredBy(stream)) continue;
+    stream.borrowedListeners.delete(borrower);
+    borrower.rebind(stream.snapshot);
+    borrower.notify();
+  }
+}
+
 function teardownIfUnused(stream: SharedStream) {
   if (stream.directListeners.size > 0) return;
   detachStream(stream);
@@ -319,6 +366,7 @@ function subscribeSessionStream<T, W>(
   const directSub: DirectSubscriber = { notify };
   const borrowedSub: BorrowedSubscriber = {
     notify,
+    coveredBy: (stream) => windowCovers(stream.window, window, !stream.full),
     rebind: (held) => {
       if (disposed) return;
       boundStream = null;
@@ -344,6 +392,7 @@ function subscribeSessionStream<T, W>(
         uid,
         window,
         gen: 0,
+        full: false,
         snapshot: held
           ? {
               ...PENDING_SNAPSHOT,
@@ -413,6 +462,35 @@ function refreshSessionStream<T, W>(
   if (stream) {
     attachStream(stream, true);
   }
+}
+
+/**
+ * A window's saved sessions, live, for a reader that is not a component: the
+ * same stream every `useSavedSessions` of that window reads. `onChange` gets
+ * the rows, the server's or the cache's and not this phone's unsynced ones,
+ * at once when they are already held and then whenever they change. A read
+ * that fails leaves the last rows standing.
+ */
+export function subscribeSavedSessions<T, W>(
+  source: SavedSessionSource<T, W>,
+  uid: string,
+  window: W,
+  onChange: (items: T[]) => void
+): () => void {
+  const windowKey = source.windowKey(window);
+  let delivered: T[] | null = null;
+  let host: T[] | null = null;
+  const deliver = () => {
+    const snapshot = getSessionSnapshot(source, uid, window, windowKey);
+    if (!snapshot.answered || snapshot.failed || snapshot.items === host)
+      return;
+    host = snapshot.items;
+    delivered = projectWindow(source, host, window);
+    onChange(delivered);
+  };
+  const stop = subscribeSessionStream(source, uid, window, windowKey, deliver);
+  if (delivered === null) deliver();
+  return stop;
 }
 
 export interface SavedSessionsResult<T> {

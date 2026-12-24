@@ -90,7 +90,6 @@ export function registerSharedStreamReset(reset: () => void): void {
 /** Every pool emptied at once, readers or not: test teardown
  *  (`resetFirestore`), for a hook an earlier test never unmounted. */
 export function resetSharedStreams(): void {
-  for (const { timer } of lingering.values()) clearTimeout(timer);
-  lingering.clear();
+  for (const stream of [...lingering.keys()]) closeNow(stream, true);
   for (const reset of resetters) reset();
 }

@@ -174,6 +174,12 @@ function getWaterStreamSnapshot(
   );
 }
 
+/** Opens a day's water before the card that reads it is drawn, and leaves
+ *  it open for as long as one a screen has just left. */
+export function warmWaterLog(uid: string, day: string): void {
+  subscribeWaterStream(uid, day, () => {})();
+}
+
 function retryWaterStream(uid: string | null, day: string) {
   if (!uid) return;
   const stream = sharedWaterStreams.get(`${uid}/${day}`);

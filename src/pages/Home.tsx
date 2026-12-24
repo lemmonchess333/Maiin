@@ -39,6 +39,7 @@ import StarterDoneCard from "@/components/run/StarterDoneCard";
 import { starterGoalReached } from "@/features/program/starterProgress";
 import { track as trackLifecycle } from "@/lib/lifecycleAnalytics";
 import { recordHomeReady } from "@/lib/perfTelemetry";
+import { firstScreenReady } from "@/lib/firstScreen";
 import NewBadgeRow from "@/components/home/NewBadgeRow";
 import HealthRunsRow from "@/components/home/HealthRunsRow";
 import WidgetsRow from "@/components/home/WidgetsRow";
@@ -336,6 +337,8 @@ export default function Home() {
       const ms = performance.now() - homeRenderStartRef.current;
       trackHomeEvent("home_initial_render_ms", { durationMs: Math.round(ms) });
       recordHomeReady();
+      // What waited for this screen starts once it has been painted.
+      requestAnimationFrame(() => setTimeout(firstScreenReady));
       homeRenderReportedRef.current = true;
     },
     [mealsLoading, programLoading]

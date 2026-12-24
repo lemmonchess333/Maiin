@@ -35,6 +35,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { useAuth, useUid } from "@/lib/auth";
+import { useFirstScreenReady } from "@/lib/firstScreen";
 import { startDayKey } from "@/lib/startDay";
 import { subscribeProgramState } from "@/lib/programStateStore";
 import type { ProgramState } from "@/features/program/programTypes";
@@ -728,7 +729,11 @@ function storedAnchorOf(
 
 function useStreaksInternal(planProfile: PlanProfile | null) {
   const todayKey = useLocalDateKey();
-  const uid = useUid();
+  // Its half-year of sessions and meals waits for Home's own reads at
+  // launch (`firstScreen.ts`); until then the streak is loading, as it is
+  // while they are read.
+  const account = useUid();
+  const uid = useFirstScreenReady() ? account : null;
 
   // Streaks doc state (persisted badges + longest streak)
   const [streakData, setStreakData] = useState<StreakData>(DEFAULT_STREAKS);

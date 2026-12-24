@@ -171,7 +171,8 @@ it("scopes queued meals and failed reads to the requested dates and account", as
   expect(result.current.meals.map((meal) => meal.id)).toEqual(["local"]);
   expect(result.current.serverConfirmed).toBe(false);
   failNextFirestore("onSnapshot", { path: "users/audit/meals" });
-  rerender({ from: "2026-09-02", to: "2026-09-02" });
+  // Days the open stream does not hold, so this window is a read of its own.
+  rerender({ from: "2026-09-02", to: "2026-09-03" });
   expect(result.current.meals).toEqual([]);
   await flushSnapshots();
   expect(result.current.error).toBeTruthy();

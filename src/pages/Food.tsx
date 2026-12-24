@@ -36,6 +36,7 @@ const ManualFoodLogger = lazyRetry(() =>
     default: m.ManualFoodLogger,
   }))
 );
+import { recentMealsWindow } from "@/lib/recentMealsWindow";
 import { useMeals, type Meal, type MealItem } from "@/hooks/useMeals";
 import { usePullToRefresh } from "@/hooks/usePullToRefresh";
 import { useDaySwipe } from "@/hooks/useDaySwipe";
@@ -584,10 +585,7 @@ export default function Food() {
     addDays(parseLocalDate(weekStartKey), -1),
     "yyyy-MM-dd"
   );
-  const recentMealsFrom = format(
-    addDays(parseLocalDate(todayStr), -30),
-    "yyyy-MM-dd"
-  );
+  const recentMealsFrom = recentMealsWindow(todayStr).from;
   const mealsFrom =
     dayBeforeWeek < recentMealsFrom ? dayBeforeWeek : recentMealsFrom;
   const {

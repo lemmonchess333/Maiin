@@ -17,6 +17,8 @@ import {
   useUid,
 } from "@/lib/auth";
 import { logger } from "@/lib/logger";
+import { holdForFirstScreen } from "@/lib/firstScreen";
+import { initialPathIsHome } from "@/lib/perfTelemetry";
 import { flushOnAppResume } from "@/lib/flushOnAppResume";
 import { CONNECTED_TRAINING_RELEASED } from "@/lib/connectedTrainingRelease";
 import { DistanceUnitProvider } from "@/hooks/useDistanceUnit";
@@ -109,7 +111,10 @@ function prefetchSignedInShell(): void {
    starts loading with the app's own code rather than once Auth has read
    the session back. A first visit starts none of it, and gets it when
    someone signs in (the effect in AppRoutes). */
-if (hasSignedInOnThisDevice()) prefetchSignedInShell();
+if (hasSignedInOnThisDevice()) {
+  prefetchSignedInShell();
+  if (initialPathIsHome()) holdForFirstScreen();
+}
 
 /* framer's MotionConfig, around the signed-in branches only: nothing
    signed out animates with framer, so Login paints without it. */
@@ -391,6 +396,21 @@ function AppRoutes() {
   // covers the first sign-in, and the module map makes a repeat free.
   useEffect(() => {
     if (uid) prefetchSignedInShell();
+  }, [uid]);
+  /* And start what Home reads first (`warmHomeData`), so its answers are on
+     their way while its code runs. A failed import leaves Home to ask, as
+     it does for anything not here. */
+  useEffect(() => {
+    if (!uid) return;
+    let cancelled = false;
+    void import("@/lib/warmHomeData")
+      .then(({ warmHomeData }) => {
+        if (!cancelled) warmHomeData(uid);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [uid]);
   /* A6: an account on the phone that did not come from Save your plan
      takes none of the answers given signed out, which are another
