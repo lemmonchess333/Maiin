@@ -141,7 +141,7 @@ function MacroBars({ macros }: { macros: NonNullable<ProExamples["macros"]> }) {
       {[macros.training, macros.rest].map((day, i) => (
         <span
           key={i}
-          className="flex w-[13px] flex-col gap-[2px] overflow-hidden rounded-sm"
+          className="flex w-[13px] flex-col gap-[2px] overflow-hidden rounded"
         >
           <span style={{ flexGrow: day.carbs * 4, background: split.carbs }} />
           <span style={{ flexGrow: day.fat * 9, background: split.fat }} />

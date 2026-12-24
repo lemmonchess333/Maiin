@@ -34,13 +34,15 @@ const srcRoot = resolve(repoRoot, "src");
 const SPLITTER = "getAdjustedTargets";
 
 /** Files allowed to import the splitter:
- *  - the canonical hook (the single source of truth), and
- *  - the module that DEFINES it. */
+ *  - the canonical hook (the single source of truth),
+ *  - the module that DEFINES it, and
+ *  - the Pro offer's examples. They draw a hard day beside a rest day, for
+ *    someone who may not have Pro, so neither is the day's target the hook
+ *    answers with. They call the splitter itself, so that the offer shows
+ *    the split Pro gives. */
 const ALLOWED_SPLITTER_IMPORTERS = new Set<string>([
   "src/hooks/useEffectiveTargets.ts",
   "src/lib/phaseNutrition.ts",
-  // The Pro page's worked example: the person's own targets, for the page
-  // that says what Pro would do with them. No screen of food reads it.
   "src/lib/proExamples.ts",
 ]);
 
