@@ -1,0 +1,129 @@
+/* `/pro/information` (ProInformation.tsx): a document to read and keep. */
+
+@layer components {
+  .info-columns {
+    padding-bottom: 80px;
+  }
+  .info-contents {
+    margin-bottom: 48px;
+    border-top: 1px solid hsl(var(--border));
+  }
+  .info-contents li {
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  .info-contents a {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    font-size: 17px;
+    font-weight: 600;
+  }
+  @media (hover: hover) {
+    .info-contents a:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+  }
+  .info-text {
+    display: grid;
+    gap: 48px;
+    max-width: 680px;
+    font-size: 18px;
+    line-height: 28px;
+  }
+  .info-text section {
+    scroll-margin-top: 96px;
+  }
+  .info-text p {
+    margin-top: 14px;
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+  .info-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 14px;
+    padding-left: 22px;
+    list-style: disc;
+  }
+  .info-list li::marker {
+    color: hsl(var(--muted-foreground));
+  }
+  .info-form {
+    padding: 24px 20px 32px;
+  }
+  /* Each line of the form is a line to write on. */
+  .info-blanks {
+    margin-top: 12px;
+  }
+  .info-blanks li {
+    padding-top: 20px;
+    border-bottom: 1px solid hsl(var(--control-edge));
+  }
+
+  @media (min-width: 768px) {
+    .info-form {
+      padding: 32px 36px 44px;
+    }
+  }
+  @media (min-width: 1120px) {
+    .info-columns {
+      display: grid;
+      grid-template-columns: 320px minmax(0, 680px);
+      justify-content: space-between;
+      align-items: start;
+      padding-bottom: 120px;
+    }
+    .info-contents {
+      position: sticky;
+      top: 96px;
+      margin-bottom: 0;
+    }
+    .info-text {
+      gap: 64px;
+    }
+  }
+}
+
+@media print {
+  body > * header,
+  body > * footer,
+  a[href="#main"],
+  .info-contents,
+  .info-print {
+    display: none !important;
+  }
+  .info,
+  .info * {
+    color: #000 !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  .info section,
+  .info .site-container,
+  .info-text {
+    display: block;
+    max-width: none;
+    padding: 0;
+  }
+  .info-text {
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+  .info-text section {
+    margin-top: 18pt;
+    padding: 0;
+  }
+  .info-text h2 {
+    font-size: 14pt;
+    line-height: 1.2;
+    break-after: avoid;
+  }
+  .info-form {
+    break-inside: avoid;
+  }
+  .info h1 {
+    font-size: 24pt;
+    line-height: 1.1;
+  }
+}

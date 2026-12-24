@@ -1,0 +1,394 @@
+/* `/pro/buy` and `/account` (AccountPage.tsx), beside the frame's own
+   styles (../styles/site.css). */
+
+@layer components {
+  /* Two columns on a computer: what it is on the left, the card with what
+     to read and press on the right. One 640px column below that, with the
+     card before the year and what Pro adds, so the terms and the button
+     come first. */
+  .account {
+    display: grid;
+    gap: 20px;
+    align-content: start;
+    /* The foot starts below the first screen in every state, so a state
+       that is shorter than the last moves nothing the visitor sees. */
+    min-height: calc(100svh - 64px);
+    padding-block: 16px 56px;
+  }
+  .account > * {
+    width: 100%;
+    max-width: 640px;
+    margin-inline: auto;
+  }
+  .account-word {
+    margin-bottom: 28px;
+  }
+  .account-more {
+    padding-top: 16px;
+  }
+  .account-photo {
+    aspect-ratio: 3 / 2;
+  }
+  @media (min-width: 768px) {
+    .account {
+      padding-block: 32px 80px;
+    }
+  }
+  @media (min-width: 1120px) {
+    .account {
+      grid-template-columns: minmax(0, 1fr) 560px;
+      grid-template-rows: auto auto 1fr;
+      gap: 0 96px;
+      min-height: calc(100svh - 72px);
+      padding-block: 16px 48px;
+    }
+    .account > * {
+      max-width: none;
+      margin-inline: 0;
+    }
+    .account-head {
+      grid-column: 1;
+      grid-row: 1 / span 2;
+      padding-top: 8px;
+    }
+    .account-head + .account-main {
+      grid-row: 1 / span 3;
+    }
+    .account > .account-who {
+      grid-column: 2;
+      grid-row: 1;
+      padding: 0 28px 12px;
+    }
+    .account-main {
+      grid-column: 2;
+      grid-row: 2 / span 2;
+    }
+    .account-more {
+      grid-column: 1;
+      grid-row: 3;
+      padding-top: 28px;
+    }
+  }
+
+  /* ─── The card ───────────────────────────────────────────── */
+  .account-card {
+    padding: 24px 20px;
+    font-size: 16px;
+    line-height: 24px;
+  }
+  @media (min-width: 768px) {
+    .account-card {
+      padding: 24px 28px;
+    }
+  }
+  .account-aside {
+    margin-top: 14px;
+    font-size: 14px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+  .account-quiet {
+    background: hsl(var(--muted));
+    color: hsl(var(--foreground));
+  }
+  @media (hover: hover) {
+    .account-quiet:hover {
+      background: hsl(var(--muted) / 0.7);
+    }
+  }
+  .site-button[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: default;
+  }
+  .account-text-button {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  /* Who is signed in: above the terms, or at the foot of any other card. */
+  .account-who {
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .account-who > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 8px;
+  }
+  /* 44px to press on a 22px line. */
+  .account-who .account-text-button {
+    margin-block: -11px;
+  }
+  .account-card > .account-who {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid hsl(var(--border));
+  }
+  .account-card > .account-who:first-child {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  /* ─── The terms ──────────────────────────────────────────── */
+  .account-terms {
+    margin-top: 6px;
+  }
+  .account-terms > div {
+    padding-block: 9px;
+  }
+  .account-terms > div + div {
+    border-top: 1px solid hsl(var(--border));
+  }
+  .account-terms dt {
+    font-weight: 700;
+  }
+  .account-terms > div:first-child dt {
+    font-size: 20px;
+    line-height: 26px;
+  }
+  .account-terms dd {
+    font-size: 15px;
+    line-height: 21px;
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+
+  /* The one question: a whole row to press, 44px and more. */
+  .account-uk {
+    position: relative;
+    display: grid;
+    grid-template-columns: 26px 1fr;
+    align-items: center;
+    gap: 14px;
+    margin-block: 14px 12px;
+    padding: 11px 16px;
+    border-radius: 16px;
+    box-shadow: inset 0 0 0 1.5px hsl(var(--control-edge));
+    font-size: 15px;
+    line-height: 21px;
+    cursor: pointer;
+  }
+  .account-uk input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .account-uk:has(:checked) {
+    box-shadow: inset 0 0 0 2px hsl(var(--foreground));
+  }
+  .account-uk[data-missing] {
+    box-shadow: inset 0 0 0 2px hsl(var(--destructive-strong));
+  }
+  .account-uk:has(:focus-visible) {
+    outline: 2px solid hsl(var(--foreground));
+    outline-offset: 2px;
+  }
+  .account-tick {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 0 1.5px hsl(var(--control-edge));
+    color: transparent;
+  }
+  .account-tick svg {
+    width: 16px;
+    height: 16px;
+  }
+  :checked + .account-tick {
+    background: hsl(var(--foreground));
+    box-shadow: none;
+    color: hsl(var(--background));
+  }
+  @media (forced-colors: active) {
+    .account-uk,
+    .account-tick {
+      border: 1.5px solid;
+    }
+    :checked + .account-tick {
+      color: CanvasText;
+    }
+  }
+
+  .account-problem {
+    display: grid;
+    grid-template-columns: 20px 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+    font-size: 15px;
+    line-height: 21px;
+    font-weight: 600;
+    color: hsl(var(--destructive-strong));
+  }
+  .account-notice {
+    margin-bottom: 14px;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: hsl(var(--muted));
+    font-size: 15px;
+    line-height: 22px;
+  }
+  .account-email .account-said {
+    margin-top: 18px;
+  }
+  .account-said {
+    margin-top: 12px;
+  }
+
+  /* Nothing said yet, or nothing above it. */
+  .account-card > .account-said:empty,
+  .account-card > .account-said:first-child,
+  .account-card > .account-aside:first-child {
+    margin-top: 0;
+  }
+
+  /* ─── The email form ─────────────────────────────────────── */
+  .account-email {
+    display: grid;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid hsl(var(--border));
+  }
+  .account-email label {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .account-email input {
+    width: 100%;
+    min-height: 52px;
+    padding-inline: 16px;
+    border-radius: 14px;
+    background: hsl(var(--background));
+    box-shadow: inset 0 0 0 1.5px hsl(var(--control-edge));
+    font-size: 17px;
+  }
+  .account-email input:focus-visible {
+    outline: 2px solid hsl(var(--foreground));
+    outline-offset: 2px;
+  }
+  .account-email input[aria-invalid="true"] {
+    box-shadow: inset 0 0 0 2px hsl(var(--destructive-strong));
+  }
+
+  /* ─── The facts ──────────────────────────────────────────── */
+  .account-facts {
+    margin-bottom: 20px;
+  }
+  .account-facts > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 16px;
+    padding-block: 14px;
+    border-bottom: 1px solid hsl(var(--border));
+  }
+  .account-facts > div:first-child {
+    padding-top: 0;
+  }
+  .account-facts dt {
+    color: hsl(var(--muted-foreground));
+  }
+  .account-facts dd {
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ─── Waiting ────────────────────────────────────────────── */
+  .account-waiting {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 52px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  .account-ring {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 2.5px solid hsl(var(--track-fill));
+    border-top-color: hsl(var(--foreground));
+    /* Forty turns, past the last time the server is asked: it ends. */
+    animation: account-turn 900ms linear 40;
+  }
+  @keyframes account-turn {
+    to {
+      rotate: 1turn;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .account-ring {
+      display: none;
+    }
+  }
+
+  /* Nothing is being checked without a script (AccountPage.tsx says so). */
+  @media (scripting: none) {
+    .account-main {
+      display: none;
+    }
+  }
+
+  /* ─── The year ───────────────────────────────────────────── */
+  .account-year > li {
+    position: relative;
+    display: grid;
+    padding: 0 0 18px 36px;
+    font-size: 16px;
+    line-height: 23px;
+  }
+  .account-year > li:last-child {
+    padding-bottom: 0;
+  }
+  .account-year span {
+    color: hsl(var(--muted-foreground));
+  }
+  .account-year > li::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 0;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: hsl(var(--background));
+    box-shadow: inset 0 0 0 3px hsl(var(--foreground));
+  }
+  .account-year > li[data-pays]::before {
+    background: hsl(var(--foreground));
+  }
+  .account-year > li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 21px;
+    bottom: -3px;
+    left: 8px;
+    width: 2px;
+    background: hsl(var(--foreground));
+  }
+}
+
+/* The headline takes the focus when the state changes, and is not a
+   control: no ring, over the app's own rule for every element. */
+.account .site-h1:focus-visible {
+  outline: none;
+}
