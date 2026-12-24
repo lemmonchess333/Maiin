@@ -24,7 +24,9 @@ import {
 } from "@/lib/revenuecat";
 import { traceBoot } from "@/lib/bootTrace";
 import type { PurchaseOutcome } from "@/lib/checkoutFlow";
+import { webPurchaseToken, webPurchaseUrl } from "@/lib/webPurchaseLink";
 
+export { WEB_PACKAGE_IDS, webPurchaseUrl } from "@/lib/webPurchaseLink";
 export type { PlanId, PurchasePending };
 
 /** What a restore or "Manage subscription" came to. A purchase comes to a
@@ -87,38 +89,6 @@ export function isNativeIOS(): boolean {
  */
 export function canSellInThisBuild(): boolean {
   return isNativeIOS() ? isRevenueCatEnabled() : !!webPurchaseToken();
-}
-
-/** The production token of the website's RevenueCat Web Purchase Link, or
- *  empty in a build without one, which then shows no price and no buy
- *  button. Read when asked, so a test can set it. */
-function webPurchaseToken(): string {
-  return import.meta.env.VITE_REVENUECAT_WEB_PURCHASE_TOKEN ?? "";
-}
-
-/** The packages of the offering the Web Purchase Link sells, by RevenueCat's
- *  standard identifiers (docs/iap/revenuecat-setup.md, the web part). */
-export const WEB_PACKAGE_IDS: Record<PlanId, string> = {
-  monthly: "$rc_monthly",
-  yearly: "$rc_annual",
-};
-
-/**
- * The hosted checkout for `plan`, as the signed-in person: RevenueCat's
- * Web Purchase Link with their uid as the App User ID (ADR-0006: App User
- * ID === uid), so the purchase grants Pro to this account on every
- * platform. The email is filled in for them. Where it returns after paying
- * is set on the link itself (Upgrade, `?checkout=success`).
- */
-export function webPurchaseUrl(
-  plan: PlanId,
-  uid: string,
-  email: string,
-  token: string = webPurchaseToken()
-): string {
-  const params = new URLSearchParams({ package_id: WEB_PACKAGE_IDS[plan] });
-  if (email) params.set("email", email);
-  return `https://pay.rev.cat/${encodeURIComponent(token)}/${encodeURIComponent(uid)}?${params}`;
 }
 
 // Apple IAP product IDs — configure these in App Store Connect
