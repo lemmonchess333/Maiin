@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, afterEach } from "vitest";
 import {
   cleanup,
   fireEvent,
@@ -13,19 +13,8 @@ import {
   judgementLandmark,
   type JudgementMuscle,
 } from "@/features/program/volumeModel";
-import { THEME } from "@/lib/theme";
-import { contrast, distance } from "@/test/colourVision";
 
-const theme = vi.hoisted(() => ({ dark: true }));
-vi.mock("@/hooks/useIsDarkTheme", () => ({
-  useIsDarkTheme: () => theme.dark,
-}));
-vi.mock("@/hooks/useReducedMotion", () => ({ useReducedMotion: () => true }));
-
-afterEach(() => {
-  cleanup();
-  theme.dark = true;
-});
+afterEach(cleanup);
 
 /**
  * Progress › Lifting's muscles (Hist7 call 3): Sets per muscle and the
@@ -248,45 +237,20 @@ describe("MuscleWeekCard — before the weeks are judged", () => {
   });
 });
 
-/* Owner, 28 November 2026: the map's figures were dark on dark. Held
-   here since the map became this card. */
-describe("MuscleWeekCard — the figures in both themes", () => {
-  const CARD_DARK = "#17171B";
-  const palette = () => {
-    const svg = screen.getByTestId("muscle-week-front");
-    return {
-      body: svg.getAttribute("data-body-color") ?? "",
-      tiers: (svg.getAttribute("data-tier-colors") ?? "")
-        .split(",")
-        .filter(Boolean),
-    };
-  };
-  const rows = [row("Chest", 14), row("Quads", 40), row("Calves", 2)];
-
-  it("draws the untrained body 2:1 or more on the dark card", () => {
-    renderCard({ rows });
-    expect(contrast(palette().body, CARD_DARK)).toBeGreaterThanOrEqual(2);
-  });
-
-  it("keeps every trained muscle in a lifting purple, 20 or more from the body in every vision", () => {
-    renderCard({ rows });
-    const { body, tiers } = palette();
-    expect([...tiers].sort()).toEqual(
-      [THEME.liftingLight, THEME.lifting, THEME.brandStrong].sort()
-    );
-    for (const c of tiers)
-      for (const v of ["normal", "deutan", "protan"] as const)
-        expect(distance(c, body, v), `${c} ${v}`).toBeGreaterThanOrEqual(20);
-  });
-
-  it("draws the step furthest from the body last: lightest on dark, darkest on light", () => {
-    for (const dark of [true, false]) {
-      theme.dark = dark;
-      renderCard({ rows });
-      const { body, tiers } = palette();
-      const byContrast = tiers.map((c) => contrast(c, body));
-      expect(byContrast).toEqual([...byContrast].sort((a, b) => a - b));
-      cleanup();
-    }
+/* The purples and the body are held to each other in anatomyPaths.test.ts. */
+describe("MuscleWeekCard — the figures", () => {
+  it("draws a muscle darker the more of its range it has had", () => {
+    renderCard({
+      rows: [row("Chest", 14), row("Quads", 40), row("Calves", 2)],
+    });
+    const front = screen.getByTestId("muscle-week-front");
+    const tier = (muscle: string) =>
+      front
+        .querySelector(`[data-muscle="${muscle}"]`)
+        ?.getAttribute("data-tier");
+    expect(tier("calves")).toBe("low");
+    expect(tier("chest")).toBe("mid");
+    expect(tier("quads")).toBe("high");
+    expect(tier("abs")).toBe("");
   });
 });
