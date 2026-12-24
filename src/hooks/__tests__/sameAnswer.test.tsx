@@ -14,7 +14,9 @@ import {
 } from "@/test/firestoreHarness";
 import { localDateString } from "@/lib/dateHelpers";
 import { DailyLogsProvider, useWeeklyDayMap } from "../DailyLogsProvider";
+import { useBlockedUsers } from "../useBlockedUsers";
 import { useDailyTargetsInRange } from "../useDailyTargetsInRange";
+import { useFollowingCount } from "../useFollowingCount";
 import { usePerformanceWeeks } from "../usePerformance";
 
 vi.mock("firebase/firestore");
@@ -26,14 +28,18 @@ vi.mock("@/lib/auth", () => ({ useUid: () => "u1" }));
 
 const today = localDateString();
 
+async function sent(tree: Record<string, Record<string, unknown>>) {
+  seedFirestore(tree);
+  await act(async () => {
+    await flushSnapshots();
+  });
+}
+
 async function seed(
   what: "logs" | "dailyNutrition" | "performance",
   data: object
 ) {
-  seedFirestore({ [`users/u1/${what}/${today}`]: { ...data } });
-  await act(async () => {
-    await flushSnapshots();
-  });
+  await sent({ [`users/u1/${what}/${today}`]: { ...data } });
 }
 
 beforeEach(() => resetFirestore());
@@ -84,4 +90,27 @@ it("the weekly scores stay until one of them changes", async () => {
   await waitFor(() =>
     expect(result.current.currentWeek?.performanceIndex).toBe(61)
   );
+});
+
+it("listening again to who blocked you, and how many you follow, draws nothing when neither has changed", async () => {
+  await sent({ "blockedBy/u1/users/ana": {}, "following/u1/users/bo": {} });
+  // Each committed drawing hands back a new object.
+  const { result } = renderHook(() => ({
+    ...useBlockedUsers(),
+    follows: useFollowingCount().count,
+  }));
+  await waitFor(() => expect(result.current.ready).toBe(true));
+  await waitFor(() => expect(result.current.follows).toBe(1));
+  expect([...result.current.blocked]).toEqual(["ana"]);
+  const shown = result.current;
+
+  await sent({
+    "blockedBy/u1/users/ana": { again: 1 },
+    "following/u1/users/bo": { again: 1 },
+  });
+  expect(result.current).toBe(shown);
+
+  await sent({ "blockedBy/u1/users/cy": {}, "following/u1/users/di": {} });
+  expect([...result.current.blocked].sort()).toEqual(["ana", "cy"]);
+  expect(result.current.follows).toBe(2);
 });

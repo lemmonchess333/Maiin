@@ -3,7 +3,7 @@
  * it comes back. The answers on it are kept for a few minutes, unless this
  * phone has changed what they are about.
  */
-import { Activity } from "react";
+import { Activity, type ReactElement } from "react";
 import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -62,7 +62,7 @@ function Social() {
 const joined = () =>
   spaces.entries.find((entry) => entry.def.id === "runners")?.joined;
 
-function openTab(tab: React.ReactNode) {
+function openTab(tab: ReactElement) {
   const at = (mode: "visible" | "hidden") => (
     <Activity mode={mode}>{tab}</Activity>
   );
