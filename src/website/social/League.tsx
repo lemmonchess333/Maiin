@@ -7,6 +7,7 @@ import {
   ordinal,
   tierName,
 } from "@/features/league/leagueRules";
+import { EASE_OUT_CSS } from "@/lib/motion";
 import { sessionOn, WEEK6 } from "@/website/home/facts";
 import Segmented from "@/website/parts/Segmented";
 import { GROUP, MOVE_UP, standings } from "@/website/social/standings";
@@ -42,7 +43,7 @@ export default function League() {
       if (move && was !== undefined && was !== now)
         row.animate(
           { transform: [`translateY(${String(was - now)}px)`, "none"] },
-          { duration: 480, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
+          { duration: 480, easing: EASE_OUT_CSS }
         );
     }
   }, [when]);
