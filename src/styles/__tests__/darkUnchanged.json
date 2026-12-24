@@ -154,7 +154,23 @@
     "--warning-strong": "36 65% 66%",
     "--achievement": "45 92% 58%",
     "--achievement-bg": "42 50% 14%",
-    "--achievement-strong": "45 92% 58%"
+    "--achievement-strong": "45 92% 58%",
+    "--color-segment-thumb": "hsl(240 4% 46%)",
+    "--color-segment-thumb-foreground": "hsl(0 0% 100%)",
+    "--color-control-edge": "hsl(240 6% 22%)",
+    "--color-switch-off": "hsl(240 4% 46%)",
+    "--color-avatar": "hsl(240 7.9% 24.7%)",
+    "--color-avatar-foreground": "hsl(240 10% 96%)",
+    "--ds-shadow-thumb": "0 0 rgba(0, 0, 0, 0)",
+    "--fill": "240 7% 17%",
+    "--track-fill": "240 13% 4.5%",
+    "--segment-thumb": "240 4% 46%",
+    "--segment-thumb-foreground": "0 0% 100%",
+    "--control-edge": "240 6% 22%",
+    "--switch-off": "240 4% 46%",
+    "--avatar": "240 7.9% 24.7%",
+    "--avatar-foreground": "240 10% 96%",
+    "--lift-ink": "240 30% 20%"
   },
   "onPhoto": {
     "--color-background": "hsl(240 10% 6%)",
@@ -196,6 +212,12 @@
     "--color-achievement": "hsl(45 92% 58%)",
     "--color-achievement-strong": "hsl(45 92% 58%)",
     "--color-achievement-bg": "hsl(42 50% 14%)",
-    "--muted-foreground": "240 6% 88%"
+    "--muted-foreground": "240 6% 88%",
+    "--color-segment-thumb": "hsl(240 4% 46%)",
+    "--color-segment-thumb-foreground": "hsl(0 0% 100%)",
+    "--color-control-edge": "hsl(240 6% 22%)",
+    "--color-switch-off": "hsl(240 4% 46%)",
+    "--color-avatar": "hsl(240 7.9% 24.7%)",
+    "--color-avatar-foreground": "hsl(240 10% 96%)"
   }
 }

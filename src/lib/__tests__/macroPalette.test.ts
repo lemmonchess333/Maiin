@@ -1,7 +1,7 @@
 /**
  * Macro & nutrition palette invariants:
  *   • Standalone labelled macro bars (`THEME.macros` / `MACROS_LIGHT`)
- *     share one unified warm Nutrition hue (`#D9884E` dark / `#B45309` light)
+ *     share one unified warm Nutrition hue (`#D9884E` dark / `#D95300` light)
  *     so Home and Food never spawn three competing neon hues beside Lifting
  *     purple, Running coral, and Water teal.
  *   • Multi-part stacked/donut charts without inline segment labels
@@ -15,6 +15,7 @@ import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  DATA_LIGHT,
   THEME,
   MACROS_LIGHT,
   MACROS_TEXT_LIGHT,
@@ -40,16 +41,14 @@ describe("unified single-hue macro bars", () => {
     expect(contrast(THEME.macros.protein, "#1F1F24")).toBeGreaterThanOrEqual(3);
   });
 
-  it("light standalone macros unify onto AA warm nutrition (#B45309)", () => {
-    expect(MACROS_LIGHT.protein).toBe("#B45309");
-    expect(MACROS_LIGHT.carbs).toBe("#B45309");
-    expect(MACROS_LIGHT.fat).toBe("#B45309");
-    expect(MACROS_TEXT_LIGHT.protein).toBe(MACROS_LIGHT.protein);
-    expect(MACROS_TEXT_LIGHT.carbs).toBe(MACROS_LIGHT.carbs);
-    expect(MACROS_TEXT_LIGHT.fat).toBe(MACROS_LIGHT.fat);
-    expect(contrast(MACROS_LIGHT.protein, "#FFFFFF")).toBeGreaterThanOrEqual(
-      4.5
-    );
+  it("light standalone macros unify onto the light food orange (#D95300)", () => {
+    for (const hex of Object.values(MACROS_LIGHT))
+      expect(hex).toBe(DATA_LIGHT.nutrition);
+    // A bar: 3:1. Words in the orange take its text step, at 4.5:1.
+    expect(contrast(MACROS_LIGHT.protein, "#FFFFFF")).toBeGreaterThanOrEqual(3);
+    expect(
+      contrast(MACROS_TEXT_LIGHT.nutrition, "#FFFFFF")
+    ).toBeGreaterThanOrEqual(4.5);
   });
 
   it("Progress draws protein's trend through the shared macro palette", () => {

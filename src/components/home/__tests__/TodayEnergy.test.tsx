@@ -372,7 +372,7 @@ describe("TodayEnergy — the tiles take the Food page's unified nutrition colou
         "[data-macro-bar] > div"
       ) as HTMLElement;
       expect(fill.getAttribute("style")).toMatch(
-        /background: (#B45309|rgb\(180, 83, 9\))/i
+        /background: (#D95300|rgb\(217, 83, 0\))/i
       );
     }
   });
