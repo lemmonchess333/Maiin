@@ -80,7 +80,14 @@ import {
   plannedRunMinutes,
   type RunTimeLimits,
 } from "./runTimeLimits";
-import { sessionDoseFor, weekMinutesOf, type SessionDose } from "./sessionDose";
+import {
+  ranFasterSessionLately,
+  readyForShortRunway,
+  sessionDoseFor,
+  weekMinutesOf,
+  type RunningLoad,
+  type SessionDose,
+} from "./sessionDose";
 import {
   raceBaseRolling,
   ROLLING_GOAL_DISTANCE,
@@ -561,7 +568,8 @@ function isRaceBlockInputs(value: unknown): value is RaceBlockInputs {
         v.heldLongMinutes >= 0)) &&
     (v.qualityFrom === undefined ||
       (typeof v.qualityFrom === "string" &&
-        /^\d{4}-\d{2}-\d{2}$/.test(v.qualityFrom)))
+        /^\d{4}-\d{2}-\d{2}$/.test(v.qualityFrom))) &&
+    (v.readyShort === undefined || v.readyShort === true)
   );
 }
 /** Run24 (6): how far a base or build week's planned minutes may rise over
@@ -2133,6 +2141,40 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           localDateString(addLocalDays(parseLocalDate(runsReadOn), 1))
         ).longestKm ?? 0)
       : 0;
+  /* B4: a block under its distance's minimum weeks keeps the ordinary rules
+     for a runner already running what the full-length plan would have reached
+     by the week this one starts at (`readyForShortRunway`). Asked when the
+     block is made and, while the answer is no, on the rebuilds of its first
+     four weeks: setup reads no runs, so a runner who joins with a race close
+     shows it by the faster session they then run. Kept once yes. Not a
+     beginner's block, a detrained runner's, nor one below the taper-safe
+     floor, whose weeks are easy whoever runs them. */
+  const readyShort =
+    kept?.readyShort === true ||
+    (compressed &&
+      !belowFloor &&
+      !detrained &&
+      !beginnerBlock &&
+      planStart < READY_ASKED_WEEKS &&
+      isRunningBaseline(input.runningBaseline) &&
+      readyForShortRunway({
+        experience: input.runningBaseline.experience,
+        ranFasterSession: ranFasterSessionLately(input.recentRuns, runsReadOn),
+        now: runningLoadNow(
+          input.runningBaseline,
+          input.recentRuns ?? [],
+          runsReadOn
+        ),
+        planHolds: () =>
+          fullPlanLoadBy(input, {
+            weekStartDate,
+            weeksLeft: totalWeeks,
+            fullWeeks: config.minWeeks + (planWeeks - trainingWeeks),
+            paceSPerKm: blockPace,
+          }),
+      }));
+  /** Whether the block's faster running is held for its few weeks. */
+  const heldShort = compressed && !readyShort;
   /** The inputs to keep, with the long run of `weeks[0]`, the week being
    *  reached, held too. None for a carried block from before they were kept
    *  that had no runs read, which reads them again on its next rebuild. */
@@ -2164,6 +2206,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         ? { qualityFrom: beginnerQualityFrom }
         : {}),
       ...(runWalk ? { runWalk } : {}),
+      ...(readyShort ? { readyShort } : {}),
     };
   };
 
@@ -2753,7 +2796,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       // lost the quality setup's preview and Train's outline showed for
       // them, once the days left dropped under half the minimum (the
       // engine tree's Q7; Eng1 call 19's fix).
-      const skipQualityEntirely = compressed && planWeeks < config.minWeeks / 2;
+      const skipQualityEntirely = heldShort && planWeeks < config.minWeeks / 2;
       /* Run15 — a returning runner gets no hard sessions at all. Intensity is
          simultaneously the least effective way to rebuild an aerobic base and
          the most likely to injure: tempo work in the first six weeks of a
@@ -2767,7 +2810,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
          short horizon spends every week in taper, so the build gate never
          fires and they were handed `8x400` in weeks 2-3 regardless. */
       const detrainedSkipsQuality = detrained;
-      const hardCapApplies = compressed || gentler;
+      const hardCapApplies = heldShort || gentler;
       /* Run24 (5): harder holds a second quality session on four run days
          or more; a regular runner holds one by default on five or more,
          a block begun as a new runner never (Run24 (8)), and gentler
@@ -2790,7 +2833,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             input.weekSchedule.find((day) => day.day === d)?.type !== "both"
         );
       const allowSecondQuality =
-        !compressed && (tuning.difficulty === "harder" || defaultSecondQuality);
+        !heldShort && (tuning.difficulty === "harder" || defaultSecondQuality);
       /* Run24 (5), deep dive D5: a base week holds light quality, a
          fartlek or short hills in turn, in place of being all easy, where
          it has a run besides the long run and the medium-long. Not where a
@@ -2799,7 +2842,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
          nor a compressed or gentler block, whose quality is capped. */
       const lightBase =
         remaining.length >= 2 &&
-        !compressed &&
+        !heldShort &&
         !gentler &&
         !detrainedSkipsQuality &&
         !holdsNoQuality(w);
@@ -3079,7 +3122,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         // lower taper volume can release a running-baseline fit, but that
         // must not introduce intensity the build never prescribed.
         if (
-          !compressed &&
+          !heldShort &&
           !gentler &&
           !detrainedSkipsQuality &&
           !newRunnerWeek
@@ -3218,7 +3261,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     racePaceRace &&
     !beginnerBlock &&
     !detrained &&
-    !compressed &&
+    !heldShort &&
     !belowFloor &&
     tuning.difficulty !== "gentler"
   ) {
@@ -3246,7 +3289,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     backToBackSlot !== null &&
     !beginnerBlock &&
     !detrained &&
-    !compressed &&
+    !heldShort &&
     !belowFloor &&
     tuning.volume !== "lighter"
   ) {
@@ -3931,6 +3974,83 @@ function ownWeekOf(input: {
     easyPeakMinutes: Math.min(
       cap,
       Math.max(easy, EASY_BASE_MINUTES) * OWN_PEAK_SHARE
+    ),
+  };
+}
+
+/** B4: how many weeks into a short block its runner's readiness is still
+ *  asked, the four the starting point's own running counts for
+ *  (`runningClimb`). A Tropos heuristic. */
+const READY_ASKED_WEEKS = 4;
+
+/** B4: the running a person does now: the larger of what they said within
+ *  the last four weeks and what their saved runs of that month show. */
+function runningLoadNow(
+  baseline: RunningBaseline,
+  runs: readonly DatedRun[],
+  onKey: string
+): RunningLoad {
+  const done = recentRunning(
+    runs,
+    localDateString(addLocalDays(parseLocalDate(onKey), 1))
+  );
+  const saidLately =
+    wholeWeeksBetween(baseline.confirmedAt, onKey) < READY_ASKED_WEEKS;
+  const longest = done.longestMinutes ?? 0;
+  return {
+    longestMinutes: Math.max(
+      longest,
+      saidLately ? baseline.longestRunMinutes : 0
+    ),
+    weeklyMinutes: Math.max(
+      longest + (done.otherMinutes ?? 0),
+      saidLately ? baseline.weeklyMinutes : 0
+    ),
+  };
+}
+
+/**
+ * B4: the longest run and the biggest week the race's shortest full plan has
+ * reached by the week that leaves `weeksLeft`: the same race on the same run
+ * days at the same pace, made `fullWeeks` out by a runner who gave no
+ * starting point. The most of the weeks up to it, so a step-back week does
+ * not lower what is asked.
+ */
+function fullPlanLoadBy(
+  input: RacePlanV2Input,
+  at: {
+    weekStartDate: Date;
+    weeksLeft: number;
+    fullWeeks: number;
+    paceSPerKm: number | null;
+  }
+): RunningLoad {
+  const index = Math.max(0, at.fullWeeks - at.weeksLeft);
+  const start = localDateString(addLocalDays(at.weekStartDate, -index * 7));
+  const full = generateRacePlanV2({
+    weekSchedule: input.weekSchedule,
+    raceGoal: input.raceGoal,
+    weeklyRunDays: input.weeklyRunDays,
+    tuning: input.tuning,
+    currentDate: start,
+    weekStart: start,
+    recentLayoff: "none",
+    easyPaceSPerKm: at.paceSPerKm,
+  });
+  const weeks = full.weeks.slice(0, index + 1);
+  return {
+    longestMinutes: Math.max(
+      0,
+      ...weeks.flat().flatMap((run) => {
+        const template = RUN_TEMPLATES.find((t) => t.id === run.templateId);
+        return template && run.type === "long"
+          ? [plannedRunMinutes(template, at.paceSPerKm)]
+          : [];
+      })
+    ),
+    weeklyMinutes: Math.max(
+      0,
+      ...weeks.map((week) => plannedWeekMinutes(week, at.paceSPerKm))
     ),
   };
 }

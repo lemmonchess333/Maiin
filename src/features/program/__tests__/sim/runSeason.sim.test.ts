@@ -101,6 +101,7 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      are. */
   "older-half-runner": ["spike", "volume-jump"],
   "sub-3-30": ["spike", "volume-jump"],
+  "fit-short-runway": ["spike"],
   "sick-six-weeks": ["spike", "volume-jump"],
   "new-runner-marathon": ["long-share", "spike", "volume-jump"],
   // Eng1 call 9: the order the sized days take brings a squat stall.

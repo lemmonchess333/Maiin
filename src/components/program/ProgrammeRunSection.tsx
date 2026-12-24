@@ -609,7 +609,11 @@ export default function ProgrammeRunSection({
   // still start.
   const planLocked = useRacePlanLocked(programState?.runPlan);
   const proCtaLabel = useProCtaLabel();
-  const raceCompressed = !!programState?.runPlan?.compressed;
+  // B4: a runner ready for a short run-up runs the ordinary plan in it, so
+  // the card's note on a compressed one is not theirs.
+  const raceCompressed =
+    !!programState?.runPlan?.compressed &&
+    !programState.runPlan.blockInputs?.readyShort;
   /* `belowFloor` is persisted on runPlan (programTypes.ts). This read was
      added to carry it to the cockpit — but the JSX prop was never passed, so
      until 2026-08-13 the value stopped here and every below-floor plan still

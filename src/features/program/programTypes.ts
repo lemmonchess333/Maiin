@@ -742,6 +742,11 @@ export interface RaceBlockInputs {
   /** Eng1 call 14: where a new runner's run-walk ladder stands, moved on
    *  the weeks they do (`advanceRunWalk`). Absent for anyone else. */
   runWalk?: RunWalkProgress;
+  /** B4: a block under its distance's minimum weeks whose runner was already
+   *  running what the full-length plan would have reached
+   *  (`readyForShortRunway`): it keeps the ordinary rules. Kept once true, so
+   *  a week skipped later takes nothing out. Absent otherwise. */
+  readyShort?: true;
 }
 
 /**

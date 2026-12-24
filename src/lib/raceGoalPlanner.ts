@@ -750,6 +750,11 @@ export function getRaceGoalPlannerState(
       shortLine ??
       `Full Base → Build → Taper → Race progression for your ${lower}.${shortBaseLine}${peakLine}`;
     ctaLabel = "Save race plan";
+  } else if (status === "compressed" && plan.blockInputs?.readyShort) {
+    // B4: they already run what the full plan would have reached by now.
+    statusTitle = "Short runway";
+    statusDescription = `${shortLine ? `${shortLine} ` : ""}${weeksOut} weeks is short, and your running is already where a full ${lower} plan would be by now. The plan keeps its faster runs.`;
+    ctaLabel = "Save race plan";
   } else if (status === "compressed") {
     statusTitle = "Short runway";
     // C's line first where it holds (the owner's, 1 November 2026), else

@@ -21,7 +21,19 @@ import {
   raceTimeAtVdot,
   vdotFromIntervalPace,
 } from "@/lib/runPaces";
-import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
+import {
+  BASE_LIGHT_TEMPLATE_IDS,
+  DESCENT_BASE_LIGHT_TEMPLATE_IDS,
+  RUN_TEMPLATES,
+  type RunTemplate,
+} from "@/lib/workoutTemplates";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import { isVolumeEligible } from "@/lib/runStatsEligibility";
+import { RECENT_RUN_DAYS, type DatedRun } from "./layoffDetection";
 import { limitMinutes, plannedRunMinutes } from "./runTimeLimits";
 
 /** The longest a repeat runs, and the pace of a kilometre repeat past which
@@ -181,4 +193,81 @@ export function weekMinutesOf(
     : plannedRunMinutes(template, easyPaceSPerKm);
   at.minutes.set(template.id, minutes);
   return minutes;
+}
+
+/** The kinds of run that count as a faster session. */
+const FASTER_TYPES: ReadonlySet<string> = new Set([
+  "tempo",
+  "intervals",
+  "race",
+]);
+
+/** A base week's light quality, by feel, which is not one. */
+const LIGHT_SESSIONS: ReadonlySet<string> = new Set([
+  ...BASE_LIGHT_TEMPLATE_IDS,
+  ...DESCENT_BASE_LIGHT_TEMPLATE_IDS,
+]);
+
+/**
+ * Whether the saved runs of the four weeks before `onKey`, that day's
+ * included, hold a faster session: a tempo, intervals, a time trial or a
+ * race (B4). By the run's own type or its plan's session, as `recentPace`
+ * tells them apart. Four weeks (`RECENT_RUN_DAYS`) is the window the recent
+ * runs are read over, a Tropos heuristic here.
+ */
+export function ranFasterSessionLately(
+  runs: readonly DatedRun[] | null | undefined,
+  onKey: string
+): boolean {
+  const from = localDateString(
+    addLocalDays(parseLocalDate(onKey), 1 - RECENT_RUN_DAYS)
+  );
+  return (runs ?? []).some((run) => {
+    if (!run?.date || run.date < from || run.date > onKey) return false;
+    if (!isVolumeEligible(run) || LIGHT_SESSIONS.has(run.templateId ?? ""))
+      return false;
+    const planned = RUN_TEMPLATES.find((t) => t.id === run.templateId)?.type;
+    return (
+      FASTER_TYPES.has(run.activityType ?? "") ||
+      FASTER_TYPES.has(planned ?? "")
+    );
+  });
+}
+
+/** Running in minutes: any one run, and a week of it. */
+export interface RunningLoad {
+  longestMinutes: number;
+  weeklyMinutes: number;
+}
+
+/** How near the full plan's minutes counts as at them: a rung is an estimate
+ *  at a pace (`DONE_RUNG_SHARE`, the same 95%). A Tropos heuristic. */
+const AT_THE_LEVEL = 0.95;
+
+/**
+ * Whether a runner with fewer weeks than their race's shortest full plan is
+ * ready for its ordinary rules in the weeks they have (B4). The cap on a
+ * short plan's faster running is for someone building up to the race in too
+ * few weeks. A week under the minimum it took 17 faster sessions down to 3
+ * for someone already running where the full plan would have had them.
+ *
+ * All three: they say they run regularly; their longest run and their week
+ * are at or over what the full-length plan has reached by the week this one
+ * starts at (`planHolds`); and their saved runs hold a faster session in the
+ * last four weeks. By training done, never by age or sex (the running
+ * handoff's rule). A Tropos heuristic.
+ */
+export function readyForShortRunway(input: {
+  experience: string | null | undefined;
+  ranFasterSession: boolean;
+  now: RunningLoad;
+  /** Asked last: it builds the full-length plan. */
+  planHolds: () => RunningLoad;
+}): boolean {
+  if (input.experience !== "regular" || !input.ranFasterSession) return false;
+  const holds = input.planHolds();
+  return (
+    input.now.longestMinutes >= holds.longestMinutes * AT_THE_LEVEL &&
+    input.now.weeklyMinutes >= holds.weeklyMinutes * AT_THE_LEVEL
+  );
 }

@@ -139,6 +139,20 @@ export const SUB_330: LiftPersona = {
   },
 };
 
+/** B4: the same runner with eleven weeks, one under a marathon's full plan,
+ *  and a 24 km run behind them. Setup reads no runs, so their plan starts as
+ *  the short one; the first tempo it gives them, on running the full plan
+ *  would have had them at, puts it on the ordinary rules. */
+export const FIT_SHORT_RUNWAY: LiftPersona = {
+  ...SUB_330,
+  name: "fit-short-runway",
+  answers: { ...SUB_330.answers, raceTargetDate: fromStart(10, 6) },
+  running: {
+    ...SUB_330.running!,
+    runner: { ...SUB_330.running!.runner, longestRunKm: 24 },
+  },
+};
+
 /** B. A 50-minute 10K on 30 km a week, a first marathon in a year, lifting
  *  three days: VDOT +2 to +5 expected, a finish about 3:45–3:50 (§6.5). Its
  *  year crosses both of Auckland's changes of clocks. */
@@ -493,6 +507,7 @@ export const RUN_PERSONAS: readonly { persona: LiftPersona; weeks: number }[] =
     { persona: HALF_ON_3_DAYS, weeks: 20 },
     { persona: OLDER_HALF_RUNNER, weeks: 22 },
     { persona: SUB_330, weeks: 23 },
+    { persona: FIT_SHORT_RUNWAY, weeks: 17 },
     { persona: SICK_SIX_WEEKS, weeks: 25 },
     { persona: NEW_RUNNER_MARATHON, weeks: 27 },
     { persona: FREEFORM_RUNNER, weeks: 20 },
