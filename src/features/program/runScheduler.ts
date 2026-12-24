@@ -38,10 +38,10 @@ import {
   timeOnFeetLongId,
 } from "@/lib/workoutTemplates";
 import {
-  breakReturnWeeksFromRuns,
+  breaksInRuns,
+  trialWaits,
   comingBackOn,
   hasSavedRuns,
-  inFirstWeeksBack,
   recentPace,
   recentRunning,
   type ComingBack,
@@ -55,12 +55,7 @@ import type {
   ScheduledRunDay,
 } from "./programTypes";
 import { HARD_RUN_TYPES } from "./programTypes";
-import {
-  onReturn,
-  returnWeekOf,
-  trialWaits,
-  type RunSizing,
-} from "./returnWeek";
+import { onReturn, returnWeekOf, type RunSizing } from "./returnWeek";
 import {
   keptBeginnerQualityWeek,
   newRunnerLongRungCap,
@@ -1788,8 +1783,8 @@ export interface RacePlanV2Input {
   recentRunsAsOf?: string;
   /** The return from a break the runs and the missed plan show
    *  (`comingBackOn`), which its weeks climb back from (`onReturn`). Null:
-   *  none. Absent: the one of three weeks or more the runs show by
-   *  themselves. */
+   *  none. Absent: the one the runs show by themselves, ten days or
+   *  more with no plan to have missed runs of (`isReturnFrom`). */
   comingBack?: ComingBack | null;
   /** The runs a return from a break is read from, the ones marked done by
    *  hand beside the saved (`runsForReturn`). Absent: `recentRuns`. */
@@ -3199,11 +3194,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     });
   };
 
-  /* Eng3 call 5 (running 13): the weeks a runner came back in after a
-     break of 7 to 20 days, read from the runs as the return week is. */
-  const breakReturns = returnRuns
-    ? breakReturnWeeksFromRuns(returnRuns, runsReadOn)
-    : [];
+  /* Eng3 call 5 (running 13): the breaks between the runs, for the time
+     trials that wait after one. */
+  const breaks = returnRuns ? breaksInRuns(returnRuns, runsReadOn) : [];
   const hardSessions = {
     ladders: LIBRARY_LADDERS,
     families: trail
@@ -3218,11 +3211,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     const week = blockWeekRuns(w);
     // Eng3 call 5: too soon after a break the week keeps its own session in
     // the trial's place; the next trial stays where it was.
-    if (
-      !trialWeeks.has(w) ||
-      trialWaits(comingBack, weekKeyOf(w)) ||
-      inFirstWeeksBack(breakReturns, weekKeyOf(w))
-    )
+    if (!trialWeeks.has(w) || trialWaits(comingBack, breaks, weekKeyOf(w)))
       return week;
     // The week's tempo, else its quality session (`ladderBefore` skips the
     // one taken), a base week's light session among them. A base week with
@@ -3368,9 +3357,18 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     readOn: runsReadOn,
     sizing: runSizing(ladder, climbPace, longCeiling),
     sessions: hardSessions,
+    baseline,
     openingRung: Math.max(0, baseLongRung),
-    longOf: (weekKey) =>
-      longOfWeek(blockWeekRuns(wholeWeeksBetween(blockWeekZero, weekKey))),
+    weekRuns: (weekKey) =>
+      blockWeekRuns(
+        Math.max(-preBlock, wholeWeeksBetween(blockWeekZero, weekKey))
+      ),
+    weekends: () =>
+      Array.from({ length: blockWeeks }, (_, w) =>
+        blockWeekRuns(w).filter((run) => isBackToBackRun(run.templateId))
+      )
+        .flat()
+        .map(({ weekKey, templateId }) => ({ weekKey: weekKey!, templateId })),
   });
   /** A week of the block as the plan holds it: every fit applied, and the
    *  clash flag. As `given` it is the week the person has, whose long run is
@@ -3455,7 +3453,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       climb,
       climbPace,
       // A taper or race week cuts its running (deep dive D13).
-      isCuttingWeek
+      isCuttingWeek,
+      !!lately && !!weekKey && returning.sparesSessions(weekKey)
     );
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a starting point's
@@ -4449,11 +4448,9 @@ export function generateRollingPlan(
   const trialFits = (k: number) =>
     spec.timeTrials && !detrained && k >= 0 && !holdsNoQuality(k);
   const onTrialBeat = (k: number) => k > 1 && (k - 1) % TRIAL_EVERY_WEEKS === 0;
-  /* Eng3 call 5 (running 13): the weeks a runner came back in after a
-     break of 7 to 20 days. */
-  const breakReturns = returnRuns
-    ? breakReturnWeeksFromRuns(returnRuns, runsReadOn)
-    : [];
+  /* Eng3 call 5 (running 13): the breaks between the runs, for the time
+     trials that wait after one. */
+  const breaks = returnRuns ? breaksInRuns(returnRuns, runsReadOn) : [];
   const holdsTrial = (k: number) =>
     trialFits(k) &&
     ((noBenchmark && k === 1) ||
@@ -4514,11 +4511,12 @@ export function generateRollingPlan(
     readOn: runsReadOn,
     sizing: runSizing(KM_LADDER, climbPace, null),
     sessions: hardSessions,
+    baseline,
     openingRung: LONG_RUN_TIERS.findIndex(
       (tier) => tier.id === longTierForKm(spec.startLongKm, climbPace)
     ),
-    longOf: (weekKey) =>
-      longOfWeek(heldWeek(wholeWeeksBetween(weekKeyOf(0), weekKey))),
+    weekRuns: (weekKey) =>
+      heldWeek(Math.max(0, wholeWeeksBetween(weekKeyOf(0), weekKey))),
   });
   /** Week `k` with its trial and every fit, as `fittedWeek` fits a race
    *  block's. */
@@ -4526,9 +4524,7 @@ export function generateRollingPlan(
     // Eng3 call 5: too soon after a break the week keeps its own session in
     // the trial's place, as a race block's does.
     const planned =
-      holdsTrial(k) &&
-      !trialWaits(comingBack, weekKeyOf(k)) &&
-      !inFirstWeeksBack(breakReturns, weekKeyOf(k))
+      holdsTrial(k) && !trialWaits(comingBack, breaks, weekKeyOf(k))
         ? withTimeTrial(
             heldWeek(k),
             noBenchmark && k === 1 ? "time_trial_3k" : "time_trial_5k",
@@ -4576,7 +4572,9 @@ export function generateRollingPlan(
       limited,
       baseline,
       climb,
-      climbPace
+      climbPace,
+      false,
+      !!lately && !!weekKey && returning.sparesSessions(weekKey)
     );
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a race block's does

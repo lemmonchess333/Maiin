@@ -283,7 +283,7 @@ export const PAUSE_SAVED = {
 /** Said by the writer when a change can't be made. */
 export const PAUSE_REFUSED = {
   noRuns:
-    "Your runs couldn’t be read, and the easy week is sized from them. Try again.",
+    "Your runs couldn’t be read, and the way back is sized from them. Try again.",
   notNow: "Open your plan again, then try once more.",
   consent:
     "Tropos stores this only once you’ve agreed to health details being stored.",

@@ -336,7 +336,7 @@ describe("something hurts, or ill, told to the app or kept quiet", () => {
           );
           expect(mine.longKm).toBeLessThanOrEqual(theirs.longKm);
         }
-        // Better in week 10: an easy week, then one hard session.
+        // Better in week 10: an easy week, then one with a hard session.
         expect(season.runWeeks[9].quality).toBe(0);
         expect(season.runWeeks[10].quality).toBeLessThanOrEqual(1);
         for (const week of [10, 11, 12])

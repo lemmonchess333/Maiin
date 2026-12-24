@@ -39,9 +39,9 @@
  *   that kept its weather (`startWeather`) carries the slowdown the heat
  *   model predicts for it, which first paces take off (Eng3 call 4,
  *   `firstPacesEfforts`).
- * - So is a run in the first two weeks of running after a break of 7 to 20
- *   days (Eng3 call 5, `backFromBreak`), read from the runs handed in: the
- *   runner was not yet back. A break before the first of them is not seen.
+ * - So is a run in the first three full weeks after a break of 7 days or
+ *   more, and in all of a longer return (Eng3 call 5, `backFromBreak`), read
+ *   from the runs handed in: the runner was not yet back. A break before the first of them is not seen.
  *
  * The benchmark the app derives (`useRunFitnessAutoDerive`), Pace Insight
  * (`usePaceInsight`) and the simulator all read efforts here, so they can't
@@ -49,10 +49,10 @@
  */
 import { startWeatherSlowdown, type RunStartWeather } from "./heatAdjustment";
 import {
-  breakReturnWeekKeys,
-  inFirstWeeksBack,
+  breaksBetween,
   LAYOFF_DETRAINED_DAYS,
   lastBreak,
+  soonAfterBreak,
 } from "@/features/program/layoffDetection";
 import { localDateString, localWeekKey, parseLocalDate } from "./dateHelpers";
 import type { BenchmarkEffort } from "./runPaces";
@@ -252,8 +252,9 @@ export function effortsSinceBreak(
   );
 }
 
-/** The efforts among `runs`, in their order. One run in the first two
- *  weeks back from a break among them is marked so (Eng3 call 5). */
+/** The efforts among `runs`, in their order. One run too soon after a
+ *  break among them, by the rule a plan's time trial waits by, is marked so
+ *  (Eng3 call 5, `soonAfterBreak`). */
 export function benchmarkEfforts(
   runs: readonly EffortRun[]
 ): BenchmarkEffort[] {
@@ -265,14 +266,15 @@ export function benchmarkEfforts(
     (max, day) => (max === null || day > max ? day : max),
     null
   );
-  const backWeeks = latest ? breakReturnWeekKeys(days, latest) : [];
+  const breaks = latest ? breaksBetween(days, latest) : [];
   const efforts: BenchmarkEffort[] = [];
   for (const run of runs) {
     const effort = benchmarkEffortOf(run);
     if (!effort) continue;
     const day = runDay(run);
+    const weekKey = day && localWeekKey(parseLocalDate(day));
     efforts.push(
-      day && inFirstWeeksBack(backWeeks, localWeekKey(parseLocalDate(day)))
+      weekKey && breaks.some((one) => soonAfterBreak(one, weekKey))
         ? { ...effort, backFromBreak: true }
         : effort
     );

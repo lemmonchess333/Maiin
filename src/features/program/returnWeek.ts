@@ -22,7 +22,7 @@
  *   - after six weeks off or more it is Run15's start as well: the long run
  *     from a rung under the plan's opening, the easy runs from 20 minutes.
  *
- * No time trial for three full weeks (`trialWaits`). Race week is left as it
+ * No time trial for three full weeks (`trialWaits`, layoffDetection.ts). Race week is left as it
  * is, and a taper or lighter week is never made longer.
  *
  * WHY. A single run longer than the longest of the 30 days before it went
@@ -59,7 +59,9 @@ import { getScheduledRunStatus } from "@/lib/scheduledRunStatus";
 import {
   easyDaysOf,
   LAYOFF_DETRAINED_DAYS,
+  holdsClimbOf,
   LONGEST_RECENT_RUN_DAYS,
+  RECENT_RUN_DAYS,
   recentRunning,
   returnStarts,
   returnWeeks,
@@ -69,8 +71,13 @@ import {
   type ComingBack,
   type DatedRun,
 } from "./layoffDetection";
+import type { RunningBefore } from "@/types/run";
 import type { ScheduledRunDay } from "./programTypes";
-import { DONE_RUNG_SHARE, easyRunWithin } from "./runningBaseline";
+import {
+  DONE_RUNG_SHARE,
+  easyRunWithin,
+  type RunningBaseline,
+} from "./runningBaseline";
 import { clearOf } from "./runPlacement";
 
 const templateOf = (id: string) => RUN_TEMPLATES.find((t) => t.id === id);
@@ -166,25 +173,6 @@ export function returnWeekOf(
         share: returnShare(daysOff, week),
         hard: week < easyWeeks(comingBack) ? 0 : 1,
       };
-}
-
-/** Full weeks back before a time trial: it sets the paces, and a runner on
- *  the way back would set them low (Eng3 call 5). A Tropos heuristic. */
-const TRIAL_WAITS_WEEKS = 3;
-
-/** Whether a week is too soon after a break for a time trial: its own
- *  session stays in its place. */
-export function trialWaits(
-  comingBack: ComingBack | null | undefined,
-  weekKey: string
-): boolean {
-  if (!comingBack || weekKey < mondayOf(comingBack.back)) return false;
-  const monday = mondayOf(comingBack.back);
-  const firstFull = comingBack.back === monday ? monday : dayAfter(monday, 7);
-  return (
-    returnWeekOf(comingBack, weekKey) !== null ||
-    wholeWeeksBetween(firstFull, weekKey) < TRIAL_WAITS_WEEKS
-  );
 }
 
 /* ─── The first hard session back (F3) ──────────────────────────── */
@@ -285,10 +273,15 @@ interface PlanOnReturn {
   readOn: string;
   sizing: RunSizing;
   sessions: HardSessions;
+  /** The person's running as they gave it when the plan was made. */
+  baseline: RunningBaseline | null;
   /** The rung the plan's long run opens on. */
   openingRung: number;
-  /** The long run the plan itself gives week `weekKey`, if it has one. */
-  longOf: (weekKey: string) => string | null | undefined;
+  /** The runs the plan itself gives week `weekKey`: its first week's for
+   *  one before it. */
+  weekRuns: (weekKey: string) => readonly ScheduledRunDay[];
+  /** An ultra's back-to-back weekends as the plan builds them, in order. */
+  weekends?: () => readonly { weekKey: string; templateId: string }[];
 }
 
 /** What was done lately, as the climb from it reads it. */
@@ -562,14 +555,13 @@ function longRunNotFirst(
   return week.map((run) => (run === first ? as(run, id) : run));
 }
 
-/** Whether the person came back on a long run, which a rebuild of that week
- *  must not plan a second of by moving it on. */
-const firstRunWasLong = (runs: readonly DatedRun[], back: string) =>
+/** Whether the runs hold a long run on `day`. */
+const ranLongOn = (runs: readonly DatedRun[], day: string) =>
   runs.some(
     (run) =>
-      run.date === back &&
-      !!run.templateId &&
-      templateOf(run.templateId)?.type === "long"
+      run.date === day &&
+      (run.templateId ? templateOf(run.templateId)?.type : run.activityType) ===
+        "long"
   );
 
 /* ─── The week ──────────────────────────────────────────────────── */
@@ -633,9 +625,51 @@ interface LatelyOnReturn {
   longRun: DoneLately;
 }
 
+/** What they were running before the break. A break in the plan's first
+ *  weeks has only a run or two saved before it, so for as long as the month
+ *  before the break reaches back past the plan, the running they gave when
+ *  it was made counts too, up to the week the plan opened on: a marathoner
+ *  on seven hours a week, ill on day 3, was given weeks of 20-minute runs
+ *  and then nearly double. Their hard sessions are then the plan's to say:
+ *  two days of it hold none. */
+function ranBefore(
+  { lastRun, before }: ComingBack,
+  { baseline, sizing, openingRung, weekRuns }: PlanOnReturn
+): RunningBefore {
+  if (!baseline || lastRun >= dayAfter(baseline.confirmedAt, RECENT_RUN_DAYS))
+    return before;
+  const { longestRunKm, longestRunMinutes, weeklyMinutes } = baseline;
+  const opening = sizing.rungs[Math.max(0, openingRung)];
+  const stated = shorter(
+    {
+      km: longestRunKm ?? (longestRunMinutes * opening.km) / opening.minutes,
+      minutes: longestRunMinutes,
+    },
+    opening
+  );
+  const openingOthers = weekRuns(mondayOf(baseline.confirmedAt))
+    .filter((run) => !isPlainLong(run))
+    .reduce((sum, run) => sum + sizing.minutesOf(run.templateId), 0);
+  return {
+    ...before,
+    longestKm: Math.max(before.longestKm, stated.km),
+    longestMinutes: Math.max(before.longestMinutes, stated.minutes),
+    otherMinutes: Math.max(
+      before.otherMinutes,
+      Math.min(weeklyMinutes - longestRunMinutes, openingOthers)
+    ),
+    ranHard: before.ranHard || baseline.experience === "regular",
+  };
+}
+
 /** What a return makes of a plan's weeks. */
 export interface OnReturn {
   doneLately: (weekKey: string, done: DoneLately) => LatelyOnReturn;
+  /** Whether week `weekKey` gives up easy minutes before a session where the
+   *  running lately holds it under the plan's (`fitWeekToRunningBaseline`):
+   *  through the return, and while its short weeks can be read in the climb
+   *  (`shapesWeekOf`). */
+  sparesSessions: (weekKey: string) => boolean;
   /** The week `weekKey` a runner coming back is given, from the plan's own
    *  (`week`), every fit applied. `climbed` is how many minutes their long
    *  run may be by the runs done, where that is known (`runningClimb`). */
@@ -647,16 +681,37 @@ export interface OnReturn {
 }
 
 export function onReturn(plan: PlanOnReturn): OnReturn {
-  const { comingBack, sizing } = plan;
+  const { comingBack } = plan;
   if (!comingBack)
     return {
       doneLately: (_, done) => ({ week: done, longRun: done }),
+      sparesSessions: () => false,
       week: (week) => week,
     };
-  const { back, lastRun, daysOff, before, climbsFrom } = comingBack;
+  // Read on first use: a plan's own weeks (`weekRuns`) are laid out after
+  // this is made.
+  let read: OnReturn | undefined;
+  const ramp = () => (read ??= rampOf(comingBack, plan));
+  return {
+    doneLately: (weekKey, done) => ramp().doneLately(weekKey, done),
+    sparesSessions: (weekKey) => ramp().sparesSessions(weekKey),
+    week: (week, weekKey, climbed) => ramp().week(week, weekKey, climbed),
+  };
+}
+
+function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
+  const { sizing } = plan;
+  const before = ranBefore(read, plan);
+  const comingBack: ComingBack = { ...read, before };
+  const { back, lastRun, daysOff, climbsFrom } = comingBack;
   const first = returnStarts(back);
   const veryLong = daysOff >= VERY_LONG_BREAK_DAYS;
   const runs = plan.runs ?? [];
+  /** The runs read say nothing of the weeks before the first of them. */
+  const readFrom = runs.reduce(
+    (first, { date }) => (date && date < first ? date : first),
+    plan.readOn
+  );
   const indexOf = (weekKey: string) =>
     Math.max(0, wholeWeeksBetween(first, weekKey));
   const longest: RunSize = {
@@ -684,13 +739,13 @@ export function onReturn(plan: PlanOnReturn): OnReturn {
    *  rung less where they ran less, so the next holds there: 8 km, a 10
    *  missed, then 12 was half as far again as anything in the month. */
   const longestIn = (weekKey: string): RunSize | null => {
-    const planned = plan.longOf(weekKey);
+    const planned = plan.weekRuns(weekKey).find(isPlainLong)?.templateId;
     if (!planned) return null;
     const own = sizeOf(longHeldTo(planned, longMost(weekKey), sizing), sizing);
     // An easy run in its place is as far as its minutes go.
     const given = { ...own, km: own.km || own.minutes / minutesPerKm };
     const next = dayAfter(weekKey, 7);
-    if (!plan.runs || next > plan.readOn) return given;
+    if (!plan.runs || next > plan.readOn || next <= readFrom) return given;
     const ran = longestRun(weekKey, next) ?? { km: 0, minutes: 0 };
     const done = scaled(given, DONE_RUNG_SHARE);
     const wasDone =
@@ -739,6 +794,23 @@ export function onReturn(plan: PlanOnReturn): OnReturn {
     return most;
   };
 
+  /** A first back-to-back weekend put off by the return starts at the
+   *  plan's first size, not at the size the weekends had climbed to without
+   *  them: 150 minutes before a 255-minute long run was a 100K runner's
+   *  first ever, a fortnight before the taper. */
+  const asNextWeekend = (run: ScheduledRunDay): ScheduledRunDay => {
+    if (before.backToBack || !isBackToBack(run)) return run;
+    const weekends = plan.weekends?.() ?? [];
+    const given = weekends.filter(
+      ({ weekKey }) => indexOf(weekKey) > weeksOfReturn(comingBack)
+    );
+    const nth = given.findIndex(({ weekKey }) => weekKey === run.weekKey);
+    const id = weekends[Math.max(0, nth)]?.templateId;
+    return id && sizing.minutesOf(id) < sizing.minutesOf(run.templateId)
+      ? as(run, id)
+      : run;
+  };
+
   const week: OnReturn["week"] = (planned, weekKey, climbed) => {
     if (weekKey < mondayOf(back) || planned.some((run) => run.type === "race"))
       return planned;
@@ -753,18 +825,29 @@ export function onReturn(plan: PlanOnReturn): OnReturn {
         return id === run.templateId ? run : as(run, id);
       });
     const at = returnWeekOf(comingBack, weekKey);
-    if (!at)
+    if (!at) {
+      const isFirstAfter = indexOf(weekKey) <= weeksOfReturn(comingBack);
+      if (!isFirstAfter) return held(planned.map(asNextWeekend));
+      // One more hard session than the return's last week, which held none
+      // for someone who had run none before it.
+      const sessions = before.ranHard
+        ? planned
+        : withFewerHard(
+            planned,
+            { week: 0, of: 0, share: 1, hard: 1 },
+            { ...comingBack, before: { ...before, ranHard: true } },
+            undefined,
+            plan.sessions
+          );
       return held(
-        indexOf(weekKey) > weeksOfReturn(comingBack)
-          ? planned
-          : (before.backToBack ? planned : withoutWeekend(planned)).map(
-              (run) =>
-                isPlainEasy(run) &&
-                sizing.minutesOf(run.templateId) > LONGEST_EASY_MINUTES
-                  ? as(run, easyWithin(LONGEST_EASY_MINUTES))
-                  : run
-            )
+        (before.backToBack ? sessions : withoutWeekend(sessions)).map((run) =>
+          isPlainEasy(run) &&
+          sizing.minutesOf(run.templateId) > LONGEST_EASY_MINUTES
+            ? as(run, easyWithin(LONGEST_EASY_MINUTES))
+            : run
+        )
       );
+    }
 
     // The first run back is the one already run, or the first planned.
     const isBackWeek = mondayOf(back) === weekKey;
@@ -780,8 +863,11 @@ export function onReturn(plan: PlanOnReturn): OnReturn {
       firstRun,
       plan.sessions
     );
+    // Someone who ran last week's long run and missed the runs since keeps
+    // this week's on its day: a week apart is how far apart they always are.
+    const keepsLongRun = daysOff < SHORT_BREAK_DAYS && ranLongOn(runs, lastRun);
     const rows =
-      firstRun && !firstRunWasLong(runs, back)
+      firstRun && !ranLongOn(runs, back) && !keepsLongRun
         ? longRunNotFirst(fewer, firstRun)
         : fewer;
 
@@ -855,8 +941,10 @@ export function onReturn(plan: PlanOnReturn): OnReturn {
   };
 
   return {
+    sparesSessions: (weekKey) =>
+      weekKey >= mondayOf(back) && shapesWeekOf(comingBack, weekKey),
     doneLately: (weekKey, done) => {
-      if (weekKey < mondayOf(back) || !shapesWeekOf(comingBack, weekKey))
+      if (weekKey < mondayOf(back) || !holdsClimbOf(comingBack, weekKey))
         return { week: done, longRun: done };
       const isFirst = indexOf(weekKey) === 0;
       const asBefore: DoneLately = {

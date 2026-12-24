@@ -179,7 +179,10 @@ describe("which breaks from running are returns (A2)", () => {
     [14, 0, false],
     [14, 1, true],
     [21, 0, true],
-  ] as const)("%i days off, %i planned runs missed: %s", (days, missed, is) => {
+    // No plan to have missed runs of.
+    [9, null, false],
+    [10, null, true],
+  ] as const)("%i days off, %s planned runs missed: %s", (days, missed, is) => {
     expect(isReturnFrom(days, missed)).toBe(is);
   });
 
@@ -211,7 +214,9 @@ describe("which breaks from running are returns (A2)", () => {
     // Days 9 and 2: 12 was the last run's day, 8 done, 6 marked done, 0 is
     // today's, still to come.
     expect(missedPlannedRuns(record, daysBefore(12), daysBefore(0))).toBe(2);
-    expect(missedPlannedRuns(null, daysBefore(12), daysBefore(0))).toBe(0);
+    // A first plan, or running new to one, had none to miss.
+    for (const none of [null, { runDays: [] }])
+      expect(missedPlannedRuns(none, daysBefore(12), daysBefore(0))).toBeNull();
   });
 
   it("two runs a week with one Wednesday missed is no return", () => {
@@ -221,7 +226,8 @@ describe("which breaks from running are returns (A2)", () => {
   });
 
   it("a break with nothing planned in it is no return until three weeks", () => {
-    expect(comingBackOn([ran(18)], daysBefore(0), { runDays: [] })).toBeNull();
+    const record = { runDays: [planned(18, { completed: true }), planned(0)] };
+    expect(comingBackOn([ran(18)], daysBefore(0), record)).toBeNull();
     expect(comingBackOn([ran(21)], daysBefore(0), null)).toEqual({
       lastRun: daysBefore(21),
       back: daysBefore(0),

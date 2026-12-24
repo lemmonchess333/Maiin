@@ -191,7 +191,8 @@ export default function FellBehindSheet({
     !!raceReach &&
     hardRunsIn(
       raceReach.programState?.runDays,
-      localWeekKey(parseLocalDate(raceReach.today))
+      localWeekKey(parseLocalDate(raceReach.today)),
+      raceReach.programState?.runPlan?.comingBack
     ) === 1;
   const ledger =
     raceCheck || alreadyEased || recentLayoff === "detrained"
