@@ -9304,6 +9304,22 @@ flipbook. Captured in Chromium at 393 and 320 px; no phone has played one.
 - [ ] **Reduce Motion.** Turn it on and open the squat's guide. Passing: the
       first drawing, still; Next steps through the six.
 
+The lifts made since 24 December 2026 are videos (`useClipVideo`), the
+barbell curl and the front squat among them. No phone has played one:
+
+- [ ] **A video plays like the rest.** Open the front squat's guide, then the
+      barbell curl's. Passing: smoother than the squat's, no black flash as
+      it opens, no pause where the rep starts again, and no darker or lighter
+      box round the figure at full screen brightness.
+- [ ] **It follows a finger.** Drag slowly across the figure, back and forth.
+      Passing: it keeps up, and Next then rests on the sharper drawing.
+- [ ] **Your music plays on.** Start a song, then open the front squat's
+      guide in a workout. Passing: the song does not stop, dip or lose its
+      place on the Lock Screen.
+- [ ] **Low Power Mode.** Turn it on and open the front squat's guide.
+      Passing: it moves, or steps through its drawings; never one still
+      picture. Tap Next, then Play. Passing: it moves.
+
 ## The muscle map's man (23 December 2026)
 
 - [ ] **Both cards on a real iPhone.** Open a saved workout, then Progress ›

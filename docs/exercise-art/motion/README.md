@@ -8,34 +8,48 @@ and never moves under Reduce Motion. Code: `src/components/home/HeroMotion.tsx`,
 `src/lib/heroMotion.ts`; the registry `src/lib/heroMotion.data.ts` is
 generated, never edited by hand.
 
-**The form guide plays them too (23 December 2026).** A lift with a
-flipbook does its rep there on a loop, about 3.4 seconds long
-(`FORM_MOTION_FPS`), instead of stepping through six drawings:
-`src/hooks/useFormClip.ts` in `ExerciseFormFrames.tsx`. The six drawings
-stay what the steps' words are about, so the guide rests on them: Previous,
-Next, the arrow keys and a tapped step end on the drawing, and a drag moves
-through every frame between. Under Reduce Motion, or when the flipbook does
-not load, the guide is as it was.
+**The form guide plays them too (23 December 2026).** A lift with a clip
+does its rep there on a loop, about 3.5 seconds long, instead of stepping
+through six drawings: `src/hooks/useFormClip.ts` in `ExerciseFormFrames.tsx`.
+The six drawings stay what the steps' words are about, so the guide rests on
+them: Previous, Next, the arrow keys and a tapped step end on the drawing,
+and a drag moves through every frame between. Under Reduce Motion, or when
+the clip does not load, the guide is as it was.
 
-`src/lib/formMotion.data.ts` says where a flipbook sits over its drawings
-and which frame shows each step. It is generated, after a flipbook is made
-or a set redrawn:
+**As a video since 24 December 2026.** A lift made since then ships as a
+small H.264 video, `public/form-art/clips/<id>.mp4`
+(`src/hooks/useClipVideo.ts`): 71 frames a rep at 20 a second where a
+flipbook has 34 at 10, in about 195 KB where one is 646 KB. The first 23
+keep their flipbooks, because the clips they were cut from were not kept.
+What a video needs that a flipbook does not:
+
+- **It is drawn on the stage's own colour** (`FORM_CLIP_STAGE`), not on
+  black, because iOS does not promise to blend a video into what is under
+  it. Change `--stage` and every video has to be made again; a test says so.
+- **No sound track,** or opening a guide would stop the person's music.
+- **A key frame every 6,** so a drag lands on any frame at once.
+- **A phone may refuse to play it.** An iPhone in Low Power Mode does. The
+  guide then steps through its drawings, and moves again from the first tap.
+
+`src/lib/formMotion.data.ts` says where a clip sits over its drawings and
+which frame shows each step. It is generated, after a clip is made or a set
+redrawn:
 
 ```
 npx tsx scripts/art/form-motion.ts --review fit.png
 ```
 
 Look at the review picture before committing: each row is a lift's six
-drawings, the frame picked for each, and the two over each other. A
-flipbook that shows another angle or range than its drawings goes in
+drawings, the frame picked for each, and the two over each other. A clip
+that shows another angle or range than its drawings goes in
 `KEEPS_FRAMES` there, with the reason. Two are there now: the deadlift, whose
 flipbook is from the front and its guide from behind, and the trap bar
 deadlift, whose bar was redrawn on 24 December 2026 after its flipbook was
 made.
 
-**When a set is redrawn, recoloured or put in another order,** its flipbook
+**When a set is redrawn, recoloured or put in another order,** its clip
 still shows the old drawing. Put the lift in `KEEPS_FRAMES`, run the script,
-and take it out again once its flipbook is made from the new drawings.
+and take it out again once its clip is made from the new drawings.
 
 On 24 December 2026 every drawing took the library's one look (see
 [the checkpoint](../README.md)), and the flipbooks were recoloured to match,
@@ -92,7 +106,15 @@ pulldown leads none.
    Use 9:16 for anything that rises (squats, deadlifts, presses from the
    shoulders, pull-ups), so the figure has headroom; 16:9 otherwise.
 
-2. **Cut and pack:**
+2. **Pack it.** For a form guide, as a video:
+
+   ```
+   npx tsx scripts/art/form-clip.ts --id <exercise-id> --down down.mp4 --up up.mp4
+   npx tsx scripts/art/form-motion.ts --review fit.png
+   ```
+
+   For a lift that can lead a day (above), also as a flipbook, which the
+   sign-in screen plays and the Lock Screen's poses are cut from:
 
    ```
    npx tsx scripts/art/hero-motion.ts --clip down.mp4 --then up.mp4 \
@@ -100,7 +122,7 @@ pulldown leads none.
      --fps 6 --play-fps 12 --from 0 --to=-1 --preview preview.mp4
    ```
 
-   It keys every frame like the stills (`keying.ts`), sets them in one box,
+   That keys every frame like the stills (`keying.ts`), sets them in one box,
    writes `public/form-art/motion/<id>.webp` and this folder's
    `<id>/frames.json`, and regenerates the registry. `--highlight running`
    recolours a runner to coral. `--to` needs `=` for a negative value.
@@ -110,11 +132,26 @@ pulldown leads none.
 
 ## The rest of the form guides
 
-**On hold (owner, 23 December 2026).** No clip is made until the drawings
-are right and in one style. The review of that day wants 32 redrawn and 18
-more on this list patched; those carry `blocked` with the reason, and
-`form-clips.py` refuses them. Once a new drawing ships, look at its pair
-again, then delete the line.
+**In batches (owner, 24 December 2026).** The drawings were agreed and
+redrawn in one style first. Since then clips are made a batch at a time:
+the owner looks at each batch moving before the next one is paid for.
+
+| Batch               | Lifts                                                                                                                                                                                  | Takes            | Cost  |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------- | ----- |
+| 1, 24 December 2026 | Barbell Curl, Lateral Raise, Leg Press, Seated Cable Row, Front Squat                                                                                                                  | 10, none redone  | $2.10 |
+| 2, 24 December 2026 | EZ Bar Curl, Preacher Curl, Concentration Curl, Cross-Body Hammer Curl, Overhead Extension, Skull Crushers, Close-Grip Bench, Incline Bench, Smith Shoulder Press, Barbell Upright Row | 27, seven redone | $5.67 |
+
+What batch 2's redone takes had wrong, none of it caught by the script's
+own check: two came back zoomed in a little, a skull crusher dipped before
+it rose, a close-grip bench paused half way, one had a smear on the elbow,
+and one a shadow that was not in the drawing. The incline bench darkens the
+light purple as the arm folds in every take, so its two clips were evened
+out before packing: the two shades mean main and helping, and nothing else.
+
+A lift whose drawing must change first carries `blocked` with the reason,
+and `form-clips.py` refuses it. One does now: the reverse-grip cable
+pushdown, whose weight stack never moves. Every other machine and cable
+lift's stack was looked at on 24 December 2026, and rises as it should.
 
 `form-clips.json` lists the other 128, the most certain first, each with
 its first and last drawing, the clip's shape and a prompt each way. The
@@ -133,12 +170,9 @@ its end. Look at every clip all the same: it cannot see a face or a third
 arm. One take of the 73 lifts that are not blocked is 175 clips, about
 9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
 
-**Sizes, measured on the 24 lifts' flipbooks.** A sheet is 646 KB on
-average, the same frames as H.264 95 KB, HEVC 85 KB and VP9 with alpha
-284 KB. At the source's own 24 frames a second and 540 px wide, H.264 is
-about 150 KB a rep, or 340 KB with a key frame every six frames, which
-dragging through a rep needs. The guide's stage is always dark and its
-drawings already sit on black, so a video there needs no alpha.
+**Sizes.** A video is 125 to 253 KB, 195 KB on average over the first 15:
+about 25 MB for the whole library. A flipbook is 646 KB on average, and one
+as smooth as the video would be 1.2 to 2 MB and 60 MB in memory.
 
 The runner (`run-easy`) was made from one clip with its drawing as both the
 first and last frame, looped on one stride where two frames match.
@@ -155,7 +189,7 @@ first and last frame, looped on one stride where two frames match.
   hero needs it.
 - **OpenAI is no alternative**: ChatGPT Images 2.0 makes stills only, and
   Sora's API shut down on 2026-09-24.
-- **Size**: a lift sheet is 0.5 to 1 MB; the full set is about 18 MB of
-  the native bundle, loaded on the web only on its day.
+- **Size**: a lift's flipbook is 0.5 to 1 MB; the 24 are about 18 MB of
+  the native bundle, loaded on the web only when one is shown.
 - **The key** comes from the environment, never argv or a file in the repo.
   If the owner pastes one in chat, ask them to rotate it after.
