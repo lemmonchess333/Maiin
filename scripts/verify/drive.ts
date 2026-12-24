@@ -5,9 +5,10 @@
  *
  * Isolation: each feature runs in a fresh browser context. A signed-in one
  * starts from the account's saved browser state (cookies, local storage
- * and IndexedDB, where Firebase keeps the session), so nothing one feature
- * leaves on the device (a lift under way, a dismissed card) reaches the
- * next, and the order of the map does not matter.
+ * and IndexedDB, where Firebase keeps the session; not Firestore's copy of
+ * the data, `sessionOnly`), so nothing one feature leaves on the device (a
+ * lift under way, a dismissed card) reaches the next, and the order of the
+ * map does not matter.
  *
  * Waiting: on what the person sees, with a deadline, never on a timer and
  * never on `networkidle` (the Firebase SDK keeps the network busy). A
@@ -21,7 +22,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Feature, Step, Target } from "./featureMap";
 import { VIEWPORT } from "./rigConfig";
@@ -329,9 +330,40 @@ export async function launch(executablePath: string): Promise<Browser> {
   return chromium.launch({ executablePath });
 }
 
+type BrowserState = Awaited<ReturnType<BrowserContext["storageState"]>>;
+
+/**
+ * The saved state without Firestore's cache of the data.
+ *
+ * The state is saved as Home first draws, so that cache is half-filled, and
+ * it names the browser about to close as the tab in charge. The next browser
+ * waited for that lease to run out before it read anything new: Home, always
+ * the first to open, took 10 to 15 s to show the session (24 December 2026,
+ * five runs), and once more than the 20 s a step is given.
+ */
+export function sessionOnly(state: BrowserState): BrowserState {
+  return {
+    ...state,
+    origins: state.origins.map((origin) => {
+      const { indexedDB } = origin as { indexedDB?: { name: string }[] };
+      return {
+        ...origin,
+        localStorage: origin.localStorage.filter(
+          ({ name }) => !name.startsWith("firestore_")
+        ),
+        ...(indexedDB && {
+          indexedDB: indexedDB.filter(
+            ({ name }) => !name.startsWith("firestore/")
+          ),
+        }),
+      };
+    }),
+  };
+}
+
 /**
  * Signs in as a seeded account through the real form (the flow
- * `e2e/helpers/auth.ts` uses) and saves the browser's state, IndexedDB
+ * `e2e/helpers/auth.ts` uses) and saves the browser's session, IndexedDB
  * included, to `statePath`. Returns the milliseconds it took.
  */
 export async function signIn(
@@ -365,7 +397,8 @@ export async function signIn(
     await page
       .getByRole("navigation", { name: "Main navigation" })
       .waitFor({ state: "visible", timeout: GOTO_TIMEOUT });
-    await ctx.storageState({ path: statePath, indexedDB: true });
+    const state = sessionOnly(await ctx.storageState({ indexedDB: true }));
+    writeFileSync(statePath, JSON.stringify(state));
     return Date.now() - started;
   } finally {
     await ctx.close();
