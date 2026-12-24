@@ -12,6 +12,7 @@
  */
 import type { RunConfig } from "@/components/run/runConfigDefaults";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import { coachedRunOf } from "@/lib/coachedRun";
 import type { RacePaceWork } from "@/lib/racePace";
 import { runSessionName, runTypeTitle } from "@/lib/runLabels";
 import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
@@ -23,7 +24,7 @@ export { RUN_NAME_MAX } from "@/lib/runNameLimit";
 export interface NameableRun {
   runConfig?: Pick<
     RunConfig,
-    "activityType" | "planMetadata" | "guidedWorkout"
+    "activityType" | "planMetadata" | "guidedWorkout" | "coachedRun"
   > | null;
   /** Epoch ms of the first fix, before privacy zones cut the trace. */
   startedAt?: number;
@@ -66,9 +67,9 @@ function timeOfDayRunName(start: Date): string {
 
 /**
  * A run's name, from what it was: the planned session's name ("20 Min
- * Tempo", in Run21 (2)'s words, a race-pace finish included), else a
- * guided workout's, else its type's ("Long run"), else when in the day it
- * started ("Morning run").
+ * Tempo", in Run21 (2)'s words, a race-pace finish included), else the
+ * guided run's it was talked through ("Easy half hour"), else its type's
+ * ("Long run"), else when in the day it started ("Morning run").
  */
 export function runPostName(
   run: NameableRun,
@@ -87,6 +88,8 @@ export function runPostName(
   const template = runNameTemplate(run.runConfig);
   if (template) return runSessionName(template, racePace, unit);
   const config = run.runConfig;
+  const coached = coachedRunOf(config?.coachedRun);
+  if (coached) return coached.name;
   const type = config?.activityType;
   if (type === "guided")
     return config?.guidedWorkout?.name || runTypeTitle(type);

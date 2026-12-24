@@ -351,6 +351,11 @@ describe("the run's post", () => {
       ).toBe("Easy 30");
     });
 
+    it("takes a guided run's name", () => {
+      const guided = { ...config("easy"), coachedRun: "easy-half-hour" };
+      expect(name(guided as Parameters<typeof name>[0])).toBe("Easy half hour");
+    });
+
     it("names a long run in the runner's unit, and a tempo at race pace", () => {
       const long = config("long", { actualTemplateId: "long_8k" });
       expect(name(long, at(7), { unit: "mi" })).toBe("Long 5.0 mi");

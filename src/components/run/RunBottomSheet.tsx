@@ -116,6 +116,8 @@ interface RunBottomSheetProps {
      getInvalidRunReason; the dialog never re-derives. */
   isInvalid?: boolean;
   intervalDisplay?: ReactNode;
+  /** The guided run's name, a line over the big figure. */
+  name?: string;
   weightKg: number;
   /** Account uid used to scope the pinned hero telemetry preference per user. */
   uid?: string;
@@ -542,6 +544,7 @@ export default function RunBottomSheet({
   manualLapCount = 0,
   isInvalid = false,
   intervalDisplay,
+  name,
   weightKg,
   uid,
   bpm = null,
@@ -1041,6 +1044,11 @@ export default function RunBottomSheet({
                       }
                       className="text-center"
                     >
+                      {name && (
+                        <p className="mb-2" style={{ ...HUD_SECONDARY }}>
+                          {name}
+                        </p>
+                      )}
                       <div className="inline-flex items-baseline justify-center gap-1.5">
                         <p
                           data-testid={

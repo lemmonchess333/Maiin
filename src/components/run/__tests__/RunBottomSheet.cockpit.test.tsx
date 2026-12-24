@@ -135,5 +135,11 @@ describe("RunBottomSheet — Glanceable Live Run Cockpit", () => {
 
     rerender(<RunBottomSheet {...props} bpm={null} hrZone={null} />);
     expect(screen.getByTestId("run-hero-time")).toBeInTheDocument();
+
+    // A guided run's name stands over the big figure, and no run has one
+    // without it.
+    expect(screen.queryByText("Easy half hour")).toBeNull();
+    rerender(<RunBottomSheet {...props} name="Easy half hour" />);
+    expect(screen.getByText("Easy half hour")).toBeVisible();
   });
 });
