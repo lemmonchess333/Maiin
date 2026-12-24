@@ -88,6 +88,7 @@ describe("useRacePlanLocked: one free week per account", () => {
     const plan = (week: number) =>
       marathonPlan(week, {
         totalWeeks: 16,
+        startedOn: "2026-12-28",
         raceGoal: { distance: "marathon", targetDate: "2027-04-18" },
       });
     const locked = (subscriptionExpiresAt: string | null, week: number) => {
