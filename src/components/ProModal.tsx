@@ -234,7 +234,7 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
         {/* Header strip — visual drag handle + close X. hideHeader on
           the primitive lets us own this layout; BottomSheet emits a
           sr-only Drawer.Title + Drawer.Description for SRs. */}
-        <div className="relative shrink-0 px-5 pt-3 pb-1 @max-[14em]:min-h-[56px]">
+        <div className="relative shrink-0 px-5 pt-3 pb-1 @max-[14em]:min-h-13">
           <div
             className="w-10 h-1 rounded-full sheet-handle mx-auto"
             aria-hidden="true"
