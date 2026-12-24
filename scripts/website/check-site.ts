@@ -361,7 +361,8 @@ try {
         )
       );
     }
-  await browser?.close();
+  // Set inside `inWindow`, which the compiler does not follow.
+  await (browser as Browser | null)?.close();
 } finally {
   server.kill();
 }

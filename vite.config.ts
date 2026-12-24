@@ -280,7 +280,7 @@ export default defineConfig(({ mode }) => ({
             // fetches without moving any lazy code onto the critical path.
             {
               name: "core-runtime",
-              test: (id) => CORE_RUNTIME_RE.test(id),
+              test: (id: string) => CORE_RUNTIME_RE.test(id),
               priority: 14,
               debugName: "cold-start core runtime",
             },
@@ -288,7 +288,8 @@ export default defineConfig(({ mode }) => ({
             // stay strictly inside vendor / lucide-icons / core-runtime /
             // ui-primitives (zero outgoing edges to feature chunks → zero cycles).
             {
-              name: (id, ctx) => sharedAppChunkFor(id, ctx, "ui"),
+              name: (id: string, ctx: MinimalChunkingContext) =>
+                sharedAppChunkFor(id, ctx, "ui"),
               priority: 13,
               minShareCount: 2,
               debugName: "leaf shared UI primitives",
@@ -297,7 +298,8 @@ export default defineConfig(({ mode }) => ({
             // closure stays inside vendor / lucide-icons / core-runtime /
             // app-leaf (zero outgoing edges to ungrouped chunks → zero cycles).
             {
-              name: (id, ctx) => sharedAppChunkFor(id, ctx, "app"),
+              name: (id: string, ctx: MinimalChunkingContext) =>
+                sharedAppChunkFor(id, ctx, "app"),
               priority: 12,
               minShareCount: 2,
               debugName: "leaf shared app helpers",

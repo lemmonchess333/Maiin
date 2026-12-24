@@ -165,7 +165,10 @@ describe("websiteEntryPlugin", () => {
   it("is on for the Hosting build only, as the association file is", () => {
     const config = readFileSync("vite.config.ts", "utf8");
     expect(config).toContain(
-      "websiteEntryPlugin(import.meta.dirname, isFirebaseHosting && !isCapacitor)"
+      "const isWebsite = isFirebaseHosting && !isCapacitor;"
+    );
+    expect(config).toContain(
+      "websiteEntryPlugin(import.meta.dirname, isWebsite)"
     );
     const pkg = JSON.parse(readFileSync("package.json", "utf8")) as {
       scripts: Record<string, string>;

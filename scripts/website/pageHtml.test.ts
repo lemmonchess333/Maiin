@@ -319,7 +319,6 @@ describe("importGraph", () => {
       "react",
       "react-dom",
       "react-router-dom",
-      "tailwind-merge",
     ]);
     expect(files.filter((f) => f.includes("/features/program/"))).toEqual([]);
   });

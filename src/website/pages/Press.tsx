@@ -75,26 +75,36 @@ const FILES = [
 const SCREENS = [
   {
     href: homeToday,
+    width: 786,
+    height: 1520,
     name: "tropos-home.webp",
     label: "Home: today’s session and the week",
   },
   {
     href: liftDay,
+    width: 706,
+    height: 622,
     name: "tropos-lift-day.webp",
     label: "A lift day’s exercises",
   },
   {
     href: trainRun,
+    width: 392,
+    height: 780,
     name: "tropos-next-run.webp",
     label: "The next run and the race plan",
   },
   {
     href: foodDay,
+    width: 786,
+    height: 1520,
     name: "tropos-food.webp",
     label: "Food: the day’s target and log",
   },
   {
     href: challengeBoard,
+    width: 722,
+    height: 886,
     name: "tropos-challenge.webp",
     label: "A weekly challenge’s board",
   },
@@ -132,7 +142,7 @@ export default function Press() {
       />
 
       <section className="site-section" aria-labelledby="press-facts">
-        <div className="site-container grid gap-10 md:grid-cols-2">
+        <div className="site-container grid gap-10 grid-cols-[minmax(0,1fr)] md:grid-cols-2">
           <div>
             <h2 id="press-facts" className="site-h2">
               The facts
@@ -141,12 +151,14 @@ export default function Press() {
               {FACTS.map(([term, value]) => (
                 <div
                   key={term}
-                  className="grid grid-cols-[8.5rem_1fr] gap-4 py-3"
+                  className="grid grid-cols-[5rem_minmax(0,1fr)] sm:grid-cols-[8.5rem_minmax(0,1fr)] gap-4 py-3"
                 >
                   <dt className="text-sm font-semibold text-muted-foreground">
                     {term}
                   </dt>
-                  <dd className="text-base">{value}</dd>
+                  <dd className="text-base [overflow-wrap:anywhere]">
+                    {value}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -202,7 +214,7 @@ export default function Press() {
                 <a
                   href={file.href}
                   download={file.name}
-                  className="flex items-center justify-between gap-3 min-h-[56px] px-5 text-sm font-semibold hover:bg-white/5"
+                  className="flex items-center justify-between gap-3 min-h-[56px] px-5 text-sm font-semibold hover:bg-secondary"
                 >
                   {file.label}
                   <Download className="size-4 shrink-0" aria-hidden="true" />
@@ -246,10 +258,12 @@ export default function Press() {
                 <a
                   href={screen.href}
                   download={screen.name}
-                  className="group block rounded-[24px] bg-card card-shadow p-3 hover:bg-white/[0.03]"
+                  className="group block rounded-[24px] bg-card card-shadow p-3"
                 >
                   <img
                     src={screen.href}
+                    width={screen.width}
+                    height={screen.height}
                     alt=""
                     loading="lazy"
                     decoding="async"
