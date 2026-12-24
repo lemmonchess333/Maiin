@@ -1074,6 +1074,7 @@ export default function Onboarding() {
           daysPerWeek,
           equipment,
           gender,
+          birthYearText,
           experience,
           runFrequency,
           runMode: draftRunMode,
@@ -1106,6 +1107,7 @@ export default function Onboarding() {
       daysPerWeek,
       equipment,
       gender,
+      birthYearText,
       experience,
       runFrequency,
       draftRunMode,
@@ -2815,12 +2817,13 @@ export default function Onboarding() {
                 </summary>
                 <p>
                   Height, weight and your age estimate starting calories, and
-                  your age sets your heart-rate zones. Your year of birth is
-                  never shown on your profile. The initial activity estimate
-                  uses planned lifting frequency; running is accounted for as
-                  you log it. “Prefer not to say” uses the midpoint of the male
-                  and female calculations. These are estimates you can adjust in
-                  Settings.
+                  your age sets your heart-rate zones. If you lift, your weight,
+                  sex and age also set how heavy your first weights are. Your
+                  year of birth is never shown on your profile. The initial
+                  activity estimate uses planned lifting frequency; running is
+                  accounted for as you log it. “Prefer not to say” uses the
+                  midpoint of the male and female calculations. These are
+                  estimates you can adjust in Settings.
                 </p>
               </details>
               <div className="space-y-3">

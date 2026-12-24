@@ -190,10 +190,12 @@ export interface PlanBuilderInput {
    */
   previousSessionMinutes?: number;
 
-  /** Bodyweight (kg) + sex — seed bodyweight-relative cold-start starting loads
-   *  (D-LIFT-5). Optional: when absent the engine keeps its hardcoded defaults. */
+  /** Bodyweight (kg), sex and age in years: seed bodyweight-relative
+   *  cold-start starting loads (D-LIFT-5). Optional: with no bodyweight the
+   *  plan starts from the bar; with no age nothing is taken off. */
   bodyweightKg?: number;
   sex?: string;
+  age?: number;
 
   /** Number of lift days the user wants per week. */
   liftDays: number;
@@ -480,6 +482,7 @@ type LiftProgramInput = Pick<
   | "previousSessionMinutes"
   | "bodyweightKg"
   | "sex"
+  | "age"
   | "liftDays"
   | "runMode"
   | "weeklyRunDays"
@@ -514,6 +517,7 @@ function buildLiftProgram(
     weightKg: input.bodyweightKg,
     experience: input.experience,
     sex: input.sex,
+    age: input.age,
     liftingWeightUnit:
       input.existingState?.settings?.loadUnit ?? input.loadUnit,
   });
@@ -918,6 +922,7 @@ export type FreshLiftAnswers = Pick<
   | "sessionMinutes"
   | "bodyweightKg"
   | "sex"
+  | "age"
   | "liftDays"
   | "equipment"
   | "barbellAtHome"

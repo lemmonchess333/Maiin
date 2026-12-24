@@ -921,6 +921,10 @@ export function simulateLiftSeason(
       experience: answers.experience,
       weightKg: answers.weightKg,
       gender: answers.gender,
+      // Setup's own save: the year of birth, once typed (Onboarding.tsx).
+      ...(answers.birthYearText
+        ? { birthYear: Number(answers.birthYearText) }
+        : {}),
       // Setup saves it with the plan (Onboarding.tsx): a new runner's first
       // weeks read it when a plan is rebuilt (`profileNewRunnerUntil`).
       runFrequency: answers.runFrequency,
