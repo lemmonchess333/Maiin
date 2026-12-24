@@ -1,4 +1,4 @@
-import BrandMark from "@/components/ui/BrandMark";
+import SiteMark from "@/website/chrome/SiteMark";
 import { APPLE_CREDIT } from "@/website/AppStoreBadge";
 import SiteLink from "@/website/chrome/SiteLink";
 import { BUYING_LINKS, FOOT_COLUMNS } from "@/website/chrome/footPages";
@@ -64,7 +64,7 @@ export default function SiteFooter({
         <div className="site-foot-top">
           <div className="mb-10">
             <p className="flex items-center gap-2.5">
-              <BrandMark className="h-[24px]" />
+              <SiteMark height={24} />
               <span className="ds-wordmark">Tropos</span>
             </p>
             <p className="mt-4 max-w-[17em] text-muted-foreground">

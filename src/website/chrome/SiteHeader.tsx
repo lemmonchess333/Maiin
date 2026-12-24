@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import BrandMark from "@/components/ui/BrandMark";
+import SiteMark from "@/website/chrome/SiteMark";
 import { APP_STORE_URL } from "@/lib/publicLinks";
 import { clsx } from "clsx";
 import SiteLink from "@/website/chrome/SiteLink";
@@ -79,7 +79,7 @@ export default function SiteHeader({
       aria-label="Tropos home"
       fullLoad={variant === "buying"}
     >
-      <BrandMark className="h-[26px]" />
+      <SiteMark height={26} />
       <span className="ds-wordmark">Tropos</span>
     </SiteLink>
   );

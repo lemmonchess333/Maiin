@@ -179,6 +179,24 @@ async function check(page: Page, address: string): Promise<string[]> {
       () => document.documentElement.scrollWidth > window.innerWidth
     );
     if (wide) problems.push("wider than the screen");
+    // One that is wider than its column but not the screen: a card or a
+    // line of text in the margin, which nothing scrolls to give away.
+    const inMargin = await page.evaluate(() => {
+      if (window.innerWidth > 393) return [];
+      const text = "main :is(h1, h2, h3, p, .site-card, .site-button)";
+      return [...document.querySelectorAll<HTMLElement>(text)]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          if (box.width < 2 || box.right <= window.innerWidth - 12)
+            return false;
+          for (let up = el.parentElement; up; up = up.parentElement)
+            if (/auto|scroll/.test(getComputedStyle(up).overflowX))
+              return false;
+          return true;
+        })
+        .map((el) => el.innerText.slice(0, 40).replace(/\s+/g, " "));
+    });
+    for (const words of inMargin) problems.push(`in the margin: "${words}"`);
     for (const src of await brokenPictures(page))
       problems.push(`picture did not load: ${src}`);
   } catch (error) {

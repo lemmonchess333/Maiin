@@ -244,6 +244,15 @@
   .site-price-option + .site-price-option {
     margin-top: 8px;
   }
+  @media (max-width: 359px) {
+    .site-price {
+      padding: 8px;
+    }
+    .site-price-option {
+      column-gap: 8px;
+      padding: 14px 12px;
+    }
+  }
   /* Both plans' terms are in the page, one drawn, so choosing the other
      needs no script and moves nothing. */
   .site-price-terms {
