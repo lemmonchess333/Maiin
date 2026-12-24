@@ -1,5 +1,12 @@
 import "./RouteFlight.css";
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { Pause, Play } from "lucide-react";
 import { clsx } from "clsx";
 import { formatClock } from "@/utils/formatters";
@@ -37,7 +44,9 @@ function mayStartItself(): boolean {
  * A finished run flown over the map: one film, with a line to drag to any
  * place in the run. Nothing of it is fetched before it is about to play:
  * within a screen of the window on a wide page, on the press on a phone.
- * It plays once and stops at the end.
+ * It plays once and stops at the end, which is also where it stands until
+ * it has played: the poster is the film's last frame, with the whole route
+ * drawn and the run's own figures.
  */
 export default function RouteFlight({
   film,
@@ -46,6 +55,7 @@ export default function RouteFlight({
   captions = [],
   about,
   className,
+  children,
 }: {
   film: { wide: FlightFilm; tall: FlightFilm };
   poster: { wide: string; tall: string };
@@ -56,23 +66,34 @@ export default function RouteFlight({
   /** What the film shows, for someone who cannot see it. */
   about: string;
   className?: string;
+  /** What stands over the top of the film. */
+  children?: ReactNode;
 }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
+  const clear = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
-  const [at, setAt] = useState(0);
+  const [at, setAt] = useState(1);
 
   const load = () => {
     const el = video.current;
-    if (!el || el.src) return el;
+    if (!el || el.childElementCount > 0) return el;
     const source = window.matchMedia("(min-width: 768px)").matches
       ? film.wide
       : film.tall;
-    el.src =
-      source.webm && el.canPlayType('video/webm; codecs="vp9"')
-        ? source.webm
-        : source.mp4;
+    el.preload = "auto";
+    // A browser that cannot read the first goes on to the second.
+    for (const [type, src] of [
+      ["video/webm", source.webm],
+      ["video/mp4", source.mp4],
+    ] as const) {
+      if (!src) continue;
+      const file = document.createElement("source");
+      file.type = type;
+      file.src = src;
+      el.append(file);
+    }
     return el;
   };
   const play = () => {
@@ -88,8 +109,12 @@ export default function RouteFlight({
     now.current = { load, play };
   });
   useEffect(() => {
-    const el = box.current;
-    if (!el || typeof IntersectionObserver === "undefined" || !mayStartItself())
+    if (
+      !box.current ||
+      !clear.current ||
+      typeof IntersectionObserver === "undefined" ||
+      !mayStartItself()
+    )
       return;
     const near = new IntersectionObserver(
       ([entry]) => {
@@ -101,19 +126,30 @@ export default function RouteFlight({
     );
     const seen = new IntersectionObserver(
       ([entry]) => {
-        if (entry.intersectionRatio < 0.5) return;
+        if (!entry.isIntersecting) return;
         seen.disconnect();
         now.current.play();
       },
       { threshold: 0.5 }
     );
-    near.observe(el);
-    seen.observe(el);
+    near.observe(box.current);
+    seen.observe(clear.current);
     return () => {
       near.disconnect();
       seen.disconnect();
     };
   }, []);
+
+  // The line and the figures keep up with the film, frame by frame.
+  useEffect(() => {
+    if (!playing) return;
+    let frame = requestAnimationFrame(function follow() {
+      const el = video.current;
+      if (el && el.duration > 0) setAt(el.currentTime / el.duration);
+      frame = requestAnimationFrame(follow);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
 
   const point =
     points[Math.min(points.length - 1, Math.round(at * (points.length - 1)))];
@@ -134,45 +170,42 @@ export default function RouteFlight({
         aria-describedby={`${id}-about`}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onTimeUpdate={(event) => {
-          const { currentTime, duration } = event.currentTarget;
-          if (duration > 0) setAt(currentTime / duration);
-        }}
+        onEnded={() => setAt(1)}
       />
       <p id={`${id}-about`} className="sr-only">
         {about}
       </p>
+      {children}
+      <div ref={clear} className="route-flight-clear" />
       <div className="route-flight-foot">
         <div className="site-container">
-          <p className="site-lede min-h-[2lh] max-w-[26em] font-semibold md:min-h-0">
+          <p className="site-lede flex min-h-[2lh] max-w-[26em] items-end font-semibold md:min-h-0">
             {caption?.line}
           </p>
-          <dl className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-2 tabular-nums">
+          <dl className="route-flight-figures">
             <div>
               <dt className="sr-only">Distance</dt>
               <dd className="site-figure">
                 {point.km.toFixed(2)}
-                <span className="ml-1.5 text-xl font-semibold tracking-normal">
-                  km
-                </span>
+                <small> km</small>
               </dd>
             </div>
             <div>
               <dt className="sr-only">Time</dt>
-              <dd className="text-2xl font-bold">
-                {formatClock(point.seconds)}
-              </dd>
+              <dd>{formatClock(point.seconds)}</dd>
             </div>
             <div>
               <dt className="sr-only">Pace</dt>
-              <dd className="text-2xl font-bold">
-                {formatClock(point.paceS)} /km
+              <dd>
+                {formatClock(point.paceS)}
+                <small> /km</small>
               </dd>
             </div>
             <div>
               <dt className="sr-only">Climb</dt>
-              <dd className="text-2xl font-bold">
-                {Math.round(point.climbM)} m climbed
+              <dd>
+                {Math.round(point.climbM)}
+                <small> m climbed</small>
               </dd>
             </div>
           </dl>
@@ -225,7 +258,7 @@ export default function RouteFlight({
               }}
             />
           </div>
-          <p className="site-small mt-2 flex flex-wrap gap-x-1.5">
+          <p className="site-small mt-2 flex flex-wrap items-center gap-x-1.5">
             Example run. Map
             <a
               href="https://openfreemap.org"

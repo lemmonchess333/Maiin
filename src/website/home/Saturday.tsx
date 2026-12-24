@@ -19,7 +19,7 @@ export default function Saturday() {
       <h3 className="site-h3">
         {film ? "Watch your run back in 3D" : "Every run, measured"}
       </h3>
-      <p className="site-lede text-muted-foreground">
+      <p className={film ? "site-lede" : "site-lede text-muted-foreground"}>
         {film
           ? "Every run you record outdoors can be flown over the real map afterwards, free. Save it as a video, or drag the line to go anywhere on the route."
           : "Pace, splits, climb and a map coloured by how fast you went."}
@@ -43,15 +43,10 @@ export default function Saturday() {
     );
   return (
     <DayChapter day="sat" word="Saturday" className="dark site-dark pb-0!">
-      <div className="site-container">
-        {name}
-        {words}
-      </div>
       <Suspense>
         {" "}
         <RouteFlight
           {...film}
-          className="mt-8 md:mt-12"
           captions={[
             {
               km: 0,
@@ -70,7 +65,12 @@ export default function Saturday() {
               line: `${capital(inWords(EXAMPLE.weeksToRace))} weeks to the start line.`,
             },
           ]}
-        />
+        >
+          <div className="site-container saturday-over">
+            {name}
+            {words}
+          </div>
+        </RouteFlight>
       </Suspense>
     </DayChapter>
   );

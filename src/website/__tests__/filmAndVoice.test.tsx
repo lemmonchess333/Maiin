@@ -51,7 +51,10 @@ it("plays one coach at a time, fetched on the press", () => {
 it("asks for the flight on the press, and says where in the run it is", () => {
   const { container } = render(
     <RouteFlight
-      film={{ wide: { mp4: "wide.mp4" }, tall: { mp4: "tall.mp4" } }}
+      film={{
+        wide: { mp4: "wide.mp4" },
+        tall: { webm: "tall.webm", mp4: "tall.mp4" },
+      }}
       poster={{ wide: "wide.webp", tall: "tall.webp" }}
       points={[
         { km: 0, seconds: 0, paceS: 414, climbM: 0 },
@@ -66,13 +69,18 @@ it("asks for the flight on the press, and says where in the run it is", () => {
     />
   );
   const film = container.querySelector("video")!;
-  expect(film.getAttribute("src")).toBeNull();
+  expect(film.querySelector("source")).toBeNull();
   const line = screen.getByRole("slider", { name: "Place in the run" });
-  expect(line).toHaveAttribute("aria-valuetext", "0.0 km");
-  fireEvent.click(screen.getByRole("button", { name: "Play the flight" }));
-  expect(film.getAttribute("src")).toMatch(/\.mp4$/);
-  fireEvent.change(line, { target: { value: "1000" } });
+  // Unplayed, it stands at the finish, as its poster does.
   expect(line).toHaveAttribute("aria-valuetext", "10.0 km");
+  fireEvent.click(screen.getByRole("button", { name: "Play the flight" }));
+  expect(
+    [...film.querySelectorAll("source")].map((file) => file.getAttribute("src"))
+  ).toEqual(["tall.webm", "tall.mp4"]);
+  fireEvent.change(line, { target: { value: "0" } });
+  expect(line).toHaveAttribute("aria-valuetext", "0.0 km");
+  expect(screen.getByText("The start.")).toBeInTheDocument();
+  fireEvent.change(line, { target: { value: "1000" } });
   expect(screen.getByText("The end.")).toBeInTheDocument();
   expect(screen.getByText("1:09:00")).toBeInTheDocument();
 });

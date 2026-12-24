@@ -422,6 +422,28 @@
     gap: 10px 64px;
     margin-top: 28px;
   }
+  /* The film starts halfway down the day's name. */
+  #saturday .route-flight {
+    --film-top: min(10vw, 140px);
+  }
+  .saturday-over {
+    position: relative;
+    padding-bottom: 48px;
+  }
+  .saturday-over::before {
+    content: "";
+    position: absolute;
+    inset: var(--film-top) 0 0;
+    z-index: -1;
+    background: linear-gradient(
+      hsl(var(--background) / 0.55),
+      hsl(var(--background) / 0.78) 30% 70%,
+      transparent
+    );
+  }
+  .saturday-over .day-facts {
+    color: #fff;
+  }
 
   /* ─── Sunday ───────────────────────────────────────────────── */
   .review,

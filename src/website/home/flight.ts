@@ -2,7 +2,7 @@ import type { FlightFilm, FlightPoint } from "@/website/parts/RouteFlight";
 
 /**
  * The flight's film, once `src/website/film/` holds it: `flight-wide` and
- * `flight-tall`, each as .mp4, .webm and a .webp poster, and
+ * `flight-tall`, each as .mp4, .webm and a .webp poster of the last frame, and
  * `flight.json` with `{ about, points }` read from the run it was made
  * from. Null while any of them is missing, and the finished run is drawn
  * in its place.
