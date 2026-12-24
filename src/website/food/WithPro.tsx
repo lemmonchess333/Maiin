@@ -1,10 +1,10 @@
 import { ArrowRight } from "lucide-react";
-import rigatoni from "@/assets/pro-demo/rigatoni.webp?no-inline";
 import { SCAN_DEMO_RESULT as SCAN } from "@/components/paywall/scanDemoResult";
 import SiteLink from "@/website/chrome/SiteLink";
 import { AI_READS_A_DAY, PHOTO_WORDS } from "@/website/copy";
 import { TARGET_LINE } from "@/website/data/pro";
 import { inWords } from "@/website/home/facts";
+import PlatePhoto from "@/website/parts/PlatePhoto";
 import { grouped } from "@/website/parts/grouped";
 import { sitePage } from "@/website/sitePages";
 
@@ -80,13 +80,9 @@ export default function WithPro() {
 
         <figure className="photo-read">
           <span className="photo-read-frame">
-            <img
-              src={rigatoni}
+            <PlatePhoto
               alt="A plate of rigatoni with basil, close up."
-              width={900}
-              height={1200}
-              loading="lazy"
-              decoding="async"
+              sizes="(min-width: 768px) 680px, 140vw"
             />
           </span>
           <figcaption className="site-card">

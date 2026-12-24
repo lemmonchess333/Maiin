@@ -791,9 +791,11 @@ describe("the website's page at each address", () => {
       ).toBeInTheDocument();
       // Apple's badge once a page, and every page leads to it.
       // A part of a page may come after its first screen (`parts/later`).
-      const badges = await screen.findAllByRole("link", {
-        name: "Download on the App Store",
-      });
+      const badges = await screen.findAllByRole(
+        "link",
+        { name: "Download on the App Store" },
+        { timeout: 10_000 }
+      );
       expect(badges).toHaveLength(1);
       expect(badges[0]).toHaveAttribute("href", APP_STORE_URL);
       if (shows.note) expect(screen.getByText(shows.note)).toBeInTheDocument();

@@ -159,6 +159,11 @@
     list-style: none;
     cursor: pointer;
   }
+  /* Over a photograph its two lines need a ground of their own: street
+     lights run behind them on Running. */
+  .site-header[data-ground="photo"] .site-menu:not([open]) > summary {
+    background: hsl(var(--background) / 0.8);
+  }
   .site-menu > summary::-webkit-details-marker {
     display: none;
   }

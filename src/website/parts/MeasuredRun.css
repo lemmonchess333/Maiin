@@ -31,7 +31,7 @@
     letter-spacing: -0.025em;
     font-variant-numeric: tabular-nums;
   }
-  @media (min-width: 1024px) {
+  @media (min-width: 1200px) {
     .run-figures dd {
       font-size: 34px;
       line-height: 42px;

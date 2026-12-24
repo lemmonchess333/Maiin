@@ -24,3 +24,7 @@ the new row in the food log.
 Replace the photo and the numbers together, never one without the
 other. Meal photos a user takes stay on their device (Food9); this file
 is an app asset, not a user's photo.
+
+The website draws it too (`src/website/parts/PlatePhoto.tsx`), from this
+file and two smaller copies, `src/website/art/plate-240.webp` and
+`plate-640.webp`: this photo scaled to that width, WebP at quality 78 and 74. Make both again when this one is replaced.

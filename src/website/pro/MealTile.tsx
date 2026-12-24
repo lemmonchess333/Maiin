@@ -1,8 +1,8 @@
 import { Barcode, Search } from "lucide-react";
-import rigatoni from "@/assets/pro-demo/rigatoni.webp?no-inline";
 import { SCAN_DEMO_RESULT } from "@/components/paywall/scanDemoResult";
 import { FOOD_LOG } from "@/website/data/food";
 import type { SiteMeal } from "@/website/data/types";
+import PlatePhoto from "@/website/parts/PlatePhoto";
 import { grouped } from "@/website/parts/grouped";
 import Swap from "@/website/pro/Swap";
 
@@ -42,13 +42,9 @@ export default function MealTile() {
       }
       pro={
         <div className="pro-plate">
-          <img
-            src={rigatoni}
+          <PlatePhoto
             alt="A plate of rigatoni with prawns on a restaurant table."
-            width={900}
-            height={1200}
-            loading="lazy"
-            decoding="async"
+            sizes="(min-width: 768px) 616px, 100vw"
           />
           <div className="pro-plate-read">
             <p>

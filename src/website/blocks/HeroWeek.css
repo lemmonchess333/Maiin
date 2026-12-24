@@ -190,7 +190,8 @@
       grid-column: 1 / -1;
     }
     .hero-day[data-first] > a {
-      height: 300px;
+      /* Tall enough, at any width, that the crop keeps the whole face. */
+      height: 45vw;
       padding: 0 24px 24px;
     }
     .hero-day[data-first] .hero-day-name {
@@ -203,7 +204,12 @@
   }
 
   @media (min-width: 1200px) {
+    /* A day's own width, worked out from the week's, so its words are laid
+       out once for both states at every width. */
     .hero-week {
+      --closed: calc((100cqw - 48px) / 8.44 - 32px);
+      --opened: calc((100cqw - 48px) * 2.44 / 8.44 - 32px);
+      container-type: inline-size;
       display: flex;
       height: clamp(320px, calc(100vh - 492px), 480px);
     }
@@ -244,10 +250,10 @@
       grid-row: 1;
     }
     .hero-day-short {
-      width: 132px;
+      width: var(--closed);
     }
     .hero-day-more {
-      width: 352px;
+      width: var(--opened);
     }
     .hero-day-line {
       white-space: normal;
@@ -270,12 +276,13 @@
     .hero-day[data-open] .hero-day-short {
       opacity: 0;
     }
+    .hero-day .hero-day-short .site-session,
     .hero-day[data-first] .hero-day-short .site-session {
-      font-size: 26px;
+      font-size: clamp(20px, 1.87cqw, 28px);
     }
     .hero-day-more .site-session,
     .hero-day[data-first] .hero-day-more .site-session {
-      font-size: 44px;
+      font-size: clamp(35px, 3.1cqw, 44px);
     }
     .hero-set {
       display: grid;
@@ -304,7 +311,7 @@
       position: absolute;
       right: 0;
       bottom: 0;
-      width: 168px;
+      width: min(168px, 10.5cqw);
       height: auto;
     }
   }

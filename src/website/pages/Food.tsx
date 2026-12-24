@@ -1,10 +1,10 @@
 import "./Food.css";
 // The parts below come with their scripts later; their styles come now.
 import "@/website/parts/FoodRing.css";
-import rigatoni from "@/assets/pro-demo/rigatoni.webp?no-inline";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import DailyTarget from "@/website/food/DailyTarget";
+import PlatePhoto from "@/website/parts/PlatePhoto";
 import SportOpening from "@/website/lifting/SportOpening";
 import later from "@/website/parts/later";
 import { sitePage } from "@/website/sitePages";
@@ -29,13 +29,10 @@ export default function Food() {
         lede="A daily target with protein, carbs and fat, worked out from your body, your goal and how active you are."
         picture={
           <>
-            {/* The owner's own photograph (`src/assets/pro-demo/README.md`). */}
-            <img
-              src={rigatoni}
+            <PlatePhoto
               alt="Two plates of pasta on a wooden table by a candle."
-              width={900}
-              height={1200}
-              fetchPriority="high"
+              sizes="(min-width: 768px) 700px, 100vw"
+              priority
               className="food-opening-photo"
             />
             <DailyTarget />

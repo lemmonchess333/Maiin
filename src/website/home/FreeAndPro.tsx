@@ -1,9 +1,9 @@
 import { ArrowRight } from "lucide-react";
-import rigatoni from "@/assets/pro-demo/rigatoni.webp?no-inline";
 import SiteLink from "@/website/chrome/SiteLink";
 import { FREE_DAYS, PRICES } from "@/website/copy";
 import type { DayKey } from "@/website/data/types";
 import { WEEK6, inWords } from "@/website/home/facts";
+import PlatePhoto from "@/website/parts/PlatePhoto";
 import SportPhoto from "@/website/parts/SportPhoto";
 import { DAY_NAME } from "@/website/parts/weekDays";
 import type { SitePhotoName } from "@/website/photos";
@@ -47,14 +47,7 @@ export default function FreeAndPro() {
           ))}
           <li data-pro="">
             <span className="free-thumb">
-              <img
-                src={rigatoni}
-                alt=""
-                width={900}
-                height={1200}
-                loading="lazy"
-                decoding="async"
-              />
+              <PlatePhoto alt="" sizes="160px" />
             </span>
             <span>
               <span className="sr-only">A photo of dinner, read: </span>

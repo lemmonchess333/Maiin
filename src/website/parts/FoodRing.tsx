@@ -46,7 +46,7 @@ export default function FoodRing({
 }) {
   return (
     <div className={clsx("site-card p-5 md:p-7", className)}>
-      {title && <p className="text-base text-muted-foreground">{title}</p>}
+      {title && <p className="mb-3 text-base text-muted-foreground">{title}</p>}
       <div className="food-ring-dial" style={share(left.kcal, target.kcal)}>
         <svg viewBox="20 20 320 292" aria-hidden="true">
           <circle

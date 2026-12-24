@@ -1,12 +1,12 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { Barcode, Camera, Mic } from "lucide-react";
-import rigatoni from "@/assets/pro-demo/rigatoni.webp?no-inline";
 import { SCAN_DEMO_RESULT as SCAN } from "@/components/paywall/scanDemoResult";
 import { AI_READS_A_DAY, PHOTO_WORDS, TYPED_FREE } from "@/website/copy";
 import { FOOD_LEFT, FOOD_LOG, WHAT_FITS } from "@/website/data/food";
 import type { SiteMacros } from "@/website/data/types";
 import DayChapter, { DayName } from "@/website/home/DayChapter";
 import { FOOD_TARGET, sessionOn } from "@/website/home/facts";
+import PlatePhoto from "@/website/parts/PlatePhoto";
 import Choice from "@/website/parts/Choice";
 import FoodRing from "@/website/parts/FoodRing";
 import { grouped } from "@/website/parts/grouped";
@@ -69,11 +69,9 @@ function Composer({
   if (way === "photo")
     return (
       <figure key={way} className="site-card composer composer-photo">
-        <img
-          src={rigatoni}
+        <PlatePhoto
           alt="A plate of rigatoni with prawns, from above."
-          width={900}
-          height={1200}
+          sizes="(min-width: 768px) 424px, 100vw"
         />
         <figcaption>
           <p className="flex items-baseline justify-between gap-3">
