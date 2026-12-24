@@ -1158,3 +1158,14 @@ Benchmarked against Runna, Hevy, and Strava:
 - **One of each part.** One mark and one tile for an option in a list, one line between rows, one switch (48 × 28 with a 44 px target), one press per size of thing.
 - **A tab opened again is there at once.** What a screen reads stays open for five minutes after it is left and closes when the account changes, so Food's wheel no longer empties and fills on every visit.
 - **Dark did not change,** but for the switch's size, the text sizes, icon strokes and the parts above that say both themes. `darkUnchanged.test.ts` holds every one of its colours.
+
+### 14am. The front door: setup, sign-in, the offer and the legal pages (24 December 2026)
+
+- **Why.** Setup's tiles were pale figures on pale grey in light, its Back was a grey button beside Continue, its plan reveal was a card with a photograph in it, and the last screen asked for a name after the plan it had just celebrated. The offer after setup put two paragraphs of small print between what Pro adds and what it costs, so on an iPhone the second plan was cut by the footer.
+- **One dark tile for every drawing,** in both themes: the figures are drawn for a dark ground. Run + strength is the runner beside the lifter.
+- **One header.** Back at the left, the chapter's name, and the way out at the right, over the five segments. Continue stands alone, full width, and the line over it says what is still missing in the order it is asked. The line's place is kept, so Continue does not move.
+- **The name is asked first on About you's numbers,** as "What should we call you?". The review shows it among the answers. A draft that reaches the review without one goes back to the field.
+- **The plan reveal opens on a photograph** behind the header, with the plan's name on it, and the page rises over its foot as Home's does. The week is seven bars that rise once, in Home's week's shape. The first lift or run is not listed twice: a card under the week shows it only where the week does not open on it.
+- **Runs per week is six numbers to tap,** 2 to 7, where it was a slider.
+- **The offer.** What Pro adds, then the two plans whole, then the free trial's days and the small print. The yearly plan is first, with the app's own radio.
+- **The legal pages have a bar** that stays, with the way back and the page's name once its title has gone, and the two long ones list their sections under the title. Settings › Support & legal opens the help page, says the address once, and shows a chevron only on a row that opens a page.

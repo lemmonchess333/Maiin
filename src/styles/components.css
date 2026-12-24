@@ -795,7 +795,9 @@ select.ds-input:focus {
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  /* The button is a step away from the words it follows: at 10px it read as
+     a fourth line of them. */
+  gap: 20px;
 }
 .welcome-copy::before {
   content: "";
@@ -1452,6 +1454,56 @@ html.launching [data-brand-mark] {
     rgb(0 0 0 / 0.64) 54%,
     rgb(0 0 0 / 0.28) 100%
   );
+}
+
+/* Setup's plan reveal and Save your plan (Onboarding): the plan's photograph
+   across the top of the screen, from behind the clock, with setup's own
+   header on it and the page coming up over its foot, as Home's does. */
+.reveal-hero {
+  position: relative;
+  isolation: isolate;
+  /* The page's shoulder is the space under it. */
+  margin: 0 -16px;
+}
+.reveal-hero__stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 32px;
+  min-height: calc(304px + max(1rem, var(--safe-top)));
+  padding: max(1rem, var(--safe-top)) 16px 40px;
+}
+.reveal-hero--short .reveal-hero__stage {
+  gap: 20px;
+  min-height: calc(212px + max(1rem, var(--safe-top)));
+}
+.reveal-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 25px;
+  border-radius: 24px 24px 0 0;
+  background: hsl(var(--background));
+  pointer-events: none;
+}
+/* What scrolls passes under the clock: dark while the photograph is there,
+   the page's own colour after it, nothing at rest. */
+.reveal-clock {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--safe-top);
+  margin-bottom: calc(-1 * var(--safe-top));
+  background: hsl(var(--background));
+  pointer-events: none;
+}
+:root[data-cover] .reveal-clock {
+  background: hsl(var(--stage) / 0.84);
+}
+:root[data-cover="top"] .reveal-clock {
+  opacity: 0;
 }
 
 /* The ground a drawn figure stands on: a short, flat shadow under its

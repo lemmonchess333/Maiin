@@ -160,6 +160,12 @@ code can hold that it should not, and what would make it explicit.
   (`onSignedOutAgreementLapsed`), from the step it is on. They last two
   days, and go on sign-out and when any account appears without the mark
   (`accountAppeared`).
+- **Since 24 December 2026.** The name is asked on the numbers step, first,
+  and that step waits for it. `nameAsked` (the missing name has been said) and
+  `nameWanted` (a ref: the review sent the person back, so the field takes
+  focus once) belong to it. What it can hold: a draft at the review with no
+  name, saved before then or left by an Apple account whose name has not
+  landed; Start my plan and Continue go back to the field.
 - **Explicit form.** One reducer over `OnboardingDraft` and a pure module for
   validity and the payload. Candidate A4.
 

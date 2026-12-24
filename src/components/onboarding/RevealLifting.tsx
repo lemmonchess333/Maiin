@@ -32,18 +32,17 @@ export default function RevealLifting({
       {lifts.length > 0 && (
         <ul
           aria-label="Where your main lifts start"
-          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6.5rem),1fr))] gap-2"
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-3"
         >
           {lifts.map((lift) => (
-            <li
-              key={lift.name}
-              className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-muted/40 p-2.5"
-            >
+            <li key={lift.name} className="flex min-w-0 flex-col gap-0.5">
+              {/* The weight first, so three of them stand on one line
+                  whatever the names wrap to. */}
+              <span className="text-xl font-figure font-bold">
+                {formatLoad(lift.kg, unit)}
+              </span>
               <span className="text-xs text-muted-foreground break-words">
                 {lift.name}
-              </span>
-              <span className="text-lg font-figure font-bold tabular-nums">
-                {formatLoad(lift.kg, unit)}
               </span>
             </li>
           ))}

@@ -168,6 +168,9 @@ test.describe("the first run, as a new person meets it", () => {
         .waitFor({ state: "visible" });
       await shoot("setup-about-you-empty", true);
       await page
+        .getByRole("textbox", { name: SETUP.name, exact: true })
+        .fill("Sam");
+      await page
         .getByRole("textbox", { name: SETUP.weight, exact: true })
         .fill("72");
       await page
@@ -182,13 +185,7 @@ test.describe("the first run, as a new person meets it", () => {
         .fill("1994");
       await shoot("setup-about-you", true);
       await next();
-      await page
-        .getByRole("textbox", { name: SETUP.name, exact: true })
-        .waitFor({ state: "visible" });
-      await shoot("setup-review-empty", true);
-      await page
-        .getByRole("textbox", { name: SETUP.name, exact: true })
-        .fill("Sam");
+      await button(page, SETUP.saveNext).waitFor({ state: "visible" });
       await shoot("setup-review", true);
       await button(page, SETUP.saveNext).click();
 

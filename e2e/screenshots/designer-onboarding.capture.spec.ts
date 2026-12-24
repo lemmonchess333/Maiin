@@ -96,6 +96,7 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   await page.getByRole("button", { name: "I agree", exact: true }).click();
   await page.getByRole("button", { name: "None", exact: true }).click();
   await next();
+  await page.getByLabel("What should we call you?").fill("My training name");
   await page.getByRole("radio", { name: "lb", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Weight (lb)", exact: true })
@@ -128,13 +129,12 @@ test("free running, typed metrics, editable review and recoverable commit", asyn
   await page
     .getByRole("button", { name: "Back to review", exact: true })
     .click();
-  await page.getByLabel("Your public display name").fill("My training name");
   await page.reload();
   await answers.click();
   await expect(page.getByText("3 per week")).toBeVisible();
-  await expect(page.getByLabel("Your public display name")).toHaveValue(
-    "My training name"
-  );
+  await expect(
+    page.getByText("My training name", { exact: true })
+  ).toBeVisible();
   // The capture rig has no callable emulator. Intercept the boundary to verify
   // failure recovery; no production writes and no fake success screen.
   let requests = 0;

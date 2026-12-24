@@ -337,9 +337,10 @@ describe("onboarding chapters and commit", () => {
     // The name is public, so it meets the filter posts and comments do.
     saveOnboardingDraft("setup-test", { ...draft, displayName: "shit head" });
     open();
-    expect(screen.getByText(OBJECTIONABLE_NAME_MESSAGE)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
     expect(complete).not.toHaveBeenCalled();
+    // Start goes back to where the name is asked, and says why there.
+    expect(screen.getByText(OBJECTIONABLE_NAME_MESSAGE)).toBeInTheDocument();
     expect(screen.getByLabelText(SETUP.name)).toHaveFocus();
   });
   it("shows the server's own sentence when it refuses the display name", async () => {
@@ -588,6 +589,15 @@ describe("activity-relevant setup", () => {
     fireEvent.change(screen.getByLabelText(SETUP.birthYear), {
       target: { value: "1995" },
     });
+    // The name is this step's too, and is never taken from the address.
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(screen.getByText("Set your name to continue.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(SETUP.name), {
+      target: { value: "Test runner" },
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled()
+    );
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(
       screen.getByRole("region", { name: "First run preview" })
@@ -598,7 +608,7 @@ describe("activity-relevant setup", () => {
     expect(
       screen.queryByText("Next, save your plan to an account.")
     ).not.toBeInTheDocument();
-    const openWeek = screen.getByRole("region", { name: "Your week shape" });
+    const openWeek = screen.getByRole("region", { name: "Your week" });
     expect(openWeek).toHaveTextContent("Just log runs");
     expect(openWeek).not.toHaveTextContent("0 lifts");
     expect(
@@ -611,9 +621,6 @@ describe("activity-relevant setup", () => {
       within(openWeek).getByRole("button", { name: "Mon: open day" })
     );
     expect(openWeek).toHaveTextContent("Mon · Run when it suits you.");
-    fireEvent.change(screen.getByLabelText(SETUP.name), {
-      target: { value: "Test runner" },
-    });
     fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
     const payload = complete.mock.calls[0][0];
@@ -706,9 +713,13 @@ describe("inspect the generated week", () => {
     for (const exercise of updated.exercises)
       expect(within(preview).getByText(exercise.name)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back to review" }));
+    // The review's week opens on the first lift, so no card repeats it.
+    expect(screen.getByRole("region", { name: "Your week" })).toHaveTextContent(
+      updated.exercises[0].name
+    );
     expect(
-      screen.getByRole("region", { name: "First lift preview" })
-    ).toHaveTextContent(updated.exercises[0].name);
+      screen.queryByRole("region", { name: "First lift preview" })
+    ).not.toBeInTheDocument();
     builder.mockRestore();
   });
 
@@ -1357,9 +1368,7 @@ describe("where the draft week is worth showing", () => {
   it("is open on the final review", () => {
     saveOnboardingDraft("setup-test", { ...draft, step: 7 });
     open();
-    expect(
-      screen.getByRole("region", { name: "Your week shape" })
-    ).toBeVisible();
+    expect(screen.getByRole("region", { name: "Your week" })).toBeVisible();
   });
 
   it("is optional on the setup step", () => {
@@ -1527,7 +1536,11 @@ describe("new runners", () => {
     reachRunStep();
     fireEvent.click(screen.getByRole("button", { name: /New to running/ }));
     fireEvent.click(screen.getByRole("radio", { name: /race plan/i }));
-    expect(screen.getByLabelText("Runs per week")).toHaveAttribute("min", "2");
+    expect(
+      within(screen.getByRole("radiogroup", { name: "Runs per week" }))
+        .getAllByRole("radio")
+        .map((radio) => radio.textContent)
+    ).toEqual(["2", "3", "4", "5", "6", "7"]);
   });
 
   it("recommends three runs a week for a marathon", () => {
@@ -1877,7 +1890,7 @@ describe("setup, by the names the journeys use", () => {
       })
     );
     expect(
-      screen.getByRole("slider", { name: SETUP.runsPerWeek })
+      within(group(SETUP.runsPerWeek)).getByRole("radio", { name: "3" })
     ).toBeInTheDocument();
     for (const distance of SETUP_OPTIONS.raceDistances)
       expect(
@@ -1918,6 +1931,9 @@ describe("setup, by the names the journeys use", () => {
     fireEvent.click(screen.getByRole("button", { name: SETUP.noInjuries }));
     next();
 
+    fireEvent.change(screen.getByRole("textbox", { name: SETUP.name }), {
+      target: { value: "Journey tester" },
+    });
     fireEvent.change(screen.getByRole("textbox", { name: SETUP.weight }), {
       target: { value: "80" },
     });
@@ -1934,15 +1950,11 @@ describe("setup, by the names the journeys use", () => {
     fireEvent.change(screen.getByRole("textbox", { name: SETUP.birthYear }), {
       target: { value: "1995" },
     });
-    next();
-
-    fireEvent.change(screen.getByRole("textbox", { name: SETUP.name }), {
-      target: { value: "Journey tester" },
-    });
     // The name waits for the word filter, which loads from the first step.
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: SETUP.start })).toBeEnabled()
+      expect(screen.getByRole("button", { name: SETUP.continue })).toBeEnabled()
     );
+    next();
     // R5: the race plan starts from the running given.
     fireEvent.click(screen.getByRole("button", { name: SETUP.start }));
     await waitFor(() => expect(complete).toHaveBeenCalledOnce());
@@ -2033,25 +2045,43 @@ describe("the year of birth", () => {
 
 /* The public name is shown on the profile and found by search, so it is
    one the person gives: an email account's field starts empty, never from
-   the address, and Start my plan asks for it. */
-describe("the public name, at the review", () => {
+   the address. It is asked first on About you's numbers, before there is a
+   plan to hold back, and the review shows it among the answers. */
+describe("the public name, on the numbers step", () => {
   const nameField = () => screen.getByLabelText(SETUP.name);
 
   it("starts empty for an email account, with nothing wrong said yet", () => {
-    saveOnboardingDraft("setup-test", { ...draft, displayName: undefined });
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      step: 5,
+      displayName: undefined,
+    });
     open();
     expect(nameField()).toHaveValue("");
     expect(nameField()).toHaveAttribute("aria-invalid", "false");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: SETUP.continue })).toBeDisabled();
   });
 
   it("drops the address-made name a draft saved before", () => {
-    saveOnboardingDraft("setup-test", { ...draft, displayName: "test" });
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      step: 5,
+      displayName: "test",
+    });
     open();
     expect(nameField()).toHaveValue("");
   });
 
-  it("asks for it at Start my plan, and goes on once it is given", async () => {
+  it("is on the review among the answers, and leads back to its question", () => {
+    saveOnboardingDraft("setup-test", draft);
+    open();
+    expect(screen.queryByLabelText(SETUP.name)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit name" }));
+    expect(nameField()).toHaveValue(draft.displayName);
+  });
+
+  it("is asked for when a draft reaches the review without one, and goes on once given", async () => {
     saveOnboardingDraft("setup-test", { ...draft, displayName: undefined });
     open();
     fireEvent.click(screen.getByRole("button", { name: SETUP.start }));
@@ -2068,6 +2098,7 @@ describe("the public name, at the review", () => {
 
     fireEvent.change(nameField(), { target: { value: "  Sam  " } });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Back to review" }));
     fireEvent.click(screen.getByRole("button", { name: SETUP.start }));
     await waitFor(() => expect(complete).toHaveBeenCalledOnce());
     expect(complete.mock.calls[0][0].profileData.displayName).toBe("Sam");
@@ -2826,7 +2857,7 @@ describe("the exercise warning", () => {
     open();
     const warning = screen.getByText(EXERCISE_WARNING);
     expect(
-      follows(screen.getByLabelText("Your public display name"), warning)
+      follows(screen.getByRole("region", { name: "Your week" }), warning)
     ).toBe(true);
     expect(
       follows(warning, screen.getByRole("button", { name: "Start my plan" }))

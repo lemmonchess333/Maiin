@@ -105,7 +105,9 @@ or coloured `rgba()` into components.
 - **Picked looks one way.** On a track (`SegmentedControl`), a raised plate, white in
   light, under the one bold label. In a list of options, `optionTile(picked)`
   with an `OptionMark`: a grey tile, or a white one with a solid line and a
-  filled mark. A loose chip or day is a filled pill. Never a sport's tint: it
+  filled mark. Options that stand on the page itself (setup, the two Pro
+  plans) take `optionTile(picked, "page")`, white before they are picked too.
+  A loose chip or day is a filled pill. Never a sport's tint: it
   says "running" where it means "chosen".
 
 ---
@@ -273,7 +275,7 @@ durations (pinned by `motionCurves.test.ts`):
 Use `src/components/ui/` primitives instead of hand-rolled markup (live visual
 reference at `/dev/ui`):
 
-- **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px), `IconButton` (44 px square, requires `aria-label`), `BackButton` (the one way back from a pushed page: a chevron on the page's margin, with the name of where it goes when there is room; an `X` only closes something that rose), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
+- **Actions:** `Button` (`primary`/`neutral`, `secondary`, `destructive`, `ghost`, `outline`, `sport`, `sport-tinted`, `lifting-tinted`, `nutrition`, `nutrition-tinted`; default `md` 44 px, `lg` 52 px), `IconButton` (44 px square, requires `aria-label`), `DisclosureSummary` (a `<details>`' own summary, with our chevron; the `<details>` takes `group`), `BackButton` (the one way back from a pushed page: a chevron on the page's margin, with the name of where it goes when there is room; an `X` only closes something that rose), `RunControlButton`, `link-standalone` (with trailing chevron) / `link-inline` (underlined).
 - **Surfaces & headings:** `PageShell` (route title at `text-h1`), `Card` (`hero` / `flat` / `compact`), `.ds-card-interactive` (on real `<button>`/`<a>` only), `SectionHeading` (`page` 32 px / `section` 20 px / `compact` 17 px), `SectionLabel` (13 px caption).
 - **Inputs & navigation:** `.ds-input`, `Select`, `Toggle`, `RangeInput`, `SegmentedControl` (pill track default, `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
 - **Overlays & feedback:** `BottomSheet` (editing), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
@@ -333,6 +335,11 @@ reference at `/dev/ui`):
   the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). A run's panel is
   as tall as what it holds, its buttons never scroll away, and the map keeps
   the runner in the part still showing (§14ag).
+- **Setup** (`docs/DESIGN_DECISIONS.md` §14am): Back, the chapter's name and
+  the way out in one row over five segments, and Continue alone at the foot,
+  full width, with one steady line above it saying what is missing. A drawing
+  stands on a dark tile in both themes. The plan reveal and Save your plan are
+  a photograph behind the header with the page rising over its foot.
 - **Maps:** every map built on the dark basemap calls `dressBasemap`
   (`src/lib/basemap.ts`), which lifts its roads and names off the ground.
 - **Wide screens (iPhone Duo):** a touch screen 800 px or wider (`split:`)

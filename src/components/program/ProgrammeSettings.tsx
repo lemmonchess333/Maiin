@@ -1283,7 +1283,6 @@ export default function ProgrammeSettings({
         <div className="px-4 py-4">
           <ChoiceRadioGroup<PrimaryGoal>
             ariaLabel="Training focus"
-            tone="neutral"
             options={FOCUS_OPTIONS}
             value={primaryGoal}
             onChange={(next) => {

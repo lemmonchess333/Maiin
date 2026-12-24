@@ -221,6 +221,9 @@ test.describe("onboarding screenshots", () => {
     // not advance on figures nobody entered. The frame is shot in that
     // as-arrived state, which is what a new account actually sees.
     await shootBoth(page, "onboarding-5-about-you");
+    await page
+      .getByRole("textbox", { name: SETUP.name, exact: true })
+      .fill("Capture tester");
     await page.getByLabel("Weight (kg)", { exact: true }).fill("81.5");
     await page.getByLabel("Height (cm)", { exact: true }).fill("175");
     await page
@@ -232,9 +235,6 @@ test.describe("onboarding screenshots", () => {
     // account would be made. Shot but NOT submitted (completeOnboarding is
     // a Cloud Function the capture emulators don't run).
     await shootBoth(page, "onboarding-7-confirm");
-    await page
-      .getByRole("textbox", { name: SETUP.name, exact: true })
-      .fill("Capture tester");
     await page
       .getByRole("button", { name: SETUP.saveNext, exact: true })
       .click();
