@@ -704,12 +704,12 @@ describe("Upgrade — a storefront that does not charge in pounds", () => {
     ).toContain("$39.99 a year");
     const cards = screen.getAllByRole("radio");
     expect(cards.map((c) => c.textContent)).toEqual([
-      expect.stringContaining("$4.99/month"),
       expect.stringContaining("$39.99/year"),
+      expect.stringContaining("$4.99/month"),
     ]);
-    // The per-week anchors and the saving are this storefront's own.
-    for (const card of cards) expect(card.textContent).toMatch(/\/wk/);
-    expect(cards[1].textContent).toContain("Save 33%");
+    // The year's monthly figure and the saving are this storefront's own.
+    expect(cards[0].textContent).toMatch(/3[.,]33.*a month/);
+    expect(cards[0].textContent).toContain("Save 33%");
     expect(container.textContent).not.toContain("£");
   });
 

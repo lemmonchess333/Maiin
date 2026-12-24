@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
-import { weeklyPriceLabel, type PlanId, type ProPlan } from "@/lib/proPlans";
+import { perMonthLabel, type PlanId, type ProPlan } from "@/lib/proPlans";
 
 /**
  * PlanPicker — the monthly / yearly radiogroup, once.
@@ -13,8 +13,8 @@ import { weeklyPriceLabel, type PlanId, type ProPlan } from "@/lib/proPlans";
  *
  * Prices come in via `plans` (Apple-localised on the RC build through
  * `useProPlanPrices`), never from here — this component knows nothing
- * about money beyond how to lay it out. The weekly figure is worked out
- * from each plan's own price and currency (`weeklyPriceLabel`).
+ * about money beyond how to lay it out. What the year comes to a month is
+ * worked out from the plan's own price and currency (`perMonthLabel`).
  */
 interface Props {
   plans: ProPlan[];
@@ -65,7 +65,7 @@ export default function PlanPicker({
         const isSelected = selectedPlan === plan.id;
         // In the plan's own currency, or nothing: never pounds beside a
         // dollar price.
-        const weekly = weeklyPriceLabel(plan);
+        const perMonth = perMonthLabel(plan);
         return (
           <button
             key={plan.id}
@@ -116,21 +116,15 @@ export default function PlanPicker({
                   <p className="text-sm font-semibold text-foreground leading-tight">
                     {plan.label}
                   </p>
-                  {plan.topBadge ? (
+                  {plan.savingsLabel ? (
                     <span className="text-micro px-2 py-0.5 rounded-full bg-primary-strong text-primary-foreground font-semibold">
-                      {plan.topBadge}
+                      {plan.savingsLabel}
                     </span>
                   ) : null}
                 </div>
-                {plan.savingsLabel ? (
-                  <p className="text-xs font-medium text-foreground mt-0.5">
-                    {plan.savingsLabel}
-                  </p>
-                ) : (
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Billed {plan.billingFrequency}
-                  </p>
-                )}
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Billed {plan.billingFrequency}
+                </p>
               </div>
             </div>
 
@@ -141,11 +135,11 @@ export default function PlanPicker({
                   {plan.period}
                 </span>
               </p>
-              {/* Weekly anchoring (Sub3): both plans in the same per-week
-                  unit makes the annual saving legible. */}
-              {weekly ? (
+              {/* The year in the month's unit, under the price that is
+                  billed and smaller than it (Guideline 3.1.2). */}
+              {perMonth ? (
                 <p className="text-xs text-muted-foreground font-mono tabular-nums">
-                  {weekly}
+                  {perMonth}
                 </p>
               ) : null}
             </div>
