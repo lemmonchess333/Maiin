@@ -2818,6 +2818,9 @@ export function applyProgression(
           if (isTimed) {
             bumpBodyweightReps();
           } else if (actualReps >= repsTop) {
+            // The target is the top now, not where it stood: 30 done of
+            // 8 asked asked for 8 again next time (H4).
+            updated.reps = repsTop;
             atTop(`Hitting ${repsTop}+ reps`);
           } else {
             updated.reps = Math.min(repsTop, actualReps + 1);
@@ -2892,6 +2895,7 @@ export function applyProgression(
             if (isTimed) {
               bumpBodyweightReps();
             } else if (actualReps >= rangeMax) {
+              updated.reps = rangeMax;
               atTop(`Hitting ${rangeMax}+ reps`);
             } else {
               updated.reps = Math.min(rangeMax, actualReps + 1);

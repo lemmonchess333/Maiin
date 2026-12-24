@@ -104,7 +104,10 @@ import {
   lastSetsBySlot,
   type LastSet,
 } from "@/features/program/lastSets";
-import { startingSetRows } from "@/features/program/setStartValues";
+import {
+  startingSetRows,
+  type StartFrom,
+} from "@/features/program/setStartValues";
 import { swappedForToday } from "@/features/program/sessionSwap";
 import { followedWeight } from "@/features/program/sessionSets";
 import { loadContextFrom } from "@/features/program/startingLoads";
@@ -675,9 +678,7 @@ export default function WorkoutSession({
   }>({ open: false, swaps: [] });
   /** Last time's counted sets by exercise id, on any day, so a
    *  swapped-in exercise starts from its own. */
-  const lastSetsById = useRef(
-    new Map<string, { weight: number; reps: number }[]>()
-  );
+  const lastSetsById = useRef(new Map<string, StartFrom[]>());
   /** The same last sessions as `LastSet`s, for an added exercise's first
    *  weight (`addedLiftWeight`, as Train's Add reads them). */
   const lastSetsByExerciseRef = useRef<ReadonlyMap<string, readonly LastSet[]>>(
@@ -686,9 +687,7 @@ export default function WorkoutSession({
   /** Last time, once it has been read: each lift's sets in its own slot
    *  (or its exercise's, `lastSetsBySlot`). Null until then. */
   const [history, setHistory] = useState<{
-    lastOf: (
-      ex: ProgramExercise
-    ) => { weight: number; reps: number }[] | undefined;
+    lastOf: (ex: ProgramExercise) => StartFrom[] | undefined;
   } | null>(null);
   /** Bumped when rows are queued to start once `history` is in hand. */
   const [rowsQueued, setRowsQueued] = useState(0);
@@ -859,7 +858,7 @@ export default function WorkoutSession({
         (data) => data.completionId !== completionIdRef.current
       );
       const asRows = (sets: readonly LastSet[]) =>
-        sets.map(({ weightKg, reps }) => ({ weight: weightKg, reps }));
+        sets.map(({ weightKg, ...set }) => ({ ...set, weight: weightKg }));
       const byExercise = lastSetsByExercise(done);
       lastSetsByExerciseRef.current = byExercise;
       lastSetsById.current = new Map(

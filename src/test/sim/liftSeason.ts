@@ -1688,9 +1688,9 @@ export function simulateLiftSeason(
       const rows = buildInitialSetLogs(prescription.exercises).map(
         (exRows, i) => {
           const ex = prescription.exercises[i];
-          const prior = lastOf(ex)?.map((s) => ({
-            weight: s.weightKg,
-            reps: s.reps,
+          const prior = lastOf(ex)?.map(({ weightKg, ...set }) => ({
+            ...set,
+            weight: weightKg,
           }));
           return startingSetRows(exRows, ex, prior);
         }
