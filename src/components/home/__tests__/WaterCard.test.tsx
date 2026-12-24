@@ -379,7 +379,9 @@ describe("WaterCard — the amount, against the day's target", () => {
       expect(
         container.querySelector("[data-water-target]")?.textContent,
         `${ml} ml`
-      ).toBe("· 2 L reached");
+      ).toBe("2 L reached");
+      // The dot stays with the amount, so a wrapped line never starts with it.
+      expect(container.textContent).toMatch(/ L\u00a0· 2 L reached/);
       expect(
         screen.getByRole("button", { name: /add water/i }),
         `${ml} ml`

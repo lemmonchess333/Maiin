@@ -234,7 +234,26 @@ reference at `/dev/ui`):
 - **Inputs & navigation:** `.ds-input`, `Select`, `Toggle`, `RangeInput`, `SegmentedControl` (pill track default, `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
 - **Overlays & feedback:** `BottomSheet` (editing), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
 - **Data & states:** `ProgressRing`, `AnimatedNumber`, `RollingNumber`, `StatFigure`, `MetaLine`, `Spinner`, `EmptyState` (brand hexagon — for no-results/errors only, never Day 1), `ErrorState`.
-- **Icons:** Individual `lucide-react` imports only, except `src/components/icons/` (tab bar icons + avocado) and `BrandMark.tsx`.
+- **Icons:** what the app is about is drawn by us
+  (`src/components/icons/TroposIcons.tsx`); tools and arrows are individual
+  `lucide-react` imports. Filled means done, on, or a mark on data; an outline
+  means an action. A Tropos icon takes its size from a `size-*` class or `size`
+  and sets its own stroke; draw a macro's `filled`, since an outline crowds at
+  14 and 16 px. The tab bar has its own set (`TabIcons.tsx`), and the brand mark
+  is `BrandMark.tsx`.
+
+  | Idea                       | Icon                                                                                                     |
+  | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+  | A run; its types           | `RunIcon`; `TempoIcon`, `IntervalsIcon`, `ProgressionIcon`, `HillsIcon`, `LongRunIcon`, `RaceIcon`       |
+  | Shoes (never a run)        | `ShoeIcon`                                                                                               |
+  | A lift; kit                | `LiftIcon`; `PlatesIcon`, `RackIcon`, `KettlebellIcon`, `PullUpBarIcon`, `TreadmillIcon`, `SuitcaseIcon` |
+  | Other training             | `WalkIcon`, `BikeIcon`, `SwimIcon`, `RowIcon`, `SkiErgIcon`, `EllipticalIcon`                            |
+  | A rest day                 | `RestIcon`                                                                                               |
+  | Food; protein, carbs, fat  | `FoodIcon`; `ProteinIcon`, `CarbsIcon`, `FatIcon` (or `MACRO_ICON` in `macroIcons.ts`)                   |
+  | Water, body weight, streak | `WaterIcon`, `BodyWeightIcon`, `StreakIcon` (`StreakFlame` for the number's flame)                       |
+  | AI only                    | lucide `Sparkles`                                                                                        |
+  | Pro                        | lucide `Crown`                                                                                           |
+  | A best; a favourite        | lucide `Trophy`; `Star`                                                                                  |
 
 ---
 

@@ -101,7 +101,7 @@ export default function NutritionSection({
   // The macros' colours from the shared palette, as everywhere else in the
   // app: each figure in the text colour, its macro's swatch beside its
   // name (DS10 call 3).
-  const { accent: macroAccent, text: macroText } = useMacroPalette();
+  const { text: macroText } = useMacroPalette();
 
   const prefersReducedMotion = useReducedMotion();
   const latestActivityRef = useRef(0);
@@ -557,7 +557,7 @@ export default function NutritionSection({
                 {split.protein} g
               </p>
               <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                <MacroSwatch color={macroAccent.protein} />
+                <MacroSwatch macro="protein" />
                 protein
               </p>
             </m.div>
@@ -579,7 +579,7 @@ export default function NutritionSection({
                 {split.carbs} g
               </p>
               <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                <MacroSwatch color={macroAccent.carbs} />
+                <MacroSwatch macro="carbs" />
                 carbs
               </p>
             </m.div>
@@ -601,7 +601,7 @@ export default function NutritionSection({
                 {split.fat} g
               </p>
               <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                <MacroSwatch color={macroAccent.fat} />
+                <MacroSwatch macro="fat" />
                 fat
               </p>
             </m.div>

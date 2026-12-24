@@ -72,7 +72,7 @@ it, and what it must never show. Its contracts, in its order:
 - **Lib functions:** Named exports, camelCase filenames
 - **Tests:** Colocated in `__tests__/` directories, `*.test.ts` suffix
 - **Styling:** Tailwind utility classes, `THEME` object from `src/lib/theme.ts` for chart colors
-- **Icons:** lucide-react (import individual icons). The drawn exceptions live in `src/components/icons/`: the tab bar's own set (`TabIcons.tsx`, an outline and a filled form each) and the avocado macro icon; the brand mark is `ui/BrandMark.tsx`
+- **Icons:** our own for what the app is about (a run, a lift, rest, food, water, the macros: `src/components/icons/TroposIcons.tsx`), lucide-react (individual imports) for tools and arrows; DESIGN_GUIDE section 6 says which idea takes which. The tab bar has its own set (`TabIcons.tsx`, an outline and a filled form each); the brand mark is `ui/BrandMark.tsx`
 - **Toasts:** sonner (`toast.success()`, `toast.error()`)
 - **UI patterns:** Drawer (vaul), bottom sheets, pressable cards
 - **Class names:** `clsx()` + `twMerge()` for conditional/merged Tailwind classes

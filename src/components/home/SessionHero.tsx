@@ -1,12 +1,6 @@
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  CalendarDays,
-  Dumbbell,
-  Equal,
-  Footprints,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Equal } from "lucide-react";
+import { LiftIcon, RestIcon, RunIcon } from "@/components/icons/TroposIcons";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import MetaLine from "@/components/ui/MetaLine";
 import { cardClasses } from "@/components/ui/cardClasses";
@@ -37,10 +31,10 @@ function LineMark({ line, sport }: { line: HeroLine; sport: HeroSport }) {
         : line.mark === "same"
           ? Equal
           : line.mark === "run"
-            ? Footprints
+            ? RunIcon
             : sport === "rest"
-              ? CalendarDays
-              : Dumbbell;
+              ? RestIcon
+              : LiftIcon;
   return (
     <Icon
       aria-hidden="true"

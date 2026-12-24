@@ -196,8 +196,6 @@ export default function WaterCard({
   const shownReading = `Water ${formatWaterVolume(ml)}${
     against ? `${against.met ? "," : ""} ${against.words}` : ""
   }`;
-  /* The target after the amount, in the unit's register: it moves to a
-     line of its own, whole, when the tile is too narrow for both. */
   /* Water stands behind the tile's words once the glass is about half
      full, and the quiet grey drops to 3.6:1 on it. The words over it turn
      to near-ink, 9:1 or more on the deepest tint in both themes. */
@@ -205,6 +203,17 @@ export default function WaterCard({
     (compact ? Math.min(fillPercent, 80) : fillPercent) >= 45
       ? "text-foreground/80"
       : "text-muted-foreground";
+  /* The target after the amount, in the unit's register: it moves to a
+     line of its own, whole, when the tile is too narrow for both. The dot
+     between them stays with the unit, so that line never starts with it. */
+  const unitDot = against?.met && (
+    <span
+      aria-hidden="true"
+      className={cn("font-sans text-sm font-medium", quiet)}
+    >
+      {"\u00a0·"}
+    </span>
+  );
   const targetWords = against && (
     <span
       data-water-target=""
@@ -213,7 +222,6 @@ export default function WaterCard({
         quiet
       )}
     >
-      {against.met && <span aria-hidden="true">· </span>}
       <InlineNumerals>{against.words}</InlineNumerals>
     </span>
   );
@@ -473,8 +481,8 @@ export default function WaterCard({
               <span className={cn("font-sans text-sm font-medium", quiet)}>
                 {" "}
                 {splitWaterVolume(ml).unit}
-              </span>{" "}
-              {targetWords}
+              </span>
+              {unitDot} {targetWords}
             </p>{" "}
             {/* The meta line, where Weight keeps its date. At rest it
                 names the step: `servingMl` follows the last container
@@ -631,8 +639,8 @@ export default function WaterCard({
               <span className={cn("font-sans text-sm font-medium", quiet)}>
                 {" "}
                 {splitWaterVolume(ml).unit}
-              </span>{" "}
-              {targetWords}
+              </span>
+              {unitDot} {targetWords}
             </p>
           </div>
         </button>

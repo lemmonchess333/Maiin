@@ -237,6 +237,28 @@ describe("WeightTile", function () {
     expect(screen.queryByTestId("weight-tile-delta")).not.toBeInTheDocument();
   });
 
+  it("offers Log weight at the foot until there is a line to draw there", function () {
+    const tile = (points?: number[]) => (
+      <WeightTile
+        lastWeight="79.5"
+        weightUnit="kg"
+        onLogWeight={vi.fn()}
+        lastWeightDate="Logged today"
+        sparklinePoints={points}
+        deltaKg={null}
+      />
+    );
+    const { rerender, container } = render(tile([79.5]));
+    expect(screen.getByText("Log weight")).toBeInTheDocument();
+    expect(container.querySelector(".lucide-plus")).toBeNull();
+    // One button: the words are part of it, not a second control inside it.
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+
+    rerender(tile([79.9, 79.5]));
+    expect(screen.queryByText("Log weight")).toBeNull();
+    expect(container.querySelector(".lucide-plus")).not.toBeNull();
+  });
+
   it("shows the delta period label beside the signed change when provided", function () {
     render(
       <WeightTile
