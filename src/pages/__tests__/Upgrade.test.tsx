@@ -125,11 +125,21 @@ vi.mock("@/hooks/useStoreTrialEligibility", async (importOriginal) => ({
   useStoreTrialEligibility: () => storeTrialMock(),
 }));
 
+// The person's own numbers, which the hook reads from Firestore
+// (`useProExamples.test.tsx`): none unless a test says so.
+const examplesMock = vi.fn<(active?: boolean) => ProExamples>();
+vi.mock("@/hooks/useProExamples", () => ({
+  useProExamples: (active?: boolean) => examplesMock(active),
+}));
+
 import Upgrade from "../Upgrade";
+import { NO_EXAMPLES, type ProExamples } from "@/lib/proExamples";
 import {
   noteTrialOfferWebCheckout,
   takeTrialOfferWebCheckout,
 } from "@/lib/trialOffer";
+import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
+import { group } from "@/test/localeGrouping";
 import { PRO_PLANS, localizePlans, type ProPlan } from "@/lib/proPlans";
 
 function renderPage(entry = "/upgrade", state?: Record<string, unknown>) {
@@ -171,6 +181,8 @@ beforeEach(() => {
   pricesFailedMock.mockReturnValue(false);
   retryPricesMock.mockReset();
   storeTrialMock.mockReturnValue(null);
+  examplesMock.mockReset();
+  examplesMock.mockReturnValue(NO_EXAMPLES);
   // Baseline: free user on web with the post-trial flag set (so the
   // existing pricing-page tests rendering "Start Pro · £X" still pass).
   authProfileMock.mockReturnValue({ hasUsedTrial: true });
@@ -356,13 +368,18 @@ describe("Upgrade — checkout uses selected plan (the original bug)", () => {
 });
 
 describe("Upgrade — the offer beat (what the page opens on)", () => {
-  it("leads with the product, not the price list", () => {
+  it("leads with what Pro does, not the price list", () => {
     renderPage();
     expect(
-      screen.getByRole("heading", { name: "Log a meal from a photo" })
+      screen.getByRole("heading", {
+        name: "Your calorie target, kept up to date",
+      })
     ).toBeInTheDocument();
+    // Nothing logged yet: the picture is an example and says so.
     expect(
-      screen.getByRole("group", { name: "What Pro looks like" })
+      within(
+        screen.getByRole("region", { name: /^Sample: A target that moved/ })
+      ).getByText("Example")
     ).toBeInTheDocument();
     expect(screen.queryByRole("radio")).toBeNull();
     expect(
@@ -370,43 +387,118 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     ).toBeInTheDocument();
   });
 
-  it("says what Pro includes and what Free keeps, before the Continue button", () => {
-    renderPage("/upgrade?from=onboarding");
-    const list = screen.getByRole("list", { name: "What Pro includes" });
+  it("draws the person's own target, and never calls it a sample", () => {
+    examplesMock.mockReturnValue({
+      ...NO_EXAMPLES,
+      target: { now: 2350, personal: 2180, weeks: [2200, 2180], gathered: 1 },
+    });
+    renderPage();
+    const lead = screen.getByRole("region", {
+      name: "Your target, week by week",
+    });
     expect(
-      within(list)
+      within(lead)
         .getAllByRole("listitem")
         .map((li) => li.textContent)
     ).toEqual([
-      `Meals read from a photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day`,
-      "A calorie target that adapts to you",
-      // Run27 (18): the ultras are Pro after week 1 too.
-      "Half marathon, marathon and ultra plans beyond week 1",
-      "Macros that shift with your training",
-      // The owner, 18 November: the score's number is free; its 12-week
-      // chart, average and details are Pro. Q16 took the minutes-based
-      // training load chart out of them, so the line names what is there.
-      "Charts beyond 3 months, plus your score’s 12-week trend and breakdown",
-      "Readiness from your sleep and heart rate in Apple Health",
+      `${group(2350)}Now`,
+      `${group(2200)}Week 1`,
+      `${group(2180)}Week 2`,
     ]);
-    const freeKeeps = screen.getByText(
-      "Free keeps your training plan, 5K and 10K race plans, run tracking, food search, and barcode scanning."
+    expect(screen.queryByText("Example")).toBeNull();
+  });
+
+  it("names every job once: the lead, then a picture and a line for each of the rest", () => {
+    renderPage();
+    const rows = within(
+      screen.getByRole("list", { name: "Also in Pro" })
+    ).getAllByRole("listitem");
+    // The macros are left out for a profile they would not move.
+    expect(
+      rows.map(
+        (row) =>
+          row
+            .querySelector("[data-pro-picture]")
+            ?.getAttribute("data-pro-picture") ?? null
+      )
+    ).toEqual(["ai_meals", "long_charts", "readiness", "race_plan"]);
+    expect(rows[0].textContent).toContain(
+      `A photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`
     );
+  });
+
+  it("someone who has let AI read their meals opens on the meal photo", () => {
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      aiAnalysisEnabled: true,
+    });
+    renderPage();
+    expect(
+      screen.getByRole("heading", { name: "Log a meal from a photo" })
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("img")[0].getAttribute("aria-label")).toMatch(
+      /^Sample: a meal photo/
+    );
+  });
+
+  it("a runner on a half marathon plan opens on the plan, at their own week", () => {
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      raceGoal: { distance: "half", targetDate: "2027-03-14" },
+    });
+    examplesMock.mockReturnValue({
+      ...NO_EXAMPLES,
+      race: {
+        race: "half marathon",
+        eventName: "Bath Half",
+        targetDate: "2027-03-14",
+        week: 3,
+        totalWeeks: 14,
+      },
+    });
+    renderPage();
+    expect(
+      screen.getByRole("heading", { name: "Every week of your race plan" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Bath Half, 14 Mar 2027" }).textContent
+    ).toContain("Week 3 of 14");
+  });
+
+  it("says what else Pro does and what Free keeps, before the Continue button", () => {
+    renderPage("/upgrade?from=onboarding");
+    const list = screen.getByRole("list", { name: "Also in Pro" });
     const cta = screen.getByRole("button", { name: "Continue" });
-    for (const el of [list, freeKeeps]) {
+    for (const el of [list, screen.getByText(FREE_KEEPS)]) {
       expect(
         el.compareDocumentPosition(cta) & Node.DOCUMENT_POSITION_FOLLOWING
       ).toBeTruthy();
     }
-    // The product still leads: the demo comes before the list.
+  });
+
+  it("says what Free keeps under the plans too", () => {
+    renderPlans();
     expect(
       screen
-        .getByRole("group", { name: "What Pro looks like" })
-        .compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
+        .getByRole("radiogroup")
+        .compareDocumentPosition(screen.getByText(FREE_KEEPS)) &
+        Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
   });
 
-  it("a Pro member sees the same list, and no Free line", () => {
+  it("puts the year's monthly figure and saving under the price it bills", () => {
+    renderPage();
+    const price = screen.getByText("£8.99 a month or £39.99 a year");
+    const year = screen.getByText("The year is £3.33 a month. Save 63%");
+    expect(
+      price.compareDocumentPosition(year) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // The billed price is the bigger of the two (Guideline 3.1.2).
+    expect(price.className).toContain("font-bold");
+    expect(year.className).toContain("text-sm");
+  });
+
+  it("a Pro member sees what Pro includes, and no Free line", () => {
     authProfileMock.mockReturnValue({
       hasUsedTrial: true,
       subscriptionSource: "stripe",
@@ -422,8 +514,21 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
       within(screen.getByRole("list", { name: "What Pro includes" }))
         .getAllByRole("listitem")
         .map((li) => li.textContent)
-    ).toHaveLength(6);
+    ).toEqual([
+      `Meals read from a photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day`,
+      "A calorie target that adapts to you",
+      // Run27 (18): the ultras are Pro after week 1 too.
+      "Half marathon, marathon and ultra plans beyond week 1",
+      "Macros that shift with your training",
+      // The owner, 18 November: the score's number is free; its 12-week
+      // chart, average and details are Pro. Q16 took the minutes-based
+      // training load chart out of them, so the line names what is there.
+      "Charts beyond 3 months, plus your score’s 12-week trend and breakdown",
+      "Readiness from your sleep and heart rate in Apple Health",
+    ]);
     expect(screen.queryByText(/^Free keeps/)).toBeNull();
+    // With nothing to sell, none of their data is read for an example.
+    expect(examplesMock).toHaveBeenCalledWith(false);
   });
 
   it("tells a trial-eligible user nothing is due today, and when billing starts", () => {
@@ -598,23 +703,20 @@ describe("Upgrade — the offer beat (what the page opens on)", () => {
     expect(
       screen.getByRole("heading", { name: "Your plan is ready" })
     ).toBeInTheDocument();
+    // The sentence under it is the leading job's.
     expect(
-      screen.getByText(/^Pro logs meals from a photo/)
+      screen.getByText(/^Pro works out what you burn/)
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("heading", { name: "Log a meal from a photo" })
-    ).toBeNull();
-    expect(screen.queryByText(/^Pro reads the plate/)).toBeNull();
   });
 
-  it("the rail leads with the scan from Food and from the plain entry alike", () => {
+  it("from Food's photo line, the meal photo leads whoever they are", () => {
     renderPage("/upgrade?from=food");
-    let frames = screen.getAllByRole("img");
-    expect(frames[0].getAttribute("aria-label")).toMatch(/meal photo/);
-    cleanup();
-    renderPage();
-    frames = screen.getAllByRole("img");
-    expect(frames[0].getAttribute("aria-label")).toMatch(/meal photo/);
+    expect(
+      screen.getByRole("heading", { name: "Log a meal from a photo" })
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("img")[0].getAttribute("aria-label")).toMatch(
+      /^Sample: a meal photo/
+    );
   });
 
   it("carries the legal links on the offer beat too (Guideline 3.1.2)", () => {

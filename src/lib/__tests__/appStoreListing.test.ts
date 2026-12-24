@@ -223,18 +223,17 @@ describe("App Store listing: claims the code can contradict", () => {
   });
 
   it("names every Pro gate in the description's Pro list (Guideline 2.3.2)", () => {
-    // PRO_INCLUDES is the paywall's list of Pro gates. A gate added there
-    // and missing here sells a free-looking feature that asks for money.
-    // Read as source: the module imports the subscription caps. A gate is
-    // a line of the list: its words, or a named line the trial offer
-    // shares (`AI_MEALS,`), which A6 (#3487) moved three of them to.
+    // PRO_JOB_LINES holds the paywall's line for each Pro gate
+    // (PRO_INCLUDES is the same lines as a list). A gate added there and
+    // missing here sells a free-looking feature that asks for money. Read
+    // as source: the module imports the subscription caps.
     const copy = read("../../components/paywall/proIncludesCopy.ts");
     const list = copy
-      .split("export const PRO_INCLUDES")[1]
-      .split("];")[0]
+      .split("export const PRO_JOB_LINES")[1]
+      .split("};")[0]
       .split("\n")
-      .filter((line) => /^\s+(?:[`"]|[A-Z][A-Z0-9_]*,$)/.test(line));
-    expect(list, "PRO_INCLUDES changed: name the new gate here").toHaveLength(
+      .filter((line) => /^\s+[a-z_]+:/.test(line));
+    expect(list, "PRO_JOB_LINES changed: name the new gate here").toHaveLength(
       6
     );
     const pro = field("description").split("\nTropos Pro\n")[1];

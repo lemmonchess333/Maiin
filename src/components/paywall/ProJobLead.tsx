@@ -113,15 +113,17 @@ function TargetLead({
             {CALORIE_UNIT} a day
           </span>
         </p>
-        <span
-          aria-hidden="true"
-          className="block h-2 overflow-hidden rounded-full track-cut"
-        >
+        {target.gathered > 0 ? (
           <span
-            className="block h-full origin-left rounded-full bg-nutrition"
-            style={{ transform: `scaleX(${target.gathered})` }}
-          />
-        </span>
+            aria-hidden="true"
+            className="block h-2 overflow-hidden rounded-full track-cut"
+          >
+            <span
+              className="block h-full origin-left rounded-full bg-nutrition"
+              style={{ transform: `scaleX(${target.gathered})` }}
+            />
+          </span>
+        ) : null}
         <Reading>
           {target.gathered > 0
             ? `You’ve logged ${Math.round(target.gathered * 100)}% of the meals and weigh-ins Pro needs to start adapting it.`

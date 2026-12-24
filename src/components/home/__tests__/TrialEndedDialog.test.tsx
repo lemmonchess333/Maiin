@@ -91,7 +91,7 @@ describe("TrialEndedDialog", () => {
     expect(dialog.textContent).not.toMatch(/programme work as before/i);
   });
 
-  it("names all three paused items when both racePlanLocked and targetAdapted are true", () => {
+  it("names all three changes when both racePlanLocked and targetAdapted are true", () => {
     render(
       <TrialEndedDialog
         targetAdapted
@@ -102,7 +102,7 @@ describe("TrialEndedDialog", () => {
     );
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent(
-      "Photo logging, your race plan and adaptive calorie targets are paused. Typing, search, lifting and free runs work as before."
+      "Photo logging and your race plan are paused, and your calorie target is back to the formula’s number. Typing, search, lifting and free runs work as before."
     );
   });
 

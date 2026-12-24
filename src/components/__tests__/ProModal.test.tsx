@@ -79,7 +79,17 @@ vi.mock("@/hooks/useStoreTrialEligibility", async (importOriginal) => ({
   useStoreTrialEligibility: () => storeTrialMock(),
 }));
 
+// The person's own numbers, which the hook reads from Firestore.
+vi.mock("@/hooks/useProExamples", async () => {
+  const { NO_EXAMPLES } =
+    await vi.importActual<typeof import("@/lib/proExamples")>(
+      "@/lib/proExamples"
+    );
+  return { useProExamples: () => NO_EXAMPLES };
+});
+
 import ProModal from "../ProModal";
+import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
 
 function renderModal(props: Parameters<typeof ProModal>[0]) {
   return render(
@@ -111,25 +121,33 @@ afterEach(cleanup);
 
 describe("ProModal — visible copy (no white-on-white regression)", () => {
   it("renders the visible hero title with text-foreground (not text-white)", () => {
-    // "Upgrade to Pro" appears twice in the rendered DOM: as the
-    // sr-only Drawer.Title and as the visible h2 hero. Target the
-    // visible one by filtering to the non-sr-only heading.
+    // The title appears twice in the rendered DOM: as the sr-only
+    // Drawer.Title and as the visible h2 hero. Target the visible one by
+    // filtering to the non-sr-only heading.
     renderModal({ onClose: () => {} });
-    const headings = screen.getAllByRole("heading", { name: "Upgrade to Pro" });
+    const headings = screen.getAllByRole("heading", {
+      name: "Your calorie target, kept up to date",
+    });
     const visible = headings.find((h) => !h.className.includes("sr-only"));
     expect(visible).toBeTruthy();
     expect(visible!.className).toContain("text-foreground");
     expect(visible!.className).not.toContain("text-white");
   });
 
-  it("renders the feature list labels as visible text", () => {
+  it("names the other jobs, a picture and a line each", () => {
     renderModal({ onClose: () => {} });
-    // #977: bullets reconciled to the two real, runtime-gated Pro features.
-    expect(screen.getByText("AI food logging")).toBeTruthy();
-    expect(screen.getByText("Adaptive calorie target")).toBeTruthy();
-    // Stripped vapor/free features must no longer be advertised.
-    expect(screen.queryByText("Adaptive macros")).toBeNull();
-    expect(screen.queryByText("Advanced insights")).toBeNull();
+    const rows = within(
+      screen.getByRole("list", { name: "Also in Pro" })
+    ).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector("p")?.textContent)).toEqual([
+      "Log a meal from a photo",
+      "Charts beyond 3 months",
+      "Readiness from your sleep",
+      "Long race plans",
+    ]);
+    // Free since Sub2 and 24 December 2026, so never sold.
+    expect(screen.queryByText(/insights/i)).toBeNull();
+    expect(screen.queryByText(/paces/i)).toBeNull();
   });
 
   it("states Pro's daily allowance rather than promising unlimited reads", () => {
@@ -137,7 +155,7 @@ describe("ProModal — visible copy (no white-on-white regression)", () => {
     const { container } = renderModal({ onClose: () => {} });
     expect(
       screen.getByText(
-        `Meals read from a photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`
+        `A photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`
       )
     ).toBeInTheDocument();
     expect(container.ownerDocument.body.textContent).not.toMatch(/unlimited/i);
@@ -233,15 +251,6 @@ describe("ProModal — initialPlan", () => {
 });
 
 describe("ProModal — feature-specific hero", () => {
-  it("the default modal shows the ScanTile meal photo beside the feature list (§14w)", () => {
-    renderModal({ onClose: vi.fn() });
-    const frame = screen.getByRole("img", { name: /^Sample: a meal photo/ });
-    expect(frame).toHaveAttribute("data-scan-tile");
-    expect(
-      screen.getByRole("list", { name: "Pro features" })
-    ).toBeInTheDocument();
-  });
-
   it("the AI-food gate shows the product, not a blurred stand-in", () => {
     renderModal({ onClose: vi.fn(), featureKey: "ai_food_logging" });
     const frame = screen.getByRole("img", { name: /^Sample: a meal photo/ });
@@ -249,18 +258,16 @@ describe("ProModal — feature-specific hero", () => {
     expect(screen.queryByText("Detected: Chicken & rice bowl")).toBeNull();
   });
 
-  it.each(["adaptive_tdee", "adaptive_macros"] as const)(
-    "the %s gate shows the adaptive target, not just a tagline",
-    (featureKey) => {
-      renderModal({ onClose: vi.fn(), featureKey });
-      expect(
-        screen.getByRole("img", { name: /^Sample: a calorie target/ })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole("img", { name: /^Sample: a meal photo/ })
-      ).toBeNull();
-    }
-  );
+  it.each([
+    ["adaptive_tdee", "Sample: A target that moved"],
+    ["adaptive_macros", "Sample: Same calories, two kinds of day"],
+  ] as const)("the %s gate opens on its own picture", (featureKey, name) => {
+    renderModal({ onClose: vi.fn(), featureKey });
+    expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("img", { name: /^Sample: a meal photo/ })
+    ).toBeNull();
+  });
 
   it("renders the registry's title for featureKey='adaptive_tdee'", () => {
     renderModal({ onClose: () => {}, featureKey: "adaptive_tdee" });
@@ -546,7 +553,7 @@ describe("ProModal — restore purchases visibility", () => {
     expect(screen.queryByText("Restore purchases")).toBeNull();
     // What Pro does is still there, and the sheet closes.
     expect(
-      screen.getByRole("list", { name: "Pro features" })
+      screen.getByRole("list", { name: "Also in Pro" })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
@@ -590,9 +597,7 @@ describe("ProModal — close button", () => {
       featureKey: "adaptive_tdee",
       platform: "web",
     });
-    expect(
-      screen.getByText(/Free keeps your training plan/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(FREE_KEEPS)).toBeInTheDocument();
     spy.mockRestore();
   });
 });

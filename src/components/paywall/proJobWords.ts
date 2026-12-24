@@ -7,7 +7,6 @@
  * Plain functions, so every wording is tested without drawing a screen.
  */
 import { DAILY_AI_LIMITS } from "@/lib/subscription";
-import { MAX_WEEKLY_STEP_KCAL } from "@/lib/adaptiveTarget";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import type { ProExamples } from "@/lib/proExamples";
 import type { ProFeatureKey } from "@/lib/proFeatures";
@@ -33,7 +32,7 @@ export const PRO_JOB_WORDS: Record<ProJob, JobWords> = {
   },
   adaptive_target: {
     heading: "Your calorie target, kept up to date",
-    sub: `Pro works out what you burn from your meals and weigh-ins, and moves your target by up to ${MAX_WEEKLY_STEP_KCAL} ${CALORIE_UNIT} a week.`,
+    sub: "Pro works out what you burn from your meals and weigh-ins, and updates your target each week.",
     title: "A calorie target that adapts",
   },
   race_plan: {

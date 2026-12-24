@@ -35,8 +35,9 @@ export const FREE_CHART_DAYS = 90;
 /** How far back the lift example reads: the year Pro's "1Y" range draws. */
 export const LIFT_EXAMPLE_DAYS = 365;
 
-/** Sessions a lift needs before its line says anything. */
-const LIFT_EXAMPLE_SESSIONS = 6;
+/** Sessions a lift needs from before the free 3 months for its line to
+ *  show anything Pro would add. */
+const LIFT_EXAMPLE_OLDER_SESSIONS = 3;
 
 export interface TargetExample {
   /** The target they follow now, from the formula. */
@@ -166,9 +167,8 @@ export interface LiftExample {
   freeFrom: string;
 }
 
-/** The lift whose line goes back furthest past the free 3 months, of the
- *  ones they open sessions with (`liftProgress`'s order). Null when no lift
- *  has a session older than that. */
+/** The first of their main lifts (`liftProgress`'s order) with a line that
+ *  starts before the free 3 months. Null when none does. */
 export function liftExample(
   workouts: readonly Workout[],
   today: Date
@@ -179,7 +179,8 @@ export function liftExample(
     today,
   }).find(
     (lift) =>
-      lift.sessions >= LIFT_EXAMPLE_SESSIONS && lift.first.date < freeFrom
+      lift.days.filter((day) => day < freeFrom).length >=
+      LIFT_EXAMPLE_OLDER_SESSIONS
   );
   if (!row) return null;
   return {
