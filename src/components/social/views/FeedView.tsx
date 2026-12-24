@@ -1,3 +1,4 @@
+import { formatDayMonthYear } from "@/utils/formatters";
 import { useSocialFeed, type FeedItem } from "@/hooks/useSocialFeed";
 import {
   ShareCardSheet,
@@ -242,11 +243,7 @@ export default function FeedView({
       typeof (item.createdAt as { toDate?: () => Date })?.toDate === "function"
         ? (item.createdAt as { toDate: () => Date }).toDate()
         : new Date();
-    const date = created.toLocaleDateString("en-GB", {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
+    const date = formatDayMonthYear(created);
     setShareCardData(
       item.type === "run"
         ? {

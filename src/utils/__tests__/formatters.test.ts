@@ -1,5 +1,6 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import {
+  joinFacts,
   formatVolume,
   formatDistance,
   abbreviateK,
@@ -20,6 +21,14 @@ import {
   formatSigned,
   withSign,
 } from "../formatters";
+
+describe("joinFacts", () => {
+  it("ties each dot to the fact before it, and leaves out what is missing", () => {
+    expect(joinFacts(["6 of 7 days", null, false, "", "Your longest"])).toBe(
+      "6 of 7 days\u00A0· Your longest"
+    );
+  });
+});
 
 describe("formatVolume", () => {
   it("returns dash for zero", () => {
@@ -284,7 +293,7 @@ describe("the kept date formatters", () => {
     vi.restoreAllMocks();
   });
 
-  it("write what toLocaleDateString writes, every day of a leap year", () => {
+  it("write what toLocaleDateString writes, with September in three letters", () => {
     const pairs: [(d: Date) => string, Intl.DateTimeFormatOptions][] = [
       [formatDayMonth, { day: "numeric", month: "short" }],
       [formatDayMonthYear, { day: "numeric", month: "short", year: "numeric" }],
@@ -298,8 +307,11 @@ describe("the kept date formatters", () => {
       for (const hour of [0, 12, 23]) {
         const d = new Date(2028, 0, day, hour, 59);
         for (const [write, options] of pairs)
-          expect(write(d)).toBe(d.toLocaleDateString("en-GB", options));
+          expect(write(d)).toBe(
+            d.toLocaleDateString("en-GB", options).replace(/\bSept\b/, "Sep")
+          );
       }
+    expect(formatDayMonth(new Date(2028, 8, 4))).toBe("4 Sep");
   });
 
   it("name the device's own day after it moves to another time zone", () => {

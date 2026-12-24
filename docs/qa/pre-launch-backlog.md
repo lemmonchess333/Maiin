@@ -6229,6 +6229,10 @@ phone's safe area, its blur and its brightness are for a phone to show.
 - [ ] **Frames.** Scroll a long Social feed quickly. Passing: the bar and
       the page move without stutter. If they stutter, the bar goes back to
       solid with its rim (DS6's named risk).
+- [ ] **Bold Text (24 December 2026).** Same screen, Bold Text on, then back
+      to Tropos: words turn heavier on every screen within a second, and turn
+      back when it is switched off. Nothing is cut on Home, a workout or
+      Settings.
 - [x] **Still blurred under Reduce Transparency (follow-up, not a
       check).** With the setting on, these kept a backdrop blur, since
       they predate the attribute: a Space's hero chips (`Space.tsx`,

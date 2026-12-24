@@ -1,3 +1,4 @@
+import { formatDayMonthYear } from "@/utils/formatters";
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -239,16 +240,7 @@ export function BadgeGrid() {
                       // Muted, not the tier metal — bronze was 3.14:1 as
                       // an 11px date on white; the badge art carries tier.
                       <p className="text-caption font-mono tabular-nums mt-1 text-muted-foreground">
-                        {/* en-GB + explicit options. This was the only
-                            rendered date in the app passing NEITHER, so it
-                            took the device locale and printed all-numeric
-                            (8/22/2026 on a US device) beside sibling
-                            surfaces reading "21 Aug 2026". */}
-                        {new Date(badge.earnedAt!).toLocaleDateString("en-GB", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {formatDayMonthYear(new Date(badge.earnedAt!))}
                       </p>
                     ) : progress && progress.pct > 0 && progress.pct < 1 ? (
                       <ProgressBar

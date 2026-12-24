@@ -84,6 +84,27 @@ describe("StreakSheet", () => {
     ).toBeInTheDocument();
   });
 
+  it("with no streak, is the way to start one, once the record says so", () => {
+    h.streak = 0;
+    h.longest = 0;
+    h.earned = [];
+    h.active = new Set();
+    h.bridged = [];
+    const { unmount } = open();
+    const sheet = screen.getByRole("dialog", { name: "Start a streak" });
+    expect(
+      within(sheet).getByText("First streak badge at 3 days")
+    ).toBeInTheDocument();
+    expect(sheet.textContent).not.toMatch(/0-day/);
+    unmount();
+    // Still reading: 0 is not this person's streak.
+    h.loading = true;
+    open();
+    expect(
+      screen.getByRole("dialog", { name: "Your streak" })
+    ).toBeInTheDocument();
+  });
+
   it("gives every day words: logged, covered or nothing logged", () => {
     open();
     const month = screen.getByRole("list", { name: "October 2026" });

@@ -579,7 +579,7 @@ describe("RunPlanSettings", () => {
   });
 
   /* One heading tier for the page. Its groups opened three ways: a 16px
-     bold heading, a 14px medium label ("Goal time", "Run days / week",
+     bold heading, a 14px medium label ("Goal time", "Run days per week",
      "Long-run volume") and a 12px caption ("Distance"), and two of them
      sat in cards of their own while the rest sat bare. Every group now
      opens with the compact SectionHeading and none is boxed. */
@@ -660,7 +660,7 @@ describe("RunPlanSettings", () => {
       "Target date",
       "Total climb (optional)",
       "Goal time (optional)",
-      "Run days / week",
+      "Run days per week",
       "Time for running",
       "Your running starting point",
       "Long-run volume",
@@ -770,7 +770,7 @@ describe("RunPlanSettings", () => {
     expect(screen.queryByText(/Target date/i)).not.toBeInTheDocument();
     pickRacePrep();
     expect(screen.getByText(/Target date/i)).toBeInTheDocument();
-    expect(screen.getByText(/Run days \/ week/i)).toBeInTheDocument();
+    expect(screen.getByText(/Run days per week/i)).toBeInTheDocument();
   });
 
   it("saving a race goal commits ONE atomic payload with mode, goal and plan together", async () => {

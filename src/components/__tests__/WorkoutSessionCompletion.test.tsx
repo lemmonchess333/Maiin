@@ -1135,7 +1135,7 @@ it("shows the previous note with its date, and reuses it only on request", async
   });
   await act(async () => openSession());
   expect(screen.getByText("Seat at 4")).toBeVisible();
-  expect(screen.getByText(/Last note/).textContent).toContain("6 Sept 2026");
+  expect(screen.getByText(/Last note/).textContent).toContain("6 Sep 2026");
   expect(screen.getByRole("textbox", { name: "Exercise notes" })).toHaveValue(
     ""
   );

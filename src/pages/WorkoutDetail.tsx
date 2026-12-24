@@ -26,6 +26,10 @@
  * 50 and would 404 on an older session or on a cold deep-link before the
  * snapshot resolves.
  */
+import {
+  formatDayMonthYear,
+  formatWeekdayDayMonthYear,
+} from "@/utils/formatters";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
@@ -551,17 +555,8 @@ function WorkoutDetailContent() {
      one saved later offline, or one whose start was said to be earlier on
      the finish screen (Mob2 call 12) is saved on a later day. */
   const dateObj = parseLocalDate(workout.date);
-  const dateStr = dateObj.toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  const shortDate = dateObj.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const dateStr = formatWeekdayDayMonthYear(dateObj);
+  const shortDate = formatDayMonthYear(dateObj);
 
   return (
     <div className="min-h-screen bg-background pb-10">

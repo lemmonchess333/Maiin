@@ -2,7 +2,6 @@ import { EASE_MOVE, EASE_OUT } from "@/lib/motion";
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { m, type Easing, type Transition } from "framer-motion";
 import {
-  Beef,
   Camera,
   Check,
   ChevronLeft,
@@ -13,7 +12,6 @@ import {
   Plus,
   RefreshCw,
   Settings as SettingsIcon,
-  Wheat,
   X,
 } from "lucide-react";
 import { THEME } from "@/lib/theme";
@@ -26,7 +24,6 @@ import CalorieRing from "@/components/food/CalorieRing";
 import FoodWeekStrip from "@/components/food/FoodWeekStrip";
 import MacroColumn from "@/components/food/MacroColumn";
 import SectionLabel from "@/components/ui/SectionLabel";
-import { Avocado } from "@/components/icons/Avocado";
 import { useTabBarLook, type TabBarLook } from "@/hooks/useNativeTabBar";
 import DemoTabBar from "./DemoTabBar";
 import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
@@ -38,7 +35,6 @@ import {
   formatTimeOfDay,
 } from "@/utils/formatters";
 import rigatoniUrl from "@/assets/pro-demo/rigatoni.webp";
-import { useMacroPalette } from "@/hooks/useMacroPalette";
 import { SCAN_DEMO_RESULT } from "./scanDemoResult";
 
 /**
@@ -909,24 +905,21 @@ function Wheel({ calories }: { calories: number }) {
 
 /** The macros as the Food page draws them: one row, no boxes. */
 function Macros({ totals }: { totals: typeof AFTER }) {
-  const { accent } = useMacroPalette();
   const macros = [
-    { key: "protein", Icon: Beef, label: "Protein" },
-    { key: "carbs", Icon: Wheat, label: "Carbs" },
-    { key: "fat", Icon: Avocado, label: "Fat" },
+    { key: "protein", label: "Protein" },
+    { key: "carbs", label: "Carbs" },
+    { key: "fat", label: "Fat" },
   ] as const;
   return (
     <div className="grid grid-cols-3 gap-x-4">
-      {macros.map(({ key, Icon, label }) => (
+      {macros.map(({ key, label }) => (
         <MacroColumn
           key={key}
           size="row"
           macroKey={key}
-          Icon={Icon}
           consumed={totals[key]}
           target={DAY.targets[key]}
           label={label}
-          color={accent[key]}
           mode="left"
           drawIn={false}
         />

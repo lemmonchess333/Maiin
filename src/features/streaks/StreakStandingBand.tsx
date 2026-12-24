@@ -5,6 +5,7 @@ import { BADGE_ART, BADGE_ICONS, type BadgeDef } from "./badges";
 import { BadgeHex } from "./BadgeHex";
 import { ProgressRing } from "./BadgeProgressRing";
 import { standingLines, type StreakStanding } from "./streakStanding";
+import { joinFacts } from "@/utils/formatters";
 
 /**
  * The count against something (DS5 rule 46): the next tier and how far
@@ -99,7 +100,7 @@ export default function StreakStandingBand({
             );
             return meta.length > 0 ? (
               <p className="mt-1.5 text-xs font-mono tabular-nums text-muted-foreground break-words">
-                {meta.join(" · ")}
+                {joinFacts(meta)}
               </p>
             ) : null;
           })()}

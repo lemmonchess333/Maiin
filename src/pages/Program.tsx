@@ -850,8 +850,8 @@ function ProgramInner() {
     if (isViewingHistory) {
       const daysText =
         liftDayCount === 1
-          ? "1\u00a0day/week"
-          : `${liftDayCount}\u00a0days/week`;
+          ? "1\u00a0day a\u00a0week"
+          : `${liftDayCount}\u00a0days a\u00a0week`;
       return (
         <WeekPhaseRow
           weekNumber={displayWeekNumber}
@@ -919,8 +919,8 @@ function ProgramInner() {
       } else {
         parts.push(
           liftDayCount === 1
-            ? "1\u00a0day/week"
-            : `${liftDayCount}\u00a0days/week`
+            ? "1\u00a0day a\u00a0week"
+            : `${liftDayCount}\u00a0days a\u00a0week`
         );
       }
     }

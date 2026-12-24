@@ -115,7 +115,10 @@ or coloured `rgba()` into components.
 **One face on every screen, a second only on pictures** (never add a third):
 
 1. **Barlow** (`src/styles/barlow.css`, 4 static weights `400 / 500 / 600 / 700`,
-   `size-adjust: 106%`, `font-synthesis-weight: none`) — all UI copy, inline
+   `font-synthesis-weight: none`), in our own build of it: Regular's stems a
+   sixth heavier, a wider word space and a "×" that stands apart, so "80 kg × 8"
+   reads as three things at 13 px. Change the build
+   (`scripts/fonts/build-barlow.py`), never the files. It sets all UI copy, inline
    numbers (`font-mono tabular-nums`), and every figure that stands alone
    (`font-figure tabular-nums`), from a tile's to the largest: the live run,
    the 3-2-1, a circuit, a hold, a rest, the flyover and a finish
@@ -130,20 +133,24 @@ or coloured `rgba()` into components.
 
 ### Type scale (additive Dynamic Type)
 
-Body (`16px`) and smaller scale proportionally with iOS text size (`1×–2×`);
+Body (`17px`) and smaller scale proportionally with iOS text size (`1×–2×`);
 headings (`text-h3`–`text-display`) and `text-xl`–`text-5xl` scale additively
 (`calc(1rem + Npx)`) so large figures never overflow 320 pt screens.
 
+The small steps are 13, 15 and 17, one up from the 12, 14 and 16 they were
+(24 December 2026): iOS sets its own captions, lines and body at these sizes,
+and Barlow's letters are narrower than the system's.
+
 | Token          | Base size | Line-height | Role                                                        |
 | -------------- | --------- | ----------- | ----------------------------------------------------------- |
-| `text-display` | 48 px     | 1.05        | Hero KPI figures                                            |
+| `text-display` | 48 px     | 1.00        | Hero KPI figures                                            |
 | `text-hero`    | 36 px     | 1.08        | Train's session card, a race's hero                         |
-| `text-h1`      | ~31 px    | 1.15        | Page titles (`PageShell`, onboarding questions)             |
+| `text-h1`      | 32 px     | 1.125       | Page titles (`PageShell`, onboarding questions)             |
 | `text-h2`      | 25 px     | 1.20        | Secondary hero titles (Train Up next)                       |
 | `text-h3`      | 20 px     | 1.25        | Page section headings (`SectionHeading` `page`)             |
-| `text-body`    | 16 px     | 1.50        | Body copy, card/sheet headings (`SectionHeading` `compact`) |
-| `text-small`   | 14 px     | 1.45        | Secondary copy, meta lines, chips/segments                  |
-| `text-micro`   | 12 px     | 1.35        | Captions, `SectionLabel` (caption), HUD labels              |
+| `text-body`    | 17 px     | 1.40        | Body copy, card/sheet headings (`SectionHeading` `compact`) |
+| `text-small`   | 15 px     | 1.40        | Secondary copy, meta lines, chips/segments                  |
+| `text-micro`   | 13 px     | 1.385       | Captions, `SectionLabel` (caption), HUD labels              |
 | `text-caption` | 11 px     | 1.35        | Hard minimum floor — dense numerals/units only, not prose   |
 
 ### Weight, casing, and numbers
@@ -271,7 +278,26 @@ reference at `/dev/ui`):
 - **Inputs & navigation:** `.ds-input`, `Select`, `Toggle`, `RangeInput`, `SegmentedControl` (pill track default, `emphasis="solid"` Food meals, `emphasis="tabs"` secondary tabs).
 - **Overlays & feedback:** `BottomSheet` (editing), `Dialog` (portaled modal), `ConfirmDialog` (destructive confirmation with built-in haptics), `ChoiceSheet`, `Tooltip`, `Banner` (`info` / `warning` — transient errors use `sonner` toasts, never a banner).
 - **Data & states:** `ProgressRing`, `AnimatedNumber`, `RollingNumber`, `StatFigure`, `MetaLine`, `Spinner`, `EmptyState` (brand hexagon — for no-results/errors only, never Day 1), `ErrorState`.
-- **Icons:** Individual `lucide-react` imports only, except `src/components/icons/` (tab bar icons + avocado) and `BrandMark.tsx`.
+- **Icons:** what the app is about is drawn by us
+  (`src/components/icons/TroposIcons.tsx`); tools and arrows are individual
+  `lucide-react` imports. Filled means done, on, or a mark on data; an outline
+  means an action. A Tropos icon takes its size from a `size-*` class or `size`
+  and sets its own stroke; draw a macro's `filled`, since an outline crowds at
+  14 and 16 px. The tab bar has its own set (`TabIcons.tsx`), and the brand mark
+  is `BrandMark.tsx`.
+
+  | Idea                       | Icon                                                                                                     |
+  | -------------------------- | -------------------------------------------------------------------------------------------------------- |
+  | A run; its types           | `RunIcon`; `TempoIcon`, `IntervalsIcon`, `ProgressionIcon`, `HillsIcon`, `LongRunIcon`, `RaceIcon`       |
+  | Shoes (never a run)        | `ShoeIcon`                                                                                               |
+  | A lift; kit                | `LiftIcon`; `PlatesIcon`, `RackIcon`, `KettlebellIcon`, `PullUpBarIcon`, `TreadmillIcon`, `SuitcaseIcon` |
+  | Other training             | `WalkIcon`, `BikeIcon`, `SwimIcon`, `RowIcon`, `SkiErgIcon`, `EllipticalIcon`                            |
+  | A rest day                 | `RestIcon`                                                                                               |
+  | Food; protein, carbs, fat  | `FoodIcon`; `ProteinIcon`, `CarbsIcon`, `FatIcon` (or `MACRO_ICON` in `macroIcons.ts`)                   |
+  | Water, body weight, streak | `WaterIcon`, `BodyWeightIcon`, `StreakIcon` (`StreakFlame` for the number's flame)                       |
+  | AI only                    | lucide `Sparkles`                                                                                        |
+  | Pro                        | lucide `Crown`                                                                                           |
+  | A best; a favourite        | lucide `Trophy`; `Star`                                                                                  |
 
 ---
 

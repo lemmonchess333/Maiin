@@ -371,8 +371,8 @@ describe("TodayEnergy — the tiles take the Food page's unified nutrition colou
       const fill = tile(key).querySelector(
         "[data-macro-bar] > div"
       ) as HTMLElement;
-      expect(fill.getAttribute("style")).toMatch(
-        /background: (#D95300|rgb\(217, 83, 0\))/i
+      expect(fill.getAttribute("style")).toContain(
+        "background: hsl(var(--nutrition))"
       );
     }
   });

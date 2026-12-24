@@ -151,7 +151,7 @@ export function ServingSizeDrawer({
               {Math.round(food.protein * previewServings)}g
             </p>
             <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <MacroSwatch color={accent.protein} />
+              <MacroSwatch macro="protein" />
               protein
             </p>
           </div>
@@ -166,7 +166,7 @@ export function ServingSizeDrawer({
               {Math.round(food.carbs * previewServings)}g
             </p>
             <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <MacroSwatch color={accent.carbs} />
+              <MacroSwatch macro="carbs" />
               carbs
             </p>
           </div>
@@ -181,7 +181,7 @@ export function ServingSizeDrawer({
               {Math.round(food.fat * previewServings)}g
             </p>
             <p className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <MacroSwatch color={accent.fat} />
+              <MacroSwatch macro="fat" />
               fat
             </p>
           </div>

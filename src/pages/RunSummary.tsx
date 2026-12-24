@@ -3041,11 +3041,7 @@ export default function RunSummary() {
             headline: heroCopy,
             line: finishCardLine,
             tone: finishReward?.tone,
-            date: runDate.toLocaleDateString("en-GB", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            }),
+            date: formatDayMonthYear(runDate),
             points: privacyZonesLoading || privacyZonesError ? [] : points,
             distanceKm: distance / 1000,
             durationSec: elapsed,

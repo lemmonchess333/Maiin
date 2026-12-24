@@ -1,3 +1,4 @@
+import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { useRef, useState } from "react";
 import { Scale } from "lucide-react";
 import SectionLabel from "@/components/ui/SectionLabel";
@@ -133,16 +134,13 @@ export function TrendWeight({
           </p>
         )}
         <p className="text-xs text-muted-foreground">
-          on {d.toLocaleDateString("en-GB", { month: "short", day: "numeric" })}
+          on {formatDayMonth(d)}
           {!hideNumber && delta !== null && Math.abs(delta) >= 0.05 && (
             <span className="font-mono tabular-nums">
               {" "}
               · {delta > 0 ? "+" : "−"}
               {formatBodyWeightDelta(Math.abs(delta), unit, 1)} since{" "}
-              {parseLocalDate(data[0].date).toLocaleDateString("en-GB", {
-                month: "short",
-                day: "numeric",
-              })}
+              {formatDayMonth(parseLocalDate(data[0].date))}
             </span>
           )}
         </p>
@@ -410,14 +408,7 @@ export function TrendWeight({
                 if (relevant.length === 0) return null;
 
                 const label = props.label
-                  ? parseLocalDate(String(props.label)).toLocaleDateString(
-                      "en-GB",
-                      {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      }
-                    )
+                  ? formatDayMonthYear(parseLocalDate(String(props.label)))
                   : "";
 
                 return (

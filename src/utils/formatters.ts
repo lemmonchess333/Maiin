@@ -77,6 +77,9 @@ export function percentagesSummingTo100(values: number[]): number[] {
  */
 function dayText(options: Intl.DateTimeFormatOptions): (d: Date) => string {
   let format: Intl.DateTimeFormat | null = null;
+  /* en-GB shortens September to "Sept", the one month in four letters, so a
+     column of dates stepped out of line and an axis label ran wide. */
+  const short = options.month === "short";
   return (d) => {
     // As `toLocaleDateString` says it; `format` would throw.
     if (Number.isNaN(d.getTime())) return "Invalid Date";
@@ -84,7 +87,10 @@ function dayText(options: Intl.DateTimeFormatOptions): (d: Date) => string {
       ...options,
       timeZone: "UTC",
     });
-    return format.format(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const text = format.format(
+      Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+    );
+    return short ? text.replace("Sept", "Sep") : text;
   };
 }
 
@@ -261,6 +267,18 @@ export function formatDuration(
  */
 export function keepTogether(phrase: string): string {
   return phrase.replace(/ /g, "\u00A0");
+}
+
+/**
+ * Facts on one line with a middot between them ("6 of 7 days · This is your
+ * longest"). The dot is tied to the fact before it, so a line that wraps
+ * ends with a dot and never starts with one. For a string: a line of its
+ * own is `MetaLine`, which drops the dot at the break.
+ */
+export function joinFacts(
+  facts: readonly (string | false | null | undefined)[]
+): string {
+  return facts.filter(Boolean).join("\u00A0· ");
 }
 
 /** Format distance, showing "—" when zero/null */
