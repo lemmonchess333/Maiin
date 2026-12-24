@@ -116,3 +116,17 @@ it("keeps one coral-filled action on screen at a time when paused (§14x)", () =
   expect(save).toBeEnabled();
   expect(resume.style.background).toMatch(/^rgba\(255/);
 });
+
+it("goes by the guided run's name while one is on", () => {
+  render(
+    <Entry
+      name="Easy half hour"
+      formatTime={formatClock}
+      elapsed={60}
+      onSave={vi.fn()}
+      onDiscard={vi.fn()}
+    />
+  );
+  expect(screen.getByText("Easy half hour")).toBeVisible();
+  expect(screen.queryByText("Treadmill run")).toBeNull();
+});

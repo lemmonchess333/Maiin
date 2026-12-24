@@ -31,6 +31,8 @@ interface TreadmillModeProps {
      Branch only the user-visible copy — the input id stays
      `treadmill-distance` to keep accessibility selectors stable. */
   mode?: "treadmill" | "manual";
+  /** The guided run's name, in place of the mode's over the time. */
+  name?: string;
 }
 
 export default function TreadmillMode({
@@ -45,6 +47,7 @@ export default function TreadmillMode({
   onPause,
   onResume,
   mode = "treadmill",
+  name,
 }: TreadmillModeProps) {
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const preferredUnit = useDistanceUnit();
@@ -67,7 +70,7 @@ export default function TreadmillMode({
      underlying input is identical. The helper text below the
      input nudges the user toward the right action without making
      it feel like a tutorial. */
-  const title = mode === "manual" ? "Manual run" : "Treadmill run";
+  const title = name ?? (mode === "manual" ? "Manual run" : "Treadmill run");
   const saveLabel =
     mode === "manual" ? "Save manual run" : "Save treadmill run";
   const distanceLabel =

@@ -3,8 +3,18 @@ import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
 import { speakAsPhone } from "@/lib/phoneVoice";
 import { unlockSpeech } from "@/lib/speechUnlock";
-import { coachBusySeconds, loadCoach, playCue } from "@/lib/coachPlayer";
+import {
+  coachBusySeconds,
+  loadCoach,
+  loadCoachedRuns,
+  playCue,
+} from "@/lib/coachPlayer";
 import type { CoachVoice } from "@/lib/coachVoice";
+import {
+  lineReached,
+  nextCoachedLine,
+  type CoachedRun,
+} from "@/lib/coachedRun";
 import {
   splitCue,
   spokenGhostGap,
@@ -39,6 +49,11 @@ const ALERT_SPACINGS = [30, 60, 120];
 const MAX_ALERTS_PER_STRETCH = 3;
 const RESOLVE_HOLD_SECONDS = 15;
 
+/** A guided run gives way to every other cue: it is quiet this long after
+ *  one, and when the next split is this near. A line takes about six. */
+const GUIDE_AFTER_CUE_S = 8;
+const GUIDE_BEFORE_SPLIT_S = 10;
+
 export interface AudioCueConfig {
   paceAlerts: boolean;
   /** The phone's own voice only: a coach speaks at the pace it was recorded. */
@@ -48,6 +63,9 @@ export interface AudioCueConfig {
   /** Starting offset for the alerts' two-line pools, so two runs do not
    *  always open with the same one. Within a run they take turns. */
   variantSeed: number;
+  /** The run has a guided run's script (`coachedRun.ts`), so its recordings
+   *  are fetched too. */
+  coached: boolean;
 }
 
 const DEFAULT_CUE_CONFIG: AudioCueConfig = {
@@ -55,6 +73,7 @@ const DEFAULT_CUE_CONFIG: AudioCueConfig = {
   voiceRate: 0.9,
   voice: "phone",
   variantSeed: 0,
+  coached: false,
 };
 
 /* The local `formatPaceSeconds` here was a FOURTH copy of the M:SS logic,
@@ -102,10 +121,12 @@ export function useAudioCues(
 
   /* The coach's file is fetched as the screen opens, so it is there by the
      first cue. */
-  const { voice } = cueConfig;
+  const { voice, coached } = cueConfig;
   useEffect(() => {
-    if (enabled && voice !== "phone") void loadCoach(voice);
-  }, [enabled, voice]);
+    if (!enabled || voice === "phone") return;
+    void loadCoach(voice);
+    if (coached) void loadCoachedRuns(voice);
+  }, [enabled, voice, coached]);
 
   const prime = useCallback(() => {
     if (primed.current) return;
@@ -126,7 +147,7 @@ export function useAudioCues(
      over only once the one before it has been, so a line the coach never
      recorded, said by the phone, keeps its place. */
   const lastLine = useRef<Promise<void>>(Promise.resolve());
-  const speak = useCallback(
+  const say = useCallback(
     (text: string, options?: { interrupt?: boolean }) => {
       if (!enabled) return;
       if (voice === "phone") {
@@ -145,6 +166,17 @@ export function useAudioCues(
         .catch((err) => logger.warn("[cues] line not said", err));
     },
     [enabled, voice, voiceRate]
+  );
+
+  /* Every cue but a guided run's is said through here, so the guided run
+     knows when the app last spoke. */
+  const lastCueAt = useRef(0);
+  const speak = useCallback(
+    (text: string, options?: { interrupt?: boolean }) => {
+      lastCueAt.current = Date.now();
+      say(text, options);
+    },
+    [say]
   );
 
   /** Which past run the ghost is, the first time only. */
@@ -244,6 +276,33 @@ export function useAudioCues(
       }
     },
     [enabled, frequency, speak, unit]
+  );
+
+  /**
+   * A guided run's next line, when the run's clock reaches it and the app has
+   * nothing of its own to say. Asked after the cues above on each tick, so a
+   * split due in the same second goes first.
+   */
+  const coachedPassed = useRef<number | null>(null);
+  const checkCoachedRun = useCallback(
+    (run: CoachedRun, elapsed: number, distance: number) => {
+      if (!enabled) return;
+      coachedPassed.current ??= lineReached(run, elapsed);
+      const untilSplit = () => {
+        if (frequency === "off") return Infinity;
+        if (frequency === "every_5min") return 300 - (elapsed % 300);
+        if (distance <= 0 || elapsed <= 0) return Infinity;
+        const mark = lapMetresFor(unit) / (frequency === "every_500m" ? 2 : 1);
+        return ((mark - (distance % mark)) * elapsed) / distance;
+      };
+      const quiet =
+        Date.now() - lastCueAt.current >= GUIDE_AFTER_CUE_S * 1000 &&
+        untilSplit() > GUIDE_BEFORE_SPLIT_S;
+      const next = nextCoachedLine(run, elapsed, coachedPassed.current, quiet);
+      coachedPassed.current = next.passed;
+      if (next.say) say(next.say);
+    },
+    [enabled, frequency, say, unit]
   );
 
   /**
@@ -465,6 +524,7 @@ export function useAudioCues(
     hrOverSince.current = null;
     hrLastAt.current = null;
     cueVariant.current = cueConfig.variantSeed;
+    coachedPassed.current = null;
     void troposRunAudio()
       ?.stop()
       .catch(() => {});
@@ -476,6 +536,7 @@ export function useAudioCues(
     checkDistanceCue,
     checkGhostKmCue,
     checkTimeCue,
+    checkCoachedRun,
     checkPaceAlert,
     checkEasyCeiling,
     checkEasyHeartRate,

@@ -59,6 +59,7 @@ import {
   ACTIVITY_TYPES,
   buildLaunchConfig,
   buildTileConfig,
+  configForCoachedRun,
   heatLongSwapConfig,
   heatSwapConfig,
   withoutPaceTargets,
@@ -138,6 +139,7 @@ import {
   coachVoiceOf,
   type CoachVoice,
 } from "@/lib/coachVoice";
+import { coachedRunOf, type CoachedRun } from "@/lib/coachedRun";
 import { PHONE_VOICE_RATE } from "@/lib/phoneVoice";
 import { isWatchRunLocallyDisabled } from "@/lib/connectedTrainingPrefs";
 import {
@@ -554,6 +556,7 @@ export default function Run() {
   const [launchPlace, setLaunchPlace] = useState<"outdoor" | "treadmill">(
     "outdoor"
   );
+  const [launchCoached, setLaunchCoached] = useState<CoachedRun | null>(null);
   // Run32 steps 2 & 3: discover raceable routes before Start (at the start of
   // a repeated route, from "Run this route again", or past editions of today's
   // catalogue race compared by distance splits), then track live ahead/behind
@@ -820,6 +823,8 @@ export default function Run() {
   const [coachPicked, setCoachPicked] = useState<CoachVoice | null>(null);
   const [coachAsk, setCoachAsk] = useState<RunConfig | null>(null);
   const coachVoice = coachPicked ?? chosenCoachVoice(profile?.coachVoice);
+  // A guided run: the coach talks the whole run through.
+  const coachedRun = coachedRunOf(runConfig?.coachedRun);
   const audioCues = useAudioCues(
     runConfig?.audioCues ?? true,
     runConfig?.audioCueFrequency ?? "every_km",
@@ -828,6 +833,7 @@ export default function Run() {
       voiceRate: runConfig?.voiceRate ?? PHONE_VOICE_RATE,
       voice: coachVoiceOf(coachVoice),
       variantSeed: cueSeed,
+      coached: coachedRun !== null,
     }
   );
   // STRUCT-SESS-02: ONE structure source for the in-run player — the
@@ -2234,6 +2240,13 @@ export default function Run() {
     activeGhost,
   ]);
 
+  // A guided run's lines, on the run's clock: after the cues above, which
+  // they give way to, and still while the run is paused.
+  useEffect(() => {
+    if (phase !== "active" || !coachedRun) return;
+    audioCues.checkCoachedRun(coachedRun, clockSeconds(), gps.distance);
+  }, [phase, coachedRun, audioCues, clockSeconds, timer.elapsed, gps.distance]);
+
   // Live Activity (lock screen / Dynamic Island) — mirrors the HUD stats
   // for outdoor GPS runs. Same rolling-pace source as RunBottomSheet, so
   // the lock screen can never disagree with the in-app display. The seam
@@ -2245,13 +2258,15 @@ export default function Run() {
     if (phase !== "active" && phase !== "paused") return;
     const paceS = currentRollingPaceSec;
     // The card names the session the run was started as, or its type.
-    const name = runInProgressName({
-      metadata: runConfig?.planMetadata,
-      launch: { templateId: launchWorkout?.id, racePace: launchRacePace },
-      unit,
-      typeName: ACTIVITY_TYPES.find((a) => a.type === runConfig?.activityType)
-        ?.name,
-    });
+    const name =
+      coachedRun?.name ??
+      runInProgressName({
+        metadata: runConfig?.planMetadata,
+        launch: { templateId: launchWorkout?.id, racePace: launchRacePace },
+        unit,
+        typeName: ACTIVITY_TYPES.find((a) => a.type === runConfig?.activityType)
+          ?.name,
+      });
     const isPaused = phase === "paused" || autoPaused;
     const data = {
       distance: distanceLabel(gps.distance, unit),
@@ -2272,6 +2287,7 @@ export default function Run() {
     currentRollingPaceSec,
     unit,
     runConfig,
+    coachedRun,
     launchWorkout,
     launchRacePace,
   ]);
@@ -3214,9 +3230,12 @@ export default function Run() {
                    flag re-renders whichever fast surface opened this one;
                    `launchShoeId` lives on this page rather than in the
                    modal, so a shoe picked before the detour survives it. */
-                  onCancel={() =>
-                    forceModal ? setForceModal(false) : leaveSetup()
-                  }
+                  coached={launchCoached}
+                  onCancel={(coached) => {
+                    setLaunchCoached(coached);
+                    if (forceModal) setForceModal(false);
+                    else leaveSetup();
+                  }}
                   programContext={planDecision.strip}
                   sessionName={
                     launchWorkout
@@ -3225,7 +3244,7 @@ export default function Run() {
                   }
                   heat={setupHeat}
                   onShoeChange={setLaunchShoeId}
-                  phoneVoice={coachVoice === "phone"}
+                  coachVoice={coachVoice}
                   savedPreferences={{
                     autoPause: true,
                     audioCues: profile?.audioCues !== false,
@@ -3260,14 +3279,20 @@ export default function Run() {
                 gpsPermission={gps.permissionState}
                 targetRoute={previewRoute}
                 ghostOffer={ghostOfferCard}
+                coached={launchCoached}
+                onCoachedChange={setLaunchCoached}
+                coachVoice={coachVoice}
                 onPickType={(type, pickedPlace) => {
-                  const base = buildTileConfig(
+                  const tile = buildTileConfig(
                     type,
                     paceTable,
                     planDecision.metadata,
                     profile?.audioCues !== false,
                     launchShoeId
                   );
+                  const base = launchCoached
+                    ? configForCoachedRun(tile, launchCoached)
+                    : tile;
                   const place =
                     pickedPlace ??
                     (launchPlace === "treadmill" ? "treadmill" : undefined);
@@ -3511,6 +3536,7 @@ export default function Run() {
               )}
               <TreadmillMode
                 mode={isTreadmillRun(runConfig) ? "treadmill" : "manual"}
+                name={coachedRun?.name}
                 elapsed={timer.elapsed}
                 formatTime={timer.formatTime}
                 isPaused={phase === "paused"}
@@ -3793,6 +3819,7 @@ export default function Run() {
                     />
                   ) : undefined
                 }
+                name={coachedRun?.name}
                 weightKg={profile?.weightKg || 70}
                 uid={user?.uid}
                 bpm={hr.bpm}

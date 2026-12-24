@@ -37,6 +37,7 @@ import {
 } from "@/lib/runSegments";
 import { sessionPlayerSignature } from "@/lib/sessionPlayerCheckpoint";
 import { requiresManualDistance } from "@/lib/runGuards";
+import { coachedRunOf } from "@/lib/coachedRun";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { totalDistance, type GPSPoint } from "@/lib/gps";
 
@@ -64,6 +65,7 @@ const h = vi.hoisted(() => ({
   motionSessions: [] as (string | null)[],
   distanceCue: vi.fn(),
   timeCue: vi.fn(),
+  coachedRun: vi.fn(),
   speak: vi.fn(),
   hr: { bpm: null as number | null, maxHr: 0 },
   /** The runner's benchmark, which gives a session its pace band. */
@@ -172,6 +174,7 @@ vi.mock("@/hooks/useAudioCues", () => ({
     speak: h.speak,
     checkDistanceCue: h.distanceCue,
     checkTimeCue: h.timeCue,
+    checkCoachedRun: h.coachedRun,
     checkPaceAlert: () => {},
     checkEasyCeiling: h.easyCeiling,
     checkEasyHeartRate: h.easyHeartRate,
@@ -390,6 +393,7 @@ beforeEach(() => {
   });
   h.distanceCue.mockReset();
   h.timeCue.mockReset();
+  h.coachedRun.mockReset();
   h.speak.mockReset();
   h.hr = { bpm: null, maxHr: 0 };
   h.runFitness = undefined;
@@ -905,6 +909,28 @@ describe("GPS acquisition recovery", () => {
       screen.getByTestId("finish-payload").textContent ?? "null"
     );
     expect(finish.recordingStartedAt).toBe(T0 + 10_000);
+  });
+});
+
+describe("a guided run", () => {
+  it("is asked for its line on the clock's time, after the app's own cues", async () => {
+    await resumeFromSnapshot("active", { coachedRun: "easy-half-hour" });
+    expect(h.coachedRun).toHaveBeenLastCalledWith(
+      coachedRunOf("easy-half-hour"),
+      600,
+      0
+    );
+    const [first] = h.coachedRun.mock.invocationCallOrder;
+    expect(h.distanceCue.mock.invocationCallOrder[0]).toBeLessThan(first);
+    expect(h.timeCue.mock.invocationCallOrder[0]).toBeLessThan(first);
+  });
+
+  it("says nothing on a paused run, or on one without it", async () => {
+    await resumeFromSnapshot("paused", { coachedRun: "easy-half-hour" });
+    expect(h.coachedRun).not.toHaveBeenCalled();
+    cleanup();
+    await resumeFromSnapshot("active");
+    expect(h.coachedRun).not.toHaveBeenCalled();
   });
 });
 
