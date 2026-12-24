@@ -1938,7 +1938,14 @@ export default function Onboarding() {
             </label>
           ))}
         </div>
-        <p className="text-sm text-muted-foreground">
+        <p
+          className={cn(
+            "text-sm",
+            runningLongestKmOff
+              ? "text-destructive-strong"
+              : "text-muted-foreground"
+          )}
+        >
           {runningWeekMinutes !== "" &&
           runningLongestMinutes !== "" &&
           !runningStartValid
@@ -2760,10 +2767,10 @@ export default function Onboarding() {
               />
               <div className="space-y-3">
                 <h2 className="text-base font-semibold">
-                  Sex (used for calorie estimates)
+                  Sex (used for calories and first weights)
                 </h2>
                 <SegmentedControl<OnboardingDraft["gender"]>
-                  ariaLabel="Sex (used for calorie estimates)"
+                  ariaLabel="Sex (used for calories and first weights)"
                   value={gender}
                   onChange={setGender}
                   options={[

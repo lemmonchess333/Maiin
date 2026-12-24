@@ -1004,14 +1004,16 @@ describe("a race with or without its date", () => {
     const next = () => screen.getByRole("button", { name: "Continue" });
     expect(next()).toBeEnabled();
     expect(
-      screen.getByText("Add the distance and your first long run matches it.")
+      screen.getByText(
+        "Add the distance and your first long run won’t go past it."
+      )
     ).toBeInTheDocument();
     const distance = screen.getByLabelText("Longest run, km");
     // 90 minutes for 108 km: a decimal point left out.
     fireEvent.change(distance, { target: { value: "108" } });
     expect(
       screen.getByText(
-        "Check the time and distance. That pace isn’t one we can use."
+        "Check the time and distance, or leave the distance empty. That pace isn’t one we can use."
       )
     ).toBeInTheDocument();
     expect(next()).toBeDisabled();

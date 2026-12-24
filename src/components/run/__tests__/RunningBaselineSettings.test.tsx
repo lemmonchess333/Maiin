@@ -134,7 +134,7 @@ describe("the running starting point, for someone new to running", () => {
       />
     );
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Check the time and distance. That pace isn’t one we can use."
+      "Check the time and distance, or leave the distance empty. That pace isn’t one we can use."
     );
   });
 });

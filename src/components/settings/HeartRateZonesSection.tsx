@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import Collapse from "@/components/ui/Collapse";
 import { haptic } from "@/lib/haptic";
 import { useHeartRate } from "@/hooks/useHeartRate";
-import { ZONE_NAMES } from "@/lib/hrZones";
+import { easyHeartRateRange, ZONE_NAMES } from "@/lib/hrZones";
 import type { UserProfile } from "@/lib/auth";
 
 /**
@@ -81,7 +81,7 @@ export default function HeartRateZonesSection({
                 <p className="text-xs text-muted-foreground">
                   {maxHrSource === "measured"
                     ? "Your measured max"
-                    : "Your max is an estimate from your age. Add a measured one and your runs can use it."}
+                    : "An estimate from your age. The ranges on your runs use it. With a measured max, a run can also tell you when an easy run is too hard."}
                 </p>
               </div>
               <Button
@@ -121,6 +121,12 @@ export default function HeartRateZonesSection({
                 </div>
               ))}
             </div>
+            <p className="text-xs text-muted-foreground">
+              Easy runs reach into Zone 3:{" "}
+              <span className="whitespace-nowrap font-mono tabular-nums">
+                {easyHeartRateRange(maxHr)}
+              </span>
+            </p>
             <p className="text-xs text-muted-foreground">
               Some medicines, such as beta blockers, lower your heart rate. Go
               by how the run feels, and ask your doctor or pharmacist.

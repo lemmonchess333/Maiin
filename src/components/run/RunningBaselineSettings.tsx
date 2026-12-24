@@ -188,7 +188,15 @@ export default function RunningBaselineSettings({
             </label>
           </div>
           {!valid && (
-            <p role="status" className="text-xs text-muted-foreground">
+            <p
+              role="status"
+              className={cn(
+                "text-xs",
+                distanceOff
+                  ? "text-destructive-strong"
+                  : "text-muted-foreground"
+              )}
+            >
               {distanceOff
                 ? LONGEST_RUN_KM_OFF
                 : "Your running in a usual week, and your longest run lately. The longest run is part of the week, so it can’t be more."}

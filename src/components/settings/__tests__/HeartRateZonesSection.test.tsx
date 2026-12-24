@@ -129,7 +129,7 @@ describe("HeartRateZonesSection", () => {
     renderSection();
     expect(
       screen.getByText(
-        "Your max is an estimate from your age. Add a measured one and your runs can use it."
+        "An estimate from your age. The ranges on your runs use it. With a measured max, a run can also tell you when an easy run is too hard."
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/^Zones come from/)).toBeNull();
