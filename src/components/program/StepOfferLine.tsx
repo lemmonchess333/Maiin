@@ -30,7 +30,7 @@ export default function StepOfferLine({
   const step = offeredStep(exercise, limits, weekOffers, onDay);
   if (!step) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm text-muted-foreground">
       <p className="min-w-0 flex-1 basis-48">{step.line}</p>
       <Button
         variant="secondary"

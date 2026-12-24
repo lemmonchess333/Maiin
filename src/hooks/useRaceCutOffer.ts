@@ -163,6 +163,7 @@ export function useRaceCutOffer(
   useEffect(() => {
     if (!uid || !slowedUntil || !answers) return;
     if (typeof answers.slowedFrom !== "number") return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- `save` sets state only once the write has settled
     if (answers.race !== slowedUntil) void save(uid, { race: slowedUntil });
   }, [uid, slowedUntil, answers, save]);
 
