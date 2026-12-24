@@ -1,0 +1,810 @@
+/* Lifting's own layout. Shared parts carry their own (`parts/`). */
+@layer components {
+  /* ─── A session to log ─────────────────────────────────────── */
+  .lift-session {
+    display: grid;
+    gap: 28px;
+  }
+  .lift-picks {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    margin: 24px -10px 0;
+  }
+  .lift-pick {
+    position: relative;
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: center;
+    gap: 0 14px;
+    padding: 10px;
+    border-radius: 18px;
+    cursor: pointer;
+    transition: background-color var(--site-press) var(--site-ease);
+  }
+  .lift-pick input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .lift-pick img {
+    grid-row: 1 / span 2;
+    width: 56px;
+    height: 56px;
+    padding: 4px;
+    border-radius: 14px;
+    background: hsl(var(--site-lift-stage));
+    object-fit: contain;
+  }
+  .lift-pick b {
+    display: block;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .lift-pick-today {
+    grid-column: 2;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--lifting-strong));
+  }
+  .lift-pick:has(:checked) {
+    background: hsl(var(--card));
+    box-shadow: inset 0 0 0 2px hsl(var(--foreground));
+  }
+  .lift-pick:has(:focus-visible) {
+    outline: 2px solid hsl(var(--foreground));
+    outline-offset: 2px;
+  }
+  @media (hover: hover) {
+    .lift-pick:hover:not(:has(:checked)) {
+      background: hsl(var(--foreground) / 0.05);
+    }
+  }
+  .lift-stage {
+    display: grid;
+    margin-inline: calc(var(--site-side) * -1);
+    padding: 24px 16px 16px;
+  }
+  .lift-stage-drawing {
+    width: 200px;
+    height: 200px;
+    margin: 0 auto -14px;
+    object-fit: contain;
+  }
+  .lift-stage-log {
+    position: relative;
+    align-self: center;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .lift-stage-drawing {
+      animation: swap-in var(--site-swap) var(--site-ease);
+    }
+  }
+
+  /* ─── The bar ──────────────────────────────────────────────── */
+  .the-bar-top {
+    display: grid;
+    gap: 28px;
+  }
+  .the-bar-weight {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr) 56px;
+    align-items: center;
+    text-align: center;
+  }
+  .the-bar-weight .site-figure span {
+    font-size: 0.5em;
+    letter-spacing: 0;
+    color: hsl(var(--muted-foreground));
+  }
+  .the-bar-weight button {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    background: hsl(var(--muted));
+    transition:
+      background-color var(--site-press) var(--site-ease),
+      scale var(--site-press) var(--site-ease);
+  }
+  .the-bar-weight button:active {
+    scale: 0.94;
+  }
+  .the-bar-weight button:disabled {
+    opacity: 0.4;
+  }
+  .the-bar-weight button[data-waiting],
+  .bar-slide[data-waiting] {
+    visibility: hidden;
+  }
+  @media (hover: hover) {
+    .the-bar-weight button:hover:not(:disabled) {
+      background: hsl(var(--muted) / 0.7);
+    }
+  }
+  /* A whole barbell: the unit is one 25 kg plate's thickness. */
+  .the-bar {
+    --plate: clamp(17px, 4vw, 52px);
+    --tall: clamp(150px, 27vw, 330px);
+    display: flex;
+    align-items: center;
+    height: var(--tall);
+    margin-top: 28px;
+  }
+  .bar-shaft {
+    flex: 1 1 0;
+    height: calc(var(--tall) * 0.045);
+    background: linear-gradient(#8d8d94, #d6d6db 32%, #77777e);
+  }
+  .bar-end {
+    display: flex;
+    flex: none;
+    align-items: center;
+    width: 40%;
+  }
+  .bar-end[data-side="left"] {
+    flex-direction: row-reverse;
+  }
+  .bar-collar {
+    flex: none;
+    width: calc(var(--plate) * 0.36);
+    height: calc(var(--tall) * 0.16);
+    border-radius: 4px;
+    background: linear-gradient(#77777e, #c4c4ca 32%, #5d5d64);
+  }
+  .bar-sleeve {
+    flex: 1 1 0;
+    height: calc(var(--tall) * 0.085);
+    background: linear-gradient(#77777e, #c4c4ca 32%, #5d5d64);
+  }
+  .bar-end[data-side="left"] .bar-sleeve {
+    border-radius: 4px 0 0 4px;
+  }
+  .bar-end[data-side="right"] .bar-sleeve {
+    border-radius: 0 4px 4px 0;
+  }
+  .bar-plate {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: calc(var(--plate) * var(--w));
+    height: calc(var(--tall) * var(--h));
+    margin-inline: 1px;
+    border-radius: calc(var(--plate) * 0.18);
+    background: linear-gradient(
+      90deg,
+      hsl(0 0% 0% / 0.22),
+      transparent 22% 78%,
+      hsl(0 0% 0% / 0.22)
+    );
+    background-color: hsl(var(--lifting-fill));
+    transition: height var(--site-swap) var(--site-ease);
+  }
+  .bar-plate:nth-of-type(even) {
+    background-color: hsl(252 60% 46%);
+  }
+  .bar-plate b {
+    font-size: clamp(11px, 1.5vw, 19px);
+    font-weight: 700;
+    line-height: 1;
+    color: #fff;
+    writing-mode: vertical-rl;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .bar-plate {
+      transition-property: height, opacity, translate;
+      transition-duration: var(--site-swap);
+      transition-timing-function: var(--site-ease);
+      @starting-style {
+        opacity: 0;
+        translate: 28px 0;
+      }
+    }
+    .bar-end[data-side="left"] .bar-plate {
+      @starting-style {
+        translate: -28px 0;
+      }
+    }
+  }
+  .bar-slide {
+    --thumb: 32px;
+    display: block;
+    width: 100%;
+    height: 44px;
+    margin-top: 16px;
+    appearance: none;
+    background: linear-gradient(
+        90deg,
+        hsl(var(--lifting-fill))
+          calc(var(--thumb) / 2 + var(--at) * (100% - var(--thumb))),
+        hsl(var(--foreground) / 0.18) 0
+      )
+      center / 100% 8px no-repeat;
+    border-radius: 14px;
+    cursor: pointer;
+  }
+  .bar-slide::-webkit-slider-thumb {
+    appearance: none;
+    width: var(--thumb);
+    height: var(--thumb);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 8px hsl(0 0% 0% / 0.4);
+  }
+  .bar-slide::-moz-range-thumb {
+    width: var(--thumb);
+    height: var(--thumb);
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+  }
+  .bar-slide:focus-visible {
+    outline: 2px solid hsl(var(--foreground));
+    outline-offset: 2px;
+  }
+  .the-bar-sets {
+    display: grid;
+    gap: 24px 64px;
+    margin-top: 20px;
+  }
+  .the-bar-side {
+    font-size: 24px;
+    line-height: 32px;
+    text-wrap: balance;
+  }
+  .the-bar-side b {
+    font-weight: 700;
+  }
+  .the-bar-side span {
+    display: block;
+    font-size: 17px;
+    line-height: 26px;
+  }
+  .the-bar-sets ol {
+    display: grid;
+    gap: 14px;
+  }
+  .the-bar-sets li {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    font-variant-numeric: tabular-nums;
+  }
+  .the-bar-sets li b {
+    font-weight: 700;
+  }
+  .the-bar-sets li > :nth-child(3) {
+    grid-column: 2;
+  }
+
+  /* ─── The week's muscles ───────────────────────────────────── */
+  .muscle-week {
+    display: grid;
+    gap: 32px;
+  }
+  .muscle-week-map {
+    order: 1;
+    width: min(100%, 340px);
+    aspect-ratio: 703 / 1006;
+    margin-inline: auto;
+  }
+  .muscle-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    margin-top: 20px;
+    font-size: 16px;
+  }
+  .muscle-key li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .muscle-key li::before {
+    content: "";
+    width: 18px;
+    height: 12px;
+    border-radius: 4px;
+    background: hsl(var(--lifting-fill));
+  }
+  .muscle-key [data-part="helping"]::before {
+    background: hsl(var(--lifting) / 0.5);
+  }
+  .muscle-key [data-part="range"]::before {
+    background: none;
+    box-shadow: inset 0 0 0 2px hsl(var(--foreground));
+  }
+  .muscle-rows {
+    display: grid;
+    gap: 18px;
+    margin-top: 24px;
+  }
+  .muscle-rows li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    font-variant-numeric: tabular-nums;
+  }
+  .muscle-rows b {
+    font-weight: 600;
+  }
+  .muscle-sets {
+    position: relative;
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 2px;
+    height: 20px;
+    margin-top: 6px;
+    padding-block: 4px;
+    border-radius: 6px;
+  }
+  .muscle-sets::before {
+    content: "";
+    position: absolute;
+    inset: 4px 0;
+    border-radius: 6px;
+    background: hsl(var(--track-fill));
+  }
+  .muscle-sets::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: var(--from);
+    width: var(--span);
+    border-radius: 7px;
+    box-shadow: inset 0 0 0 2px hsl(var(--foreground));
+  }
+  .muscle-sets > * {
+    position: relative;
+    height: 12px;
+  }
+  .muscle-sets i {
+    background: hsl(var(--lifting-fill));
+  }
+  .muscle-sets u {
+    background: hsl(248 90% 80%);
+  }
+  .muscle-sets > :first-child {
+    border-radius: 6px 0 0 6px;
+  }
+
+  /* ─── When a day goes wrong ────────────────────────────────── */
+  .lift-changes {
+    display: grid;
+    gap: 28px;
+    margin-top: 28px;
+  }
+  .lift-day {
+    padding: 22px 20px 14px;
+  }
+  .lift-day-head {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .lift-day-head .site-session {
+    display: block;
+    margin-top: 6px;
+    font-size: 30px;
+  }
+  .lift-day-minutes {
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+  }
+  .lift-day-minutes b {
+    font-size: 30px;
+    line-height: 1;
+    font-weight: 700;
+    color: hsl(var(--foreground));
+    font-variant-numeric: tabular-nums;
+  }
+  .lift-day-long {
+    display: block;
+    height: 12px;
+    margin-block: 18px 8px;
+    border-radius: 6px;
+    background: hsl(var(--track-fill));
+    overflow: hidden;
+  }
+  .lift-day-long i {
+    display: block;
+    height: 100%;
+    border-radius: 6px;
+    background: hsl(var(--lifting-fill));
+    transform-origin: 0 50%;
+    transition: scale var(--site-swap) var(--site-ease);
+  }
+  .lift-day li {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding-block: 13px;
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+  .lift-day li + li {
+    border-top: 1px solid hsl(var(--border));
+  }
+  .lift-day li > :first-child {
+    font-weight: 600;
+  }
+  .lift-day li > :last-child {
+    white-space: nowrap;
+  }
+  .lift-day [data-less] {
+    font-weight: 700;
+    color: hsl(var(--lifting-strong));
+  }
+  .lift-day [data-dropped] {
+    color: hsl(var(--muted-foreground));
+  }
+  .lift-day [data-dropped] > :first-child {
+    font-weight: 400;
+    text-decoration: line-through;
+  }
+
+  /* ─── A sore joint ─────────────────────────────────────────── */
+  .sore-joint {
+    display: grid;
+    gap: 24px 64px;
+    margin-top: 72px;
+  }
+  .sore-swaps {
+    display: grid;
+    align-content: start;
+    gap: 14px 24px;
+    margin-top: 20px;
+  }
+  .sore-swaps li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .sore-swaps img {
+    flex: none;
+    width: 64px;
+    height: 64px;
+    padding: 4px;
+    border-radius: 16px;
+    background: hsl(var(--card));
+    object-fit: contain;
+  }
+  .sore-swaps b {
+    font-weight: 700;
+  }
+
+  /* ─── The form guide ───────────────────────────────────────── */
+  .form-guide {
+    display: grid;
+    gap: 28px;
+    margin-inline: calc(var(--site-side) * -1);
+    padding: 40px 16px 36px;
+  }
+  .form-guide-stage {
+    display: grid;
+    place-items: end center;
+    height: 380px;
+  }
+  .form-guide-stage .lift-figure {
+    height: 100%;
+    max-width: 100%;
+  }
+  .form-guide-stage [data-lift="barbell-row"] {
+    width: min(100%, 400px);
+    height: auto;
+  }
+  .form-guide-steps ol {
+    display: grid;
+    gap: 12px;
+    margin-top: 16px;
+    counter-reset: step;
+  }
+  .form-guide-steps li {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    counter-increment: step;
+    text-wrap: pretty;
+  }
+  .form-guide-steps li::before {
+    content: counter(step);
+    font-weight: 700;
+    color: hsl(var(--lifting-strong));
+  }
+  .form-guide-steps .site-again {
+    margin-top: 10px;
+  }
+
+  /* ─── Circuits ─────────────────────────────────────────────── */
+  .circuits {
+    display: grid;
+    gap: 28px;
+  }
+  .circuit-picks {
+    display: grid;
+    gap: 10px;
+    justify-items: start;
+    margin-top: 24px;
+  }
+  .circuit-picks > * {
+    width: 100%;
+  }
+  .circuit {
+    padding: 22px 16px 18px;
+  }
+  .circuit-head {
+    display: grid;
+    gap: 6px;
+    padding-inline: 4px;
+  }
+  .circuit-head b {
+    font-size: 30px;
+  }
+  .circuit-moves {
+    display: grid;
+    gap: 6px;
+    margin-top: 18px;
+  }
+  .circuit-moves li {
+    display: grid;
+    grid-template-columns: 60px 1fr;
+    align-items: center;
+    gap: 2px 14px;
+  }
+  .circuit-moves img {
+    grid-row: span 2;
+    width: 60px;
+    height: 60px;
+    padding: 4px;
+    border-radius: 16px;
+    background: hsl(var(--background));
+    object-fit: contain;
+  }
+  .circuit-moves b {
+    align-self: end;
+    font-weight: 600;
+  }
+  /* A bar a round: the work, then the rest after it. */
+  .circuit-rounds {
+    display: flex;
+    gap: 4px;
+    align-self: start;
+    height: 10px;
+  }
+  .circuit-rounds i {
+    flex: 1 1 0;
+    border-radius: 5px;
+    background: linear-gradient(
+      90deg,
+      hsl(var(--lifting-fill)) calc(var(--on) * 100%),
+      hsl(var(--lifting) / 0.3) 0
+    );
+  }
+
+  /* ─── Your way ─────────────────────────────────────────────── */
+  .your-way {
+    margin-top: 24px;
+    font-size: 24px;
+    line-height: 34px;
+    letter-spacing: -0.01em;
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+  .your-way b {
+    font-weight: 600;
+    color: hsl(var(--foreground));
+  }
+  .coming-from {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 40px;
+    margin-top: 36px;
+  }
+
+  @media (max-width: 767px) {
+    .sore-joint-pick .site-segmented {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+    }
+    .sore-joint-pick label {
+      grid-column: span 2;
+    }
+    .sore-joint-pick label:nth-child(n + 4) {
+      grid-column: span 3;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .lift-session {
+      gap: 40px;
+    }
+    .lift-stage {
+      grid-template-columns: 1fr 392px;
+      gap: 24px;
+      align-items: center;
+      margin: 0;
+      padding: 40px;
+      border-radius: 28px;
+    }
+    .lift-stage-drawing {
+      width: 100%;
+      height: auto;
+      margin: 0;
+    }
+    .lift-picks {
+      grid-template-columns: 1fr 1fr;
+    }
+    .the-bar-top {
+      grid-template-columns: 1fr 300px;
+      align-items: end;
+      gap: 40px;
+    }
+    .the-bar {
+      margin-top: 40px;
+    }
+    .the-bar-sets {
+      grid-template-columns: 2fr 5fr;
+      margin-top: 28px;
+    }
+    .the-bar-sets ol {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+    }
+    .the-bar-sets li {
+      grid-template-columns: 1fr;
+      align-content: start;
+    }
+    .the-bar-sets li b {
+      font-size: 24px;
+      line-height: 32px;
+    }
+    .the-bar-sets li > :nth-child(3) {
+      grid-column: 1;
+    }
+    .muscle-week {
+      grid-template-columns: 5fr 6fr;
+      align-items: center;
+      gap: 48px;
+    }
+    .muscle-week-map {
+      order: 0;
+      width: 100%;
+    }
+    .lift-changes {
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      margin-top: 40px;
+    }
+    .lift-day {
+      padding: 32px 32px 20px;
+    }
+    .lift-day-head .site-session,
+    .lift-day-minutes b,
+    .circuit-head b {
+      font-size: 36px;
+    }
+    .sore-joint {
+      margin-top: 96px;
+    }
+    .sore-swaps {
+      grid-template-columns: 1fr 1fr;
+      min-height: 188px;
+    }
+    .form-guide {
+      grid-template-columns: 1fr 1fr;
+      margin: 0;
+      padding: 48px 40px;
+      border-radius: 28px;
+    }
+    .form-guide-words {
+      grid-column: 1 / -1;
+    }
+    .form-guide-stage {
+      height: 480px;
+    }
+    .form-guide-steps {
+      align-self: center;
+    }
+    .circuit-picks > * {
+      width: auto;
+    }
+    .circuit {
+      padding: 32px;
+    }
+    .circuit-moves {
+      gap: 14px;
+      margin-top: 24px;
+    }
+    .circuit-moves li {
+      grid-template-columns: 72px 1fr;
+      gap: 4px 20px;
+    }
+    .circuit-moves img {
+      width: 72px;
+      height: 72px;
+    }
+    .circuit-moves b {
+      font-size: 18px;
+    }
+    .your-way {
+      margin-top: 32px;
+      font-size: 28px;
+      line-height: 42px;
+    }
+    .coming-from {
+      margin-top: 56px;
+    }
+  }
+
+  @media (min-width: 1200px) {
+    .lift-session {
+      grid-template-columns: 5fr 7fr;
+      gap: 56px;
+    }
+    .lift-picks {
+      grid-template-columns: 1fr;
+    }
+    .lift-stage {
+      grid-template-columns: minmax(0, 480px);
+      place-content: center;
+      gap: 0;
+    }
+    .lift-stage-drawing {
+      width: 340px;
+      margin: 0 auto -6px;
+    }
+    .the-bar-top {
+      grid-template-columns: 1fr 380px;
+    }
+    .muscle-week {
+      grid-template-columns: 480px 1fr;
+      gap: 96px;
+    }
+    .lift-changes {
+      grid-template-columns: 5fr 7fr;
+      gap: 64px;
+    }
+    .sore-joint {
+      grid-template-columns: 5fr 7fr;
+      margin-top: 128px;
+    }
+    .form-guide {
+      grid-template-columns: 330px 1fr 320px;
+      gap: 24px;
+      padding: 64px 56px;
+    }
+    .form-guide-words {
+      grid-column: auto;
+      align-self: center;
+    }
+    .form-guide-stage {
+      height: 560px;
+    }
+    .form-guide-stage:has([data-lift="barbell-row"]) {
+      align-items: center;
+    }
+    .form-guide-stage [data-lift="barbell-row"] {
+      width: 100%;
+    }
+    .circuits {
+      grid-template-columns: 5fr 7fr;
+      gap: 64px;
+    }
+    .your-way {
+      font-size: 36px;
+      line-height: 52px;
+    }
+  }
+}
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
