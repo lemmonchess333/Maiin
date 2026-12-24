@@ -1527,7 +1527,7 @@ export default function Home() {
                 <PhotoHeroFrame photo={null} data-hero-pending="" />
               </div>
             ) : trainingUnavailable ? (
-              <Card className="space-y-3">
+              <Card tone="flat" className="space-y-3">
                 <div className="space-y-1">
                   <SectionHeading>Training isn’t ready</SectionHeading>
                   <p className="text-sm text-muted-foreground">

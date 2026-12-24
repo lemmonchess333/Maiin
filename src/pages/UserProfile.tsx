@@ -239,7 +239,7 @@ function ProfileLoading() {
         <Card tone="flat" className="space-y-3">
           <div className="flex flex-wrap items-center gap-4">
             <Skeleton className="size-[74px] shrink-0 rounded-full" />
-            <div className="min-w-[min(100%,10rem)] flex-1 space-y-2.5">
+            <div className="min-w-[min(100%,10rem)] flex-1 space-y-2">
               <Skeleton className="h-6 w-3/5" stagger={1} />
               <Skeleton className="h-4 w-4/5" stagger={1} />
             </div>

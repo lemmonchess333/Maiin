@@ -40,10 +40,8 @@ import {
 import {
   ChevronLeft,
   Check,
-  Dumbbell,
   ExternalLink,
   Flag,
-  Footprints,
   Heart,
   Medal,
   MessagesSquare,
@@ -56,6 +54,11 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
+import {
+  LiftIcon,
+  RunIcon,
+  type TroposIcon,
+} from "@/components/icons/TroposIcons";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/lib/auth";
 import { useRememberedHeight } from "@/hooks/useRememberedHeight";
@@ -119,13 +122,13 @@ import {
   type SpacePostDoc,
 } from "@/features/spaces/spaceTypes";
 
-const ICON_MAP: Record<string, LucideIcon> = {
+const ICON_MAP: Record<string, LucideIcon | TroposIcon> = {
   sprout: Sprout,
   zap: Zap,
   heart: Heart,
-  footprints: Footprints,
+  footprints: RunIcon,
   mountain: Mountain,
-  dumbbell: Dumbbell,
+  dumbbell: LiftIcon,
   medal: Medal,
   plane: Plane,
   flag: Flag,
@@ -375,7 +378,7 @@ const MEMBERS_PLACEHOLDER = (
     data-testid="space-members-loading"
   >
     <div className="flex min-h-[44px] items-center">
-      <LineBar text="text-h3 font-semibold leading-tight" className="w-36" />
+      <LineBar text="text-h3 font-semibold" className="w-36" />
     </div>
     <Bar className="h-[44px] w-full rounded-xl" />
     <Bar className="h-24 rounded-2xl" />

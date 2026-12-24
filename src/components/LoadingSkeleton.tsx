@@ -381,7 +381,7 @@ export function PerformanceCardSkeleton() {
           </p>
         </div>
         <LineBar
-          text="text-h2 supports-[container-type:inline-size]:text-[length:min(var(--text-h2),17cqi)] font-extrabold leading-[1.05] tracking-tight"
+          text="text-h2 supports-[container-type:inline-size]:text-[length:min(var(--text-h2),17cqi)] font-extrabold leading-[1.05]"
           className="w-48 max-w-full"
         />
         <p aria-hidden className="text-sm">
@@ -785,7 +785,7 @@ export function SocialSkeleton() {
       </div>
       <div className="flex items-center gap-4">
         <Bar className="size-[126px] shrink-0 rounded-full" />
-        <div className="min-w-0 flex-1 space-y-2.5">
+        <div className="min-w-0 flex-1 space-y-2">
           <Bar className="h-3.5 w-2/5" />
           <Bar className="h-8 w-4/5" />
           <Bar className="h-3.5 w-3/5" />
