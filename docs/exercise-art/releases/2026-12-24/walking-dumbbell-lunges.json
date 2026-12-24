@@ -1,0 +1,146 @@
+{
+  "exerciseId": "walking-dumbbell-lunges",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 720,
+  "height": 770,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/walking-dumbbell-lunges/1.webp",
+    "sha256": "3a885a41f866c8a16c5acf6abf5f9052f772b952dc2fae11e36851209d3ec4d5"
+  },
+  "cueSha256": "814fcd65f03da5be8f7ef72feb49f86a8c091ef17b1b474b73c20808d72672b8",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/walking-dumbbell-lunges/1.webp",
+      "sha256": "3a885a41f866c8a16c5acf6abf5f9052f772b952dc2fae11e36851209d3ec4d5",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/walking-dumbbell-lunges/1.webp",
+        "sha256": "8f387bf3408656094bb5f86a78c98ebc7596a277b0823c998dae588de0f65412",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/walking-dumbbell-lunges/2.webp",
+      "sha256": "3a885a41f866c8a16c5acf6abf5f9052f772b952dc2fae11e36851209d3ec4d5",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/walking-dumbbell-lunges/2.webp",
+        "sha256": "8f387bf3408656094bb5f86a78c98ebc7596a277b0823c998dae588de0f65412",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/walking-dumbbell-lunges/3.webp",
+      "sha256": "39c73d97b91fa69c9fa6461ad9a024491b830bc3caeb502bf91b645d42857745",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/walking-dumbbell-lunges/3.webp",
+        "sha256": "dd1fe5f694b6d79da9866b45b2514089af9ac9e641003c8d72a0197b5652cb0c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/walking-dumbbell-lunges/4.webp",
+      "sha256": "e090dda1d1d50dee7f8d8bb6e314d88a3da74a27bc246300239d8940b1043785",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/walking-dumbbell-lunges/4.webp",
+        "sha256": "4bc5ecea8dea89f30f73163bdeea199db7ae2cfed13f4af66a5fd97ba1774186",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/walking-dumbbell-lunges/5.webp",
+      "sha256": "e090dda1d1d50dee7f8d8bb6e314d88a3da74a27bc246300239d8940b1043785",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/walking-dumbbell-lunges/5.webp",
+        "sha256": "4bc5ecea8dea89f30f73163bdeea199db7ae2cfed13f4af66a5fd97ba1774186",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/walking-dumbbell-lunges/6.webp",
+      "sha256": "8166f335f75c7b445eeece15a5c05d659e0bdca99a243ab820b1c6b04372ba89",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/walking-dumbbell-lunges/6.webp",
+        "sha256": "57d82559783ea892b9c21d272059840d197993e9a3708e6be8997b8d291a3135",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-12/walking-dumbbell-lunges.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-12/walking-dumbbell-lunges.json"
+  }
+}

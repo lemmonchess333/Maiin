@@ -26,7 +26,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 281,
     frameHeight: 480,
     cols: 6,
-    sha256: "7f2d70235e8f453ee3960748cdc75a9143ca60debc7f1922b6b8dd12bcb33b0b",
+    sha256: "7d862510fb33b94a99be7e42b0deb7349a1a7ee8f3661e991e7ef80d635a89c9",
   },
   "form-art/barbell-row.webp": {
     src: "form-art/motion/barbell-row.webp",
@@ -36,7 +36,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 480,
     frameHeight: 427,
     cols: 6,
-    sha256: "44f504c78e104e50ac7b40f8ec0c447283ee8f34d8f3ba3925c873540a3b7f18",
+    sha256: "19edc4af7a16f5b88acdb3ae9e765ed8a35497b7fc236676c4c0ce945adebde6",
   },
   "form-art/bench-press.webp": {
     src: "form-art/motion/bench-press.webp",
@@ -46,7 +46,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 480,
     frameHeight: 407,
     cols: 6,
-    sha256: "93728892feada1fc866cb7e8bb5e6a2cf6a1e0e6aba71c44fb3da04a4c1a1985",
+    sha256: "fbdc4f931a73c434c5101bec53145c8914c64efacdd7558ac654425388e4a5fe",
   },
   "form-art/bulgarian-split.webp": {
     src: "form-art/motion/bulgarian-split.webp",
@@ -56,7 +56,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 480,
     frameHeight: 457,
     cols: 6,
-    sha256: "a8d93f521bad1c8fd49ac123e34f77b08aff081ad6fc0cc78cbd477679bdf9ef",
+    sha256: "5b1c3f4a3284b267c8530bdd6f218c95defa21bd274b6942987c6985ad807374",
   },
   "form-art/chest-press-machine.webp": {
     src: "form-art/motion/chest-press-machine.webp",
@@ -66,7 +66,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 421,
     frameHeight: 480,
     cols: 6,
-    sha256: "25c531dc6cd97fda065e25e63d03dfffcdf4b4e720ef8af2723013ca8dea2858",
+    sha256: "1f4dacfba9fb2905006afcf74b3305f520978160c70495c6a511abe950c817f1",
   },
   "form-art/chest-supported-db-row.webp": {
     src: "form-art/motion/chest-supported-db-row.webp",
@@ -76,7 +76,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 480,
     frameHeight: 414,
     cols: 6,
-    sha256: "2504c7e5525b7ba2fa3375c5231c8b950c3311378d747993532689c787427998",
+    sha256: "b38b00bc0022c9da1717e7850f0f73f59c8812e08c375ef3845095ab5e93edfc",
   },
   "form-art/db-bench.webp": {
     src: "form-art/motion/db-bench.webp",
@@ -86,7 +86,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 480,
     frameHeight: 461,
     cols: 6,
-    sha256: "7775807de203c098e19154af1ff1b71b7861f26ba1eff87b8b451869c3ecf0ef",
+    sha256: "ae3572359782019256ab6883343545cb76d427d3198ccec9a42afacc84182f3d",
   },
   "form-art/db-rdl.webp": {
     src: "form-art/motion/db-rdl.webp",
@@ -96,7 +96,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 221,
     frameHeight: 480,
     cols: 6,
-    sha256: "897b33c321850a4a9572cdfe62ba8dc3453fc6e3abce36e0f17f65e8949e430b",
+    sha256: "827e8e113f3adddfaa0b5b568d68e5b5c40b22cfb25cf258fafe8067dfa27a25",
   },
   "form-art/db-row.webp": {
     src: "form-art/motion/db-row.webp",
@@ -106,7 +106,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 469,
     frameHeight: 480,
     cols: 6,
-    sha256: "ccd43440c37dde8ccb165e03c0a3c8395cb7c4f3eb176293cf0da98b6d839655",
+    sha256: "9473e72fc4d27058450436fe005d1515d0331bf67572e2c6dc6c66f2085f9133",
   },
   "form-art/db-shoulder-press.webp": {
     src: "form-art/motion/db-shoulder-press.webp",
@@ -116,7 +116,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 284,
     frameHeight: 480,
     cols: 6,
-    sha256: "f7ce9666c4ca5aea4a767b054dcd1c4d43190a7381aa9a84891d6cd2df1cdc37",
+    sha256: "c79f034412d05117c906625ad49b53f492dbd7ab5f7e73be14bc54463b9d9e92",
   },
   "form-art/deadlift.webp": {
     src: "form-art/motion/deadlift.webp",
@@ -126,7 +126,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 441,
     frameHeight: 480,
     cols: 6,
-    sha256: "411c0f903277b86380d3185b7516dc25fd3038ddd35e9376b2efded07c1daeb4",
+    sha256: "b89993a20971864deea5b240ed904d6a8a08f232b35822c21431d15a3d86a5a1",
   },
   "form-art/glute-bridge.webp": {
     src: "form-art/motion/glute-bridge.webp",
@@ -136,7 +136,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 480,
     frameHeight: 244,
     cols: 6,
-    sha256: "90e538118dd1f5f1cbbc7fb499a7942f48f3053d94a97c980f73c09ef7f04e8f",
+    sha256: "40840dfd9b6bc6922f85d16a2f178a321905bf79e23e5677666d801ef99133ad",
   },
   "form-art/goblet-squat.webp": {
     src: "form-art/motion/goblet-squat.webp",
@@ -146,7 +146,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 182,
     frameHeight: 480,
     cols: 6,
-    sha256: "f6a068c136ba3d3523816348deab99ea6b32d3d45fbb72f536c0520bf6f477db",
+    sha256: "9a251302640960dfda728658a49461c63b6c87a421ccf60b1a7332cf3eb0a6d0",
   },
   "form-art/hip-thrust.webp": {
     src: "form-art/motion/hip-thrust.webp",
@@ -156,7 +156,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 480,
     frameHeight: 339,
     cols: 6,
-    sha256: "9db47ee18f6fc583afd57537a708d00288063d811ed012892aa8d0168495fb97",
+    sha256: "f985ef41be83100cd534c5d46e48b77651ce744bbc1874a2075c3569782aad6c",
   },
   "form-art/incline-db-press.webp": {
     src: "form-art/motion/incline-db-press.webp",
@@ -166,7 +166,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 480,
     frameHeight: 470,
     cols: 6,
-    sha256: "2785825a4d1f83690c7ed36b63c24b6a1064c4c029ce1f39cfcdda15369391ff",
+    sha256: "f2716d6b40d425b8367c8d678cdeb24be9ac94c3a6e173ee15f42caf9634c630",
   },
   "form-art/inverted-row.webp": {
     src: "form-art/motion/inverted-row.webp",
@@ -176,7 +176,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 480,
     frameHeight: 292,
     cols: 6,
-    sha256: "13046a98453737f2038f2d342ec1ab23b2f9f73c1b5b690c259994dbe96debbd",
+    sha256: "a1d901472ace3cd2442d81cea88a122a7c0383fc0e93d9299ea83c4c7c1b43d7",
   },
   "form-art/kettlebell-swing.webp": {
     src: "form-art/motion/kettlebell-swing.webp",
@@ -186,7 +186,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 305,
     frameHeight: 480,
     cols: 6,
-    sha256: "b977764e7cf5cce52846424982d86fd9942498601a9959d13867d22781938290",
+    sha256: "dd289d421f26d7b9216428314f482730c0b92d517f5ac5237bcd8e5dcf372bc0",
   },
   "form-art/landmine-press.webp": {
     src: "form-art/motion/landmine-press.webp",
@@ -196,7 +196,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 480,
     frameHeight: 354,
     cols: 6,
-    sha256: "a5181ecd552c1c87a67aaf7e4ba9e8e887bd20b1392ae905fac33e19ffc8dd56",
+    sha256: "22ba676401779d8c5b6798e4b12465a2afd095046c2277c5175dec85aab0fa0b",
   },
   "form-art/overhead-press.webp": {
     src: "form-art/motion/overhead-press.webp",
@@ -206,7 +206,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 329,
     frameHeight: 480,
     cols: 6,
-    sha256: "945fbd56c89088caf8247f772e9f0a54c996d646e0d3e2539d4b8ede7658c140",
+    sha256: "e876f9d08e89d436eec34495f9c37b5aec28ffaad1272e635d0229a238209d7c",
   },
   "form-art/pull-ups.webp": {
     src: "form-art/motion/pull-ups.webp",
@@ -216,7 +216,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 346,
     frameHeight: 480,
     cols: 6,
-    sha256: "464b9a46da39d7aaee90550297d1684896e3bff74908bf2e7a13f21342cdbbb2",
+    sha256: "61a0fc5d8cf296ea34e0ce520412228c542803f3f8c3872f23fe4ef45dca1b41",
   },
   "form-art/romanian-deadlift.webp": {
     src: "form-art/motion/romanian-deadlift.webp",
@@ -226,7 +226,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 382,
     frameHeight: 480,
     cols: 6,
-    sha256: "061d67cccfea99df97a30c4a38c317b42895e6ba9447d2f172e5190a1068f458",
+    sha256: "67c850ff2ec3fbf6b64e727aa356c21b2911f45f2299d9a9f0ccbab2f39cd39e",
   },
   "form-art/run-easy.webp": {
     src: "form-art/motion/run-easy.webp",
@@ -246,7 +246,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 274,
     frameHeight: 480,
     cols: 6,
-    sha256: "d70b43914aa5eaec115e3a6ef8e15f039fd6662850465129e54ead1ed2fd9780",
+    sha256: "2f56c53595b053508e269682bf7d1d138968f1ba37bb728c5b399626c943f3e6",
   },
   "form-art/squat.webp": {
     src: "form-art/motion/squat.webp",
@@ -256,7 +256,7 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 308,
     frameHeight: 480,
     cols: 6,
-    sha256: "e60a3d21e4f09593e38488faae1d60f6b70c63a173521892241d7364666fd57f",
+    sha256: "2200e4c9ed69a29cb85b7a850a4aa96a07758d14ef61ac1eaeaddd9f6aeab795",
   },
   "form-art/trap-bar-deadlift.webp": {
     src: "form-art/motion/trap-bar-deadlift.webp",
@@ -266,6 +266,6 @@ export const HERO_MOTION: Readonly<Record<string, HeroMotionSheet>> = {
     frameWidth: 416,
     frameHeight: 480,
     cols: 6,
-    sha256: "4dfbb8ab6652b7631c18ee59e34a12d4653a55ced869a53a0292fcf67ef58042",
+    sha256: "0c5cd0eea91dfd0cdca8f1bf7e0861e2c8e8546b6aa23219b27b75d72c12777d",
   },
 };

@@ -1,0 +1,146 @@
+{
+  "exerciseId": "cable-lateral-raise",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 900,
+  "height": 1060,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/cable-lateral-raise/1.webp",
+    "sha256": "646a70aac4d688059b453cd32f70fe7031d22fc1371c63d9b79b1074ed835ae1"
+  },
+  "cueSha256": "fb19315667c566399a0787a90e7cffa503d2bfbc5ec4c3f20cb5e0df06434d66",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/cable-lateral-raise/1.webp",
+      "sha256": "646a70aac4d688059b453cd32f70fe7031d22fc1371c63d9b79b1074ed835ae1",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-lateral-raise/1.webp",
+        "sha256": "0f05f5b9eec002dad72ba96e0f53df638d73021facbeb3d51d97f4b0479898c9",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cable-lateral-raise/2.webp",
+      "sha256": "6842c05ec1d4dc786b2735701fdbe56735b03df5ec96913cceda0cc93b28f699",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-lateral-raise/2.webp",
+        "sha256": "d3de0b71d03634f9c75ba2e0cd55c5f344e69306777741d145e686be26af1288",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cable-lateral-raise/3.webp",
+      "sha256": "03c0aca3eaf8a7910977c5c12dc703aeda6abded1dc8c785fe3e5b824e43470f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-lateral-raise/3.webp",
+        "sha256": "9fbcfc1a413f4b6e1cbaee5cd8aa0b0de5282c04fb1638a1cc4df283bee21718",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cable-lateral-raise/4.webp",
+      "sha256": "1169a0fcc9b3253efe350d6a385a403dc7a455ed2d16292e493d95d6fb0856ef",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-lateral-raise/4.webp",
+        "sha256": "92cdc8f752a37a1cebac05669d8738191fd551f4382cfb0658b9a6135e329325",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cable-lateral-raise/5.webp",
+      "sha256": "03c0aca3eaf8a7910977c5c12dc703aeda6abded1dc8c785fe3e5b824e43470f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-lateral-raise/5.webp",
+        "sha256": "9fbcfc1a413f4b6e1cbaee5cd8aa0b0de5282c04fb1638a1cc4df283bee21718",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cable-lateral-raise/6.webp",
+      "sha256": "6842c05ec1d4dc786b2735701fdbe56735b03df5ec96913cceda0cc93b28f699",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-lateral-raise/6.webp",
+        "sha256": "d3de0b71d03634f9c75ba2e0cd55c5f344e69306777741d145e686be26af1288",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-04/cable-lateral-raise.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-04/cable-lateral-raise.json"
+  }
+}

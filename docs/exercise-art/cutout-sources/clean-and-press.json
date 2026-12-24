@@ -1,0 +1,8 @@
+{
+  "reviewStatus": "reviewed",
+  "image": "clean-and-press.png",
+  "imageSha256": "c8e17c5be60b397dedc126c572a34519fd72db8b2dd60f468df064e01dcc64eb",
+  "reference": "form-frames/clean-and-press/5.webp",
+  "referenceSha256": "e873844ef8a8bddda53e62b061e9211c9fe27a392360edf2c68c84ae2793011b",
+  "method": "Keyed from the released frame as scripts/art/keying.ts does, and the small black gaps the body closes off (under an arm, between the legs) are clear too."
+}

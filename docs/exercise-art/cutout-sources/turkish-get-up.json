@@ -1,9 +1,9 @@
 {
   "reviewStatus": "reviewed",
   "image": "turkish-get-up.png",
-  "imageSha256": "fdb59bd4a82f5ceb64de3be5eae5bf1833b04cd4923f2a10c801fe5a2bb9dd46",
+  "imageSha256": "8256bc6b3ed90a8e04c141ab8a4491416d930c68b7ab48d63c43c8f63fca7c35",
   "reference": "form-frames/turkish-get-up/5.webp",
-  "referenceSha256": "23026d00607a2aad0ad45a8f214c0ae0904600f2c4bb9e6870c10539438a2dd5",
-  "method": "Native new frame5 equipment/athlete RGBA layers composed without the separate floor mat. Exact original body/grip pixels and one rigid complete kettlebell, no anatomy transformations. Normal keying/cutout exporter supplies app derivative.",
+  "referenceSha256": "f8322e52e2d49c6729b63b012f667140e14d263a46ec28b17df2b35a0bc990fe",
+  "method": "The earlier prepared cut-out in the shading of 24 December 2026 (scripts/art/form-art-shade.py): main #5C48EB, helping #BEB4FA. Outline and transparency unchanged. Its earlier method: Native new frame5 equipment/athlete RGBA layers composed without the separate floor mat. Exact original body/grip pixels and one rigid complete kettlebell, no anatomy transformations. Normal keying/cutout exporter supplies app derivative.",
   "reviewEvidence": "docs/exercise-art/reviews/2026-10-20-final-two-strict/review.json"
 }

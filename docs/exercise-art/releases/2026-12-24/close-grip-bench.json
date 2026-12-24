@@ -1,0 +1,146 @@
+{
+  "exerciseId": "close-grip-bench",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/close-grip-bench/1.webp",
+    "sha256": "e01dc4ebbd1e5812664cb76717580d688e269aab9baa4bd5609bc61cd1a57fd3"
+  },
+  "cueSha256": "4fe9f55c23502a7af045b9f01f102f25d80c58f2b734eb6408912e99d78ce2d2",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/close-grip-bench/1.webp",
+      "sha256": "e01dc4ebbd1e5812664cb76717580d688e269aab9baa4bd5609bc61cd1a57fd3",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/close-grip-bench/2026-10-27/1.webp",
+        "sha256": "dbf354123bfbdafb7b68d795759cfd50af2e6ceb3d79d4a6c23f8cb1d15753be",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/close-grip-bench/2.webp",
+      "sha256": "866f282e5b4e6cdf3593466dc2b70e378cccfbe837696867cc10d637588b1f28",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/close-grip-bench/2026-10-27/2.webp",
+        "sha256": "b8a96da737d40db6a7f148569b80c47856f77c396a55540191f278faa4430ec0",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/close-grip-bench/3.webp",
+      "sha256": "48e7f6f0d575a3e691be86f1e0181210aedcd5d3c38eac71e6609174b88a4a9c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/close-grip-bench/2026-10-27/3.webp",
+        "sha256": "b24c1cc35e70af170943d9792ed9457559be88df0d5df2b3f937c3a69a6bfdd4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/close-grip-bench/4.webp",
+      "sha256": "48e7f6f0d575a3e691be86f1e0181210aedcd5d3c38eac71e6609174b88a4a9c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/close-grip-bench/2026-10-27/4.webp",
+        "sha256": "b24c1cc35e70af170943d9792ed9457559be88df0d5df2b3f937c3a69a6bfdd4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/close-grip-bench/5.webp",
+      "sha256": "866f282e5b4e6cdf3593466dc2b70e378cccfbe837696867cc10d637588b1f28",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/close-grip-bench/2026-10-27/5.webp",
+        "sha256": "b8a96da737d40db6a7f148569b80c47856f77c396a55540191f278faa4430ec0",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/close-grip-bench/6.webp",
+      "sha256": "e01dc4ebbd1e5812664cb76717580d688e269aab9baa4bd5609bc61cd1a57fd3",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/close-grip-bench/2026-10-27/6.webp",
+        "sha256": "dbf354123bfbdafb7b68d795759cfd50af2e6ceb3d79d4a6c23f8cb1d15753be",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-27/close-grip-bench.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-27/close-grip-bench.json"
+  }
+}

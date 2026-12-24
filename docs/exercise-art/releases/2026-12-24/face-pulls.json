@@ -1,0 +1,142 @@
+{
+  "exerciseId": "face-pulls",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 945,
+  "height": 888,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/face-pulls/1.webp",
+    "sha256": "83054de96becd147a6fbd753097e0fce15d995775b857bbd0a0780339d8b0dd0"
+  },
+  "cueSha256": "56e28e9d01418ebeeafd0b3540677531fb85812d30932287ff520b56653bf68b",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/face-pulls/1.webp",
+      "sha256": "83054de96becd147a6fbd753097e0fce15d995775b857bbd0a0780339d8b0dd0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/face-pulls/2026-12-24-redraw/1.webp",
+        "sha256": "b5fed7ee1da25417f90aa78e9617c0b2f97b84f77aaded762fb1c04f125e4d0f"
+      }
+    },
+    {
+      "path": "form-frames/face-pulls/2.webp",
+      "sha256": "83054de96becd147a6fbd753097e0fce15d995775b857bbd0a0780339d8b0dd0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/face-pulls/2026-12-24-redraw/1.webp",
+        "sha256": "b5fed7ee1da25417f90aa78e9617c0b2f97b84f77aaded762fb1c04f125e4d0f"
+      }
+    },
+    {
+      "path": "form-frames/face-pulls/3.webp",
+      "sha256": "ef4a607b5f4a3d2acf844f64f61d3a19b1f881eb94b0e5940264f1eec24de8fb",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/face-pulls/2026-12-24-redraw/3.webp",
+        "sha256": "ab38a23bf60b44b733b5ced0e2644d25b462470dc7bfc36fa2c0103599e5cb16"
+      }
+    },
+    {
+      "path": "form-frames/face-pulls/4.webp",
+      "sha256": "6ba03b90246680abdbbaf9756691f00f2bce000c0903c16e8f006abbb6f1a90e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/face-pulls/2026-12-24-redraw/4.webp",
+        "sha256": "7ffd09e5e1bc088e491022ef56927278c4c4568e56c3081495414818ad9874ac"
+      }
+    },
+    {
+      "path": "form-frames/face-pulls/5.webp",
+      "sha256": "9a928def323d427f2dee4014c8cdfe808e2284dfbb7c653efb4a46a70e4a70e8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/face-pulls/2026-12-24-redraw/2.webp",
+        "sha256": "8484487695aad22d0e1b3738194648626280917eb412733029ddcecfd1ce0607"
+      }
+    },
+    {
+      "path": "form-frames/face-pulls/6.webp",
+      "sha256": "83054de96becd147a6fbd753097e0fce15d995775b857bbd0a0780339d8b0dd0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/face-pulls/2026-12-24-redraw/1.webp",
+        "sha256": "b5fed7ee1da25417f90aa78e9617c0b2f97b84f77aaded762fb1c04f125e4d0f"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "The frames were put in the order the six steps read."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-contour-polish/face-pulls.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-20-contour-polish/face-pulls.json"
+  }
+}

@@ -1,0 +1,142 @@
+{
+  "exerciseId": "reverse-barbell-curl",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 731,
+  "height": 854,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/reverse-barbell-curl/1.webp",
+    "sha256": "3e4ec5531f57cd33cc3a35147f6f0e20e4001bf340203115b9a20bf428a0106a"
+  },
+  "cueSha256": "8d57aaca948a91be3d05db959c120475d0f0e9121ccee38d03b5229ae80fe9f6",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/reverse-barbell-curl/1.webp",
+      "sha256": "3e4ec5531f57cd33cc3a35147f6f0e20e4001bf340203115b9a20bf428a0106a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-barbell-curl/2026-12-24-redraw/1.webp",
+        "sha256": "872b58fe86c84b3fba3d27c430c2577ae749e5d83bd634b99670e3a5755cd11c"
+      }
+    },
+    {
+      "path": "form-frames/reverse-barbell-curl/2.webp",
+      "sha256": "54138053fff941a8f3cccb19222f55c9301bbd71c3f3be02ddc909eebad69680",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-barbell-curl/2026-12-24-redraw/2.webp",
+        "sha256": "9bcb5733b0d929e0299061d60863dd0770ced26ff6ca12098861ccdcd83683b8"
+      }
+    },
+    {
+      "path": "form-frames/reverse-barbell-curl/3.webp",
+      "sha256": "1c97fa7efe1c70f022958ced0c59da4971370587bd31d8a68fba16f06dbae4eb",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-barbell-curl/2026-12-24-redraw/4.webp",
+        "sha256": "9b8ddb7960b5556b7c9ee4d6afafab9acb9b3bc39b4d6f1269d30cd1c9cb3a5a"
+      }
+    },
+    {
+      "path": "form-frames/reverse-barbell-curl/4.webp",
+      "sha256": "1c97fa7efe1c70f022958ced0c59da4971370587bd31d8a68fba16f06dbae4eb",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-barbell-curl/2026-12-24-redraw/4.webp",
+        "sha256": "9b8ddb7960b5556b7c9ee4d6afafab9acb9b3bc39b4d6f1269d30cd1c9cb3a5a"
+      }
+    },
+    {
+      "path": "form-frames/reverse-barbell-curl/5.webp",
+      "sha256": "f9082990d63a855bf899758476daf70600b4db77daa9efd49e93cdbda7aaa2c3",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-barbell-curl/2026-12-24-redraw/3.webp",
+        "sha256": "ee6fc66ef81c3866a5949adfe7e9450c1aa4d6569d4aefc979c9c2c2764d8874"
+      }
+    },
+    {
+      "path": "form-frames/reverse-barbell-curl/6.webp",
+      "sha256": "3e4ec5531f57cd33cc3a35147f6f0e20e4001bf340203115b9a20bf428a0106a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/reverse-barbell-curl/2026-12-24-redraw/1.webp",
+        "sha256": "872b58fe86c84b3fba3d27c430c2577ae749e5d83bd634b99670e3a5755cd11c"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "The frames were put in the order the six steps read."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-24/reverse-barbell-curl.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-09-24/reverse-barbell-curl.json"
+  }
+}

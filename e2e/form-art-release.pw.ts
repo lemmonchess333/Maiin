@@ -5,10 +5,10 @@ import { PNG } from "pngjs";
 import { getFormBeats } from "../src/lib/formGuides";
 
 for (const { id, dimensions, cardWidth } of [
-  { id: "pistol-squat", dimensions: [1024, 1536], cardWidth: 464 },
-  { id: "calf-raise", dimensions: [1024, 1536], cardWidth: 320 },
-  { id: "standing-calf-raise", dimensions: [1024, 1536], cardWidth: 320 },
-  { id: "donkey-calf-raise", dimensions: [1536, 1024], cardWidth: 480 },
+  { id: "pistol-squat", dimensions: [1024, 1536], cardWidth: 465 },
+  { id: "calf-raise", dimensions: [718, 928], cardWidth: 371 },
+  { id: "standing-calf-raise", dimensions: [718, 928], cardWidth: 371 },
+  { id: "donkey-calf-raise", dimensions: [861, 654], cardWidth: 480 },
   { id: "leg-raise", dimensions: [1024, 1536], cardWidth: 422 },
   { id: "plank", dimensions: [1536, 1024], cardWidth: 480 },
   { id: "crunches", dimensions: [1536, 1024], cardWidth: 480 },

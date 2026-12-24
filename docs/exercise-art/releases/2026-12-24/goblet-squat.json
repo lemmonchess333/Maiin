@@ -1,0 +1,146 @@
+{
+  "exerciseId": "goblet-squat",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1024,
+  "height": 1536,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/goblet-squat/1.webp",
+    "sha256": "0c26430179cdc9e12206db36a232a144f775a65a0f1acb3ea2306bfe1eb356a1"
+  },
+  "cueSha256": "c1fe8abb01e8cfeb89d85d9ee9421b3c4ad62c6a74b2317688c528db9c212adf",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/goblet-squat/1.webp",
+      "sha256": "0c26430179cdc9e12206db36a232a144f775a65a0f1acb3ea2306bfe1eb356a1",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/goblet-squat/1.webp",
+        "sha256": "13fd26e58d89e3114662944cdbc779850bf8a152eae8679089ff9b83f1ed0cc6",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/goblet-squat/2.webp",
+      "sha256": "4aae1602e3be1ec15d9201a11f30414f386d583aa09b55dc2ed5093f33b04800",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/goblet-squat/2.webp",
+        "sha256": "5adab9f01586a94d9eaf8db9253c4ee6270356613cbd276429e52caba953c0a6",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/goblet-squat/3.webp",
+      "sha256": "2489091fbb3e7c74f3ff30df36da15d865fb741503bffd3709ef02f67b75559c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/goblet-squat/3.webp",
+        "sha256": "aaafbbcba395c804ffbcfffc4425e08064a5aa386e8f6851371aac1841a59501",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/goblet-squat/4.webp",
+      "sha256": "0c1aaeac7717f5f3bb13c8e60a193ec1f180778d52a95ea8eafb67706187656e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/goblet-squat/4.webp",
+        "sha256": "094f6fe821f13d15244cfb025850b9ef19e38adef361023d8f18d4a86deb9335",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/goblet-squat/5.webp",
+      "sha256": "2489091fbb3e7c74f3ff30df36da15d865fb741503bffd3709ef02f67b75559c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/goblet-squat/5.webp",
+        "sha256": "aaafbbcba395c804ffbcfffc4425e08064a5aa386e8f6851371aac1841a59501",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/goblet-squat/6.webp",
+      "sha256": "4aae1602e3be1ec15d9201a11f30414f386d583aa09b55dc2ed5093f33b04800",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/goblet-squat/6.webp",
+        "sha256": "5adab9f01586a94d9eaf8db9253c4ee6270356613cbd276429e52caba953c0a6",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-20-strict-review/goblet-squat.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-20-strict-review/goblet-squat.json"
+  }
+}
