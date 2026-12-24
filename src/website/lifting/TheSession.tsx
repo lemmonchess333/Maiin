@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { WEEK7, listed, sessionOn } from "@/website/home/facts";
 import type { SiteExercise } from "@/website/data/types";
+import { drawing, thumb } from "@/website/lifting/thumbs";
 import SetLogger from "@/website/parts/SetLogger";
 import { useSetLog } from "@/website/parts/useSetLog";
 
@@ -9,8 +10,6 @@ const LIFTS = TODAY.exercises!;
 const NEXT = WEEK7.days[0].sessions[0].exercises!;
 /** The bench press: Home's Monday logs the squat. */
 const FIRST = LIFTS[1];
-
-const drawing = (id: string) => `/form-art/${id}.webp`;
 
 /** What last time was, for the row: "Last time 35 kg, 12, 12, 12 and 12". */
 function lastTime({ last = [], lastKg }: SiteExercise) {
@@ -58,7 +57,7 @@ export default function TheSession() {
                   }}
                 />
                 <img
-                  src={drawing(ex.id)}
+                  src={thumb(ex.id)}
                   alt=""
                   width={64}
                   height={64}
@@ -81,8 +80,8 @@ export default function TheSession() {
             key={lift.id}
             src={drawing(lift.id)}
             alt=""
-            width={480}
-            height={480}
+            width={640}
+            height={640}
             loading="lazy"
             decoding="async"
             className="lift-stage-drawing"

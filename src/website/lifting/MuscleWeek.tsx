@@ -61,8 +61,12 @@ export default function MuscleWeek() {
                     } as CSSProperties
                   }
                 >
-                  <i style={{ width: share(muscle.main) }} />
-                  <u style={{ width: share(muscle.helping) }} />
+                  {muscle.main > 0 && (
+                    <i style={{ width: share(muscle.main) }} />
+                  )}
+                  {muscle.helping > 0 && (
+                    <u style={{ width: share(muscle.helping) }} />
+                  )}
                 </span>
               </li>
             ))}

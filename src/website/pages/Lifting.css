@@ -291,7 +291,6 @@
     width: min(100%, 340px);
     aspect-ratio: 703 / 1006;
     margin-inline: auto;
-    content-visibility: auto;
   }
   .muscle-key {
     display: flex;
@@ -577,7 +576,6 @@
   }
   .circuit-rounds i {
     flex: 1 1 0;
-    max-width: 72px;
     border-radius: 5px;
     background: linear-gradient(
       90deg,
@@ -752,7 +750,13 @@
       grid-template-columns: 1fr;
     }
     .lift-stage {
-      min-height: 620px;
+      grid-template-columns: minmax(0, 480px);
+      place-content: center;
+      gap: 0;
+    }
+    .lift-stage-drawing {
+      width: 340px;
+      margin: 0 auto -6px;
     }
     .the-bar-top {
       grid-template-columns: 1fr 380px;
@@ -770,9 +774,9 @@
       margin-top: 128px;
     }
     .form-guide {
-      grid-template-columns: 380px 1fr 340px;
-      gap: 32px;
-      padding: 64px;
+      grid-template-columns: 330px 1fr 320px;
+      gap: 24px;
+      padding: 64px 56px;
     }
     .form-guide-words {
       grid-column: auto;
@@ -780,6 +784,9 @@
     }
     .form-guide-stage {
       height: 560px;
+    }
+    .form-guide-stage:has([data-lift="barbell-row"]) {
+      align-items: center;
     }
     .form-guide-stage [data-lift="barbell-row"] {
       width: 100%;
