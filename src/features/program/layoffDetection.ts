@@ -369,12 +369,13 @@ export function inFirstWeeksBack(
 export const RETURN_STEPS: readonly ReturnStep[] = [
   "hold",
   "eased",
+  "reduced",
   "detrained",
 ];
 
 /** Days off, short of `LAYOFF_DETRAINED_DAYS`, that ease the first week back
- *  when `EASED_MISSED_RUNS` planned runs went by, and that ease it when one
- *  did. Tropos heuristics: no trial sets a return step after 7 to 20 days
+ *  when `EASED_MISSED_RUNS` planned runs went by, and that ease it further,
+ *  when one did (`returnShare` has the sizes). Tropos heuristics: no trial sets a return step after 7 to 20 days
  *  off. Fitness holds for weeks on far less running (Spiering 2021, doi
  *  10.1519/jsc.0000000000003964, abstract), so one easier week costs
  *  little. */
@@ -393,10 +394,37 @@ export function returnEase(
   missed: number
 ): ReturnStep | "none" {
   if (daysOff >= LAYOFF_DETRAINED_DAYS) return "detrained";
-  if (daysOff >= EASED_LONG_GAP_DAYS && missed >= 1) return "eased";
+  if (daysOff >= EASED_LONG_GAP_DAYS && missed >= 1) return "reduced";
   if (missed < EASED_MISSED_RUNS) return "none";
   if (daysOff >= EASED_GAP_DAYS) return "eased";
   return daysOff >= LAYOFF_GAP_DAYS ? "hold" : "none";
+}
+
+/** The most days off a return takes short of `detrained`. */
+const REDUCED_MAX_DAYS = LAYOFF_DETRAINED_DAYS - 1;
+
+/**
+ * A return of three weeks or more as if the same person had come back the
+ * same day after 20 days: the runs before the break moved on to end 20 days
+ * before it. What that week holds is the most theirs may (`atMostWeek`), so
+ * a longer break never gives a longer week. Null for any other return.
+ */
+export function asIfOffTwentyDays(
+  comingBack: ComingBack | null | undefined,
+  runs: readonly DatedRun[] | null | undefined
+): { comingBack: ComingBack; runs: DatedRun[] } | null {
+  if (comingBack?.step !== "detrained" || !runs) return null;
+  const { lastRun, back } = comingBack;
+  const later = wholeDaysTo(lastRun, back) - REDUCED_MAX_DAYS;
+  if (later <= 0) return null;
+  return {
+    comingBack: { lastRun: shiftDays(lastRun, later), back, step: "reduced" },
+    runs: runs.map((run) =>
+      run.date && run.date <= lastRun
+        ? { ...run, date: shiftDays(run.date, later) }
+        : run
+    ),
+  };
 }
 
 /** A plan's planned runs, as the programme keeps them: this week's and the
