@@ -66,7 +66,9 @@ export default function IntervalBuilderPanel({
   }
   if (currentValueSig !== syncedValueSig) {
     setSyncedValueSig(currentValueSig);
-    setWorkMode(value.workDuration && !value.workDistance ? "time" : "distance");
+    setWorkMode(
+      value.workDuration && !value.workDistance ? "time" : "distance"
+    );
     setRepsText(String(value.reps));
     setWorkDistText(String(value.workDistance ?? 1000));
     setWorkMinText(
@@ -133,7 +135,7 @@ export default function IntervalBuilderPanel({
   const allPresets = [...saved, ...BUILT_IN_INTERVAL_PRESETS];
 
   return (
-    <div className="p-4 rounded-2xl border border-border space-y-4 bg-card surface-flat dark:border-transparent">
+    <div className="p-4 rounded-2xl border border-transparent space-y-4 bg-card surface-flat">
       {/* Quick presets & user-saved interval workouts */}
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">

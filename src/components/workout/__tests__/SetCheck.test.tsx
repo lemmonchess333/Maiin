@@ -82,10 +82,19 @@ describe("SetCheck", () => {
     expect(pops()).toBe(false);
   });
 
-  it("marks a set that holds a best", () => {
+  it("shows a tick waiting to be pressed, not an empty square", () => {
+    check(false);
+    expect(
+      screen.getByTestId("set-check-empty").querySelector("svg")
+    ).not.toBeNull();
+  });
+
+  it("gives a set that holds a best the gold trophy, and says so aloud", () => {
     check(true, true);
     expect(
       screen.getByRole("button", { name: "Edit completed set 1" })
-    ).toHaveTextContent("Best");
+    ).toHaveAccessibleDescription("Best");
+    expect(mark().querySelector(".lucide-trophy")).not.toBeNull();
+    expect(mark().className).toContain("text-achievement-strong");
   });
 });

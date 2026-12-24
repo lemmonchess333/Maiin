@@ -1,9 +1,8 @@
 import SectionLabel from "@/components/ui/SectionLabel";
-import { Dumbbell, Footprints, Flame } from "lucide-react";
+import { LiftIcon, RunIcon, StreakIcon } from "@/components/icons/TroposIcons";
 import type { WeekPulse } from "@/lib/weeklyReviewViewModel";
 import { storedKmLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
-import { THEME } from "@/lib/theme";
 
 /**
  * "Your week so far" for a week already read: the run finish screen's,
@@ -27,9 +26,9 @@ export default function WeekPulseView({ pulse }: { pulse: WeekPulse | null }) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
         {pulse.lifts && (
           <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
-            <Dumbbell className="size-4 text-lifting" aria-hidden="true" />
+            <LiftIcon className="size-4 text-lifting" aria-hidden="true" />
             <span>
-              <span className="font-mono tabular-nums">
+              <span className="font-semibold">
                 {pulse.lifts.done}
                 {pulse.lifts.planned !== null && ` of ${pulse.lifts.planned}`}
               </span>{" "}
@@ -43,14 +42,14 @@ export default function WeekPulseView({ pulse }: { pulse: WeekPulse | null }) {
         )}
         {pulse.runs && (
           <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
-            <Footprints className="size-4 text-running" aria-hidden="true" />
+            <RunIcon className="size-4 text-running" aria-hidden="true" />
             <span>
-              <span className="font-mono tabular-nums">
+              <span className="font-semibold">
                 {/* Stored KILOMETRES — a bare `km` here showed a miles
                     reader the metric figure. */}
                 {storedKmLabel(pulse.runs.km, unit, true, 1)}
                 {pulse.runs.planned !== null &&
-                  ` · ${pulse.runs.count} of ${pulse.runs.planned}`}
+                  `\u00A0· ${pulse.runs.count} of ${pulse.runs.planned}`}
               </span>{" "}
               <span className="text-muted-foreground">
                 {pulse.runs.planned !== null
@@ -67,13 +66,13 @@ export default function WeekPulseView({ pulse }: { pulse: WeekPulse | null }) {
             {/* The streak's flame is brand purple, as Home's streak pill
                 draws it (StreakFlame). Amber is the warning register and
                 orange the food's. */}
-            <Flame
-              className="size-4"
-              style={{ color: THEME.brand }}
+            <StreakIcon
+              filled
+              className="size-4 text-lifting"
               aria-hidden="true"
             />
             <span>
-              <span className="font-mono tabular-nums">{pulse.streak}</span>{" "}
+              {pulse.streak}{" "}
               <span className="text-muted-foreground">day streak</span>
             </span>
           </span>

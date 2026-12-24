@@ -53,7 +53,11 @@ import {
   type WeekAheadDay,
   type WeekAheadView,
 } from "@/lib/weekAhead";
-import { formatShortWeekday, formatWeekdayDayMonth } from "@/utils/formatters";
+import {
+  formatShortWeekday,
+  formatWeekdayDayMonth,
+  joinFacts,
+} from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
 import SectionHeading from "@/components/ui/SectionHeading";
 import type { RaceDistance } from "@/features/program/programTypes";
@@ -102,7 +106,7 @@ function DayRow({ day }: { day: WeekAheadDay }) {
   const date = parseLocalDate(day.dateKey);
   const quiet = day.past || day.beforeStart;
   return (
-    <li className="flex min-h-11 items-start gap-3 py-2">
+    <li className="row-divider flex min-h-11 items-start gap-3 py-2 [--row-start:calc(3.5*var(--text-sm)+0.75rem)] [--row-end:0px]">
       {/* In ems, so the column grows with larger text and "Today" stays
           inside it. */}
       <p className="w-[3.5em] shrink-0 text-sm leading-snug">
@@ -157,8 +161,8 @@ function DayRow({ day }: { day: WeekAheadDay }) {
                   {day.run.name}
                   {day.run.dose && (
                     <span className="text-muted-foreground">
-                      {" "}
-                      · {day.run.dose}
+                      {"\u00A0· "}
+                      {day.run.dose}
                     </span>
                   )}
                 </span>
@@ -201,7 +205,7 @@ function WeekPlan({
       {planLine && <p className="text-sm text-muted-foreground">{planLine}</p>}
       {lifts !== null || runs !== null ? (
         <div>
-          <p className="text-display font-extrabold leading-none font-figure tabular-nums text-foreground">
+          <p className="text-display font-extrabold leading-none font-figure text-foreground">
             {(lifts ?? 0) + (runs ?? 0)}
           </p>
           <p className="mt-1.5 text-sm text-muted-foreground">
@@ -213,7 +217,7 @@ function WeekPlan({
           Train when it suits you. Log it and it counts.
         </p>
       )}
-      <ul aria-label="Your week" className="divide-y divide-border/60">
+      <ul aria-label="Your week">
         {days.map((day) => (
           <DayRow key={day.dateKey} day={day} />
         ))}
@@ -222,7 +226,7 @@ function WeekPlan({
           said once, as Train's plan says it. */}
       {liftOrder.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          Lifts in order: {liftOrder.join(" · ")}
+          Lifts in order: {joinFacts(liftOrder)}
         </p>
       )}
     </div>
@@ -680,7 +684,7 @@ export default function WeekAheadEnding({
       {trainingWhy && !preview && (
         <div className="space-y-2">
           <SectionHeading size="compact">Why you train</SectionHeading>
-          <p className="text-lg font-semibold leading-snug text-foreground">
+          <p className="text-xl font-semibold text-foreground">
             &ldquo;{trainingWhy}&rdquo;
           </p>
           <p className="text-sm text-muted-foreground">
@@ -709,9 +713,7 @@ export default function WeekAheadEnding({
   return (
     <div className="flex flex-1 flex-col">
       {program.controller}
-      <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
-        The week ahead
-      </h2>
+      <h2 className="text-h1 font-extrabold text-foreground">The week ahead</h2>
       <WeekPlan view={view} loading={program.loading} className="mt-6" />
       <WeekAgreement
         program={program}

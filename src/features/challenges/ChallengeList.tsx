@@ -13,6 +13,7 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import RestrictedNotice from "@/components/social/RestrictedNotice";
 import { toast } from "@/lib/toast";
 import { lazyRetry } from "@/lib/lazyRetry";
+import { useLoadAhead } from "@/hooks/useLoadAhead";
 import { useUid } from "@/lib/auth";
 import {
   getTimeRemaining,
@@ -33,17 +34,18 @@ import WeeklyChallengeCard from "./WeeklyChallengeCard";
 import { ChallengeFinaleCard } from "./ChallengeFinaleCard";
 import { useChallengeReach } from "./useChallengeReach";
 
-/* The full card is drawn only in the sheet a row opens, so it loads on
-   that first tap rather than with the page. */
-const ChallengeCard = lazyRetry(() =>
-  import("./ChallengeCard").then((m) => ({ default: m.ChallengeCard }))
-);
+/* The full card is drawn only in the sheet a row opens, so it loads once
+   the page has settled rather than with it. */
+const loadCard = () =>
+  import("./ChallengeCard").then((m) => ({ default: m.ChallengeCard }));
+const ChallengeCard = lazyRetry(loadCard);
+const SHEETS_AHEAD = [loadCard];
 
 const LIST_CARD = cardClasses({
   size: "compact",
   tone: "flat",
   padded: false,
-  className: "@container overflow-hidden divide-y divide-border/40",
+  className: "@container overflow-hidden",
 });
 
 /**
@@ -73,6 +75,7 @@ export function ChallengeList({
   weeklyLeads?: boolean;
 }) {
   const uid = useUid();
+  useLoadAhead(SHEETS_AHEAD);
   const {
     challenges,
     myChallenges,
@@ -248,7 +251,7 @@ export function ChallengeList({
         title={opened?.name ?? ""}
       >
         {opened && (
-          <div className="overflow-y-auto min-h-0 px-4 pb-2">
+          <div className="overflow-y-auto min-h-0 px-[16px] pb-2">
             <Suspense
               fallback={
                 <div className="flex justify-center py-6">

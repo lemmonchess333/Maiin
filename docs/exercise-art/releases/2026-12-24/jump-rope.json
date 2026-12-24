@@ -1,0 +1,145 @@
+{
+  "exerciseId": "jump-rope",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1024,
+  "height": 1536,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/jump-rope/1.webp",
+    "sha256": "b729bfea269d7ea3cfd1ec4cf57c03692e9463cf4963e4ffc6958b09da9e83ad"
+  },
+  "cueSha256": "476015762c10137870c6a204ba256bf3ad5d58334dd2aed1165dd7025e67715e",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/jump-rope/1.webp",
+      "sha256": "b729bfea269d7ea3cfd1ec4cf57c03692e9463cf4963e4ffc6958b09da9e83ad",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/jump-rope/1.webp",
+        "sha256": "2a89a4ddcf0c5b1e68194b1c0211b50f2360e82f5f012ed11d10fac30672b30d",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/jump-rope/2.webp",
+      "sha256": "891118ae01129a20d2ff690c5955e40635c3eb4aa29103910bd7987818ada3eb",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/jump-rope/2.webp",
+        "sha256": "6670c409873c0b54e0e63c549d90dce57abe37d435f785e5977e170287e8455c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/jump-rope/3.webp",
+      "sha256": "b4cf907d2ae1f29979d6ccf955726c9cd0c1d39033adcdb5784e102c5a6a0586",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/jump-rope/3.webp",
+        "sha256": "0902540161f6bd44dc0e7fdf9c7bc757a978e50a8d5c5eab9ec416833d3f07fb",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/jump-rope/4.webp",
+      "sha256": "e102fd23aa9dfffda59ca27641387030b534ad6823270d00e539aace56424f97",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/jump-rope/4.webp",
+        "sha256": "9d90fb547904b2520a9ce25291ff52b9c1d2aa3e1c778e88e3ebddb3649b0ca5",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/jump-rope/5.webp",
+      "sha256": "88d51df81cd851421e5826671fc85fc470d9cba1ff8bf84bc5f47f0e12cf5dfb",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/jump-rope/5.webp",
+        "sha256": "d61ffc2a38f8a1e3671e9ce643f447a07961d6c453190de1141a78d1446b3d87",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/jump-rope/6.webp",
+      "sha256": "5c97d34c59a21f1ba325d966f5094fe3648f352dd62f6839d5c3be82a6c46208",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/jump-rope/6.webp",
+        "sha256": "e965ebbeefa661d76e1d642a31e7c41edd8a2dd43449ed5d8062499fa1552cd4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-09/jump-rope.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-09/jump-rope.json"
+  }
+}

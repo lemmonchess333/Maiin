@@ -1,6 +1,13 @@
 // The display register's wide italic cut, as FinishHero loads it.
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Pause, Play, RotateCcw, Check } from "lucide-react";
+import {
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
+import { Play, RotateCcw } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -9,10 +16,26 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { cn } from "@/lib/utils";
 import { holdCue } from "@/features/program/liftCues";
 
+/** Where the hold is, for the workout's bar button, which runs it. */
+export interface HoldState {
+  running: boolean;
+  /** Whole seconds held so far. */
+  seconds: number;
+}
+
+/** What the bar button calls: starts the hold, or stops it. */
+export interface HoldTimerHandle {
+  toggle: () => void;
+}
+
 interface IsometricHoldTimerProps {
+  ref?: Ref<HoldTimerHandle>;
   /** Target hold duration in seconds for the current set. */
   targetSeconds: number;
-  /** Called when the lifter applies the timed hold to the active set row. */
+  /** The hold as it changes, and null when the timer goes. */
+  onState: (state: HoldState | null) => void;
+  /** Puts the seconds held on the set's row: at each stop, and the plan's
+   *  own again at a reset. */
   onApplySeconds: (seconds: number) => void;
   /** The coach, when they are on: halfway, the last five seconds, the end.
    *  Nobody holding a plank can see the screen. */
@@ -36,20 +59,30 @@ function formatHoldClock(seconds: number): string {
  *
  * Mid-session screen craft (DESIGN_GUIDE §14x): draws at arm's-length display
  * scale inside a radial ring (`stroke-lifting` while holding -> `stroke-success`
- * when the target is reached, matching `RestRing`), ticks through the final
- * 3-2-1 seconds before playing `restOver` on completion, and keeps its controls
- * secondary so the workout's bottom `Log set` remains the screen's one filled
- * button.
+ * when the target is reached, matching `RestRing`) and ticks through the final
+ * 3-2-1 seconds before playing `restOver` on completion.
+ *
+ * The bar's one filled button starts and stops it, then logs what was held.
+ * It used to be a quiet "Start hold" in here over a filled "Log set 1 · 30 s",
+ * so the button that looked like the next thing to press recorded a hold
+ * nobody had done. What stays here is going on after a stop, and Reset.
  */
 export default function IsometricHoldTimer({
+  ref,
   targetSeconds,
+  onState,
   onApplySeconds,
   onSay,
 }: IsometricHoldTimerProps) {
   const reducedMotion = useReducedMotion();
-  const safeTarget = Math.max(5, Math.round(targetSeconds || 30));
   const [running, setRunning] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
+  /* The row's figure is the target until the hold starts. A stop writes the
+     seconds held to that row, so from then on the target is kept. */
+  const [target, setTarget] = useState(targetSeconds);
+  if (!running && elapsedMs === 0 && target !== targetSeconds)
+    setTarget(targetSeconds);
+  const safeTarget = Math.max(5, Math.round(target || 30));
   const startedAtRef = useRef<number | null>(null);
   const baseMsRef = useRef(0);
   const targetHitRef = useRef(false);
@@ -97,6 +130,7 @@ export default function IsometricHoldTimer({
       if (startedAtRef.current !== null) {
         baseMsRef.current += Date.now() - startedAtRef.current;
         setElapsedMs(baseMsRef.current);
+        onApplySeconds(Math.max(1, Math.floor(baseMsRef.current / 1000)));
       }
       startedAtRef.current = null;
       setRunning(false);
@@ -115,18 +149,15 @@ export default function IsometricHoldTimer({
     lastSaidSecRef.current = null;
     setRunning(false);
     setElapsedMs(0);
+    onApplySeconds(safeTarget);
   };
 
-  const apply = () => {
-    const finalSec = Math.max(1, elapsedSec);
-    if (running) {
-      startedAtRef.current = null;
-      baseMsRef.current = finalSec * 1000;
-      setRunning(false);
-    }
-    haptic("light");
-    onApplySeconds(finalSec);
-  };
+  useImperativeHandle(ref, () => ({ toggle }));
+  const tell = useEffectEvent(onState);
+  useEffect(() => {
+    tell({ running, seconds: elapsedSec });
+  }, [running, elapsedSec]);
+  useEffect(() => () => tell(null), []);
 
   return (
     <Card
@@ -134,9 +165,9 @@ export default function IsometricHoldTimer({
       aria-label="Hold timer"
       size="compact"
       tone="flat"
-      className="flex flex-col items-center gap-3 py-4"
+      className="flex flex-col items-center gap-2 py-3"
     >
-      <div className="@container relative size-[184px] shrink-0">
+      <div className="@container relative size-[152px] shrink-0">
         <svg
           viewBox="0 0 240 240"
           className="size-full -rotate-90"
@@ -195,43 +226,23 @@ export default function IsometricHoldTimer({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-center gap-1.5">
-        <Button
-          variant="secondary"
-          size="md"
-          leftIcon={
-            running ? (
-              <Pause className="size-4" aria-hidden="true" />
-            ) : (
-              <Play className="size-4" aria-hidden="true" />
-            )
-          }
-          onClick={toggle}
-        >
-          {running ? "Pause" : elapsedSec > 0 ? "Resume" : "Start hold"}
-        </Button>
-        {elapsedSec > 0 && (
-          <>
-            <Button
-              variant="secondary"
-              size="md"
-              leftIcon={<Check className="size-4" aria-hidden="true" />}
-              onClick={apply}
-            >
-              <span>
-                Use <span className="font-mono tabular-nums">{elapsedSec}</span>{" "}
-                s
-              </span>
-            </Button>
-            <IconButton
-              variant="ghost"
-              aria-label="Reset hold timer"
-              icon={<RotateCcw className="size-4" aria-hidden="true" />}
-              onClick={reset}
-            />
-          </>
-        )}
-      </div>
+      {!running && elapsedSec > 0 && (
+        <div className="flex items-center justify-center gap-1.5">
+          <Button
+            variant="secondary"
+            leftIcon={<Play className="size-4" aria-hidden="true" />}
+            onClick={toggle}
+          >
+            Resume
+          </Button>
+          <IconButton
+            variant="ghost"
+            aria-label="Reset hold timer"
+            icon={<RotateCcw className="size-4" aria-hidden="true" />}
+            onClick={reset}
+          />
+        </div>
+      )}
     </Card>
   );
 }

@@ -48,32 +48,36 @@ export default function ActivityPostComments({
   }, [focusKey]);
 
   return (
-    <section aria-labelledby="post-comments-heading" className="space-y-3">
-      <SectionHeading id="post-comments-heading">
-        {`Comments${commentCount > 0 ? ` (${commentCount.toLocaleString("en-GB")})` : ""}`}
-      </SectionHeading>
-      {thread.panel ? (
-        // Report, Block user and Delete in place of the list, as in the
-        // sheet.
-        <div className="rounded-xl bg-card p-3 surface-flat">
-          <CommentPanels
-            panel={thread.panel}
-            onChange={thread.setPanel}
-            reportTarget={(comment) => ({
-              targetType: "comment",
-              targetId: commentReportTargetId(activityId, comment.id),
-            })}
-            onDelete={(comment) => void thread.remove(comment.id)}
-          />
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <CommentListStatus status={thread.status} onRetry={thread.retry} />
-          <ActivityCommentRows thread={thread} />
-        </div>
-      )}
+    <>
+      <section aria-labelledby="post-comments-heading" className="space-y-3">
+        <SectionHeading id="post-comments-heading">
+          {`Comments${commentCount > 0 ? ` (${commentCount.toLocaleString("en-GB")})` : ""}`}
+        </SectionHeading>
+        {thread.panel ? (
+          // Report, Block user and Delete in place of the list, as in the
+          // sheet.
+          <div className="rounded-xl bg-card p-3 surface-flat">
+            <CommentPanels
+              panel={thread.panel}
+              onChange={thread.setPanel}
+              reportTarget={(comment) => ({
+                targetType: "comment",
+                targetId: commentReportTargetId(activityId, comment.id),
+              })}
+              onDelete={(comment) => void thread.remove(comment.id)}
+            />
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <CommentListStatus status={thread.status} onRetry={thread.retry} />
+            <ActivityCommentRows thread={thread} />
+          </div>
+        )}
+      </section>
       {/* Pinned above the tab bar while the page scrolls under it, out to
-          the page's edges: the margin undoes Layout's gutter, which is in
+          the page's edges. It is the page's own last child, not the
+          section's: a sticky box stays inside its parent, so inside the
+          section it stopped at the heading and ran under the tab bar. the margin undoes Layout's gutter, which is in
           px, so in px too. In rem it grew with the text and ran the field
           and Send past the screen. */}
       <div
@@ -89,6 +93,6 @@ export default function ActivityPostComments({
           inputRef={inputRef}
         />
       </div>
-    </section>
+    </>
   );
 }

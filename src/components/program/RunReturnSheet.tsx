@@ -10,7 +10,7 @@
  * The running coral is the sheet's identity, as on `FellBehindSheet`.
  */
 import { useEffect, useRef } from "react";
-import { Footprints } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import SectionLabel from "@/components/ui/SectionLabel";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import { ChoiceSheet, type Choice } from "@/components/ui/ChoiceSheet";
@@ -102,7 +102,7 @@ export default function RunReturnSheet({
       logTag="runReturn"
     >
       <div className="flex items-start gap-2.5">
-        <Footprints
+        <RunIcon
           className="mt-0.5 size-5 shrink-0 text-running"
           aria-hidden="true"
         />

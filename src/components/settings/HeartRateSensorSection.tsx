@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import SectionHeading from "@/components/ui/SectionHeading";
+import {
+  SettingsGroup,
+  SettingsItem,
+} from "@/components/settings/SettingsList";
 import { Button } from "@/components/ui/Button";
 import Spinner from "@/components/ui/Spinner";
 import { haptic } from "@/lib/haptic";
@@ -237,14 +240,13 @@ export default function HeartRateSensorSection() {
   const radioOff = status.available && status.bluetooth === "poweredOff";
 
   return (
-    <div className="space-y-3">
-      <SectionHeading size="compact">Heart rate sensor</SectionHeading>
-      <div className="rounded-xl bg-card border border-border/40 p-3 space-y-3 surface-flat dark:border-transparent">
+    <SettingsGroup title="Heart rate sensor">
+      <SettingsItem className="space-y-3">
         {!loaded ? (
           <Spinner size="sm" variant="muted" label="Checking for a sensor" />
         ) : !status.available ? (
           <div>
-            <p className="text-sm font-semibold text-foreground">
+            <p className="text-base font-medium text-foreground">
               {native
                 ? "Update Tropos to pair a sensor"
                 : "Pair a sensor in the iPhone app"}
@@ -253,7 +255,7 @@ export default function HeartRateSensorSection() {
           </div>
         ) : blocked ? (
           <div>
-            <p className="text-sm font-semibold text-foreground">
+            <p className="text-base font-medium text-foreground">
               {blocked.title}
             </p>
             <p className="text-xs text-muted-foreground">{blocked.body}</p>
@@ -263,14 +265,14 @@ export default function HeartRateSensorSection() {
                 className="mt-1"
                 onClick={() => void openHeartRateSensorSettings()}
               >
-                Open settings
+                Open Settings
               </Button>
             )}
           </div>
         ) : status.paired ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <div className="min-w-[min(100%,8em)] flex-1">
-              <p className="text-sm font-semibold text-foreground">
+              <p className="text-base font-medium text-foreground">
                 {status.paired.name}
               </p>
               <p className="text-xs text-muted-foreground">
@@ -280,7 +282,7 @@ export default function HeartRateSensorSection() {
                   bpm != null ? (
                     <>
                       Connected ·{" "}
-                      <span className="font-mono tabular-nums text-foreground">
+                      <span className="font-figure tabular-nums text-foreground">
                         {bpm}
                       </span>{" "}
                       bpm
@@ -296,7 +298,7 @@ export default function HeartRateSensorSection() {
               </p>
             </div>
             <Button
-              variant="ghost"
+              variant="secondary"
               className="ml-auto"
               loading={busy}
               onClick={() => void forget()}
@@ -307,7 +309,7 @@ export default function HeartRateSensorSection() {
         ) : (
           <div className="space-y-3">
             <div>
-              <p className="text-sm font-semibold text-foreground">
+              <p className="text-base font-medium text-foreground">
                 No sensor paired
               </p>
               <p className="text-xs text-muted-foreground">
@@ -329,7 +331,7 @@ export default function HeartRateSensorSection() {
                 {found.map((sensor) => (
                   <div
                     key={sensor.id}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-muted/50 px-3 py-1.5"
+                    className="flex flex-wrap items-center gap-x-3 gap-y-1"
                   >
                     <span className="min-w-[min(100%,8em)] flex-1 text-sm text-foreground">
                       {sensor.name}
@@ -372,7 +374,7 @@ export default function HeartRateSensorSection() {
             {error}
           </p>
         )}
-      </div>
-    </div>
+      </SettingsItem>
+    </SettingsGroup>
   );
 }

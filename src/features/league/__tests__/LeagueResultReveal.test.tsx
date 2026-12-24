@@ -8,7 +8,15 @@
  * Firestore runs on the one fake (ADR-0009). The result is last week's,
  * from the clock, so the +90-day run moves it with it.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   cleanup,
   fireEvent,
@@ -44,6 +52,13 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
+
+/* The reveal is its own piece of code, loaded when there is one to show.
+   Read here first: on a busy machine its first load took longer than a
+   `findBy` waits. */
+beforeAll(async () => {
+  await import("../LeagueResultReveal");
+});
 
 const UID = "league-member";
 const LAST_WEEK = localDateString(

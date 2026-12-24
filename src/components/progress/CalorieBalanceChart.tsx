@@ -41,6 +41,8 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
 import {
   CHART_AXIS_TICK,
+  CHART_TOP_ROOM,
+  CHART_Y_AXIS_PROPS,
   CHART_TOOLTIP_STYLE,
 } from "@/components/analytics/chartStyles";
 
@@ -245,7 +247,7 @@ export default function CalorieBalanceChart({
                 <BarChart
                   aria-label="Calorie balance: estimated maintenance minus logged food, by day"
                   data={data}
-                  margin={{ top: 5, right: 5, bottom: 5, left: 5 }}
+                  margin={{ top: CHART_TOP_ROOM, right: 5, bottom: 5, left: 5 }}
                 >
                   <XAxis
                     dataKey="day"
@@ -255,9 +257,7 @@ export default function CalorieBalanceChart({
                     interval={xAxisInterval}
                   />
                   <YAxis
-                    tick={CHART_AXIS_TICK}
-                    axisLine={false}
-                    tickLine={false}
+                    {...CHART_Y_AXIS_PROPS}
                     width={35}
                     tickFormatter={(value) =>
                       Math.abs(value) >= 1000
@@ -368,20 +368,20 @@ export default function CalorieBalanceChart({
           )}
         </AnimatePresence>
       </div>
-      <div className="flex items-center justify-around border-t border-border/30 pt-2">
-        <div className="text-center">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-t border-border pt-3">
+        <div>
           <p className="text-xs text-muted-foreground">
             Average logged-day gap
           </p>
-          <p className="text-sm font-bold font-mono tabular-nums text-foreground">
+          <p className="text-sm font-bold font-mono text-foreground">
             {average === null
               ? "Not enough data"
               : `${withSign(average, formatCalories(Math.abs(average)))} ${CALORIE_UNIT}`}
           </p>
         </div>
-        <div className="text-center">
+        <div>
           <p className="text-xs text-muted-foreground">Past days logged</p>
-          <p className="text-sm font-bold font-mono tabular-nums text-foreground">
+          <p className="text-sm font-bold font-mono text-foreground">
             {loggedDays.length} / {pastDays}
           </p>
         </div>

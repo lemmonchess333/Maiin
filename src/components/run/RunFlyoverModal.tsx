@@ -17,7 +17,7 @@ import {
   Pause,
   Play,
   RotateCcw,
-  Share2,
+  Share,
   Video,
   X,
 } from "lucide-react";
@@ -1066,7 +1066,7 @@ export default function RunFlyoverModal({
             ) : recordedFile ? (
               <Button
                 variant="sport"
-                leftIcon={<Share2 className="size-4" />}
+                leftIcon={<Share className="size-4" />}
                 onClick={() => void shareRecordedFile(recordedFile)}
               >
                 Share video

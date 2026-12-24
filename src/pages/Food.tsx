@@ -2865,6 +2865,7 @@ export default function Food() {
       {finishLeft && (
         <FinishDayRow
           count={finishFoods.length}
+          foods={finishFoods.map((s) => s.food.name)}
           onOpen={() => {
             trackFoodEvent("food_fits_opened", {
               itemCount: finishFoods.length,

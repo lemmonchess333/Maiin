@@ -123,6 +123,7 @@ const SETTINGS_PAGES = [
   "run-plan",
   "nutrition",
   "pantry",
+  "widgets",
   "hidden-posts",
   "recently-deleted-meals",
   "health",
@@ -527,6 +528,8 @@ test.describe("large text", () => {
       await next();
       await page.getByRole("button", { name: /regular runner/i }).click();
       await page.getByRole("radio", { name: /race plan/i }).click();
+      await measure(page, "setup-running-level", width, found);
+      await next();
       await page.getByRole("radio", { name: /^full$/i }).click();
       // Run9: nothing is chosen for a new goal's event, and setup holds
       // until it is.
@@ -690,7 +693,7 @@ test.describe("large text", () => {
       await ready(
         page,
         page
-          .getByText("Nothing from people you follow yet")
+          .getByText("Nobody you follow has posted yet")
           .or(page.getByText("You don’t follow anyone yet"))
           .or(
             page

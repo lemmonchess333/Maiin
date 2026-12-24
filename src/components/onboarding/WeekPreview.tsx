@@ -226,10 +226,8 @@ export default function WeekPreview({
       <div className="space-y-3" aria-live="polite">
         <p className="text-sm text-muted-foreground">
           {detail
-            ? `${DAY_LABELS[detail.day]} · ${openWeek ? "Run when it suits you." : detail.type === "both" ? "Lift and run share this day." : detail.type === "lift" ? "Lifts follow your split in order." : detail.type === "run" ? "A planned running slot." : "No planned session."}`
-            : lifts > 0
-              ? "Tap a day to inspect the sessions. Lifts follow your split in order."
-              : "Tap a day to inspect your week."}
+            ? `${DAY_LABELS[detail.day]} · ${openWeek ? "Run when it suits you." : detail.type === "both" ? "Lift and run" : detail.type === "lift" ? "Lift" : detail.type === "run" ? "Run" : "Rest day"}`
+            : "Tap a day to see what is in it."}
         </p>
         {workout && (
           <div className="space-y-2">
@@ -246,7 +244,7 @@ export default function WeekPreview({
               {workout.exercises.map((exercise, index) => (
                 <li
                   key={exercise.instanceId ?? `${exercise.name}-${index}`}
-                  className="row-divider flex items-center gap-3 py-2 text-sm [--row-end:0px] [--row-start:52px]"
+                  className="row-divider flex items-center gap-3 py-2 text-sm [--row-end:0px] [--row-start:52px] @max-[16em]:[--row-start:0px]"
                 >
                   <ExerciseThumb
                     exerciseId={exercise.exerciseId}

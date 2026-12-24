@@ -5,7 +5,7 @@
  * mental model was inverted: Programme is where the user thinks
  * about their training, but they had to bounce out to Settings to
  * change the day shape. PR-2 relocates the editor to the Programme
- * overflow menu's "Edit weekly layout" item.
+ * page; it is "Usual weekly layout" in Your plan's settings.
  *
  * Hydration strategy: the parent (`Program.tsx`) renders this
  * component conditionally on `editLayoutOpen` — `{open && <Sheet… />}`.
@@ -22,15 +22,15 @@
  * contract.
  */
 
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { cn } from "@/lib/utils";
-import { THEME } from "@/lib/theme";
 import {
   DAY_LABELS,
-  SCHEDULE_TYPE_META,
+  SCHEDULE_TYPE_LABEL,
   getWeeklyRunTarget,
   type ScheduleDay,
 } from "@/lib/scheduleUtils";
@@ -190,7 +190,7 @@ function ScheduleLayoutSheetBody({
           : "Tap any day to cycle through Rest, Lift, Run, Both."
       }
     >
-      <div className="@container min-h-0 overflow-y-auto overscroll-contain px-5 pb-6 pt-4 space-y-5">
+      <div className="@container min-h-0 overflow-y-auto overscroll-contain px-[16px] pb-6 pt-4 space-y-5">
         {guided && reviewing ? (
           <>
             <Banner
@@ -214,22 +214,22 @@ function ScheduleLayoutSheetBody({
                   className="grid grid-cols-2 gap-2"
                   aria-label="Before and after training days"
                 >
-                  <div className="rounded-xl border border-border bg-card p-3 surface-flat dark:border-transparent">
+                  <div className="rounded-xl bg-card p-3 surface-flat">
                     <SectionLabel>Lift days</SectionLabel>
-                    <p className="mt-1 text-base font-bold font-mono tabular-nums">
+                    <p className="mt-1 text-base font-bold font-mono">
                       {preview.before.lifts} → {preview.after.lifts}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-border bg-card p-3 surface-flat dark:border-transparent">
+                  <div className="rounded-xl bg-card p-3 surface-flat">
                     <SectionLabel>Run days</SectionLabel>
-                    <p className="mt-1 text-base font-bold font-mono tabular-nums">
+                    <p className="mt-1 text-base font-bold font-mono">
                       {preview.before.runs} → {preview.after.runs}
                     </p>
                   </div>
                 </div>
                 <div className="space-y-2">
                   <SectionLabel as="h3">Changed days</SectionLabel>
-                  <ul className="divide-y divide-border rounded-2xl border border-border bg-card px-3 surface-flat dark:border-transparent">
+                  <ul className="rounded-2xl bg-card px-3 surface-flat *:row-divider *:[--row-end:0px]">
                     {preview.changes.map((change) => (
                       <li
                         key={change.day}
@@ -239,8 +239,8 @@ function ScheduleLayoutSheetBody({
                           {DAY_LABELS[change.day]}
                         </span>
                         <span className="text-right text-muted-foreground">
-                          {SCHEDULE_TYPE_META[change.before].label} →{" "}
-                          {SCHEDULE_TYPE_META[change.after].label}
+                          {SCHEDULE_TYPE_LABEL[change.before]} →{" "}
+                          {SCHEDULE_TYPE_LABEL[change.after]}
                         </span>
                       </li>
                     ))}
@@ -278,6 +278,7 @@ function ScheduleLayoutSheetBody({
               <Button
                 fullWidth
                 variant="secondary"
+                on="page"
                 disabled={saving}
                 onClick={() => setReviewing(false)}
               >
@@ -324,10 +325,10 @@ function ScheduleLayoutSheetBody({
               ].map((item) => (
                 <div
                   key={item.label}
-                  className="rounded-2xl border border-border/50 bg-card px-3 py-2 text-center surface-flat dark:border-transparent"
+                  className="rounded-2xl bg-card px-3 py-2 text-center surface-flat"
                 >
                   <p
-                    className="text-lg font-extrabold leading-none font-figure tabular-nums"
+                    className="text-xl font-extrabold leading-none font-figure tabular-nums"
                     style={{ color: item.color }}
                   >
                     {item.value}
@@ -338,13 +339,7 @@ function ScheduleLayoutSheetBody({
             </div>
 
             {hasUnsavedScheduleChanges && (
-              <p
-                className="rounded-xl px-3 py-2 text-xs font-medium"
-                style={{
-                  backgroundColor: `${THEME.amber}12`,
-                  color: THEME.amber,
-                }}
-              >
+              <p className="rounded-xl bg-warning-bg px-3 py-2 text-xs font-medium text-foreground">
                 Unsaved layout changes
               </p>
             )}
@@ -358,14 +353,6 @@ function ScheduleLayoutSheetBody({
 
             <div className="grid grid-cols-7 gap-1.5">
               {sortedSchedule.map((s) => {
-                const color =
-                  s.type === "lift"
-                    ? THEME.lifting
-                    : s.type === "run"
-                      ? THEME.running
-                      : s.type === "both"
-                        ? THEME.chrome.grey
-                        : undefined;
                 const label =
                   s.type === "lift"
                     ? "Lift"
@@ -382,44 +369,35 @@ function ScheduleLayoutSheetBody({
                     disabled={saving || (guided && sourceChanged)}
                     aria-label={`${DAY_LABELS[s.day]}: ${label}. Tap to change.`}
                     className={cn(
-                      "min-h-[86px] flex flex-col items-center justify-between rounded-2xl border px-1.5 py-2.5 text-center shadow-sm transition active:scale-[0.98]",
+                      "min-h-[86px] flex flex-col items-center justify-between rounded-2xl px-1.5 py-2.5 text-center",
+                      PRESS_CARD,
                       s.type !== "rest"
-                        ? "bg-card"
-                        : "border-border/60 bg-muted/30 text-muted-foreground"
+                        ? "bg-card surface-flat"
+                        : "bg-muted text-muted-foreground"
                     )}
-                    style={
-                      s.type !== "rest" && color
-                        ? {
-                            borderColor: `${color}45`,
-                            /* The session's tint over the card, not in its
-                               place: `background` reset `bg-card` and laid
-                               the tint over the sheet, as ProgrammeSettings'
-                               option card once did. */
-                            backgroundImage: `linear-gradient(${color}10, ${color}10)`,
-                          }
-                        : undefined
-                    }
                   >
                     <span className="text-xs font-semibold text-muted-foreground">
                       {DAY_LABELS[s.day].charAt(0)}
                     </span>
                     {s.type === "both" ? (
-                      <div className="size-4 rounded-full overflow-hidden flex shadow-sm">
+                      <div className="size-4 rounded-full overflow-hidden flex">
                         <div className="w-1/2 h-full bg-lifting" />
                         <div className="w-1/2 h-full bg-running" />
                       </div>
-                    ) : color ? (
+                    ) : s.type !== "rest" ? (
                       <div
-                        className="size-4 rounded-full shadow-sm"
-                        style={{ backgroundColor: color }}
+                        className={cn(
+                          "size-4 rounded-full",
+                          s.type === "lift" ? "bg-lifting" : "bg-running"
+                        )}
                       />
                     ) : (
                       <div className="size-4 rounded-full bg-muted-foreground/20" />
                     )}
-                    {/* The text step of the session's colour: on the
-                        card under a 6% tint the identity colour itself
-                        is 3.3 to 4.7:1 at this size, the -strong step
-                        5.7:1 or more in both themes (§10). Both's purple
+                    {/* The text step of the session's colour: the
+                        identity colour itself is under 4.5:1 at this size,
+                        the -strong step 5.7:1 or more in both themes
+                        (§10). Both's purple
                         is lifting's, so it takes lifting's step. */}
                     <span
                       className={cn(
@@ -445,6 +423,7 @@ function ScheduleLayoutSheetBody({
             <div className="flex gap-2">
               <Button
                 variant="secondary"
+                on="page"
                 onClick={requestClose}
                 disabled={saving}
                 className={

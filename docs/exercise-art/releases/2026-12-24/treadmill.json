@@ -1,0 +1,145 @@
+{
+  "exerciseId": "treadmill",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1290,
+  "height": 900,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/treadmill/1.webp",
+    "sha256": "de9ee7dd4cb434ec0f04bfcf55ae1ade4e77ccfa179c5be7e734e200e1b316fd"
+  },
+  "cueSha256": "84e57c29de2719e7cf844d81fa4687b85e859724de1eac6b2443cd4b2aeaa7d9",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/treadmill/1.webp",
+      "sha256": "de9ee7dd4cb434ec0f04bfcf55ae1ade4e77ccfa179c5be7e734e200e1b316fd",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/treadmill/1.webp",
+        "sha256": "1356b4d578933822a3a9751b5fb4acf546f3b9274527d0dddc59725eb582de4f",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/treadmill/2.webp",
+      "sha256": "d9460ab12a6c84fb7b20e615ef682997ef3865e2d0902d113c69526c6518e0c8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/treadmill/2.webp",
+        "sha256": "d0a1567ec3adaa03460fba23354f467ab2539a5c73d7843ead71b456fbfb3b90",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/treadmill/3.webp",
+      "sha256": "d50cb1186ef95ab9fe3e594b34651e60404b720a6b6ddbb34a336e38e85ddb17",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/treadmill/3.webp",
+        "sha256": "03f34932c5251025a0c5fb790d6244bc08647686af3caff91f1cf9c18e748b39",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/treadmill/4.webp",
+      "sha256": "847acd8cf2ab915961e22602f1df8ee27c64682b78cc85646bbabe3738691d77",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/treadmill/4.webp",
+        "sha256": "70a2f84e9f230aa4ef78cf6d01fc865ced5203ef978b55b6a150fd6362c16faf",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/treadmill/5.webp",
+      "sha256": "2ee67359e645790f30818ae451b3fbcbbc0bfd8bfac44a18df0ade412a414616",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/treadmill/5.webp",
+        "sha256": "164d06c510551245a86962c0115b2b7b34ca7d49da38f22cd022139e5e1f99ab",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/treadmill/6.webp",
+      "sha256": "505e138f129be6486f1814406124afc607573db1e83ba397a00c314720623d55",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/treadmill/6.webp",
+        "sha256": "5da5e3ad1f57031e47872ec7b52f82e4156127431ddf371b13a03fe57da50bff",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-04/treadmill.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-04/treadmill.json"
+  }
+}

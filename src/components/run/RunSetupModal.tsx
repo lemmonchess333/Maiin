@@ -249,7 +249,7 @@ function ProgramContextStripView({ ctx }: { ctx: ProgramContextStrip }) {
     <div
       role="status"
       aria-live="polite"
-      className="rounded-2xl border border-border/50 bg-card px-4 py-3 surface-flat dark:border-transparent"
+      className="rounded-2xl border border-transparent bg-card px-4 py-3 surface-flat"
     >
       <p className="text-sm font-semibold text-foreground">{line1}</p>
       {line2 && <p className="text-xs text-muted-foreground mt-0.5">{line2}</p>}
@@ -464,7 +464,7 @@ export default function RunSetupModal({
             <button
               type="button"
               onClick={() => setShowChooser(true)}
-              className="w-full p-4 rounded-2xl bg-card border border-border flex items-center gap-3 active:scale-[0.98] transition-transform text-left surface-flat dark:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="w-full p-4 rounded-2xl bg-card border border-transparent flex items-center gap-3 active:scale-[0.98] transition-transform text-left surface-flat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label={`Selected run type: ${selected.name}. Tap to change.`}
             >
               {SelectedIcon && (
@@ -502,7 +502,7 @@ export default function RunSetupModal({
 
         {/* Grouped run setup: treadmill place switch + shoe row in one card
             instead of two separate full-width boxes. */}
-        <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/50 bg-card surface-flat dark:border-transparent">
+        <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
           {/* Where the run is done (Pgm8). The treadmill is a place, not a
               run type: the type above stays the session (a planned run's
               own), and this switch says it is run on a treadmill, with no
@@ -556,7 +556,7 @@ export default function RunSetupModal({
         {/* Context strip — Last run + Weather grouped in one tokenised muted
             surface (light- and dark-mode safe) instead of two separate cards. */}
         {(lastRun || (!weatherLoading && weather)) && (
-          <div className="divide-y divide-border/40 rounded-2xl border border-border/50 bg-muted/40">
+          <div className="divide-y divide-border/40 rounded-2xl border border-transparent bg-muted/40">
             {lastRun &&
               (() => {
                 const labelMap: Record<string, string> = {
@@ -756,7 +756,7 @@ export default function RunSetupModal({
             onClick={() => setShowCustomise((v) => !v)}
             aria-expanded={showCustomise}
             aria-controls="interval-customise-panel"
-            className="w-full min-h-11 flex items-center justify-between px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-medium active:scale-[0.98] transition-transform surface-flat dark:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="w-full min-h-11 flex items-center justify-between px-4 py-2.5 rounded-xl border border-transparent bg-card text-sm font-medium active:scale-[0.98] transition-transform surface-flat focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
             <span>Customise</span>
             <ChevronDown
@@ -825,7 +825,7 @@ export default function RunSetupModal({
         {takesGoal &&
           // No goal has no value to set.
           config.target.type !== "none" && (
-            <div className="p-4 rounded-2xl border border-border space-y-3 bg-card surface-flat dark:border-transparent">
+            <div className="p-4 rounded-2xl border border-transparent space-y-3 bg-card surface-flat">
               {config.target.type === "distance" &&
                 (() => {
                   /* Preset chips — selecting a preset populates the
@@ -1268,7 +1268,7 @@ export default function RunSetupModal({
           {/* Single iOS-grouped card with hairline dividers instead of
               four separate stacked boxes. Auto-pause hides for
               manual-distance modes; state is preserved. */}
-          <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-border/50 bg-card surface-flat dark:border-transparent">
+          <div className="divide-y divide-border/50 overflow-hidden rounded-2xl border border-transparent bg-card surface-flat">
             {[
               {
                 label: "Auto-pause",

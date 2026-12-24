@@ -1,0 +1,141 @@
+{
+  "exerciseId": "elliptical",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 1120,
+  "height": 895,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/elliptical/1.webp",
+    "sha256": "65c4d63baa8f3378180ca4b5f2d3dcfef38b74039939b75cf66e30a4aee30d25"
+  },
+  "cueSha256": "9a4e62a03ee605f313dbec50cc713d4fd6b892c55e79a406d468a288afb3aa33",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/elliptical/1.webp",
+      "sha256": "65c4d63baa8f3378180ca4b5f2d3dcfef38b74039939b75cf66e30a4aee30d25",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/elliptical/2026-12-24-redraw/1.webp",
+        "sha256": "b1a09a47eaf811733f36da3fe580954d6586741898a9e54ad337bf2dfaf53d89"
+      }
+    },
+    {
+      "path": "form-frames/elliptical/2.webp",
+      "sha256": "17942f418a2666b5cf047ab9d03abb26b80d208f6de9f0e2aad5b379074398e0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/elliptical/2026-12-24-redraw/2.webp",
+        "sha256": "81b5af92730e86da7bf271a4eddc9479698ec347180709a6dfde7a0f41af8e2f"
+      }
+    },
+    {
+      "path": "form-frames/elliptical/3.webp",
+      "sha256": "0c279abe464c618e16497a39a49fe45531661e1153eb2ba3e2948d990a27df25",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/elliptical/2026-12-24-redraw/3.webp",
+        "sha256": "78b0c4cb905034fe2548956a859921ae3c1fee479258990d2e245517d53fa553"
+      }
+    },
+    {
+      "path": "form-frames/elliptical/4.webp",
+      "sha256": "0c279abe464c618e16497a39a49fe45531661e1153eb2ba3e2948d990a27df25",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/elliptical/2026-12-24-redraw/3.webp",
+        "sha256": "78b0c4cb905034fe2548956a859921ae3c1fee479258990d2e245517d53fa553"
+      }
+    },
+    {
+      "path": "form-frames/elliptical/5.webp",
+      "sha256": "db983c374942196c451ffc1e4b0e2ff93c0372b100dcd06145175fc4e3efc691",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/elliptical/2026-12-24-redraw/4.webp",
+        "sha256": "4649fd2e630fe3936e71df17bdcb1787d56bc79d1dbd7d1fc0144eda98595ba4"
+      }
+    },
+    {
+      "path": "form-frames/elliptical/6.webp",
+      "sha256": "65c4d63baa8f3378180ca4b5f2d3dcfef38b74039939b75cf66e30a4aee30d25",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/elliptical/2026-12-24-redraw/1.webp",
+        "sha256": "b1a09a47eaf811733f36da3fe580954d6586741898a9e54ad337bf2dfaf53d89"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-28/elliptical.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-28/elliptical.json"
+  }
+}

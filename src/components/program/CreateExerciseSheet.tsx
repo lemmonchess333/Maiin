@@ -6,6 +6,9 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { optionTile } from "@/components/ui/buttonClasses";
+import { OptionMark } from "@/components/ui/OptionMark";
+import { FilterChip } from "@/components/ui/FilterChip";
 import {
   CUSTOM_EXERCISE_CATEGORIES,
   CUSTOM_EXERCISE_EQUIPMENT,
@@ -101,10 +104,9 @@ export default function CreateExerciseSheet({
       return;
     }
     haptic("light");
-    toast.success(
-      initial ? `Updated ${saved.name}` : `Created ${saved.name}`,
-      { id: "custom-exercise-saved" }
-    );
+    toast.success(initial ? `Updated ${saved.name}` : `Created ${saved.name}`, {
+      id: "custom-exercise-saved",
+    });
     onClose();
   };
 
@@ -115,16 +117,16 @@ export default function CreateExerciseSheet({
         if (!next) onClose();
       }}
       title={initial ? "Edit custom exercise" : "New custom exercise"}
-      description="Works with plate math, muscle maps, and PR tracking just like built-in lifts."
+      description="Works with plate math, muscle maps and new bests, like the built-in lifts."
       maxHeight="max-h-[90dvh]"
       overlayClassName="z-[84]"
       className="z-[85]"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] py-4 space-y-5">
         <div className="space-y-2">
           <label
             htmlFor="custom-exercise-name"
-            className="text-sm font-medium text-muted-foreground"
+            className="block text-xs font-medium text-muted-foreground"
           >
             Exercise name
           </label>
@@ -147,24 +149,16 @@ export default function CreateExerciseSheet({
             className="flex flex-wrap gap-2"
           >
             {CUSTOM_EXERCISE_CATEGORIES.map((cat) => (
-              <Button
+              <FilterChip
                 key={cat}
-                variant="outline"
-                size="sm"
-                aria-pressed={category === cat}
+                picked={category === cat}
                 onClick={() => {
                   haptic("light");
                   setCategory(cat);
                 }}
-                className={cn(
-                  "rounded-full px-3.5 text-xs",
-                  category === cat
-                    ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground hover:bg-segment-selected/90"
-                    : "font-medium text-muted-foreground"
-                )}
               >
                 {cat}
-              </Button>
+              </FilterChip>
             ))}
           </div>
         </div>
@@ -177,24 +171,16 @@ export default function CreateExerciseSheet({
             className="flex flex-wrap gap-2"
           >
             {CUSTOM_EXERCISE_EQUIPMENT.map((eq) => (
-              <Button
+              <FilterChip
                 key={eq}
-                variant="outline"
-                size="sm"
-                aria-pressed={equipment === eq}
+                picked={equipment === eq}
                 onClick={() => {
                   haptic("light");
                   setEquipment(eq);
                 }}
-                className={cn(
-                  "rounded-full px-3.5 text-xs",
-                  equipment === eq
-                    ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground hover:bg-segment-selected/90"
-                    : "font-medium text-muted-foreground"
-                )}
               >
                 {eq === "Cable Machine" ? "Cable" : eq}
-              </Button>
+              </FilterChip>
             ))}
           </div>
         </div>
@@ -214,23 +200,24 @@ export default function CreateExerciseSheet({
             ).map(([value, label, sub]) => (
               <Button
                 key={value}
-                variant="outline"
+                variant="ghost"
                 aria-pressed={mechanic === value}
                 onClick={() => {
                   haptic("light");
                   setMechanic(value);
                 }}
                 className={cn(
-                  "h-auto flex-col items-start gap-0.5 rounded-xl px-3 py-2.5 text-left",
-                  mechanic === value
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "text-foreground"
+                  "h-auto justify-between gap-2 whitespace-normal rounded-xl px-3 py-2.5 text-left text-foreground",
+                  optionTile(mechanic === value)
                 )}
               >
-                <span className="text-sm font-semibold">{label}</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {sub}
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{label}</span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {sub}
+                  </span>
                 </span>
+                <OptionMark picked={mechanic === value} />
               </Button>
             ))}
           </div>
@@ -239,7 +226,7 @@ export default function CreateExerciseSheet({
         <div className="space-y-2">
           <label
             htmlFor="custom-exercise-tip"
-            className="text-sm font-medium text-muted-foreground"
+            className="block text-xs font-medium text-muted-foreground"
           >
             Setup cue (optional)
           </label>
@@ -247,7 +234,7 @@ export default function CreateExerciseSheet({
             id="custom-exercise-tip"
             type="text"
             value={tip}
-            placeholder="e.g. Seat height 4, pause 1s at the bottom"
+            placeholder="e.g. Seat height 4, pause 1 s at the bottom"
             maxLength={CUSTOM_EXERCISE_TIP_MAX}
             onChange={(e) => setTip(e.target.value)}
             className="ds-input px-3 py-3 text-base"

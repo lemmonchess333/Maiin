@@ -6,11 +6,13 @@
  * weight it takes off: the deficit does that, not the method.
  */
 import { parseLocalDate } from "@/lib/dateHelpers";
-import { formatDayMonth } from "@/utils/formatters";
+import { formatDayMonth, joinFacts } from "@/utils/formatters";
 import { CIRCUIT_MIN_SECONDS } from "./circuitRules";
 import { circuitSeconds, type CircuitStep } from "./circuitSteps";
 import type { Circuit, CircuitEffort, CircuitKit } from "./circuitTypes";
 import type { SavedCircuit } from "./savedCircuit";
+
+const NBSP = "\u00A0";
 
 /** What a circuit asks for, by kit tier (Circ1 (D)). */
 export function circuitKitLine(kit: CircuitKit): string {
@@ -23,7 +25,7 @@ export function circuitKitLine(kit: CircuitKit): string {
  *  runs today, its rung's extra round and work included. The minutes are
  *  its clock, without the count in. */
 export function circuitShapeLine(circuit: Circuit): string {
-  return circuitShapeParts(circuit).join(" · ");
+  return joinFacts(circuitShapeParts(circuit));
 }
 
 /** The same facts one by one, its minutes first: a card heads itself with
@@ -44,12 +46,26 @@ export function circuitStepEyebrow(kind: CircuitStep["kind"]): string {
   return kind === "work" ? "Work" : "Rest";
 }
 
-/** The move the step shows: the one worked, or the one next. */
-export function circuitStepHeading(step: CircuitStep): string {
-  return step.kind === "work" ? step.move.name : `Next: ${step.move.name}`;
+/** The small line over the move's name: "Next" while it is still to come,
+ *  and when to change side on a one-sided move, which is worth knowing
+ *  before the work starts. Empty for a plain move being worked: the name
+ *  says it. The name itself is the same words in a rest and in the work
+ *  after it; as "Next: Bodyweight Squat" it filled the line, wrapped on a
+ *  longer name and moved the clock. */
+export function circuitStepNote(step: CircuitStep): string {
+  return joinFacts([
+    step.kind !== "work" && "Next",
+    step.move.sided && CIRCUIT_SIDED_LINE,
+  ]);
 }
 
-/** "Round 2 of 4 · Move 3 of 5". */
+/** The line under the move: what comes after it, or that nothing does. */
+export function circuitAfterLine(after: string | null): string {
+  return after ? `Then ${after}` : "Then you’re done";
+}
+
+/** "Round 2 of 4 · Move 3 of 5", breaking only between its two facts: at
+ *  larger text "of 5" stood on a line of its own. */
 export function circuitPlaceLine(circuit: Circuit, step: CircuitStep): string {
   const moves = circuit.moves.length;
   const interval = step.kind === "work" ? step.interval : step.interval + 1;
@@ -58,7 +74,10 @@ export function circuitPlaceLine(circuit: Circuit, step: CircuitStep): string {
     circuit.rounds,
     Math.floor((Math.max(1, interval) - 1) / Math.max(1, moves)) + 1
   );
-  return `Round ${round} of ${circuit.rounds} · Move ${move} of ${moves}`;
+  return joinFacts([
+    `Round ${round} of ${circuit.rounds}`.replaceAll(" ", NBSP),
+    `Move ${move} of ${moves}`.replaceAll(" ", NBSP),
+  ]);
 }
 
 /** Whole minutes of a session clock, at least 1 once it has run. */
@@ -96,12 +115,16 @@ export const CIRCUIT_EFFORTS: readonly {
  *  cues are. */
 export const CIRCUIT_DONE_CUE = "Circuit done.";
 
-/** The caption under the finish's minutes: "min · 4 rounds of 5 moves". */
+/** The caption under the finish's minutes: "1 of 2 rounds · 5 moves". */
 export function circuitFinishCaption(
   roundsDone: number,
+  rounds: number,
   moves: number
 ): string {
-  return `min · ${roundsDone} ${roundsDone === 1 ? "round" : "rounds"} of ${moves} ${moves === 1 ? "move" : "moves"}`;
+  return joinFacts([
+    `${roundsDone} of ${rounds} ${rounds === 1 ? "round" : "rounds"}`,
+    `${moves} ${moves === 1 ? "move" : "moves"}`,
+  ]);
 }
 
 /** The reward's one sentence for a first circuit (DS4 call 3), its
@@ -137,7 +160,10 @@ export function circuitLastTimeLine(
 ): string {
   const when = formatDayMonth(parseLocalDate(last.day));
   const felt = last.saved.effort ? `, ${FELT[last.saved.effort]}` : "";
-  return `${circuitLevelWords(today.level)} · last time ${when}${felt}`;
+  return joinFacts([
+    circuitLevelWords(today.level),
+    `last time ${when}${felt}`,
+  ]);
 }
 
 /** A saved circuit in History: "20 min", "4 rounds", "5 moves". */

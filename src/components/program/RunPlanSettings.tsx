@@ -75,12 +75,14 @@ import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatClock } from "@/utils/formatters";
 import { useSearchParams } from "react-router-dom";
-import { Check, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
 import { Button } from "@/components/ui/Button";
+import { OptionMark } from "@/components/ui/OptionMark";
+import { optionTile } from "@/components/ui/buttonClasses";
 import { IconButton } from "@/components/ui/IconButton";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
@@ -344,11 +346,7 @@ function RunGoalRadioGroup({
   }
 
   return (
-    <div
-      role="radiogroup"
-      aria-label="Running goal"
-      className="rounded-xl bg-card overflow-hidden divide-y divide-border/40 surface-flat"
-    >
+    <div role="radiogroup" aria-label="Running goal" className="space-y-2">
       {options.map((opt, index) => {
         const selected = index === selectedIndex;
         const optId = `${groupId}-${opt.value}`;
@@ -369,10 +367,8 @@ function RunGoalRadioGroup({
             onClick={() => select(index)}
             onKeyDown={(e) => onKeyDown(e, index)}
             className={cn(
-              "h-auto min-h-[56px] justify-start gap-3 rounded-none px-[16px] py-3 text-left whitespace-normal font-normal",
-              selected
-                ? "bg-running/8 ring-1 ring-inset ring-running hover:bg-running/10"
-                : "hover:bg-muted/35"
+              "h-auto min-h-[56px] justify-start gap-3 rounded-xl px-[14px] py-3 text-left whitespace-normal font-normal",
+              optionTile(selected, "page")
             )}
           >
             {opt.placeThumb && (
@@ -385,28 +381,18 @@ function RunGoalRadioGroup({
             <span className="min-w-0 flex-1">
               <span
                 id={`${optId}-label`}
-                className="block text-sm font-semibold text-foreground leading-tight"
+                className="block text-sm font-semibold text-foreground"
               >
                 {opt.label}
               </span>
               <span
                 id={`${optId}-desc`}
-                className="mt-0.5 block text-xs text-muted-foreground leading-snug"
+                className="mt-0.5 block text-xs text-muted-foreground"
               >
                 {opt.fact}
               </span>
             </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-5 shrink-0 rounded-full flex items-center justify-center transition-colors duration-150",
-                selected
-                  ? "bg-running text-white"
-                  : "border border-border/80 bg-transparent"
-              )}
-            >
-              {selected && <Check className="size-3" strokeWidth={2.75} />}
-            </span>
+            <OptionMark picked={selected} />
           </Button>
         );
       })}
@@ -1414,9 +1400,7 @@ export default function RunPlanSettings({
         <div className="space-y-3">
           <div className="space-y-2">
             <SectionLabel>Add running</SectionLabel>
-            <h2 className="text-h2 leading-tight tracking-tight font-extrabold">
-              How much do you run now?
-            </h2>
+            <h2 className="text-h2 font-extrabold">How much do you run now?</h2>
             <p className="text-sm text-muted-foreground">
               Your runs go into your week from today. Your lifts keep their
               days.
@@ -1446,9 +1430,7 @@ export default function RunPlanSettings({
           whether there is a race. Grouped iOS Settings rows keep 2-deep
           Settings calm while preserving the real bound race's place photo. */}
           <div className="space-y-2">
-            <SectionHeading size="compact" className="px-1">
-              Running goal
-            </SectionHeading>
+            <SectionHeading>Running goal</SectionHeading>
             <RunGoalRadioGroup
               options={raceOrNotOptions(starterOffered, {
                 spaceId: raceEventSpaceId,
@@ -1521,6 +1503,7 @@ export default function RunPlanSettings({
           {/* ── Race goal + runway (race prep only) ──────────────────────── */}
           {runMode === "race_prep" && (
             <div ref={raceGoalRef} className="space-y-2">
+              <SectionHeading className="pt-4">Your race</SectionHeading>
               <RacePlanProNote
                 distance={raceDistance}
                 isPro={isPro}
@@ -1599,14 +1582,14 @@ export default function RunPlanSettings({
                 });
                 if (!verdict) {
                   return raceTimeParsed && !profile.runFitness ? (
-                    <p className="text-xs text-muted-foreground leading-snug">
+                    <p className="text-xs text-muted-foreground">
                       Add your running fitness below to see how this goal
                       compares with your recent running.
                     </p>
                   ) : null;
                 }
                 return (
-                  <p className="text-xs text-muted-foreground leading-snug">
+                  <p className="text-xs text-muted-foreground">
                     {verdict.line}
                   </p>
                 );
@@ -1614,6 +1597,12 @@ export default function RunPlanSettings({
             </div>
           )}
 
+          {/* Three questions, each under its own heading: the race, the week
+          there is for it, and how hard it is. Fifteen fields at one weight
+          read as a form with no end. */}
+          {(runMode === "race_prep" || runMode === "rolling") && (
+            <SectionHeading className="pt-4">Your week</SectionHeading>
+          )}
           {/* ── Run days per week (race prep and a plan with no race date;
           freeform has no schedule) ── */}
           {(runMode === "race_prep" || runMode === "rolling") && (
@@ -1713,6 +1702,7 @@ export default function RunPlanSettings({
           {/* ── Pgm6 tuning knobs (race prep and rolling plans) ── */}
           {(runMode === "race_prep" || runMode === "rolling") && (
             <>
+              <SectionHeading className="pt-4">How hard it is</SectionHeading>
               <div className="space-y-2">
                 <div>
                   <SectionHeading size="compact">
@@ -1778,7 +1768,7 @@ export default function RunPlanSettings({
       {/* ── Stop running (TrainWk1 step 6; Q33's pair) ── */}
       {!addingRunning &&
         (stopHeld ? (
-          <p className="px-1 text-xs text-muted-foreground">{stopHeldLine}</p>
+          <p className="text-xs text-muted-foreground">{stopHeldLine}</p>
         ) : (
           <SettingsGroup
             footer={

@@ -45,9 +45,12 @@ function PlainCard({ children }: { children: ReactNode }) {
 /** Rows in a card: a name, its line, and the control at the end. */
 function Rows({ count, picture }: { count: number; picture?: boolean }) {
   return (
-    <div className="divide-y divide-border/60 rounded-2xl bg-card px-[16px] surface-flat">
+    <div className="rounded-2xl bg-card px-[16px] surface-flat">
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="flex items-center gap-[12px] py-[16px]">
+        <div
+          key={i}
+          className="row-divider flex items-center gap-[12px] py-[16px] [--row-end:0px]"
+        >
           {picture && <Bar className="size-[44px] shrink-0 rounded-xl" />}
           <div className="min-w-0 flex-1 space-y-[8px]">
             <Bar className="h-[16px] w-3/5" />
@@ -141,7 +144,8 @@ const WorkoutPage = () => (
 /** One run: the map, how far, and the figures under it. */
 const RunPage = () => (
   <Page>
-    <Bar className="h-[320px] w-full rounded-2xl" />
+    {/* The map runs to the screen's edges, as the page's does. */}
+    <Bar className="-mx-[16px] -mt-6 h-[352px] rounded-none sm:-mt-7 md:rounded-2xl" />
     <div className="space-y-[8px]">
       <Bar className="h-[14px] w-[80px]" />
       <Bar className="h-[44px] w-[140px]" />
@@ -155,11 +159,25 @@ const RunPage = () => (
   </Page>
 );
 
+/** Your routes: a wall of squares, three across. */
+const RoutesPage = () => (
+  <Page>
+    <BackAndTitle line={false} />
+    <Bar className="h-[14px] w-[150px]" />
+    <div className="grid grid-cols-3 gap-[8px]">
+      {Array.from({ length: 9 }, (_, i) => (
+        <Bar key={i} className="h-[150px] rounded-2xl" />
+      ))}
+    </div>
+  </Page>
+);
+
 const PUSHED: [RegExp, () => ReactNode][] = [
   [/^\/settings\/[^/]+/, SettingsSection],
   [/^\/program\/plan/, PlanPage],
   [/^\/(history|program)\/exercise\//, ExercisePage],
   [/^\/history\/sessions/, SessionList],
+  [/^\/history\/routes/, RoutesPage],
   [/^\/workout\/[^/]+/, WorkoutPage],
   [/^\/run\/[^/]+/, RunPage],
 ];

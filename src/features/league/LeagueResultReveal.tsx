@@ -1,9 +1,12 @@
 import { EASE_OUT, SPRING_POP } from "@/lib/motion";
 import { useEffect, useId, useRef } from "react";
 import { AnimatePresence, m } from "framer-motion";
+import { Share } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
+import AwardShareCard from "@/components/share/AwardShareCard";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { useShareAward } from "@/hooks/useShareAward";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useBackDismiss } from "@/lib/backDismiss";
 import { throwConfetti } from "@/lib/confetti";
@@ -43,7 +46,7 @@ function throwRiseConfetti(tierColour: string): () => void {
  * medal reveal uses: the loud register DESIGN_GUIDE §14l allows Social.
  * The new tier's badge on the flat stage (no light behind it, DESIGN_GUIDE
  * §14o), the result in a sentence ("You moved up to Silver"), the place
- * and points, and See your league and Done.
+ * and points, and See your league, Share and Done.
  *
  * A rise gets the tier's rays, the badge springing in and confetti; a
  * week held gets the badge; a fall gets the badge settling in, and the
@@ -74,6 +77,10 @@ export default function LeagueResultReveal({
   const metal = LEAGUE_LIGHT[tier];
   const rose = result.outcome === "up";
   const fell = result.outcome === "down";
+  const placeLine = `${ordinal(result.rank)} of ${result.of} · ${result.points} ${
+    result.points === 1 ? "point" : "points"
+  }`;
+  const { cardRef, sharing, share } = useShareAward(resultTitle(result));
 
   useBackDismiss(true, onDone);
 
@@ -192,21 +199,13 @@ export default function LeagueResultReveal({
             ref={titleRef}
             id={titleId}
             tabIndex={-1}
-            className="text-h2 font-extrabold leading-tight text-balance break-words"
+            className="text-h2 font-extrabold text-balance break-words"
             style={{ outline: "none" }}
           >
             {resultTitle(result)}
           </h2>
           <p className="text-body font-semibold text-stage-foreground">
-            <span className="font-figure tabular-nums">
-              {ordinal(result.rank)}
-            </span>{" "}
-            of <span className="font-figure tabular-nums">{result.of}</span>
-            {" · "}
-            <span className="font-figure tabular-nums">
-              {result.points}
-            </span>{" "}
-            {result.points === 1 ? "point" : "points"}
+            {placeLine}
           </p>
           <p className="text-small text-stage-muted">
             {weekOfLine(result.weekKey)}
@@ -231,6 +230,19 @@ export default function LeagueResultReveal({
           >
             See your league
           </Button>
+          {/* A week moved down is nobody's to send. */}
+          {!fell && (
+            <Button
+              variant="ghost"
+              fullWidth
+              loading={sharing}
+              className="bg-stage-raised text-stage-foreground hover:bg-stage-raised/80 hover:text-stage-foreground"
+              leftIcon={<Share className="size-4" aria-hidden="true" />}
+              onClick={share}
+            >
+              Share
+            </Button>
+          )}
           <Button
             variant="ghost"
             fullWidth
@@ -241,6 +253,15 @@ export default function LeagueResultReveal({
           </Button>
         </m.div>
       </div>
+      {sharing && (
+        <AwardShareCard
+          ref={cardRef}
+          art={<TierBadge tier={tier} size={420} />}
+          title={resultTitle(result)}
+          line={placeLine}
+          detail={weekOfLine(result.weekKey)}
+        />
+      )}
     </m.div>
   );
 }

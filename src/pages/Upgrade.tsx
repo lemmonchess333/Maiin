@@ -47,7 +47,6 @@ import { cn } from "@/lib/utils";
 import {
   Check,
   Crown,
-  Sparkles,
   CheckCircle2,
   AlertCircle,
   XCircle,
@@ -592,7 +591,7 @@ export default function Upgrade() {
       {isInTrial && (
         <Card tone="flat" className="space-y-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-foreground" aria-hidden="true" />
+            <Crown className="size-4 text-foreground" aria-hidden="true" />
             <p className="text-sm font-medium text-foreground">
               Full Pro access
             </p>

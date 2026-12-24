@@ -89,6 +89,7 @@ import {
   saveSignedOutDraft,
   clearOnboardingDraft,
   HEALTH_CONSENT_STEP,
+  RUN_PLAN_STEP,
   SPORT_STEP,
   ONBOARDING_MAX_STEP,
   ONBOARDING_STEP_IDS,
@@ -265,7 +266,7 @@ const CHAPTERS = [
    details (8, Priv1 call 1), then a lifter's limitations (4), then the
    numbers (5): every question about the person's body comes after it, so
    the limitations moved here from Your setup. */
-const CHAPTER_FOR_STEP = [0, 1, 2, 1, 3, 3, 4, 4, 3, 0];
+const CHAPTER_FOR_STEP = [0, 1, 2, 1, 3, 3, 4, 4, 3, 0, 1];
 /* Runs in a planned week. A row like the lift days', since both answer
    "how many"; one was a row and the other a slider. */
 const RUN_DAY_OPTIONS = Array.from(
@@ -277,7 +278,7 @@ const RUN_DAY_OPTIONS = Array.from(
 );
 /* The steps whose Continue waits for an answer and says which. The line
    keeps its place once the answer lands, so the page above never jumps. */
-const STEPS_WITH_HINT: readonly number[] = [2, 3, 4, 5];
+const STEPS_WITH_HINT: readonly number[] = [2, 3, 4, 5, RUN_PLAN_STEP];
 /** "weight and height", "name, weight and height". */
 const andList = (words: readonly string[]) =>
   words.length < 2
@@ -307,6 +308,8 @@ const STEP_META = [
     "How do you want to train?",
     "Start with one or both. You can add the other any time.",
   ],
+  // The plan chosen on the running step; a race says its own (`Your race`).
+  ["Your running plan", "What you want from it, and where you start from."],
 ];
 /* Each goal uses Tropos's drawn exercise / runner art beside its words,
    keeping onboarding visually unified with Train without mismatched
@@ -432,7 +435,12 @@ export default function Onboarding() {
     () => onboardingActivity(draft)
   );
   const hasLifting = trainingActivity !== "running";
-  const flow = onboardingFlow(trainingActivity);
+  /* The flow the draft was saved in, for the step setup opens on; the flow
+     as the answers stand is `flow`, below them. */
+  const draftFlow = onboardingFlow(
+    trainingActivity,
+    draft?.runMode === "race_prep" || !!draft?.rollingGoal
+  );
   const storedStep =
     draft?.step === 6
       ? 7
@@ -458,11 +466,11 @@ export default function Onboarding() {
     () =>
       !!draft &&
       !hasCurrentHealthConsent({ version: draft.healthConsentVersion }) &&
-      flow.indexOf(storedStep) > flow.indexOf(HEALTH_CONSENT_STEP)
+      draftFlow.indexOf(storedStep) > draftFlow.indexOf(HEALTH_CONSENT_STEP)
   );
   const [step, setStep] = useState(() => {
     if (askConsentFirst) return HEALTH_CONSENT_STEP;
-    return resumeStepIn(flow, storedStep);
+    return resumeStepIn(draftFlow, storedStep);
   });
   /* Which way the last step change went: forward on Continue, back on Back
      and on an edit from the review. A step shown when setup opens (a fresh
@@ -622,6 +630,17 @@ export default function Onboarding() {
     trainingActivity === "running" || runFrequency === "new";
   const runMode =
     chosenRunMode === "starter" && !starterOffered ? "freeform" : chosenRunMode;
+  /** A race or an ongoing plan has a screen of its own after this one. */
+  const runPlanAhead =
+    runConfirmed &&
+    runFrequency !== "none" &&
+    (runMode === "race_prep" || runMode === "rolling");
+  const flow = onboardingFlow(trainingActivity, runPlanAhead);
+  // Read where a step is counted, not a reason to count it again.
+  const runPlanAheadRef = useRef(runPlanAhead);
+  useEffect(() => {
+    runPlanAheadRef.current = runPlanAhead;
+  });
   /** The run mode setup saves: a plan with no race date is free running's,
    *  with its goal beside it. */
   const draftRunMode = runMode === "rolling" ? "freeform" : runMode;
@@ -875,7 +894,10 @@ export default function Onboarding() {
   useEffect(() => {
     trackLifecycle("onboarding_step_viewed", {
       step: STEP_IDS[step],
-      stepIndex: onboardingFlow(trainingActivity).indexOf(step),
+      stepIndex: onboardingFlow(
+        trainingActivity,
+        runPlanAheadRef.current
+      ).indexOf(step),
     });
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
     // Sent back from the review for a name: the field is where to be.
@@ -1255,7 +1277,7 @@ export default function Onboarding() {
     goalConfirmed,
     usualDaysOnRunStep || usualDaysHold,
     equipmentConfirmed && experienceConfirmed,
-    validRun && (!usualDaysOnRunStep || usualDaysHold),
+    runPlanAhead || (validRun && (!usualDaysOnRunStep || usualDaysHold)),
     injuries.length > 0,
     validBody && displayNameValidation.valid,
     true,
@@ -1263,6 +1285,7 @@ export default function Onboarding() {
     // The agreement's own button is the answer: I agree always goes on.
     true,
     activityConfirmed,
+    validRun && usualDaysHold,
   ];
   /* The review's button stays live while only the name stands in the way
      (a name the word filter has come to refuse, an answer kept from before
@@ -1354,7 +1377,11 @@ export default function Onboarding() {
           ? !healthConsentGiven
           : s === 1 && hasLifting
             ? !liftDaysConfirmed || !canAdvance[1]
-            : !canAdvance[s])
+            : // Edited from the review, the race or the goal is next: it
+              // was one screen with this one.
+              s === RUN_PLAN_STEP
+              ? step === 3 || !canAdvance[s]
+              : !canAdvance[s])
     ) ?? 7;
   const advance = () => {
     if (step === 7 && answersValid && !displayNameValidation.valid) {
@@ -1948,11 +1975,169 @@ export default function Onboarding() {
     : () => {
         setSaveError("");
         setStepMove(-1);
-        setStep(returnToReview ? 7 : flow[Math.max(0, flow.indexOf(step) - 1)]);
-        setReturnToReview(false);
+        const toReview = returnToReview && step !== RUN_PLAN_STEP;
+        setStep(toReview ? 7 : flow[Math.max(0, flow.indexOf(step) - 1)]);
+        if (toReview) setReturnToReview(false);
       };
   /* Not now's screen has its own ways on, and its first is Back. */
   const canGoBack = saveView || (step !== flow[0] && !declinedHere);
+  /* Under whichever screen the runs are settled on: this one, or the race's
+     or the ongoing plan's own. */
+  const runPlanFoot = (
+    <>
+      {/* What the plan can be built without, behind one row, so the
+                  step asks for the race or the goal and stops. It opens
+                  itself while something in it holds Continue. */}
+      {fineTune.length > 0 && (
+        <details
+          className="group"
+          open={fineTuneOpen || fineTuneHolds}
+          onToggle={(event) => setFineTuneOpen(event.currentTarget.open)}
+        >
+          <DisclosureSummary className="text-base font-semibold">
+            Fine-tune
+            <span className="block text-sm font-normal text-muted-foreground">
+              {`Optional: ${fineTune.join(", ")}`}
+            </span>
+          </DisclosureSummary>
+          <div className="space-y-5 pt-2">
+            {asksRace && (
+              <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
+                <RaceClimbField
+                  id="setup-race-climb"
+                  distance={raceDistance}
+                  text={raceClimbText}
+                  onTextChange={setRaceClimbText}
+                  unit={climbUnit}
+                />
+                {/* Only where a yes changes something: a plan whose
+                          leg lifts have two sets each loses none, and a
+                          race with no date has no race plan to lighten
+                          them in (Eng1 call 18). On for everyone with a
+                          race (Eng1 call 4): the switch is there to turn
+                          it off. */}
+                {asksLegTrim && (
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 basis-40">
+                      <p className="text-sm text-foreground break-words">
+                        Lighten leg sessions while your runs build
+                      </p>
+                      <p className="text-xs text-muted-foreground break-words">
+                        {`${legTrimEffect(legTrimCut)}, from your plan’s build weeks until the two lighter weeks before your race.`}
+                      </p>
+                    </div>
+                    <Toggle
+                      checked={raceLegTrim ?? true}
+                      label="Lighten leg sessions while your runs build"
+                      onChange={() => setRaceLegTrim(!(raceLegTrim ?? true))}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+            {askRecentRace && (
+              <section
+                className="rounded-2xl bg-card surface-flat p-4 space-y-3"
+                aria-label="Recent race"
+              >
+                {/* The distance drops under the heading at larger
+                          text, and never grows past the card. */}
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                  <h2 className="text-base font-semibold">Recent race</h2>
+                  <SegmentedControl<
+                    NonNullable<OnboardingDraft["recentRaceDistance"]>
+                  >
+                    ariaLabel="Recent race distance"
+                    className="w-36 max-w-full shrink-0"
+                    value={recentRaceDistance}
+                    onChange={setRecentRaceDistance}
+                    options={[
+                      { value: "5k", label: "5K" },
+                      { value: "10k", label: "10K" },
+                    ]}
+                  />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Optional. A recent race or hard solo run sets your training
+                  paces. You can add one later in Settings.
+                </p>
+                <div className="flex gap-3">
+                  {(
+                    [
+                      {
+                        label: "Minutes",
+                        unit: "min",
+                        value: recentRaceMinutes,
+                        set: setRecentRaceMinutes,
+                        digits: 3,
+                      },
+                      {
+                        label: "Seconds",
+                        unit: "sec",
+                        value: recentRaceSeconds,
+                        set: setRecentRaceSeconds,
+                        digits: 2,
+                      },
+                    ] as const
+                  ).map((field) => (
+                    <label key={field.unit} className="flex-1 min-w-0">
+                      <span className="sr-only">{field.label}</span>
+                      <input
+                        inputMode="numeric"
+                        className="ds-input w-full min-w-0 text-center text-h2 font-figure tabular-nums"
+                        value={field.value}
+                        aria-invalid={Boolean(
+                          recentRace && "error" in recentRace
+                        )}
+                        onChange={(event) =>
+                          field.set(
+                            event.target.value
+                              .replace(/\D/g, "")
+                              .slice(0, field.digits)
+                          )
+                        }
+                      />
+                      <span
+                        aria-hidden="true"
+                        className="block text-center text-sm text-muted-foreground"
+                      >
+                        {field.unit}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {recentRace && "error" in recentRace && (
+                  <p role="alert" className="text-sm text-destructive-strong">
+                    {Number(recentRaceSeconds) > 59
+                      ? "Seconds go up to 59."
+                      : "That time doesn’t look right. Check it and try again."}
+                  </p>
+                )}
+              </section>
+            )}
+            {fewestDays > 0 && (
+              <UsualDaysQuestion
+                days={trainingDays}
+                onChange={setTrainingDays}
+                fewest={fewestDays}
+              />
+            )}
+          </div>
+        </details>
+      )}
+      {runConfirmed && (
+        <WeekPreview
+          schedule={plan.weekSchedule}
+          workouts={plan.programState.workouts}
+          runDays={plan.programState.runDays}
+          draft
+          freeRunning={freeRunning}
+          easyPaceSPerKm={easyPaceSPerKm}
+          intervalPaceSPerKm={intervalPaceSPerKm}
+        />
+      )}
+    </>
+  );
   const header = (
     <header className="shrink-0 py-3 space-y-3">
       {/* Back stands where iOS puts it and the way out opposite, with the
@@ -2120,7 +2305,9 @@ export default function Onboarding() {
                     ? HEALTH_CONSENT_DECLINED_COPY.title
                     : step === 7
                       ? reveal.title
-                      : STEP_META[step][0]}
+                      : step === RUN_PLAN_STEP && runMode === "race_prep"
+                        ? "Your race"
+                        : STEP_META[step][0]}
               </h1>
               {saveView ? (
                 /* The account form's message takes this line's place, so
@@ -2157,7 +2344,9 @@ export default function Onboarding() {
                       ? "Your name, then what sets your food targets."
                       : step === 7
                         ? reveal.detail
-                        : STEP_META[step][1]}
+                        : step === RUN_PLAN_STEP && runMode === "race_prep"
+                          ? "How far, when, and where you start from."
+                          : STEP_META[step][1]}
                 </p>
               )}
             </div>
@@ -2372,319 +2561,159 @@ export default function Onboarding() {
                       </div>
                     </div>
                   )}
-                  {runMode === "rolling" && (
-                    <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
-                      <p className="text-sm">
-                        A plan that keeps going, with no race date. Change it or
-                        add a race any time.
-                      </p>
-                      <RollingGoalPicker
-                        value={rollingGoal}
-                        onChange={setRollingGoal}
-                      />
-                      <div className="space-y-2">
-                        <p className="text-sm">Runs per week</p>
-                        <SegmentedControl<string>
-                          ariaLabel="Runs per week"
-                          value={String(weeklyRunDays)}
-                          onChange={(next) => setWeeklyRunDays(Number(next))}
-                          options={RUN_DAY_OPTIONS}
-                        />
-                      </div>
-                      {runningNowFields}
-                    </div>
-                  )}
-                  {runMode === "race_prep" && (
-                    <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
-                      <SegmentedControl<RoadRaceDistance>
-                        ariaLabel="Race distance"
-                        value={
-                          isRoadDistance(raceDistance) ? raceDistance : null
-                        }
-                        onChange={(next) => {
-                          setRaceDistance(next);
-                          forgetPickedRace();
-                        }}
-                        options={[
-                          { value: "5k", label: "5K" },
-                          { value: "10k", label: "10K" },
-                          { value: "half", label: "Half" },
-                          { value: "marathon", label: "Full" },
-                        ]}
-                      />
-                      <UltraDistanceChoice
-                        distance={raceDistance}
-                        onChange={(next) => {
-                          setRaceDistance(next);
-                          forgetPickedRace();
-                        }}
-                      />
-                      <RacePlanProNote
-                        distance={raceDistance}
-                        isPro={onboardingIsPro}
-                        freeWeekUsed={profile?.racePlanFreeWeekUsed === true}
-                      />
-                      <div className="space-y-2">
-                        <p className="text-sm">Race or on your own</p>
-                        <SegmentedControl<RaceGoalEntry | "">
-                          ariaLabel="Race or on your own"
-                          layout="wrap"
-                          value={raceEntry ?? ""}
-                          onChange={(next) => {
-                            if (next === "") return;
-                            setRaceEntry(next);
-                            // A goal run on your own is no listed race's.
-                            if (next === "own") forgetPickedRace();
-                          }}
-                          options={RACE_GOAL_ENTRY_OPTIONS.map((o) => ({
-                            ...o,
-                          }))}
-                        />
-                      </div>
-                      {/* The races coming up, each on a card with its
+                </div>
+              )}
+              {!runPlanAhead && runPlanFoot}
+            </div>
+          )}
+          {step === RUN_PLAN_STEP && (
+            <div className="space-y-5">
+              {runMode === "rolling" && (
+                <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
+                  <p className="text-sm">
+                    A plan that keeps going, with no race date. Change it or add
+                    a race any time.
+                  </p>
+                  <RollingGoalPicker
+                    value={rollingGoal}
+                    onChange={setRollingGoal}
+                  />
+                  <div className="space-y-2">
+                    <p className="text-sm">Runs per week</p>
+                    <SegmentedControl<string>
+                      ariaLabel="Runs per week"
+                      value={String(weeklyRunDays)}
+                      onChange={(next) => setWeeklyRunDays(Number(next))}
+                      options={RUN_DAY_OPTIONS}
+                    />
+                  </div>
+                  {runningNowFields}
+                </div>
+              )}
+              {runMode === "race_prep" && (
+                <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
+                  <SegmentedControl<RoadRaceDistance>
+                    ariaLabel="Race distance"
+                    value={isRoadDistance(raceDistance) ? raceDistance : null}
+                    onChange={(next) => {
+                      setRaceDistance(next);
+                      forgetPickedRace();
+                    }}
+                    options={[
+                      { value: "5k", label: "5K" },
+                      { value: "10k", label: "10K" },
+                      { value: "half", label: "Half" },
+                      { value: "marathon", label: "Full" },
+                    ]}
+                  />
+                  <UltraDistanceChoice
+                    distance={raceDistance}
+                    onChange={(next) => {
+                      setRaceDistance(next);
+                      forgetPickedRace();
+                    }}
+                  />
+                  <RacePlanProNote
+                    distance={raceDistance}
+                    isPro={onboardingIsPro}
+                    freeWeekUsed={profile?.racePlanFreeWeekUsed === true}
+                  />
+                  <div className="space-y-2">
+                    <p className="text-sm">Race or on your own</p>
+                    <SegmentedControl<RaceGoalEntry | "">
+                      ariaLabel="Race or on your own"
+                      layout="wrap"
+                      value={raceEntry ?? ""}
+                      onChange={(next) => {
+                        if (next === "") return;
+                        setRaceEntry(next);
+                        // A goal run on your own is no listed race's.
+                        if (next === "own") forgetPickedRace();
+                      }}
+                      options={RACE_GOAL_ENTRY_OPTIONS.map((o) => ({
+                        ...o,
+                      }))}
+                    />
+                  </div>
+                  {/* The races coming up, each on a card with its
                           place, as Runna's setup offers them: choosing one
                           fills its distance and day. A race not listed is
                           entered by its date below. */}
-                      {raceEntry === "race" && (
-                        <Suspense fallback={null}>
-                          <SetupRacePicker
-                            distance={raceDistance}
-                            selectedId={raceEventSpaceId}
-                            selectedDate={raceTargetDate}
-                            minDate={currentDate}
-                            onPick={pickRace}
-                          />
-                        </Suspense>
-                      )}
-                      <label className="block text-sm space-y-2">
-                        <span className="block">Race target date</span>
-                        <input
-                          type="date"
-                          className="ds-input min-h-11 w-full"
-                          min={currentDate}
-                          value={raceTargetDate}
-                          onChange={(event) => {
-                            setRaceTargetDate(event.target.value);
-                            forgetPickedRace();
-                          }}
-                          aria-invalid={racePreview.status === "invalid"}
-                        />
-                      </label>
-                      <div className="space-y-2">
-                        <p className="text-sm">Runs per week</p>
-                        <SegmentedControl<string>
-                          ariaLabel="Runs per week"
-                          value={String(weeklyRunDays)}
-                          onChange={(next) => setWeeklyRunDays(Number(next))}
-                          options={RUN_DAY_OPTIONS}
-                        />
-                      </div>
-                      {raceRunDaysNote(raceDistance, weeklyRunDays) && (
-                        <p className="text-sm text-muted-foreground">
-                          {raceRunDaysNote(raceDistance, weeklyRunDays)}
-                        </p>
-                      )}
-                      {runningNowFields}
-                      {racePreview.status === "empty" ? (
-                        <p className="text-sm text-muted-foreground">
-                          {undatedRaceLine(raceDistance)}
-                        </p>
-                      ) : (
-                        <div
-                          role={
-                            racePreview.status === "invalid"
-                              ? "alert"
-                              : "status"
-                          }
-                          className="space-y-1 text-sm"
-                        >
-                          <p className="font-semibold">
-                            {racePreview.statusTitle}
-                          </p>
-                          <p className="text-muted-foreground">
-                            {racePreview.statusDescription}
-                          </p>
-                        </div>
-                      )}
-                      {/* Pgm8 (R14c): a race too soon for a new runner's
+                  {raceEntry === "race" && (
+                    <Suspense fallback={null}>
+                      <SetupRacePicker
+                        distance={raceDistance}
+                        selectedId={raceEventSpaceId}
+                        selectedDate={raceTargetDate}
+                        minDate={currentDate}
+                        onPick={pickRace}
+                      />
+                    </Suspense>
+                  )}
+                  <label className="block text-sm space-y-2">
+                    <span className="block">Race target date</span>
+                    <input
+                      type="date"
+                      className="ds-input min-h-11 w-full"
+                      min={currentDate}
+                      value={raceTargetDate}
+                      onChange={(event) => {
+                        setRaceTargetDate(event.target.value);
+                        forgetPickedRace();
+                      }}
+                      aria-invalid={racePreview.status === "invalid"}
+                    />
+                  </label>
+                  <div className="space-y-2">
+                    <p className="text-sm">Runs per week</p>
+                    <SegmentedControl<string>
+                      ariaLabel="Runs per week"
+                      value={String(weeklyRunDays)}
+                      onChange={(next) => setWeeklyRunDays(Number(next))}
+                      options={RUN_DAY_OPTIONS}
+                    />
+                  </div>
+                  {raceRunDaysNote(raceDistance, weeklyRunDays) && (
+                    <p className="text-sm text-muted-foreground">
+                      {raceRunDaysNote(raceDistance, weeklyRunDays)}
+                    </p>
+                  )}
+                  {runningNowFields}
+                  {racePreview.status === "empty" ? (
+                    <p className="text-sm text-muted-foreground">
+                      {undatedRaceLine(raceDistance)}
+                    </p>
+                  ) : (
+                    <div
+                      role={
+                        racePreview.status === "invalid" ? "alert" : "status"
+                      }
+                      className="space-y-1 text-sm"
+                    >
+                      <p className="font-semibold">{racePreview.statusTitle}</p>
+                      <p className="text-muted-foreground">
+                        {racePreview.statusDescription}
+                      </p>
+                    </div>
+                  )}
+                  {/* Pgm8 (R14c): a race too soon for a new runner's
                           plan to build to. It never holds the step:
                           Continue stays as it is. */}
-                      {racePreview.newRunnerNote && (
-                        <p className="text-sm text-muted-foreground">
-                          <InlineNumerals>
-                            {racePreview.newRunnerNote}
-                          </InlineNumerals>
-                        </p>
-                      )}
-                      {racePreview.doubleDays > 0 && (
-                        <p className="text-sm text-muted-foreground">
-                          Some days include a lift and a run.
-                        </p>
-                      )}
-                    </div>
+                  {racePreview.newRunnerNote && (
+                    <p className="text-sm text-muted-foreground">
+                      <InlineNumerals>
+                        {racePreview.newRunnerNote}
+                      </InlineNumerals>
+                    </p>
+                  )}
+                  {racePreview.doubleDays > 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      Some days include a lift and a run.
+                    </p>
                   )}
                 </div>
               )}
-              {/* What the plan can be built without, behind one row, so the
-                  step asks for the race or the goal and stops. It opens
-                  itself while something in it holds Continue. */}
-              {fineTune.length > 0 && (
-                <details
-                  className="group"
-                  open={fineTuneOpen || fineTuneHolds}
-                  onToggle={(event) =>
-                    setFineTuneOpen(event.currentTarget.open)
-                  }
-                >
-                  <DisclosureSummary className="text-base font-semibold">
-                    Fine-tune
-                    <span className="block text-sm font-normal text-muted-foreground">
-                      {`Optional: ${fineTune.join(", ")}`}
-                    </span>
-                  </DisclosureSummary>
-                  <div className="space-y-5 pt-2">
-                    {asksRace && (
-                      <div className="space-y-4 rounded-2xl bg-card surface-flat p-4">
-                        <RaceClimbField
-                          id="setup-race-climb"
-                          distance={raceDistance}
-                          text={raceClimbText}
-                          onTextChange={setRaceClimbText}
-                          unit={climbUnit}
-                        />
-                        {/* Only where a yes changes something: a plan whose
-                          leg lifts have two sets each loses none, and a
-                          race with no date has no race plan to lighten
-                          them in (Eng1 call 18). On for everyone with a
-                          race (Eng1 call 4): the switch is there to turn
-                          it off. */}
-                        {asksLegTrim && (
-                          <div className="flex flex-wrap items-start justify-between gap-3">
-                            <div className="min-w-0 flex-1 basis-40">
-                              <p className="text-sm text-foreground break-words">
-                                Lighten leg sessions while your runs build
-                              </p>
-                              <p className="text-xs text-muted-foreground break-words">
-                                {`${legTrimEffect(legTrimCut)}, from your plan’s build weeks until the two lighter weeks before your race.`}
-                              </p>
-                            </div>
-                            <Toggle
-                              checked={raceLegTrim ?? true}
-                              label="Lighten leg sessions while your runs build"
-                              onChange={() =>
-                                setRaceLegTrim(!(raceLegTrim ?? true))
-                              }
-                            />
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {askRecentRace && (
-                      <section
-                        className="rounded-2xl bg-card surface-flat p-4 space-y-3"
-                        aria-label="Recent race"
-                      >
-                        {/* The distance drops under the heading at larger
-                          text, and never grows past the card. */}
-                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                          <h2 className="text-base font-semibold">
-                            Recent race
-                          </h2>
-                          <SegmentedControl<
-                            NonNullable<OnboardingDraft["recentRaceDistance"]>
-                          >
-                            ariaLabel="Recent race distance"
-                            className="w-36 max-w-full shrink-0"
-                            value={recentRaceDistance}
-                            onChange={setRecentRaceDistance}
-                            options={[
-                              { value: "5k", label: "5K" },
-                              { value: "10k", label: "10K" },
-                            ]}
-                          />
-                        </div>
-                        <p className="text-sm text-muted-foreground">
-                          Optional. A recent race or hard solo run sets your
-                          training paces. You can add one later in Settings.
-                        </p>
-                        <div className="flex gap-3">
-                          {(
-                            [
-                              {
-                                label: "Minutes",
-                                unit: "min",
-                                value: recentRaceMinutes,
-                                set: setRecentRaceMinutes,
-                                digits: 3,
-                              },
-                              {
-                                label: "Seconds",
-                                unit: "sec",
-                                value: recentRaceSeconds,
-                                set: setRecentRaceSeconds,
-                                digits: 2,
-                              },
-                            ] as const
-                          ).map((field) => (
-                            <label key={field.unit} className="flex-1 min-w-0">
-                              <span className="sr-only">{field.label}</span>
-                              <input
-                                inputMode="numeric"
-                                className="ds-input w-full min-w-0 text-center text-h2 font-figure tabular-nums"
-                                value={field.value}
-                                aria-invalid={Boolean(
-                                  recentRace && "error" in recentRace
-                                )}
-                                onChange={(event) =>
-                                  field.set(
-                                    event.target.value
-                                      .replace(/\D/g, "")
-                                      .slice(0, field.digits)
-                                  )
-                                }
-                              />
-                              <span
-                                aria-hidden="true"
-                                className="block text-center text-sm text-muted-foreground"
-                              >
-                                {field.unit}
-                              </span>
-                            </label>
-                          ))}
-                        </div>
-                        {recentRace && "error" in recentRace && (
-                          <p
-                            role="alert"
-                            className="text-sm text-destructive-strong"
-                          >
-                            {Number(recentRaceSeconds) > 59
-                              ? "Seconds go up to 59."
-                              : "That time doesn’t look right. Check it and try again."}
-                          </p>
-                        )}
-                      </section>
-                    )}
-                    {fewestDays > 0 && (
-                      <UsualDaysQuestion
-                        days={trainingDays}
-                        onChange={setTrainingDays}
-                        fewest={fewestDays}
-                      />
-                    )}
-                  </div>
-                </details>
-              )}
-              {runConfirmed && (
-                <WeekPreview
-                  schedule={plan.weekSchedule}
-                  workouts={plan.programState.workouts}
-                  runDays={plan.programState.runDays}
-                  draft
-                  freeRunning={freeRunning}
-                  easyPaceSPerKm={easyPaceSPerKm}
-                  intervalPaceSPerKm={intervalPaceSPerKm}
-                />
-              )}
+              {runPlanFoot}
             </div>
           )}
           {step === 2 && (
@@ -3288,7 +3317,7 @@ export default function Onboarding() {
                       </p>
                     );
                   }
-                  if (step === 3) {
+                  if (step === 3 || step === RUN_PLAN_STEP) {
                     if (!runConfirmed) {
                       return (
                         <p className="text-xs text-muted-foreground">
@@ -3296,6 +3325,8 @@ export default function Onboarding() {
                         </p>
                       );
                     }
+                    // The race and the goal are asked on their own screen.
+                    if (step === 3 && runPlanAhead) return null;
                     const missing: string[] = [];
                     if (
                       runFrequency !== "none" &&

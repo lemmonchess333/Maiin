@@ -331,7 +331,7 @@ function FoodSuggestionsDropdown({
   return (
     <div
       ref={ref}
-      className="absolute z-20 left-0 right-0 mt-1 bg-card border border-border rounded-xl elevated-shadow overflow-hidden pb-1 max-h-80 overflow-y-auto"
+      className="absolute z-20 left-0 right-0 mt-1 bg-card border border-transparent dark:border-border rounded-xl elevated-shadow overflow-hidden pb-1 max-h-80 overflow-y-auto"
     >
       {quickAdd && quickAdd.items.length > 0 && (
         <div>

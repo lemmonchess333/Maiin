@@ -124,11 +124,14 @@ describe("controls draw that boundary", () => {
     }
   });
 
-  it("the empty set check's box is the boundary in light, a filled square in dark", () => {
+  it("the empty set check is told by its glyph, on a plain grey tile", () => {
+    /* The tick itself is the 3:1 mark (muted-foreground, a text colour), so
+       the tile needs no line. The filled ink of `tokenContrast` holds it. */
     const src = read("src/components/workout/SetCheck.tsx");
-    expect(src).toContain("rounded-lg border-2 border-muted-foreground/80");
-    expect(src).toContain("dark:border dark:border-border dark:bg-muted");
-    expect(src).not.toContain("border-2 border-border");
+    expect(src).toMatch(
+      /data-testid="set-check-empty"\s+className="[^"]*bg-track text-muted-foreground/
+    );
+    expect(src).not.toMatch(/\bborder(-|\b)/);
   });
 
   it("the set row's fields take the shared edge, and its buttons none", () => {
@@ -160,7 +163,10 @@ describe("controls draw that boundary", () => {
   it("EditServingsSheet's fields keep a visible focus", () => {
     const src = read("src/components/food/EditServingsSheet.tsx");
     expect(src).not.toContain("focus:outline-none focus:border-border");
-    expect(src.match(/FIELD_FOCUS_RING/g)?.length).toBe(3);
+    // Its name's, drawn as a heading, and the import. Its numbers are
+    // FigureField, on the field every form uses.
+    expect(src.match(/FIELD_FOCUS_RING/g)?.length).toBe(2);
+    expect(read("src/components/food/FigureField.tsx")).toContain("ds-input");
   });
 
   it("the weight dial hides faint labels and floors the rest", () => {

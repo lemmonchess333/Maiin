@@ -10,6 +10,7 @@ import { riseLine } from "./league";
 import { tierName } from "./leagueRules";
 import TierBadge from "./TierBadge";
 import { useLeagueRise, type FinishStage } from "./useLeagueRise";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 
 /**
  * The league line on a finish (Run30 call 2, copied from Duolingo, which
@@ -46,7 +47,8 @@ export default function LeagueRiseLine({
       aria-label={`${tierName(rise.tier)} league: ${line}. See the league`}
       className={cn(
         cardClasses({ tone: "flat", padded: false }),
-        "flex min-h-[56px] items-center gap-3 px-4 py-2 transition-transform active:scale-[0.99]",
+        "flex min-h-[56px] items-center gap-3 px-4 py-2",
+        PRESS_CARD,
         className
       )}
       data-league-rise

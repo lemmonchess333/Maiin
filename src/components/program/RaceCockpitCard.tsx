@@ -22,10 +22,10 @@
  * highlight always corresponds to a phase the scheduler can emit.
  */
 
+import { RaceIcon } from "@/components/icons/TroposIcons";
 import { Fragment, type ReactNode } from "react";
 import {
   ChevronRight,
-  Flag,
   SlidersHorizontal,
   Timer,
   UserPlus,
@@ -41,7 +41,7 @@ import { spaceEditorialImage } from "@/lib/editorialImages";
 import { resolveRaceDistancePhoto } from "@/lib/planPhotos";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonthYear } from "@/utils/formatters";
-import PhaseRail from "./PhaseRail";
+import { SeasonRail } from "./PhaseRail";
 
 interface RaceCockpitCardProps {
   /** Readable distance — "Marathon", "Half Marathon", "10K", "5K". */
@@ -58,6 +58,8 @@ interface RaceCockpitCardProps {
   totalWeeks: number | null;
   /** "Base" | "Build" | "Taper" | "Race" (null when no progress). */
   phaseLabel: string | null;
+  /** The plan's phases and the weeks each holds (`RaceCockpitViewModel`). */
+  phaseWeeks?: readonly { label: string; weeks: number }[];
   inTaper: boolean;
   compressed: boolean;
   /** Finish-safely plan — implies `compressed` but gets its own copy, since
@@ -92,7 +94,7 @@ export default function RaceCockpitCard({
   daysToRace,
   currentWeek,
   totalWeeks,
-  phaseLabel,
+  phaseWeeks = [],
   inTaper,
   compressed,
   belowFloor = false,
@@ -119,9 +121,6 @@ export default function RaceCockpitCard({
     ? { src: placePhoto, focus: "center" }
     : distanceCover;
   const hasProgress = currentWeek != null && totalWeeks != null;
-  const progress = hasProgress
-    ? Math.min(100, Math.max(0, ((currentWeek! + 1) / totalWeeks!) * 100))
-    : 0;
 
   // A key that does not parse shows as stored, rather than "Invalid Date".
   const target = parseLocalDate(targetDate);
@@ -133,9 +132,6 @@ export default function RaceCockpitCard({
   const dateFacts: ReactNode[] = [
     ...(eventName ? [distanceLabel] : []),
     dateLabel,
-    <span key="out" className="font-medium text-foreground">
-      {daysToRace} {daysToRace === 1 ? "day" : "days"} out
-    </span>,
     ...(hasProgress && !hideWeekCount
       ? [
           <InlineNumerals key="week">{`week ${currentWeek! + 1} of ${totalWeeks!}`}</InlineNumerals>,
@@ -169,12 +165,10 @@ export default function RaceCockpitCard({
           as="span"
           className="inline-flex items-center gap-1.5 font-bold text-stage-foreground/85"
         >
-          <Flag className="size-3.5" aria-hidden="true" />
+          <RaceIcon className="size-3.5" aria-hidden="true" />
           Race plan
         </SectionLabel>
-        <h3 className="text-xl font-extrabold tracking-tight leading-tight">
-          {eventName || distanceLabel}
-        </h3>
+        <h3 className="text-xl font-extrabold">{eventName || distanceLabel}</h3>
       </div>
       {/* "Edit run plan" drops under the heading, at the right, once the
           heading would be narrower than 9em (a long event name, or larger
@@ -182,6 +176,24 @@ export default function RaceCockpitCard({
           editor while a race is set. */}
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="space-y-1 min-w-[min(100%,9em)] flex-1">
+          {/* What a race plan is opened for, at the size of an answer.
+              It was one of four facts on a 14px line. */}
+          <p className="flex flex-wrap items-baseline gap-x-1.5">
+            {daysToRace > 0 ? (
+              <>
+                <span className="text-4xl font-bold font-figure text-foreground">
+                  {daysToRace}
+                </span>
+                <span className="text-base font-medium text-muted-foreground">
+                  {daysToRace === 1 ? "day to go" : "days to go"}
+                </span>
+              </>
+            ) : (
+              <span className="text-4xl font-bold font-figure text-foreground">
+                Today
+              </span>
+            )}
+          </p>
           {/* The week sits on the date line. The rail below marks the
               phase, and the page header names the week too, so tiles for
               Week and Phase said both a third time. */}
@@ -222,16 +234,8 @@ export default function RaceCockpitCard({
         </button>
       </div>
 
-      {hasProgress && (
-        <div className="space-y-2">
-          <div className="h-2 rounded-full track-cut overflow-hidden">
-            <div
-              className="h-full rounded-full transition-[width] bg-running"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-          <PhaseRail activePhase={phaseLabel} />
-        </div>
+      {hasProgress && phaseWeeks.length > 0 && (
+        <SeasonRail phases={phaseWeeks} currentWeek={currentWeek!} />
       )}
 
       {weeksAhead}
@@ -247,7 +251,7 @@ export default function RaceCockpitCard({
           title and the race date travel, never routes, GPS, paces or plan
           internals. */}
       {hasRows && (
-        <div className="space-y-2">
+        <div className="-mx-4">
           {onAdjustWeek && (
             <CardRow
               icon={SlidersHorizontal}
@@ -258,7 +262,7 @@ export default function RaceCockpitCard({
           {onRaceStrategy && (
             <CardRow
               icon={Timer}
-              label="Race pacing & fueling"
+              label="Race pacing & fuelling"
               onClick={onRaceStrategy}
             />
           )}
@@ -290,11 +294,7 @@ export default function RaceCockpitCard({
       )}
 
       {inTaper && (
-        <SectionLabel className="text-running-strong">
-          Taper week
-          {" · "}
-          race in {daysToRace} {daysToRace === 1 ? "day" : "days"}
-        </SectionLabel>
+        <SectionLabel className="text-running-strong">Taper week</SectionLabel>
       )}
 
       {/* belowFloor is checked FIRST: it implies `compressed`, but the two
@@ -346,8 +346,8 @@ export default function RaceCockpitCard({
   );
 }
 
-/** One quiet row inside the card: a muted fill, an icon, the words and a
- *  chevron, 44px tall. For the card's ways out to somewhere else, which
+/** One quiet row across the card: an icon, the words and a chevron, 52px
+ *  tall, with a hairline between two. For the card's ways out to somewhere else, which
  *  must not compete with the session card's one filled button. */
 function CardRow({
   icon: Icon,
@@ -365,11 +365,11 @@ function CardRow({
         haptic("light");
         onClick();
       }}
-      className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-xl bg-muted/60 px-3.5 text-sm font-medium text-foreground active:scale-[0.97] transition-transform"
+      className="row-divider [--row-start:48px] flex w-full min-h-[52px] items-center justify-between gap-2 px-4 text-left text-base font-medium text-foreground active:bg-muted transition-colors"
     >
-      <span className="flex items-center gap-2 min-w-0">
-        <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <span className="truncate">{label}</span>
+      <span className="flex items-center gap-3 min-w-0">
+        <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="break-words">{label}</span>
       </span>
       <ChevronRight
         className="size-4 shrink-0 text-muted-foreground"

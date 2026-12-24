@@ -182,7 +182,7 @@ export default function RunTilePicker({
 
         {effectivePlace === "outdoor" && ghostOffer}
 
-        <div className="divide-y divide-border/50 overflow-hidden rounded-xl border border-border/50 bg-card surface-flat dark:border-transparent">
+        <div className="divide-y divide-border/50 overflow-hidden rounded-xl border border-transparent bg-card surface-flat">
           <CoachedRunRow
             value={coached?.id}
             onChange={onCoachedChange}

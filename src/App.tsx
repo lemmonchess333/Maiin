@@ -163,6 +163,7 @@ const Home = lazyRetry(loadHome);
 const Food = lazyRetry(() => import("@/pages/Food"));
 const History = lazyRetry(() => import("@/pages/History"));
 const TrainingHistory = lazyRetry(() => import("@/pages/TrainingHistory"));
+const YourRoutes = lazyRetry(() => import("@/pages/YourRoutes"));
 const SettingsIndex = lazyRetry(() => import("@/pages/SettingsIndex"));
 const SettingsProfile = lazyRetry(
   () => import("@/pages/settings/SettingsProfile")
@@ -203,6 +204,9 @@ const SettingsRecentlyDeleted = lazyRetry(
 );
 const SettingsPantry = lazyRetry(
   () => import("@/pages/settings/SettingsPantry")
+);
+const SettingsWidgets = lazyRetry(
+  () => import("@/pages/settings/SettingsWidgets")
 );
 const SettingsHiddenPosts = lazyRetry(
   () => import("@/pages/settings/SettingsHiddenPosts")
@@ -774,6 +778,14 @@ function SignedInRoutes({
                             }
                           />
                           <Route
+                            path="/history/routes"
+                            element={
+                              <RouteErrorBoundary>
+                                <YourRoutes />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
                             path="/history/exercise/:name"
                             element={
                               <RouteErrorBoundary>
@@ -901,6 +913,14 @@ function SignedInRoutes({
                             element={
                               <RouteErrorBoundary>
                                 <SettingsPantry />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/widgets"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsWidgets />
                               </RouteErrorBoundary>
                             }
                           />

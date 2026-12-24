@@ -47,6 +47,7 @@ import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { liftUnitLabel, liftVolumeIn } from "@/lib/liftLoad";
 import { deleteDocGuarded } from "@/lib/firestoreWrite";
 import { spacePostReportTargetId } from "@/lib/reportTargetIds";
+import { PRESS_ROUND } from "@/components/ui/buttonClasses";
 
 export default function SpacePostCard({
   spaceId,
@@ -158,7 +159,7 @@ export default function SpacePostCard({
               >
                 {(activity.distance ?? 0) > 0 && (
                   <div className="min-w-0">
-                    <p className="text-xl font-bold font-figure tabular-nums leading-none text-running">
+                    <p className="text-xl font-bold font-figure leading-none text-running">
                       {distanceValue(activity.distance ?? 0, unit, 2)}
                     </p>
                     <SectionLabel className="mt-0.5">
@@ -168,7 +169,7 @@ export default function SpacePostCard({
                 )}
                 {(activity.avgPace ?? 0) > 0 && (
                   <div className="ml-auto min-w-0 text-right">
-                    <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
+                    <p className="text-sm font-bold leading-none text-foreground">
                       {paceMinSec(activity.avgPace!, unit)}
                     </p>
                     <SectionLabel className="mt-0.5">
@@ -211,7 +212,7 @@ export default function SpacePostCard({
                     hasArt ? "absolute bottom-2.5 left-3.5" : "min-w-0"
                   }
                 >
-                  <p className="text-xl font-bold font-figure tabular-nums leading-none text-lifting">
+                  <p className="text-xl font-bold font-figure leading-none text-lifting">
                     {Math.round(
                       liftVolumeIn(activity.totalVolume ?? 0, liftUnit)
                     ).toLocaleString()}
@@ -229,7 +230,7 @@ export default function SpacePostCard({
                       : "ml-auto min-w-0 text-right"
                   }
                 >
-                  <p className="text-sm font-bold font-mono tabular-nums leading-none text-foreground">
+                  <p className="text-sm font-bold leading-none text-foreground">
                     {activity.exerciseCount}
                   </p>
                   <SectionLabel className="mt-0.5">
@@ -357,7 +358,7 @@ export default function SpacePostCard({
                   />
                   <div
                     {...menu.menuProps}
-                    className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right rounded-xl border border-border bg-card py-1 elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
+                    className="absolute right-0 top-full mt-1 z-20 w-44 origin-top-right rounded-xl border border-transparent dark:border-border bg-card py-1 elevated-shadow transition-[opacity,transform] duration-150 ease-out starting:opacity-0 starting:[transform:scale(0.96)]"
                   >
                     {isAuthor ? (
                       <button
@@ -457,7 +458,8 @@ export default function SpacePostCard({
                   }
                   aria-pressed={liked}
                   className={cn(
-                    "flex items-center gap-1 text-xs font-medium font-mono tabular-nums p-3.5 -m-3.5 active:scale-90 transition-transform",
+                    "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
+                    PRESS_ROUND,
                     liked && "text-achievement-strong"
                   )}
                 >
@@ -489,7 +491,7 @@ export default function SpacePostCard({
                 </button>
               ) : (
                 displayLikeCount > 0 && (
-                  <span className="flex items-center gap-1 text-xs font-medium font-mono tabular-nums">
+                  <span className="flex items-center gap-1 text-xs font-medium">
                     <Flame className="size-4" aria-hidden />
                     {displayLikeCount}
                   </span>
@@ -509,14 +511,17 @@ export default function SpacePostCard({
                         ? `${displayCommentCount} ${displayCommentCount === 1 ? "comment" : "comments"}`
                         : "Comments"
                     }
-                    className="flex items-center gap-1 text-xs font-medium font-mono tabular-nums p-3.5 -m-3.5 active:scale-90 transition-transform"
+                    className={cn(
+                      "flex items-center gap-1 text-xs font-medium p-3.5 -m-3.5",
+                      PRESS_ROUND
+                    )}
                   >
                     <MessageCircle className="size-4" aria-hidden />
                     {displayCommentCount > 0 ? displayCommentCount : ""}
                   </button>
                 ) : (
                   displayCommentCount > 0 && (
-                    <span className="flex items-center gap-1 text-xs font-medium font-mono tabular-nums">
+                    <span className="flex items-center gap-1 text-xs font-medium">
                       <MessageCircle className="size-4" aria-hidden />
                       {displayCommentCount}
                     </span>

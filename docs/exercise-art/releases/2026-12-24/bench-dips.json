@@ -1,0 +1,147 @@
+{
+  "exerciseId": "bench-dips",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/bench-dips/1.webp",
+    "sha256": "0fdad35264e25311b219dc2be2b73623cf0ffc7457dd6b9cc28b0fd52ffc57aa"
+  },
+  "cueSha256": "8c8c51b2ddfe358a56e33e81e05982d7ff86964d81d40a5d7099c8c84d6b8f3c",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/bench-dips/1.webp",
+      "sha256": "0fdad35264e25311b219dc2be2b73623cf0ffc7457dd6b9cc28b0fd52ffc57aa",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bench-dips/2026-10-27/1.webp",
+        "sha256": "a8eb78ff621a4d8f7aad20aa37cf77dc3294daa0c3639614a71b3627514854ee",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bench-dips/2.webp",
+      "sha256": "74204106ff26cec1ec256b84d54dc9a4d48c33d75e8802b85b0cec4f45d69376",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bench-dips/2026-10-27/2.webp",
+        "sha256": "a79c7b16121e1cfdd8b76fd89ca54acb423a7be103807ec26c5bd6d800eccf2d",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bench-dips/3.webp",
+      "sha256": "df8f18ad9c01c943f15d717388e830994deeda2e844e353b8d9544336d11a42f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bench-dips/2026-10-27/3.webp",
+        "sha256": "24763712f75df03c3ffd1115bc4f9ec955ecae88616c77a15dd685ae9cfbbee3",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bench-dips/4.webp",
+      "sha256": "6db6a1d82e67bbd9a242b83c6c622b333086df8a85609fb056da3b817834c7e5",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bench-dips/2026-10-27/4.webp",
+        "sha256": "e93693ab6c56e4bbf04b3045b6993cf0090171677856357a97e7b0328057141b",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bench-dips/5.webp",
+      "sha256": "74204106ff26cec1ec256b84d54dc9a4d48c33d75e8802b85b0cec4f45d69376",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bench-dips/2026-10-27/5.webp",
+        "sha256": "a79c7b16121e1cfdd8b76fd89ca54acb423a7be103807ec26c5bd6d800eccf2d",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bench-dips/6.webp",
+      "sha256": "0fdad35264e25311b219dc2be2b73623cf0ffc7457dd6b9cc28b0fd52ffc57aa",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bench-dips/2026-10-27/6.webp",
+        "sha256": "a8eb78ff621a4d8f7aad20aa37cf77dc3294daa0c3639614a71b3627514854ee",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "One or more frames were retouched or put in a different order so the body, the equipment and the steps agree."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-27/bench-dips.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-27/bench-dips.json"
+  }
+}

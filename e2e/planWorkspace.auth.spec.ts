@@ -191,7 +191,7 @@ test("reviews a run move while preserving actual history, lift rotation and usua
     ).toBeVisible();
     const returnLink = page
       .locator("main")
-      .getByRole("link", { name: "Train", exact: true });
+      .getByRole("link", { name: "Back to Train", exact: true });
     const returnUrl = new URL(
       (await returnLink.getAttribute("href"))!,
       page.url()
@@ -200,7 +200,7 @@ test("reviews a run move while preserving actual history, lift rotation and usua
     expect(returnUrl.searchParams.get("rday")).toBe(thursday);
     await page
       .locator("main")
-      .getByRole("link", { name: "Train", exact: true })
+      .getByRole("link", { name: "Back to Train", exact: true })
       .click();
     expect(new URL(page.url()).searchParams.get("tab")).toBe("run");
     expect(new URL(page.url()).searchParams.get("rday")).toBe(thursday);

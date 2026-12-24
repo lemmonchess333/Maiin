@@ -1,21 +1,32 @@
 import { useMemo, useState } from "react";
-import { Activity, Bike, Flame, Trash2, Waves } from "lucide-react";
+import { Trash2 } from "lucide-react";
+import {
+  BikeIcon,
+  EllipticalIcon,
+  RowIcon,
+  SkiErgIcon,
+  SwimIcon,
+  WalkIcon,
+  type TroposIcon,
+} from "@/components/icons/TroposIcons";
+import FigureField from "@/components/food/FigureField";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
+import FilterChip from "@/components/ui/FilterChip";
 import IconButton from "@/components/ui/IconButton";
+import { OptionMark } from "@/components/ui/OptionMark";
+import { SHEET_TILE, optionTile } from "@/components/ui/buttonClasses";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { localDateString } from "@/lib/dateHelpers";
+import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
-import {
-  distanceToMetres,
-  distanceUnitLabel,
-} from "@/lib/distanceUnits";
+import { distanceToMetres, distanceUnitLabel } from "@/lib/distanceUnits";
 import { distanceLabel } from "@/lib/runLabels";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import { formatShortWeekdayDayMonth, joinFacts } from "@/utils/formatters";
 import {
   CROSS_TRAINING_SPORTS,
   CROSS_TRAINING_SPORT_META,
@@ -34,6 +45,16 @@ export interface CrossTrainingSheetProps {
   weightKg?: number | null;
   defaultDateKey?: string;
 }
+
+/** One mark per activity: a swimmer and a rower were both a heartbeat. */
+const SPORT_ICON: Readonly<Record<CrossTrainingSport, TroposIcon>> = {
+  bike: BikeIcon,
+  swim: SwimIcon,
+  row: RowIcon,
+  elliptical: EllipticalIcon,
+  skierg: SkiErgIcon,
+  walk: WalkIcon,
+};
 
 const DURATION_PRESETS = [20, 30, 45, 60] as const;
 
@@ -115,11 +136,6 @@ export default function CrossTrainingSheet({
     setNote("");
   };
 
-  const distanceFieldLabel =
-    sportMeta.distanceUnit === "m"
-      ? "Distance (m, optional)"
-      : `Distance (${distanceUnitLabel(unit)}, optional)`;
-
   return (
     <BottomSheet
       open={open}
@@ -130,20 +146,19 @@ export default function CrossTrainingSheet({
       description="Counts toward your aerobic fitness trend without inflating running distance or shoe wear."
       maxHeight="max-h-[90dvh]"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] py-4 space-y-5">
         {/* Sport selector */}
         <section aria-label="Cross-training sport" className="space-y-2">
-          <SectionLabel>Modality</SectionLabel>
-          <div className="grid grid-cols-2 gap-2">
+          <SectionLabel>Activity</SectionLabel>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2">
             {CROSS_TRAINING_SPORTS.map((id) => {
               const meta = CROSS_TRAINING_SPORT_META[id];
               const active = sport === id;
-              const Icon =
-                id === "bike" ? Bike : id === "swim" ? Waves : Activity;
+              const Icon = SPORT_ICON[id];
               return (
                 <Button
                   key={id}
-                  variant="outline"
+                  variant="ghost"
                   aria-pressed={active}
                   onClick={() => {
                     haptic("light");
@@ -151,27 +166,20 @@ export default function CrossTrainingSheet({
                     setDistanceText("");
                   }}
                   className={cn(
-                    "h-auto justify-start gap-2.5 rounded-xl px-3 py-2.5 text-left font-normal",
-                    active
-                      ? "border-primary bg-primary/10 text-foreground"
-                      : "border-border/60 text-foreground"
+                    "h-auto justify-start gap-2.5 whitespace-normal rounded-xl px-3 py-2.5 text-left font-normal text-foreground",
+                    optionTile(active)
                   )}
                 >
-                  <Icon
-                    aria-hidden="true"
-                    className={cn(
-                      "size-4 shrink-0",
-                      active ? "text-running" : "text-muted-foreground"
-                    )}
-                  />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold">
+                  <Icon className="size-5 shrink-0" filled={active} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">
                       {meta.shortLabel}
                     </span>
-                    <span className="block truncate text-xs text-muted-foreground">
+                    <span className="block text-xs text-muted-foreground">
                       {meta.impactLabel}
                     </span>
                   </span>
+                  <OptionMark picked={active} />
                 </Button>
               );
             })}
@@ -180,49 +188,21 @@ export default function CrossTrainingSheet({
 
         {/* Duration */}
         <section aria-label="Session duration" className="space-y-2">
-          <SectionLabel>Duration (min)</SectionLabel>
-          <div className="grid grid-cols-4 gap-2">
-            {DURATION_PRESETS.map((mins) => {
-              const active = durationMin === mins;
-              return (
-                <Button
-                  key={mins}
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={active}
-                  onClick={() => {
-                    haptic("light");
-                    setDurationText(String(mins));
-                  }}
-                  className={cn(
-                    "min-h-11 rounded-xl font-mono tabular-nums text-xs",
-                    active
-                      ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground"
-                      : "text-muted-foreground"
-                  )}
-                >
-                  {mins} min
-                </Button>
-              );
-            })}
+          <SectionLabel>Duration</SectionLabel>
+          <div className="flex flex-wrap gap-2">
+            {DURATION_PRESETS.map((mins) => (
+              <FilterChip
+                key={mins}
+                picked={durationMin === mins}
+                onClick={() => {
+                  haptic("light");
+                  setDurationText(String(mins));
+                }}
+              >
+                {mins} min
+              </FilterChip>
+            ))}
           </div>
-          <input
-            type="text"
-            inputMode="numeric"
-            aria-label="Duration in minutes"
-            value={durationText}
-            onChange={(e) =>
-              setDurationText(e.target.value.replace(/[^\d]/g, ""))
-            }
-            onBlur={() => {
-              if (!durationText.trim()) return;
-              const n = Number(durationText.trim());
-              if (Number.isFinite(n)) {
-                setDurationText(String(Math.max(1, Math.min(600, Math.round(n)))));
-              }
-            }}
-            className="ds-input text-center font-mono tabular-nums text-sm"
-          />
         </section>
 
         {/* Effort */}
@@ -236,75 +216,67 @@ export default function CrossTrainingSheet({
           />
         </section>
 
-        {/* Optional distance & HR */}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1">
-            <label
-              htmlFor="xt-distance"
-              className="text-xs text-muted-foreground"
-            >
-              {distanceFieldLabel}
-            </label>
-            <input
-              id="xt-distance"
-              type="text"
-              inputMode="decimal"
-              placeholder={sportMeta.distanceUnit === "m" ? "2000" : "15"}
-              value={distanceText}
-              onChange={(e) => setDistanceText(e.target.value)}
-              className="ds-input font-mono tabular-nums text-sm"
-            />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="xt-hr" className="text-xs text-muted-foreground">
-              Avg HR (bpm, optional)
-            </label>
-            <input
-              id="xt-hr"
-              type="number"
-              inputMode="numeric"
-              min={40}
-              max={230}
-              placeholder="138"
-              value={avgHrText}
-              onChange={(e) => setAvgHrText(e.target.value)}
-              className="ds-input font-mono tabular-nums text-sm"
-            />
-          </div>
+        {/* The exact time, and the two figures a machine or a watch gives. */}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
+          <FigureField
+            id="xt-duration"
+            label="Time"
+            ariaLabel="Duration in minutes"
+            unit="min"
+            type="text"
+            value={durationText}
+            onChange={(next) => setDurationText(next.replace(/[^\d]/g, ""))}
+          />
+          <FigureField
+            id="xt-distance"
+            label="Distance, optional"
+            unit={
+              sportMeta.distanceUnit === "m" ? "m" : distanceUnitLabel(unit)
+            }
+            type="text"
+            placeholder={sportMeta.distanceUnit === "m" ? "2000" : "15"}
+            value={distanceText}
+            onChange={setDistanceText}
+          />
+          <FigureField
+            id="xt-hr"
+            label="Heart rate, optional"
+            ariaLabel="Average heart rate, optional"
+            unit="bpm"
+            placeholder="138"
+            value={avgHrText}
+            onChange={setAvgHrText}
+          />
         </div>
 
         <input
           type="text"
           aria-label="Cross-training note"
           maxLength={140}
-          placeholder="Optional note (e.g. Zone 2 spin, legs feeling fresher)"
+          placeholder="Note, optional"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          className="ds-input text-sm"
+          className="ds-input"
         />
 
-        {/* Live aerobic credit preview */}
-        <div className="rounded-xl bg-muted/60 p-3 space-y-2">
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Aerobic credit</span>
-            <span className="inline-flex items-center gap-1 font-mono tabular-nums font-semibold text-foreground">
-              <Flame className="size-3.5 text-running" aria-hidden="true" />+
-              {preview.loadAU.toFixed(0)}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Run-equivalent aerobic time</span>
-            <span className="font-mono tabular-nums font-medium text-foreground">
-              ~{preview.runEquivMin} min easy run
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Estimated energy</span>
-            <span className="font-mono tabular-nums font-medium text-foreground">
-              ~{preview.calories} {CALORIE_UNIT}
-            </span>
-          </div>
-        </div>
+        {/* What it will count as, before it is saved. */}
+        <dl className={cn("rounded-xl p-3 space-y-2 text-sm", SHEET_TILE)}>
+          {[
+            ["Aerobic credit", `+${preview.loadAU.toFixed(0)}`],
+            ["The same as an easy run of", `about ${preview.runEquivMin} min`],
+            ["Energy", `about ${preview.calories} ${CALORIE_UNIT}`],
+          ].map(([term, figure]) => (
+            <div
+              key={term}
+              className="flex items-baseline justify-between gap-3"
+            >
+              <dt className="text-muted-foreground">{term}</dt>
+              <dd className="shrink-0 font-semibold text-foreground">
+                {figure}
+              </dd>
+            </div>
+          ))}
+        </dl>
 
         <Button
           variant="sport"
@@ -317,52 +289,41 @@ export default function CrossTrainingSheet({
 
         {/* Recent cross-training log */}
         {sessions.length > 0 && (
-          <section aria-label="Recent cross-training" className="space-y-2 pt-2">
+          <section
+            aria-label="Recent cross-training"
+            className="space-y-2 pt-2"
+          >
             <SectionLabel>Recent sessions</SectionLabel>
-            <div className="space-y-2">
+            <div className={cn("overflow-hidden rounded-xl", SHEET_TILE)}>
               {sessions.slice(0, 8).map((item) => {
                 const meta = CROSS_TRAINING_SPORT_META[item.sport];
-                const load = crossTrainingLoadAU(item);
-                const distTag = item.distanceM
-                  ? meta.distanceUnit === "m"
-                    ? `${item.distanceM} m`
-                    : distanceLabel(item.distanceM, unit)
-                  : null;
+                const day = formatShortWeekdayDayMonth(
+                  parseLocalDate(item.date)
+                );
                 return (
                   <div
                     key={item.id}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-muted/40 pl-3 pr-1 py-2"
+                    className="row-divider [--row-start:16px] flex items-center justify-between gap-2 py-2 pl-[16px] pr-1"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {meta.label} ·{" "}
-                        <span className="font-mono tabular-nums">
-                          {item.durationMin} min
-                        </span>
+                      <p className="text-sm font-medium text-foreground">
+                        {joinFacts([meta.label, `${item.durationMin} min`])}
                       </p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        <span className="font-mono tabular-nums">
-                          {item.date}
-                        </span>
-                        {" · "}
-                        {item.effort}
-                        {distTag ? (
-                          <>
-                            {" · "}
-                            <span className="font-mono tabular-nums">
-                              {distTag}
-                            </span>
-                          </>
-                        ) : null}
-                        {" · "}
-                        <span className="font-mono tabular-nums">
-                          +{load.toFixed(0)} load
-                        </span>
+                      <p className="text-xs text-muted-foreground">
+                        {joinFacts([
+                          day,
+                          item.effort,
+                          !!item.distanceM &&
+                            (meta.distanceUnit === "m"
+                              ? `${item.distanceM} m`
+                              : distanceLabel(item.distanceM, unit)),
+                          `+${crossTrainingLoadAU(item).toFixed(0)} load`,
+                        ])}
                       </p>
                     </div>
                     <IconButton
                       variant="ghost"
-                      aria-label={`Delete ${meta.label} session on ${item.date}`}
+                      aria-label={`Delete ${meta.label} session on ${day}`}
                       icon={<Trash2 className="size-4" aria-hidden="true" />}
                       onClick={() => {
                         haptic("light");

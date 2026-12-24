@@ -1,0 +1,146 @@
+{
+  "exerciseId": "cable-crossover",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/cable-crossover/1.webp",
+    "sha256": "f32bff8a849398a6cb06c6534693251a53c36c7b55fc4287d7821384687ca315"
+  },
+  "cueSha256": "ad045802aa4d9cc4011dfbfffaf87e31c3dad94c758284c97597be7340617f44",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/cable-crossover/1.webp",
+      "sha256": "f32bff8a849398a6cb06c6534693251a53c36c7b55fc4287d7821384687ca315",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-crossover/1.webp",
+        "sha256": "2bf40fd0c782fd1b316e3dded539f2ab0564592bba09130deec7317c8cfceffc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cable-crossover/2.webp",
+      "sha256": "9b2477c9ffdc42ed6c192179b8e3f40606785ade0f256df6bcd824ecaf7dbc41",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-crossover/2.webp",
+        "sha256": "499d447ad17a52b1489bf644a308f4ba8e682d7219d3520203ae0c1b4a5b420f",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cable-crossover/3.webp",
+      "sha256": "db276d7c215932c9965634a768049125eb652fd7fe7c94e2405a1539009ca178",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-crossover/3.webp",
+        "sha256": "0441612cdf26eee8fa7cbbf4257071f57b831e3fa09ee8206e31c131c2728935",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cable-crossover/4.webp",
+      "sha256": "db276d7c215932c9965634a768049125eb652fd7fe7c94e2405a1539009ca178",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-crossover/4.webp",
+        "sha256": "0441612cdf26eee8fa7cbbf4257071f57b831e3fa09ee8206e31c131c2728935",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cable-crossover/5.webp",
+      "sha256": "9b2477c9ffdc42ed6c192179b8e3f40606785ade0f256df6bcd824ecaf7dbc41",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-crossover/5.webp",
+        "sha256": "499d447ad17a52b1489bf644a308f4ba8e682d7219d3520203ae0c1b4a5b420f",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/cable-crossover/6.webp",
+      "sha256": "f32bff8a849398a6cb06c6534693251a53c36c7b55fc4287d7821384687ca315",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/cable-crossover/6.webp",
+        "sha256": "2bf40fd0c782fd1b316e3dded539f2ab0564592bba09130deec7317c8cfceffc",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-24/cable-crossover.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-09-24/cable-crossover.json"
+  }
+}

@@ -261,7 +261,7 @@ Primitives (all in `src/components/program/`, fed by the pure view model in
   eyebrow leads with its category and its title is the focus ("Pull · Up
   next" over "Lat focus", as on Home); its picture sits at the right, as
   on Home's cards: a lift day's muscles (`figure`), or a run's type in a
-  tile (`icon`, from `runTemplateIcon`); the halo went with the app's
+  tile (`icon`, from `RunTemplateIcon`); the halo went with the app's
   other glows. A free runner's Run tab leads with the same card ("Start a
   run" over "Pick your pace today").
 - **Run and Lift pick the day the same way (owner, 2026-10-26).** The
@@ -1167,5 +1167,15 @@ Benchmarked against Runna, Hevy, and Strava:
 - **The name is asked first on About you's numbers,** as "What should we call you?". The review shows it among the answers. A draft that reaches the review without one goes back to the field.
 - **The plan reveal opens on a photograph** behind the header, with the plan's name on it, and the page rises over its foot as Home's does. The week is seven bars that rise once, in Home's week's shape. The first lift or run is not listed twice: a card under the week shows it only where the week does not open on it.
 - **Runs per week is six numbers to tap,** 2 to 7, where it was a slider.
+- **A race or an ongoing plan has a screen of its own,** "Your race" or "Your running plan", straight after how running fits in. One screen asked thirteen things. The race's climb, lighter leg sessions, a recent race and the usual days wait behind one row, Fine-tune, which opens by itself when something in it holds Continue.
 - **The offer.** What Pro adds, then the two plans whole, then the free trial's days and the small print. The yearly plan is first, with the app's own radio.
 - **The legal pages have a bar** that stays, with the way back and the page's name once its title has gone, and the two long ones list their sections under the title. Settings › Support & legal opens the help page, says the address once, and shows a chevron only on a row that opens a page.
+
+### 14an. Social leads with what was done (owner's design pass, 24 December 2026)
+
+- **A run in the feed leads with its distance.** The figure stands large in coral with its unit on the same line, and the route is drawn beside it in its own proportions, as a lift's card leads with its weight beside the lift. The route used to run the card's whole width over the same distance in small. A run with no route leads with its distance alone; one posted with a map keeps the map.
+- **The share card lists the session.** A lift's card has the day's name, up to four lifts with their loads, its new bests first and in gold, then the total. A **Colour** background (violet for a lift, coral for a run) stands beside Dark, Clear and Photo. Dark is still the one it opens on; which should be is the owner's.
+- **A challenge opens on its medal and how far you are.** The medal the person is working toward, their own figure large, and what is left in words ("13.6 km to silver"). Before they join, the goal takes the figure's place and Join is the sheet's one filled button. The name is the sheet's title, so the page does not say it again.
+- **A Circle's sheet is its people.** Faces first, the week's focus as its one filled button, and the circle's upkeep (its code, its name, leaving) as rows on one plate at the foot. Seven buttons of one weight had set leaving beside checking in.
+- **Everyone has their month and their year.** "Your December", offered for the first week of January, and "Your 2026" with it: the sessions over a photograph with the days they fell on, the best moment with its drawing, every new best beside what it was, to scale, and Share. It is `TrainingRecapStory`; the recap of what Pro did (`YearRecap`) is still its own. A quieter month is not told it was one, and under four sessions it points at the next session.
+- **An award can be sent.** A badge and a league week that went up or held have Share, as a medal has. A week moved down has none.

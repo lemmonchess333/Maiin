@@ -16,7 +16,10 @@
  * when that frame changes and its cut-out was not regenerated.
  *
  * Black-background sets are keyed out by keying.ts (`cutoutWebp`), which
- * also trims each to its content and scales it to fit 480 px.
+ * also trims each to its content and scales it to fit 480 px. The backdrop
+ * still showing through its gaps is cleared (`clearEnclosedBlack`), and
+ * where it meets the ground is measured for its shadow. Its purples are the
+ * released frame's own (`form-art-shade.py` sets them).
  * A reviewed transparent source can be supplied in
  * docs/exercise-art/cutout-sources/<id>.json. Its image and reference hashes
  * must match; this preserves imagegen/artist edits when regenerating cards.
@@ -29,7 +32,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import sharp from "sharp";
-import { cutoutWebp } from "./keying";
+import { clearEnclosedBlack, cutoutWebp } from "./keying";
 import {
   FORM_ART_CUTOUTS,
   type FormArtCutout,
@@ -49,6 +52,27 @@ const MANIFEST = resolve(ROOT, CUTOUT_MANIFEST);
 
 const sha256 = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
+
+/**
+ * Drawings whose own kit holds pure black in one piece: a plate's or a
+ * wheel's shaded face, the ground's shadow, a mat. Read off a sheet of
+ * every region `clearEnclosedBlack` would clear, marked on its drawing;
+ * look at that again when a set is added.
+ */
+const BLACK_IS_KIT: ReadonlySet<string> = new Set([
+  "ab-wheel",
+  "burpees",
+  "chest-press-machine",
+  "donkey-calf-raise",
+  "dragon-flag",
+  "front-squat",
+  "hip-abduction-machine",
+  "hip-adduction-machine",
+  "smith-machine-squat",
+  "spider-db-curl",
+  "stairmaster",
+  "superman-hold",
+]);
 
 async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
@@ -97,7 +121,12 @@ async function main() {
       width: outW,
       height: outH,
       keyed,
-    } = await cutoutWebp(inputPath);
+      floorX,
+      floorW,
+    } = await cutoutWebp(inputPath, (rgba, size) => {
+      if (!BLACK_IS_KIT.has(id))
+        clearEnclosedBlack(rgba, size.width, size.height, size.scale);
+    });
     const rel = `form-art/${id}.webp`;
     writeFileSync(resolve(ROOT, "public", rel), webp);
     rows.push([
@@ -110,6 +139,8 @@ async function main() {
         source,
         sourceSha256: sha256(sourceBytes),
         sha256: sha256(webp),
+        floorX,
+        floorW,
       },
     ]);
     console.log(

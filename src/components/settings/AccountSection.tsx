@@ -17,6 +17,7 @@ import {
 } from "@/lib/reauth";
 import { friendlyAuthError, isSignInCancelled } from "@/lib/authErrors";
 import { modalReducer, initialModalState } from "./accountDeletionReducer";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import AccordionSection from "@/components/AccordionSection";
 import type { User } from "firebase/auth";
 import { Spinner } from "@/components/ui/Spinner";
@@ -182,6 +183,7 @@ function AccountSectionContent({
     setDeleteError(null);
     setShowDeleteModal(true);
   };
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const safeSignOut = async () => {
     if (signingOutRef.current) return;
     if (user && activeUser.current?.uid !== user.uid) return;
@@ -432,7 +434,10 @@ function AccountSectionContent({
             label="Sign out"
             chevron={false}
             disabled={busy}
-            onClick={() => void safeSignOut()}
+            onClick={() => {
+              haptic("light");
+              setConfirmingSignOut(true);
+            }}
           />
         </SettingsGroup>
 
@@ -465,6 +470,18 @@ function AccountSectionContent({
           </SettingsGroup>
         </div>
       </AccordionSection>
+
+      <ConfirmDialog
+        open={confirmingSignOut}
+        title="Sign out?"
+        description="Your data stays in your account. Reminders stop on this phone until you sign in again."
+        confirmLabel="Sign out"
+        onConfirm={() => {
+          setConfirmingSignOut(false);
+          void safeSignOut();
+        }}
+        onCancel={() => setConfirmingSignOut(false)}
+      />
 
       {/* P0b — Apple-subscription pre-deletion warning. Surfaces
           only when the profile carries `appleOriginalTransactionId`.
@@ -618,7 +635,12 @@ function AccountSectionContent({
                   Support reference: {deletion.supportCode}
                 </p>
               )}
-              <Button variant="outline" fullWidth onClick={safeSignOut}>
+              <Button
+                variant="outline"
+                on="page"
+                fullWidth
+                onClick={safeSignOut}
+              >
                 Sign out
               </Button>
               <a
@@ -653,6 +675,7 @@ function AccountSectionContent({
               <div className="flex gap-2">
                 <Button
                   variant="outline"
+                  on="page"
                   className="flex-1"
                   onClick={dismiss}
                   disabled={busy}
@@ -739,6 +762,7 @@ function AccountSectionContent({
               </div>
               <Button
                 variant="outline"
+                on="page"
                 fullWidth
                 onClick={dismiss}
                 disabled={busy}

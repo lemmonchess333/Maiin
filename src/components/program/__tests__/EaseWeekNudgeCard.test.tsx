@@ -1,6 +1,14 @@
+import type { ReactNode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+
+// The sheet, drawn in place while it is open.
+vi.mock("@/components/ui/BottomSheet", () => ({
+  BottomSheet: ({ open, children }: { open: boolean; children: ReactNode }) =>
+    open ? <div role="dialog">{children}</div> : null,
+}));
+
 import EaseWeekNudgeCard from "../EaseWeekNudgeCard";
 
 describe("easier-week evidence card", () => {
@@ -35,6 +43,11 @@ describe("easier-week evidence card", () => {
     );
     expect(ease).not.toHaveBeenCalled();
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    const open = () =>
+      fireEvent.click(
+        screen.getByRole("button", { name: "Take this week easier?" })
+      );
+    open();
     fireEvent.click(screen.getByRole("button", { name: "See runs" }));
     expect(screen.getByRole("button", { name: "Hide runs" })).toHaveAttribute(
       "aria-expanded",
@@ -50,7 +63,8 @@ describe("easier-week evidence card", () => {
     expect(ease).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Review easier week" }));
     expect(ease).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Not this week" }));
     expect(dismiss).toHaveBeenCalledTimes(1);
   });
 });

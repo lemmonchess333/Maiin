@@ -18,7 +18,7 @@ import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { buttonClasses } from "@/components/ui/buttonClasses";
-import MealMacroBar from "@/components/food/MealMacroBar";
+import PortionFigures from "@/components/nutrition/PortionFigures";
 import PortionLeftLine from "@/components/nutrition/PortionLeftLine";
 import CalorieRing from "@/components/food/CalorieRing";
 import FoodWeekStrip from "@/components/food/FoodWeekStrip";
@@ -29,7 +29,7 @@ import DemoTabBar from "./DemoTabBar";
 import { foodArtKindFor, foodArtUrl } from "@/lib/foodArt";
 import { arcEndPoint, FLIGHT_MS, FLIGHT_WHEEL_HOLD_MS } from "@/lib/foodFlight";
 import type { FoodWeekDay } from "@/lib/foodWeek";
-import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import {
   formatShortWeekdayDayMonth,
   formatTimeOfDay,
@@ -692,42 +692,14 @@ function ResultSheet({ live }: { live: boolean }) {
               className="size-16 shrink-0 rounded-xl bg-muted object-cover"
             />
             <div className="min-w-0">
-              <p className="text-lg font-bold text-foreground">{r.title}</p>
+              <p className="text-xl font-bold text-foreground">{r.title}</p>
               <p className="truncate text-sm text-muted-foreground">
                 AI estimate · check the portions
               </p>
             </div>
           </div>
-          <div className="space-y-2 rounded-xl bg-muted/30 p-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-3">
-              <p className="text-foreground">
-                <span className="text-xl font-extrabold font-figure tabular-nums">
-                  {r.calories}
-                </span>
-                <span className="ml-1 text-sm font-normal text-muted-foreground">
-                  {CALORIE_UNIT}
-                </span>
-              </p>
-              <p className="text-small text-muted-foreground">
-                <span className="font-mono tabular-nums text-foreground">
-                  {r.protein}
-                </span>
-                g protein ·{" "}
-                <span className="font-mono tabular-nums text-foreground">
-                  {r.carbs}
-                </span>
-                g carbs ·{" "}
-                <span className="font-mono tabular-nums text-foreground">
-                  {r.fat}
-                </span>
-                g fat
-              </p>
-            </div>
-            <MealMacroBar
-              totalProtein={r.protein}
-              totalCarbs={r.carbs}
-              totalFat={r.fat}
-            />
+          <div className="space-y-2">
+            <PortionFigures figures={r} />
             {/* What the day comes to with it, the sheet's own line. */}
             <PortionLeftLine
               day={{
@@ -743,14 +715,11 @@ function ResultSheet({ live }: { live: boolean }) {
             {r.items.map((item) => (
               <div key={item.name} className="flex items-center gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-foreground">
+                  <p className="line-clamp-2 text-sm font-medium break-words text-foreground">
                     {item.name}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">
-                    {item.portion} ·{" "}
-                    <span className="font-mono tabular-nums">
-                      {item.calories}
-                    </span>{" "}
+                    {item.portion} · {formatCalories(item.calories)}{" "}
                     {CALORIE_UNIT}
                   </p>
                 </div>
@@ -758,7 +727,7 @@ function ResultSheet({ live }: { live: boolean }) {
                   <span className="flex size-7 items-center justify-center rounded-full bg-muted text-muted-foreground">
                     <Minus className="size-3.5" />
                   </span>
-                  <span className="w-9 text-center font-mono text-xs tabular-nums text-foreground">
+                  <span className="w-9 text-center text-sm font-medium font-mono tabular-nums text-foreground">
                     1×
                   </span>
                   <span className="flex size-7 items-center justify-center rounded-full bg-muted text-muted-foreground">

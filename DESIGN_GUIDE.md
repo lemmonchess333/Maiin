@@ -82,13 +82,18 @@ or coloured `rgba()` into components.
   (`accent`: `#D9884E` dark / `#D95300` light for all labelled individual
   protein, carbs, and fat progress bars, sparklines, and swatches; `text`:
   neutral foreground; `icon`: neutral `muted-foreground` grey). Multi-part
-  stacked/donut charts without inline segment labels (`MealMacroBar`,
-  `MacroDistribution`) take `split` — a 3-step monochrome luminance ramp
+  stacked/donut charts without inline segment labels
+  (`MacroDistribution`) take `split` — a 3-step monochrome luminance ramp
   inside the same warm Nutrition hue (`#D9884E` / `#F5D2B0` / `#A85924` dark;
   `#A03D00` / `#E5752A` / `#4A1C04` light).
 - **Data scales:** Finished run route/splits use `THEME.routePace` within
   coral (`#A8344F`, `#D4637A`, `#EDA8B7`). HR Zone 5 uses `THEME.hrZoneMax`
-  (`#CD1D93`). The live pace bar has no scale: it says fast or slow in
+  (`#CD1D93`). A split's bar runs out from the run's own average, right
+  for faster and left for slower (`run/PaceBar.tsx`): from zero, every bar
+  of a steady run is the same length. A chart names its lines: the heights
+  or loads they stand at beside them, and where it starts and ends under
+  it. A control on a run's map is `run/MapDisc.tsx`, a 44 px card disc,
+  and a map a page opens on reaches the top edge. The live pace bar has no scale: it says fast or slow in
   words, and its target range turns coral while the runner is inside it.
 - **Surfaces:** Dark mode is the runtime default (`#0E0E11` page, `#17171B`
   card, `#212127` raised, `#F4F4F6` text). Light is white cards on a cool
@@ -107,7 +112,8 @@ or coloured `rgba()` into components.
   with an `OptionMark`: a grey tile, or a white one with a solid line and a
   filled mark. Options that stand on the page itself (setup, the two Pro
   plans) take `optionTile(picked, "page")`, white before they are picked too.
-  A loose chip or day is a filled pill. Never a sport's tint: it
+  A loose chip is a filled pill (`FilterChip`), and the day you are on in a
+  week is a disc of ink. Never a sport's tint: it
   says "running" where it means "chosen".
 
 ---
@@ -121,13 +127,14 @@ or coloured `rgba()` into components.
    sixth heavier, a wider word space and a "×" that stands apart, so "80 kg × 8"
    reads as three things at 13 px. Change the build
    (`scripts/fonts/build-barlow.py`), never the files. It sets all UI copy, inline
-   numbers (`font-mono tabular-nums`), and every figure that stands alone
-   (`font-figure tabular-nums`), from a tile's to the largest: the live run,
+   numbers (`font-mono`), and every figure that stands alone
+   (`font-figure`), from a tile's to the largest: the live run,
    the 3-2-1, a circuit, a hold, a rest, the flyover and a finish
    (`.ds-display-figure`, `54–120 px`, `700`, upright).
    `--font-weight-extrabold` maps to real `700`.
 2. **Archivo**, wide, heavy and slanted — **words over a photograph** (Home's
-   and Train's session name, `.photo-hero__title`, an 11 KB static cut in
+   and Train's session name and a recap's month, `.photo-hero__title`, an
+   11 KB static cut in
    `src/styles/archivo-cover.css`), **share cards** and **3D medals**. Never a
    clock, a count or a control: on those it made one workout look like four
    apps (`docs/DESIGN_DECISIONS.md` §14af). `typographyScale.test.ts` lists
@@ -163,8 +170,10 @@ and Barlow's letters are narrower than the system's.
   quiet meta. Never mix `700` and `800` in the same tier.
 - **Sentence case everywhere.** Spaced uppercase (`uppercase tracking-*`) is
   not used in UI chrome. Units keep their symbol casing (`km`, `kcal`, `kg`).
-- **Numbers & units:** Always `tabular-nums` via `font-figure` (standalone
-  figure) or `font-mono` (inline in text, matching surrounding weight). Units
+- **Numbers & units:** a figure that stands alone is `font-figure`, and one
+  inside a line is `font-mono`, at the words' weight. Digits keep their own
+  widths; `tabular-nums` goes with either face where a number moves (a clock,
+  a count) or stands in a column (a set table, splits, an axis). Units
   inside a figure step back to `font-sans` (`81.7 kg`, `250 ml`; food grams
   stay unspaced `128g`). Keep number + unit together (`whitespace-nowrap` /
   `keepTogether()`).
@@ -208,6 +217,22 @@ neutral and both in one token, never by a tinted rim. With Increase Contrast
 on, it is a solid line and no shadow. One line stands between two rows:
 `row-divider`, half a pixel in light, from where the words start to 16 px short
 of the card's edge.
+
+A Settings page is groups of rows and nothing else (`SettingsGroup`,
+`SettingsItem`, `SettingsRow`), 24 px apart, each group under its heading. A
+row that opens a page of ours has a chevron right; one that opens under itself
+has a chevron down; one that leaves the app has none. What a page is for comes
+first and largest: Nutrition leads with the target in use. A mistake is said
+under its field, not in a toast (`settingsRows.test.ts`).
+
+A sheet that sets how much of a food was eaten says what that comes to first:
+`PortionFigures`, the calories large with the three macros named under them, and
+the amount below in a field that holds its unit (`FigureField`,
+`PortionAmountField`). A food from search, a scan's result, Log again, Copy to
+another day and a recipe all use it. A name the pantry already holds is refused
+under the name (`FoodNameField`). A group on a sheet is `SHEET_TILE`, a white
+card in light: the sheet is the page's grey, and a grey box on it cannot be
+seen.
 
 Shadows flip automatically between light drop-shadows and dark lit rims
 (`tokens.css`). Never use raw `shadow-card` (Tailwind no-op trap) or ad-hoc
@@ -320,7 +345,15 @@ reference at `/dev/ui`):
   a card under the week, with the same name, line and button. One photograph a
   screen: a double day's second session is the small washed card with its
   drawing. The exercise rows keep their drawings, which show what a photograph
-  cannot: the muscles at work.
+  cannot: the muscles at work. Another day's photograph fades in over the one
+  before it (240 ms) while its words come in from the side; the card itself
+  stays up.
+- **An offer about the week is one row** (`OfferRow`): what is offered and a
+  chevron, on a white card. The reason, the yes and "Not this week" are in the
+  sheet it opens. A tinted card with its own buttons, between the session and
+  its exercises, was louder than both.
+- **Gold is the standing best.** On an exercise's page one point of the chart
+  and one session carry it, not each session that was a best in its day.
 - **Live workout & PRs:** Live logging keeps steppers unobstructed at all
   times. Mid-workout PRs fire `haptic("newBest")`, mark the set chip gold, and
   show a compact, tap-to-dismiss top-bar pill (`NewBestMoment` `variant="pill"`,
@@ -332,9 +365,16 @@ reference at `/dev/ui`):
   skippable from the start (`docs/DESIGN_DECISIONS.md` §14ae).
 - **A session under way** (workout, circuit, run): each fact once, only the set
   in hand boxed, the row's buttons one shape, and progress as one thin line on
-  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). A run's panel is
-  as tall as what it holds, its buttons never scroll away, and the map keeps
-  the runner in the part still showing (§14ag).
+  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). What belongs to
+  one set is on its row: its plates, and how hard it was, asked in the plan's
+  words ("Reps to spare") under the set in hand and nowhere else. A set not
+  done yet shows a grey tick to press, never an empty square; one that is a
+  best shows the gold trophy. The bar's one button does the next thing, so it
+  starts and stops a hold as it logs a set. A circuit shows the move by name,
+  large, with "Next" above it in a rest and "Then ..." below. A workout rises
+  over the page that started it and goes back down (`WorkoutRise`). A run's
+  panel is as tall as what it holds, its buttons never scroll away, and the
+  map keeps the runner in the part still showing (§14ag).
 - **Setup** (`docs/DESIGN_DECISIONS.md` §14am): Back, the chapter's name and
   the way out in one row over five segments, and Continue alone at the foot,
   full width, with one steady line above it saying what is missing. A drawing

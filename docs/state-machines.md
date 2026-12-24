@@ -167,6 +167,10 @@ code can hold that it should not, and what would make it explicit.
   focus once) belong to it. What it can hold: a draft at the review with no
   name, saved before then or left by an Apple account whose name has not
   landed; Start my plan and Continue go back to the field.
+  The race or the ongoing plan is step 10 (`RUN_PLAN_STEP`, id `run_plan`),
+  straight after the running step (3) and in the flow only while one of them
+  is chosen (`runPlanAhead`), which cannot change on step 10 itself. An edit
+  of the running answer from the review passes through both.
 - **Explicit form.** One reducer over `OnboardingDraft` and a pure module for
   validity and the payload. Candidate A4.
 

@@ -65,11 +65,11 @@ export default function HealthRunsSheet(props: Props) {
       }
     >
       <div className="flex min-h-0 flex-col px-4 pt-1 pb-4">
-        <ul className="min-h-0 overflow-y-auto divide-y divide-border/30">
+        <ul className="min-h-0 overflow-y-auto">
           {runs.map((run) => (
             <li
               key={run.runId}
-              className="flex min-h-11 items-center gap-3 py-2"
+              className="row-divider flex min-h-11 items-center gap-3 py-2 [--row-end:0px]"
             >
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-semibold text-foreground">

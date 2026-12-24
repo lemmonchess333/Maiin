@@ -1,9 +1,7 @@
 import { formatDayMonthYear } from "@/utils/formatters";
 import { useSocialFeed, type FeedItem } from "@/hooks/useSocialFeed";
-import {
-  ShareCardSheet,
-  type ShareCardSheetData,
-} from "@/components/share/ShareCardSheet";
+import ShareCardSheet from "@/components/share/ShareCardSheetLazy";
+import type { ShareCardSheetData } from "@/components/share/ShareCardSheet";
 import { useDiscoverFeed } from "@/hooks/useDiscoverFeed";
 import { useFeedSubTabFreshness } from "@/hooks/useFeedSubTabFreshness";
 import { useUid } from "@/lib/auth";
@@ -32,7 +30,8 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { track as trackSocialEvent } from "@/lib/socialAnalytics";
 import type { FeedSubTab } from "./socialTabs";
 import { Button } from "@/components/ui/Button";
-import { liftPostExerciseCount } from "@/lib/liftPost";
+import { liftPostExerciseCount, liftPostShareLifts } from "@/lib/liftPost";
+import { postMomentsOf } from "@/lib/postMoments";
 
 /** The joined-Spaces source keeps its internal URL key, `communities`. */
 const FEED_SOURCE_NAMES: Record<FeedSubTab, string> = {
@@ -273,6 +272,10 @@ export default function FeedView({
             exerciseCount: liftPostExerciseCount(a),
             prCount: a.prCount,
             prExercise: a.prExercise,
+            lifts: liftPostShareLifts({
+              ...a,
+              moments: postMomentsOf(a.moments),
+            }),
           }
     );
   }, []);
@@ -387,15 +390,15 @@ export default function FeedView({
               <p className="mt-2 mb-3 text-small text-muted-foreground">
                 <Held on={headHeld}>
                   You follow{" "}
-                  <span className="font-mono tabular-nums font-semibold text-foreground">
+                  <span className="font-semibold text-foreground">
                     {headCount}
                   </span>{" "}
                   {headCount === 1 ? "person" : "people"}
-                  <span aria-hidden="true"> · </span>
+                  <span aria-hidden="true">{"\u00A0· "}</span>
                   <Button
                     variant="ghost"
                     onClick={openPeople}
-                    className="inline-flex min-h-11 px-0 py-0 font-semibold link-standalone hover:bg-transparent hover:text-foreground/80"
+                    className="inline-flex min-h-[44px] px-0 py-0 font-semibold link-standalone hover:bg-transparent hover:text-foreground/80"
                   >
                     Find people
                   </Button>
@@ -410,11 +413,11 @@ export default function FeedView({
                 <Held on={headHeld}>
                   Sessions shared publicly. Follow someone to see theirs under
                   Following.
-                  <span aria-hidden="true"> · </span>
+                  <span aria-hidden="true">{"\u00A0· "}</span>
                   <Button
                     variant="ghost"
                     onClick={openPeople}
-                    className="inline-flex min-h-11 px-0 py-0 font-semibold link-standalone hover:bg-transparent hover:text-foreground/80"
+                    className="inline-flex min-h-[44px] px-0 py-0 font-semibold link-standalone hover:bg-transparent hover:text-foreground/80"
                   >
                     Find people
                   </Button>
@@ -504,10 +507,7 @@ export default function FeedView({
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted/50 px-3.5 py-2">
                     <p className="text-xs text-muted-foreground">
                       Showing posts from {MAX_SPACES_IN_FEED} of your{" "}
-                      <span className="font-mono tabular-nums">
-                        {joinedSpaceIds.length}
-                      </span>{" "}
-                      Spaces.
+                      {joinedSpaceIds.length} Spaces.
                     </p>
                     <Button variant="ghost" onClick={openTogether}>
                       Browse all
@@ -668,13 +668,14 @@ export default function FeedView({
                     <HexEmptyState
                       compact
                       icon={Users}
-                      headline="Nothing from people you follow yet"
+                      headline="Nobody you follow has posted yet"
                       sub="When they share a session, it shows here."
-                      action={
-                        followingFeedUnlocked
-                          ? { label: "Find people", onClick: openPeople }
-                          : undefined
-                      }
+                      /* The posts that do exist are one tap away: finding
+                         more people to follow does not fill it today. */
+                      action={{
+                        label: "Explore posts",
+                        onClick: () => selectFeedSubTab("explore"),
+                      }}
                     />
                   )}
                 </div>

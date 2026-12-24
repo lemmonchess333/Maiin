@@ -31,10 +31,8 @@ vi.mock("@/lib/exercises", () => ({
   ],
 }));
 vi.mock("@/lib/formArtwork", () => ({
-  FORM_ARTWORK: {
-    "turkish-get-up": { status: "approved" },
-    "kettlebell-swing": { status: "approved" },
-  },
+  getReleasedFormArtwork: (id: string) =>
+    ["turkish-get-up", "kettlebell-swing"].includes(id) ? {} : null,
 }));
 vi.mock("@/components/ExerciseFormContent", () => ({
   default: () => <p>Full exercise viewer</p>,

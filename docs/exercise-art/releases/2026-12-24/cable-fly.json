@@ -1,0 +1,141 @@
+{
+  "exerciseId": "cable-fly",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 1196,
+  "height": 800,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/cable-fly/1.webp",
+    "sha256": "3a2b6431f8a3be4671551232a8ef10925578ca401ada6bd8b5ff828c663de87e"
+  },
+  "cueSha256": "50881438c1a63a1a6f4d1e91003589d0b91d4938b373e4ac9bae4e376a0c47d6",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/cable-fly/1.webp",
+      "sha256": "3a2b6431f8a3be4671551232a8ef10925578ca401ada6bd8b5ff828c663de87e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/cable-fly/2026-12-24-redraw/1.webp",
+        "sha256": "89aabe493816995e7c19960cb5cb2e97f36ec86f41c11c9981b910306edc460d"
+      }
+    },
+    {
+      "path": "form-frames/cable-fly/2.webp",
+      "sha256": "012e021d6690d5b9a4c3849606914a1d75da6159028799241983906f737fb254",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/cable-fly/2026-12-24-redraw/2.webp",
+        "sha256": "0c2807e58c392f3aa4191b3df4314d27b1f75e33036b8ad509ee9b5e3fc52d35"
+      }
+    },
+    {
+      "path": "form-frames/cable-fly/3.webp",
+      "sha256": "46753427ab21300de1697f99ee58e3e4426484bb8f43a217b680bab0881e6c58",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/cable-fly/2026-12-24-redraw/3.webp",
+        "sha256": "36e567d0d1d542ece5632a98677299c6678479289c308c9d1359e9139e4cfaf7"
+      }
+    },
+    {
+      "path": "form-frames/cable-fly/4.webp",
+      "sha256": "120183f8475df5df8601aa84793da60c2c08938b542a7187730ccfb4f3d2ffcd",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/cable-fly/2026-12-24-redraw/4.webp",
+        "sha256": "153ddbf1cded87ccdc7090dc12204ed1897bb99d5a436508826a7aa21ed267e2"
+      }
+    },
+    {
+      "path": "form-frames/cable-fly/5.webp",
+      "sha256": "46753427ab21300de1697f99ee58e3e4426484bb8f43a217b680bab0881e6c58",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/cable-fly/2026-12-24-redraw/3.webp",
+        "sha256": "36e567d0d1d542ece5632a98677299c6678479289c308c9d1359e9139e4cfaf7"
+      }
+    },
+    {
+      "path": "form-frames/cable-fly/6.webp",
+      "sha256": "012e021d6690d5b9a4c3849606914a1d75da6159028799241983906f737fb254",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/cable-fly/2026-12-24-redraw/2.webp",
+        "sha256": "0c2807e58c392f3aa4191b3df4314d27b1f75e33036b8ad509ee9b5e3fc52d35"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-09/cable-fly.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-09/cable-fly.json"
+  }
+}

@@ -85,13 +85,13 @@ describe("MuscleWeekCard — whole weeks judged", () => {
     ).toBeInTheDocument();
     expect(below.getByText(reads(`3 of ${low}–${high}`))).toBeInTheDocument();
     expect(below.getByText(reads("No sets in 3 weeks"))).toBeInTheDocument();
-    // Only the muscles below have rows until All N muscles opens.
+    // Only the muscles below have rows until Show all opens.
     expect(below.queryByText(/^Chest:/)).toBeNull();
   });
 
-  it("opens every muscle behind All N muscles", () => {
+  it("opens the rest behind Show all, with none said twice", () => {
     renderCard({ rows });
-    const all = screen.getByRole("button", { name: "All 3 muscles" });
+    const all = screen.getByRole("button", { name: "Show all 3" });
     expect(all).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(all);
     expect(all).toHaveAttribute("aria-expanded", "true");
@@ -102,6 +102,7 @@ describe("MuscleWeekCard — whole weeks judged", () => {
         `Chest: 14 sets a week, on target for its range of ${low} to ${high}.`
       )
     ).toBeInTheDocument();
+    expect(screen.getAllByText(/^Side delts:/)).toHaveLength(1);
   });
 
   it("names the ones above when none is below", () => {
@@ -152,12 +153,11 @@ describe("MuscleWeekCard — whole weeks judged", () => {
         ["Quads", { status: "recovering", readyInDays: 1 }],
       ]),
     });
-    expect(screen.getByLabelText("Quads ready in ~1d")).toBeInTheDocument();
-    // The tilde, the number and the unit are one token.
-    expect(screen.getByText(/^~\d+d$/).textContent).toBe("~1d");
-    fireEvent.click(screen.getByRole("button", { name: "All 2 muscles" }));
-    expect(screen.getByLabelText("Chest is recovered")).toBeInTheDocument();
-    expect(screen.getAllByText("ready").length).toBeGreaterThan(0);
+    expect(screen.getByText("Quads recovers in 1 day")).toBeInTheDocument();
+    expect(screen.getByText("recovers in 1 day")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show all 2" }));
+    // Said to a reader, and nothing on screen: there is nothing to wait for.
+    expect(screen.getByText("Chest is recovered")).toHaveClass("sr-only");
   });
 });
 

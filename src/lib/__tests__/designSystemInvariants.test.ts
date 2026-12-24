@@ -252,11 +252,8 @@ describe("D15 · DS invariant — numbers take one of the two number tiers", () 
     // The average day's calories inside Analytics' macro donut.
     ["src/components/analytics/MacroDistribution.tsx", 1],
   ]);
-  const LARGE_INLINE = new Map([
-    // "Easy run 5 km": the dose sits on the session name's line, beside
-    // the heading, so it takes the heading's face.
-    ["src/components/run/RunLaunchCard.tsx", 2],
-  ]);
+  // Empty: the last one, the run start card's dose, takes its heading's face.
+  const LARGE_INLINE = new Map<string, number>();
 
   function tierOutliers(cls: "font-mono" | "font-figure", size: RegExp) {
     const found = new Map<string, number>();
@@ -1450,16 +1447,12 @@ describe("form controls share the field primitive", () => {
       why: "the camera's dark stage, as the run screen's: white on translucent black",
     },
     "src/components/food/EditServingsSheet.tsx": {
-      count: 2,
-      why: "the serving editor's quantity and unit, sized per field, on FIELD_FOCUS_RING",
+      count: 1,
+      why: "the entry's name, drawn as the sheet's heading until it is tapped",
     },
     "src/components/food/FoodDateBar.tsx": {
       count: 1,
       why: "an sr-only date input that the visible day button opens",
-    },
-    "src/components/nutrition/PortionAmountField.tsx": {
-      count: 1,
-      why: "the portion amount's readout between its minus and plus",
     },
     "src/components/program/ExercisePicker.tsx": {
       count: 1,

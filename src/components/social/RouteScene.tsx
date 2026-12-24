@@ -17,36 +17,47 @@
 import type { ReactNode } from "react";
 import type { RouteCoordinate } from "@/lib/routeSegments";
 import {
+  ROUTE_BESIDE_VIEWBOX,
   ROUTE_SCENE_VIEWBOX,
   routeSceneGeometry,
 } from "@/lib/routeSceneGeometry";
-import { THEME } from "../../lib/theme";
+import { dataColour } from "../../lib/theme";
+
+/* The page's own coral, which light and dark each set. */
+const CORAL = dataColour("running");
 
 export default function RouteScene({
   preview,
+  beside = false,
   footer,
 }: {
   preview: RouteCoordinate[];
+  /** Beside the card's figure: the route in its own proportions, at the
+   *  right of the box, without the soft halo a wide band needs. */
+  beside?: boolean;
   /** What the card says beside the art, in a row under the drawing. */
   footer?: ReactNode;
 }) {
-  const { paths, start, finish } = routeSceneGeometry(preview);
+  const { paths, start, finish } = routeSceneGeometry(preview, beside);
+  const box = beside ? ROUTE_BESIDE_VIEWBOX : ROUTE_SCENE_VIEWBOX;
   const [sx, sy] = start;
   const [fx, fy] = finish;
-  const layers: { w: number; o: number }[] = [
-    { w: 7, o: 0.16 },
-    { w: 4, o: 0.35 },
-    { w: 2, o: 1 },
-  ];
+  const layers: { w: number; o: number }[] = beside
+    ? [{ w: 3, o: 1 }]
+    : [
+        { w: 7, o: 0.16 },
+        { w: 4, o: 0.35 },
+        { w: 2, o: 1 },
+      ];
   return (
     <div className="flex size-full flex-col">
       {/* The drawing takes what the footer leaves. Absolutely placed in
           its band so its own aspect ratio never sets the band's height. */}
       <div className="relative min-h-0 flex-1">
         <svg
-          viewBox={`0 0 ${ROUTE_SCENE_VIEWBOX.width} ${ROUTE_SCENE_VIEWBOX.height}`}
+          viewBox={`0 0 ${box.width} ${box.height}`}
           className="absolute inset-0 size-full"
-          preserveAspectRatio="xMidYMid meet"
+          preserveAspectRatio={beside ? "xMaxYMax meet" : "xMidYMid meet"}
           role="img"
           aria-label="Run route map"
         >
@@ -55,7 +66,7 @@ export default function RouteScene({
               <polyline
                 key={`${w}-${index}`}
                 fill="none"
-                stroke={THEME.running}
+                stroke={CORAL}
                 strokeOpacity={o}
                 strokeWidth={w}
                 strokeLinecap="round"
@@ -71,14 +82,14 @@ export default function RouteScene({
             cy={sy}
             r="3.2"
             fill="var(--color-card)"
-            stroke={THEME.running}
+            stroke={CORAL}
             strokeWidth="1.6"
           />
           <circle
             cx={fx}
             cy={fy}
             r="2.8"
-            fill={THEME.running}
+            fill={CORAL}
             stroke="var(--color-card)"
             strokeWidth="1.2"
           />

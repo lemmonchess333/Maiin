@@ -278,15 +278,17 @@
     content: "";
     position: absolute;
     right: var(--row-end, 16px);
-    bottom: 0;
+    /* Clear of the edge: a row that skips its work off screen
+       (content-visibility) clips at a whole pixel, and lost the line. */
+    bottom: 0.5px;
     left: var(--row-start, 0px);
-    height: 0.5px;
-    background: rgb(60 60 67 / 0.13);
+    /* A border, not a box half a pixel tall: at larger text the rows end
+       between two pixels and a box that thin was often drawn as nothing. */
+    border-bottom: 0.5px solid rgb(60 60 67 / 0.13);
     pointer-events: none;
   }
   .dark &:not(:last-child)::after {
-    height: 1px;
-    background: hsl(var(--border) / 0.5);
+    border-bottom: 1px solid hsl(var(--border) / 0.5);
   }
 }
 
@@ -1026,6 +1028,11 @@ html {
 :focus-visible {
   outline: 2px solid hsl(var(--primary));
   outline-offset: 2px;
+}
+/* A heading a screen moves focus to is a place to read from, not a control:
+   Finish drew a box round "Pull A done". */
+:is(h1, h2, h3)[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 /* Remove outline for mouse/touch, keep for keyboard */
 :focus:not(:focus-visible) {

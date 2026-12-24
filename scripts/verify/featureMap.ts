@@ -623,6 +623,24 @@ export const FEATURES: Feature[] = [
       "days against their targets; no chart past the screen's edge.",
   },
   {
+    id: "your-routes",
+    title: "Your routes: the shapes of the runs with a map",
+    needs: "signed-in",
+    sources: [
+      "src/pages/YourRoutes.tsx",
+      "src/components/analytics/RouteWall.tsx",
+      "src/lib/routeShape.ts",
+    ],
+    route: "/history/routes",
+    steps: [
+      { goto: "history/routes" },
+      { see: { role: "heading", name: "Your routes", level: 1 } },
+    ],
+    expected:
+      "A drawing of each saved run that has a route, newest first, each a " +
+      "link to its run; with none, a line that says where they come from.",
+  },
+  {
     id: "training-history",
     title: "Training history: saved lifts and runs",
     needs: "signed-in",
@@ -663,8 +681,8 @@ export const FEATURES: Feature[] = [
       { see: { text: /^4 × [\d.]+ kg × 8$/ } },
     ],
     expected:
-      "Bench Press's progression chart and its recent sessions, one line " +
-      "each (4 × 60 kg × 8), with a gold Best on the ones that were.",
+      "Bench Press's estimated max, its chart and recent sessions, one line " +
+      "each (4 × 60 kg × 8), with a gold Best on the one that stands.",
   },
   {
     id: "form-guide",
@@ -914,9 +932,10 @@ export const FEATURES: Feature[] = [
       { absent: { css: 'a[href$="/diagnostics"]' } },
     ],
     expected:
-      "Ten rows in four groups: Lift plan, Run plan, Nutrition, Shoes; " +
-      "Notifications, Units & appearance, Social & privacy, Apple Health; " +
-      "Account; Support & legal. No link to Diagnostics.",
+      "The person's own row, then twelve in three groups: Lift plan, Run " +
+      "plan, Nutrition, Shoes; Notifications, Coach voice, Units & " +
+      "appearance, Social & privacy, Apple Health, Widgets; Account, " +
+      "Support & legal. No link to Diagnostics.",
   },
   settingsPage(
     "settings-lift-plan",
@@ -947,6 +966,7 @@ export const FEATURES: Feature[] = [
     sources: [
       "src/pages/settings/SettingsAccount.tsx",
       "src/pages/settings/SettingsHealth.tsx",
+      "src/pages/settings/SettingsWidgets.tsx",
       "src/pages/settings/SettingsHiddenPosts.tsx",
       "src/pages/settings/SettingsNotifications.tsx",
       "src/pages/settings/SettingsPantry.tsx",
@@ -967,6 +987,7 @@ export const FEATURES: Feature[] = [
         ["coach-voice", "Coach voice"],
         ["units-appearance", "Units & appearance"],
         ["privacy", "Social & privacy"],
+        ["widgets", "Widgets"],
         ["hidden-posts", "Hidden posts"],
         ["health", "Apple Health"],
         ["shoes", "Shoes"],
@@ -981,7 +1002,7 @@ export const FEATURES: Feature[] = [
     expected:
       "Each section opens on its own heading, with no error card: Profile, " +
       "Account, Notifications, Coach voice, Units & appearance, " +
-      "Social & privacy, Hidden posts, Apple Health, Shoes, Your pantry, Recently deleted " +
+      "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, Your pantry, Recently deleted " +
       "meals, Support & legal.",
   },
   {

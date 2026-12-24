@@ -14,7 +14,7 @@ import {
   formatWeightInUnit,
   type BodyWeightUnit,
 } from "@/lib/weightUnits";
-import { THEME } from "@/lib/theme";
+import { THEME, dataColour } from "@/lib/theme";
 import { formatDayMonth, keepTogether } from "@/utils/formatters";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 
@@ -183,7 +183,7 @@ export function predictionRow({
     label: "10K prediction",
     detail: (source && PREDICTION_SOURCE[source]) || "Estimated",
     value: finishTimeLabel(tenKSeconds),
-    color: THEME.running,
+    color: dataColour("running"),
     page: "running",
   };
 }

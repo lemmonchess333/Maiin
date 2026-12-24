@@ -1,0 +1,146 @@
+{
+  "exerciseId": "chest-press-machine",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/chest-press-machine/1.webp",
+    "sha256": "e454fb195aff1a78213b4b838a9d54bb26a79bc64722cf84aec41c6d3ff3e6d6"
+  },
+  "cueSha256": "5b3a4a702cc63064d9ebb9cf7d05962d6ba9907677c0825e44cec221b7171f74",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/chest-press-machine/1.webp",
+      "sha256": "e454fb195aff1a78213b4b838a9d54bb26a79bc64722cf84aec41c6d3ff3e6d6",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-press-machine/1.webp",
+        "sha256": "814f2db721603cb6c39f3bfb8053d38e35f9d6ee8388f872d902420bfc0e9f30",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/chest-press-machine/2.webp",
+      "sha256": "5be8cdcb50925326b835b84f770a668a535c2afda33474362959678667e0ca08",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-press-machine/2.webp",
+        "sha256": "67800a8fc77e80e9fd92159e8979dd6378fa648b4947c9798897731174652d20",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/chest-press-machine/3.webp",
+      "sha256": "fc7fed4f99b5362c74ceb1fe83461e7a97094662fb915fb7b87450094e5f7d3d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-press-machine/3.webp",
+        "sha256": "43d595150d952f5eb768d2667bccd8d71912933afc6b406b7b87f846bb1db63c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/chest-press-machine/4.webp",
+      "sha256": "fc7fed4f99b5362c74ceb1fe83461e7a97094662fb915fb7b87450094e5f7d3d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-press-machine/4.webp",
+        "sha256": "43d595150d952f5eb768d2667bccd8d71912933afc6b406b7b87f846bb1db63c",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/chest-press-machine/5.webp",
+      "sha256": "5be8cdcb50925326b835b84f770a668a535c2afda33474362959678667e0ca08",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-press-machine/5.webp",
+        "sha256": "67800a8fc77e80e9fd92159e8979dd6378fa648b4947c9798897731174652d20",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/chest-press-machine/6.webp",
+      "sha256": "e454fb195aff1a78213b4b838a9d54bb26a79bc64722cf84aec41c6d3ff3e6d6",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/chest-press-machine/6.webp",
+        "sha256": "814f2db721603cb6c39f3bfb8053d38e35f9d6ee8388f872d902420bfc0e9f30",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-24/chest-press-machine.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-09-24/chest-press-machine.json"
+  }
+}

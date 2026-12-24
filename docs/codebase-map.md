@@ -91,6 +91,7 @@ its test: add the row with the route, and remove it with the page.
 | `Food.tsx`                             | `/food`                            | Food/meal logging with camera, NL parsing, barcode                              |
 | `History.tsx`                          | `/history`                         | Progress: opens on one story, with Lifting / Running / Body / Food (`?view=`)   |
 | `TrainingHistory.tsx`                  | `/history/sessions`                | Saved lifts and runs, with period, sport and name filters                       |
+| `YourRoutes.tsx`                       | `/history/routes`                  | Every run's route as a shape, newest first (G-3)                                |
 | `ExerciseHistory.tsx`                  | `/history/exercise/:name`          | Progress, Form, and on a barbell lift a Leaderboard of who you follow           |
 | `Program.tsx`                          | `/program`                         | Train; it and the session pages share one engine (`ProgramEngineRoute`)         |
 | `TrainingPlan.tsx`                     | `/program/plan`                    | Combined training week, rotation-based next lift and reviewed one-off run moves |
@@ -123,6 +124,7 @@ its test: add the row with the route, and remove it with the page.
 | `settings/SettingsPantry.tsx`          | `/settings/pantry`                 | Your pantry — edit or remove the saved foods Food offers again (F2d)            |
 | `settings/SettingsRecentlyDeleted.tsx` | `/settings/recently-deleted-meals` | Deleted meals, restorable until removed for good 30 days on (F5c, `mealPurge`)  |
 | `settings/SettingsHealth.tsx`          | `/settings/health`                 | HealthKit steps — discovery and reconnection (ADR-0007)                         |
+| `settings/SettingsWidgets.tsx`         | `/settings/widgets`                | Widgets — the three drawn from Home's last figures, and how to add one          |
 | `settings/SettingsShoes.tsx`           | `/settings/shoes`                  | Running shoes                                                                   |
 | `settings/SettingsNotifications.tsx`   | `/settings/notifications`          | One switch and time per reminder, badges, and a switch per activity (S3)        |
 | `settings/SettingsPrivacy.tsx`         | `/settings/privacy`                | Privacy — visibility, blocked users, hidden posts, privacy zones                |
@@ -365,7 +367,9 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   themselves) → HealthRunsRow (runs from Apple Health: the one offer to
   a plan with running, the question, then a line for runs added since;
   Run31) → YearRecapRow (the week before a yearly Pro renewal, the
-  year and what Pro did, opened on tap; App1 Q56) → VerifyEmailBanner (until the address is verified) →
+  year and what Pro did, opened on tap; App1 Q56) → WidgetsRow (the
+  widgets, offered once from the third session; last in the education
+  lane) → VerifyEmailBanner (until the address is verified) →
   TodayEnergy → WaterCard → WeightTile →
   HomeProOffer (the page's one Pro offer, under everything else: owner,
   28 November 2026; the store trial's charge reminder, `TrialEndingStrip`,
@@ -385,7 +389,8 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   older journey). Setup's About you chapter opens on the agreement to
   store health details (Priv1 call 1), before any body question, so a
   lifter's setup is the sport (Strength first, Running first or Run +
-  strength, asked first since DS12), goal, week, kit, the agreement, limitations,
+  strength, asked first since DS12), goal, week (with a screen for the race or the ongoing
+  plan where one is chosen), kit, the agreement, limitations,
   numbers (which open on the name, since 24 December 2026) and the review. Since A6 (owner, 22 November 2026) the welcome's Get
   started opens setup before any account, and setup ends on Save your plan
   (Apple, then Google, then email), then the plan, then the trial offer

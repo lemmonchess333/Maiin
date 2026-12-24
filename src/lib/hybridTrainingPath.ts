@@ -3,9 +3,10 @@
  *
  *  - `weekRoleNote`: concise 1-line coaching context for any scrubbed week on
  *    `PlanShapeChart` (race week, taper trim, lighter/step-back trough, build).
- *  - `buildWeekRhythm`: maps `WorkspaceDay[]` into a 7-day hybrid choreography
- *    strip with relative lift/run loads, completion flags, double-day markers,
- *    and a calm 1-line leg-spacing / hybrid balance insight.
+ *  - `buildWeekRhythm`: maps `WorkspaceDay[]` into the week's relative
+ *    lift/run loads, completion flags, double-day markers, and a calm 1-line
+ *    leg-spacing / hybrid balance insight. `/program/plan` says the insight
+ *    when it is a warning.
  *  - `buildMoveRunPreview`: projects the 7-day week rhythm when moving a
  *    scheduled run to a candidate weekday in `MoveRunSheet`.
  *
@@ -253,7 +254,7 @@ function computeSpacingInsight(
     if (days[i].hasHardRun && days[i + 1].hasHardRun) {
       return {
         tone: "warn",
-        text: `Demanding runs sit back-to-back (${days[i].shortLabel} and ${days[i + 1].shortLabel}) — moving one leaves fresher legs.`,
+        text: `Demanding runs sit back to back (${days[i].shortLabel} and ${days[i + 1].shortLabel}). Moving one leaves fresher legs.`,
       };
     }
   }
@@ -272,7 +273,7 @@ function computeSpacingInsight(
       }
       return {
         tone: "hybrid",
-        text: `${stackedHard.shortLabel} shares a demanding run and a lift — keep effort steady and refuel between sessions.`,
+        text: `${stackedHard.shortLabel} shares a demanding run and a lift. Keep the effort steady and eat between them.`,
       };
     }
 

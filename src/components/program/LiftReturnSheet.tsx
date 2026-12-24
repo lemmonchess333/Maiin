@@ -19,7 +19,7 @@
  * person who has just come back.
  */
 import { useEffect, useRef } from "react";
-import { Dumbbell } from "lucide-react";
+import { LiftIcon } from "@/components/icons/TroposIcons";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { ChoiceSheet, type Choice } from "@/components/ui/ChoiceSheet";
 import {
@@ -106,7 +106,7 @@ export default function LiftReturnSheet({
       logTag="liftReturn"
     >
       <div className="flex items-start gap-2.5">
-        <Dumbbell
+        <LiftIcon
           className="mt-0.5 size-5 shrink-0 text-foreground"
           aria-hidden="true"
         />
