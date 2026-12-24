@@ -424,7 +424,12 @@ export function ChallengeCard({
         {!joined ? (
           /* The sheet's one filled button. The sport is the tag's to say,
              not the button's. */
-          <Button fullWidth onClick={handleJoin} loading={busy === "joining"}>
+          <Button
+            variant="neutral"
+            fullWidth
+            onClick={handleJoin}
+            loading={busy === "joining"}
+          >
             {busy === "joining" ? "Joining…" : "Join challenge"}
           </Button>
         ) : challenge.collectiveTarget && challenge.collectiveTarget > 0 ? (
