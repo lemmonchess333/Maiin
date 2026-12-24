@@ -108,6 +108,7 @@ export default function SettingsSection({
         <BackButton
           quiet
           label={backLabel}
+          aria-label={`Back to ${backLabel.toLowerCase()}`}
           onClick={() => {
             haptic();
             navigate(backTo);
@@ -144,12 +145,14 @@ export default function SettingsSection({
         ) : null}
       </header>
 
-      <div className="space-y-4">
+      {/* 24px between groups, 8 between a heading and its own card, so a
+          heading belongs to what is under it. */}
+      <div className="space-y-6">
         {section ? (
           <TrackSettingsSectionView section={section}>
             {/* The tracker's own div would otherwise swallow the gap
                 between this page's groups. */}
-            <div className="space-y-4">{children}</div>
+            <div className="space-y-6">{children}</div>
           </TrackSettingsSectionView>
         ) : (
           children

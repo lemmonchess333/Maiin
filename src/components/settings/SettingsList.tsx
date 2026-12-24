@@ -19,7 +19,7 @@
  */
 import type { ComponentType, ReactNode, SVGProps } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -40,9 +40,7 @@ export function SettingsGroup({
 }) {
   return (
     <section className={cn("space-y-2", className)}>
-      {title && (
-        <SectionHeading size="compact">{title}</SectionHeading>
-      )}
+      {title && <SectionHeading>{title}</SectionHeading>}
       <ul className="@container rounded-xl bg-card overflow-hidden surface-flat">
         {children}
       </ul>
@@ -98,6 +96,9 @@ interface SettingsRowProps {
   divider?: boolean;
   /** Defaults to on for a row that opens something and has no control. */
   chevron?: boolean;
+  /** Set on a row that opens something under itself rather than a page:
+   *  whether it is open. Its chevron points down, and up once open. */
+  expanded?: boolean;
   tone?: "default" | "destructive";
   disabled?: boolean;
 }
@@ -116,6 +117,7 @@ export function SettingsRow({
   children,
   divider = true,
   chevron,
+  expanded,
   tone = "default",
   disabled,
 }: SettingsRowProps) {
@@ -167,15 +169,9 @@ export function SettingsRow({
           {label}
         </span>
         {description && (
-          <span
-            className={cn(
-              "block text-xs text-muted-foreground",
-              // A row with a control beside it wraps rather than clipping
-              // its line; a navigation row keeps to two, which at the
-              // designed size is one.
-              !trailing && "line-clamp-2"
-            )}
-          >
+          /* Wraps, never cut: "Six days runs push, pull and legs twice, so
+             each…" stopped before its reason. */
+          <span className="block text-xs text-muted-foreground">
             {description}
           </span>
         )}
@@ -195,12 +191,21 @@ export function SettingsRow({
           {trailing}
         </span>
       )}
-      {showChevron && (
-        <ChevronRight
-          className="size-[16px] text-muted-foreground shrink-0"
-          aria-hidden="true"
-        />
-      )}
+      {showChevron &&
+        (expanded === undefined ? (
+          <ChevronRight
+            className="size-[16px] text-muted-foreground shrink-0"
+            aria-hidden="true"
+          />
+        ) : (
+          <ChevronDown
+            className={cn(
+              "size-[16px] text-muted-foreground shrink-0 motion-safe:transition-transform",
+              expanded && "rotate-180"
+            )}
+            aria-hidden="true"
+          />
+        ))}
     </>
   );
 
@@ -253,6 +258,7 @@ export function SettingsRow({
           type="button"
           disabled={disabled}
           aria-label={ariaLabel}
+          aria-expanded={expanded}
           onClick={() => {
             haptic();
             onClick();

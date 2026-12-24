@@ -914,9 +914,10 @@ export const FEATURES: Feature[] = [
       { absent: { css: 'a[href$="/diagnostics"]' } },
     ],
     expected:
-      "Ten rows in four groups: Lift plan, Run plan, Nutrition, Shoes; " +
-      "Notifications, Units & appearance, Social & privacy, Apple Health; " +
-      "Account; Support & legal. No link to Diagnostics.",
+      "The person's own row, then twelve in three groups: Lift plan, Run " +
+      "plan, Nutrition, Shoes; Notifications, Coach voice, Units & " +
+      "appearance, Social & privacy, Apple Health, Widgets; Account, " +
+      "Support & legal. No link to Diagnostics.",
   },
   settingsPage(
     "settings-lift-plan",
@@ -947,6 +948,7 @@ export const FEATURES: Feature[] = [
     sources: [
       "src/pages/settings/SettingsAccount.tsx",
       "src/pages/settings/SettingsHealth.tsx",
+      "src/pages/settings/SettingsWidgets.tsx",
       "src/pages/settings/SettingsHiddenPosts.tsx",
       "src/pages/settings/SettingsNotifications.tsx",
       "src/pages/settings/SettingsPantry.tsx",
@@ -967,6 +969,7 @@ export const FEATURES: Feature[] = [
         ["coach-voice", "Coach voice"],
         ["units-appearance", "Units & appearance"],
         ["privacy", "Social & privacy"],
+        ["widgets", "Widgets"],
         ["hidden-posts", "Hidden posts"],
         ["health", "Apple Health"],
         ["shoes", "Shoes"],
@@ -981,7 +984,7 @@ export const FEATURES: Feature[] = [
     expected:
       "Each section opens on its own heading, with no error card: Profile, " +
       "Account, Notifications, Coach voice, Units & appearance, " +
-      "Social & privacy, Hidden posts, Apple Health, Shoes, Your pantry, Recently deleted " +
+      "Social & privacy, Widgets, Hidden posts, Apple Health, Shoes, Your pantry, Recently deleted " +
       "meals, Support & legal.",
   },
   {

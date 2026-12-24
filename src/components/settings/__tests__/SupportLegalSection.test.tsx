@@ -10,9 +10,15 @@ describe("SupportLegalSection", () => {
         <SupportLegalSection inline />
       </MemoryRouter>
     );
-    expect(
-      screen.getByRole("link", { name: /Help & support/ })
-    ).toHaveAttribute("href", expect.stringMatching(/^mailto:/));
+    expect(screen.getByRole("link", { name: /Email support/ })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^mailto:/)
+    );
+    // The written help page had no way in from anywhere in the app.
+    expect(screen.getByRole("link", { name: "Help" })).toHaveAttribute(
+      "href",
+      "/support"
+    );
     expect(
       screen.getByRole("link", { name: /Report objectionable content/ })
     ).toBeInTheDocument();

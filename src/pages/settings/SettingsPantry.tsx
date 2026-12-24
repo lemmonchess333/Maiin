@@ -26,6 +26,7 @@ import {
   type RecipeInput,
 } from "@/hooks/useFoodFavourites";
 import { formatRecipeSummary, isKeptFood } from "@/lib/recipeMath";
+import FigureField from "@/components/food/FigureField";
 import SettingsSection from "@/components/settings/SettingsSection";
 import { SettingsGroup, SettingsRow } from "@/components/settings/SettingsList";
 import { Card } from "@/components/ui/Card";
@@ -95,6 +96,9 @@ function PantryFoodSheet({
     fat: formatMacroInput(food.fat),
   });
   const [saving, setSaving] = useState(false);
+  /* Why the figures cannot be saved, said under them: a toast went after
+     four seconds, over the fields it was about. */
+  const [blocked, setBlocked] = useState<string | null>(null);
   const [warnPending, setWarnPending] = useState<{
     title: string;
     description: string;
@@ -133,7 +137,7 @@ function PantryFoodSheet({
     };
     const verdict = validateFoodEntry(changes);
     if (verdict.kind === "blocked") {
-      toast.error(verdict.reason, { id: "pantry-validation-error" });
+      setBlocked(verdict.reason);
       return;
     }
     if (verdict.kind === "warn") {
@@ -146,6 +150,25 @@ function PantryFoodSheet({
     }
     await commitSave(changes);
   };
+
+  const figureField = ({ key, label, unit }: (typeof MACRO_FIELDS)[number]) => (
+    <FigureField
+      key={key}
+      id={`pantry-${key}`}
+      type="text"
+      label={label}
+      unit={unit}
+      ariaLabel={`${label} (${unit})`}
+      value={figures[key]}
+      invalid={parsed[key] === null}
+      describedBy={invalid || blocked ? "pantry-error" : undefined}
+      disabled={saving}
+      onChange={(value) => {
+        setBlocked(null);
+        setFigures((f) => ({ ...f, [key]: value }));
+      }}
+    />
+  );
 
   return (
     <>
@@ -195,42 +218,17 @@ function PantryFoodSheet({
               className="ds-input px-3 py-3 text-base"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            {MACRO_FIELDS.map(({ key, label, unit }) => (
-              <div key={key} className="min-w-0 space-y-2">
-                <label
-                  htmlFor={`pantry-${key}`}
-                  className="text-sm font-medium text-muted-foreground"
-                >
-                  {label}
-                </label>
-                <div className="relative">
-                  <input
-                    id={`pantry-${key}`}
-                    type="text"
-                    inputMode="decimal"
-                    aria-label={`${label} (${unit})`}
-                    aria-invalid={parsed[key] === null || undefined}
-                    value={figures[key]}
-                    disabled={saving}
-                    onChange={(e) =>
-                      setFigures((f) => ({ ...f, [key]: e.target.value }))
-                    }
-                    className="ds-input py-3 pl-3 pr-12 text-base font-mono tabular-nums"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-                  >
-                    {unit}
-                  </span>
-                </div>
-              </div>
-            ))}
+          {MACRO_FIELDS.slice(0, 1).map(figureField)}
+          <div className="grid grid-cols-3 gap-2">
+            {MACRO_FIELDS.slice(1).map(figureField)}
           </div>
-          {invalid && (
-            <p role="alert" className="text-sm text-destructive-strong">
-              Enter 0 or more.
+          {(invalid || blocked) && (
+            <p
+              id="pantry-error"
+              role="alert"
+              className="text-sm text-destructive-strong"
+            >
+              {invalid ? "Enter 0 or more." : blocked}
             </p>
           )}
           <p className="text-xs text-muted-foreground">
@@ -456,9 +454,7 @@ export default function SettingsPantry() {
       <SettingsRow
         key={food.id}
         label={food.name}
-        description={
-          <span className="font-mono tabular-nums">{pantryLine(food)}</span>
-        }
+        description={pantryLine(food)}
         onClick={() => setEditing(food)}
       />
     ));
@@ -526,9 +522,21 @@ export default function SettingsPantry() {
         </div>
       )}
       {loading && shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground" role="status">
-          Loading…
-        </p>
+        <div role="status" aria-label="Loading your pantry">
+          <SettingsGroup>
+            {[0, 1, 2, 3].map((i) => (
+              <SettingsRow
+                key={i}
+                label={
+                  <span className="block h-4 w-2/5 rounded-full bg-muted" />
+                }
+                description={
+                  <span className="mt-2 block h-3 w-3/5 rounded-full bg-muted" />
+                }
+              />
+            ))}
+          </SettingsGroup>
+        </div>
       ) : pantryError && shown.length === 0 ? (
         <ErrorState
           title="Couldn’t load your pantry"
@@ -541,7 +549,8 @@ export default function SettingsPantry() {
             compact
             icon={Refrigerator}
             headline="Nothing in your pantry yet"
-            sub="Foods you log are kept here. Log one twice and it shows under Log again on Food."
+            sub="Foods you log are kept here, ready to log again in one tap."
+            action={{ label: "Log a food", href: "/food", variant: "neutral" }}
           />
         </Card>
       ) : filtered.length === 0 ? (
@@ -569,7 +578,7 @@ export default function SettingsPantry() {
           {renderRows(filtered)}
         </SettingsGroup>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-6">
           <SettingsGroup
             title="My foods & recipes"
             footer="Saved by hand and kept in your pantry permanently."

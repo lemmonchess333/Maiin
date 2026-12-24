@@ -123,6 +123,7 @@ const SETTINGS_PAGES = [
   "run-plan",
   "nutrition",
   "pantry",
+  "widgets",
   "hidden-posts",
   "recently-deleted-meals",
   "health",

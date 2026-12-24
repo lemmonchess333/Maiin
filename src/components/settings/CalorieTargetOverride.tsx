@@ -33,18 +33,18 @@ export default function CalorieTargetOverride({
   }
 
   return (
-    <div className="mt-3 pt-3 border-t border-border/50">
+    <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor="tdee-custom-target"
           className="text-sm text-muted-foreground"
         >
-          Override daily target (optional)
+          Your own daily target (optional)
         </label>
         {!!value && (
           <Button
             variant="secondary"
-            className="rounded-full px-3 text-xs shrink-0"
+            className="shrink-0"
             onClick={() => void save(undefined)}
           >
             Reset to calculated
@@ -55,11 +55,8 @@ export default function CalorieTargetOverride({
         id="tdee-custom-target-help"
         className="text-xs text-muted-foreground mt-0.5 mb-2"
       >
-        Leave blank to use calculated target of{" "}
-        <span className="font-mono tabular-nums">
-          {formatCalories(calculatedTarget)}
-        </span>{" "}
-        {CALORIE_UNIT}.
+        Leave it blank to use the plan’s{" "}
+        <span>{formatCalories(calculatedTarget)}</span> {CALORIE_UNIT}.
       </p>
       <input
         id="tdee-custom-target"
@@ -84,18 +81,15 @@ export default function CalorieTargetOverride({
           void save(next);
         }}
         placeholder={String(calculatedTarget)}
-        className="ds-input w-full font-mono tabular-nums"
+        className="ds-input w-full"
       />
       {/* Preserve the owner-approved warning, not clamping, below the
           calculated target floor. The input bounds match profile storage. */}
       {typeof value === "number" &&
         value > 0 &&
         value < MIN_TARGET_CALORIES && (
-          <p className="text-micro leading-snug mt-2 text-warning-strong">
-            Below the{" "}
-            <span className="font-mono tabular-nums">
-              {formatCalories(MIN_TARGET_CALORIES)}
-            </span>{" "}
+          <p className="text-xs mt-2 text-warning-strong">
+            Below the <span>{formatCalories(MIN_TARGET_CALORIES)}</span>{" "}
             {CALORIE_UNIT} floor Tropos uses everywhere else. Your plan keeps
             this figure. Very low targets make protein and essential fat hard to
             fit.

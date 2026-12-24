@@ -57,9 +57,7 @@ function renderSection() {
 /** The Pro row's counts line, read whole: its figures sit in their own
  *  spans, so no one text node holds "Text: 12 / 100". */
 function countsLine(): HTMLElement {
-  return screen.getByText(
-    (_, el) => el?.tagName === "P" && /^Text:/.test(el.textContent ?? "")
-  );
+  return screen.getByText((_, el) => !!el?.hasAttribute("data-ai-counts"));
 }
 
 function makeUsage(
@@ -174,7 +172,7 @@ describe("AiUsageSection — Sub1a F1b lock pin #6", () => {
     );
     const loading = renderSection();
     const lines = (root: HTMLElement) =>
-      Array.from(root.querySelectorAll("p")).map((p) => p.className);
+      Array.from(root.querySelectorAll("li .block")).map((p) => p.className);
     const whileLoading = lines(loading.container);
     const row = loading.container.querySelector("[aria-busy='true']");
     expect(row).toBeTruthy();

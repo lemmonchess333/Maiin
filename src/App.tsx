@@ -204,6 +204,9 @@ const SettingsRecentlyDeleted = lazyRetry(
 const SettingsPantry = lazyRetry(
   () => import("@/pages/settings/SettingsPantry")
 );
+const SettingsWidgets = lazyRetry(
+  () => import("@/pages/settings/SettingsWidgets")
+);
 const SettingsHiddenPosts = lazyRetry(
   () => import("@/pages/settings/SettingsHiddenPosts")
 );
@@ -901,6 +904,14 @@ function SignedInRoutes({
                             element={
                               <RouteErrorBoundary>
                                 <SettingsPantry />
+                              </RouteErrorBoundary>
+                            }
+                          />
+                          <Route
+                            path="/settings/widgets"
+                            element={
+                              <RouteErrorBoundary>
+                                <SettingsWidgets />
                               </RouteErrorBoundary>
                             }
                           />

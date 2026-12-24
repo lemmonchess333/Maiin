@@ -207,6 +207,13 @@ on, it is a solid line and no shadow. One line stands between two rows:
 `row-divider`, half a pixel in light, from where the words start to 16 px short
 of the card's edge.
 
+A Settings page is groups of rows and nothing else (`SettingsGroup`,
+`SettingsItem`, `SettingsRow`), 24 px apart, each group under its heading. A
+row that opens a page of ours has a chevron right; one that opens under itself
+has a chevron down; one that leaves the app has none. What a page is for comes
+first and largest: Nutrition leads with the target in use. A mistake is said
+under its field, not in a toast (`settingsRows.test.ts`).
+
 Shadows flip automatically between light drop-shadows and dark lit rims
 (`tokens.css`). Never use raw `shadow-card` (Tailwind no-op trap) or ad-hoc
 `shadow-[...]` drop shadows.
