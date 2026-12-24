@@ -4,6 +4,15 @@ import ShareCardRenderer, {
   type ShareCardRenderData,
 } from "@/components/share/ShareCardRenderer";
 import { formArtCutoutUrl, getFormArtCutout } from "@/lib/formArtCutouts";
+import { shareCardLifts } from "@/lib/shareCard/liftRows";
+import { TrainingRecapPages } from "@/components/review/TrainingRecapStory";
+import {
+  monthPeriod,
+  yearPeriod,
+  type RecapBest,
+  type RecapPeriod,
+  type TrainingRecap,
+} from "@/lib/trainingRecap";
 import type { ProgramExercise } from "@/features/program/programTypes";
 import type { SetPR } from "@/lib/prTracking";
 import type { PostMoment } from "@/lib/postMoments";
@@ -26,10 +35,11 @@ import type {
  * calm summary of a routine session (`?state=lift-routine`).
  * `?state=share-…` renders the share card itself at half size, as a story
  * unless `format=square`, on the brand's stage unless `background` names
- * another (`dark`, `transparent`, `photo`); the photo is a welcome
+ * another (`colour`, `transparent`, `photo`); the photo is a welcome
  * photograph, or plain white with `photo=white`, the brightest ground the
  * card's words can meet; `best=longest` makes the run's card a longest
- * run. `volume=` sets a lift's total, for a long figure ("12,400",
+ * run. `?state=recap-month`, `recap-year` and `recap-thin` (under four
+ * sessions) draw a month's or a year's recap. `volume=` sets a lift's total, for a long figure ("12,400",
  * "123,456"). The run's registers are captured from real saves
  * (finish-screens.capture.spec.ts).
  */
@@ -204,7 +214,98 @@ function shareData(
     artSrc: row ? formArtCutoutUrl(row) : undefined,
     totalVolumeKg: Number(params.get("volume")) || PULL_A_VOLUME,
     exerciseCount: 4,
+    // `rows=0` draws the card a session with no exercise list has.
+    ...(params.get("rows") === "0"
+      ? {}
+      : {
+          lifts: shareCardLifts(
+            PULL_A.map((exercise, i) => ({
+              name: exercise.name,
+              exerciseId: exercise.exerciseId,
+              bestWeight: PULL_A_SETS[i][0].weight,
+              bestReps: PULL_A_SETS[i][0].reps,
+            })),
+            state === "share-lift-best" ? ["Barbell Row"] : []
+          ),
+        }),
     durationSec: 41 * 60,
+  };
+}
+
+/* A month of a hybrid plan: Monday, Wednesday and Thursday lifts, Tuesday
+   and Saturday runs, and one day of both. */
+function recapFixture(state: string): {
+  period: RecapPeriod;
+  recap: TrainingRecap;
+} {
+  const year = state === "recap-year";
+  const thin = state === "recap-thin";
+  const period = year ? yearPeriod(2026) : monthPeriod("2026-11-15");
+  const days: TrainingRecap["days"] = {};
+  for (let d = 1; d <= 30; d++) {
+    const weekday = (d + 5) % 7; // 1 November 2026 is a Sunday
+    const lift = [0, 2, 3].includes(weekday);
+    const run = [1, 5].includes(weekday) || d === 18;
+    if ((lift || run) && (!thin || d < 4))
+      days[`2026-11-${String(d).padStart(2, "0")}`] = { lift, run };
+  }
+  const sessions = Object.values(days).reduce(
+    (sum, day) => sum + Number(day.lift) + Number(day.run),
+    0
+  );
+  const lift = (
+    exerciseName: string,
+    exerciseId: string,
+    weight: number,
+    reps: number,
+    before: number
+  ): RecapBest => ({
+    key: exerciseId,
+    best: {
+      exerciseId,
+      exerciseName,
+      weight,
+      reps,
+      date: "2026-11-23",
+      previous: { weight: before, reps, date: "2026-10-29" },
+    },
+    was: before / weight,
+  });
+  return {
+    period,
+    recap: {
+      sessions: year ? 212 : sessions,
+      lifts: year ? 131 : 13,
+      runs: year ? 81 : 9,
+      sessionsBefore: year ? null : 18,
+      metres: year ? 612_400 : thin ? 5200 : 134_100,
+      tonnageKg: year ? 812_340 : thin ? 4100 : 96_410,
+      days,
+      months: Array.from({ length: 12 }, (_, i) => ({
+        lifts: i < 2 ? 0 : 8 + ((i * 5) % 7),
+        runs: i < 1 ? 0 : 4 + ((i * 3) % 6),
+      })),
+      bestCount: thin ? 0 : 5,
+      bests: thin
+        ? []
+        : [
+            lift("Barbell Row", "barbell-row", 82.5, 5, 75),
+            {
+              key: "run",
+              best: {
+                kind: "run",
+                metric: "fastestEffort",
+                meters: 5000,
+                seconds: 1450,
+                date: "2026-11-14",
+                previous: { meters: 5000, seconds: 1522, date: "2026-10-10" },
+              },
+              was: 1450 / 1522,
+            },
+            lift("Dumbbell Romanian Deadlift", "db-rdl", 40, 8, 37.5),
+            lift("Lat Pulldown", "lat-pulldown", 62.5, 10, 60),
+          ],
+    },
   };
 }
 
@@ -212,6 +313,15 @@ export default function FinishLab() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const state = params.get("state") ?? "lift-best";
+
+  if (state.startsWith("recap-")) {
+    return (
+      <TrainingRecapPages
+        {...recapFixture(state)}
+        onClose={() => navigate("/")}
+      />
+    );
+  }
 
   if (state.startsWith("share-")) {
     // Half the card's 1080 px, drawn at that size for the shutter.

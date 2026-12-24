@@ -77,7 +77,9 @@ function MedalSheetBody({
   const reduce = useReducedMotion();
   const face = medalFace(medal, liftUnit, distanceUnit);
   const value = medalValueParts(medal, liftUnit, distanceUnit);
-  const valueLabel = value.unit ? `${value.figure} ${value.unit}` : value.figure;
+  const valueLabel = value.unit
+    ? `${value.figure} ${value.unit}`
+    : value.figure;
   const goal = medalGoalLine(medal, liftUnit, distanceUnit);
   return (
     <div className="px-4 pt-4 pb-6 space-y-4 overflow-y-auto">
@@ -112,7 +114,7 @@ function MedalSheetBody({
         <p className="text-small font-semibold text-foreground">
           {MEDAL_TIER_LABEL[medal.tier]}
         </p>
-        <p className="text-h2 font-extrabold font-figure tabular-nums leading-tight text-foreground break-words">
+        <p className="text-h2 font-extrabold font-figure text-foreground break-words">
           {value.figure}
           {value.unit && (
             <span className="font-sans text-base font-semibold text-muted-foreground">

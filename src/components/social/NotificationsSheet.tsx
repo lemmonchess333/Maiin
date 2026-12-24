@@ -28,6 +28,8 @@ import type {
 import { notificationTarget } from "@/lib/notificationTarget";
 import { useFollowRequests } from "@/hooks/useFollowRequests";
 import FollowRequestAnswer from "@/components/social/FollowRequestAnswer";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 /**
  * The in-app notification tray (kudos / comment / follow / milestone).
@@ -167,7 +169,7 @@ export default function NotificationsSheet({
 
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title="Notifications">
-      <div className="overflow-y-auto min-h-0 px-4 pb-6">
+      <div className="overflow-y-auto min-h-0 px-[16px] pb-6">
         {loading ? (
           <div className="flex justify-center py-10">
             <Spinner />
@@ -193,7 +195,7 @@ export default function NotificationsSheet({
             sub="Props and comments on your sessions, and news from your circles and spaces, show up here."
           />
         ) : (
-          <ul className="divide-y divide-border/40">
+          <ul>
             {items.map((n) => {
               const { Icon, color } = TYPE_ICON[n.type] ?? {
                 Icon: Bell,
@@ -204,7 +206,10 @@ export default function NotificationsSheet({
               return (
                 /* The answers sit beside the row's button, never in it;
                    at large text they wrap under it. */
-                <li key={n.id} className="flex flex-wrap items-center gap-x-3">
+                <li
+                  key={n.id}
+                  className="row-divider flex flex-wrap items-center gap-x-3 [--row-start:32px] [--row-end:0px]"
+                >
                   <button
                     type="button"
                     onClick={() => {
@@ -217,7 +222,10 @@ export default function NotificationsSheet({
                         navigate(target.to);
                       }
                     }}
-                    className="flex min-h-[44px] min-w-[min(12em,100%)] flex-1 items-center gap-3 py-3 text-left active:scale-[0.99] transition-transform"
+                    className={cn(
+                      "flex min-h-[44px] min-w-[min(12em,100%)] flex-1 items-center gap-3 py-3 text-left",
+                      PRESS_CARD
+                    )}
                   >
                     <Icon
                       className="size-5 shrink-0"

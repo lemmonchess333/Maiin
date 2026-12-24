@@ -692,7 +692,7 @@ test.describe("large text", () => {
       await ready(
         page,
         page
-          .getByText("Nothing from people you follow yet")
+          .getByText("Nobody you follow has posted yet")
           .or(page.getByText("You don’t follow anyone yet"))
           .or(
             page

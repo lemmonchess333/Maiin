@@ -13,6 +13,7 @@ import {
   type Challenge,
   type ChallengeParticipant,
 } from "./useChallenges";
+import { joinFacts } from "@/utils/formatters";
 
 /**
  * A challenge the person has joined, as a row in Together's This week:
@@ -57,7 +58,7 @@ export default function JoinedChallengeRow({
   const medal = rowMedalFace(challenge, progress, liftUnit, distanceUnit);
 
   return (
-    <li className="relative flex items-center gap-[12px] p-3">
+    <li className="row-divider flex items-center gap-[12px] p-3 [--row-start:calc(0.75rem+48px)]">
       <button
         type="button"
         aria-haspopup="dialog"
@@ -70,7 +71,7 @@ export default function JoinedChallengeRow({
       {medal ? (
         <MedalArt {...medal} size={36} className="shrink-0" />
       ) : (
-        <SportIconTile sport={sport} />
+        <SportIconTile sport={sport} className="size-[36px]" />
       )}
       <div className="min-w-0 flex-1 space-y-2 pointer-events-none">
         <div>
@@ -78,9 +79,7 @@ export default function JoinedChallengeRow({
             {challenge.name}
           </p>
           <p className="text-xs text-muted-foreground leading-snug">
-            <InlineNumerals>
-              {timeLeft ? `${line} · ${timeLeft}` : line}
-            </InlineNumerals>
+            <InlineNumerals>{joinFacts([line, timeLeft])}</InlineNumerals>
           </p>
         </div>
         <div

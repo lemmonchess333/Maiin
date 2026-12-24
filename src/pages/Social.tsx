@@ -23,9 +23,8 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { lazyRetry } from "@/lib/lazyRetry";
-const NotificationsSheet = lazyRetry(
-  () => import("@/components/social/NotificationsSheet")
-);
+import { useLoadAhead } from "@/hooks/useLoadAhead";
+import { loadShareCardSheet } from "@/components/share/loadShareCardSheet";
 import { shouldShowFollowingFeed } from "@/lib/socialGates";
 import PageShell from "@/components/ui/PageShell";
 import { useBackDismiss } from "@/lib/backDismiss";
@@ -45,7 +44,15 @@ import type {
 } from "../components/social/views/socialTabs";
 export type { SocialTab, FeedSubTab };
 
+const loadNotifications = () =>
+  import("@/components/social/NotificationsSheet");
+const NotificationsSheet = lazyRetry(loadNotifications);
+/* The bell is on both tabs, a feed card's Share on one: both are ready
+   before the first tap. */
+const SHEETS_AHEAD = [loadNotifications, loadShareCardSheet];
+
 export default function Social() {
+  useLoadAhead(SHEETS_AHEAD);
   const uid = useUid();
   const {
     count: followingCount,
@@ -297,7 +304,7 @@ export default function Social() {
               }}
             />
             {notifications.unreadCount > 0 && (
-              <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-caption font-bold font-mono tabular-nums text-primary-foreground pointer-events-none bg-primary-strong">
+              <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-caption font-bold text-primary-foreground pointer-events-none bg-primary-strong">
                 {notifications.unreadCount > 9
                   ? "9+"
                   : notifications.unreadCount}

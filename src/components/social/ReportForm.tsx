@@ -22,6 +22,8 @@
  * first tap as a tap outside itself and closes).
  */
 import { useState } from "react";
+import { PRESS_CARD, optionTile } from "@/components/ui/buttonClasses";
+import { OptionMark } from "@/components/ui/OptionMark";
 import SectionLabel from "@/components/ui/SectionLabel";
 import {
   blockUser,
@@ -34,7 +36,7 @@ import { useHiddenActivities } from "@/hooks/useHiddenActivities";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { toast } from "@/lib/toast";
 import { REPORT_CATEGORY_OPTIONS as CATEGORIES } from "@/lib/reportCategories";
-import { Flag, Check } from "lucide-react";
+import { Flag } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
@@ -186,14 +188,13 @@ export default function ReportForm({
                   setSubReason(null);
                 }}
                 className={cn(
-                  "w-full min-h-11 text-left px-3 py-2.5 rounded-lg text-sm border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                  "motion-safe:transition-colors",
-                  isSelected
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "border-border/50 bg-muted chip-edge text-muted-foreground hover:bg-muted/80 dark:border-transparent"
+                  optionTile(isSelected),
+                  "flex w-full min-h-[48px] items-center justify-between gap-3 text-left px-3.5 py-2.5 rounded-xl text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  "motion-safe:transition-colors"
                 )}
               >
                 {c.label}
+                <OptionMark picked={isSelected} />
               </button>
             );
           })}
@@ -228,7 +229,7 @@ export default function ReportForm({
                     "motion-safe:transition-colors",
                     isSelected
                       ? "bg-primary-strong text-primary-foreground"
-                      : "bg-muted chip-edge text-muted-foreground"
+                      : "bg-muted chip-edge text-foreground"
                   )}
                 >
                   {sr}
@@ -257,7 +258,7 @@ export default function ReportForm({
             rows={3}
             maxLength={FREEFORM_MAX}
           />
-          <p className="text-caption text-muted-foreground text-right mt-0.5 font-mono tabular-nums">
+          <p className="text-caption text-muted-foreground text-right mt-0.5">
             {freeform.length} / {FREEFORM_MAX}
           </p>
         </div>
@@ -292,7 +293,12 @@ export default function ReportForm({
       ) : null}
 
       <div className="flex gap-2 mt-4">
-        <Button onClick={onClose} variant="secondary" className="flex-1">
+        <Button
+          onClick={onClose}
+          variant="secondary"
+          on="page"
+          className="flex-1"
+        >
           Cancel
         </Button>
         <Button
@@ -332,24 +338,11 @@ function ActionCheckbox({
         onChange(!checked);
       }}
       className={cn(
-        "w-full min-h-11 flex items-start gap-3 px-3 py-2.5 rounded-lg border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-        "motion-safe:transition motion-safe:active:scale-[0.99]",
-        checked
-          ? "border-primary/30 bg-primary/5"
-          : "border-border/50 bg-card hover:bg-muted/30 surface-flat dark:border-transparent"
+        "w-full min-h-[48px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        PRESS_CARD,
+        optionTile(checked)
       )}
     >
-      <span
-        className={cn(
-          "mt-0.5 size-4 rounded shrink-0 inline-flex items-center justify-center border",
-          checked
-            ? "bg-primary-strong border-primary-strong text-primary-foreground"
-            : "border-border"
-        )}
-        aria-hidden="true"
-      >
-        {checked ? <Check className="size-3" strokeWidth={3} /> : null}
-      </span>
       <span className="flex-1 min-w-0">
         <span className="block text-sm font-medium text-foreground">
           {label}
@@ -358,6 +351,7 @@ function ActionCheckbox({
           {description}
         </span>
       </span>
+      <OptionMark picked={checked} />
     </button>
   );
 }

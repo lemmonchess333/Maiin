@@ -1,10 +1,11 @@
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { m } from "framer-motion";
-import { Eye, EyeOff, ImagePlus, Share2 } from "lucide-react";
+import { Eye, EyeOff, ImagePlus, Share } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
+import { PRESS_BUTTON } from "@/components/ui/buttonClasses";
 import { Collapse } from "@/components/ui/Collapse";
 import { Toggle } from "@/components/ui/Toggle";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
@@ -33,6 +34,7 @@ import { appInviteUrl } from "@/lib/publicLinks";
 import type { SharedCardSources } from "@/lib/sharedCardShare";
 import type { SheetCardLinks } from "@/lib/sharedCardCalls";
 import type { GPSPoint } from "@/lib/gps";
+import type { ShareCardLift } from "@/lib/shareCard/liftRows";
 import type { FinishTone } from "@/lib/finishMoment";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
@@ -41,8 +43,9 @@ import { useLiftUnit } from "@/hooks/useLiftUnit";
  * ShareCardSheet (SOCIAL S1, PR3) — the customization + export surface.
  *
  * Wraps ShareCardRenderer behind a bottom sheet: a scaled live preview, a
- * format toggle (Story / Square), a background picker (Brand / Dark /
- * Transparent), per-stat eye toggles, and Export. A second copy of the
+ * format toggle (Story / Square), a background picker (Dark / Colour /
+ * Clear / Photo), per-stat eye toggles, and Export, which stays in view
+ * under them. A second copy of the
  * renderer is mounted offscreen at full 1080-px size as the rasterisation
  * source; html-to-image captures THAT, not the scaled preview.
  *
@@ -100,6 +103,8 @@ export interface ShareCardSheetData {
   exerciseCount?: number;
   prCount?: number;
   prExercise?: string;
+  /** The session's lifts, its bests first (`shareCardLifts`). */
+  lifts?: ShareCardLift[];
   // NUTRITION
   calories?: number;
   calorieTarget?: number;
@@ -121,7 +126,7 @@ const STAT_LABELS: StatLabels = {
   elevation: "Elev",
   volume: "Volume",
   exercises: "Exercises",
-  prs: "PRs",
+  prs: "Bests",
   liftVolume: "Lift",
   runDistance: "Run",
   totalTime: "Time",
@@ -297,6 +302,7 @@ export function ShareCardSheet({
     exerciseCount: data.exerciseCount,
     prCount: data.prCount,
     prExercise: data.prExercise,
+    lifts: data.lifts,
     calories: data.calories,
     calorieTarget: data.calorieTarget,
     protein: data.protein,
@@ -311,7 +317,7 @@ export function ShareCardSheet({
     statHasData(k, data)
   );
 
-  const previewW = 240;
+  const previewW = format === "story" ? 208 : 240;
   const cardW = 1080;
   const cardH = format === "story" ? 1920 : 1080;
   const scale = previewW / cardW;
@@ -435,13 +441,13 @@ export function ShareCardSheet({
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 space-y-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-4 space-y-4">
         {/* Scaled live preview (the offscreen capture node is separate) */}
         <div className="flex justify-center">
           <m.div
             data-testid="share-preview-frame"
             data-transparent={background === "transparent" ? "true" : undefined}
-            className="rounded-2xl overflow-hidden card-shadow"
+            className="rounded-2xl overflow-hidden card-shadow dark:ring-1 dark:ring-white/12"
             animate={{ height: cardH * scale }}
             transition={
               reducedMotion
@@ -492,8 +498,8 @@ export function ShareCardSheet({
             if (v === "photo") fileInputRef.current?.click();
           }}
           options={[
-            { value: "brand", label: "Brand" },
-            { value: "dark", label: "Dark" },
+            { value: "brand", label: "Dark" },
+            { value: "colour", label: "Colour" },
             { value: "transparent", label: "Clear" },
             { value: "photo", label: "Photo" },
           ]}
@@ -547,7 +553,8 @@ export function ShareCardSheet({
                   onClick={() => handleToggle(key)}
                   aria-pressed={visible}
                   className={cn(
-                    "flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-medium active:scale-[0.97] transition chip-edge",
+                    "flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-medium chip-edge",
+                    PRESS_BUTTON,
                     visible
                       ? "bg-segment-selected text-segment-selected-foreground"
                       : "bg-muted text-muted-foreground"
@@ -568,7 +575,7 @@ export function ShareCardSheet({
         {/* Public link disclosure (Soc17): make explicit that sharing creates
             an unlisted web page anyone with the link can open, and allow
             image-only sharing without creating a link. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-muted p-3 chip-edge">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-card p-3 surface-flat dark:bg-muted dark:chip-edge">
           <div className="min-w-[min(100%,10em)] flex-1">
             <p className="text-sm font-medium text-foreground">
               Include a public link
@@ -589,21 +596,25 @@ export function ShareCardSheet({
           />
         </div>
 
-        <Button
-          variant="primary"
-          fullWidth
-          loading={exporting}
-          onClick={handleExport}
-          leftIcon={<Share2 className="size-4" />}
-        >
-          {exporting ? "Preparing…" : "Share"}
-        </Button>
-
         {extras && (
           <div className="space-y-2 border-t border-border/50 pt-4">
             {extras}
           </div>
         )}
+      </div>
+
+      {/* Under the choices and always in view: a card is good to send as it
+          opens, and Share was a screen's scroll below it. */}
+      <div className="shrink-0 px-[16px] pt-2 pb-4">
+        <Button
+          variant="primary"
+          fullWidth
+          loading={exporting}
+          onClick={handleExport}
+          leftIcon={<Share className="size-4" aria-hidden="true" />}
+        >
+          {exporting ? "Preparing…" : "Share"}
+        </Button>
       </div>
 
       {/* Offscreen full-size rasterisation source */}

@@ -39,9 +39,7 @@ import {
 import { Link } from "react-router-dom";
 import {
   Check,
-  Dumbbell,
   Flag,
-  Footprints,
   Heart,
   Medal,
   Mountain,
@@ -60,25 +58,31 @@ import {
   searchKey,
   searchSpaces,
 } from "./spaceSearch";
-import { THEME } from "@/lib/theme";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import { localDateString } from "@/lib/dateHelpers";
 import { formatRaceEventDate } from "./raceDates";
 import { FILLING_UP, roomPeople } from "@/lib/fillingUp";
-import { SPACE_ACCENT_HEX } from "./spaceAccent";
+import {
+  LiftIcon,
+  RunIcon,
+  type TroposIcon,
+} from "@/components/icons/TroposIcons";
+import { dataColour } from "@/lib/theme";
 import { SPACE_MEMBER_COUNT_MIN_VISIBLE, type SpaceDef } from "./spaceDefs";
 import {
   useSpacesDirectory,
   type SpaceDirectoryEntry,
 } from "./useSpacesDirectory";
+import { PRESS_CARD, PRESS_PHOTO } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
-const ICON_MAP: Record<string, LucideIcon> = {
+const ICON_MAP: Record<string, LucideIcon | TroposIcon> = {
   sprout: Sprout,
   zap: Zap,
   heart: Heart,
-  footprints: Footprints,
+  footprints: RunIcon,
   mountain: Mountain,
-  dumbbell: Dumbbell,
+  dumbbell: LiftIcon,
   medal: Medal,
   plane: Plane,
   flag: Flag,
@@ -94,6 +98,13 @@ const ACCENT_INK: Record<SpaceDef["accent"], string> = {
   lifting: "hsl(var(--lifting-strong))",
   brand: "hsl(var(--lifting-strong))",
 };
+
+/* A Space's own colour on its photo-less band, as the theme has it. */
+const ACCENT = {
+  running: "running",
+  lifting: "lifting",
+  brand: "lifting",
+} as const satisfies Record<SpaceDef["accent"], string>;
 
 /* An interest Space is a smaller card than a race: its name and one line
    are all it carries, and the row shows more of them at once. */
@@ -111,7 +122,7 @@ function SpaceCard({
 }) {
   const { def, memberCount, joined } = entry;
   const photo = spaceEditorialImage(def.id);
-  const accent = SPACE_ACCENT_HEX[def.accent];
+  const accent = (alpha?: number) => dataColour(ACCENT[def.accent], alpha);
   const Icon = ICON_MAP[def.icon] ?? Users;
   const people = roomPeople(memberCount, SPACE_MEMBER_COUNT_MIN_VISIBLE);
   const event = def.kind === "race" ? def.event : undefined;
@@ -119,8 +130,12 @@ function SpaceCard({
   return (
     <Link
       to={`/space/${def.id}`}
-      className={`relative shrink-0 snap-start rounded-2xl overflow-hidden surface-flat active:scale-[0.98] transition-transform ${CARD_SIZE[size].box}`}
-      style={photo ? undefined : { backgroundColor: `${accent}14` }}
+      className={cn(
+        "relative shrink-0 snap-start rounded-2xl overflow-hidden surface-flat",
+        CARD_SIZE[size].box,
+        photo ? PRESS_PHOTO : PRESS_CARD
+      )}
+      style={photo ? undefined : { backgroundColor: accent(0.08) }}
     >
       {/* Every photo card on the one dark shade (PhotoCaption's scrim),
           with no tint of its own, so the white words read alike on each. */}
@@ -135,7 +150,11 @@ function SpaceCard({
         <Icon
           size={96}
           className="absolute -right-3 -bottom-4"
-          style={{ color: accent, opacity: 0.16, transform: "rotate(-10deg)" }}
+          style={{
+            color: accent(),
+            opacity: 0.16,
+            transform: "rotate(-10deg)",
+          }}
           aria-hidden
         />
       )}
@@ -188,12 +207,7 @@ function SpaceCard({
                 {people === "fillingUp" ? (
                   <span>{FILLING_UP}</span>
                 ) : (
-                  <span>
-                    <span className="font-mono tabular-nums">
-                      {people?.count.toLocaleString()}
-                    </span>{" "}
-                    members
-                  </span>
+                  <span>{people?.count.toLocaleString()} members</span>
                 )}
               </>
             )}
@@ -217,7 +231,7 @@ function SpaceCard({
           style={
             photo
               ? undefined
-              : { background: `${accent}1F`, color: ACCENT_INK[def.accent] }
+              : { background: accent(0.12), color: ACCENT_INK[def.accent] }
           }
         >
           <span>
@@ -236,7 +250,7 @@ function SpaceCard({
           style={
             photo
               ? undefined
-              : { background: `${accent}1F`, color: ACCENT_INK[def.accent] }
+              : { background: accent(0.12), color: ACCENT_INK[def.accent] }
           }
         >
           <Check className="size-3" aria-hidden />
@@ -295,18 +309,21 @@ function CardRow({
  *  and city or its tagline. */
 function SpaceSearchRow({ def }: { def: SpaceDef }) {
   const photo = spaceEditorialImage(def.id);
-  const accent = SPACE_ACCENT_HEX[def.accent];
+  const accent = (alpha?: number) => dataColour(ACCENT[def.accent], alpha);
   const Icon = ICON_MAP[def.icon] ?? Users;
   const event = def.kind === "race" ? def.event : undefined;
   const past = event ? event.dateKey < localDateString() : false;
   return (
     <Link
       to={`/space/${def.id}`}
-      className="flex items-center gap-3 min-h-14 rounded-xl bg-card surface-flat p-3 active:scale-[0.98] transition-transform"
+      className={cn(
+        "flex items-center gap-3 min-h-14 rounded-xl bg-card surface-flat p-3",
+        PRESS_CARD
+      )}
     >
       <span
         className="relative size-11 shrink-0 overflow-hidden rounded-lg"
-        style={photo ? undefined : { background: `${accent}26` }}
+        style={photo ? undefined : { background: accent(0.15) }}
         aria-hidden
       >
         {photo ? (
@@ -314,12 +331,12 @@ function SpaceSearchRow({ def }: { def: SpaceDef }) {
         ) : (
           <Icon
             className="absolute inset-0 m-auto size-5"
-            style={{ color: accent }}
+            style={{ color: accent() }}
           />
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold leading-tight text-foreground line-clamp-2 break-words">
+        <span className="block text-sm font-semibold text-foreground line-clamp-2 break-words">
           {def.name}
         </span>
         <span className="mt-0.5 block text-micro text-muted-foreground truncate">
@@ -451,7 +468,7 @@ export default function SpacesDirectory() {
             <EmptyState
               compact
               icon={Flag}
-              accent={THEME.running}
+              accent={dataColour("running")}
               headline="No matching races"
               sub="Try another country or distance."
               action={{

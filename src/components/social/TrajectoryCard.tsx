@@ -79,7 +79,7 @@ export default function TrajectoryCard({
           <div className="flex flex-wrap items-baseline gap-2 mb-3">
             <span className="inline-flex items-baseline gap-1.5">
               <span
-                className="text-3xl font-figure tabular-nums font-extrabold"
+                className="text-3xl font-figure font-extrabold"
                 style={{ color: THEME.chrome.text }}
               >
                 {thisWeek.sessions}
@@ -139,7 +139,7 @@ export default function TrajectoryCard({
               <SectionLabel>Running</SectionLabel>
               {/* Stored in km, shown in the reader's unit, as the lift
                   column beside it is. */}
-              <p className="text-sm font-mono tabular-nums font-bold mt-0.5">
+              <p className="text-sm font-bold mt-0.5">
                 {storedKmLabel(thisWeek.km, distanceUnit, false, 1)}{" "}
                 <span className="text-xs text-muted-foreground font-normal">
                   {distanceUnitLabel(distanceUnit)}
@@ -148,7 +148,7 @@ export default function TrajectoryCard({
             </div>
             <div className="flex-1">
               <SectionLabel>Lifting</SectionLabel>
-              <p className="text-sm font-mono tabular-nums font-bold mt-0.5">
+              <p className="text-sm font-bold mt-0.5">
                 {Math.round(
                   liftVolumeIn(thisWeek.kg, liftUnit)
                 ).toLocaleString()}{" "}

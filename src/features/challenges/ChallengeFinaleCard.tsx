@@ -18,6 +18,8 @@ import { useLiftUnit } from "@/hooks/useLiftUnit";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import MedalSheet from "./MedalSheet";
 import { medalFromChallenge } from "./medals";
+import { PRESS_ROUND } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 
 const TIER_LABELS: Record<ChallengeTier, string> = {
   bronze: "Bronze",
@@ -104,33 +106,29 @@ export function ChallengeFinaleCard({
                   {TIER_LABELS[tier]}
                 </span>
                 ,{" "}
-                <span className="font-mono tabular-nums">
-                  {formatValue(
-                    challenge.metric,
-                    myProgress.currentValue,
-                    liftUnit,
-                    distanceUnit
-                  )}
-                </span>
+                {formatValue(
+                  challenge.metric,
+                  myProgress.currentValue,
+                  liftUnit,
+                  distanceUnit
+                )}
               </>
             ) : (
               <>
                 You logged{" "}
-                <span className="font-mono tabular-nums">
-                  {formatValue(
-                    challenge.metric,
-                    myProgress.currentValue,
-                    liftUnit,
-                    distanceUnit
-                  )}
-                </span>
+                {formatValue(
+                  challenge.metric,
+                  myProgress.currentValue,
+                  liftUnit,
+                  distanceUnit
+                )}
               </>
             )}
             {/* A place among three or more, as the live card's count waits
                 for three: "#1 of 1" ranks nobody. */}
             {rankIdx >= 0 && challenge.participantCount >= 3 && (
               <>
-                {" · "}
+                {"\u00A0· "}
                 <span className="font-mono tabular-nums">
                   #{leaderboard[rankIdx].rank ?? rankIdx + 1}
                 </span>{" "}
@@ -159,7 +157,10 @@ export function ChallengeFinaleCard({
             dismiss();
           }}
           aria-label="Dismiss challenge result"
-          className="size-11 -m-2 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0"
+          className={cn(
+            "size-11 -m-2 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary shrink-0",
+            PRESS_ROUND
+          )}
         >
           <X className="size-4" />
         </button>

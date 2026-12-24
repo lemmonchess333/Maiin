@@ -36,7 +36,7 @@ export default function ChallengeRow({
   const medal = rowMedalFace(challenge, null, liftUnit, distanceUnit);
 
   return (
-    <li>
+    <li className="row-divider [--row-start:calc(0.75rem+48px)] @max-[14em]:[--row-start:0.75rem]">
       <button
         type="button"
         aria-haspopup="dialog"
@@ -56,7 +56,7 @@ export default function ChallengeRow({
         ) : (
           <SportIconTile
             sport={challengeSport(challenge.metric)}
-            className="@max-[14em]:hidden"
+            className="size-[36px] @max-[14em]:hidden"
           />
         )}
         <span className="min-w-0 flex-1">
