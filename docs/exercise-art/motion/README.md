@@ -1,4 +1,4 @@
-# Home's hero animations
+# A lift in motion: Home's hero and the form guide
 
 Home's session hero plays its picture as a flipbook: the runner running on
 the spot, or the day's lead lift doing one rep. It plays about five seconds
@@ -8,7 +8,34 @@ and never moves under Reduce Motion. Code: `src/components/home/HeroMotion.tsx`,
 `src/lib/heroMotion.ts`; the registry `src/lib/heroMotion.data.ts` is
 generated, never edited by hand.
 
-## Which lifts need one
+**The form guide plays them too (23 December 2026).** A lift with a
+flipbook does its rep there on a loop, about 3.4 seconds long
+(`FORM_MOTION_FPS`), instead of stepping through six drawings:
+`src/hooks/useFormClip.ts` in `ExerciseFormFrames.tsx`. The six drawings
+stay what the steps' words are about, so the guide rests on them: Previous,
+Next, the arrow keys and a tapped step end on the drawing, and a drag moves
+through every frame between. Under Reduce Motion, or when the flipbook does
+not load, the guide is as it was.
+
+`src/lib/formMotion.data.ts` says where a flipbook sits over its drawings
+and which frame shows each step. It is generated, after a flipbook is made
+or a set redrawn:
+
+```
+npx tsx scripts/art/form-motion.ts --review fit.png
+```
+
+Look at the review picture before committing: each row is a lift's six
+drawings, the frame picked for each, and the two over each other. A
+flipbook that shows another angle or range than its drawings goes in
+`KEEPS_FRAMES` there, with the reason. The deadlift is the only one: its
+flipbook is from the front and its guide from behind.
+
+**When a set is redrawn, recoloured or put in another order,** its flipbook
+still shows the old drawing. Put the lift in `KEEPS_FRAMES`, run the script,
+and take it out again once its flipbook is made from the new drawings.
+
+## Which lifts Home needs
 
 Every exercise `sessionLeadIndex` can pick for a generated plan. A sweep of
 `freshLiftWeek` over every setup answer (1 to 6 lift days, five goals, three
@@ -73,6 +100,38 @@ pulldown leads none.
 
 3. **Check each rep by eye** at both ends before committing: lockout, full
    extension, the bar to the chest. Send the owner the preview.
+
+## The rest of the form guides
+
+**On hold (owner, 23 December 2026).** No clip is made until the drawings
+are right and in one style. The review of that day wants 32 redrawn and 18
+more on this list patched; those carry `blocked` with the reason, and
+`form-clips.py` refuses them. Once a new drawing ships, look at its pair
+again, then delete the line.
+
+`form-clips.json` lists the other 128, the most certain first, each with
+its first and last drawing, the clip's shape and a prompt each way. The
+pairs were picked by looking at the drawings (23 December 2026). Ten stay
+drawings, with the reason beside each. `formClips.test.ts` keeps the list
+whole when an exercise is added.
+
+```
+GEMINI_API_KEY=… python3 scripts/art/form-clips.py --out clips \
+  --max-dollars 5 --tier 1 --limit 5 --dry-run
+```
+
+It never passes `--max-dollars` or the 40 calls a day over all its runs,
+carries on where it stopped, and marks a clip that zooms, dips or runs past
+its end. Look at every clip all the same: it cannot see a face or a third
+arm. One take of the 73 lifts that are not blocked is 175 clips, about
+9 minutes of video and $36.75; of all 118, 282 clips, 14 minutes and $59.22.
+
+**Sizes, measured on the 24 lifts' flipbooks.** A sheet is 646 KB on
+average, the same frames as H.264 95 KB, HEVC 85 KB and VP9 with alpha
+284 KB. At the source's own 24 frames a second and 540 px wide, H.264 is
+about 150 KB a rep, or 340 KB with a key frame every six frames, which
+dragging through a rep needs. The guide's stage is always dark and its
+drawings already sit on black, so a video there needs no alpha.
 
 The runner (`run-easy`) was made from one clip with its drawing as both the
 first and last frame, looped on one stride where two frames match.

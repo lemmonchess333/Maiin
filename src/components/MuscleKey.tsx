@@ -43,7 +43,7 @@ function Row({
 }) {
   if (names.length === 0) return null;
   return (
-    <div className="flex items-baseline gap-2">
+    <div className="flex flex-wrap items-baseline gap-x-2">
       <span className="flex shrink-0 items-center gap-1.5">
         <span
           aria-hidden="true"
@@ -52,7 +52,9 @@ function Row({
         />
         <span className="text-micro text-muted-foreground">{label}</span>
       </span>
-      <span className="text-small text-foreground/85">
+      {/* As wide as its longest word at least, so it goes under the label
+          only where that word would run off the card (320 px, 2× text). */}
+      <span className="w-min flex-auto text-small text-foreground/85">
         {names.map(titleCaseMuscle).join(", ")}
       </span>
     </div>

@@ -51,11 +51,13 @@ export type Target =
         | "dialog"
         | "group"
         | "heading"
+        | "img"
         | "link"
         | "list"
         | "navigation"
         | "radio"
         | "region"
+        | "slider"
         | "tablist";
       name?: Name;
       exact?: boolean;
@@ -663,6 +665,39 @@ export const FEATURES: Feature[] = [
     expected:
       "Bench Press's progression chart and its recent sessions, one line " +
       "each (4 × 60 kg × 8), with a gold Best on the ones that were.",
+  },
+  {
+    id: "form-guide",
+    title: "A lift's form guide, moving (Barbell Squat)",
+    needs: "signed-in",
+    sources: [
+      "src/components/ExerciseFormContent.tsx",
+      "src/components/ExerciseFormFrames.tsx",
+      "src/components/ExerciseRigDemo.tsx",
+      "src/hooks/useFormClip.ts",
+      "src/hooks/useOnScreen.ts",
+      "src/hooks/useSheetLoad.ts",
+      "src/lib/formMotion*.ts",
+      "src/lib/formGuides*.ts",
+      "public/form-art/motion/**",
+    ],
+    route: "/history/exercise/:name",
+    /* Drives run under Reduce Motion, where the guide rests on its
+       drawings and has no Pause: `--motion` plays the flipbook. These
+       steps hold either way. */
+    steps: [
+      { goto: "history/exercise/Barbell%20Squat" },
+      { click: { role: "radio", name: "Form", exact: true } },
+      { see: { role: "region", name: "Barbell Squat form guide" } },
+      { see: { role: "img", name: /^Barbell Squat, / } },
+      { click: { role: "button", name: "Next frame", exact: true } },
+      { see: { role: "slider", name: "Barbell Squat rep position" } },
+      { see: { role: "img", name: /^Barbell Squat, / } },
+    ],
+    expected:
+      "The squat on the dark stage, resting on a step, with the bars, the " +
+      "step's name and Previous and Next under it (Play and Normal too with " +
+      "--motion), then the written cues.",
   },
   {
     id: "workout-detail",
