@@ -1262,7 +1262,7 @@ describe("WeekStrip — the day it is given", () => {
     }
     expect(tuesdaySeg?.className).not.toMatch(/\bbg-|track-cut/);
     expect(mondaySeg?.querySelector(".border-running")?.className).toMatch(
-      /\bbg-running\/18\b/
+      /\bbg-running\/12\b/
     );
   });
 });

@@ -52,31 +52,47 @@ describe("first-paint font preloads", () => {
     ).toThrow(/barlow-latin-700-normal/);
   });
 
-  it("matches the files fontsource ships, and the faces main.tsx loads", () => {
-    /* The patterns are fontsource's file names. Hold them to the
-       packages, so an upgrade that renames a file fails here first. */
-    const files = readdirSync(
-      resolve(root, "node_modules/@fontsource/barlow/files")
-    ).map((name) => `assets/${name.replace(/\.woff2$/, "-HASHHASH.woff2")}`);
+  it("matches the files the app ships, and the faces main.tsx loads", () => {
+    /* Hold the patterns to the files, so a rename in
+       scripts/fonts/build-barlow.py fails here first. */
+    const files = readdirSync(resolve(root, "src/assets/fonts")).map(
+      (name) => `assets/${name.replace(/\.woff2$/, "-HASHHASH.woff2")}`
+    );
     expect(firstPaintFontPreloads(files, "/")).toHaveLength(4);
 
     const main = readFileSync(resolve(root, "src/main.tsx"), "utf8");
     expect(main).toContain('import "./styles/barlow.css";');
-    expect(main).not.toContain('import "@fontsource-variable/archivo/wght.css";');
+    expect(main).not.toContain(
+      'import "@fontsource-variable/archivo/wght.css";'
+    );
   });
 
   it("preloads the files styles/barlow.css declares, at the weights it declares", () => {
     const css = readFileSync(resolve(root, "src/styles/barlow.css"), "utf8");
     const latin = [
-      ...css.matchAll(
-        /@fontsource\/barlow\/files\/(barlow-latin-\d+-normal)\.woff2/g
-      ),
+      ...css.matchAll(/assets\/fonts\/(barlow-latin-\d+-normal)\.woff2/g),
     ].map(([, name]) => `assets/${name}-HASHHASH.woff2`);
     expect(latin).toHaveLength(4);
     const preloaded = firstPaintFontPreloads(latin, "/").map((t) =>
       String(t.attrs?.href).replace(/^\//, "")
     );
     expect(preloaded).toEqual(latin);
+  });
+
+  it("ships our own build in every face, and asks for no size adjustment", () => {
+    /* The 106% is in the files' units per em. Asked for here as well, it
+       would be applied twice; a face still on the published file beside
+       ours would set an accented name in two weights. */
+    const css = readFileSync(resolve(root, "src/styles/barlow.css"), "utf8");
+    const declarations = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(declarations).not.toContain("size-adjust");
+    expect(declarations).not.toContain("@fontsource");
+    const files = [
+      ...declarations.matchAll(/url\("\.\.\/assets\/fonts\/([^"]+)"\)/g),
+    ].map(([, name]) => name);
+    expect(files).toHaveLength(12);
+    const shipped = readdirSync(resolve(root, "src/assets/fonts"));
+    expect(shipped).toEqual(expect.arrayContaining(files));
   });
 
   it("ships Barlow's licence with the files, as the OFL asks", () => {

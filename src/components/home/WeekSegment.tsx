@@ -55,9 +55,9 @@ const PLANNED_EDGE: Record<string, string> = {
 };
 /** Today's planned day holds a tint of its colour: the day's job. */
 const PLANNED_TODAY: Record<string, string> = {
-  lift: "bg-lifting/18 dark:bg-lifting/28",
-  run: "bg-running/18 dark:bg-running/28",
-  both: "bg-lifting/18 dark:bg-lifting/28",
+  lift: "bg-lifting/12 dark:bg-lifting/28",
+  run: "bg-running/12 dark:bg-running/28",
+  both: "bg-lifting/12 dark:bg-lifting/28",
 };
 
 /** A still-to-do session's look: its ring, and today its tint. */

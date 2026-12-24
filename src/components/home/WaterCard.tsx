@@ -211,7 +211,7 @@ export default function WaterCard({
       aria-hidden="true"
       className={cn("font-sans text-sm font-medium", quiet)}
     >
-      {"\u00a0·"}
+      {"\u00a0· "}
     </span>
   );
   const targetWords = against && (
@@ -482,7 +482,8 @@ export default function WaterCard({
                 {" "}
                 {splitWaterVolume(ml).unit}
               </span>
-              {unitDot} {targetWords}
+              {unitDot || " "}
+              {targetWords}
             </p>{" "}
             {/* The meta line, where Weight keeps its date. At rest it
                 names the step: `servingMl` follows the last container
@@ -640,7 +641,8 @@ export default function WaterCard({
                 {" "}
                 {splitWaterVolume(ml).unit}
               </span>
-              {unitDot} {targetWords}
+              {unitDot || " "}
+              {targetWords}
             </p>
           </div>
         </button>
