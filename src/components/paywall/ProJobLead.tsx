@@ -305,9 +305,9 @@ function LiftLead({
           width={300}
           height={96}
         />
-        {/* The two parts named under the line, in its colours. */}
+        {/* The two parts named under the line, as the score's are. */}
         <div className="mt-1.5 flex justify-between gap-3 text-xs">
-          <span className="font-medium text-lifting-strong">With Pro</span>
+          <span className="font-medium text-foreground">With Pro</span>
           <span className="text-muted-foreground">Last 3 months</span>
         </div>
       </div>
