@@ -675,11 +675,14 @@ export function readReturn(
 ): ReturnRead {
   if (!runs) {
     const kept = record?.runPlan?.comingBack;
-    if (
-      !kept ||
-      kept.back > asOfKey ||
-      wholeDaysTo(kept.back, asOfKey) > COMING_BACK_DAYS
-    )
+    // D2: a pause's climb is read for longer, and a preview's is still ahead.
+    const stands =
+      !!kept?.expected ||
+      (!!kept &&
+        kept.back <= asOfKey &&
+        wholeDaysTo(kept.back, asOfKey) <=
+          (kept.climb ? CLIMB_BACK_DAYS : COMING_BACK_DAYS));
+    if (!kept || !stands)
       return { comingBack: null, returnRuns: null, recentLayoff };
     return {
       comingBack: kept,
