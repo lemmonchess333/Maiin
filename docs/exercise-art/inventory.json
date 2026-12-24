@@ -4,7 +4,7 @@
   "existingSets": 0,
   "newlyApproved": 0,
   "ownerReleasedWithFindings": 152,
-  "releasedBytes": 343803202,
+  "releasedBytes": 338637626,
   "errors": [],
   "inventory": [
     {
@@ -59,7 +59,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 3829044
+      "bytes": 1879972
     },
     {
       "id": "db-flyes",
@@ -68,7 +68,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 3061812
+      "bytes": 1134900
     },
     {
       "id": "cable-crossover",
@@ -905,7 +905,7 @@
       "inScope": true,
       "authoredBeats": 6,
       "status": "owner-released-with-findings",
-      "bytes": 2501936
+      "bytes": 1212344
     },
     {
       "id": "single-leg-calf-raise",

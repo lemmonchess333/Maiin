@@ -1,0 +1,141 @@
+{
+  "exerciseId": "decline-db-press",
+  "version": "anatomy-v3-2026-12-24-hands-and-machine-v1",
+  "width": 1188,
+  "height": 802,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T18:00:00+00:00",
+  "reference": {
+    "path": "form-frames/decline-db-press/1.webp",
+    "sha256": "d9c7a0809bc58a86927893d3db23c2d3074a8f70b4b8a69c724dab41730e5af0"
+  },
+  "cueSha256": "6be13393bc59502b74e23387c6b6ea06294f024e36b502749e3e0774b4c3433b",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/decline-db-press/1.webp",
+      "sha256": "d9c7a0809bc58a86927893d3db23c2d3074a8f70b4b8a69c724dab41730e5af0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/decline-db-press/2026-12-24-redraw/1.webp",
+        "sha256": "cdbfd3da06dda280b0ebc234d34618b2437b3e3e259813ba5746962698a8e3d7"
+      }
+    },
+    {
+      "path": "form-frames/decline-db-press/2.webp",
+      "sha256": "ec614a0d009eb1d7a0ec1ff6e8f4870fcf4acd2c257fdce45e120e6d508ca42a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/decline-db-press/2026-12-24-redraw/2.webp",
+        "sha256": "91127c6af52ce9fa955e654d128a7a945193e56cef358763a951c34e6f61cdf9"
+      }
+    },
+    {
+      "path": "form-frames/decline-db-press/3.webp",
+      "sha256": "71f2ee625c4514656a190e8a945354a16afb48c1fa58058af48feebce5a02a63",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/decline-db-press/2026-12-24-redraw/3.webp",
+        "sha256": "2c16fa4b46fe77fe91113f9a4dee8025efbc5f9e216896467c7f9895582d8c0d"
+      }
+    },
+    {
+      "path": "form-frames/decline-db-press/4.webp",
+      "sha256": "71f2ee625c4514656a190e8a945354a16afb48c1fa58058af48feebce5a02a63",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/decline-db-press/2026-12-24-redraw/3.webp",
+        "sha256": "2c16fa4b46fe77fe91113f9a4dee8025efbc5f9e216896467c7f9895582d8c0d"
+      }
+    },
+    {
+      "path": "form-frames/decline-db-press/5.webp",
+      "sha256": "ec614a0d009eb1d7a0ec1ff6e8f4870fcf4acd2c257fdce45e120e6d508ca42a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/decline-db-press/2026-12-24-redraw/2.webp",
+        "sha256": "91127c6af52ce9fa955e654d128a7a945193e56cef358763a951c34e6f61cdf9"
+      }
+    },
+    {
+      "path": "form-frames/decline-db-press/6.webp",
+      "sha256": "d9c7a0809bc58a86927893d3db23c2d3074a8f70b4b8a69c724dab41730e5af0",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/decline-db-press/2026-12-24-redraw/1.webp",
+        "sha256": "cdbfd3da06dda280b0ebc234d34618b2437b3e3e259813ba5746962698a8e3d7"
+      }
+    }
+  ],
+  "changes": [
+    "The far hand redrawn: it showed its back where its palm should face us, so the two hands pointed the same way. Now the palms face each other.",
+    "Everything else follows the earlier drawing."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "So if we make it with one of those machines [...] and then check the hand positioning for the dumbbell fly.",
+    "context": "24 December 2026. The owner reported the fly's hand and the donkey calf machine and asked for both to be redrawn; the decline press has the same hand fault and was found by the check that followed. The owner is shown the before and after, and the drawings go live only when the owner has this change merged."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-24/decline-db-press.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-12-24/decline-db-press.json"
+  }
+}
