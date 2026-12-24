@@ -4,15 +4,12 @@ import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import CoverWord from "@/website/parts/CoverWord";
 import SportPhoto from "@/website/parts/SportPhoto";
+import later from "@/website/running/later";
 import { sitePage } from "@/website/sitePages";
-import Challenges from "@/website/social/Challenges";
 import CircleOfEight from "@/website/social/CircleOfEight";
-import League from "@/website/social/League";
-import RaceAStretch from "@/website/social/RaceAStretch";
-import RaceSpaces from "@/website/social/RaceSpaces";
-import SendACard from "@/website/social/SendACard";
-import WhoSees from "@/website/social/WhoSees";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
+
+const Rest = later("social-rest", () => import("@/website/social/Rest"));
 
 /**
  * troposfit.com/social: the people you train with, nearest first. A Circle
@@ -46,12 +43,7 @@ export default function Social() {
         />
       </section>
       <CircleOfEight />
-      <RaceAStretch />
-      <RaceSpaces />
-      <Challenges />
-      <League />
-      <WhoSees />
-      <SendACard />
+      <Rest />
       <GetTheApp
         title="Bring someone with you"
         line="Tropos is free to download. Set up your plan, then send a friend your invite link."

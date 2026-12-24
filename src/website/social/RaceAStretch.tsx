@@ -135,23 +135,26 @@ export default function RaceAStretch() {
           </p>
         </div>
       </div>
-      <p className="site-container site-small mt-6 text-muted-foreground">
-        Map{" "}
-        <a
-          href="https://openfreemap.org"
-          className="underline underline-offset-4"
-        >
-          OpenFreeMap
-        </a>{" "}
-        © OpenMapTiles, data from{" "}
-        <a
-          href="https://www.openstreetmap.org/copyright"
-          className="underline underline-offset-4"
-        >
-          OpenStreetMap
-        </a>
-        .
-      </p>
+      <div className="site-container">
+        {" "}
+        <p className="site-small mt-6 text-muted-foreground">
+          Map{" "}
+          <a
+            href="https://openfreemap.org"
+            className="underline underline-offset-4"
+          >
+            OpenFreeMap
+          </a>{" "}
+          © OpenMapTiles, data from{" "}
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            className="underline underline-offset-4"
+          >
+            OpenStreetMap
+          </a>
+          .
+        </p>
+      </div>
     </section>
   );
 }

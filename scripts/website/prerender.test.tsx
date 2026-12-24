@@ -130,11 +130,13 @@ describe("each page drawn at build time", () => {
     expect(help).toContain('<details id="cancel"');
     // Support is Help with the way to reach us above the answers.
     const support = await renderPage("/support");
-    expect(support.indexOf("mailto:support@troposfit.com")).toBeLessThan(
-      support.indexOf("<details")
+    const contact = '<section id="contact"';
+    expect(support.indexOf(contact)).toBeGreaterThan(-1);
+    expect(support.indexOf(contact)).toBeLessThan(
+      support.indexOf('<details id="')
     );
-    expect(help.indexOf("mailto:support@troposfit.com")).toBeGreaterThan(
-      help.lastIndexOf("<details")
+    expect(help.indexOf(contact)).toBeGreaterThan(
+      help.lastIndexOf('<details id="')
     );
 
     // Runs from Apple Health wait for the iPhone that proves them.
