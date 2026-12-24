@@ -311,3 +311,68 @@ export async function weekProblems(
   if (await strip.isVisible()) problems.push("the days stay past Sunday");
   return problems;
 }
+
+/**
+ * Words printed over other words, each pair once: two labels on one line
+ * that a longer value or a narrower screen has pushed together, which no
+ * other check sees (a marathon's eight splits did it on a phone). What is
+ * hidden, folded, or in the header, which lies over the page on purpose,
+ * is left out.
+ */
+export async function textOnText(page: Page): Promise<string[]> {
+  await page.addStyleTag({
+    content: "*{content-visibility:visible!important}",
+  });
+  return page.evaluate(() => {
+    const lines: {
+      from: Element;
+      words: string;
+      left: number;
+      right: number;
+      top: number;
+      bottom: number;
+    }[] = [];
+    const texts = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT
+    );
+    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+      const words = node.textContent?.trim();
+      const from = node.parentElement;
+      if (!words || !from || from.closest("header, svg")) continue;
+      if (!from.checkVisibility({ visibilityProperty: true })) continue;
+      let seen = 1;
+      for (let up: Element | null = from; up; up = up.parentElement) {
+        const { opacity, clip, clipPath } = getComputedStyle(up);
+        seen *= Number(opacity);
+        if (clip !== "auto" || clipPath !== "none") seen = 0;
+      }
+      if (seen < 0.1) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      // The middle half of each line: tight lines of one heading share the
+      // space above and below their letters.
+      for (const box of range.getClientRects())
+        if (box.width > 3 && box.height > 3)
+          lines.push({
+            from,
+            words: words.slice(0, 28),
+            left: box.left,
+            right: box.right,
+            top: box.top + box.height / 4,
+            bottom: box.bottom - box.height / 4,
+          });
+    }
+    lines.sort((a, b) => a.top - b.top);
+    const found = new Set<string>();
+    lines.forEach((a, i) => {
+      for (let j = i + 1; j < lines.length && lines[j].top < a.bottom; j++) {
+        const b = lines[j];
+        if (a.from === b.from) continue;
+        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.5)
+          found.add(`"${a.words}" over "${b.words}"`);
+      }
+    });
+    return [...found].slice(0, 6);
+  });
+}

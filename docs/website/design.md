@@ -212,7 +212,7 @@ who has paid loses the way to cancel. The steps, in order, are in
 
 `npm run build:hosting && npm run check:site`, which CI's `website` job runs,
 opens every page as Hosting would serve it from 320 to 1440 px and fails on a
-console error, a page wider than the screen, a missing picture, a request to
+console error, a page wider than the screen, words printed over words, a missing picture, a request to
 another host, content that jumps, anything axe finds, movement with Reduce
 Motion on, a page that is empty without a script, and a header, week or price
 card a keyboard cannot work.

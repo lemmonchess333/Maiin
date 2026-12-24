@@ -4,8 +4,8 @@
  * what the unit tests cannot see:
  *
  * - a page that does not answer as its address says it should, a console
- *   error (a failed hydration among them), a page wider than the screen or
- *   a picture that did not load;
+ *   error (a failed hydration among them), a page wider than the screen,
+ *   words printed over words, or a picture that did not load;
  * - a page over its budget of script, styles, fonts or first pictures, one
  *   that asks another host for anything, or one whose content jumps as it
  *   arrives (`siteChecks.ts`);
@@ -40,6 +40,7 @@ import {
   keyboardProblems,
   reducedMotionProblems,
   scriptlessProblems,
+  textOnText,
   weekProblems,
 } from "./siteChecks";
 import {
@@ -199,6 +200,7 @@ async function check(page: Page, address: string): Promise<string[]> {
     for (const words of inMargin) problems.push(`in the margin: "${words}"`);
     for (const src of await brokenPictures(page))
       problems.push(`picture did not load: ${src}`);
+    for (const pair of await textOnText(page)) problems.push(pair);
   } catch (error) {
     if (LOST_TAB.test(String(error))) throw error;
     problems.push(String(error));
