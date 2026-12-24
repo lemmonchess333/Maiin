@@ -6,7 +6,6 @@ import CoverWord from "@/website/parts/CoverWord";
 import SportPhoto from "@/website/parts/SportPhoto";
 import later from "@/website/running/later";
 import { sitePage } from "@/website/sitePages";
-import CircleOfEight from "@/website/social/CircleOfEight";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 
 const Rest = later("social-rest", () => import("@/website/social/Rest"));
@@ -42,7 +41,6 @@ export default function Social() {
           className="social-photo"
         />
       </section>
-      <CircleOfEight />
       <Rest />
       <GetTheApp
         title="Bring someone with you"
