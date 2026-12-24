@@ -181,6 +181,9 @@ export default function NutritionSection({
   const rateUnit = bodyWeightRateUnit(weightUnit);
   const displayRate = (kgPerWeek: number) =>
     (rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek).toFixed(2);
+  /* Under 0.005 the pace prints as 0.00: "the 0.00 kg a week you picked" is
+     nobody's choice of words for holding a weight. */
+  const holdsWeight = (kgPerWeek: number) => Math.abs(kgPerWeek) < 0.005;
   const paceLabel = (kgPerWeek: number) =>
     `${formatSigned(rateUnit === "lb" ? kgToLb(kgPerWeek) : kgPerWeek, 2)} ${rateUnit} a week`;
   const adjustGoalWeight = (direction: -1 | 1) => {
@@ -239,7 +242,11 @@ export default function NutritionSection({
                 <p className="text-xs text-warning-strong">
                   Your body has changed since this target was set, so it now
                   works out at {paceLabel(drift.effectiveRateKgPerWeek)}, not
-                  the {paceLabel(drift.intendedRateKgPerWeek)} you picked.
+                  the{" "}
+                  {holdsWeight(drift.intendedRateKgPerWeek)
+                    ? "steady weight"
+                    : paceLabel(drift.intendedRateKgPerWeek)}{" "}
+                  you picked.
                 </p>
               )}
               <p className="text-sm text-foreground">

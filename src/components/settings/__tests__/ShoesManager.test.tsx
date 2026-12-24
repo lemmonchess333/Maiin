@@ -127,7 +127,7 @@ it("refuses a replace-at below the floor, and writes nothing", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   // Under the field it is about, and gone once the figure is changed.
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Replace at needs to be at least 50 km."
+    "Enter at least 50 km."
   );
   expect(screen.getByLabelText("Replace at")).toBeInvalid();
   expect(toast.error).not.toHaveBeenCalled();

@@ -583,6 +583,7 @@ export default function ProfileInfoSection({
               inputMode="numeric"
               autoComplete="bday-year"
               maxLength={4}
+              placeholder="Year"
               value={yearText}
               aria-invalid={yearError ? true : undefined}
               aria-describedby={

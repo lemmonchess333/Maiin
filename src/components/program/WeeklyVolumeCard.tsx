@@ -1,6 +1,4 @@
 import { useMemo, useState } from "react";
-import { ChevronDown } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { dataColour } from "@/lib/theme";
 import {
   weeklyVolumeByJudgementMuscle,
@@ -19,8 +17,11 @@ import type {
   PrimaryGoal,
   WorkoutDay,
 } from "@/features/program/programTypes";
-import Card from "@/components/ui/Card";
-import { Collapse } from "@/components/ui/Collapse";
+import {
+  SettingsGroup,
+  SettingsItem,
+  SettingsRow,
+} from "@/components/settings/SettingsList";
 
 /**
  * Weekly sets-per-muscle summary (D-LIFT-1, read-only). Surfaces the hard-set
@@ -116,71 +117,61 @@ export default function WeeklyVolumeCard({
       : `${lowCount} ${lowCount === 1 ? "muscle" : "muscles"} below target`;
 
   return (
-    <Card tone="flat" className="space-y-3 mt-3">
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((v) => !v)}
-        className="w-full min-h-[44px] -my-1 flex items-center justify-between gap-3 text-left"
-      >
-        <span className="min-w-0">
-          <span className="block text-base font-semibold text-foreground">
-            Weekly volume
-          </span>
-          {/* -strong step, not the identity: 13px text (DS2). */}
-          <span
-            className="block text-xs text-muted-foreground"
-            style={{
-              color: lowCount > 0 ? "hsl(var(--warning-strong))" : undefined,
-            }}
-          >
+    /* A row of Lift plan's own list, as Nutrition's burn calculator is: its
+       own card had a larger corner and a bolder name than every row round
+       it. */
+    <SettingsGroup>
+      <SettingsRow
+        label="Weekly volume"
+        description={
+          /* -strong step, not the identity: 13px text (DS2). */
+          <span className={lowCount > 0 ? "text-warning-strong" : undefined}>
             {summary}
           </span>
-        </span>
-        <ChevronDown
-          className={cn(
-            "size-4 text-muted-foreground shrink-0 motion-safe:transition-transform",
-            expanded && "rotate-180"
-          )}
-          aria-hidden="true"
-        />
-      </button>
-      <Collapse open={expanded}>
-        <ul className="space-y-3 pt-3">
-          {rows.map(({ muscle, sets, landmark, status }) => {
-            // Bar fills relative to the top of the band (high), capped at 100%.
-            const pct = Math.min(100, (sets / landmark.high) * 100);
-            return (
-              <li key={muscle} className="flex items-center gap-3">
-                <span className="text-sm text-foreground w-24 shrink-0">
-                  {JUDGEMENT_MUSCLE_LABEL[muscle]}
-                </span>
-                <div className="flex-1 h-1.5 rounded-full track-cut overflow-hidden">
-                  <div
-                    className="h-full rounded-full"
-                    style={{
-                      width: `${pct}%`,
-                      background: STATUS_COLOR[status],
-                    }}
-                  />
-                </div>
-                <span className="min-w-16 text-right text-sm text-muted-foreground">
-                  <span className="font-semibold text-foreground">{sets}</span>
-                  {status === "low"
-                    ? ` of ${landmark.low}`
-                    : status === "high"
-                      ? " high"
-                      : " sets"}
-                  <span className="sr-only">, {STATUS_LABEL[status]}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        <p className="pt-3 text-xs text-muted-foreground">
-          Sets a week, against targets for your days and time.
-        </p>
-      </Collapse>
-    </Card>
+        }
+        expanded={expanded}
+        onClick={() => setExpanded((open) => !open)}
+      />
+      {expanded && (
+        <SettingsItem>
+          <ul className="space-y-3">
+            {rows.map(({ muscle, sets, landmark, status }) => {
+              // Bar fills relative to the top of the band (high), capped at 100%.
+              const pct = Math.min(100, (sets / landmark.high) * 100);
+              return (
+                <li key={muscle} className="flex items-center gap-3">
+                  <span className="text-sm text-foreground w-24 shrink-0">
+                    {JUDGEMENT_MUSCLE_LABEL[muscle]}
+                  </span>
+                  <div className="flex-1 h-1.5 rounded-full track-cut overflow-hidden">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${pct}%`,
+                        background: STATUS_COLOR[status],
+                      }}
+                    />
+                  </div>
+                  <span className="min-w-16 text-right text-sm text-muted-foreground">
+                    <span className="font-semibold text-foreground">
+                      {sets}
+                    </span>
+                    {status === "low"
+                      ? ` of ${landmark.low}`
+                      : status === "high"
+                        ? " high"
+                        : " sets"}
+                    <span className="sr-only">, {STATUS_LABEL[status]}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="pt-3 text-xs text-muted-foreground">
+            Sets a week, against targets for your days and time.
+          </p>
+        </SettingsItem>
+      )}
+    </SettingsGroup>
   );
 }

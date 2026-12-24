@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import MacroSwatch from "@/components/food/MacroSwatch";
 import { cn } from "@/lib/utils";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
@@ -14,6 +15,7 @@ export default function PortionFigures({
   figures,
   macroText = (n) => String(Math.round(n)),
   caloriesClassName,
+  caloriesFigure,
 }: {
   /** Null while the amount cannot be read: a dash, never a stale figure. */
   figures: {
@@ -25,12 +27,14 @@ export default function PortionFigures({
   macroText?: (grams: number) => string;
   /** For the tick a stepped portion gives the figure. */
   caloriesClassName?: string;
+  /** Drawn in place of the plain number, for a total that counts up. */
+  caloriesFigure?: ReactNode;
 }) {
   return (
     <div className="@container">
       <p className={cn("origin-left", caloriesClassName)}>
         <span className="font-figure text-hero font-bold text-foreground">
-          {figures ? formatCalories(figures.calories) : "–"}
+          {caloriesFigure ?? (figures ? formatCalories(figures.calories) : "–")}
         </span>{" "}
         <span className="text-base text-muted-foreground">{CALORIE_UNIT}</span>
       </p>

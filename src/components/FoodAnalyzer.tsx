@@ -22,7 +22,7 @@ import {
   Download,
   X,
 } from "lucide-react";
-import { m } from "framer-motion";
+import { m, useTransform } from "framer-motion";
 import { DURATION_BASE, EASE_OUT } from "@/lib/motion";
 import { Drawer } from "vaul";
 import { Timestamp } from "firebase/firestore";
@@ -49,8 +49,8 @@ import FoodCameraModal, {
   type ScanFailureKind,
   type ScanMode,
 } from "./FoodCameraModal";
-import MealMacroBar from "./food/MealMacroBar";
 import PortionAmountField from "./nutrition/PortionAmountField";
+import PortionFigures from "./nutrition/PortionFigures";
 import PortionLeftLine from "./nutrition/PortionLeftLine";
 import type { DayBudget } from "@/lib/portionLeft";
 import { parseAmount, type AmountUnit } from "@/lib/mealPortion";
@@ -67,7 +67,7 @@ import {
 } from "@/lib/foodValidation";
 import { filterIdentifiableAiItems } from "@/lib/aiFoodIdentification";
 import { buildFoodNameFromItems } from "@/lib/foodNameBuilder";
-import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import type { AiConsentGate } from "@/hooks/useAiConsent";
 import { lazyRetry } from "@/lib/lazyRetry";
 
@@ -289,13 +289,10 @@ const SAVED_FLASH_MS = 500;
  *  instant set(), so the display keeps tracking the numbers exactly.
  *  Mounted inside the result card, which unmounts between analyses, so
  *  each new scan gets its own count-up. */
-function AnimatedCalories({ value }: { value: number }) {
-  const display = useCountUp(value);
-  return (
-    <m.span className="text-xl font-extrabold font-figure tabular-nums">
-      {display}
-    </m.span>
-  );
+function CountedCalories({ value }: { value: number }) {
+  const counted = useCountUp(value);
+  const shown = useTransform(counted, (text) => formatCalories(Number(text)));
+  return <m.span>{shown}</m.span>;
 }
 
 export default function FoodAnalyzer({
@@ -1313,7 +1310,7 @@ export default function FoodAnalyzer({
           empty state replaces it because there's nothing useful
           to review. */}
       {aiResultIsEmpty && !showError && !showLoading && (
-        <div className="bg-card rounded-2xl border border-border p-4 space-y-3 surface-flat dark:border-transparent">
+        <div className="bg-card rounded-2xl p-4 space-y-3 surface-flat">
           <div className="space-y-1">
             <p className="text-base font-semibold text-foreground">
               Couldn’t identify food
@@ -1428,40 +1425,15 @@ export default function FoodAnalyzer({
               </div>
 
               {/* Totals before the items: the number you are logging
-                  reads first. Mono numerals, sans units, and the thin
-                  P/C/F bar rather than coloured tiles, which read as
-                  detached from the rest of the Food page. */}
-              <div className="rounded-xl bg-muted/30 p-3 space-y-2">
-                <div className="flex items-baseline justify-between gap-3 flex-wrap">
-                  <p className="text-foreground">
-                    <AnimatedCalories
+                  reads first, in the part every food sheet says it in. */}
+              <div className="space-y-2">
+                <PortionFigures
+                  figures={displayTotals}
+                  caloriesFigure={
+                    <CountedCalories
                       value={Math.round(displayTotals.calories)}
                     />
-                    <span className="text-sm text-muted-foreground font-normal ml-1">
-                      {CALORIE_UNIT}
-                    </span>
-                  </p>
-                  <p className="text-small text-muted-foreground">
-                    <span className="font-mono tabular-nums text-foreground">
-                      {Math.round(displayTotals.protein)}
-                    </span>
-                    g protein
-                    {" · "}
-                    <span className="font-mono tabular-nums text-foreground">
-                      {Math.round(displayTotals.carbs)}
-                    </span>
-                    g carbs
-                    {" · "}
-                    <span className="font-mono tabular-nums text-foreground">
-                      {Math.round(displayTotals.fat)}
-                    </span>
-                    g fat
-                  </p>
-                </div>
-                <MealMacroBar
-                  totalProtein={displayTotals.protein}
-                  totalCarbs={displayTotals.carbs}
-                  totalFat={displayTotals.fat}
+                  }
                 />
                 <PortionLeftLine
                   day={day}
@@ -1553,16 +1525,13 @@ export default function FoodAnalyzer({
                         data-testid="scan-result-item"
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="text-sm font-medium text-foreground truncate">
+                          <p className="line-clamp-2 text-sm font-medium break-words text-foreground">
                             {item.name}
                           </p>
                           <p className="text-xs text-muted-foreground truncate">
                             {item.portionSize}
                             {" · "}
-                            <span className="font-mono tabular-nums">
-                              {itemCal}
-                            </span>{" "}
-                            {CALORIE_UNIT}
+                            {formatCalories(itemCal)} {CALORIE_UNIT}
                           </p>
                         </div>
                         {isMultiItem && (
@@ -1581,7 +1550,7 @@ export default function FoodAnalyzer({
                             >
                               <Minus className="size-3.5" />
                             </button>
-                            <span className="text-xs font-mono tabular-nums text-foreground w-9 text-center">
+                            <span className="text-sm font-medium tabular-nums text-foreground w-9 text-center">
                               {item.multiplier}×
                             </span>
                             <button

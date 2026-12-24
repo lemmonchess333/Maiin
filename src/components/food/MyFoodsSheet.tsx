@@ -13,6 +13,8 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import IconButton from "@/components/ui/IconButton";
+import { SHEET_TILE } from "@/components/ui/buttonClasses";
+import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { formatRecipeSummary, isKeptFood } from "@/lib/recipeMath";
 import {
@@ -142,7 +144,7 @@ export default function MyFoodsSheet({
               haptic("light");
               onOpenGroceryList();
             }}
-            className="justify-between rounded-xl bg-muted/50 px-3"
+            className={cn("justify-between rounded-xl px-3", SHEET_TILE)}
           >
             <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
               <ShoppingBag

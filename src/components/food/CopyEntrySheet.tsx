@@ -73,6 +73,9 @@ export default function CopyEntrySheet({
             { calories: 0, protein: 0, carbs: 0, fat: 0 }
           );
   const dayLabel = days.find((d) => d.key === date)?.label ?? "Today";
+  /* "Today" and "Yesterday" start an option in the list and stand mid-line
+     on the button; a dated day ("Mon 26 Oct") keeps its capital. */
+  const dayInLine = /\d/.test(dayLabel) ? dayLabel : dayLabel.toLowerCase();
 
   const save = async () => {
     if (multiplier === null || pending.current) return;
@@ -177,7 +180,7 @@ export default function CopyEntrySheet({
           disabled={multiplier === null}
           onClick={() => void save()}
         >
-          {`Log to ${dayLabel}`}
+          {`Log to ${dayInLine}`}
         </Button>
       </div>
     </BottomSheet>

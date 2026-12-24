@@ -352,8 +352,7 @@ export default function ShoesManager() {
               role="alert"
               className="text-sm text-destructive-strong"
             >
-              Replace at needs to be at least{" "}
-              {storedKmLabel(SHOE_MAX_MIN_KM, unit)}.
+              Enter at least {storedKmLabel(SHOE_MAX_MIN_KM, unit)}.
             </p>
           )}
           <p id="shoe-max-km-hint" className="text-xs text-muted-foreground">

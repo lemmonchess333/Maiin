@@ -1075,28 +1075,31 @@ export default function ProgrammeSettings({
         {/* Pgm5 (Q1): split is a derived DISPLAY — the coach sets it from your
               weekly training days; the user expresses preference via lift-days +
               the exercise editor, not a split toggle. */}
-        <SettingsRow
-          label="Split"
-          value={currentSplitLabel}
-          description={
-            <>
-              {splitRationale(
-                liftDays,
-                liftDays === saved.liftDays ? savedNoPull : draftNoPull
-              )}
-              {liftDays !== saved.liftDays && (
-                <>
-                  {" "}
-                  At {liftDays} {liftDays === 1 ? "day" : "days"} it becomes{" "}
-                  <span className="font-medium text-foreground">
-                    {generatedSplitLabel}
-                  </span>
-                  .
-                </>
-              )}
-            </>
-          }
-        />
+        {/* The reason runs the card's width under the pair: beside a long
+              split ("Push / Pull / Legs ×2") it was a column four lines
+              deep. */}
+        <SettingsItem className="space-y-1">
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3 text-base">
+            <span className="font-medium text-foreground">Split</span>
+            <span className="text-muted-foreground">{currentSplitLabel}</span>
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {splitRationale(
+              liftDays,
+              liftDays === saved.liftDays ? savedNoPull : draftNoPull
+            )}
+            {liftDays !== saved.liftDays && (
+              <>
+                {" "}
+                At {liftDays} {liftDays === 1 ? "day" : "days"} it becomes{" "}
+                <span className="font-medium text-foreground">
+                  {generatedSplitLabel}
+                </span>
+                .
+              </>
+            )}
+          </p>
+        </SettingsItem>
 
         {/* P2: weekly-layout preview — counts derived from the draft lift/run
               days; opens the existing day-by-day editor (ScheduleLayoutSheet). */}

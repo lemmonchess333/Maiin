@@ -12,6 +12,7 @@ import { useSubscription } from "@/lib/subscription";
 import { useAuth } from "@/lib/auth";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+import { SHEET_TILE } from "@/components/ui/buttonClasses";
 import {
   formatCalories,
   formatMacro,
@@ -312,7 +313,7 @@ export default function HeroDrillDownSheet({
   const fuelSection = fuel.eligible && (
     <section
       aria-label="Training-aware fuel"
-      className="rounded-xl bg-muted/50 p-3 space-y-2"
+      className={cn("rounded-xl p-3 space-y-2", SHEET_TILE)}
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-foreground">
@@ -429,7 +430,7 @@ export default function HeroDrillDownSheet({
             <section
               aria-label="Week pace"
               data-testid="weekly-calorie-bank"
-              className="rounded-xl bg-muted/50 p-3 space-y-2"
+              className={cn("rounded-xl p-3 space-y-2", SHEET_TILE)}
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-sm font-semibold text-foreground">
@@ -563,7 +564,7 @@ export default function HeroDrillDownSheet({
           {athleteMicroSummary && (
             <section
               aria-label="Vitamins and electrolytes"
-              className="rounded-xl bg-muted/50 p-3 space-y-3"
+              className={cn("rounded-xl p-3 space-y-3", SHEET_TILE)}
             >
               <Button
                 variant="ghost"
@@ -720,7 +721,12 @@ export default function HeroDrillDownSheet({
               It opens on the last 7 days, and says so: "This week" means
               Monday to Sunday everywhere (App1 Q13). */}
           {onOpenWeek && (
-            <ul className="@container rounded-xl bg-muted/50 overflow-hidden">
+            <ul
+              className={cn(
+                "@container rounded-xl overflow-hidden",
+                SHEET_TILE
+              )}
+            >
               <SettingsRow
                 icon={CalendarDays}
                 label="Last 7 days"

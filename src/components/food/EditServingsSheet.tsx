@@ -1,13 +1,13 @@
 import { memo, useCallback, useState, type ReactNode } from "react";
 import { useHoldRepeat } from "@/hooks/useHoldRepeat";
 import { useInFlightGuard } from "@/hooks/useInFlightGuard";
-import { CopyPlus, RotateCcw, Trash2, X } from "lucide-react";
+import { CopyPlus, Pencil, RotateCcw, Trash2, X } from "lucide-react";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 import RollingNumber from "@/components/ui/RollingNumber";
-import { FIELD_FOCUS_RING } from "@/components/ui/buttonClasses";
+import { FIELD_FOCUS_RING, SHEET_TILE } from "@/components/ui/buttonClasses";
 import FigureField from "@/components/food/FigureField";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import {
@@ -16,7 +16,7 @@ import {
   MEAL_PICKER_LAYOUT,
   type MealKey,
 } from "./mealConstants";
-import { CALORIE_UNIT } from "@/utils/formatNutrition";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 import { withSign } from "@/utils/formatters";
 import { FOOD_NAME_MAX } from "@/lib/mealEntry";
 import PortionAmountField from "@/components/nutrition/PortionAmountField";
@@ -501,33 +501,38 @@ function EditServingsSheet({
           keyboard is up, which is when a calorie figure gets typed. With
           everything in one unscrolled column, Save sits past the cap with
           nothing to bring it into view. */}
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 pt-2 pb-4">
-        <div className="text-center space-y-1">
-          {/* F5a rename input. Styled to look like the static heading
-              it replaced (centered, semibold, base size) so the sheet
-              reads as "same shape, but editable" rather than gaining a
-              form-row. Focus border + light bg only appear on focus
-              so the affordance is discoverable on tap. */}
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-2 pb-4">
+        <div>
+          {/* F5a rename input: the sheet's title, on the margin every other
+              sheet's title stands on. The pencil says it can be typed in:
+              centred bold words with nothing round them read as a heading,
+              and nobody finds a rename by tapping one. */}
           <label className="sr-only" htmlFor="edit-meal-name">
             Edit name
           </label>
-          <input
-            id="edit-meal-name"
-            type="text"
-            value={pickedName}
-            onChange={(e) => setPickedName(e.target.value)}
-            maxLength={FOOD_NAME_MAX}
-            disabled={saving}
-            aria-label="Edit name"
-            placeholder="Name"
-            className={cn(
-              "w-full text-center text-base font-semibold text-foreground bg-transparent",
-              "rounded-lg px-3 py-1.5 border border-transparent",
-              "focus:bg-muted/50 transition-colors",
-              FIELD_FOCUS_RING,
-              "disabled:opacity-60"
-            )}
-          />
+          <div className="relative -mx-[8px]">
+            <input
+              id="edit-meal-name"
+              type="text"
+              value={pickedName}
+              onChange={(e) => setPickedName(e.target.value)}
+              maxLength={FOOD_NAME_MAX}
+              disabled={saving}
+              aria-label="Edit name"
+              placeholder="Name"
+              className={cn(
+                "h-11 w-full text-ellipsis bg-transparent text-base font-semibold text-foreground",
+                "rounded-lg pr-[36px] pl-[8px] border border-transparent",
+                "focus:bg-muted/50 transition-colors",
+                FIELD_FOCUS_RING,
+                "disabled:opacity-60"
+              )}
+            />
+            <Pencil
+              className="pointer-events-none absolute top-1/2 right-[8px] size-[16px] -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </div>
           {/* A one-entry row says its amount in the field below. */}
           {!portion && (
             <p className="text-xs text-muted-foreground">
@@ -611,7 +616,7 @@ function EditServingsSheet({
               ) : (
                 <div
                   key={`${e.item.name}-${i}`}
-                  className="space-y-2 rounded-xl bg-muted/40 p-3"
+                  className={cn("space-y-2 rounded-xl p-3", SHEET_TILE)}
                   data-testid="edit-meal-item"
                 >
                   <div className="flex items-start gap-2">
@@ -795,7 +800,7 @@ function EditServingsSheet({
             </span>
           ) : unchanged ? null : (
             <span>
-              Now {previewCal} {CALORIE_UNIT}
+              Now {formatCalories(previewCal)} {CALORIE_UNIT}
               {countDelta !== 0 && (
                 <span
                   className={cn(
@@ -873,7 +878,7 @@ function EditServingsSheet({
       {/* Under 15em of footer (larger text on the phone) Cancel and Save
           no longer fit side by side: Save goes on top, Cancel under it,
           each the full width. Wide-first. */}
-      <div className="@container border-t border-border/40 px-5 pt-3 pb-4">
+      <div className="@container border-t border-border/40 px-4 pt-3 pb-4">
         <div className="flex gap-2 @max-[15em]:flex-col-reverse">
           <Button
             variant="secondary"
