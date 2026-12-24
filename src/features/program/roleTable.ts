@@ -344,8 +344,9 @@ export const LOWERING_ONLY_REPS = { bottom: 4, top: 8 } as const;
  * more keeps its row. A trap bar deadlift for a sore back took the
  * deadlift's strength reps; a sore knee's split squat, a fixed five. A
  * training block's start or end gives it the slot's numbers again
- * (`represcribeWorkouts`), as it does every lift. A floor deadlift keeps its
- * own row, which never goes past eight (Lift21).
+ * (`represcribeWorkouts`), as it does every lift. A floor deadlift and the
+ * lowering-only pull-up keep their own rows, which never go past eight
+ * (Lift21, H5).
  */
 export const INJURY_SWAP_REPS = { bottom: 8, top: 12 } as const;
 
@@ -360,7 +361,7 @@ export function injurySwapReps(
   experience: Experience | undefined
 ): RoleReps {
   const row = roleRepsFor(goal, exercise, experience);
-  if (isFloorDeadlift(exercise.exerciseId)) return row;
+  if (stopsAtThreeSets(exercise.exerciseId)) return row;
   if (row.bottom >= INJURY_SWAP_REPS.bottom) return row;
   return { sets: row.sets, ...INJURY_SWAP_REPS };
 }

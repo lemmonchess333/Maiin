@@ -138,7 +138,12 @@ import {
   withoutKitSwapNotes,
 } from "./matchTemplate";
 import { doneByHand, readReturn } from "./layoffDetection";
-import type { PullUps } from "./programLabels";
+import { underFivePullUps, type PullUps } from "./programLabels";
+import {
+  isPushUpStep,
+  keepHeldSteps,
+  UNASSISTED_PULL_IDS,
+} from "./bodyweightSteps";
 import { heldForInjury } from "./injurySubstitutions";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import {
@@ -419,6 +424,7 @@ function buildWeekSchedule(
     | "rollingGoal"
     | "existingState"
     | "raceGoal"
+    | "injuries"
   >
 ): ScheduleDay[] {
   return planWeekSchedule(
@@ -426,7 +432,8 @@ function buildWeekSchedule(
     plannedRunDays(input),
     input.weekSchedule,
     // Run26 (2): an ultra's long run and back-to-back run are a weekend's.
-    weekendHoldsBackToBacks(input.runMode, input.raceGoal)
+    weekendHoldsBackToBacks(input.runMode, input.raceGoal),
+    input.injuries
   );
 }
 
@@ -596,7 +603,7 @@ function buildLiftProgram(
             injuries: input.injuries,
             barbellAtHome: input.barbellAtHome,
             pullUpBar: input.pullUpBar,
-            pullUps: input.pullUps,
+            pullUps: worksUpTo(input),
           },
           // Run27 (19): the day before an ultra's back-to-back run is
           // kept as the day before the long run is.
@@ -658,8 +665,9 @@ function buildLiftProgram(
   // is bank coverage, recorded in the backlog, not a filter bug.
   // A limitation lifted brings back the lifts it swapped out (Lift4 (11)).
   // A plan the person has keeps its pull-ups while their answer does (H5).
+  const pullUps = preserve ? input.pullUps : worksUpTo(input);
   const pull = {
-    pullUps: input.pullUps,
+    pullUps,
     ...(!building && input.previousPullUps === input.pullUps
       ? { theirs: pullsIn(levelled) }
       : {}),
@@ -673,7 +681,7 @@ function buildLiftProgram(
       input.barbellAtHome,
       input.pullUpBar,
       preserve ? input.previousLimits : undefined,
-      input.pullUps
+      pullUps
     ),
     input.injuries,
     input.equipment,
@@ -681,7 +689,7 @@ function buildLiftProgram(
     input.barbellAtHome,
     input.pullUpBar,
     toExperience(input.experience),
-    input.pullUps
+    pullUps
   );
   // A lift the swaps bring in takes its own role's numbers; a new plan's
   // were swapped in the generator, before its role table. A lift nothing in
@@ -717,7 +725,7 @@ function buildLiftProgram(
   );
   const swapped =
     preserve && input.previousLimits
-      ? keepSameLifts(levelled, represcribed, input.previousLimits)
+      ? keepSameLifts(levelled, represcribed, input.previousLimits, pullUps)
       : represcribed;
   // A plan being built carries no kit swap's note: it names a lift the
   // person was never given. A swap in the plan they have keeps its note.
@@ -730,14 +738,39 @@ function buildLiftProgram(
   const swappedHere = (d: number, e: number) =>
     levelled[d]?.exercises[e]?.exerciseId !==
     swapped[d]?.exercises[e]?.exerciseId;
+  // Days built again keep the push-up or pull-up step the person has come
+  // to; where their answer about pull-ups is a new one, it decides (H5).
+  const stepped =
+    !preserve && existing
+      ? keepHeldSteps(
+          existing.map((day) =>
+            input.previousPullUps === input.pullUps
+              ? day
+              : { ...day, exercises: day.exercises.filter(isPushUp) }
+          ),
+          swapped,
+          {
+            equipment: input.equipment,
+            pullUpBar: input.pullUpBar,
+            injuries: input.injuries,
+            experience: input.experience,
+          }
+        )
+      : swapped;
+  const firstPulls = pullUpsFromFive(
+    stepped,
+    input.pullUps,
+    (d, e) =>
+      building || swappedHere(d, e) || input.previousPullUps !== input.pullUps
+  );
   const equipmentSafe =
     input.equipment !== "no_equipment"
       ? preserve
-        ? swapped
-        : withoutKitSwapNotes(swapped)
+        ? firstPulls
+        : withoutKitSwapNotes(firstPulls)
       : preserve
         ? withHoldRanges(
-            capSupermanVolume(swapped, {
+            capSupermanVolume(firstPulls, {
               drop: false,
               cap: (d, e) =>
                 levelled[d]?.exercises[e]?.exerciseId !== "superman-hold",
@@ -745,7 +778,7 @@ function buildLiftProgram(
             swappedHere
           )
         : withHoldRanges(
-            capSupermanVolume(withoutKitSwapNotes(swapped), { drop: true })
+            capSupermanVolume(withoutKitSwapNotes(firstPulls), { drop: true })
           );
   // Lift4 (5): a settings save that changes the session length re-fits the
   // plan the person has, sets only. Anything else keeps the plan's sets as
@@ -884,6 +917,58 @@ function buildLiftProgram(
     workouts: weekBuilt,
     ...(sessionMinutes !== undefined ? { sessionMinutes } : {}),
   };
+}
+
+const isPushUp = (ex: ProgramExercise): boolean => isPushUpStep(ex.exerciseId);
+
+/** The pull-ups a plan built again is built for (H5): someone who said under
+ *  five and has the full one in their plan since has worked up to it, and
+ *  keeps it when their days change. */
+function worksUpTo(
+  input: Pick<PlanBuilderInput, "pullUps" | "previousPullUps" | "existingState">
+): PlanBuilderInput["pullUps"] {
+  return underFivePullUps(input.pullUps) &&
+    input.previousPullUps === input.pullUps &&
+    idsIn(input.existingState?.workouts).some((id) =>
+      UNASSISTED_PULL_IDS.has(id)
+    )
+    ? 5
+    : input.pullUps;
+}
+
+const idsIn = (workouts: readonly WorkoutDay[] | undefined): string[] =>
+  (workouts ?? []).flatMap((day) => day.exercises.map((ex) => ex.exerciseId));
+
+/**
+ * "5 or more" starts a pull-up's range at the five they said they can do
+ * (H5): the table's 8 to 12 asked them for three more than that in every
+ * set of the first week. The top stays. Only a pull-up this save brings in,
+ * or one with no session yet when the answer comes.
+ */
+function pullUpsFromFive(
+  workouts: readonly WorkoutDay[],
+  pullUps: PlanBuilderInput["pullUps"],
+  fresh: (dayIndex: number, exerciseIndex: number) => boolean
+): WorkoutDay[] {
+  if (pullUps !== 5) return [...workouts];
+  return workouts.map((day, d) => ({
+    ...day,
+    exercises: day.exercises.map((ex, e) =>
+      (ex.exerciseId === "pull-ups" || ex.exerciseId === "chin-ups") &&
+      !(ex.weight > 0) &&
+      ex.lastPerformance == null &&
+      ex.reps > 5 &&
+      fresh(d, e)
+        ? {
+            ...ex,
+            reps: 5,
+            baseReps: 5,
+            repRangeMax: ex.repRangeMax ?? ex.reps,
+            progressionType: "double" as const,
+          }
+        : ex
+    ),
+  }));
 }
 
 /**

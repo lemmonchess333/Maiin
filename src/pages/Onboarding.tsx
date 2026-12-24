@@ -1212,6 +1212,7 @@ export default function Onboarding() {
         runningBaseline: planRunningBaseline,
         runTimeLimits: profile?.runTimeLimits,
         easyPaceSPerKm,
+        injuries,
       }),
     [
       raceDistance,
@@ -1224,6 +1225,7 @@ export default function Onboarding() {
       planRunningBaseline,
       profile?.runTimeLimits,
       easyPaceSPerKm,
+      injuries,
     ]
   );
   /* The name step is the last; the word filter loads from the first, and

@@ -182,6 +182,9 @@ export function sessionLengthLabel(minutes: number): string {
   return minutes >= 75 ? "75+ min" : `${minutes} min`;
 }
 
+/** The recap's name for a change of the pull-ups they can do (H5). */
+export const PULL_UPS_CHANGE = "Pull-ups you can do";
+
 /**
  * Diff the persisted snapshot against the draft, returning one row per
  * plan-shaping field the user actually changed. `[]` means nothing to save.
@@ -286,7 +289,7 @@ export function computeProgrammeChanges(
     asksPullUps(draft.equipment, draft.pullUpBar, draft.experience)
   ) {
     changes.push({
-      label: "Pull-ups you can do",
+      label: PULL_UPS_CHANGE,
       from: pullUpsLabel(saved.pullUps),
       to: pullUpsLabel(draft.pullUps),
     });
@@ -375,6 +378,9 @@ export function programmePreservationNote(args: {
   /** Whether the save changes the level (Lift4 (12)): the main lifts take
    *  the new level's targets (`represcribeMainLifts`). */
   levelChanged?: boolean;
+  /** Whether the save changes the pull-ups they can do (H5): the pull lifts
+   *  move to the step that fits. */
+  pullUpsChanged?: boolean;
 }): string {
   const week =
     typeof args.weekNumber === "number" && args.weekNumber > 0
@@ -394,7 +400,10 @@ export function programmePreservationNote(args: {
   const level = args.levelChanged
     ? " Your main lifts take the targets for your new level."
     : "";
-  return `We’ll update your plan with these settings and keep your current workouts, including any exercises you’ve customised.${refit}${level} ${week}, your history, and logged sessions stay.`;
+  const kept = args.pullUpsChanged
+    ? "We’ll update your plan with these settings. Your pull-ups change to match your answer, and your other exercises stay."
+    : "We’ll update your plan with these settings and keep your current workouts, including any exercises you’ve customised.";
+  return `${kept}${refit}${level} ${week}, your history, and logged sessions stay.`;
 }
 
 /**

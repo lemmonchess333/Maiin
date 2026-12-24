@@ -331,6 +331,12 @@ function fromBodyweightFloor(row) {
 const LOWERING_ONLY_ID = "pull-up-negative";
 const LOWERING_ONLY_REPS = Object.freeze({ bottom: 4, top: 8 });
 
+/** Mirror of roleTable.ts stopsAtThreeSets: the lifts that take three sets
+ *  at most. */
+function stopsAtThreeSets(exerciseId) {
+  return isFloorDeadlift(exerciseId) || exerciseId === LOWERING_ONLY_ID;
+}
+
 /** Mirror of roleTable.ts roleRepsFor. */
 function roleRepsFor(goal, exercise, experience) {
   const floor = isFloorDeadlift(exercise && exercise.exerciseId);
@@ -371,5 +377,6 @@ module.exports = {
   takesBodyweightFloor,
   roleReps,
   roleRepsFor,
+  stopsAtThreeSets,
   toExperience,
 };

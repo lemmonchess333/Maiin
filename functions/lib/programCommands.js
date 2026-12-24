@@ -82,7 +82,9 @@ const {
 const {
   MIN_BODYWEIGHT_REPS,
   exerciseRole,
-  isFloorDeadlift,
+  LOWERING_ONLY_ID,
+  LOWERING_ONLY_REPS,
+  stopsAtThreeSets,
   takesBodyweightFloor,
 } = require("./roleTable");
 // The lifter's kit (pinned by loadKit.cross.test.ts): small plates put away
@@ -2250,18 +2252,34 @@ function replaceExercise(state, command, profile) {
     exercises: d.exercises.map((ex, i) => (i === idx ? replacement : ex)),
   }));
   // Lift5: within a role the slot's numbers stay, the person's own among
-  // them (still enforcing the floor-deadlift 3-set cap and easy-bodyweight
-  // 8-rep floor); across one the replacement takes its role's, no more sets
+  // them (still enforcing the 3-set cap, easy-bodyweight 8-rep floor and the
+  // lowering-only pull-up's own reps); across one the replacement takes its role's, no more sets
   // than the slot had.
   if (exerciseRole(old) === exerciseRole(replacement)) {
-    const sets = isFloorDeadlift(replacement.exerciseId)
+    const three = stopsAtThreeSets(replacement.exerciseId);
+    const sets = three
       ? Math.min(replacement.sets, 3)
       : replacement.sets;
     const baseSets =
-      replacement.baseSets !== undefined &&
-      isFloorDeadlift(replacement.exerciseId)
+      replacement.baseSets !== undefined && three
         ? Math.min(replacement.baseSets, 3)
         : replacement.baseSets;
+    if (replacement.exerciseId === LOWERING_ONLY_ID) {
+      // Its own few reps, whatever the slot asked.
+      const lowering = {
+        ...replacement,
+        sets,
+        reps: LOWERING_ONLY_REPS.bottom,
+        baseReps: LOWERING_ONLY_REPS.bottom,
+        repRangeMax: LOWERING_ONLY_REPS.top,
+        progressionType: "double",
+        ...(baseSets !== undefined ? { baseSets } : {}),
+      };
+      return mapWorkoutDay(replaced, command.dayIndex, (d) => ({
+        ...d,
+        exercises: d.exercises.map((ex, i) => (i === idx ? lowering : ex)),
+      }));
+    }
     const liftToFloor =
       takesBodyweightFloor(replacement) &&
       replacement.reps < MIN_BODYWEIGHT_REPS;

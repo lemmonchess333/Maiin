@@ -873,6 +873,7 @@ export default function RunPlanSettings({
         newRunnerUntil,
         cameThroughStarter: fromStarter,
         weekSchedule: planLayout,
+        injuries: profile.injuries,
         distanceUnit: resolveDistanceUnit(profile.preferredDistanceUnit),
         recentRuns: recentRunsDone,
       }),
@@ -893,6 +894,7 @@ export default function RunPlanSettings({
       newRunnerUntil,
       fromStarter,
       planLayout,
+      profile.injuries,
       profile.preferredDistanceUnit,
       recentRunsDone,
     ]

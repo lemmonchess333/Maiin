@@ -147,8 +147,8 @@ export function underFivePullUps(pullUps: PullUps | undefined): boolean {
 
 /**
  * Whether the answer changes a person's plan, so the question is asked: with
- * a bar, past beginner level. A beginner's plan has no pull-ups at any
- * answer, except on the floor, where the bar is the one thing to pull on.
+ * a bar, except for a beginner in a gym, whose pull is the lat pulldown at
+ * any answer.
  */
 export function asksPullUps(
   equipment: string | undefined,
@@ -157,7 +157,7 @@ export function asksPullUps(
 ): boolean {
   return (
     hasPullUpBar(equipment, pullUpBar) &&
-    (equipment === "no_equipment" || toExperience(experience) !== "beginner")
+    (takesPullUpBar(equipment) || toExperience(experience) !== "beginner")
   );
 }
 
@@ -167,8 +167,8 @@ export function asksPullUps(
  * either: pull-ups and chin-ups aren't a beginner's (the bodyweight-floor
  * rule, `experienceModel.ts`), and the floor has no row. Its back work is
  * the superman hold, and setup says so under the bar switch
- * (`noEquipmentPullNote`). One who has said how many pull-ups they can do
- * has a pull: the full one, or the step below it (H5).
+ * (`noEquipmentPullNote`). One who has said they can do a pull-up has a
+ * pull: the full one from five, or the step below it (H5).
  */
 export function plansNoPull(
   equipment: string | undefined,
@@ -179,7 +179,7 @@ export function plansNoPull(
   if (equipment !== "no_equipment") return false;
   return (
     !hasPullUpBar(equipment, answer) ||
-    (toExperience(experience) === "beginner" && pullUps === undefined)
+    (toExperience(experience) === "beginner" && !pullUps)
   );
 }
 

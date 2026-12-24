@@ -49,9 +49,13 @@ import { usesUndulation } from "./experienceModel";
 import { exerciseRole } from "./exerciseRole";
 import {
   injurySwapReps,
-  isFloorDeadlift,
+  LOWERING_ONLY_ID,
+  LOWERING_ONLY_REPS,
+  MIN_BODYWEIGHT_REPS,
   roleReps,
   roleRepsFor,
+  stopsAtThreeSets,
+  takesBodyweightFloor,
 } from "./roleTable";
 import { heldForInjury } from "./injurySubstitutions";
 import { lighterOnTheKit } from "./loadSteps";
@@ -302,14 +306,51 @@ export function withRoleNumbers(
 }
 
 /**
+ * A lift Train's Replace puts in the place of one of its own role keeps the
+ * slot's numbers, but for what it can't be asked for: three sets at most of
+ * a floor deadlift or a lowering-only pull-up, that pull-up's own few reps,
+ * and eight reps at least of an easy bodyweight lift with nothing added.
+ * The `replaceExercise` command does the same on the server
+ * (`functions/lib/programCommands.js`).
+ */
+export function withinRoleNumbers(ex: ProgramExercise): ProgramExercise {
+  const three = stopsAtThreeSets(ex.exerciseId);
+  const sets = three ? Math.min(ex.sets, 3) : ex.sets;
+  const baseSets =
+    ex.baseSets !== undefined && three ? Math.min(ex.baseSets, 3) : ex.baseSets;
+  const held = {
+    ...ex,
+    sets,
+    ...(baseSets !== undefined ? { baseSets } : {}),
+  };
+  if (ex.exerciseId === LOWERING_ONLY_ID)
+    return {
+      ...held,
+      reps: LOWERING_ONLY_REPS.bottom,
+      baseReps: LOWERING_ONLY_REPS.bottom,
+      repRangeMax: LOWERING_ONLY_REPS.top,
+      progressionType: "double",
+    };
+  if (!takesBodyweightFloor(ex) || ex.reps >= MIN_BODYWEIGHT_REPS) return held;
+  return {
+    ...held,
+    reps: MIN_BODYWEIGHT_REPS,
+    baseReps: Math.max(ex.baseReps ?? 0, MIN_BODYWEIGHT_REPS),
+    ...(ex.repRangeMax !== undefined
+      ? { repRangeMax: ex.repRangeMax + MIN_BODYWEIGHT_REPS - ex.reps }
+      : {}),
+  };
+}
+
+/**
  * A lift an equipment or injury swap brings into a plan the person already
  * has takes its own role's numbers (Lift4 (5)): the reps, range and
  * progression its role gives on that day, and its load moved to those reps.
  * A glute bridge in a deadlift's place climbs an isolation's range, not the
  * deadlift's. The sets are the slot's (Lift21: they belong to the lift's
  * place in its day), so a lift that comes back when the injury or the kit
- * does finds the sets it left; a deadlift from the floor takes its row's at
- * most. Slots the swap left alone keep everything. The loads land on the
+ * does finds the sets it left; a deadlift from the floor and a lowering-only
+ * pull-up take their row's at most. Slots the swap left alone keep everything. The loads land on the
  * plan's kit, small plates included. No server copy: only a settings save
  * and a plan build run this, on the device.
  */
@@ -331,7 +372,7 @@ export function represcribeSwapped(
     exercises: day.exercises.map((ex, e) => {
       if (before[d]?.exercises[e]?.exerciseId === ex.exerciseId) return ex;
       if (ex.repUnit === "seconds") return ex;
-      const sets = isFloorDeadlift(ex.exerciseId)
+      const sets = stopsAtThreeSets(ex.exerciseId)
         ? Math.min(ex.sets, roleRepsFor(goal, ex, experience).sets)
         : ex.sets;
       const numbered = fresh[d].exercises[e];

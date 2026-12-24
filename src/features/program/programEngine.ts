@@ -81,6 +81,8 @@ import {
   hasSixRepFloor,
   injurySwapReps,
   isMainFloorDeadlift,
+  LOWERING_ONLY_ID,
+  LOWERING_ONLY_REPS,
   mainRepAnchor,
   MIN_BODYWEIGHT_REPS,
   roleRepsFor,
@@ -1783,9 +1785,11 @@ export function repDeltaForRole(role: DayRole): number {
  * step, which is different from opening the session at +2.
  */
 export function undulationDeltaFor(
-  ex: { movementCategory?: string; isAccessory?: boolean },
+  ex: { movementCategory?: string; isAccessory?: boolean; exerciseId?: string },
   role: DayRole
 ): number {
+  // Lowering only is the same few reps on every day (H5).
+  if (ex.exerciseId === LOWERING_ONLY_ID) return 0;
   const delta = repDeltaForRole(role);
   if (
     delta > 0 &&
@@ -1801,13 +1805,14 @@ export function undulationDeltaFor(
  *  an easy bodyweight lift with no load added (`takesBodyweightFloor`,
  *  Lift4 (11)); and six for a dumbbell, kettlebell or one-leg lift
  *  (`hasSixRepFloor`, training deep dive D5): a heavy day's -2 took a split
- *  squat to four. */
+ *  squat to four. The lowering-only pull-up keeps its own four. */
 export function repFloorFor(ex: {
   isAccessory?: boolean;
   exerciseId?: string;
   weight?: number;
   repUnit?: string;
 }): number {
+  if (ex.exerciseId === LOWERING_ONLY_ID) return LOWERING_ONLY_REPS.bottom;
   if (
     ex.exerciseId !== undefined &&
     takesBodyweightFloor({ ...ex, exerciseId: ex.exerciseId })

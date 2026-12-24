@@ -75,14 +75,13 @@ import type {
   ScheduledRunDay,
   ScheduledRunStatus,
 } from "./programTypes";
-import { represcribeWorkouts, withRoleNumbers } from "./represcribe";
+import {
+  represcribeWorkouts,
+  withinRoleNumbers,
+  withRoleNumbers,
+} from "./represcribe";
 import { withProgramSettings } from "./programSettings";
 import { exerciseRole } from "./exerciseRole";
-import {
-  MIN_BODYWEIGHT_REPS,
-  isFloorDeadlift,
-  takesBodyweightFloor,
-} from "./roleTable";
 import { legacyToActiveBlock, type TrainingBlock } from "./trainingBlock";
 import {
   DEFAULT_PROGRAM_SETTINGS,
@@ -3198,9 +3197,9 @@ export function useProgram() {
                 }
               : d
           );
-          // Lift5: within a role the slot's numbers stay (still enforcing the
-          // floor-deadlift 3-set cap and easy-bodyweight 8-rep floor); across
-          // one the replacement takes its role's, no more sets than the slot had.
+          // Lift5: within a role the slot's numbers stay, but for the
+          // replacement's own floors (`withinRoleNumbers`); across one the
+          // replacement takes its role's, no more sets than the slot had.
           const replacement = replaced[dayIndex].exercises.find(
             (ex) => ex.instanceId === `cmd-${commandId}`
           );
@@ -3211,51 +3210,11 @@ export function useProgram() {
                     ? d
                     : {
                         ...d,
-                        exercises: d.exercises.map((ex) => {
-                          if (ex.instanceId !== replacement.instanceId)
-                            return ex;
-                          const sets = isFloorDeadlift(ex.exerciseId)
-                            ? Math.min(ex.sets, 3)
-                            : ex.sets;
-                          const baseSets =
-                            ex.baseSets !== undefined &&
-                            isFloorDeadlift(ex.exerciseId)
-                              ? Math.min(ex.baseSets, 3)
-                              : ex.baseSets;
-                          const liftToFloor =
-                            takesBodyweightFloor(ex) &&
-                            ex.reps < MIN_BODYWEIGHT_REPS;
-                          const repShift = liftToFloor
-                            ? MIN_BODYWEIGHT_REPS - ex.reps
-                            : 0;
-                          const reps = liftToFloor
-                            ? MIN_BODYWEIGHT_REPS
-                            : ex.reps;
-                          const baseReps = liftToFloor
-                            ? Math.max(ex.baseReps ?? reps, MIN_BODYWEIGHT_REPS)
-                            : ex.baseReps;
-                          const repRangeMax =
-                            liftToFloor && ex.repRangeMax !== undefined
-                              ? ex.repRangeMax + repShift
-                              : ex.repRangeMax;
-                          if (
-                            sets === ex.sets &&
-                            baseSets === ex.baseSets &&
-                            !liftToFloor
-                          ) {
-                            return ex;
-                          }
-                          return {
-                            ...ex,
-                            sets,
-                            reps,
-                            ...(baseReps !== undefined ? { baseReps } : {}),
-                            ...(repRangeMax !== undefined
-                              ? { repRangeMax }
-                              : {}),
-                            ...(baseSets !== undefined ? { baseSets } : {}),
-                          };
-                        }),
+                        exercises: d.exercises.map((ex) =>
+                          ex.instanceId === replacement.instanceId
+                            ? withinRoleNumbers(ex)
+                            : ex
+                        ),
                       }
                 )
               : replaced;

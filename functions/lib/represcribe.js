@@ -61,6 +61,8 @@
 const { lighterOnTheKit } = require("./loadKit");
 const { isBodyweightExerciseId } = require("./bodyweightExerciseIds");
 const {
+  LOWERING_ONLY_ID,
+  LOWERING_ONLY_REPS,
   MIN_BODYWEIGHT_REPS,
   SIX_REP_FLOOR,
   hasSixRepFloor,
@@ -181,6 +183,7 @@ function repDeltaForRole(role) {
  * applies; hinge accessories still undulate.
  */
 function undulationDeltaFor(ex, role) {
+  if (ex && ex.exerciseId === LOWERING_ONLY_ID) return 0;
   const delta = repDeltaForRole(role);
   if (
     delta > 0 &&
@@ -197,6 +200,8 @@ function undulationDeltaFor(ex, role) {
  *  with no load added (roleTable's MIN_BODYWEIGHT_REPS), 6 for a lift on
  *  the six-rep floor. */
 function repFloorFor(ex) {
+  if (ex && ex.exerciseId === LOWERING_ONLY_ID)
+    return LOWERING_ONLY_REPS.bottom;
   if (takesBodyweightFloor(ex)) return MIN_BODYWEIGHT_REPS;
   if (ex && ex.exerciseId !== undefined && hasSixRepFloor(ex.exerciseId))
     return SIX_REP_FLOOR;

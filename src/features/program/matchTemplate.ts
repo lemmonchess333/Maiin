@@ -32,11 +32,22 @@ import {
 import { MAX_WEEKLY_LIFT_EXPOSURES } from "./overlapModel";
 import {
   NO_EQUIPMENT_EXERCISE_IDS,
+  NO_EQUIPMENT_KEPT_IDS,
   NO_EQUIPMENT_LAST_RESORT,
   NO_EQUIPMENT_STAND_INS,
 } from "./noEquipment";
-import { hasPullUpBar, underFivePullUps, type PullUps } from "./programLabels";
-import { pullStepFor, UNASSISTED_PULL_IDS } from "./bodyweightSteps";
+import {
+  hasPullUpBar,
+  takesPullUpBar,
+  underFivePullUps,
+  type PullUps,
+} from "./programLabels";
+import {
+  isPushUpStep,
+  pullStepFor,
+  stepsFrom,
+  UNASSISTED_PULL_IDS,
+} from "./bodyweightSteps";
 
 /**
  * How many times the week has each lift, kept as a filter swaps them, so a
@@ -253,7 +264,9 @@ export interface LiftLimits {
 export function keepSameLifts(
   before: readonly WorkoutDay[],
   after: readonly WorkoutDay[],
-  previous: LiftLimits
+  previous: LiftLimits,
+  /** How many pull-ups they can do now: a new answer picks its own step. */
+  pullUps?: PullUps
 ): WorkoutDay[] {
   const hadKitFor = ownedKit(
     previous.equipment,
@@ -266,7 +279,12 @@ export function keepSameLifts(
     exercises: day.exercises.map((ex, e) => {
       const was = before[d]?.exercises[e];
       if (!was?.swappedFrom || !ex.swappedFrom) return ex;
-      const same = was.exerciseId === ex.exerciseId;
+      // Or on the step above the push-up or pull-up they had come down to
+      // (H5).
+      const same =
+        was.exerciseId === ex.exerciseId ||
+        ((isPushUpStep(was.exerciseId) || previous.pullUps === pullUps) &&
+          stepsFrom(ex.exerciseId, "easier").includes(was.exerciseId));
       const { notes, ...rest } = same ? { ...was, notes: ex.notes } : ex;
       const said =
         same && isKitSwapNote(was.notes)
@@ -423,6 +441,8 @@ const EQUIPMENT_AVAILABILITY: Record<string, ReadonlySet<string>> = {
   minimal: new Set(["Dumbbells", "Bodyweight"]),
 };
 
+const HANGING_LEG_RAISE_ID = "leg-raise";
+
 /** Whether a person can do an exercise with the kit they have. */
 type KitCheck = (exerciseId: string) => boolean;
 
@@ -491,7 +511,8 @@ export function withoutKitSwapNotes(
  * hanging leg raise only with a pull-up bar (Lift4 (11): "what do you
  * have?"); or, with no equipment, the floor moves that setup names, and the
  * bar's three when they said they have a doorway bar. Someone who can do
- * under five pull-ups isn't given one in any of them (H5).
+ * under five pull-ups isn't given one in any of them, and one who can do
+ * none at home isn't given the hanging leg raise (H5).
  * Undefined means everything (a full gym, or an unknown tier). An exercise
  * the catalogue doesn't know (a custom one) can't be judged, so it passes.
  */
@@ -503,7 +524,13 @@ function ownedKit(
 ): KitCheck | undefined {
   if (underFivePullUps(pullUps)) {
     const kit = ownedKit(equipment, barbellAtHome, pullUpBar);
-    return (id) => !UNASSISTED_PULL_IDS.has(id) && (!kit || kit(id));
+    // Someone who can do none isn't given their legs to raise from the bar
+    // they have at home either. A gym has a captain's chair to do it in.
+    const hangs = pullUps === 0 && takesPullUpBar(equipment);
+    return (id) =>
+      !UNASSISTED_PULL_IDS.has(id) &&
+      !(hangs && id === HANGING_LEG_RAISE_ID) &&
+      (!kit || kit(id));
   }
   const bar = hasPullUpBar(equipment, pullUpBar);
   if (equipment === "no_equipment") {
@@ -591,6 +618,9 @@ export function applyEquipmentFilterToWorkouts(
     (day) => new Set(day.exercises.map((e) => e.exerciseId))
   );
 
+  /** A stand-in kept for beginners (`NoEquipmentOption.beginnerOnly`). */
+  const forLevel = (o: { id: string; beginnerOnly?: boolean }): boolean =>
+    o.beginnerOnly !== true || toExperience(experience) === "beginner";
   /** The kit's first lift for a movement, for someone with nothing sore. */
   const kitsOwn = (original: string): string | undefined => {
     const category = inferMovementCategory(
@@ -600,7 +630,9 @@ export function applyEquipmentFilterToWorkouts(
     return [
       ...(exerciseBank[category] ?? []),
       ...(standIns?.[category] ?? []),
-    ].find((o) => isAvailable(o.id) && offerableTo(experience, o))?.id;
+    ].find(
+      (o) => isAvailable(o.id) && offerableTo(experience, o) && forLevel(o)
+    )?.id;
   };
   /** A lift that is here for a sore area says so, whichever filter chose it:
    *  with no equipment a shoulder's plank read as the kit's, or said
@@ -741,7 +773,9 @@ export function applyEquipmentFilterToWorkouts(
     // With no equipment, the setup's stand-ins for the movement, at the
     // person's level (`noEquipment.ts`): a plank for a cable crunch, a pike
     // push-up for a lateral raise, a superman for a second hinge.
-    const fits = (standIns?.[ex.movementCategory] ?? []).filter(eligible);
+    const fits = (standIns?.[ex.movementCategory] ?? []).filter(
+      (o) => eligible(o) && forLevel(o)
+    );
     const atLevel = fits.filter((o) => offerableTo(experience, o));
     pick = pick ?? atLevel.find((o) => week.underCap(o.id)) ?? atLevel[0];
     // Complexity can give way when kit has no simpler choice, but never
@@ -786,16 +820,20 @@ export interface PullAnswer {
   theirs?: ReadonlySet<string>;
 }
 
-/** The full pull-ups a plan holds. */
+/** The lifts a plan holds that their answer alone would take out: the full
+ *  pull-ups, and the hanging leg raise. */
 export function pullsIn(workouts: readonly WorkoutDay[]): ReadonlySet<string> {
   return new Set(
     workouts
       .flatMap((day) => day.exercises.map((ex) => ex.exerciseId))
-      .filter((id) => UNASSISTED_PULL_IDS.has(id))
+      .filter(
+        (id) => UNASSISTED_PULL_IDS.has(id) || id === HANGING_LEG_RAISE_ID
+      )
   );
 }
 
-/** Whether a lift already in the plan stays: one the person can do, or, in a
+/** Whether a lift already in the plan stays: one the person can do, one no
+ *  plan hands out and anyone may keep (`NO_EQUIPMENT_KEPT_IDS`), or, in a
  *  plan they have, a pull-up their answer alone would take out. */
 function staysAsIs(
   owned: KitCheck | undefined,
@@ -806,7 +844,10 @@ function staysAsIs(
 ): KitCheck {
   const kit = ownedKit(equipment, barbellAtHome, pullUpBar);
   return (id) =>
-    !owned || owned(id) || (!!pull.theirs?.has(id) && (!kit || kit(id)));
+    !owned ||
+    owned(id) ||
+    NO_EQUIPMENT_KEPT_IDS.has(id) ||
+    (!!pull.theirs?.has(id) && (!kit || kit(id)));
 }
 
 /** The note a swapped lift carries, and why it was swapped: the kit, or a

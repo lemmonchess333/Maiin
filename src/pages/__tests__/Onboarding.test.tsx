@@ -771,7 +771,7 @@ describe("inspect the generated week", () => {
     builder.mockRestore();
   });
 
-  it("asks how many pull-ups past beginner level, and plans an easier pull under five (H5)", () => {
+  it("asks how many pull-ups with a bar at home, at any level, and plans an easier pull under five (H5)", () => {
     saveOnboardingDraft("setup-test", {
       ...draft,
       experience: "beginner",
@@ -786,7 +786,8 @@ describe("inspect the generated week", () => {
       screen.queryByRole("radiogroup", {
         name: "How many pull-ups can you do?",
       });
-    expect(question()).toBeNull();
+    // A beginner's bar holds pull-ups too, once they say they can do them.
+    expect(question()).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Some experience/ }));
     const ids = () =>
       (
@@ -2899,7 +2900,7 @@ describe("the daily target counts the running in the plan", () => {
     const { shown, sent } = await commit(runner);
     expect(["moderate", "active", "very_active"]).toContain(sent.activityLevel);
     expect(sent.activityLevelSource).toBe("plan");
-    expect(shown).toMatch(/Set for 6 runs a week, about \d+ km\./);
+    expect(shown).toMatch(/Set for 6 runs a week, about \d+\skm\./);
   });
 
   it("someone who only lifts keeps the level their lift days gave", async () => {

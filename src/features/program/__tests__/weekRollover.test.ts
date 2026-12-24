@@ -198,7 +198,7 @@ const cases: {
     edit: allDone,
     weeksBehind: 2,
     expected: [
-      // Run24 (5): the base week's light session took its strides run's day, so its one easy run keeps the strides.
+      // Three lifts and three runs run on Tuesday, Wednesday and Sunday (H3), and the plan is opened on a Wednesday: Tuesday's easy run has passed, and the base week's fartlek (Run24 (5)) and long run are left.
       "run  moved 2 | week 2 progression | lifts 2026-09-21 | history 1 | sets 41 load 2262.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
     ],
   },
@@ -257,7 +257,7 @@ const cases: {
     }),
     weeksBehind: 2,
     expected: [
-      // Run24 (5): the base week's light session took its strides run's day, so its one easy run keeps the strides.
+      // Three lifts and three runs run on Tuesday, Wednesday and Sunday (H3), and the plan is opened on a Wednesday: Tuesday's easy run has passed, and the base week's fartlek (Run24 (5)) and long run are left.
       "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 41 load 2262.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 1/13",
     ],
   },
@@ -267,7 +267,7 @@ const cases: {
     edit: (s) => ({ ...s, liftWeekKey: shift(s.liftWeekKey ?? START, 7) }),
     weeksBehind: 2,
     expected: [
-      // Run24 (5): the base week's light session took its strides run's day, so its one easy run keeps the strides.
+      // Three lifts and three runs run on Tuesday, Wednesday and Sunday (H3), and the plan is opened on a Wednesday: Tuesday's easy run has passed, and the base week's fartlek (Run24 (5)) and long run are left.
       "run  moved 2 | week 1 progression | lifts 2026-09-21 | history 0 | sets 41 load 2262.5 | runs 2026-09-21 fartlek_30,long_6k | plan race_prep 2/13",
     ],
   },

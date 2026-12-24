@@ -525,6 +525,30 @@ describe("defaultWeekSchedule — the week a new plan is offered", () => {
     }
   });
 
+  it("keeps a day between the long run and Monday's lift for a sore knee or lower back", () => {
+    for (const [lifts, runs] of [
+      [3, 3],
+      [2, 4],
+    ]) {
+      for (const area of ["knee", "lower_back"]) {
+        const week = defaultWeekSchedule(lifts, runs, false, [area]);
+        expect(week[6].type).toBe("run");
+        expect(week[0].type).toBe("rest");
+        expect(liftDaysOf(week)).toContain(1);
+        expect(planWeekSchedule(lifts, runs, undefined, false, [area])).toEqual(
+          week
+        );
+      }
+      expect(defaultWeekSchedule(lifts, runs, false, ["shoulder"])).toEqual(
+        defaultWeekSchedule(lifts, runs)
+      );
+    }
+    // Weeks this never moved are the same with one.
+    expect(defaultWeekSchedule(2, 3, false, ["knee"])).toEqual(
+      defaultWeekSchedule(2, 3)
+    );
+  });
+
   it("leaves a week that already runs on the weekend, or has no free weekend day", () => {
     expect(defaultWeekSchedule(5, 2)).toEqual(generateSchedule(5, 2));
     expect(defaultWeekSchedule(4, 0)).toEqual(generateSchedule(4, 0));

@@ -122,7 +122,6 @@ describe("legFreeDays", () => {
         runPlan: {
           mode: "race_prep",
           raceGoal: { distance: "10k", targetDate: "2027-08-01" },
-          phase: "base",
         },
       })?.to
     ).toBe("2027-04-23");
@@ -335,7 +334,6 @@ describe("the week after a race", () => {
         runPlan: {
           mode: "race_prep",
           raceGoal: { distance: "marathon", targetDate: RACE },
-          phase: "race",
         },
         workouts: built.programState.workouts.map((d, i) => ({
           ...d,
@@ -349,7 +347,7 @@ describe("the week after a race", () => {
         ...nextRace,
         currentDate: RACE,
         existingState: raceWeek,
-      });
+      } as Partial<PlanBuilderInput>);
       const monday = advanceWeek(
         sunday.programState,
         "intermediate",
@@ -370,7 +368,7 @@ describe("the week after a race", () => {
         ...nextRace,
         currentDate: AFTER,
         existingState: after,
-      });
+      } as Partial<PlanBuilderInput>);
       expect(heavy(booked.programState, AFTER)).toEqual([]);
       const again = plan({
         ...setup,
@@ -411,7 +409,7 @@ describe("the week after a race", () => {
     const built = plan({ liftDays: 2, weeklyRunDays: 4 });
     const after = weekAfter(built, "marathon");
     // Skip recovery early leaves free running and no race on the run plan.
-    const skipped: ProgramState = { ...after, runPlan: { mode: "freeform" } };
+    const skipped: ProgramState = { ...after, runPlan: undefined };
     expect(legFreeLine(skipped)).toBe(
       "Nothing heavy for your legs in the five days after a marathon."
     );

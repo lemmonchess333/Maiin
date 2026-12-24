@@ -25,7 +25,8 @@ export default function PullUpsQuestion({
   return (
     <div className="space-y-2">
       <Heading className={headingClassName}>
-        How many pull-ups can you do?
+        {/* Whole, where a narrow phone broke it at the hyphen. */}
+        How many <span className="whitespace-nowrap">pull-ups</span> can you do?
       </Heading>
       <SegmentedControl
         ariaLabel="How many pull-ups can you do?"

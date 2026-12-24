@@ -30,6 +30,8 @@ import { exerciseRole } from "./exerciseRole";
 import { toExperience } from "./experienceModel";
 import { isLiftTimeBudget } from "./liftTimeBudget";
 import { plansPairs, withoutPairs, writePairs } from "./planSupersets";
+import { UNASSISTED_PULL_IDS } from "./bodyweightSteps";
+import { isInjurySwapNote } from "./injurySubstitutions";
 import { stopsAtThreeSets } from "./roleTable";
 import {
   startingWeightForExercise,
@@ -355,6 +357,15 @@ function setsByPlace(
  *     that fits while the day is under 85% of its length;
  *   - time the next lift would not fit goes back to the lifts the day has.
  *
+ * Someone who said they can do under five pull-ups (H5) gets the day the
+ * pull-up would have had. A pulldown takes warm-up sets a pull-up doesn't,
+ * and a lowering-only pull-up takes a set fewer: sized on their own, the
+ * first took a runner's only calf raise out of the week, or the pull itself
+ * out of 30 minutes, and gave the bench press or a sore knee's lift a set
+ * more. So the day is sized with the pull-up, and the swap's warm-up comes
+ * out of its supporting lifts' sets and then its main lift's, down to two
+ * each. A day still over is sized afresh.
+ *
  * With no length to fit, every lift stays, at its place's sets.
  */
 export function sizeSessionsToTime(
@@ -371,10 +382,15 @@ export function sizeSessionsToTime(
   // time a pair saves keeps a lift the day would have given up.
   const shape = plansPairs(minutes, experience) ? writePairs : withoutPairs;
 
-  return workouts.map((day) => {
+  /** A day at its time, and the places in it of the lifts it keeps. */
+  const sized = (day: WorkoutDay): { day: WorkoutDay; at: number[] } => {
     const mainIndex = day.exercises.findIndex((ex) => ex.isAccessory !== true);
     const placed = withoutPairs(sets.place(day.exercises));
-    if (!Number.isFinite(minutes)) return { ...day, exercises: placed };
+    if (!Number.isFinite(minutes))
+      return {
+        day: { ...day, exercises: placed },
+        at: placed.map((_, i) => i),
+      };
     // The order lifts are given up in: the highest rank first, and among
     // lifts with none (added after the builders) the last first.
     const rank = (ex: ProgramExercise, i: number) =>
@@ -408,8 +424,60 @@ export function sizeSessionsToTime(
     }
     const exercises = kept();
     sets.deepen(exercises);
+    return {
+      day: { ...day, exercises },
+      at: placed.map((_, i) => i).filter((i) => !gone.has(i)),
+    };
+  };
+
+  return workouts.map((day) => {
+    if (!day.exercises.some(standsForPullUp)) return sized(day).day;
+    const pullUps = sized({
+      ...day,
+      exercises: day.exercises.map((ex) =>
+        standsForPullUp(ex)
+          ? { ...ex, exerciseId: ex.swappedFrom!.exerciseId, weight: 0 }
+          : ex
+      ),
+    });
+    const exercises = shape(
+      pullUps.at.map((i, n) => {
+        const ex = withoutPairs(day.exercises)[i];
+        const given = pullUps.day.exercises[n].sets;
+        return {
+          ...ex,
+          sets: stopsAtThreeSets(ex.exerciseId) ? Math.min(given, 3) : given,
+        };
+      })
+    );
+    const main = exercises.findIndex((ex) => ex.isAccessory !== true);
+    while (!sessionFits(exercises, minutes, unit)) {
+      const [cut] = exercises
+        .map((ex, i) => ({ ex, i }))
+        .filter(
+          ({ ex }) => ex.repUnit !== "seconds" && ex.sets > MIN_FITTED_SETS
+        )
+        .sort(
+          (a, b) =>
+            Number(a.i === main) - Number(b.i === main) ||
+            b.ex.sets - a.ex.sets ||
+            b.i - a.i
+        );
+      if (!cut) return sized(day).day;
+      cut.ex.sets -= 1;
+    }
     return { ...day, exercises };
   });
+}
+
+/** Whether a lift is in the plan in the place of a pull-up the person can't
+ *  do yet, and not for a sore area. */
+function standsForPullUp(ex: ProgramExercise): boolean {
+  return (
+    UNASSISTED_PULL_IDS.has(ex.swappedFrom?.exerciseId ?? "") &&
+    ex.movementCategory === "vertical_pull" &&
+    !isInjurySwapNote(ex.notes)
+  );
 }
 
 /**

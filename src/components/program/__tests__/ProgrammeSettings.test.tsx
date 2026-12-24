@@ -558,6 +558,13 @@ describe("ProgrammeSettings — what do you have? (Lift4 (11))", () => {
     fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
     const recap = within(screen.getByRole("alertdialog"));
     expect(recap.getByText("Pull-ups you can do")).toBeInTheDocument();
+    // The pull lifts do change, so it doesn't say every workout stays.
+    expect(
+      recap.getByText(
+        /Your pull-ups change to match your answer, and your other exercises stay\./
+      )
+    ).toBeInTheDocument();
+    expect(recap.queryByText(/keep your current workouts/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /^save$/i }));
     await vi.waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
     const payload = configureSpy.mock.calls[0][0] as {

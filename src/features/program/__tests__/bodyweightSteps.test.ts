@@ -19,6 +19,10 @@ import { buildPlan, type PlanBuilderInput } from "../planBuilder";
 import { applySessionSets } from "../programEngine";
 import { asksPullUps, type PullUps } from "../programLabels";
 import type { ProgramExercise, WorkoutDay } from "../programTypes";
+import {
+  adaptWorkoutDayForGymProfile,
+  type GymProfile,
+} from "@/lib/gymProfiles";
 import { readSessionSets } from "../sessionSets";
 import { keptSwap, swappedForToday } from "../sessionSwap";
 
@@ -217,10 +221,55 @@ describe("what a step starts at", () => {
     expect(kept).toMatchObject({ reps: 4, baseReps: 4, repRangeMax: 8 });
     expect(kept.stepOffer).toBeUndefined();
   });
+
+  it("holds the lowering-only pull-up to three sets in place of any lift", () => {
+    for (const over of [
+      { exerciseId: "pull-ups" },
+      { exerciseId: "lat-pulldown", weight: 50 },
+      { exerciseId: "superman-hold", repUnit: "seconds" as const, reps: 30 },
+    ]) {
+      const slot = lift({
+        ...over,
+        sets: 4,
+        baseSets: 4,
+        movementCategory: "vertical_pull",
+      });
+      const today = swappedForToday(slot, "pull-up-negative");
+      const own = {
+        sets: 3,
+        baseSets: 3,
+        reps: 4,
+        baseReps: 4,
+        repRangeMax: 8,
+        progressionType: "double",
+      };
+      expect(today, over.exerciseId).toMatchObject(own);
+      expect(today.repUnit).toBeUndefined();
+      expect(keptSwap(slot, today), over.exerciseId).toMatchObject(own);
+    }
+  });
+
+  it("keeps the way back a step's slot had, and no other swap's", () => {
+    const floor = lift({ swappedFrom: { exerciseId: "bench-press" } });
+    expect(
+      keptSwap(floor, swappedForToday(floor, "knee-push-up")).swappedFrom
+    ).toEqual({ exerciseId: "bench-press" });
+    expect(
+      keptSwap(floor, swappedForToday(floor, "plank")).swappedFrom
+    ).toBeUndefined();
+    const own = lift({
+      exerciseId: "pull-up-negative",
+      swappedFrom: { exerciseId: "pull-ups" },
+    });
+    expect(
+      keptSwap(own, swappedForToday(own, "pull-ups")).swappedFrom
+    ).toBeUndefined();
+  });
 });
 
 /* ── The plan under five pull-ups ─────────────────────────────────── */
 
+const RACE = { distance: "10k", targetDate: "2027-05-16" } as const;
 const LEVELS = ["beginner", "intermediate", "advanced"] as const;
 const KITS: Partial<PlanBuilderInput>[] = [
   { equipment: "full_gym" },
@@ -270,6 +319,45 @@ describe("the week's offers", () => {
     expect(offeredStep(lift({}), {}, week)?.exerciseId).toBe("knee-push-up");
     expect(offeredStep(lift({ exerciseId: "pull-ups" }), {}, week)).toBeNull();
     expect(offeredStep(lift({}), {})).toBeNull();
+  });
+
+  it("offers the pike push-up the easier push-up the plan has come down to", () => {
+    const pike = lift({
+      exerciseId: "pike-push-up",
+      movementCategory: "vertical_push",
+    });
+    const week = weekStepOffers([
+      { exercises: [lift({ exerciseId: "knee-push-up" })] },
+      { exercises: [pike] },
+    ]);
+    const floor = { equipment: "no_equipment", experience: "intermediate" };
+    expect(offeredStep(pike, floor, week)?.exerciseId).toBe("knee-push-up");
+    // A day that has it already goes one further down.
+    expect(
+      offeredStep(pike, floor, week, ["knee-push-up", "pike-push-up"])
+        ?.exerciseId
+    ).toBe("wall-push-up");
+    // With full push-ups in the plan, a pike push-up says nothing until it
+    // is too hard itself.
+    expect(
+      weekStepOffers([{ exercises: [lift({})] }, { exercises: [pike] }])
+    ).toEqual([]);
+    expect(done(pike, [2, 2, 2]).stepOffer?.way).toBe("easier");
+    expect(stepFor("pike-push-up", "easier", floor)).toBe("push-ups");
+  });
+
+  it("goes from lowering only to the floor's own back work, where there is no band", () => {
+    const floor = { equipment: "no_equipment", pullUpBar: true };
+    expect(stepFor("pull-up-negative", "easier", floor)).toBe("superman-hold");
+    expect(
+      stepFor("pull-up-negative", "easier", { ...floor, equipment: "minimal" })
+    ).toBe("band-assisted-pull-up");
+    expect(
+      swappedForToday(
+        lift({ exerciseId: "pull-up-negative", reps: 4, sets: 3 }),
+        "superman-hold"
+      )
+    ).toMatchObject({ reps: 30, repUnit: "seconds" });
   });
 });
 
@@ -323,7 +411,67 @@ describe("a plan for someone who can do under five pull-ups", () => {
     }
   });
 
-  it("changes nothing at five or more, or unanswered", () => {
+  it("gives a beginner with dumbbells and a bar what they said they can do", () => {
+    const home = (pullUps?: PullUps) =>
+      idsOf(
+        buildPlan(
+          input({
+            equipment: "home_gym",
+            pullUpBar: true,
+            experience: "beginner",
+            liftDays: 4,
+            pullUps,
+          })
+        ).programState.workouts
+      );
+    for (const pullUps of [undefined, 0] as const) {
+      expect(home(pullUps)).not.toContain("pull-ups");
+      expect(home(pullUps)).not.toContain("pull-up-negative");
+    }
+    expect(home(1)).toContain("pull-up-negative");
+    expect(home(5)).toContain("pull-ups");
+  });
+
+  it("starts five or more at five, with the top where it was", () => {
+    const pulls = (pullUps?: PullUps) =>
+      buildPlan(input({ equipment: "home_gym", pullUpBar: true, pullUps }))
+        .programState.workouts.flatMap((day) => day.exercises)
+        .filter((ex) => ex.exerciseId === "pull-ups");
+    const before = pulls();
+    const after = pulls(5);
+    expect(after.length).toBeGreaterThan(0);
+    after.forEach((ex, i) => {
+      expect(ex).toMatchObject({
+        reps: 5,
+        baseReps: 5,
+        repRangeMax: before[i].repRangeMax,
+      });
+      expect(before[i].reps).toBeGreaterThan(5);
+    });
+  });
+
+  it("gives someone who can do none no legs to raise from their own bar", () => {
+    for (const experience of LEVELS)
+      for (const liftDays of [2, 3, 4, 5, 6])
+        for (const equipment of ["home_gym", "minimal", "no_equipment"]) {
+          const ids = idsOf(
+            buildPlan(
+              input({
+                equipment,
+                pullUpBar: true,
+                experience,
+                liftDays,
+                pullUps: 0,
+              } as Partial<PlanBuilderInput>)
+            ).programState.workouts
+          );
+          expect(ids, `${equipment} ${experience} ${liftDays}`).not.toContain(
+            "leg-raise"
+          );
+        }
+  });
+
+  it("changes no lift at five or more, or unanswered", () => {
     for (const kit of KITS.slice(0, 4))
       expect(
         idsOf(buildPlan(input({ ...kit, pullUps: 5 })).programState.workouts)
@@ -344,9 +492,12 @@ describe("a plan for someone who can do under five pull-ups", () => {
         ).programState.workouts
       );
     expect(floor()).not.toContain("pull-up-negative");
-    expect(floor(0)).toContain("pull-up-negative");
+    // One who can do none keeps the superman hold for their back.
+    expect(floor(0)).toEqual(floor());
+    expect(floor(0)).toContain("superman-hold");
+    expect(floor(1)).toContain("pull-up-negative");
     expect(floor(5)).toContain("pull-ups");
-    for (const pullUps of [0, 5] as const)
+    for (const pullUps of [1, 5] as const)
       for (const id of ["pull-up-negative", "pull-ups"])
         expect(
           floor(pullUps).filter((x) => x === id).length
@@ -484,12 +635,274 @@ describe("a later save", () => {
   });
 });
 
+describe("what else the answer moves in a gym's week", () => {
+  it("takes out no lift, a runner's calf raise and the pull among them, and adds a set to none", () => {
+    for (const experience of ["intermediate", "advanced"] as const)
+      for (const primaryGoal of ["general", "strength", "running"] as const)
+        for (const sessionMinutes of [30, 45, 60, 75])
+          for (const [liftDays, weeklyRunDays] of [
+            [1, 3],
+            [2, 4],
+            [3, 3],
+            [4, 2],
+          ])
+            for (const injuries of [[], ["knee"]]) {
+              const week = (pullUps?: PullUps) => {
+                const sets = new Map<string, number>();
+                for (const ex of buildPlan(
+                  input({
+                    experience,
+                    primaryGoal,
+                    sessionMinutes,
+                    liftDays,
+                    weeklyRunDays,
+                    runMode: "race_prep",
+                    raceGoal: RACE,
+                    injuries,
+                    pullUps,
+                  } as Partial<PlanBuilderInput>)
+                ).programState.workouts.flatMap((day) => day.exercises)) {
+                  const pull =
+                    ex.movementCategory === "vertical_pull"
+                      ? "pull"
+                      : ex.exerciseId;
+                  sets.set(pull, (sets.get(pull) ?? 0) + ex.sets);
+                }
+                return sets;
+              };
+              const before = week();
+              const after = week(0);
+              const where = `${experience} ${primaryGoal} ${sessionMinutes} ${liftDays}+${weeklyRunDays} ${injuries}`;
+              expect([...after.keys()].sort(), where).toEqual(
+                [...before.keys()].sort()
+              );
+              for (const [id, sets] of after)
+                expect(sets, `${where} ${id}`).toBeLessThanOrEqual(
+                  before.get(id)!
+                );
+            }
+  }, 60_000);
+});
+
+describe("a step a person has kept", () => {
+  /** The plan with every lift `from` swapped for the step and kept. */
+  const stepped = (
+    first: ReturnType<typeof buildPlan>,
+    from: string,
+    to: string
+  ) => ({
+    ...first.programState,
+    workouts: first.programState.workouts.map((day) => ({
+      ...day,
+      exercises: day.exercises.map((ex) =>
+        ex.exerciseId === from ? keptSwap(ex, swappedForToday(ex, to)) : ex
+      ),
+    })),
+  });
+  const answers = (over: Partial<PlanBuilderInput>) => ({
+    ...input(over),
+    previousPullUps: over.pullUps,
+    previousExperience: over.experience ?? "intermediate",
+    previousSessionMinutes: 60,
+    previousLimits: {
+      injuries: over.injuries ?? [],
+      equipment: over.equipment ?? "full_gym",
+      pullUpBar: over.pullUpBar,
+      barbellAtHome: over.barbellAtHome,
+      pullUps: over.pullUps,
+    },
+    preserveHistory: true,
+  });
+
+  it("is still there after any save, at every kit that offers it", () => {
+    let held = 0;
+    for (const kit of KITS)
+      for (const experience of LEVELS)
+        for (const pullUps of [0, 1, 5] as const) {
+          const person = { ...kit, experience, pullUps };
+          const first = buildPlan(input(person));
+          const ids = new Set(idsOf(first.programState.workouts));
+          for (const from of ids)
+            for (const way of ["easier", "harder"] as const) {
+              // Every step the offers can come to, one after another.
+              const steps: string[] = [];
+              let at: string | null = from;
+              while ((at = stepFor(at, way, person))) steps.push(at);
+              for (const to of steps) {
+                if (ids.has(to)) continue;
+                const existingState = stepped(first, from, to);
+                const where = JSON.stringify([person, from, to]);
+                for (const change of [
+                  {},
+                  { sessionMinutes: 45 },
+                  { runMode: "race_prep", raceGoal: RACE, weeklyRunDays: 3 },
+                ] as Partial<PlanBuilderInput>[]) {
+                  const after = buildPlan({
+                    ...answers(person),
+                    ...change,
+                    existingState,
+                  }).programState.workouts;
+                  expect(idsOf(after), where).toContain(to);
+                  held += 1;
+                }
+                // Another gym with the same kit leaves it for today too.
+                const day = existingState.workouts.find((d) =>
+                  idsOf([d]).includes(to)
+                )!;
+                const today = adaptWorkoutDayForGymProfile(
+                  day,
+                  {
+                    id: "same",
+                    name: "Same",
+                    summary: "",
+                    equipment: kit.equipment!,
+                    barbellAtHome: kit.barbellAtHome === true,
+                    pullUpBar: kit.pullUpBar === true,
+                    builtIn: false,
+                  } as GymProfile,
+                  [],
+                  experience,
+                  { pullUps }
+                );
+                expect(idsOf([today.adaptedDay]), where).toContain(to);
+              }
+            }
+        }
+    expect(held).toBeGreaterThan(50);
+  }, 60_000);
+
+  it("moves with the plan to another number of days, at its own reps", () => {
+    const person = {
+      equipment: "no_equipment",
+      pullUpBar: true,
+      pullUps: 1,
+    } as const;
+    const first = buildPlan(input(person));
+    const held = stepped(first, "push-ups", "knee-push-up");
+    for (const ex of held.workouts.flatMap((day) => day.exercises))
+      if (ex.exerciseId === "knee-push-up") ex.reps = 11;
+    const after = buildPlan({
+      ...answers(person),
+      liftDays: 3,
+      existingState: held,
+    }).programState.workouts;
+    expect(idsOf(after)).not.toContain("push-ups");
+    const knees = after
+      .flatMap((day) => day.exercises)
+      .filter((ex) => ex.exerciseId === "knee-push-up");
+    expect(knees.length).toBeGreaterThan(0);
+    for (const ex of knees) expect(ex.reps).toBe(11);
+  });
+
+  it("keeps the full pull-up they worked up to when their days change", () => {
+    const person = {
+      equipment: "home_gym",
+      pullUpBar: true,
+      pullUps: 1,
+    } as const;
+    const held = stepped(
+      buildPlan(input(person)),
+      "pull-up-negative",
+      "pull-ups"
+    );
+    const after = idsOf(
+      buildPlan({ ...answers(person), liftDays: 3, existingState: held })
+        .programState.workouts
+    );
+    expect(after).toContain("pull-ups");
+    expect(after).not.toContain("pull-up-negative");
+  });
+
+  it("gives the bench back when they join a gym", () => {
+    const person = {
+      equipment: "no_equipment",
+      experience: "beginner",
+    } as const;
+    const held = stepped(buildPlan(input(person)), "push-ups", "knee-push-up");
+    const after = idsOf(
+      buildPlan({
+        ...answers(person),
+        equipment: "full_gym",
+        existingState: held,
+      }).programState.workouts
+    );
+    expect(after).toContain("bench-press");
+    expect(after).not.toContain("knee-push-up");
+  });
+});
+
+describe("the lowering-only pull-up a later save brings in", () => {
+  it("has its own four to eight and three sets at most", () => {
+    let seen = 0;
+    for (const kit of KITS)
+      for (const experience of LEVELS)
+        for (const primaryGoal of ["general", "strength"] as const)
+          for (const injuries of [[], ["lower_back"]]) {
+            const person = { ...kit, experience, primaryGoal, injuries };
+            const first = buildPlan(input(person));
+            const after = buildPlan({
+              ...input({ ...person, pullUps: 1 }),
+              existingState: first.programState,
+              preserveHistory: true,
+              previousExperience: experience,
+              previousSessionMinutes: 60,
+              previousLimits: {
+                injuries,
+                equipment: kit.equipment!,
+                pullUpBar: kit.pullUpBar,
+              },
+            } as PlanBuilderInput).programState.workouts;
+            for (const ex of after.flatMap((day) => day.exercises)) {
+              if (ex.exerciseId !== "pull-up-negative") continue;
+              seen += 1;
+              const where = JSON.stringify(person);
+              expect(ex, where).toMatchObject({
+                reps: 4,
+                baseReps: 4,
+                repRangeMax: 8,
+              });
+              expect(ex.sets, where).toBeLessThanOrEqual(3);
+            }
+          }
+    expect(seen).toBeGreaterThan(5);
+  }, 60_000);
+});
+
+describe("a beginner's floor plan", () => {
+  it("presses with push-ups, never the pike push-up", () => {
+    for (const primaryGoal of ["general", "strength", "running"] as const)
+      for (const liftDays of [2, 3, 4, 5, 6])
+        for (const injuries of [[], ["knee"], ["lower_back"]]) {
+          const floor = (experience: PlanBuilderInput["experience"]) =>
+            idsOf(
+              buildPlan(
+                input({
+                  equipment: "no_equipment",
+                  experience,
+                  primaryGoal,
+                  liftDays,
+                  injuries,
+                })
+              ).programState.workouts
+            );
+          const where = `${primaryGoal} ${liftDays} ${injuries}`;
+          expect(floor("beginner"), where).not.toContain("pike-push-up");
+          expect(floor("beginner"), where).toContain("knee-push-up");
+          expect(floor("intermediate"), where).not.toContain("knee-push-up");
+          expect(floor("intermediate"), where).toContain("pike-push-up");
+        }
+  });
+});
+
 describe("where the question is asked", () => {
   it("is asked where the answer changes the plan", () => {
     expect(asksPullUps("full_gym", undefined, "intermediate")).toBe(true);
     expect(asksPullUps("full_gym", undefined, "beginner")).toBe(false);
     expect(asksPullUps("minimal", false, "advanced")).toBe(false);
     expect(asksPullUps("no_equipment", true, "beginner")).toBe(true);
+    expect(asksPullUps("home_gym", true, "beginner")).toBe(true);
+    expect(asksPullUps("minimal", true, "beginner")).toBe(true);
+    expect(asksPullUps("home_gym", false, "beginner")).toBe(false);
     expect(asksPullUps("no_equipment", undefined, "advanced")).toBe(false);
   });
 });

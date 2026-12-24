@@ -172,7 +172,8 @@ export function useLiftSession({
 
   const hardRunBefore = useHardRunBefore();
   const easierRecommendation = useEasierTodayRecommendation(
-    programState?.workouts[expressChooserDay ?? todayIndex]
+    programState?.workouts[expressChooserDay ?? todayIndex],
+    programState?.raceWeek
   );
 
   const planLifts = useMemo(

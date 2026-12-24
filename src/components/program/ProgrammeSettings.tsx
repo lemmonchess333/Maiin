@@ -100,6 +100,7 @@ import {
   levelSetsOfferNote,
   levelSetsWithFocusNote,
   programmePreservationNote,
+  PULL_UPS_CHANGE,
 } from "@/lib/programmeChanges";
 import SessionLengthLabel from "./SessionLengthLabel";
 import { SESSION_MINUTES_OPTIONS } from "@/features/program/sessionFit";
@@ -855,6 +856,9 @@ export default function ProgrammeSettings({
                         liftDaysChanged,
                         weekNumber: programState?.weekNumber,
                         levelChanged: experience !== saved.experience,
+                        pullUpsChanged: changes.some(
+                          (change) => change.label === PULL_UPS_CHANGE
+                        ),
                         ...(sessionMinutesChanged
                           ? { sessionMinutesTo: sessionMinutes }
                           : {}),
@@ -873,15 +877,17 @@ export default function ProgrammeSettings({
               {changes.map((c) => (
                 <li
                   key={c.label}
-                  className="flex items-baseline justify-between gap-2 text-xs"
+                  className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs"
                 >
-                  <span className="text-muted-foreground shrink-0">
-                    {c.label}
-                  </span>
-                  <span className="min-w-0 text-right font-medium text-foreground">
-                    <span className="text-muted-foreground">{c.from}</span>
-                    <span className="mx-1 text-muted-foreground">→</span>
-                    {c.to}
+                  <span className="text-muted-foreground">{c.label}</span>
+                  {/* With no room beside the name, the change takes the line
+                      under it, and breaks at the arrow. */}
+                  <span className="ml-auto min-w-0 text-right font-medium text-foreground">
+                    <span className="text-muted-foreground">{c.from}</span>{" "}
+                    <span className="inline-block">
+                      <span className="mr-1 text-muted-foreground">→</span>
+                      {c.to}
+                    </span>
                   </span>
                 </li>
               ))}
