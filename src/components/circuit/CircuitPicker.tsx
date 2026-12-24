@@ -89,7 +89,7 @@ export default function CircuitPicker({
           className="-ml-[12px]"
         />
         <header className="mt-2 mb-4">
-          <h1 className="text-h1 font-bold text-foreground">Circuit</h1>
+          <h1 className="text-h1 font-extrabold text-foreground">Circuit</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Work and rest on a clock. {circuitKitLine(kit)}.
           </p>
@@ -227,7 +227,7 @@ export default function CircuitPicker({
                           key={`${move.exerciseId}-${index}`}
                           className="row-divider flex items-center gap-[10px] py-2 [--row-end:0px] [--row-start:26px]"
                         >
-                          <span className="w-4 shrink-0 text-sm tabular-nums text-muted-foreground">
+                          <span className="w-4 shrink-0 text-sm font-mono tabular-nums text-muted-foreground">
                             {index + 1}
                           </span>
                           <ExerciseThumb

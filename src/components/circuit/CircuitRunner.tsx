@@ -58,6 +58,7 @@ export default function CircuitRunner({
   onToggleVoice: () => void;
 }) {
   const work = step.kind === "work";
+  const phaseInk = work ? "text-lifting-strong" : "text-foreground";
   const phase = paused ? "Paused" : circuitStepEyebrow(step.kind);
   const note = circuitStepNote(step);
   const moveCount = Math.max(1, circuit.moves.length);
@@ -142,8 +143,8 @@ export default function CircuitRunner({
       <main className="flex flex-1 flex-col items-center justify-center gap-[12px] py-[16px] text-center">
         <p
           className={cn(
-            "text-h2 font-bold",
-            work && !paused ? "text-lifting-strong" : "text-foreground"
+            "text-h2 font-extrabold",
+            paused ? "text-foreground" : phaseInk
           )}
         >
           {phase}
@@ -152,10 +153,7 @@ export default function CircuitRunner({
             clock has no bar of its own under it. */}
         <p
           data-mid-session-figure
-          className={cn(
-            "ds-display-figure whitespace-nowrap",
-            work ? "text-lifting-strong" : "text-foreground"
-          )}
+          className={cn("ds-display-figure whitespace-nowrap", phaseInk)}
           role="timer"
         >
           {formatClock(secondsLeft)}
@@ -179,7 +177,7 @@ export default function CircuitRunner({
             lift the clock. */}
         <div className="flex min-h-[calc(4.875rem+40px)] w-full max-w-lg flex-col items-center">
           <p className="min-h-[1lh] text-sm text-muted-foreground">{note}</p>
-          <h1 className="max-w-full break-words text-h1 font-bold text-foreground text-balance">
+          <h1 className="max-w-full break-words text-h1 font-extrabold text-foreground text-balance">
             {step.move.name}
           </h1>
           <p className="mt-1 min-h-[1lh] text-sm text-muted-foreground">

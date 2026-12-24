@@ -344,7 +344,7 @@ function previousLabel(
  *  white boxes on it. On dark a field is a hole cut to the page's own
  *  black with a line in the lift's colour, since a grey field on a grey
  *  row was the same shade as the row (1.00:1). */
-const ACTIVE_ROW = "bg-lifting/10 dark:bg-lifting/20";
+const ACTIVE_ROW = "bg-lifting/10 dark:bg-lifting/15";
 const ACTIVE_FIELD = "bg-card dark:border-lifting dark:bg-background/70";
 
 /** How much of an exercise's sets are done, 0 to 1. Warm-ups are left out,
@@ -3395,7 +3395,7 @@ export default function WorkoutSession({
               </button>
             )}
             <div className="min-w-0 flex-1">
-              <h2 className="text-h2 font-bold text-foreground text-balance">
+              <h2 className="text-h2 font-extrabold text-foreground text-balance">
                 {currentExercise?.name}
               </h2>
               {supersetLine && (
@@ -3822,7 +3822,7 @@ export default function WorkoutSession({
                                     isActive
                                       ? cn(FIELD_EDGE, ACTIVE_FIELD)
                                       : "border border-transparent bg-transparent",
-                                    "min-h-[44px] w-full rounded-xl px-1 text-center text-base font-semibold font-figure tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    "min-h-[44px] w-full rounded-xl px-1 text-center text-base font-semibold font-mono tabular-nums text-foreground placeholder:text-muted-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                   )}
                                 />
                                 <input
@@ -3857,7 +3857,7 @@ export default function WorkoutSession({
                                     isActive
                                       ? cn(FIELD_EDGE, ACTIVE_FIELD)
                                       : "border border-transparent bg-transparent",
-                                    "min-h-[44px] w-full rounded-xl px-1 text-center text-base font-semibold font-figure tabular-nums text-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    "min-h-[44px] w-full rounded-xl px-1 text-center text-base font-semibold font-mono tabular-nums text-foreground disabled:bg-transparent disabled:opacity-100! disabled:[-webkit-text-fill-color:currentColor] disabled:border-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                   )}
                                 />
                                 <SetCheck
@@ -4346,7 +4346,7 @@ export default function WorkoutSession({
                     {hold.running ? (
                       <span>
                         Stop at{" "}
-                        <span className="tabular-nums">
+                        <span className="font-mono tabular-nums">
                           {formatRestChipLabel(hold.seconds)}
                         </span>
                       </span>

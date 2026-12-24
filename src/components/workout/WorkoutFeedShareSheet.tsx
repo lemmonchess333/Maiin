@@ -162,7 +162,7 @@ export default function WorkoutFeedShareSheet({
             className="ds-input resize-none text-sm"
           />
           {caption.length > 0 && (
-            <span className="absolute bottom-2 right-3 text-caption text-muted-foreground">
+            <span className="absolute bottom-2 right-3 text-caption font-mono text-muted-foreground">
               {caption.length}/{CAPTION_MAX}
             </span>
           )}

@@ -76,7 +76,7 @@ export default function EmptySessionScreen({
         />
       </div>
       <div className="flex-1 overflow-y-auto px-4 pb-6 pt-4">
-        <h2 className="text-h2 font-bold text-foreground">
+        <h2 className="text-h2 font-extrabold text-foreground">
           What are you training first?
         </h2>
         {/* Rows' own shapes until the workouts are read: the six starts

@@ -706,7 +706,7 @@ export default function SessionCompleteScreen({
                         <p className="truncate text-sm font-semibold text-foreground">
                           {name}
                         </p>
-                        <p className="text-base font-extrabold font-figure text-achievement-strong">
+                        <p className="text-base font-bold text-achievement-strong">
                           {formatKitLoad(result.weight, liftUnit, exerciseId)} ×{" "}
                           {result.reps}
                         </p>
