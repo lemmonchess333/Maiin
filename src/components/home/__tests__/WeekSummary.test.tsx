@@ -69,11 +69,8 @@ describe("WeekSummary", () => {
     // A free-run plan has no run days; beside a lifting plan the runs
     // are there before the week's first run, not only after it (Home4).
     render(<WeekSummary counts={counts([0, 3], [0, null], 0)} runner />);
-    expect(parts()).toEqual([
-      "Lifts 0 of 3",
-      "Runs 0",
-      "Food logged 0 of 7 days",
-    ]);
+    // The lifts are the line above's ("0 of 3 sessions this week").
+    expect(parts()).toEqual(["Runs 0", "Food logged 0 of 7 days"]);
   });
 
   it("leaves Runs out for someone who does not run", () => {
@@ -81,13 +78,27 @@ describe("WeekSummary", () => {
     expect(parts().some((p) => p.startsWith("Runs"))).toBe(false);
   });
 
-  it("lists a logged session the plan did not have, without a denominator", () => {
-    render(<WeekSummary counts={counts([1, null], [0, 3], 0)} />);
-    expect(parts()).toEqual([
-      "Lifts 1",
-      "Runs 0 of 3",
-      "Food logged 0 of 7 days",
-    ]);
+  /* The audit of 23 December 2026: "1 of 6 sessions this week · +1 extra"
+     over "Lifts 1 of 6  Runs 1" was the week said twice. The line above
+     names the one the plan did not have ("+1 run"). */
+  it("leaves a session the plan did not have to the line above", () => {
+    const { unmount } = render(
+      <WeekSummary counts={counts([1, 6], [1, null], 3)} />
+    );
+    expect(parts()).toEqual(["Food logged 3 of 7 days"]);
+    unmount();
+    render(<WeekSummary counts={counts([1, null], [0, 3], 0)} runner />);
+    expect(parts()).toEqual(["Food logged 0 of 7 days"]);
+  });
+
+  it("lists both when the week planned neither and has done both", () => {
+    render(<WeekSummary counts={counts([1, null], [2, null], 0)} />);
+    expect(parts()).toEqual(["Lifts 1", "Runs 2", "Food logged 0 of 7 days"]);
+  });
+
+  it("lists both, planned or not, where no line above counts them", () => {
+    render(<WeekSummary counts={counts([1, 3], [1, null], null)} standalone />);
+    expect(parts()).toEqual(["Lifts 1 of 3", "Runs 1"]);
   });
 
   it("always lists food, the one every week has", () => {

@@ -270,13 +270,8 @@ test.describe("axe", () => {
     );
     await check(page, "lift-session", found);
 
-    await open(
-      page,
-      "history",
-      page
-        .getByRole("region", { name: "Muscles each week" })
-        .getByTestId("muscle-week-line")
-    );
+    // The story waits for every read, so it is the overview's last word.
+    await open(page, "history", page.locator("[data-story]"));
     await check(page, "history", found);
 
     await open(page, "history?view=lifting", nav);

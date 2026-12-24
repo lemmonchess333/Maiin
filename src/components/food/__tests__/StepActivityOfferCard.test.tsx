@@ -66,6 +66,7 @@ const FORMULA = {
   showWarmup: false,
   warmupFraction: 1,
   adaptiveStalled: false,
+  warmupNeed: null,
   personalTarget: null,
 } as unknown as EffectiveTargets;
 

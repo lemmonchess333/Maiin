@@ -59,6 +59,12 @@ import { Timestamp } from "firebase/firestore";
 import League from "../League";
 import { resetFirestore, seedFirestore } from "@/test/firestoreHarness";
 import { localWeekKey } from "@/lib/dateHelpers";
+import {
+  demotionCount,
+  LEAGUE_TIERS,
+  promotionCount,
+  tierName,
+} from "@/features/league/leagueRules";
 
 const WEEK = localWeekKey(new Date());
 
@@ -221,6 +227,25 @@ describe("Leave the league", () => {
 });
 
 describe("before a group", () => {
+  /* Without a group the page was one card and a blank screen (audit, 23
+     December 2026). The words are the server's rules (`leagueRules`). */
+  const showsHowItWorks = () => {
+    const how = screen.getByRole("region", { name: "How it works" });
+    const tiers = within(how).getByRole("list", {
+      name: "The tiers, lowest first",
+    });
+    expect(
+      within(tiers)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent)
+    ).toEqual(LEAGUE_TIERS.map(tierName));
+    expect(how).toHaveTextContent("top quarter of a group move up");
+    expect(how).toHaveTextContent("bottom quarter move down");
+    // The quarter those words name.
+    expect(promotionCount(20)).toBe(5);
+    expect(demotionCount(20)).toBe(5);
+  };
+
   it("someone who has not joined is offered Join, with what it shows and what it starts at (App1 Q6)", async () => {
     H.profile = { uid: "me" };
     seedFirestore({
@@ -241,6 +266,7 @@ describe("before a group", () => {
     expect(
       screen.queryByRole("button", { name: "Leave the league" })
     ).toBeNull();
+    showsHowItWorks();
   });
 
   it("someone waiting for the league to open is told how many have joined", async () => {
@@ -257,6 +283,7 @@ describe("before a group", () => {
     expect(
       screen.getByRole("progressbar", { name: "People who have joined" })
     ).toHaveAttribute("aria-valuenow", "4");
+    showsHowItWorks();
     expect(
       screen.getByRole("button", { name: "Leave the league" })
     ).toBeInTheDocument();

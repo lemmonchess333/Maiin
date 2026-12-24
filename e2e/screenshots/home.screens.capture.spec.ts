@@ -160,15 +160,14 @@ test.describe("app screenshots", () => {
       // History/Analytics hydrates workouts/runs/meals subscriptions + a
       // lazy heat-map chunk after the nav appears; the fixed 1400ms settle
       // shot a full-page skeleton (2026-07-04 run). Wait for the overview's
-      // muscles card to draw its line (rich-seeded data guarantees it)
-      // before shooting. The full card is on the Lifting page (Hist7).
+      // story (rich-seeded data guarantees one), which waits for every read,
+      // before shooting.
       // 15s still lost the race on a slow runner (the 3a87dd8 run shot
       // skeletons again) — 40s of the test's 180s budget buys certainty,
       // and a log line makes the silent-miss visible in the CI output.
       if (name === "history") {
         await page
-          .getByRole("region", { name: "Muscles each week" })
-          .getByTestId("muscle-week-line")
+          .locator("[data-story]")
           .waitFor({ state: "visible", timeout: 40000 })
           .catch(() =>
             console.log(

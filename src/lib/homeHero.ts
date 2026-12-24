@@ -460,31 +460,47 @@ export function focusPhrase(groups: string): string {
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
+/** Sessions done beyond the week's plan, by sport. */
+export interface WeekExtras {
+  lifts: number;
+  runs: number;
+}
+
 /** The week's sessions: how many planned sessions are done out of how many
  *  the plan holds (null when it plans none, as a free runner's week), plus
- *  any extra/unplanned sessions done beyond the plan (e.g. a free run beside
- *  a 3-day lifting plan stays "1 of 3 · +1 extra" instead of inflating the
- *  plan total to "2 of 4"). */
+ *  the sessions done beyond the plan, by sport (a run beside a 3-day lifting
+ *  plan stays "1 of 3 · +1 run" instead of inflating the plan total to "2 of
+ *  4"). A free runner's runs are not among them: `WeekSummary`, under this
+ *  line, always lists those (Home4). */
 export function weekSessions(
-  counts: Pick<WeekSummaryCounts, "lifts" | "runs">
+  counts: Pick<WeekSummaryCounts, "lifts" | "runs">,
+  runner = false
 ): {
   done: number;
   of: number | null;
-  extra: number;
+  extra: WeekExtras;
 } {
   const { lifts, runs } = counts;
   if (lifts.planned === null && runs.planned === null)
-    return { done: lifts.done + runs.done, of: null, extra: 0 };
+    return {
+      done: lifts.done + runs.done,
+      of: null,
+      extra: { lifts: 0, runs: 0 },
+    };
   const of = (lifts.planned ?? 0) + (runs.planned ?? 0);
   const plannedDone =
     (lifts.planned !== null ? Math.min(lifts.done, lifts.planned) : 0) +
     (runs.planned !== null ? Math.min(runs.done, runs.planned) : 0);
-  const extra =
-    (lifts.planned === null
-      ? lifts.done
-      : Math.max(0, lifts.done - lifts.planned)) +
-    (runs.planned === null ? runs.done : Math.max(0, runs.done - runs.planned));
-  return { done: plannedDone, of, extra };
+  const beyond = (part: { done: number; planned: number | null }) =>
+    Math.max(0, part.done - (part.planned ?? 0));
+  return {
+    done: plannedDone,
+    of,
+    extra: {
+      lifts: beyond(lifts),
+      runs: runner && runs.planned === null ? 0 : beyond(runs),
+    },
+  };
 }
 
 /** "Long run tomorrow", "Lower A on Monday". */

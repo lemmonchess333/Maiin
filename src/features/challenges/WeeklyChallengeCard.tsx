@@ -48,7 +48,7 @@ const TOP_SHOWN = 3;
  * November 2026 this card ranked the friends board instead: the people
  * you follow who had chosen Show my week. That board went, and the league
  * is the one weekly ranking. Like `ChallengeCard`, the card shows its
- * leaders only to someone who has joined and has a session in, so the
+ * leaders only to someone who has joined and has a lift in, so the
  * figures have something to be read against.
  *
  * Under its name, who is in it (`ChallengePeople`): "12 joined", or
@@ -182,7 +182,7 @@ export default function WeeklyChallengeCard({
     );
   }
 
-  /* The challenge's leaders, for someone in it with a session counted. */
+  /* The challenge's leaders, for someone in it with a lift counted. */
   const showsLeaders = !!weekly && joined && (progress?.currentValue ?? 0) > 0;
   const leaders = showsLeaders
     ? leaderboard.filter((p) => p.currentValue > 0).slice(0, TOP_SHOWN)
@@ -347,7 +347,7 @@ export default function WeeklyChallengeCard({
                     name={entry.displayName || "Athlete"}
                     photoURL={entry.photoURL}
                     value={entry.currentValue}
-                    unit={entry.currentValue === 1 ? "session" : "sessions"}
+                    unit={entry.currentValue === 1 ? "lift" : "lifts"}
                     isSelf={!!entry.uid && entry.uid === user?.uid}
                     /* Prefer Firestore profile.displayName because
                        Firebase Auth's user.displayName is often empty

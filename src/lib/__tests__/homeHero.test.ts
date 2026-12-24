@@ -679,25 +679,37 @@ describe("the week's sessions", () => {
         lifts: { done: 2, planned: 3 },
         runs: { done: 2, planned: 3 },
       })
-    ).toEqual({ done: 4, of: 6, extra: 0 });
+    ).toEqual({ done: 4, of: 6, extra: { lifts: 0, runs: 0 } });
   });
 
   it("keeps the planned total fixed and reports unplanned work as extra", () => {
-    // A lifting plan, with a free run done beside it: 1 of 3 · +1 extra,
+    // A lifting plan, with a free run done beside it: 1 of 3 · +1 run,
     // instead of raising the plan total to 2 of 4.
     expect(
       weekSessions({
         lifts: { done: 1, planned: 3 },
         runs: { done: 1, planned: null },
       })
-    ).toEqual({ done: 1, of: 3, extra: 1 });
+    ).toEqual({ done: 1, of: 3, extra: { lifts: 0, runs: 1 } });
     // Completing more planned lifts than scheduled also counts the surplus as extra.
     expect(
       weekSessions({
         lifts: { done: 4, planned: 3 },
         runs: { done: 0, planned: null },
       })
-    ).toEqual({ done: 3, of: 3, extra: 1 });
+    ).toEqual({ done: 3, of: 3, extra: { lifts: 1, runs: 0 } });
+  });
+
+  it("leaves a free runner's runs to the line that always lists them", () => {
+    const counts = {
+      lifts: { done: 1, planned: 3 },
+      runs: { done: 2, planned: null },
+    };
+    expect(weekSessions(counts, true).extra).toEqual({ lifts: 0, runs: 0 });
+    // With run days planned, what is past them is still an extra.
+    expect(
+      weekSessions({ ...counts, runs: { done: 4, planned: 3 } }, true).extra
+    ).toEqual({ lifts: 0, runs: 1 });
   });
 
   it("is a count alone for a week that plans nothing", () => {
@@ -706,7 +718,7 @@ describe("the week's sessions", () => {
         lifts: { done: 0, planned: null },
         runs: { done: 2, planned: null },
       })
-    ).toEqual({ done: 2, of: null, extra: 0 });
+    ).toEqual({ done: 2, of: null, extra: { lifts: 0, runs: 0 } });
   });
 });
 

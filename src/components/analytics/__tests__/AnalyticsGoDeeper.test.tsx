@@ -22,9 +22,13 @@ describe("AnalyticsGoDeeper — the way into the four pages (DS3)", () => {
     render(
       <AnalyticsGoDeeper
         onOpen={() => {}}
-        lines={{
-          lifting: "2 new bests this week",
-          body: "Down 0.33 kg a week",
+        rows={{
+          lifting: { detail: "2 new bests this week" },
+          body: {
+            detail: "Down 1.2 kg since 24 Nov",
+            value: "82.2",
+            unit: "kg",
+          },
         }}
       />
     );
@@ -34,7 +38,7 @@ describe("AnalyticsGoDeeper — the way into the four pages (DS3)", () => {
     expect(names).toEqual([
       "Lifting2 new bests this week",
       "RunningDistance, pace, races",
-      "BodyDown 0.33 kg a week",
+      "BodyDown 1.2 kg since 24 Nov82.2 kg",
       "FoodCalories, macros, balance",
     ]);
   });
