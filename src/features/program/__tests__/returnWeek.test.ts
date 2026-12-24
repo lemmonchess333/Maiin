@@ -30,13 +30,12 @@ import {
   type SeasonAt,
 } from "@/test/runReturns";
 import type { ScheduledRunDay } from "../programTypes";
-import type { ComingBack, DatedRun } from "../layoffDetection";
+import { trialWaits, type ComingBack, type DatedRun } from "../layoffDetection";
 import {
   firstHardBack,
   noLongerThanReplaced,
   onReturn,
   returnWeekOf,
-  trialWaits,
 } from "../returnWeek";
 import { rollRunWeeks } from "../weekRollover";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
@@ -94,8 +93,17 @@ const shaper = (
         (rungs.filter(({ km }) => km <= size.km).at(-1) ?? rungs[0]).id,
     },
     sessions: { ladders: {}, families: { tempo: [], intervals: [] } },
+    baseline: null,
     openingRung: 2,
-    longOf: () => long,
+    weekRuns: (weekKey) => [
+      {
+        id: long,
+        weekKey,
+        dayIndex: 0,
+        templateId: long,
+        type: "long",
+      },
+    ],
   });
 };
 
@@ -131,12 +139,16 @@ describe("which week of a return a week is", () => {
   it("holds a time trial for three full weeks back, and through a longer return", () => {
     const held = (coming: ComingBack) =>
       [0, 1, 2, 3, 4, 5, 6, 7, 8].filter((week) =>
-        trialWaits(coming, monday(week))
+        trialWaits(coming, [], monday(week))
       );
     expect(held(returning(8))).toEqual([1, 2, 3]);
     // Back on a Wednesday: that week isn't a full one.
     expect(held(returning(8, "2027-03-03"))).toEqual([1, 2, 3, 4]);
     expect(held(returning(35))).toEqual([1, 2, 3, 4, 5, 6]);
+    // A gap that missed no planned run is no return, and waits as long.
+    const gap = [{ back: "2027-03-01", daysOff: 8 }];
+    expect(trialWaits(null, gap, monday(3))).toBe(true);
+    expect(trialWaits(null, gap, monday(4))).toBe(false);
   });
 });
 

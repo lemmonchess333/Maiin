@@ -189,7 +189,7 @@ describe("benchmarkEfforts", () => {
   /* Eng3 call 5 (running 13): a time trial on the second run back set the
      paces from a runner not yet back. Wednesday 11 March 2026 is in the
      week of Monday 9 March. */
-  describe("in the first two weeks back from a break", () => {
+  describe("in the first weeks back from a break", () => {
     const on = (day: string, over: Partial<EffortRun> = {}) =>
       run({ id: day, day, ...over });
     // Easy runs to 1 March, then nine days away, then a 5K race in 21:00.
@@ -199,18 +199,29 @@ describe("benchmarkEfforts", () => {
     const slowRace = on("2026-03-11", { duration: 1260, avgPace: 252 });
 
     it("marks the effort, and no other", () => {
-      // Back on the 11th, running every few days: the 24th is in the
-      // third week back.
+      // Back on Wednesday the 11th, running every few days: the 24th is
+      // in the second full week back, the 7th of April past the third.
       const efforts = benchmarkEfforts([
         ...easyBefore,
         slowRace,
         on("2026-03-15", { activityType: "easy" }),
         on("2026-03-20", { activityType: "easy" }),
         on("2026-03-24"),
+        on("2026-03-29", { activityType: "easy" }),
+        on("2026-04-03", { activityType: "easy" }),
+        on("2026-04-07"),
       ]);
       expect(efforts.map((e) => `${e.id}:${e.backFromBreak === true}`)).toEqual(
-        ["2026-03-11:true", "2026-03-24:false"]
+        ["2026-03-11:true", "2026-03-24:true", "2026-04-07:false"]
       );
+    });
+
+    it("marks one after five weeks off as well", () => {
+      const efforts = benchmarkEfforts([
+        on("2026-02-04", { activityType: "easy" }),
+        slowRace,
+      ]);
+      expect(efforts[0].backFromBreak).toBe(true);
     });
 
     it("never lowers the paces, and can raise them", () => {

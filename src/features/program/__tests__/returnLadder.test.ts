@@ -564,7 +564,7 @@ describe("a return lived through the app", () => {
     ],
   });
 
-  it("a short test jog ends no break, and 20 minutes do", () => {
+  it("a test jog ends no break, before the week is rebuilt and after it, and 20 minutes do", () => {
     const back = seasonDay(10);
     const from = addDays(back, -23);
     const twoDaysOn = addDays(back, 2);
@@ -580,7 +580,16 @@ describe("a return lived through the app", () => {
     expect(idsOf(plannedFrom(after(5), back))).toEqual(
       idsOf(plannedFrom(after(null), back))
     );
-    expect(daysOff(after(5))).toBe(26);
+    for (const minutes of [5, 12]) {
+      const at = after(minutes);
+      expect(daysOff(at), `${minutes} minutes`).toBe(26);
+      // Their weeks back hold runs of 20 minutes, and read the same.
+      const next = openOn(
+        follow(at, twoDaysOn, addDays(back, 14)),
+        addDays(back, 14)
+      );
+      expect(daysOff(next), `${minutes} minutes`).toBe(26);
+    }
     expect(daysOff(after(20))).toBe(23);
   });
 
@@ -638,6 +647,247 @@ describe("a return lived through the app", () => {
         for (const id of ids)
           expect(minutesOf(id, slow.easyPace)).toBeGreaterThanOrEqual(20);
       }
+    }
+  });
+});
+
+/** A season's weeks as the app gives them, `count` of them from the Monday
+ *  of week `week`. */
+const planned = (
+  season: ReadonlyMap<string, SeasonAt>,
+  week: number,
+  count: number,
+  pace: number
+): Week[] =>
+  Array.from({ length: count }, (_, i) => {
+    const day = seasonDay(week + i);
+    return weekOf(idsOf(plannedFrom(openOn(season.get(day)!, day), day)), pace);
+  });
+
+describe("a return ends, however long the break and however often they run", () => {
+  const BACK = 9;
+  const LIVED = 12;
+  describe.each([4, 5, 6])("%i runs a week, no race date", (days) => {
+    const who = noDateRunner("faster_5k", days);
+    const season = seasonMornings(who, BACK + LIVED);
+    const never = planned(season, BACK, LIVED, who.easyPace);
+
+    it.each([28, 35, 45])("%i days off", (daysOff) => {
+      const back = seasonDay(BACK);
+      let { at } = comeBack(season, addDays(back, 1 - daysOff), daysOff - 1);
+      at = openOn(at, back);
+      const { daysOff: read } = returnOf(at);
+      const weeks: Week[] = [];
+      for (let i = 0; i < LIVED; i++) {
+        const day = seasonDay(BACK + i);
+        at = openOn(at, day);
+        weeks.push(weekOf(idsOf(plannedFrom(at, day)), who.easyPace));
+        const kept = at.state.runPlan?.comingBack;
+        // The day back never moves, so each week of the return is given once.
+        if (kept) expect(kept.back, `week ${i + 1}`).toBe(back);
+        expect(returnWeekOf(kept, day)?.week, `week ${i + 1}`).toBe(
+          i < returnWeeks(read) ? i + 1 : undefined
+        );
+        at = follow(at, day, seasonDay(BACK + i + 1));
+      }
+      // The week after it holds the plan's own sessions, and within a month
+      // its own week is back, to stay.
+      weeks.slice(returnWeeks(read)).forEach((week, i) => {
+        const own = never[returnWeeks(read) + i];
+        expect(week.hard, week.ids).toBe(own.hard);
+        if (i < 4) return;
+        // Its easy runs may still be a step or two of ten minutes under.
+        expect(week.long, week.ids).toBe(own.long);
+        expect(week.minutes, week.ids).toBeGreaterThanOrEqual(
+          0.9 * own.minutes
+        );
+      });
+    });
+  });
+
+  it("a 100K runner four weeks off climbs on to the long runs and the weekends before the taper", () => {
+    const who = runner(raceIn(26, "100k", 5), 42_195, 13_200, 420, 180, 355);
+    const season = seasonMornings(who, 22);
+    const { at, back } = comeBack(season, addDays(seasonDay(11), -27), 27);
+    const weeks = livedFrom(at, back, 12);
+    expect(weeks[11].long).toBeGreaterThanOrEqual(240);
+    expect(weeks[11].ids).toContain("back_to_back");
+  });
+});
+
+describe("one run a week through busy weeks", () => {
+  it.each([
+    [3, tenKRunner(14, 3), 7],
+    [4, marathonRunner(18, 4), 8],
+    [5, halfRunner(16, 5), 7],
+  ] as const)(
+    "%i runs a week, only the long run kept: a week off each time, not three weeks",
+    (_, who, from) => {
+      const season = seasonMornings(who, from + 6);
+      for (const busy of [3, 4]) {
+        let at = season.get(seasonDay(from))!;
+        const kept: number[] = [];
+        for (let week = from; week < from + busy; week++) {
+          at = openOn(at, seasonDay(week));
+          const long = weekOf(
+            idsOf(plannedFrom(at, seasonDay(week))),
+            who.easyPace
+          ).long;
+          const longDay = plannedFrom(at, seasonDay(week)).at(-1)!.date!;
+          at = away(at, seasonDay(week), longDay, "opened");
+          // The day itself still holds the long run the week was given.
+          const today = idsOf(plannedFrom(openOn(at, longDay), longDay));
+          expect(weekOf(today, who.easyPace).long, today.join(" ")).toBe(long);
+          kept.push(long);
+          at = follow(at, longDay, seasonDay(week + 1));
+        }
+        const day = seasonDay(from + busy);
+        at = openOn(at, day);
+        expect(at.state.runPlan?.comingBack?.daysOff).toBeLessThan(10);
+        const next = weekOf(idsOf(plannedFrom(at, day)), who.easyPace);
+        const own = planned(season, from + busy, 1, who.easyPace)[0];
+        // No shorter than a long run of the last two weeks, unless the plan
+        // itself steps back.
+        expect(next.long, next.ids).toBeGreaterThanOrEqual(
+          Math.min(own.long, ...kept.slice(-2))
+        );
+        expect(next.hard, next.ids).toBe(Math.min(1, own.hard));
+      }
+    }
+  );
+
+  it("ten days or more off again are added to what was left of a longer break", () => {
+    const day = (n: number) => addDays("2027-03-01", n);
+    const ran = (n: number): DatedRun => ({
+      date: day(n),
+      duration: 1800,
+      distance: 5000,
+    });
+    const daysOff = (...days: number[]) =>
+      comingBackOn(days.map(ran), day(0), null)?.daysOff;
+    // 24 days off, back four days, then 10 more; then 9.
+    expect(daysOff(-40, -38, -14, -10)).toBe(10 + 20);
+    expect(daysOff(-47, -45, -21, -17)).toBe(17 + 20);
+  });
+});
+
+describe("ill in the first week of a plan", () => {
+  it.each([
+    ["the quick marathoner", quick, 16],
+    [
+      "the half marathoner on six",
+      CASES["a half marathoner on six runs"].who,
+      16,
+    ],
+  ] as const)(
+    "%s is measured by the running they gave, not by two runs",
+    (_, who, weeks) => {
+      const season = seasonMornings(who, 1);
+      const opening = weekOf(
+        idsOf(plannedFrom(season.get(seasonDay(1))!, seasonDay(1))),
+        who.easyPace
+      );
+      for (const start of [1, 2, 3, 4, 5, 6])
+        for (const days of [9, 14, 21, 28]) {
+          const { at, back } = comeBack(season, seasonDay(1, start), days);
+          const label = `off ${days} days from day ${start}`;
+          const count = Math.min(8, weeks - 4);
+          const lived = livedFrom(at, back, count).slice(
+            back === mondayOf(back) ? 0 : 1
+          );
+          expect(lived[0].minutes, label).toBeGreaterThanOrEqual(
+            0.45 * opening.minutes
+          );
+          lived.slice(1).forEach((week, i) => {
+            const last = lived[i];
+            const most = Math.max(
+              ...lived.slice(0, i + 1).map((w) => w.minutes)
+            );
+            expect(week.minutes, `${label}: ${week.ids} after ${last.ids}`)
+              // To the ten minutes a run comes in.
+              .toBeLessThanOrEqual(
+                Math.max(most * STEP_SHARE, most + STEP_MINUTES + 10)
+              );
+            expect(week.hard, `${label}: ${week.ids}`).toBeLessThanOrEqual(
+              last.hard + 1
+            );
+          });
+        }
+    }
+  );
+});
+
+describe("what a week off costs the weeks after it", () => {
+  /** `count` weeks from week `week`, back on its Monday after `days` off. */
+  const after = (
+    season: ReadonlyMap<string, SeasonAt>,
+    week: number,
+    days: number,
+    count: number
+  ) => {
+    const back = seasonDay(week);
+    const { at } = comeBack(season, addDays(back, 1 - days), days - 1);
+    return livedFrom(at, back, count);
+  };
+
+  it.each([
+    [
+      "a 10K runner on three runs",
+      runner(raceIn(14, "10k", 3), 10_000, 3480, 120, 55, 420),
+      14,
+    ],
+    [
+      "a 5K runner on two runs",
+      runner(raceIn(12, "5k", 2), 5000, 2160, 75, 40, 465),
+      12,
+    ],
+  ] as const)("%s keeps the sharpener before the race", (_, who, weeks) => {
+    const season = seasonMornings(who, weeks);
+    for (let week = weeks - 5; week <= weeks - 2; week++)
+      for (const days of [8, 15]) {
+        const lived = after(season, week, days, weeks - week);
+        expect(lived.at(-1)!.ids, `back week ${week}, ${days} days`).toContain(
+          "sharpener"
+        );
+      }
+  });
+
+  it("a 5K runner on six short runs loses no session once it is over", () => {
+    const who = runner(raceIn(12, "5k", 6), 5000, 1800, 200, 50, 430);
+    const season = seasonMornings(who, 11);
+    for (let week = 3; week <= 9; week++)
+      for (const days of [7, 9, 12, 14]) {
+        const lived = after(season, week, days, 11 - week);
+        const own = planned(season, week, 11 - week, who.easyPace);
+        lived.slice(returnWeeks(days)).forEach((one, i) => {
+          expect(one.hard, `back week ${week}, ${days} days: ${one.ids}`).toBe(
+            own[returnWeeks(days) + i].hard
+          );
+        });
+      }
+  });
+
+  it("a first back-to-back weekend put off starts at the plan's first size", () => {
+    const who = runner(raceIn(26, "100k", 5), 42_195, 13_200, 420, 180, 355);
+    const season = seasonMornings(who, 22);
+    const weekend = ({ ids }: Week) =>
+      Number(/back_to_back_(\d+)/.exec(ids)?.[1] ?? 0);
+    const own = planned(season, 19, 4, who.easyPace).map(weekend);
+    const first = own.find((minutes) => minutes > 0)!;
+    for (const [week, days] of [
+      [19, 7],
+      [20, 7],
+      [19, 14],
+    ]) {
+      const sizes = after(season, week, days, 23 - week)
+        .map(weekend)
+        .filter((minutes) => minutes > 0);
+      if (sizes.length > 0) expect(sizes[0]).toBe(first);
+      sizes
+        .slice(1)
+        .forEach((size, i) =>
+          expect(size).toBeLessThanOrEqual(own.filter(Boolean)[i + 1])
+        );
     }
   });
 });

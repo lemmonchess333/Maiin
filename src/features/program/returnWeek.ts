@@ -639,7 +639,11 @@ function ranBefore(
   if (!baseline || lastRun >= dayAfter(baseline.confirmedAt, RECENT_RUN_DAYS))
     return before;
   const { longestRunKm, longestRunMinutes, weeklyMinutes } = baseline;
-  const opening = sizing.rungs[Math.max(0, openingRung)];
+  const week = weekRuns(mondayOf(baseline.confirmedAt));
+  const long = week.find(isPlainLong);
+  const opening = long
+    ? sizeOf(long.templateId, sizing)
+    : sizing.rungs[Math.max(0, openingRung)];
   const stated = shorter(
     {
       km: longestRunKm ?? (longestRunMinutes * opening.km) / opening.minutes,
@@ -647,7 +651,7 @@ function ranBefore(
     },
     opening
   );
-  const openingOthers = weekRuns(mondayOf(baseline.confirmedAt))
+  const others = week
     .filter((run) => !isPlainLong(run))
     .reduce((sum, run) => sum + sizing.minutesOf(run.templateId), 0);
   return {
@@ -656,7 +660,7 @@ function ranBefore(
     longestMinutes: Math.max(before.longestMinutes, stated.minutes),
     otherMinutes: Math.max(
       before.otherMinutes,
-      Math.min(weeklyMinutes - longestRunMinutes, openingOthers)
+      Math.min(weeklyMinutes - longestRunMinutes, others)
     ),
     ranHard: before.ranHard || baseline.experience === "regular",
   };
@@ -811,6 +815,21 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       : run;
   };
 
+  /** Whether the return's last week, the one before `weekKey`, held the
+   *  hard session its plan's week had. */
+  const gaveLastHard = (weekKey: string) => {
+    const lastKey = dayAfter(weekKey, -7);
+    const last = plan.weekRuns(lastKey);
+    const at = returnWeekOf(comingBack, lastKey);
+    return (
+      !at ||
+      // A week off is over in the week they are back.
+      (at.of === 1 && before.ranHard) ||
+      !last.some(isHard) ||
+      withFewerHard(last, at, comingBack, undefined, plan.sessions).some(isHard)
+    );
+  };
+
   const week: OnReturn["week"] = (planned, weekKey, climbed) => {
     if (weekKey < mondayOf(back) || planned.some((run) => run.type === "race"))
       return planned;
@@ -829,8 +848,9 @@ function rampOf(read: ComingBack, plan: PlanOnReturn): OnReturn {
       const isFirstAfter = indexOf(weekKey) <= weeksOfReturn(comingBack);
       if (!isFirstAfter) return held(planned.map(asNextWeekend));
       // One more hard session than the return's last week, which held none
-      // for someone who had run none before it.
-      const sessions = before.ranHard
+      // for someone who had run none before it, or whose session came too
+      // soon in it.
+      const sessions = gaveLastHard(weekKey)
         ? planned
         : withFewerHard(
             planned,
