@@ -51,6 +51,18 @@ afterEach(() => {
 });
 
 describe("a part whose script comes later", () => {
+  it("leaves the page's own elements alone as the page takes over", () => {
+    const before = host.querySelector("button");
+    before?.focus();
+    const Later = later("part", () => new Promise(() => undefined));
+    act(() => {
+      root = hydrateRoot(host, <Later step={2} />);
+    });
+    act(() => root.render(<Later step={3} />));
+    expect(host.querySelector("button")).toBe(before);
+    expect(before).toHaveFocus();
+  });
+
   it("keeps the page's HTML until somebody is near, then does what they did", async () => {
     let arrive: (part: { default: typeof Part }) => void = () => undefined;
     const load = vi.fn(

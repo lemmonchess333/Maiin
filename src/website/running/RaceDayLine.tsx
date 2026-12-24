@@ -28,7 +28,9 @@ export function PredictedFinish({
 }
 
 /** What the app plans for a race: the finish it predicts, when to pass each
- *  marker and where to take a gel, on a line drawn to scale. */
+ *  marker and where to take a gel, on a line drawn to scale. A marathon has
+ *  more of both than a phone's width can hold, so there (`data-long`) they
+ *  are two lists under the line. */
 export default function RaceDayLine({
   day,
   race,
@@ -41,7 +43,7 @@ export default function RaceDayLine({
   const markers = day.splits.slice(0, -1);
   const pace = formatClock(day.splits[0].paceS);
   return (
-    <div className="race-day">
+    <div className="race-day" data-long={markers.length > 5 ? "" : undefined}>
       <PredictedFinish race={race} seconds={day.targetS}>
         {even ? (
           <>An even {pace} /km from the start to the finish.</>

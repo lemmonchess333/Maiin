@@ -147,6 +147,47 @@
       letter-spacing: 0;
     }
   }
+  @media (max-width: 1199px) {
+    .race-day[data-long] .race-day-line {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 24px;
+    }
+    .race-day[data-long] .race-day-road {
+      grid-column: 1 / -1;
+      order: -1;
+      margin: 0 0 12px;
+    }
+    .race-day[data-long] .race-day-line ol {
+      height: auto;
+      margin: 0;
+    }
+    .race-day[data-long] .race-day-line li:not(.sr-only) {
+      position: static;
+      translate: none;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding-block: 9px;
+      border-top: 1px solid hsl(var(--border));
+    }
+    .race-day[data-long] .race-day-line :is(li > span, li > b) {
+      font-size: 16px;
+      line-height: 24px;
+      letter-spacing: 0;
+    }
+    .race-day[data-long] .race-day-gels li::before {
+      display: none;
+    }
+    .race-day[data-long] .race-day-gels li > b {
+      color: hsl(var(--nutrition-strong));
+    }
+  }
+  @media (max-width: 359px) {
+    .race-day[data-long] .race-day-line :is(li > span, li > b) {
+      font-size: 15px;
+    }
+  }
   /* Another race chosen: its road is laid once. */
   @media (prefers-reduced-motion: no-preference) {
     [data-swapped] .race-day-road > i {

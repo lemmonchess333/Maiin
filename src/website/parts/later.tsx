@@ -115,12 +115,14 @@ export default function later<Part extends ComponentType<any>>(
   return function Later(props: Props) {
     const box = useRef<HTMLDivElement>(null);
     const inBrowser = useInBrowser();
-    /** What the build wrote, or null for a move within the site. */
-    const [html] = useState(() =>
-      typeof document === "undefined" || inBrowser
-        ? null
-        : (document.getElementById(id)?.firstElementChild?.innerHTML ?? null)
-    );
+    /** What the build wrote, or null for a move within the site. One object
+     *  for good: React writes the HTML out again for a new one, words the
+     *  same or not, and a choice already made in it would be lost. */
+    const [html] = useState(() => {
+      if (typeof document === "undefined" || inBrowser) return null;
+      const __html = document.getElementById(id)?.firstElementChild?.innerHTML;
+      return __html === undefined ? null : { __html };
+    });
     const [Working, setWorking] = useState<ComponentType<Props> | null>(null);
     const done = useRef<Done | null>(null);
 
@@ -181,7 +183,7 @@ export default function later<Part extends ComponentType<any>>(
           <div
             key="html"
             suppressHydrationWarning
-            dangerouslySetInnerHTML={{ __html: html }}
+            dangerouslySetInnerHTML={html}
           />
         ) : (
           <div key={html === null ? "html" : "part"}>
