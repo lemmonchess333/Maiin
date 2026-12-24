@@ -21,6 +21,7 @@ import type {
 } from "@/lib/homeWidgetContract";
 import { homeWidgetSnapshot } from "@/lib/homeWidgetSnapshot";
 import { isNativePlatform } from "@/lib/platform";
+import { dataColour } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { widgetInputFor } from "@/lib/widgetPreview";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
@@ -132,16 +133,21 @@ function Unwritten({ what }: { what: string }) {
   );
 }
 
+/* A segment's colour: a session done in full, one still planned in its
+   sport's colour at a third. A style, not a class: the tints with classes
+   are the ones words sit on, and are held to a contrast this has no words
+   for. */
+const PLANNED = 0.3;
 const SEGMENT: Record<WidgetSegment, string> = {
-  "lift-done": "bg-lifting",
-  "run-done": "bg-running",
-  "both-done": "bg-lifting",
-  "planned-lift": "bg-lifting/25",
-  "planned-run": "bg-running/25",
-  "planned-both": "bg-lifting/25",
-  missed: "bg-track",
-  rest: "bg-track",
-  before: "bg-track",
+  "lift-done": dataColour("lifting"),
+  "run-done": dataColour("running"),
+  "both-done": dataColour("lifting"),
+  "planned-lift": dataColour("lifting", PLANNED),
+  "planned-run": dataColour("running", PLANNED),
+  "planned-both": dataColour("lifting", PLANNED),
+  missed: "hsl(var(--track-fill))",
+  rest: "hsl(var(--track-fill))",
+  before: "hsl(var(--track-fill))",
 };
 
 function Today({
@@ -188,7 +194,8 @@ function Today({
             {week.segments.map((segment, i) => (
               <span
                 key={i}
-                className={cn("h-1.5 flex-1 rounded-full", SEGMENT[segment])}
+                className="h-1.5 flex-1 rounded-full"
+                style={{ background: SEGMENT[segment] }}
               />
             ))}
           </div>
