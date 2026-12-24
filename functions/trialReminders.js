@@ -19,8 +19,8 @@ const trialReminder = require("./lib/trialReminder");
 const { buildTrialReminderEmail } = require("./lib/trialReminderEmail");
 const { sendViaResend } = require("./email/accountEmails");
 const { syncUser } = require("./revenueCat");
+const { authEmail, redact } = require("./lib/authEmail");
 const jobRuns = require("./lib/jobRuns");
-const helpers = require("./helpers");
 
 // Both are already provisioned and bound elsewhere (email/accountEmails.js,
 // revenueCat.js); defineSecret registers by name.
@@ -35,11 +35,6 @@ const LOOKBACK_MS = 3 * 24 * 3_600_000;
  *  moment to cancel is this close. A reminder that may be out of date beats
  *  none, and it says there is nothing to do if they have already cancelled. */
 const SEND_WITHOUT_REFRESH_MS = 12 * 3_600_000;
-
-/** Anything shaped like an address, out of a line bound for the logs. */
-function redact(message) {
-  return String(message || "unknown").replace(/\S+@\S+/g, "[address]");
-}
 
 /**
  * Remind one person if their reminder is due. Returns what happened, as a
@@ -76,7 +71,6 @@ async function remindOne(uid, deps) {
   const message = buildTrialReminderEmail({
     trial,
     timeZone: data.timezone,
-    manageUrl: deps.manageUrl,
   });
   await deps.sendEmail({
     to,
@@ -143,17 +137,6 @@ async function runSweep(deps) {
   return outcomes;
 }
 
-/** The address the person signs in with, or null when there is none. */
-async function authEmail(uid) {
-  try {
-    const user = await admin.auth().getUser(uid);
-    return typeof user.email === "string" && user.email ? user.email : null;
-  } catch (err) {
-    if (err && err.code === "auth/user-not-found") return null;
-    throw err;
-  }
-}
-
 function productionDeps(nowMs) {
   const db = admin.firestore();
   return {
@@ -176,8 +159,6 @@ function productionDeps(nowMs) {
       }),
     getEmail: authEmail,
     sendEmail: sendViaResend,
-    // Where a web trial is cancelled: the web app's Settings, Account.
-    manageUrl: `${helpers.getStripeReturnBaseUrl()}settings/account`,
   };
 }
 

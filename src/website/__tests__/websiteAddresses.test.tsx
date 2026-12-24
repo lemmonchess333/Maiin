@@ -460,10 +460,16 @@ const KEPT: Kept[] = [
     hosting: { kind: "file", file: "pro/index.html" },
   },
   {
+    // Pro's account page, which the build leaves out until the owner turns
+    // the web account on (VITE_WEB_ACCOUNT): the pages below stand for it.
+    address: "/account",
+    from: "every email about Pro bought on the website (webSubscriptionEmail.js)",
+    hosting: { kind: "404" },
+  },
+  {
     address: "/settings/account",
-    from: "the web trial reminder's Manage link (trialReminderEmail.js)",
-    hosting: WEBSITE,
-    shows: { page: "landing" },
+    from: "the old web app's Account, now /account",
+    hosting: { kind: "404" },
   },
   {
     address: "/?from=widget",
@@ -683,6 +689,50 @@ describe("Firebase Hosting answers every kept address", () => {
         file: pageFile(page.path),
       });
     }
+  });
+});
+
+describe("the web account's pages, once the build has them", () => {
+  const selling = new Set([
+    ...files,
+    "account/index.html",
+    "pro/buy/index.html",
+    "pro/information/index.html",
+  ]);
+
+  it("opens /account from its own address and from the old Settings one", () => {
+    const account = { kind: "file", file: "account/index.html" };
+    for (const address of [
+      "/account",
+      "/settings/account",
+      "/settings/account/",
+    ]) {
+      expect(resolveHosting(hosting, selling, address), address).toEqual(
+        account
+      );
+    }
+    // The rest of Settings still opens the front page.
+    expect(resolveHosting(hosting, selling, "/settings")).toEqual(WEBSITE);
+    expect(resolveHosting(hosting, selling, "/settings/accounts")).toEqual(
+      WEBSITE
+    );
+    expect(resolveHosting(hosting, selling, "/pro/buy")).toEqual({
+      kind: "file",
+      file: "pro/buy/index.html",
+    });
+  });
+
+  it("keeps the two signed-in pages out of search and out of every cache", () => {
+    for (const address of ["/account", "/pro/buy", "/settings/account"]) {
+      const headers = hostingHeaders(hosting, address);
+      expect(headers.get("x-robots-tag"), address).toBe("noindex");
+      expect(headers.get("cache-control"), address).toBe("no-store");
+    }
+    // What a buyer has to be able to find, save and print stays findable.
+    const information = hostingHeaders(hosting, "/pro/information");
+    expect(information.has("x-robots-tag")).toBe(false);
+    expect(information.has("cache-control")).toBe(false);
+    expect(hostingHeaders(hosting, "/pro").has("cache-control")).toBe(false);
   });
 });
 
