@@ -1,0 +1,144 @@
+@layer components {
+  .plan-cards {
+    display: grid;
+    gap: 16px;
+    margin-top: 36px;
+  }
+  .plan-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 22px 20px 20px;
+    transition: scale var(--site-press) var(--site-ease);
+  }
+  .plan-card:active {
+    scale: 0.985;
+  }
+  .plan-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .plan-card-head h2 {
+    font-size: 32px;
+    line-height: 36px;
+  }
+  .plan-card-head p {
+    font-size: 16px;
+    color: hsl(var(--muted-foreground));
+    white-space: nowrap;
+  }
+  .plan-card-facts {
+    position: relative;
+    margin-top: 18px;
+    padding-right: 44px;
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+  .plan-card-facts b {
+    color: hsl(var(--foreground));
+  }
+  .plan-card-facts svg {
+    position: absolute;
+    right: 0;
+    bottom: 3px;
+    color: hsl(var(--foreground));
+    transition: translate var(--site-press) var(--site-ease);
+  }
+  .plan-card-stages {
+    display: grid;
+    gap: 5px;
+  }
+  .plan-card-stages .stage-bar {
+    height: 11px;
+  }
+  .plan-card-stages .stage-bar i {
+    border-radius: 3px;
+  }
+  @media (hover: hover) {
+    .plan-card:hover .plan-card-facts svg {
+      translate: 4px 0;
+    }
+  }
+
+  .race-list {
+    display: grid;
+    gap: 32px 64px;
+  }
+  .race-list dl > div {
+    display: grid;
+    grid-template-columns: 124px 1fr;
+    align-items: center;
+    gap: 12px;
+    padding-block: 9px;
+    font-size: 18px;
+  }
+  .race-list dd {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .race-list dd i {
+    width: calc(var(--share) * (100% - 44px));
+    height: 26px;
+    border-radius: 6px;
+    background: hsl(var(--running-fill));
+  }
+  .race-countries {
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+  @media (max-width: 359px) {
+    .plan-card-head h2 {
+      font-size: 27px;
+    }
+  }
+  @media (min-width: 768px) {
+    .plan-cards {
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-top: 56px;
+    }
+    .plan-card-wide {
+      grid-column: 1 / -1;
+    }
+    .plan-card {
+      padding: 30px 32px 28px;
+    }
+    .plan-card-head {
+      margin-bottom: 28px;
+    }
+    .plan-card-head h2 {
+      font-size: 44px;
+      line-height: 48px;
+    }
+    .plan-card .plan-skyline {
+      --high: 180px;
+    }
+    .race-list dd i {
+      height: 34px;
+    }
+    .race-list dl > div {
+      grid-template-columns: 150px 1fr;
+      font-size: 20px;
+    }
+    .race-list dd {
+      font-size: 28px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .race-list {
+      grid-template-columns: 1fr 1.4fr;
+    }
+    .race-countries {
+      grid-column: 1 / -1;
+      margin-top: 24px;
+      max-width: 60em;
+    }
+  }
+}

@@ -1,0 +1,59 @@
+@layer components {
+  .plan-title {
+    max-width: 13em;
+  }
+  .plan-open {
+    display: grid;
+    gap: 28px 64px;
+    margin-top: 20px;
+  }
+  .plan-open-weeks {
+    --high: 132px;
+  }
+  .plan-open figcaption {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 10px;
+    color: hsl(var(--muted-foreground));
+  }
+  .plan-moves {
+    display: grid;
+    gap: 24px 48px;
+    margin-top: 24px;
+  }
+  .plan-cost {
+    display: grid;
+    gap: 16px 64px;
+  }
+  @media (min-width: 768px) {
+    .plan-open-weeks {
+      --high: 190px;
+      gap: 6px;
+    }
+    .plan-open {
+      margin-top: 28px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .plan-open {
+      grid-template-columns: 1fr 1.25fr;
+      align-items: end;
+    }
+    .plan-open > .site-lede {
+      align-self: start;
+      padding-top: 8px;
+    }
+    .plan-moves {
+      grid-template-columns: repeat(3, 1fr);
+      margin-top: 40px;
+    }
+    .plan-moves .site-two-tone--big {
+      font-size: 26px;
+      line-height: 35px;
+    }
+    .plan-cost {
+      grid-template-columns: 1fr 1.6fr;
+    }
+  }
+}

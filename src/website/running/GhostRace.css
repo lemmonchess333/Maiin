@@ -1,0 +1,143 @@
+@layer components {
+  .ghost {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .ghost-map {
+    position: relative;
+    z-index: -1;
+    height: 380px;
+    overflow: hidden;
+  }
+  /* A phone sees the last half of the stretch, at twice the size. */
+  .ghost-map > :is(img, svg) {
+    position: absolute;
+    right: -24%;
+    bottom: -14%;
+    width: 200%;
+    height: 128%;
+    max-width: none;
+    object-fit: cover;
+  }
+  .ghost-route {
+    fill: none;
+    stroke: hsl(var(--running-fill));
+    stroke-width: 11;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .ghost-map text {
+    font-size: 17px;
+    font-weight: 700;
+    text-anchor: middle;
+    fill: #fff;
+    paint-order: stroke;
+    stroke: hsl(var(--background));
+    stroke-width: 6px;
+    stroke-linejoin: round;
+  }
+  .ghost-map g {
+    offset-rotate: 0deg;
+  }
+  .ghost-map [data-playing] g {
+    transition: offset-distance 1s linear;
+  }
+  .ghost-last circle {
+    fill: hsl(var(--background));
+    stroke: #fff;
+    stroke-width: 4;
+  }
+  .ghost-you circle {
+    fill: #fff;
+    stroke: hsl(var(--running-strong));
+    stroke-width: 5;
+  }
+  .ghost-words {
+    padding-block: 28px var(--site-gap);
+  }
+  .ghost-words .site-lede {
+    color: hsl(var(--muted-foreground));
+  }
+  .ghost-foot {
+    display: grid;
+    gap: 24px;
+    margin-top: 24px;
+  }
+  .ghost-foot dl {
+    display: flex;
+    align-items: baseline;
+    gap: 28px;
+    font-variant-numeric: tabular-nums;
+  }
+  .ghost-foot dd {
+    font-size: 26px;
+    line-height: 34px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  .ghost-foot dt {
+    font-size: 15px;
+    line-height: 20px;
+    color: hsl(var(--muted-foreground));
+  }
+  .ghost-gap dd {
+    font-size: 64px;
+    line-height: 64px;
+    color: hsl(var(--running-strong));
+  }
+  @media (min-width: 1024px) {
+    .ghost-map {
+      position: absolute;
+      inset: 0;
+      height: auto;
+    }
+    .ghost-map > :is(img, svg) {
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    /* The words keep their ground clear of the streets. */
+    .ghost-map::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(transparent 62%, hsl(var(--background)) 96%),
+        linear-gradient(
+          to right,
+          hsl(var(--background) / 0.86) 20%,
+          transparent 48%
+        );
+    }
+    .ghost-words {
+      display: flex;
+      flex-direction: column;
+      min-height: 860px;
+      padding-block: 112px 40px;
+    }
+    .ghost-words h2 {
+      max-width: 10em;
+    }
+    .ghost-foot {
+      grid-template-columns: 1fr 400px;
+      align-items: end;
+      margin-top: auto;
+    }
+    .ghost-foot dl {
+      gap: 56px;
+    }
+    .ghost-foot dd {
+      font-size: 44px;
+      line-height: 52px;
+    }
+    .ghost-gap dd {
+      font-size: 132px;
+      line-height: 120px;
+    }
+    .ghost-map text {
+      font-size: 13px;
+      stroke-width: 5px;
+    }
+  }
+}
