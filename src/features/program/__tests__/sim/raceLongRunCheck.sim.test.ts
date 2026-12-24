@@ -35,18 +35,23 @@ const WEEKS = 33;
 const TIMEOUT = 60_000;
 
 /** A week of the season, by its Monday: the plan's phase, the peak it
- *  carried, and whether the check opened the sheet on a day of it. */
+ *  carried, whether the check opened the sheet on a day of it, and whether
+ *  they ran at all. */
 interface CheckedWeek {
   phase: string;
   peakKm: number | null;
   opened: boolean;
+  ran: boolean;
 }
 
-function checkedSeason(persona: LiftPersona): Map<string, CheckedWeek> {
+function checkedSeason(
+  persona: LiftPersona,
+  seed = SEED
+): Map<string, CheckedWeek> {
   const weeks = new Map<string, CheckedWeek>();
-  simulateLiftSeason(persona, {
+  const season = simulateLiftSeason(persona, {
     weeks: WEEKS,
-    seed: SEED,
+    seed,
     observeHome: ({ date, state, profile, recentRuns }) => {
       const runPlan = state.runPlan;
       const distance = runPlan?.raceGoal?.distance as "marathon" | undefined;
@@ -70,9 +75,14 @@ function checkedSeason(persona: LiftPersona): Map<string, CheckedWeek> {
         phase,
         peakKm: runPlan?.peakLongRunKm ?? null,
         opened: (weeks.get(key)?.opened ?? false) || opened,
+        ran: false,
       });
     },
   });
+  for (const { weekStart, counted } of season.runWeeks) {
+    const week = weeks.get(weekStart);
+    if (week) week.ran = counted > 0;
+  }
   return weeks;
 }
 
@@ -109,9 +119,12 @@ describe("the weekly race check through a marathon season", () => {
   it(
     "never opens for a runner at the long run's ceiling who goes out for every run",
     () => {
-      const weeks = checkedSeason(slowRunner(1));
+      // Seed 1 runs every week of it. In seed 20 the modelled runner is hurt
+      // two weeks before the taper, and a break lowers the peak.
+      const weeks = checkedSeason(slowRunner(1), 1);
       const build = [...weeks.values()].filter((w) => w.phase === "build");
       expect(build.length).toBeGreaterThan(0);
+      expect(build.filter((w) => !w.ran)).toEqual([]);
       // What the plan builds to, all through the build: under half the
       // marathon.
       for (const week of build) expect(week.peakKm).toBe(20);

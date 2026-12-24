@@ -2,9 +2,9 @@ hybrid-2-3-no-trim · seed 1 · base model · 17 weeks from 2026-03-09 · race: 
 runner: VDOT 36.0 · 120 min a week · 30 weeks running · no benchmark
 
 w1 2026-03-09  base, plan week 1 of 12  counted 3/3  plan 100 min, long 0.0 km, quality 0
-  planned Tue:easy_30 · Thu:easy_30 · Sun:easy_40
-  ran     Tue easy_30 4.3 km/30 min 6:57 · Thu easy_30 4.5 km/30 min 6:43 · Sun easy_40 5.8 km/40 min 6:51
-  week    100 min · 14.6 km · easy 100% · longest ×1.01 the month's
+  planned Tue:easy_30_strides · Thu:easy_30 · Sun:easy_40
+  ran     Tue easy_30_strides 4.4 km/30 min 6:49 · Thu easy_30 4.5 km/30 min 6:43 · Sun easy_40 5.8 km/40 min 6:51
+  week    100 min · 14.7 km · easy 99% · longest ×1.01 the month's
   runner  VDOT 35.90 · fitness 117 min · easy own 6:32–7:20, prescribed none
 w2 2026-03-16  base, plan week 2 of 12  counted 3/3  plan 116 min, long 6.0 km, quality 1
   planned Tue:easy_40_strides · Thu:time_trial_3k · Sun:long_6k
@@ -16,30 +16,30 @@ w3 2026-03-23  base, plan week 3 of 12  counted 3/3  plan 111 min, long 6.0 km, 
   planned Tue:easy_40_strides · Thu:fartlek_30 · Sun:long_6k
   ran     Tue easy_40_strides 5.9 km/40 min 6:44 · Thu fartlek_30 4.6 km/30 min 6:33 · Sun long_6k 6.0 km/41 min 6:50
   week    111 min · 16.5 km · easy 93% · longest ×0.90 the month's
-  runner  VDOT 35.92 · fitness 118 min · easy own 6:32–7:20, prescribed none
+  runner  VDOT 35.93 · fitness 118 min · easy own 6:32–7:20, prescribed none
 w4 2026-03-30  base, plan week 4 of 12  counted 3/3  plan 111 min, long 6.0 km, quality 1
   planned Tue:easy_40_strides · Thu:hills_6x30s · Sun:long_6k
   ran     Tue easy_40_strides 5.9 km/40 min 6:44 · Thu hills_6x30s 4.5 km/30 min 6:42 · Sun long_6k 6.0 km/41 min 6:46
   week    111 min · 16.4 km · easy 96% · longest ×0.90 the month's
   runner  VDOT 35.90 · fitness 117 min · easy own 6:32–7:20, prescribed none
-w5 2026-04-06  build, plan week 5 of 12  counted 2/3  plan 125 min, long 8.0 km, quality 1
+w5 2026-04-06  build, plan week 5 of 12  counted 2/3  plan 124 min, long 8.0 km, quality 1
   planned Tue:easy_40 · Thu:tempo_20 · Sun:long_8k
   ran     Tue easy_40 5.8 km/40 min 6:54 · Thu tempo_20 5.0 km/30 min 6:00
   week    70 min · 10.8 km · easy 71% · longest ×0.87 the month's
-  runner  VDOT 35.65 · fitness 110 min · easy own 6:31–7:20, prescribed none
+  runner  VDOT 35.65 · fitness 111 min · easy own 6:31–7:20, prescribed none
 w6 2026-04-13  build, plan week 6 of 12  counted 2/3  plan 121 min, long 6.0 km, quality 0
   planned Tue:easy_50 · Thu:easy_30 · Sun:long_6k
   ran     Thu easy_30 4.3 km/30 min 6:58 · Sun long_6k 6.0 km/42 min 6:57
   week    72 min · 10.3 km · easy 100% · longest ×1.00 the month's
   runner  VDOT 35.45 · fitness 105 min · easy own 6:36–7:25, prescribed none
-w7 2026-04-20  build, plan week 7 of 12  counted 3/3  plan 145 min, long 8.0 km, quality 0
-  planned Tue:easy_50 · Thu:easy_40 · Sun:long_8k
-  ran     Tue easy_50 7.3 km/50 min 6:52 · Thu easy_40 5.8 km/40 min 6:56 · Sun long_8k 8.0 km/54 min 6:48
-  week    144 min · 21.1 km · easy 100% · longest ×1.21 the month's
+w7 2026-04-20  build, plan week 7 of 12  counted 3/3  plan 135 min, long 8.0 km, quality 1
+  planned Tue:easy_40 · Thu:cruise_3x8 · Sun:long_8k
+  ran     Tue easy_40 5.8 km/40 min 6:52 · Thu cruise_3x8 6.7 km/41 min 6:05 · Sun long_8k 8.0 km/54 min 6:49
+  week    135 min · 20.6 km · easy 82% · longest ×1.19 the month's
   runner  VDOT 35.68 · fitness 111 min · easy own 6:35–7:23, prescribed none
-w8 2026-04-27  build, plan week 8 of 12  counted 3/3  plan 139 min, long 8.0 km, quality 1
+w8 2026-04-27  build, plan week 8 of 12  counted 3/3  plan 138 min, long 8.0 km, quality 1
   planned Tue:easy_40 · Thu:10k_pace_3x2k · Sun:long_8k
-  ran     Tue easy_40 5.8 km/40 min 6:52 · Thu 10k_pace_3x2k 8.9 km/51 min 5:42 · Sun long_8k 8.0 km/56 min 7:00
+  ran     Tue easy_40 5.8 km/40 min 6:53 · Thu 10k_pace_3x2k 8.9 km/51 min 5:42 · Sun long_8k 8.0 km/56 min 7:00
   week    146 min · 22.7 km · easy 79% · longest ×1.11 the month's
   runner  VDOT 35.94 · fitness 118 min · easy own 6:32–7:21, prescribed none
 w9 2026-05-04  build, plan week 9 of 12  counted 3/3  plan 166 min, long 10.0 km, quality 1
@@ -79,7 +79,7 @@ w15 2026-06-15  no plan  counted 0/0  plan 0 min, long 0.0 km, quality 0
   · 2026-06-21: server ended recovery
 w16 2026-06-22  no plan  counted 0/0  plan 0 min, long 0.0 km, quality 0
   week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
-  runner  VDOT 34.37 · fitness 78 min
+  runner  VDOT 34.36 · fitness 78 min
 w17 2026-06-29  no plan  counted 0/0  plan 0 min, long 0.0 km, quality 0
   week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
   runner  VDOT 33.85 · fitness 66 min
