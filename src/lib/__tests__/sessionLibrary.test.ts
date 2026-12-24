@@ -84,6 +84,7 @@ const LIBRARY = [
   "6x2min",
   "5x3min",
   "4x4min",
+  "5x4min",
   "8x200",
   "10x200",
   "12x200",
@@ -229,7 +230,7 @@ describe("repeats at their own pace", () => {
     expect(launch("hills_8x60s", TABLE).intervals?.restDuration).toBe(120);
     // Timed repeats at the interval band rest 70% of the repeat, which is
     // what their templates hold.
-    for (const id of ["6x2min", "5x3min", "4x4min"])
+    for (const id of ["6x2min", "5x3min", "4x4min", "5x4min"])
       expect(
         withPlannedRest(template(id), INTERVAL_PACE).config.intervals
           ?.restDuration,

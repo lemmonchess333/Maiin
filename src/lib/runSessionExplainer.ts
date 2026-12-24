@@ -148,6 +148,11 @@ const MEDIUM_LONG_IDS = new Set(["easy_60", "easy_75", "easy_90"]);
 const TIME_TRIAL_WHY =
   "It finds your paces from what you can run now, and Tropos offers them after it.";
 
+/** B1: hard repeats by time, in a race plan or not: why they are not the
+ *  distances other plans print. */
+const TIMED_REPEATS_WHY =
+  "Hard repeats raise the pace you can hold. These go by time, so they fit your pace.";
+
 /** A new runner's run-walk (Run20 (5)), in any week of any plan. The last
  *  has one run, and no walks between. */
 function runWalkWhy(templateId: string): string {
@@ -286,6 +291,9 @@ export function runSessionExplainer(
   if (type === "tempo") {
     return "A tempo builds how long you can hold a sustained, even pace. The tempo blocks get longer through the plan.";
   }
+  if (type === "intervals" && config?.intervals?.workDuration) {
+    return TIMED_REPEATS_WHY;
+  }
   if (type === "intervals") {
     return "Short, fast repeats raise the pace you can race at. The recovery between reps is part of the session, not a failure of it.";
   }
@@ -345,6 +353,7 @@ function rollingSessionWhy(
       return "Hill repeats build strength and power for running. The jog back down is part of the session.";
     if (config?.repeatsAt === "feel")
       return "A light fartlek: faster running by feel, at little cost.";
+    if (config?.intervals?.workDuration) return TIMED_REPEATS_WHY;
     const workM = config?.intervals?.workDistance;
     const short = typeof workM === "number" && workM < 1000;
     if (fasterAt5k)

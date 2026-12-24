@@ -75,6 +75,7 @@ import {
   plannedRunMinutes,
   type RunTimeLimits,
 } from "./runTimeLimits";
+import { sessionDoseFor, weekMinutesOf, type SessionDose } from "./sessionDose";
 import {
   raceBaseRolling,
   ROLLING_SPECS,
@@ -717,6 +718,22 @@ const LIBRARY_LADDERS = {
   downhill: ["downhill_5x60s", "downhill_6x90s", "downhill_6x2min"],
 } as const;
 type LibraryFamily = keyof typeof LIBRARY_LADDERS;
+/** The library as one runner is given it (`sessionDoseFor`). */
+type LibraryLadders = Readonly<Record<LibraryFamily, readonly string[]>>;
+/** The library sized at one easy pace (B1), the last asked kept: a plan is
+ *  built many times over at one pace. */
+let lastDose: {
+  pace: number | null;
+  dose: SessionDose<LibraryLadders>;
+} | null = null;
+function libraryDoseFor(
+  easyPaceSPerKm: number | null | undefined
+): SessionDose<LibraryLadders> {
+  const pace = easyPaceSPerKm ?? null;
+  if (!lastDose || lastDose.pace !== pace)
+    lastDose = { pace, dose: sessionDoseFor(LIBRARY_LADDERS, pace) };
+  return lastDose.dose;
+}
 
 /**
  * Run24 (5): which families a build's quality sessions take in turn, by
@@ -814,12 +831,17 @@ function templateTypeOf(id: string): string | undefined {
   return RUN_TEMPLATES.find((t) => t.id === id)?.type;
 }
 
-/** Run24 (5): the library session on a flavour ladder's rung. */
-function librarySessionId(ladderId: string, family: LibraryFamily): string {
+/** Run24 (5): the library session on a flavour ladder's rung, as the runner
+ *  is given it (`ladders`). */
+function librarySessionId(
+  ladderId: string,
+  family: LibraryFamily,
+  ladders: LibraryLadders
+): string {
   const rung = (
     TEMPO_TIERS.some((t) => t.id === ladderId) ? TEMPO_TIERS : INTERVAL_TIERS
   ).findIndex((t) => t.id === ladderId);
-  return LIBRARY_LADDERS[family][Math.max(0, rung)];
+  return ladders[family][Math.max(0, rung)];
 }
 
 /**
@@ -2033,6 +2055,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      long-run limit gave a runner at 7:30 /km 16 km long runs, 120 minutes
      of running. What a run shows stays the confirmed pace's (Run21 (5)). */
   const minutesPace = blockPace;
+  /* B1: the session library sized for this runner: by time once their
+     kilometre repeat takes over five minutes. */
+  const dose = libraryDoseFor(blockPace);
   /* Run24 (8): a block whose quality waits for a 40-minute run: one begun
      as a new runner, or a runner who came through the starter goal. */
   const qualityWaits = beginnerBlock || input.cameThroughStarter === true;
@@ -2205,6 +2230,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
               : undefined,
           detrained,
           easyPaceSPerKm: input.easyPaceSPerKm,
+          ladders: dose.ladders,
           ceiling: kmCeiling,
           holdsNoQuality: (k) => holdsNoQuality(k - preBlock),
           gentler: tuning.difficulty === "gentler",
@@ -2831,22 +2857,36 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         };
         /** The week's session of a flavour: its ladder's rung, in the
          *  family whose turn it is. */
-        const sessionOf = (flavour: "tempo" | "intervals") => {
+        const sessionOf = (
+          flavour: "tempo" | "intervals",
+          /** The week holds a tempo's turn as well. */
+          besideTempo: boolean
+        ) => {
           const before = ladderBefore(flavour);
           const families = (
             trail
               ? trailFamilies(descentHeavy)
               : BUILD_FAMILIES[input.raceGoal.distance]
           )[flavour];
-          return librarySessionId(
-            qualityTemplateId({
-              ...ladder,
-              flavour,
-              weekIndex: w,
-              highestBefore: before.highest,
-            }),
-            families[before.turns % families.length]
+          const rung = qualityTemplateId({
+            ...ladder,
+            flavour,
+            weekIndex: w,
+            highestBefore: before.highest,
+          });
+          const session = librarySessionId(
+            rung,
+            families[before.turns % families.length],
+            dose.ladders
           );
+          // B1: a 10K's repeats that became cruise intervals would be the
+          // week's second threshold session beside its tempo, so there the
+          // turn is repeats by time.
+          return besideTempo &&
+            flavour === "intervals" &&
+            templateTypeOf(session) === "tempo"
+            ? librarySessionId(rung, "timed", dose.ladders)
+            : session;
         };
         const flavours = qualityFlavoursForWeek({
           weekIndex: w,
@@ -2859,8 +2899,8 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
         });
         if (flavours.length > 0) {
           const qualityType = flavours[0];
-          const qualityId = sessionOf(qualityType);
           const secondQualityHere = flavours.length === 2;
+          const qualityId = sessionOf(qualityType, secondQualityHere);
           const qualitySlots = chooseQualityRunSlots({
             availableDays: remaining,
             longDay: longSlot,
@@ -2887,7 +2927,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           // remaining slots, i.e. four run days or more.
           if (secondQualityHere) {
             const secondType = flavours[1];
-            const secondId = sessionOf(secondType);
+            const secondId = sessionOf(secondType, true);
             week.push(
               buildRunDayV2({
                 dayIndex: qualitySlots[1],
@@ -2999,7 +3039,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
           const heldQuality = taperBuild().heldQuality;
           const sharpenerId = trail
             ? TRAIL_SHARPENER
-            : TAPER_SHARPENER[input.raceGoal.distance];
+            : dose.sized(TAPER_SHARPENER[input.raceGoal.distance]);
           week.push(
             buildRunDayV2({
               dayIndex: taperDay,
@@ -3198,7 +3238,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
      trials that wait after one. */
   const breaks = returnRuns ? breaksInRuns(returnRuns, runsReadOn) : [];
   const hardSessions = {
-    ladders: LIBRARY_LADDERS,
+    ladders: dose.ladders,
     families: trail
       ? trailFamilies(descentHeavy)
       : BUILD_FAMILIES[input.raceGoal.distance],
@@ -3219,7 +3259,9 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
     // run; a week with neither holds no trial.
     return withTimeTrial(
       week,
-      noBenchmark && w === firstTrialWeek ? "time_trial_3k" : "time_trial_5k",
+      noBenchmark && w === firstTrialWeek
+        ? "time_trial_3k"
+        : dose.sized("time_trial_5k"),
       phaseOf(w) === "base"
     );
   };
@@ -3787,7 +3829,7 @@ function plannedWeekMinutes(
     return (
       total +
       (template && run.type !== "race"
-        ? plannedRunMinutes(template, easyPaceSPerKm)
+        ? weekMinutesOf(template, easyPaceSPerKm)
         : 0)
     );
   }, 0);
@@ -3996,6 +4038,8 @@ function rollingRun(input: {
    *  quality or strides, as a race plan's weeks back do (Run15). */
   detrained: boolean;
   easyPaceSPerKm: number | null | undefined;
+  /** The session library sized for the runner (`sessionDoseFor`). */
+  ladders: LibraryLadders;
   ceiling: LongRunCeiling | null;
   /** Week `k` holds no tempo, intervals or light session, only strides: a
    *  new runner's weeks, a block begun as one until they have run 40
@@ -4165,9 +4209,7 @@ function rollingRun(input: {
         // Short reps at repetition pace climb their own ladder, as far as
         // the spec's intervals do.
         session =
-          LIBRARY_LADDERS.repetition[
-            Math.min(topOf("intervals"), climbed.reps)
-          ];
+          input.ladders.repetition[Math.min(topOf("intervals"), climbed.reps)];
         if (counts) climbed.reps += 1;
       } else if (quality === "tempo" || quality === "intervals") {
         const tiers = quality === "tempo" ? TEMPO_TIERS : INTERVAL_TIERS;
@@ -4175,7 +4217,8 @@ function rollingRun(input: {
         session = librarySessionId(
           tiers[input.gentler ? 0 : Math.min(topOf(quality), climbed[quality])]
             .id,
-          kinds[turns[quality] % kinds.length]
+          kinds[turns[quality] % kinds.length],
+          input.ladders
         );
         if (counts) {
           climbed[quality] += 1;
@@ -4230,7 +4273,8 @@ function rollingRun(input: {
         buildRunDayV2({
           dayIndex: qualityDays[0],
           templateId: session,
-          type: planned.quality === "tempo" ? "tempo" : "intervals",
+          // B1: a slower runner's 10K repeats are cruise intervals.
+          type: templateTypeOf(session) === "tempo" ? "tempo" : "intervals",
           weekStart,
         })
       );
@@ -4429,6 +4473,8 @@ export function generateRollingPlan(
     input.easyPaceSPerKm ??
     (input.recentRuns ? recentPace(input.recentRuns, runsReadOn) : null) ??
     statedPaceSPerKm(baseline);
+  /* B1: the session library sized for this runner, as a race block's. */
+  const dose = libraryDoseFor(climbPace);
   const own =
     detrained || beginnerPlan
       ? null
@@ -4463,6 +4509,7 @@ export function generateRollingPlan(
     ownWeekMinutes: own && baseline ? baseline.weeklyMinutes : undefined,
     detrained,
     easyPaceSPerKm: input.easyPaceSPerKm,
+    ladders: dose.ladders,
     ceiling: null,
     holdsNoQuality,
     gentler: tuning.difficulty === "gentler",
@@ -4501,7 +4548,7 @@ export function generateRollingPlan(
     input.weekSchedule.filter((d) => d.type === "both").map((d) => d.day)
   );
   const hardSessions = {
-    ladders: LIBRARY_LADDERS,
+    ladders: dose.ladders,
     families: BUILD_FAMILIES[spec.distance],
   };
   // A1, A2: what a return makes of the plan's weeks, as a race block's.
@@ -4527,7 +4574,9 @@ export function generateRollingPlan(
       holdsTrial(k) && !trialWaits(comingBack, breaks, weekKeyOf(k))
         ? withTimeTrial(
             heldWeek(k),
-            noBenchmark && k === 1 ? "time_trial_3k" : "time_trial_5k",
+            noBenchmark && k === 1
+              ? "time_trial_3k"
+              : dose.sized("time_trial_5k"),
             true
           )
         : heldWeek(k);

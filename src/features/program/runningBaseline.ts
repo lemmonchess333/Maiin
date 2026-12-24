@@ -19,6 +19,7 @@ import { shorteningRank } from "@/lib/planDeloadWeek";
 import { isLongestRunKm, statedPaceSPerKm } from "@/lib/sizingPace";
 import { firstFullWeekKey } from "./runPlanTiming";
 import { plannedRunMinutes } from "./runTimeLimits";
+import { fitsPace } from "./sessionDose";
 import type { ScheduledRunDay } from "./programTypes";
 
 /**
@@ -499,6 +500,7 @@ export function fitWeekToRunningBaseline(
         t.type !== "race" &&
         !isRunWalkTemplateId(t.id) &&
         !RETIRED_RUN_TEMPLATE_IDS.has(t.id) &&
+        fitsPace(t, easyPaceSPerKm) &&
         // A time trial is fitted to a shorter trial, never to an interval
         // session, nor an interval session to a trial (Run24 (4)).
         Boolean(t.config?.timeTrial) === Boolean(original.config?.timeTrial) &&

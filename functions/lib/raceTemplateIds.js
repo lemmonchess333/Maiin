@@ -61,6 +61,7 @@ const NON_RACE_RUN_TEMPLATE_IDS = Object.freeze([
   "6x2min",
   "5x3min",
   "4x4min",
+  "5x4min",
   "8x200",
   "10x200",
   "12x200",

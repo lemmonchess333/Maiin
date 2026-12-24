@@ -678,6 +678,26 @@ const BASE_RUN_TEMPLATES: RunTemplate[] = [
       },
     },
   },
+  // B1: 20 minutes at the interval band, the most Daniels gives one session:
+  // what 1 km repeats become once each takes over 5 minutes
+  // (`sessionDose.ts`).
+  {
+    id: "5x4min",
+    name: "5×4 min Intervals",
+    type: "intervals",
+    icon: "refresh-cw",
+    description: "5 reps of 4 min hard with 3 min rest",
+    estimatedDuration: 47,
+    config: {
+      intervals: {
+        reps: 5,
+        workDuration: 240,
+        restDuration: 180,
+        warmupDuration: 600,
+        cooldownDuration: 300,
+      },
+    },
+  },
   // Run24 (5): short repeats at repetition pace, for a 5K and a 10K
   // (Daniels' R pace: quick and relaxed, with a full recovery). Their
   // minutes assume repeats at about 3:20 /km.
