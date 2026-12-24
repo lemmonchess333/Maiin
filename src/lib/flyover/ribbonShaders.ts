@@ -1,0 +1,242 @@
+/**
+ * The run's line and the marks on it, as the graphics card draws them.
+ * Every length that is a size on screen is in the drawing buffer's pixels;
+ * every length on the ground is in metres.
+ */
+
+/** A phone takes the matrix in 32 bits, so it is already the route's own
+ *  (`ribbonGeometry.ts`): metres from its first point to the screen. */
+const COMMON = `#version 300 es
+precision highp float;
+uniform mat4 u_matrix;
+uniform vec2 u_viewport;
+uniform float u_lift;
+`;
+
+/** How wide the line is where it is, and how much of it is left to see. */
+const LINE_SIZE = `
+uniform float u_focal;    // px a metre covers, times the distance it is at
+uniform float u_far;      // the distance the camera looks from, as w
+uniform float u_widthM, u_minPx, u_maxPx, u_bias;
+uniform float u_slope;    // 1 on hills, 0 where the ground is flat
+// Times the distance: the part from metres is then one number at any depth.
+float widthAt(float w) {
+  return clamp(u_widthM * u_focal, u_minPx * w, u_maxPx * w);
+}
+// Lies flat, so on a slope the uphill half of it is under the ground. Its
+// depth is the line's own, raised by as much as it is wide: whole along a
+// hillside, still behind the hill in front.
+float depthAt(vec4 p, float reach) {
+  vec4 up = u_matrix[2] * u_slope * reach / u_focal;
+  return (p.z + up.z) / (p.w + up.w) - u_bias;
+}
+// Into the distance with the city it runs through.
+float clearAt(float w) {
+  return 1.0 - 0.88 * smoothstep(1.5, 4.0, w / u_far);
+}
+`;
+
+export const LINE_VERTEX = `${COMMON}${LINE_SIZE}
+layout(location=0) in vec4 a_prev;  // metres east, metres south, distance, edge
+layout(location=1) in vec4 a_pos;
+layout(location=2) in vec4 a_next;
+layout(location=3) in float z_prev;
+layout(location=4) in float z_pos;
+layout(location=5) in float z_next;
+out float v_dist, v_side, v_end, v_half, v_clear;
+void main() {
+  vec4 p = u_matrix * vec4(a_pos.xy, z_pos + u_lift, 1.0);
+  vec4 a = u_matrix * vec4(a_prev.xy, z_prev + u_lift, 1.0);
+  vec4 b = u_matrix * vec4(a_next.xy, z_next + u_lift, 1.0);
+  // Which way the line runs on the screen, left multiplied through by both
+  // distances: a point behind the camera stays on its own side of it, where
+  // dividing by its distance would have mirrored it across the picture.
+  vec2 middle = u_viewport * 0.5;
+  vec2 u = (p.xy * a.w - a.xy * p.w) * middle;
+  vec2 v = (b.xy * p.w - p.xy * b.w) * middle;
+  float lu = length(u), lv = length(v);
+  u = lu > 1e-4 ? u / lu : (lv > 1e-4 ? v / lv : vec2(1.0, 0.0));
+  v = lv > 1e-4 ? v / lv : u;
+  vec2 t = u + v;
+  t = length(t) > 1e-3 ? normalize(t) : v;
+  vec2 n = vec2(-t.y, t.x);
+  // The outside of a corner is further from its middle. Held, or a tight
+  // one would throw a spike across the picture.
+  float miter = 1.0 / max(0.625, dot(n, vec2(-v.y, v.x)));
+
+  float edge = abs(a_pos.w);
+  v_side = sign(a_pos.w);
+  v_end = edge > 1.5 ? 1.0 : 0.0;
+  float beyond = edge > 2.5 ? 1.0 : (edge > 1.5 ? -1.0 : 0.0);
+
+  // Half the width, and one px to spare for the soft edge.
+  float w = max(p.w, 0.0);
+  float reach = 0.5 * widthAt(w) + w;
+  v_half = reach / max(p.w, 1.0);
+  p.xy += (n * v_side * miter + t * beyond) * reach / middle;
+  v_clear = clearAt(p.w);
+  p.z = depthAt(p, reach) * p.w;
+  gl_Position = p;
+  v_dist = a_pos.z;
+}`;
+
+/** The run so far, or the road still to come. */
+export const LINE_FRAGMENT = `#version 300 es
+precision highp float;
+uniform bool u_ahead;
+uniform float u_head;     // how far the runner has got, metres
+uniform float u_tail;     // how long the warm end behind them is, metres
+uniform float u_heat;     // how warm it is, 0 once the flight has landed
+uniform float u_alpha;
+uniform vec3 u_color, u_warm;
+in float v_dist, v_side, v_end, v_half, v_clear;
+out vec4 o;
+void main() {
+  float behind = u_head - v_dist;
+  if (u_ahead ? behind > 0.0 : behind < 0.0) discard;
+  // 0 down the middle of the line, 1 at its edge, and round at its ends.
+  float r = length(vec2(v_side, v_end));
+  float inside = clamp(v_half * (1.0 - r), 0.0, 1.0);
+  if (inside <= 0.0) discard;
+  vec3 c = vec3(1.0);
+  if (!u_ahead) {
+    float heat = u_heat * exp(-behind / u_tail);
+    float ridge = 0.34 * (1.0 - smoothstep(0.1, 0.85, r));
+    c = mix(mix(u_color, u_warm, heat * 0.95), c, ridge);
+  }
+  o = vec4(c, 1.0) * inside * u_alpha * v_clear;
+}`;
+
+/**
+ * The line's light, first of two passes: how near each pixel is to the
+ * line, written into the picture's alpha and nowhere else, the nearest
+ * stretch winning.
+ *
+ * Drawn as a wide strip like the line, it grew thorns: at five times the
+ * line's width it is wider than the line's own steps, so it folds over
+ * itself at every corner, and light laid on light shows. A run of laps
+ * turned it white. The nearest stretch winning has no corners and no laps.
+ */
+export const GLOW_VERTEX = `${COMMON}${LINE_SIZE}
+uniform float u_head, u_spread;
+layout(location=0) in vec4 a_from;  // one stretch between two points
+layout(location=1) in vec4 a_to;
+layout(location=2) in float z_from;
+layout(location=3) in float z_to;
+flat out vec4 v_ends;    // px
+flat out vec2 v_reach;   // px, at each end
+flat out vec2 v_clear;
+void main() {
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);  // off the picture
+  v_ends = vec4(0.0);
+  v_reach = v_clear = vec2(1.0);
+  // The strip's round ends and neighbours, and the break between two
+  // pieces, are not stretches; nor is what has not been run.
+  if (abs(a_from.w) > 1.5 || abs(a_to.w) > 1.5 || a_from.z >= u_head) return;
+  float run = min(1.0, (u_head - a_from.z) / max(a_to.z - a_from.z, 1e-3));
+  vec4 a = u_matrix * vec4(a_from.xy, z_from + u_lift, 1.0);
+  vec4 b = u_matrix * vec4(
+    mix(a_from.xy, a_to.xy, run), mix(z_from, z_to, run) + u_lift, 1.0);
+  // Cut at the camera, or an end behind it lands on the wrong side.
+  float near = 0.05 * u_far;
+  if (max(a.w, b.w) < near) return;
+  if (a.w < near) a = mix(a, b, (near - a.w) / (b.w - a.w));
+  if (b.w < near) b = mix(b, a, (near - b.w) / (a.w - b.w));
+
+  vec2 pa = (a.xy / a.w * 0.5 + 0.5) * u_viewport;
+  vec2 pb = (b.xy / b.w * 0.5 + 0.5) * u_viewport;
+  v_ends = vec4(pa, pb);
+  v_reach = 0.5 * u_spread * vec2(widthAt(a.w) / a.w, widthAt(b.w) / b.w);
+  v_clear = vec2(clearAt(a.w), clearAt(b.w));
+
+  vec2 along = pb - pa;
+  along = dot(along, along) > 1e-6 ? normalize(along) : vec2(1.0, 0.0);
+  float side = float(gl_VertexID & 1) * 2.0 - 1.0;
+  bool last = gl_VertexID > 1;
+  vec2 corner = (last ? pb + along * v_reach.y : pa - along * v_reach.x)
+    + vec2(-along.y, along.x) * side * max(v_reach.x, v_reach.y);
+  gl_Position = vec4(
+    corner / u_viewport * 2.0 - 1.0,
+    last ? depthAt(b, v_reach.y * b.w) : depthAt(a, v_reach.x * a.w),
+    1.0);
+}`;
+
+export const GLOW_FRAGMENT = `#version 300 es
+precision highp float;
+uniform float u_alpha;
+flat in vec4 v_ends;
+flat in vec2 v_reach, v_clear;
+out vec4 o;
+void main() {
+  vec2 along = v_ends.zw - v_ends.xy;
+  vec2 from = gl_FragCoord.xy - v_ends.xy;
+  float long2 = dot(along, along);
+  float t = long2 > 1e-6 ? clamp(dot(from, along) / long2, 0.0, 1.0) : 0.0;
+  float r = length(from - along * t) / mix(v_reach.x, v_reach.y, t);
+  if (r >= 1.0) discard;
+  float g = 1.0 - r;
+  g = g * g * (3.0 - 2.0 * g);
+  o = vec4(0.0, 0.0, 0.0, g * g * u_alpha * mix(v_clear.x, v_clear.y, t));
+}`;
+
+/**
+ * The second pass, over the whole picture: paints the light through that
+ * alpha, warm around the runner, and makes the picture whole again. What is
+ * under it darkens by as much, so the line stands out on a pale roof too.
+ */
+export const WASH_VERTEX = `${COMMON}
+uniform vec3 u_at;        // the runner
+out vec2 v_px;
+flat out vec2 v_runner;   // px
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  v_px = corner * u_viewport;
+  vec4 runner = u_matrix * vec4(u_at.xy, u_at.z + u_lift, 1.0);
+  v_runner = runner.w > 0.0
+    ? (runner.xy / runner.w * 0.5 + 0.5) * u_viewport
+    : vec2(-1e5);
+  gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+export const WASH_FRAGMENT = `#version 300 es
+precision highp float;
+uniform float u_reach;    // px the warmth goes from the runner
+uniform float u_heat, u_strength;
+uniform vec3 u_color, u_warm;
+in vec2 v_px;
+flat in vec2 v_runner;
+out vec4 o;
+void main() {
+  float heat = u_heat * exp(-distance(v_px, v_runner) / u_reach);
+  o = vec4(mix(u_color, u_warm, heat) * u_strength * (1.0 + heat), 1.0);
+}`;
+
+/** A round mark standing at one place, the same size however far it is. */
+export const MARK_VERTEX = `${COMMON}
+uniform vec3 u_at;
+uniform float u_size;     // px across
+out vec2 v_px;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) - 0.5;
+  v_px = corner * u_size;
+  gl_Position = u_matrix * vec4(u_at.xy, u_at.z + u_lift, 1.0);
+  gl_Position.xy += corner * u_size / u_viewport * 2.0 * gl_Position.w;
+}`;
+
+export const MARK_FRAGMENT = `#version 300 es
+precision highp float;
+uniform float u_size, u_disc, u_ring;   // px: across, and the two radii
+uniform vec4 u_fill, u_edge, u_glow;    // each colour, and its strength
+in vec2 v_px;
+out vec4 o;
+void main() {
+  float r = length(v_px);
+  float disc = clamp(u_disc - r + 0.5, 0.0, 1.0);
+  float ring = clamp(u_ring - r + 0.5, 0.0, 1.0) - disc;
+  float glow = max(0.0, 1.0 - r / (u_size * 0.5));
+  glow = glow * glow * u_glow.a * (1.0 - disc - ring);
+  // The light around it is half paint, so it reads on a pale roof too.
+  o = vec4(u_glow.rgb, 0.5) * glow
+    + vec4(u_edge.rgb, 1.0) * ring * u_edge.a
+    + vec4(u_fill.rgb, 1.0) * disc * u_fill.a;
+}`;

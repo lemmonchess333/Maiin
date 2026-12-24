@@ -279,8 +279,8 @@ describe("every map carries the credit", () => {
       builders.map((f) => relative(repoRoot, f).replaceAll("\\", "/")).sort()
     ).toEqual([
       "src/components/run/RoutePlannerSheet.tsx",
-      "src/components/run/RunFlyoverModal.tsx",
       "src/components/run/RunMap.tsx",
+      "src/hooks/useFlyoverMap.ts",
       "src/lib/routeMapImage.ts",
     ]);
   });
@@ -297,7 +297,7 @@ describe("every map carries the credit", () => {
     const src = readFileSync(file, "utf8");
     // The flyover draws the same data in its own style (flyoverStyle.ts).
     expect(src).toMatch(
-      name === "src/components/run/RunFlyoverModal.tsx"
+      name === "src/hooks/useFlyoverMap.ts"
         ? /style:\s*flyoverStyle\(/
         : /style:\s*basemapStyle\(/
     );

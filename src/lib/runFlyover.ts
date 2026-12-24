@@ -5,6 +5,7 @@ import {
   type GPSPoint,
 } from "./gps";
 import { lapMetresFor, type DistanceUnit } from "./distanceUnits";
+import { splitRouteSegments } from "./routeSegments";
 
 export interface FlyoverPoint {
   lat: number;
@@ -49,8 +50,6 @@ export interface FlyoverSample {
   clockMs: number;
   /** How much of the route's climbing was done by here, 0 to 1. */
   climbShare: number;
-  /** Multi-line GeoJSON coordinates covered up to `progress` (interpolated tip). */
-  trailLines: [number, number][][];
 }
 
 const MIN_PACE_SEC_PER_KM = 150; // 2:30 /km
@@ -300,7 +299,7 @@ function locate(
 
 /**
  * Sample the flyover track at normalized distance progress `p ∈ [0, 1]`.
- * Builds smooth interpolated position, live metrics, bearing, and covered trail.
+ * Builds smooth interpolated position, live metrics and bearing.
  */
 export function sampleFlyover(
   track: FlyoverTrack,
@@ -308,9 +307,8 @@ export function sampleFlyover(
 ): FlyoverSample {
   const progress = Math.max(0, Math.min(1, rawProgress));
   const targetDist = progress * track.totalDistM;
-  const pts = track.points;
 
-  const { lo, a, b, t } = stretchAt(track, targetDist);
+  const { a, b, t } = stretchAt(track, targetDist);
 
   const lat = a.lat + (b.lat - a.lat) * t;
   const lon = a.lon + (b.lon - a.lon) * t;
@@ -325,24 +323,6 @@ export function sampleFlyover(
   const clockMs = a.clockMs + (b.clockMs - a.clockMs) * t;
   const climbShare = a.climbShare + (b.climbShare - a.climbShare) * t;
 
-  // Build covered MultiLineString stretches ending at the interpolated tip.
-  const trailLines: [number, number][][] = [];
-  let currentLine: [number, number][] = [[pts[0].lon, pts[0].lat]];
-  for (let i = 1; i <= lo; i++) {
-    if (pts[i].breakBefore) {
-      if (currentLine.length > 1) trailLines.push(currentLine);
-      currentLine = [[pts[i].lon, pts[i].lat]];
-    } else {
-      currentLine.push([pts[i].lon, pts[i].lat]);
-    }
-  }
-  const tip: [number, number] = [lon, lat];
-  const prevTip = currentLine[currentLine.length - 1];
-  if (prevTip[0] !== tip[0] || prevTip[1] !== tip[1]) {
-    currentLine.push(tip);
-  }
-  if (currentLine.length > 1) trailLines.push(currentLine);
-
   return {
     progress,
     lat,
@@ -354,32 +334,27 @@ export function sampleFlyover(
     bearing,
     clockMs,
     climbShare,
-    trailLines,
   };
 }
 
-/** The last stretch behind the runner, drawn in warm light: the end of the
- *  line in hand, back to its last break or `share` of the route. */
-export function flyoverTip(
-  trailLines: [number, number][][],
-  totalDistM: number,
-  share = 0.4
-): [number, number][] {
-  const line = trailLines[trailLines.length - 1];
-  if (!line || line.length < 2) return [];
-  const reach = totalDistM * share;
-  let covered = 0;
-  let i = line.length - 1;
-  while (i > 0 && covered < reach) {
-    covered += haversine(
-      line[i][1],
-      line[i][0],
-      line[i - 1][1],
-      line[i - 1][0]
-    );
-    i--;
-  }
-  return line.slice(i);
+/** The line up to `progress` as GeoJSON coordinates, one list to each
+ *  stretch between breaks. The flight draws its own line
+ *  (`flyover/ribbonLayer.ts`); this is for a phone that cannot. */
+export function trailTo(
+  track: FlyoverTrack,
+  progress: number
+): [number, number][][] {
+  const distM = Math.max(0, Math.min(1, progress)) * track.totalDistM;
+  const { lo } = stretchAt(track, distM);
+  const { lat, lon } = locate(track, distM);
+  const run = [...track.points.slice(0, lo + 1), { lat, lon }];
+  return splitRouteSegments<{
+    lat: number;
+    lon: number;
+    breakBefore?: boolean;
+  }>(run)
+    .map((stretch) => stretch.map((p): [number, number] => [p.lon, p.lat]))
+    .filter((stretch) => stretch.length > 1);
 }
 
 /** Where the chase camera looks, and which way, at one moment. */
@@ -460,11 +435,51 @@ export function buildFlyoverCamera(
   };
 }
 
-/** The flight's speed along the route, against its cruising speed: it
- *  leaves and arrives gently. Never zero, or it would never arrive. */
-export function flyoverPaceAt(progress: number): number {
-  const edge = Math.min(progress, 1 - progress) / 0.08;
-  return 0.25 + 0.75 * Math.max(0, Math.min(1, edge));
+/** The flight's time against how far along the run it is. */
+export interface FlightTiming {
+  /** From the start of the run to its end, ms. */
+  durationMs: number;
+  /** How far along the run it is `ms` into the flight, 0 to 1. */
+  progressAt(ms: number): number;
+  /** When it is that far along. */
+  msAt(progress: number): number;
+}
+
+/** The first and last parts of the run are where the flight picks up speed
+ *  and slows down, and what of its cruising speed it starts and ends with.
+ *  Never nought, or it would never arrive. */
+const EASED_SHARE = 0.08;
+const EASED_FROM = 0.25;
+
+/** Leaves and arrives gently, and cruises between at the speed that would
+ *  fly the whole run in `cruiseMs`. */
+export function flightTiming(cruiseMs: number): FlightTiming {
+  // Speed grows with distance covered, so distance grows as an exponential
+  // of time: worked out rather than stepped, a frame at any moment is the
+  // same frame however many came before it.
+  const grows = (1 - EASED_FROM) / EASED_SHARE;
+  const eased = Math.log(1 / EASED_FROM) / grows;
+  const whole = 2 * eased + (1 - 2 * EASED_SHARE);
+  const leaving = (time: number) =>
+    (EASED_FROM * (Math.exp(grows * time) - 1)) / grows;
+  const leavingAt = (share: number) =>
+    Math.log(1 + (grows * share) / EASED_FROM) / grows;
+  return {
+    durationMs: whole * cruiseMs,
+    progressAt(ms) {
+      const time = Math.max(0, Math.min(whole, ms / cruiseMs));
+      if (time < eased) return leaving(time);
+      if (time > whole - eased) return 1 - leaving(whole - time);
+      return EASED_SHARE + time - eased;
+    },
+    msAt(progress) {
+      const share = Math.max(0, Math.min(1, progress));
+      if (share < EASED_SHARE) return leavingAt(share) * cruiseMs;
+      if (share > 1 - EASED_SHARE)
+        return (whole - leavingAt(1 - share)) * cruiseMs;
+      return (eased + share - EASED_SHARE) * cruiseMs;
+    },
+  };
 }
 
 /** The distance's size on the flight and in its video, against the display

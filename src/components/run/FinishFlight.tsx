@@ -1,8 +1,9 @@
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import type { GPSPoint } from "@/lib/gps";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import { useDarkStage } from "@/hooks/useDarkStage";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
+import { createFlightClock } from "@/lib/flyover/clock";
 import { lazyRetry } from "@/lib/lazyRetry";
 import OptionalSummaryBoundary from "@/components/OptionalSummaryBoundary";
 import FinishFlightHud from "@/components/run/FinishFlightHud";
@@ -30,10 +31,17 @@ interface FinishFlightProps extends FlightRun {
 }
 
 const nothing = () => {};
+const atTheStart = () => ({
+  progress: 0,
+  distM: 0,
+  elapsedSec: 0,
+  climbShare: 0,
+});
 
 /** The stage before there is a map: the flight's own words, at nought. */
 function FlightWaiting(run: FlightRun) {
   const ref = useFocusTrap<HTMLDivElement>(true, "overlay");
+  const [clock] = useState(() => createFlightClock());
   useDarkStage();
   return (
     <div
@@ -47,10 +55,8 @@ function FlightWaiting(run: FlightRun) {
     >
       <FinishFlightHud
         {...run}
-        progress={0}
-        distanceSoFarM={0}
-        elapsedSoFarSec={0}
-        climbShare={0}
+        clock={clock}
+        now={atTheStart}
         landed={false}
         video={{ state: "none" }}
         onVideo={nothing}

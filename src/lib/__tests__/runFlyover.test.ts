@@ -6,11 +6,11 @@ import {
   completedLapsAt,
   finishFlightMs,
   flightFigureScale,
-  flyoverPaceAt,
-  flyoverTip,
+  flightTiming,
   lerpAngleDeg,
   sampleFlyover,
   shortestAngleDelta,
+  trailTo,
 } from "../runFlyover";
 
 function pt(
@@ -73,14 +73,14 @@ describe("runFlyover kinematics & sampling", () => {
     expect(mid.distM).toBeCloseTo(track!.totalDistM / 2, 1);
     expect(mid.elapsedSec).toBeGreaterThan(0);
     expect(mid.elapsedSec).toBeLessThan(120);
-    expect(mid.trailLines.length).toBeGreaterThanOrEqual(1);
+    expect(trailTo(track!, 0.5).at(-1)?.at(-1)).toEqual([mid.lon, mid.lat]);
 
     const end = sampleFlyover(track!, 1);
     expect(end.distM).toBeCloseTo(track!.totalDistM, 1);
     expect(end.elapsedSec).toBeCloseTo(120, 1);
     expect(end.altitude).toBeCloseTo(105, 1);
     // Respects the breakBefore discontinuity → 2 separate trail polylines
-    expect(end.trailLines).toHaveLength(2);
+    expect(trailTo(track!, 1)).toHaveLength(2);
   });
 
   it("counts completed laps in km and miles accurately", () => {
@@ -138,24 +138,20 @@ describe("the flight that opens a run's finish", () => {
   });
 
   it("leaves and lands gently, and always lands", () => {
-    expect(flyoverPaceAt(0)).toBeLessThan(flyoverPaceAt(0.5));
-    expect(flyoverPaceAt(1)).toBeLessThan(flyoverPaceAt(0.5));
-    expect(flyoverPaceAt(0)).toBeGreaterThan(0);
-    expect(flyoverPaceAt(0.5)).toBe(1);
+    const { durationMs, progressAt, msAt } = flightTiming(8_000);
+    const covers = (ms: number) => progressAt(ms + 100) - progressAt(ms);
+    const cruising = covers(durationMs / 2);
+    expect(cruising).toBeCloseTo(100 / 8_000, 6);
+    expect(covers(0)).toBeLessThan(cruising / 3);
+    expect(covers(durationMs - 100)).toBeCloseTo(covers(0), 9);
+    expect(progressAt(0)).toBe(0);
+    expect(progressAt(durationMs)).toBe(1);
+    expect(progressAt(durationMs + 500)).toBe(1);
+    // The timeline goes to a place by its time, and has to land on it.
+    for (const share of [0, 0.03, 0.08, 0.4, 0.92, 0.99, 1])
+      expect(progressAt(msAt(share))).toBeCloseTo(share, 9);
     expect(finishFlightMs(1_000)).toBe(6_500);
     expect(finishFlightMs(42_195)).toBe(10_500);
-  });
-
-  it("warms the end of the line in hand, back to its last break", () => {
-    const line: [number, number][] = [
-      [-0.1, 51.5],
-      [-0.1, 51.501],
-      [-0.1, 51.502],
-      [-0.1, 51.503],
-    ];
-    expect(flyoverTip([[[0, 0]], line], 1000, 0.15)).toEqual(line.slice(1));
-    expect(flyoverTip([line, [[0, 0]]], 1000)).toEqual([]);
-    expect(flyoverTip([], 1000)).toEqual([]);
   });
 
   it("gives a long distance a size that fits from its first figure", () => {

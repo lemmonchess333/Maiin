@@ -1,6 +1,8 @@
-import type { CSSProperties } from "react";
+import { useRef, type CSSProperties } from "react";
 import { Share2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import FlightText from "@/components/run/FlightText";
+import { useOnFlightClock } from "@/hooks/useFlightClock";
 import {
   distanceUnitLabel,
   elevationUnitLabel,
@@ -9,7 +11,8 @@ import {
 } from "@/lib/distanceUnits";
 import { distanceValue, elevationLabel, paceMinSec } from "@/lib/runLabels";
 import { FLYOVER_INK } from "@/lib/flyoverStyle";
-import { flightFigureScale } from "@/lib/runFlyover";
+import type { FlightClock } from "@/lib/flyover/clock";
+import { flightFigureScale, type FlyoverSample } from "@/lib/runFlyover";
 import { formatClock } from "@/utils/formatters";
 
 /** The clip as the flight's end offers it: not offered here, there to be
@@ -20,19 +23,22 @@ export type FlightVideo =
   | { state: "making"; percent: number }
   | { state: "ready" };
 
+/** Where the flight has got to, and what of the run had been done by there. */
+export type FlightMoment = Pick<
+  FlyoverSample,
+  "progress" | "distM" | "elapsedSec" | "climbShare"
+>;
+
 interface FinishFlightHudProps {
   title: string;
   unit: DistanceUnit;
   /** The run's own totals: what the count lands on. */
   distanceM: number;
-  durationSec: number;
   avgPaceSecPerKm: number;
   climbM: number;
-  /** Where the flight has got to, 0 to 1, and what had been done by there. */
-  progress: number;
-  distanceSoFarM: number;
-  elapsedSoFarSec: number;
-  climbShare: number;
+  /** The figures follow these, not a render: see `FlightText`. */
+  clock: FlightClock;
+  now: () => FlightMoment;
   /** The flight has landed: Skip gives way to what comes next. */
   landed: boolean;
   video: FlightVideo;
@@ -45,6 +51,29 @@ interface FinishFlightHudProps {
 
 /** The bar fills in the run's own line: coral, warming to where it is. */
 const BAR_FILL = `linear-gradient(90deg, ${FLYOVER_INK.trail}, ${FLYOVER_INK.tip})`;
+
+function FlightBar({
+  clock,
+  now,
+}: Pick<FinishFlightHudProps, "clock" | "now">) {
+  const fill = useRef<HTMLSpanElement>(null);
+  useOnFlightClock(clock, () => {
+    if (fill.current)
+      fill.current.style.transform = `scaleX(${now().progress})`;
+  });
+  return (
+    <span
+      aria-hidden="true"
+      className="h-1.5 w-full overflow-hidden rounded-full bg-stage-foreground/20"
+    >
+      <span
+        ref={fill}
+        className="block size-full origin-left rounded-full"
+        style={{ backgroundImage: BAR_FILL }}
+      />
+    </span>
+  );
+}
 
 /**
  * What stands over the flight that opens a run's finish: the run's name and
@@ -60,13 +89,10 @@ export default function FinishFlightHud({
   title,
   unit,
   distanceM,
-  durationSec,
   avgPaceSecPerKm,
   climbM,
-  progress,
-  distanceSoFarM,
-  elapsedSoFarSec,
-  climbShare,
+  clock,
+  now,
   landed,
   video,
   onVideo,
@@ -77,13 +103,13 @@ export default function FinishFlightHud({
   const finalText = distanceValue(distanceM, unit, 2);
   const stats = [
     {
-      value: formatClock(Math.round(landed ? durationSec : elapsedSoFarSec)),
+      say: () => formatClock(Math.round(now().elapsedSec)),
       label: "time",
     },
     ...(avgPaceSecPerKm > 0
       ? [
           {
-            value: paceMinSec(avgPaceSecPerKm, unit),
+            say: () => paceMinSec(avgPaceSecPerKm, unit),
             label: paceUnitLabel(unit),
           },
         ]
@@ -91,7 +117,7 @@ export default function FinishFlightHud({
     ...(climbM >= 1
       ? [
           {
-            value: elevationLabel(climbM * climbShare, unit, false),
+            say: () => elevationLabel(climbM * now().climbShare, unit, false),
             label: `${elevationUnitLabel(unit)} up`,
           },
         ]
@@ -120,7 +146,9 @@ export default function FinishFlightHud({
         className="pointer-events-none relative z-10 mt-auto bg-gradient-to-t from-stage via-stage/90 to-transparent px-[16px] pt-[80px] pb-[calc(var(--safe-bottom)+16px)]"
       >
         <p className="flex flex-wrap items-baseline gap-x-[8px] text-stage-foreground">
-          <span
+          <FlightText
+            clock={clock}
+            say={() => distanceValue(now().distM, unit, 2)}
             data-testid="flight-distance"
             className="ds-display-figure"
             style={
@@ -128,17 +156,17 @@ export default function FinishFlightHud({
                 "--display-scale": flightFigureScale(finalText),
               } as CSSProperties
             }
-          >
-            {landed ? finalText : distanceValue(distanceSoFarM, unit, 2)}
-          </span>
+          />
           <span className="text-xl font-bold">{distanceUnitLabel(unit)}</span>
         </p>
         <ul className="mt-[8px] flex flex-wrap gap-x-[24px] text-base text-stage-muted">
-          {stats.map(({ value, label }) => (
+          {stats.map(({ say, label }) => (
             <li key={label} className="whitespace-nowrap">
-              <span className="font-mono font-bold tabular-nums text-stage-foreground">
-                {value}
-              </span>{" "}
+              <FlightText
+                clock={clock}
+                say={say}
+                className="font-mono font-bold tabular-nums text-stage-foreground"
+              />{" "}
               {label}
             </li>
           ))}
@@ -185,18 +213,7 @@ export default function FinishFlightHud({
               </Button>
             </>
           ) : (
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-full overflow-hidden rounded-full bg-stage-foreground/20"
-            >
-              <span
-                className="block size-full origin-left rounded-full"
-                style={{
-                  backgroundImage: BAR_FILL,
-                  transform: `scaleX(${progress})`,
-                }}
-              />
-            </span>
+            <FlightBar clock={clock} now={now} />
           )}
         </div>
       </div>

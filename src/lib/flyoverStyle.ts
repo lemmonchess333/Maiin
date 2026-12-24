@@ -25,8 +25,6 @@ export const FLYOVER_INK = {
   trail: "#FF5D7A",
   tip: "#FFD27A",
   runner: "#FFFFFF",
-  /** The part of the route still to come. */
-  ahead: "rgba(255,255,255,0.28)",
 } as const;
 
 const GROUND = "#2A2350";
@@ -47,6 +45,54 @@ const roadWidth = (far: number, near: number): ExpressionSpecification => [
   17,
   near,
 ];
+
+/** A building's height by zoom: flat on the ground where the tiles start
+ *  to hold buildings, and all there half a level closer. */
+const risen = (property: string, without: number): ExpressionSpecification => [
+  "interpolate",
+  ["linear"],
+  ["zoom"],
+  13,
+  0,
+  13.5,
+  ["coalesce", ["get", property], without],
+];
+
+/**
+ * The buildings. They are in the style from the start: MapLibre cuts each
+ * tile into closer ones with only the layers it has at that moment, and
+ * added once the map was up they were missing wherever it had already
+ * looked, which is where the run starts and ends. They grow out of the
+ * ground as the camera comes down, so a city does not blink out as it
+ * leaves.
+ */
+const BUILDINGS: FillExtrusionLayerSpecification = {
+  id: "flyover-buildings",
+  type: "fill-extrusion",
+  source: "basemap",
+  "source-layer": "building",
+  minzoom: 13,
+  filter: ["!", ["has", "hide_3d"]],
+  paint: {
+    "fill-extrusion-color": [
+      "interpolate",
+      ["linear"],
+      ["coalesce", ["get", "render_height"], 8],
+      0,
+      "#6A5CB8",
+      40,
+      "#8F78D2",
+      110,
+      "#D99AD0",
+      220,
+      "#FFC39C",
+    ],
+    "fill-extrusion-height": risen("render_height", 8),
+    "fill-extrusion-base": risen("render_min_height", 0),
+    "fill-extrusion-opacity": 0.93,
+    "fill-extrusion-vertical-gradient": true,
+  },
+};
 
 export function flyoverStyle(): StyleSpecification {
   const source = "basemap";
@@ -156,36 +202,11 @@ export function flyoverStyle(): StyleSpecification {
         layout: line,
         paint: { "line-color": ROAD_MAJOR, "line-width": roadWidth(1.2, 18) },
       },
+      BUILDINGS,
     ],
   };
 }
 
-/** The buildings, added over the route's faint line and under its trail,
- *  so a tower hides the road behind it and never the run. */
-export const FLYOVER_BUILDINGS: FillExtrusionLayerSpecification = {
-  id: "flyover-buildings",
-  type: "fill-extrusion",
-  source: "basemap",
-  "source-layer": "building",
-  minzoom: 13,
-  filter: ["!", ["has", "hide_3d"]],
-  paint: {
-    "fill-extrusion-color": [
-      "interpolate",
-      ["linear"],
-      ["coalesce", ["get", "render_height"], 8],
-      0,
-      "#6A5CB8",
-      40,
-      "#8F78D2",
-      110,
-      "#D99AD0",
-      220,
-      "#FFC39C",
-    ],
-    "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
-    "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-    "fill-extrusion-opacity": 0.93,
-    "fill-extrusion-vertical-gradient": true,
-  },
-};
+/** Lowest of what the hills' shading goes under (`applyFlyoverTerrain`):
+ *  it shades the land, not the roads on it. */
+export const FLYOVER_ROADS_FROM = "path";

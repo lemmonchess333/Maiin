@@ -24,16 +24,18 @@ const recorderMocks = vi.hoisted(() => ({
 }));
 /** Whether the map's camera is still on its way somewhere. */
 const cameraMoving = vi.hoisted(() => ({ value: false }));
+/** A phone whose graphics driver will not compile the run's own layer. */
+const ribbonFails = vi.hoisted(() => ({ value: false }));
 const mapMock = vi.hoisted(() => ({
   jumpTo: vi.fn(),
   fitBounds: vi.fn(),
   setData: vi.fn(),
-  /** Each source's data, by the source's id. */
-  sourceData: vi.fn<(id: string, data: unknown) => void>(),
   markerSetLngLat: vi.fn(),
   markersMade: vi.fn(),
   addLayer: vi.fn(),
-  setLayoutProperty: vi.fn(),
+  on: vi.fn<(event: string, heard: () => void) => void>(),
+  /** What the map was made with. */
+  made: vi.fn<(options: Record<string, unknown>) => void>(),
   remove: vi.fn(),
   getCanvas: vi.fn(() => ({ width: 720, height: 1280 })),
 }));
@@ -94,26 +96,20 @@ vi.mock("maplibre-gl", () => {
     remove = vi.fn();
   }
   class MockMap {
+    constructor(options: Record<string, unknown>) {
+      mapMock.made(options);
+    }
     loaded = () => true;
     isMoving = () => cameraMoving.value;
-    on = vi.fn();
+    on = mapMock.on;
     off = vi.fn();
     addSource = vi.fn();
-    addLayer = (...args: unknown[]) => mapMock.addLayer(...args);
-    getLayer = (id: string) =>
-      mapMock.addLayer.mock.calls.some(
-        ([layer]) => (layer as { id: string }).id === id
-      )
-        ? { id }
-        : undefined;
-    setLayoutProperty = (...args: unknown[]) =>
-      mapMock.setLayoutProperty(...args);
-    getSource = (id: string) => ({
-      setData: (data: unknown) => {
-        mapMock.setData(data);
-        mapMock.sourceData(id, data);
-      },
-    });
+    addLayer = (layer: { type: string; failed?: boolean }) => {
+      if (ribbonFails.value && layer.type === "custom") layer.failed = true;
+      mapMock.addLayer(layer);
+    };
+    removeLayer = vi.fn();
+    getSource = () => ({ setData: mapMock.setData });
     getCanvas = mapMock.getCanvas;
     jumpTo = mapMock.jumpTo;
     fitBounds = mapMock.fitBounds;
@@ -123,6 +119,17 @@ vi.mock("maplibre-gl", () => {
 });
 
 import RunFlyoverModal from "../RunFlyoverModal";
+import { RibbonLayer } from "@/lib/flyover/ribbonLayer";
+
+/** The run as the map was given it: one layer, drawn by the graphics card
+ *  (`ribbonLayer.test.ts` holds what it draws). */
+function ribbon(): RibbonLayer {
+  const layers = mapMock.addLayer.mock.calls
+    .map(([layer]) => layer)
+    .filter((layer) => layer instanceof RibbonLayer);
+  expect(layers).toHaveLength(1);
+  return layers[0];
+}
 
 function sampleRoute(): GPSPoint[] {
   return Array.from({ length: 12 }, (_, i) => ({
@@ -141,6 +148,7 @@ beforeEach(() => {
   reduced.value = false;
   exportSupport.value = false;
   cameraMoving.value = false;
+  ribbonFails.value = false;
   vi.clearAllMocks();
 });
 
@@ -186,32 +194,6 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
       screen.getByRole("button", { name: "Playback speed 4x" })
     ).toBeInTheDocument();
 
-    // Over the city until the hills are asked for, and never both: on the
-    // hills the buildings hide the line.
-    expect(applyTerrainMock).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Enable 3D hills" }));
-    expect(applyTerrainMock).toHaveBeenLastCalledWith(
-      expect.anything(),
-      expect.objectContaining({ enabled: true })
-    );
-    expect(mapMock.setLayoutProperty).toHaveBeenCalledWith(
-      "flyover-buildings",
-      "visibility",
-      "none"
-    );
-    const hillsBtn = screen.getByRole("button", { name: "Disable 3D hills" });
-    expect(hillsBtn).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(hillsBtn);
-    expect(applyTerrainMock).toHaveBeenLastCalledWith(
-      expect.anything(),
-      expect.objectContaining({ enabled: false })
-    );
-    expect(mapMock.setLayoutProperty).toHaveBeenLastCalledWith(
-      "flyover-buildings",
-      "visibility",
-      "visible"
-    );
-
     // Camera toggle switches between 3D Follow and Overview
     fireEvent.click(screen.getByRole("button", { name: "3D Follow" }));
     expect(
@@ -242,11 +224,47 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
         onClose={vi.fn()}
       />
     );
-    const layerIds = mapMock.addLayer.mock.calls.map(
-      ([layer]) => (layer as { id: string }).id
-    );
-    expect(layerIds).toContain("flyover-runner-dot");
+    // The line, the ghost and the runner are one layer, and nothing else
+    // on the map is a mark: no source to fill, no marker over it.
+    expect(ribbon().headM).toBe(0);
+    expect(mapMock.addLayer).toHaveBeenCalledTimes(1);
+    expect(mapMock.setData).not.toHaveBeenCalled();
     expect(mapMock.markersMade).not.toHaveBeenCalled();
+
+    const slider = screen.getByRole("slider", { name: "Flyover timeline" });
+    fireEvent.keyDown(slider, { key: "End" });
+    expect(ribbon().headM).toBe(1220);
+  });
+
+  it("still draws the run where the phone will not take our layer", () => {
+    ribbonFails.value = true;
+    render(
+      <RunFlyoverModal
+        points={sampleRoute().map((p, i) => ({ ...p, altitude: i * 20 }))}
+        title="Morning 10K"
+        distanceM={1220}
+        durationSec={330}
+        avgPaceSecPerKm={300}
+        unit="km"
+        onClose={vi.fn()}
+      />
+    );
+    const plain = mapMock.addLayer.mock.calls
+      .map(([layer]) => (layer as { id: string }).id)
+      .filter((id) => id !== "flyover-run");
+    expect(plain).toEqual([
+      "flyover-run-plain-glow",
+      "flyover-run-plain-line",
+      "flyover-run-plain-ghost",
+      "flyover-run-plain-runner",
+    ]);
+    // On the flat: over hills the buildings would hide a line like this.
+    expect(applyTerrainMock).not.toHaveBeenCalled();
+    fireEvent.keyDown(
+      screen.getByRole("slider", { name: "Flyover timeline" }),
+      { key: "End" }
+    );
+    expect(mapMock.setData).toHaveBeenCalled();
   });
 
   it("opens in calm Overview at full route under Reduce Motion", () => {
@@ -270,6 +288,8 @@ describe("RunFlyoverModal — interactive 3D MapLibre flyover", () => {
       screen.getByRole("slider", { name: "Flyover timeline" })
     ).toHaveAttribute("aria-valuenow", "100");
     expect(mapMock.fitBounds).toHaveBeenCalled();
+    // The whole line, with nothing on it still to settle.
+    expect(ribbon().headM).toBe(1220);
   });
 
   it("exports a 9:16 flyover video, supports Cancel, and offers Share video recovery when native share is gesture-blocked", async () => {
@@ -406,17 +426,6 @@ describe("RunFlyoverModal — the ghost", () => {
     };
   }
 
-  /** The data the ghost's source was last given. */
-  function lastGhostData() {
-    const calls = mapMock.sourceData.mock.calls.filter(
-      ([id]) => id === "flyover-past"
-    );
-    return calls.at(-1)?.[1] as
-      | { type: string; geometry?: { coordinates: number[] } }
-      | { type: "FeatureCollection"; features: unknown[] }
-      | undefined;
-  }
-
   function renderWith(ghost: Parameters<typeof RunFlyoverModal>[0]["ghost"]) {
     return render(
       <RunFlyoverModal
@@ -432,21 +441,13 @@ describe("RunFlyoverModal — the ghost", () => {
     );
   }
 
-  it("draws the ghost as a faded dot on the line, under the runner", () => {
+  it("draws the ghost on the line, where you were when level with it", () => {
     renderWith({ race: race(12), choice: "best" });
-    const layerIds = mapMock.addLayer.mock.calls.map(
-      ([layer]) => (layer as { id: string }).id
-    );
-    expect(layerIds.indexOf("flyover-past-dot")).toBeGreaterThanOrEqual(0);
-    expect(layerIds.indexOf("flyover-past-dot")).toBeLessThan(
-      layerIds.indexOf("flyover-runner-dot")
-    );
-    const data = lastGhostData();
-    expect(data?.type).toBe("Feature");
-    const [lon, lat] = (data as { geometry: { coordinates: number[] } })
-      .geometry.coordinates;
-    expect(lon).toBeCloseTo(-0.1, 6);
-    expect(lat).toBeGreaterThanOrEqual(51.5);
+    expect(ribbon().ghost).toEqual({ lat: 51.5, lon: -0.1 });
+    const slider = screen.getByRole("slider", { name: "Flyover timeline" });
+    fireEvent.keyDown(slider, { key: "End" });
+    expect(ribbon().ghost?.lon).toBeCloseTo(-0.1, 6);
+    expect(ribbon().ghost?.lat).toBeCloseTo(51.511, 6);
   });
 
   it("says how far apart the two runs were, against your best", () => {
@@ -499,10 +500,7 @@ describe("RunFlyoverModal — the ghost", () => {
   it("shows no ghost for a route run once", () => {
     renderWith(null);
     expect(screen.queryByTestId("flyover-ghost")).toBeNull();
-    expect(lastGhostData()).toEqual({
-      type: "FeatureCollection",
-      features: [],
-    });
+    expect(ribbon().ghost).toBeNull();
   });
 
   it("leaves the ghost out of the exported video", async () => {
@@ -515,26 +513,19 @@ describe("RunFlyoverModal — the ghost", () => {
     });
     vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
     renderWith({ race: race(12), choice: "best" });
-    expect(lastGhostData()?.type).toBe("Feature");
+    expect(ribbon().ghost).not.toBeNull();
 
     rafQueue.length = 0;
     fireEvent.click(screen.getByRole("button", { name: "Export" }));
     expect(screen.queryByTestId("flyover-ghost")).toBeNull();
-    // Hidden in the style at once, before the first frame is drawn.
-    expect(mapMock.setLayoutProperty).toHaveBeenLastCalledWith(
-      "flyover-past-dot",
-      "visibility",
-      "none"
-    );
+    // Gone at once, before the first frame is drawn.
+    expect(ribbon().ghost).toBeNull();
     await waitFor(() => expect(rafQueue.length).toBeGreaterThan(0));
     act(() => {
       rafQueue.pop()?.(1000);
     });
     expect(recorderMocks.drawFrame).toHaveBeenCalled();
-    expect(lastGhostData()).toEqual({
-      type: "FeatureCollection",
-      features: [],
-    });
+    expect(ribbon().ghost).toBeNull();
   });
 });
 
@@ -715,22 +706,68 @@ describe("RunFlyoverModal: the finish's flight", () => {
     expect(screen.getByRole("button", { name: "Save run" })).toBeEnabled();
   });
 
-  it("opens a properly hilly run on its hills, and any other on the city", () => {
+  it("stands a hilly run on its hills, with the city on them", () => {
     renderFinish();
+    // 22 m from lowest to highest: nothing to show for the height tiles.
     expect(applyTerrainMock).not.toHaveBeenCalled();
     cleanup();
     renderFinish({
-      points: sampleRoute().map((p, i) => ({ ...p, altitude: 80 + i * 20 })),
+      points: sampleRoute().map((p, i) => ({ ...p, altitude: 80 + i * 6 })),
     });
     expect(applyTerrainMock).toHaveBeenLastCalledWith(
       expect.anything(),
-      expect.objectContaining({ enabled: true })
+      expect.objectContaining({ enabled: true, beforeLayerId: "path" })
     );
-    expect(mapMock.setLayoutProperty).toHaveBeenCalledWith(
-      "flyover-buildings",
-      "visibility",
-      "none"
-    );
+    // The buildings are in the map's first style, and nothing takes them
+    // out of it over the hills.
+    const { style } = mapMock.made.mock.lastCall![0] as {
+      style: { layers: { id: string; type: string; layout?: object }[] };
+    };
+    expect(style.layers.at(-1)).toMatchObject({
+      id: "flyover-buildings",
+      type: "fill-extrusion",
+    });
+    expect(style.layers.at(-1)!.layout).toBeUndefined();
+  });
+
+  it("goes on from where it was when the phone takes the drawing away", () => {
+    renderFinish();
+    fly(4_000);
+    const counted = distance();
+    expect(Number(counted)).toBeGreaterThan(0.2);
+    const from = mapMock.jumpTo.mock.lastCall![0] as { center: number[] };
+    const restored = mapMock.on.mock.calls.find(
+      ([event]) => event === "webglcontextrestored"
+    )![1];
+    mapMock.jumpTo.mockClear();
+    mapMock.addLayer.mockClear();
+    act(() => restored());
+    // A map of its own again, opened on the same place with the run on it.
+    expect(mapMock.remove).toHaveBeenCalledTimes(1);
+    expect(mapMock.made).toHaveBeenCalledTimes(2);
+    expect(mapMock.jumpTo.mock.calls[0][0]).toMatchObject({
+      center: from.center,
+    });
+    expect(ribbon().headM).toBeGreaterThan(200);
+    expect(distance()).toBe(counted);
+    fly(1_000);
+    expect(Number(distance())).toBeGreaterThan(Number(counted));
+  });
+
+  it("holds the runner above the words from its very first frame", () => {
+    renderFinish();
+    const opening = mapMock.jumpTo.mock.calls[0][0] as {
+      padding: { bottom: number };
+      center: number[];
+    };
+    expect(opening.padding.bottom).toBeGreaterThan(200);
+    mapMock.jumpTo.mockClear();
+    fly(50);
+    // The flight takes the camera from there: no jump in between.
+    expect(mapMock.jumpTo).toHaveBeenCalledTimes(1);
+    const first = mapMock.jumpTo.mock.calls[0][0] as typeof opening;
+    expect(first.padding).toEqual(opening.padding);
+    expect(first.center[1]).toBeCloseTo(opening.center[1], 4);
   });
 
   it("turns the phone's clock light while it is up", () => {
