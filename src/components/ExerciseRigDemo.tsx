@@ -3,6 +3,7 @@ import { lazyRetry } from "@/lib/lazyRetry";
 import { getFormBeats, getFormPlayback } from "@/lib/formGuides";
 import { getFormArtFraming } from "@/lib/formArtFraming";
 import { FORM_ART_COMPOSITES } from "@/lib/formArtComposites";
+import { getFormMotion } from "@/lib/formMotion";
 import ExerciseFormFrames from "@/components/ExerciseFormFrames";
 import { Spinner } from "@/components/ui/Spinner";
 
@@ -31,6 +32,7 @@ export default function ExerciseRigDemo(props: ExerciseRigDemoProps) {
         name={props.name}
         framing={getFormArtFraming(props.exerciseId)}
         composite={FORM_ART_COMPOSITES[props.exerciseId]}
+        motion={getFormMotion(props.exerciseId)}
         active={props.active}
         compact={props.compact}
         onStep={props.onStep}
