@@ -62,7 +62,11 @@ import { spaceEditorialImage } from "@/lib/editorialImages";
 import { localDateString } from "@/lib/dateHelpers";
 import { formatRaceEventDate } from "./raceDates";
 import { FILLING_UP, roomPeople } from "@/lib/fillingUp";
-import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
+import {
+  LiftIcon,
+  RunIcon,
+  type TroposIcon,
+} from "@/components/icons/TroposIcons";
 import { dataColour } from "@/lib/theme";
 import { SPACE_MEMBER_COUNT_MIN_VISIBLE, type SpaceDef } from "./spaceDefs";
 import {
@@ -70,7 +74,7 @@ import {
   type SpaceDirectoryEntry,
 } from "./useSpacesDirectory";
 
-const ICON_MAP: Record<string, LucideIcon> = {
+const ICON_MAP: Record<string, LucideIcon | TroposIcon> = {
   sprout: Sprout,
   zap: Zap,
   heart: Heart,

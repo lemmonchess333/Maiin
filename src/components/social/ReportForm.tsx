@@ -293,7 +293,12 @@ export default function ReportForm({
       ) : null}
 
       <div className="flex gap-2 mt-4">
-        <Button onClick={onClose} variant="secondary" className="flex-1">
+        <Button
+          onClick={onClose}
+          variant="secondary"
+          on="page"
+          className="flex-1"
+        >
           Cancel
         </Button>
         <Button

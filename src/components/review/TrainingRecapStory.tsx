@@ -265,7 +265,7 @@ function Bests({
                     className={
                       best.kind === "run"
                         ? "size-4 shrink-0 text-running-strong"
-                        : "size-4 shrink-0 text-lifting-strong"
+                        : "size-4 shrink-0 text-lifting"
                     }
                     aria-hidden="true"
                   />

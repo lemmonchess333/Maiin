@@ -80,7 +80,7 @@ describe("PulseLine", () => {
     render(<PulseLine />);
     await waitFor(() => expect(line()).toBeTruthy());
     const figure = screen.getByText(groupText(1248));
-    expect(figure).toHaveClass("font-mono", "tabular-nums");
+    expect(figure).toHaveClass("font-semibold", "text-foreground");
     expect(line()).toHaveTextContent(
       `Today: ${groupText(1248)} sessions on Tropos`
     );
@@ -177,7 +177,9 @@ describe("where it is drawn", () => {
     /PulseLine|usePulse/.test(readFileSync(path, "utf8"));
 
   it("stays off both Social's Feed and Home so neither shows a global ticker", () => {
-    expect(names(join(src, "components/social/views/FeedView.tsx"))).toBe(false);
+    expect(names(join(src, "components/social/views/FeedView.tsx"))).toBe(
+      false
+    );
     const home = [
       join(src, "pages/Home.tsx"),
       ...sources(join(src, "components/home")),

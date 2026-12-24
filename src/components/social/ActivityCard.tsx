@@ -1413,7 +1413,7 @@ function ActivityCard({
             aria-expanded={showKudosList}
             className="mt-1 flex min-h-[44px] w-full items-center gap-2 text-left text-xs text-muted-foreground hover:text-foreground"
           >
-            <span aria-hidden="true" className="flex shrink-0 -space-x-1.5">
+            <span aria-hidden="true" className="flex shrink-0 -space-x-[3px]">
               {givers.map((g) => (
                 <BlockAwareAvatar
                   key={g.uid}

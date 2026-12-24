@@ -67,7 +67,7 @@ export default function ProMonthCard({
         <ProLines lines={lines} when={`in ${monthName}`} />
       </div>
       <div className="mt-auto pt-8">
-        <Button variant="secondary" fullWidth onClick={next}>
+        <Button variant="secondary" on="page" fullWidth onClick={next}>
           The week ahead
         </Button>
       </div>

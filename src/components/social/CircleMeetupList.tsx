@@ -221,6 +221,7 @@ export default function CircleMeetupList({
       {canPlan && (
         <Button
           variant="secondary"
+          on="page"
           size="md"
           className="w-full"
           leftIcon={<CalendarPlus className="size-4" aria-hidden />}

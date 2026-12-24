@@ -156,7 +156,7 @@ export default function ExerciseCompareSheet({
             <p className="text-xs text-muted-foreground">
               Couldn’t load your history. Check your connection and try again.
             </p>
-            <Button variant="secondary" onClick={retry}>
+            <Button variant="secondary" on="page" onClick={retry}>
               Try again
             </Button>
           </div>

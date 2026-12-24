@@ -42,7 +42,7 @@ import {
   type ReactNode,
 } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Check, ChevronDown, Copy, UserPlus, Users } from "lucide-react";
+import { ChevronDown, Copy, UserPlus, Users } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
@@ -52,7 +52,12 @@ import { cardClasses } from "@/components/ui/cardClasses";
 import CircleRow from "./CircleRow";
 import ProfileLink from "./ProfileLink";
 import Avatar from "@/components/Avatar";
-import { PRESS_CARD } from "@/components/ui/buttonClasses";
+import {
+  optionTile,
+  PRESS_BUTTON,
+  PRESS_CARD,
+} from "@/components/ui/buttonClasses";
+import { OptionMark } from "@/components/ui/OptionMark";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Spinner } from "@/components/ui/Spinner";
@@ -1571,10 +1576,9 @@ export default function CirclesSection({
                       setTemplate(t.type);
                     }}
                     className={cn(
-                      "w-full min-h-[44px] p-3 rounded-xl text-left transition active:scale-[0.97] flex items-start justify-between gap-3",
-                      selected
-                        ? "bg-card border border-primary ring-1 ring-primary"
-                        : "bg-muted chip-edge border border-transparent"
+                      "flex w-full min-h-[48px] items-center justify-between gap-3 p-3 rounded-xl text-left",
+                      PRESS_BUTTON,
+                      optionTile(selected)
                     )}
                   >
                     <div className="min-w-0">
@@ -1585,14 +1589,7 @@ export default function CirclesSection({
                         {t.description}
                       </p>
                     </div>
-                    {selected && (
-                      <span
-                        className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-strong text-primary-foreground"
-                        aria-hidden="true"
-                      >
-                        <Check className="size-3.5" />
-                      </span>
-                    )}
+                    <OptionMark picked={selected} />
                   </button>
                 );
               })}
@@ -1735,7 +1732,7 @@ export default function CirclesSection({
                     blocked is already out of `visibleMembers`. */}
                 <ul
                   aria-label="Members"
-                  className="flex flex-wrap gap-x-2 gap-y-3 pt-1"
+                  className="flex flex-wrap gap-x-2 gap-y-3 pt-3"
                 >
                   {visibleMembers.map((m) => (
                     <li key={m.uid} className="w-[76px]">
@@ -1755,7 +1752,7 @@ export default function CirclesSection({
                         <span className="w-full">
                           <span
                             dir="auto"
-                            className="block truncate text-xs font-semibold text-foreground"
+                            className="line-clamp-2 text-xs font-semibold break-words text-foreground"
                           >
                             {m.displayName}
                           </span>
@@ -1807,6 +1804,7 @@ export default function CirclesSection({
                     </Button>
                     <Button
                       variant="secondary"
+                      on="page"
                       size="md"
                       className="min-w-fit flex-1"
                       disabled={publishBusy}
@@ -1816,6 +1814,7 @@ export default function CirclesSection({
                     </Button>
                     <Button
                       variant="secondary"
+                      on="page"
                       size="md"
                       className="min-w-fit flex-1"
                       disabled={publishBusy}
