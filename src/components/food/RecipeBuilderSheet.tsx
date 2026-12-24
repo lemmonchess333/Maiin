@@ -555,7 +555,7 @@ export default function RecipeBuilderSheet({
             </div>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="inline-flex items-baseline gap-1">
-                <span className="font-figure tabular-nums text-lg font-bold text-foreground">
+                <span className="font-figure tabular-nums text-xl font-bold text-foreground">
                   {formatCalories(perServing.calories)}
                 </span>{" "}
                 <span className="text-sm font-medium text-muted-foreground">
@@ -617,18 +617,18 @@ export default function RecipeBuilderSheet({
             </div>
 
             {searchQuery.trim().length >= 2 && (
-              <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+              <div className="overflow-hidden rounded-2xl bg-card surface-flat">
                 {searchResults.length > 0 ? (
                   searchResults.map(({ key, source, ingredient }) => (
                     <div
                       key={key}
-                      className="flex items-center justify-between gap-3 px-3 py-2"
+                      className="row-divider flex items-center justify-between gap-3 px-4 py-2 [--row-start:16px]"
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-foreground truncate">
                           {ingredient.name}
                         </p>
-                        <p className="text-xs text-muted-foreground font-mono tabular-nums truncate">
+                        <p className="text-xs text-muted-foreground truncate">
                           {source === "pantry" ? "Pantry · " : ""}
                           {ingredient.servingSize} ·{" "}
                           {formatCalories(ingredient.calories)} {CALORIE_UNIT} ·
@@ -760,17 +760,20 @@ export default function RecipeBuilderSheet({
 
             {/* Added ingredients list */}
             {rows.length > 0 ? (
-              <div className="rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+              <div className="overflow-hidden rounded-2xl bg-card surface-flat">
                 {rows.map((row, index) => {
                   const ing = resolvedIngredients[index];
                   return (
-                    <div key={row.id} className="px-3 py-3 space-y-2">
+                    <div
+                      key={row.id}
+                      className="row-divider space-y-2 px-4 py-3 [--row-start:16px]"
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-medium text-foreground truncate">
                             {ing.name}
                           </p>
-                          <p className="text-xs text-muted-foreground font-mono tabular-nums truncate">
+                          <p className="text-xs text-muted-foreground truncate">
                             {ing.servingSize ? `${ing.servingSize} · ` : ""}
                             {formatCalories(ing.calories)} {CALORIE_UNIT} · P{" "}
                             {formatMacro(ing.protein)}g · C{" "}

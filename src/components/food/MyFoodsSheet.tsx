@@ -198,7 +198,7 @@ export default function MyFoodsSheet({
             No saved foods match &ldquo;{filter.trim()}&rdquo;.
           </p>
         ) : (
-          <div className="@container rounded-xl border border-border/60 divide-y divide-border/40 overflow-hidden">
+          <div className="@container overflow-hidden rounded-2xl bg-card surface-flat">
             {visible.map((food) => {
               const subtitle = food.recipe
                 ? `Recipe · ${formatRecipeSummary(food.recipe)}`
@@ -206,16 +206,16 @@ export default function MyFoodsSheet({
               return (
                 <div
                   key={food.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-3 py-3"
+                  className="row-divider flex flex-wrap items-center justify-between gap-2 px-4 py-3 [--row-start:16px]"
                 >
                   <div className="min-w-[10rem] flex-1 space-y-1">
-                    <p className="text-sm font-medium text-foreground break-words">
+                    <p className="text-base font-medium text-foreground break-words">
                       {food.name}
                     </p>
                     <p className="text-xs text-muted-foreground break-words">
                       {subtitle}
                     </p>
-                    <p className="text-xs text-muted-foreground font-mono tabular-nums break-words">
+                    <p className="text-xs text-muted-foreground break-words">
                       {formatCalories(food.calories)} {CALORIE_UNIT} · P{" "}
                       {formatMacro(food.protein)}g · C {formatMacro(food.carbs)}
                       g · F {formatMacro(food.fat)}g

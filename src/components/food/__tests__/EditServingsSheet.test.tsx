@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
+import {
+  render,
+  screen,
+  fireEvent,
+  cleanup,
+  act,
+} from "@testing-library/react";
 
 vi.mock("@/lib/haptic", function () {
   return { haptic: vi.fn() };
@@ -138,7 +144,7 @@ describe("EditServingsSheet", function () {
     renderSheet();
     fireEvent.click(screen.getByLabelText("Increase servings"));
     expect(
-      screen.getByText(new RegExp(`~ 234 ${CALORIE_UNIT}`))
+      screen.getByText(new RegExp(`Now 234 ${CALORIE_UNIT}`))
     ).toBeInTheDocument();
     expect(screen.getByText(/\(\+1 serving\)/)).toBeInTheDocument();
   });
@@ -152,7 +158,7 @@ describe("EditServingsSheet", function () {
       target: { value: "100" },
     });
     expect(
-      screen.getByText(new RegExp(`~ 200 ${CALORIE_UNIT}`))
+      screen.getByText(new RegExp(`Now 200 ${CALORIE_UNIT}`))
     ).toBeInTheDocument();
   });
 
@@ -164,7 +170,7 @@ describe("EditServingsSheet", function () {
     });
     fireEvent.click(screen.getByLabelText("Increase servings"));
     expect(
-      screen.getByText(new RegExp(`~ 300 ${CALORIE_UNIT}`))
+      screen.getByText(new RegExp(`Now 300 ${CALORIE_UNIT}`))
     ).toBeInTheDocument();
   });
 
@@ -176,9 +182,7 @@ describe("EditServingsSheet", function () {
     fireEvent.change(screen.getByLabelText("Per-serving calories"), {
       target: { value: "" },
     });
-    expect(
-      screen.getByText(new RegExp(`~ 156 ${CALORIE_UNIT}`))
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Now /)).toBeNull();
   });
 
   it("does not shift an untouched preview by re-rounding", function () {
@@ -201,7 +205,7 @@ describe("EditServingsSheet", function () {
     });
     fireEvent.click(screen.getByLabelText("Increase servings"));
     expect(
-      screen.getByText(new RegExp(`~ 236 ${CALORIE_UNIT}`))
+      screen.getByText(new RegExp(`Now 236 ${CALORIE_UNIT}`))
     ).toBeInTheDocument();
   });
 
@@ -620,7 +624,9 @@ describe("EditServingsSheet", function () {
       ).toBe("");
     }
     fireEvent.change(cal, { target: { value: "300" } });
-    expect(screen.getByText(new RegExp(`~ 300 ${CALORIE_UNIT}`))).toBeTruthy();
+    expect(
+      screen.getByText(new RegExp(`Now 300 ${CALORIE_UNIT}`))
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(onSave).toHaveBeenCalledWith({
       targetCount: 1,
@@ -666,10 +672,8 @@ describe("EditServingsSheet", function () {
       });
       expect(shown(label), label).toBe(start);
     }
-    expect(
-      screen.getByText(new RegExp(`~ 450 ${CALORIE_UNIT}`))
-    ).toBeInTheDocument();
-    // Nothing changed, so there is nothing to save.
+    // Nothing changed, so there is nothing to say or to save.
+    expect(screen.queryByText(/^Now /)).toBeNull();
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     // With another edit, the cleared fields keep their values.
     fireEvent.click(screen.getByRole("radio", { name: "Dinner" }));
@@ -728,7 +732,7 @@ describe("EditServingsSheet", function () {
 
   it("lays the four meal slots out on one row, like the composer's", function () {
     renderSheet();
-    const slots = screen.getByRole("radiogroup", { name: "Meal slot" });
+    const slots = screen.getByRole("radiogroup", { name: "Meal" });
     expect(slots).toHaveClass("grid", "grid-cols-4", "@max-[20em]:grid-cols-2");
     // The width it measures is its wrapper's, in em, so larger text
     // moves it to two by two as a narrower phone does.
@@ -797,7 +801,7 @@ describe("EditServingsSheet — fixing one entry's portion", function () {
     expect(screen.getByLabelText("Carbs")).toHaveValue(45);
     expect(screen.getByLabelText("Fat")).toHaveValue(15);
     expect(
-      screen.getByText(new RegExp(`~ 450 ${CALORIE_UNIT}`))
+      screen.getByText(new RegExp(`Now 450 ${CALORIE_UNIT}`))
     ).toBeInTheDocument();
   });
 
@@ -966,7 +970,7 @@ describe("EditServingsSheet — an entry of several foods", function () {
     });
     fireEvent.click(screen.getByRole("button", { name: "Remove Oil" }));
     // 247.5 + 195.
-    expect(screen.getByText(/~ 443 kcal/)).toBeInTheDocument();
+    expect(screen.getByText(/Now 443 kcal/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     const changes = onSave.mock.calls[0][0] as EditServingsChanges;
     expect(changes.targetItems?.map((i) => i.name)).toEqual([
@@ -1004,10 +1008,14 @@ describe("EditServingsSheet — an entry of several foods", function () {
   });
 });
 
-
 it("accepts one same-frame Save and allows another attempt after it settles", async () => {
   let finish!: () => void;
-  const onSave = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+  const onSave = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      })
+  );
   renderSheet({ onSave });
   fireEvent.click(screen.getByLabelText("Increase servings"));
   const save = screen.getByRole("button", { name: "Save" });
@@ -1016,8 +1024,12 @@ it("accepts one same-frame Save and allows another attempt after it settles", as
     save.click();
   });
   expect(onSave).toHaveBeenCalledTimes(1);
-  await act(async () => { finish(); });
+  await act(async () => {
+    finish();
+  });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   expect(onSave).toHaveBeenCalledTimes(2);
-  await act(async () => { finish(); });
+  await act(async () => {
+    finish();
+  });
 });

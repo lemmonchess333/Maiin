@@ -458,7 +458,12 @@ export default function MacroColumn({
           width redrew the tile every frame while Food's wheel was
           drawing in beside it. */}
       <m.div
-        className="h-full w-full rounded-full progress-fill-sheen"
+        className={cn(
+          "h-full w-full rounded-full",
+          // A 4px line has no room for a highlight; the wheel and the
+          // week bars beside it carry none.
+          !row && "progress-fill-sheen"
+        )}
         style={{ background: FILL, opacity: pulseOpacity }}
         initial={{ x: settled ? slid(barFillPct) : "-100%" }}
         animate={{ x: slid(barFillPct) }}
@@ -472,7 +477,10 @@ export default function MacroColumn({
           rather than racing the base bar. */}
       {isOver && (
         <m.div
-          className="absolute inset-0 rounded-full progress-fill-sheen"
+          className={cn(
+            "absolute inset-0 rounded-full",
+            !row && "progress-fill-sheen"
+          )}
           style={{
             background: FILL,
             filter: "brightness(0.65) saturate(1.2)",

@@ -1416,7 +1416,7 @@ export default function FoodAnalyzer({
                   />
                 )}
                 <div className="min-w-0">
-                  <Drawer.Title className="text-lg font-bold text-foreground line-clamp-2 text-balance">
+                  <Drawer.Title className="text-xl font-bold text-foreground line-clamp-2 text-balance">
                     {resultTitle}
                   </Drawer.Title>
                   <p className="text-sm text-muted-foreground truncate">

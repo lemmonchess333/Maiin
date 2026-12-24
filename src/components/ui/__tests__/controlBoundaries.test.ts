@@ -160,7 +160,10 @@ describe("controls draw that boundary", () => {
   it("EditServingsSheet's fields keep a visible focus", () => {
     const src = read("src/components/food/EditServingsSheet.tsx");
     expect(src).not.toContain("focus:outline-none focus:border-border");
-    expect(src.match(/FIELD_FOCUS_RING/g)?.length).toBe(3);
+    // Its name's, drawn as a heading, and the import. Its numbers are
+    // FigureField, on the field every form uses.
+    expect(src.match(/FIELD_FOCUS_RING/g)?.length).toBe(2);
+    expect(read("src/components/food/FigureField.tsx")).toContain("ds-input");
   });
 
   it("the weight dial hides faint labels and floors the rest", () => {

@@ -1450,16 +1450,12 @@ describe("form controls share the field primitive", () => {
       why: "the camera's dark stage, as the run screen's: white on translucent black",
     },
     "src/components/food/EditServingsSheet.tsx": {
-      count: 2,
-      why: "the serving editor's quantity and unit, sized per field, on FIELD_FOCUS_RING",
+      count: 1,
+      why: "the entry's name, drawn as the sheet's heading until it is tapped",
     },
     "src/components/food/FoodDateBar.tsx": {
       count: 1,
       why: "an sr-only date input that the visible day button opens",
-    },
-    "src/components/nutrition/PortionAmountField.tsx": {
-      count: 1,
-      why: "the portion amount's readout between its minus and plus",
     },
     "src/components/program/ExercisePicker.tsx": {
       count: 1,

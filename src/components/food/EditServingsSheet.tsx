@@ -1,15 +1,14 @@
-import { memo, useCallback, useState } from "react";
+import { memo, useCallback, useState, type ReactNode } from "react";
 import { useHoldRepeat } from "@/hooks/useHoldRepeat";
 import { useInFlightGuard } from "@/hooks/useInFlightGuard";
 import { CopyPlus, RotateCcw, Trash2, X } from "lucide-react";
-import { THEME } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import Button from "@/components/ui/Button";
 import RollingNumber from "@/components/ui/RollingNumber";
 import { FIELD_FOCUS_RING } from "@/components/ui/buttonClasses";
-import SectionLabel from "@/components/ui/SectionLabel";
+import FigureField from "@/components/food/FigureField";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import {
   MEAL_ORDER,
@@ -484,55 +483,6 @@ function EditServingsSheet({
     }
   };
 
-  /* One per-serving number field. The four share everything but their
-     size: the calorie field is the large one. */
-  const numberField = ({
-    id,
-    value,
-    start,
-    setter,
-    ariaLabel,
-    sizeClass,
-  }: {
-    id: "edit-meal-cal" | "edit-meal-pro" | "edit-meal-car" | "edit-meal-fat";
-    value: string;
-    start: number;
-    setter: (v: string | null) => void;
-    ariaLabel: string;
-    sizeClass: string;
-  }) => {
-    const invalid = invalidMacroIds.has(id);
-    return (
-      <input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={0}
-        placeholder={String(start)}
-        value={value}
-        onChange={(e) => setter(e.target.value)}
-        disabled={saving}
-        aria-label={ariaLabel}
-        aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? MACRO_ERROR_ID : undefined}
-        className={cn(
-          "w-full text-center font-mono tabular-nums text-foreground bg-muted/50",
-          "rounded-xl border border-border/70 placeholder:text-muted-foreground",
-          "focus:bg-card transition-colors",
-          FIELD_FOCUS_RING,
-          "disabled:opacity-60",
-          sizeClass,
-          /* The field the user has to go back to. Without it the only
-             signal is a Save that refuses, which says nothing about
-             which of the four numbers is at fault. */
-          invalid &&
-            "border-destructive bg-destructive/10 focus:border-destructive",
-          "[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-        )}
-      />
-    );
-  };
-
   return (
     <BottomSheet
       open
@@ -597,9 +547,9 @@ function EditServingsSheet({
             intended outcome but the section label here would be
             misleading. */}
         <div className="@container space-y-2">
-          <SectionLabel className="text-center">Meal slot</SectionLabel>
+          <SheetLabel>Meal</SheetLabel>
           <SegmentedControl
-            ariaLabel="Meal slot"
+            ariaLabel="Meal"
             className={MEAL_PICKER_LAYOUT}
             options={MEAL_ORDER.map((slot) => ({
               value: slot,
@@ -633,7 +583,7 @@ function EditServingsSheet({
              out. The figures are theirs: there are no entry-wide fields
              to type over them. */
           <div className="space-y-2">
-            <SectionLabel className="text-center">Items</SectionLabel>
+            <SheetLabel>Items</SheetLabel>
             {editedItems.map((e, i) =>
               e.removed ? (
                 <div
@@ -673,9 +623,7 @@ function EditServingsSheet({
                         {describePortion(e.edited.portionSize) ??
                           e.edited.portionSize}
                         {" · "}
-                        <span className="font-mono tabular-nums">
-                          {Math.round(Number(e.edited.calories) || 0)}
-                        </span>{" "}
+                        {Math.round(Number(e.edited.calories) || 0)}{" "}
                         {CALORIE_UNIT}
                       </p>
                     </div>
@@ -711,7 +659,7 @@ function EditServingsSheet({
                 Restore an item, or delete the entry.
               </p>
             ) : (
-              <p className="text-center text-xs text-muted-foreground font-mono tabular-nums">
+              <p className="text-center text-xs text-muted-foreground">
                 {Math.round(previewPro)}g protein ·{" "}
                 {Math.round(itemSum((item) => item.carbs))}g carbs ·{" "}
                 {Math.round(itemSum((item) => item.fat))}g fat
@@ -722,25 +670,26 @@ function EditServingsSheet({
           <div className="space-y-2">
             {/* A one-entry row's figures are the entry's at the typed
               amount, not one serving's. */}
-            <SectionLabel className="text-center">
+            <SheetLabel>
               {portion ? "At this amount" : "Per serving"}
-            </SectionLabel>
-            <div className="relative">
-              {numberField({
-                id: "edit-meal-cal",
-                value: shownText(pickedCal, startPerServing.cal),
-                start: startPerServing.cal,
-                setter: setPickedCal,
-                ariaLabel: portion ? "Calories" : "Per-serving calories",
-                sizeClass: "px-14 py-2 text-2xl font-bold",
-              })}
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
-              >
-                {CALORIE_UNIT}
-              </span>
-            </div>
+            </SheetLabel>
+            <FigureField
+              id="edit-meal-cal"
+              label="Calories"
+              unit={CALORIE_UNIT}
+              large
+              ariaLabel={portion ? "Calories" : "Per-serving calories"}
+              value={shownText(pickedCal, startPerServing.cal)}
+              placeholder={String(startPerServing.cal)}
+              onChange={setPickedCal}
+              disabled={saving}
+              invalid={invalidMacroIds.has("edit-meal-cal")}
+              describedBy={
+                invalidMacroIds.has("edit-meal-cal")
+                  ? MACRO_ERROR_ID
+                  : undefined
+              }
+            />
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
@@ -767,31 +716,23 @@ function EditServingsSheet({
                   },
                 ] as const
               ).map(({ id, label, value, start, setter }) => (
-                <div key={id} className="flex flex-col items-center gap-1">
-                  <label htmlFor={id}>
-                    {/* SectionLabel can't render a <label>, so the primitive
-                      rides inside as a span — treatment stays canonical. */}
-                    <SectionLabel as="span">{label}</SectionLabel>
-                  </label>
-                  <div className="relative w-full">
-                    {numberField({
-                      id,
-                      value,
-                      start,
-                      setter,
-                      ariaLabel: portion
-                        ? label
-                        : `Per-serving ${label.toLowerCase()}`,
-                      sizeClass: "px-6 py-2.5 text-base font-semibold",
-                    })}
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground"
-                    >
-                      g
-                    </span>
-                  </div>
-                </div>
+                <FigureField
+                  key={id}
+                  id={id}
+                  label={label}
+                  unit="g"
+                  ariaLabel={
+                    portion ? label : `Per-serving ${label.toLowerCase()}`
+                  }
+                  value={value}
+                  placeholder={String(start)}
+                  onChange={setter}
+                  disabled={saving}
+                  invalid={invalidMacroIds.has(id)}
+                  describedBy={
+                    invalidMacroIds.has(id) ? MACRO_ERROR_ID : undefined
+                  }
+                />
               ))}
             </div>
           </div>
@@ -830,9 +771,9 @@ function EditServingsSheet({
               >
                 <RollingNumber value={target} formatted={String(target)} />
               </p>
-              <SectionLabel className="mt-0.5">
+              <p className="mt-0.5 text-sm text-muted-foreground">
                 {target === 1 ? "serving" : "servings"}
-              </SectionLabel>
+              </p>
             </div>
             <button
               type="button"
@@ -852,22 +793,15 @@ function EditServingsSheet({
             <span id={MACRO_ERROR_ID} className="text-destructive-strong">
               Enter 0 or more.
             </span>
-          ) : unchanged ? (
+          ) : unchanged ? null : (
             <span>
-              ~ {previewCal} {CALORIE_UNIT}
-            </span>
-          ) : (
-            <span>
-              ~ {previewCal} {CALORIE_UNIT}
+              Now {previewCal} {CALORIE_UNIT}
               {countDelta !== 0 && (
                 <span
-                  className="ml-2"
-                  style={{
-                    color:
-                      countDelta > 0
-                        ? THEME.semantic.nutrition
-                        : "hsl(var(--muted-foreground))",
-                  }}
+                  className={cn(
+                    "ml-2",
+                    countDelta > 0 && "text-nutrition-strong"
+                  )}
                 >
                   ({withSign(countDelta, String(Math.abs(countDelta)))}{" "}
                   {Math.abs(countDelta) === 1 ? "serving" : "servings"})
@@ -903,7 +837,7 @@ function EditServingsSheet({
             copies what is logged, not what is being edited here. */}
         {onCopy && (
           <Button
-            variant="nutrition-tinted"
+            variant="secondary"
             fullWidth
             leftIcon={<CopyPlus className="size-4" aria-hidden="true" />}
             onClick={() => {
@@ -963,6 +897,11 @@ function EditServingsSheet({
       </div>
     </BottomSheet>
   );
+}
+
+/** A group's name on the sheet, over its control. */
+function SheetLabel({ children }: { children: ReactNode }) {
+  return <p className="text-sm font-semibold text-foreground">{children}</p>;
 }
 
 export default memo(EditServingsSheet);

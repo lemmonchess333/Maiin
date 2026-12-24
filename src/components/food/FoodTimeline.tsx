@@ -190,7 +190,7 @@ function TrainingSessionRow({
   const content = (
     <div className="flex w-full items-center gap-3 text-left">
       {picture}
-      <div className="min-w-0 flex-1 space-y-0.5">
+      <div className="min-w-0 flex-1">
         <p className="line-clamp-2 text-sm font-medium break-words text-foreground">
           {session.title}
         </p>

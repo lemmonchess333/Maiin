@@ -63,10 +63,10 @@ export default function PortionAmountField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={disabled}
-          className="w-[96px] min-h-[44px] rounded-lg bg-muted text-center text-2xl font-bold font-figure tabular-nums text-foreground disabled:opacity-60"
+          className="ds-input w-[112px] px-1 py-0 text-center text-2xl font-bold font-figure disabled:opacity-60"
         />
-        <p className="text-xs text-muted-foreground">
-          {grams ? "grams" : "servings"}
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          {grams ? "grams" : value.trim() === "1" ? "serving" : "servings"}
         </p>
       </div>
       <IconButton

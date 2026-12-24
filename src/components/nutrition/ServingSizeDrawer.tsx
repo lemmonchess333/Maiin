@@ -104,7 +104,7 @@ export function ServingSizeDrawer({
             don't unknowingly log 100g as a serving. */}
         {food.unitConfidence === "low" && (
           <div
-            className="mb-4 flex items-start gap-2 px-3 py-2 rounded-lg text-xs leading-snug"
+            className="mb-4 flex items-start gap-2 px-3 py-2 rounded-lg text-xs"
             style={{
               background: `${THEME.semantic.nutrition}14`,
               color: THEME.semantic.nutrition,
@@ -131,7 +131,7 @@ export function ServingSizeDrawer({
             style={{ backgroundColor: `${accent.nutrition}1A` }}
           >
             <p
-              className="text-lg font-bold font-figure tabular-nums"
+              className="text-xl font-bold font-figure tabular-nums"
               style={{ color: macroText.nutrition }}
             >
               {Math.round(food.calories * previewServings)}
@@ -145,7 +145,7 @@ export function ServingSizeDrawer({
             style={{ backgroundColor: `${accent.protein}1A` }}
           >
             <p
-              className="text-lg font-bold font-figure tabular-nums"
+              className="text-xl font-bold font-figure tabular-nums"
               style={{ color: macroText.protein }}
             >
               {Math.round(food.protein * previewServings)}g
@@ -160,7 +160,7 @@ export function ServingSizeDrawer({
             style={{ backgroundColor: `${accent.carbs}1A` }}
           >
             <p
-              className="text-lg font-bold font-figure tabular-nums"
+              className="text-xl font-bold font-figure tabular-nums"
               style={{ color: macroText.carbs }}
             >
               {Math.round(food.carbs * previewServings)}g
@@ -175,7 +175,7 @@ export function ServingSizeDrawer({
             style={{ backgroundColor: `${accent.fat}1A` }}
           >
             <p
-              className="text-lg font-bold font-figure tabular-nums"
+              className="text-xl font-bold font-figure tabular-nums"
               style={{ color: macroText.fat }}
             >
               {Math.round(food.fat * previewServings)}g
