@@ -150,7 +150,7 @@ export default function CrossTrainingSheet({
         {/* Sport selector */}
         <section aria-label="Cross-training sport" className="space-y-2">
           <SectionLabel>Activity</SectionLabel>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2">
             {CROSS_TRAINING_SPORTS.map((id) => {
               const meta = CROSS_TRAINING_SPORT_META[id];
               const active = sport === id;

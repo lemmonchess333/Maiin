@@ -200,14 +200,14 @@ export default function RaceStrategySheet({
       }
       maxHeight="max-h-[90dvh]"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] py-4 space-y-5">
         {/* Distance selector: only when no race is set. Opened from a race
             plan, the race is the distance, and a 5K beside a half
             marathon's plan only asked "which of these is mine?" */}
         {!race && (
           <section aria-label="Race distance" className="space-y-2">
             <SectionLabel>Distance</SectionLabel>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="flex flex-wrap gap-2">
               {RACE_DISTANCE_PRESETS.map((preset) => {
                 const active = distance === preset.id;
                 return (
@@ -215,7 +215,7 @@ export default function RaceStrategySheet({
                     key={preset.id}
                     picked={active}
                     onClick={() => handleSelectDistance(preset.id)}
-                    className="px-2"
+                    className="grow"
                   >
                     {preset.label}
                   </FilterChip>
