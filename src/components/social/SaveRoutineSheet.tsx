@@ -165,7 +165,7 @@ export default function SaveRoutineSheet({
           : "A copy of this workout. You can run it again from the Train tab."
       }
     >
-      <div className="overflow-y-auto min-h-0 px-5 pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-4 pb-5 pt-3 space-y-4">
         {/* Name input */}
         <div className="space-y-2">
           <label
@@ -192,7 +192,7 @@ export default function SaveRoutineSheet({
           <p className="text-xs font-medium text-muted-foreground">
             Exercises ({previewExercises.length})
           </p>
-          <div className="rounded-xl bg-muted/40 p-3 space-y-2">
+          <div className="rounded-xl bg-card p-3 space-y-2 surface-flat dark:bg-muted/40 dark:shadow-none">
             {previewExercises.slice(0, 6).map((ex, i) => (
               <div
                 key={i}
@@ -234,6 +234,7 @@ export default function SaveRoutineSheet({
           ) : (
             <Button
               variant="secondary"
+              on="page"
               className="flex-1"
               onClick={onClose}
               disabled={saving}

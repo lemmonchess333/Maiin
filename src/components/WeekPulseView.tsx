@@ -49,7 +49,7 @@ export default function WeekPulseView({ pulse }: { pulse: WeekPulse | null }) {
                     reader the metric figure. */}
                 {storedKmLabel(pulse.runs.km, unit, true, 1)}
                 {pulse.runs.planned !== null &&
-                  ` · ${pulse.runs.count} of ${pulse.runs.planned}`}
+                  `\u00A0· ${pulse.runs.count} of ${pulse.runs.planned}`}
               </span>{" "}
               <span className="text-muted-foreground">
                 {pulse.runs.planned !== null

@@ -712,7 +712,7 @@ function ActivityCard({
               {lead.exercise}
               {lead.kind === "set" && lead.sets > 0 && (
                 <span className="font-medium text-muted-foreground">
-                  {" · "}
+                  {"\u00A0· "}
                   {lead.sets} {lead.sets === 1 ? "set" : "sets"}
                 </span>
               )}
@@ -1110,7 +1110,7 @@ function ActivityCard({
               </>,
               { focusable: true }
             )}
-            <div className="border-b border-border/30 mb-3" />
+            <div className="row-divider mb-3 [--row-end:0px]" />
             <div className="mb-3">{renderWorkoutContent()}</div>
           </div>
         </>

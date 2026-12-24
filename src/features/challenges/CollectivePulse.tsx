@@ -72,7 +72,7 @@ export default function CollectivePulse({
             of {targetText} {label}
             {runners >= COLLECTIVE_RUNNERS_MIN_VISIBLE && (
               <>
-                {" · "}
+                {"\u00A0· "}
                 {runners.toLocaleString()} runners
               </>
             )}

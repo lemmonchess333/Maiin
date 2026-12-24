@@ -575,7 +575,7 @@ export function ShareCardSheet({
         {/* Public link disclosure (Soc17): make explicit that sharing creates
             an unlisted web page anyone with the link can open, and allow
             image-only sharing without creating a link. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-muted p-3 chip-edge">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl bg-card p-3 surface-flat dark:bg-muted dark:chip-edge">
           <div className="min-w-[min(100%,10em)] flex-1">
             <p className="text-sm font-medium text-foreground">
               Include a public link

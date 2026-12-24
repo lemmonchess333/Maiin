@@ -128,7 +128,7 @@ export function ChallengeFinaleCard({
                 for three: "#1 of 1" ranks nobody. */}
             {rankIdx >= 0 && challenge.participantCount >= 3 && (
               <>
-                {" · "}
+                {"\u00A0· "}
                 <span className="font-mono tabular-nums">
                   #{leaderboard[rankIdx].rank ?? rankIdx + 1}
                 </span>{" "}

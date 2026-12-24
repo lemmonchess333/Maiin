@@ -12,6 +12,7 @@ import {
   medalFace,
   type Medal,
 } from "./medals";
+import { joinFacts } from "@/utils/formatters";
 
 /** Medals the case shows before "See all": two rows of three. */
 export const TROPHY_CASE_SHOWN = 6;
@@ -104,7 +105,7 @@ export default function TrophyCase({
                 {medal.name}
               </span>
               <span className="w-full text-micro text-muted-foreground text-center break-words">
-                {MEDAL_TIER_LABEL[medal.tier]} · {medalEdition(medal)}
+                {joinFacts([MEDAL_TIER_LABEL[medal.tier], medalEdition(medal)])}
               </span>
             </Button>
           </li>

@@ -39,7 +39,7 @@ export const BAND_WORDS = "min-w-[min(9em,100%)] flex-1";
 /** The time left, over the name. */
 export const BAND_TIME_LEFT = "text-xs font-semibold";
 /** The challenge's name. */
-export const BAND_NAME = "text-lg font-bold leading-tight mt-0.5";
+export const BAND_NAME = "text-xl font-bold mt-0.5";
 /** Who is in it, under the name. */
 export const BAND_META = "mt-1 text-xs text-muted-foreground";
 /** The medal's width in px on a band; it is 3 wide to 4 tall. */

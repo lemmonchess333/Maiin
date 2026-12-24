@@ -23,6 +23,7 @@ import {
   type ActivityPreview,
 } from "@/lib/shareComposer";
 import type { ShareDefault } from "@/lib/shareDefaults";
+import { joinFacts } from "@/utils/formatters";
 
 const TITLE: Record<ShareType, string> = {
   workout: "Share this workout?",
@@ -195,22 +196,22 @@ export default function ShareComposerSheet() {
       overlayClassName="z-[60]"
       className="z-[70]"
     >
-      <div className="overflow-y-auto min-h-0 px-5 pb-5 pt-3 space-y-4">
+      <div className="overflow-y-auto min-h-0 px-4 pb-5 pt-3 space-y-4">
         {/* Activity preview */}
-        <div className="rounded-xl bg-muted/50 px-3.5 py-3">
+        <div className="rounded-xl bg-card px-3.5 py-3 surface-flat dark:bg-muted/50 dark:shadow-none">
           <p className="text-sm font-semibold text-foreground truncate">
             {state.preview.title}
           </p>
           {state.preview.meta.length > 0 && (
             <p className="text-xs text-muted-foreground mt-0.5">
-              {state.preview.meta.join(" · ")}
+              {joinFacts(state.preview.meta)}
             </p>
           )}
         </div>
 
         {state.preview.routePreview &&
           state.preview.routePreview.length > 1 && (
-            <div className="h-32 overflow-hidden rounded-xl bg-muted/50">
+            <div className="h-32 overflow-hidden rounded-xl bg-card surface-flat dark:bg-muted/50 dark:shadow-none">
               <RouteScene preview={state.preview.routePreview} />
             </div>
           )}

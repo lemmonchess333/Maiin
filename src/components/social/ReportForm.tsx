@@ -36,7 +36,7 @@ import { useHiddenActivities } from "@/hooks/useHiddenActivities";
 import { useBlockedUsers } from "@/hooks/useBlockedUsers";
 import { toast } from "@/lib/toast";
 import { REPORT_CATEGORY_OPTIONS as CATEGORIES } from "@/lib/reportCategories";
-import { Flag, Check } from "lucide-react";
+import { Flag } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
@@ -229,7 +229,7 @@ export default function ReportForm({
                     "motion-safe:transition-colors",
                     isSelected
                       ? "bg-primary-strong text-primary-foreground"
-                      : "bg-muted chip-edge text-muted-foreground"
+                      : "bg-muted chip-edge text-foreground"
                   )}
                 >
                   {sr}
@@ -338,24 +338,11 @@ function ActionCheckbox({
         onChange(!checked);
       }}
       className={cn(
-        "w-full min-h-11 flex items-start gap-3 px-3 py-2.5 rounded-lg border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        "w-full min-h-[48px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         PRESS_CARD,
-        checked
-          ? "border-primary/30 bg-primary/5"
-          : "border-border/50 bg-card hover:bg-muted/30 surface-flat dark:border-transparent"
+        optionTile(checked)
       )}
     >
-      <span
-        className={cn(
-          "mt-0.5 size-4 rounded shrink-0 inline-flex items-center justify-center border",
-          checked
-            ? "bg-primary-strong border-primary-strong text-primary-foreground"
-            : "border-border"
-        )}
-        aria-hidden="true"
-      >
-        {checked ? <Check className="size-3" strokeWidth={3} /> : null}
-      </span>
       <span className="flex-1 min-w-0">
         <span className="block text-sm font-medium text-foreground">
           {label}
@@ -364,6 +351,7 @@ function ActionCheckbox({
           {description}
         </span>
       </span>
+      <OptionMark picked={checked} />
     </button>
   );
 }

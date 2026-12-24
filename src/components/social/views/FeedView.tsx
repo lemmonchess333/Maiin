@@ -394,7 +394,7 @@ export default function FeedView({
                     {headCount}
                   </span>{" "}
                   {headCount === 1 ? "person" : "people"}
-                  <span aria-hidden="true"> · </span>
+                  <span aria-hidden="true">{"\u00A0· "}</span>
                   <Button
                     variant="ghost"
                     onClick={openPeople}
@@ -413,7 +413,7 @@ export default function FeedView({
                 <Held on={headHeld}>
                   Sessions shared publicly. Follow someone to see theirs under
                   Following.
-                  <span aria-hidden="true"> · </span>
+                  <span aria-hidden="true">{"\u00A0· "}</span>
                   <Button
                     variant="ghost"
                     onClick={openPeople}

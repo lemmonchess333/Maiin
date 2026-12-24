@@ -112,13 +112,14 @@ import { CIRCLE_NAME_MAX, circleTitle } from "@/features/goalSpace/circleTitle";
 import { ownerLeaveLines } from "@/features/goalSpace/circleHeir";
 import { appInviteUrl } from "@/lib/publicLinks";
 
-/* A Circle's meet-ups (Run26 call 4) load with its sheet, not with Social:
-   the list when a Circle is opened, the plan sheet when it is first asked
-   for. */
-const CircleMeetupList = lazyRetry(() => import("./CircleMeetupList"));
+/* A Circle's meet-ups (Run26 call 4) are not in Social's own code. They are
+   fetched once the page has settled, so a Circle opens with its list in
+   place. */
+const loadMeetupList = () => import("./CircleMeetupList");
+const CircleMeetupList = lazyRetry(loadMeetupList);
 const loadMeetupSheet = () => import("./CircleMeetupSheet");
 const CircleMeetupSheet = lazyRetry(loadMeetupSheet);
-const SHEETS_AHEAD = [loadMeetupSheet];
+const SHEETS_AHEAD = [loadMeetupList, loadMeetupSheet];
 
 const MEETUP_OBJECTIONABLE_MESSAGE =
   "This meet-up contains objectionable language. Reword it and try again.";
@@ -227,7 +228,9 @@ function circleMeta(
   if (size && until)
     return (
       <>
-        {size} · {preposition} {until}
+        {size}
+        {"\u00A0· "}
+        {preposition} {until}
       </>
     );
   if (size) return size;
@@ -1270,7 +1273,9 @@ export default function CirclesSection({
                     : null;
                 const meta = nextMeetup ? (
                   <>
-                    {nextMeetup.title} · {meetupWhen(nextMeetup.startsAt)}
+                    {nextMeetup.title}
+                    {"\u00A0· "}
+                    {meetupWhen(nextMeetup.startsAt)}
                   </>
                 ) : pulse ? (
                   <>

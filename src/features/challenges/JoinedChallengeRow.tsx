@@ -13,6 +13,7 @@ import {
   type Challenge,
   type ChallengeParticipant,
 } from "./useChallenges";
+import { joinFacts } from "@/utils/formatters";
 
 /**
  * A challenge the person has joined, as a row in Together's This week:
@@ -78,9 +79,7 @@ export default function JoinedChallengeRow({
             {challenge.name}
           </p>
           <p className="text-xs text-muted-foreground leading-snug">
-            <InlineNumerals>
-              {timeLeft ? `${line} · ${timeLeft}` : line}
-            </InlineNumerals>
+            <InlineNumerals>{joinFacts([line, timeLeft])}</InlineNumerals>
           </p>
         </div>
         <div

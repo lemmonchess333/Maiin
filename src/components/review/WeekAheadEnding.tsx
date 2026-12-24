@@ -53,7 +53,11 @@ import {
   type WeekAheadDay,
   type WeekAheadView,
 } from "@/lib/weekAhead";
-import { formatShortWeekday, formatWeekdayDayMonth } from "@/utils/formatters";
+import {
+  formatShortWeekday,
+  formatWeekdayDayMonth,
+  joinFacts,
+} from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
 import SectionHeading from "@/components/ui/SectionHeading";
 import type { RaceDistance } from "@/features/program/programTypes";
@@ -157,8 +161,8 @@ function DayRow({ day }: { day: WeekAheadDay }) {
                   {day.run.name}
                   {day.run.dose && (
                     <span className="text-muted-foreground">
-                      {" "}
-                      · {day.run.dose}
+                      {"\u00A0· "}
+                      {day.run.dose}
                     </span>
                   )}
                 </span>
@@ -222,7 +226,7 @@ function WeekPlan({
           said once, as Train's plan says it. */}
       {liftOrder.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          Lifts in order: {liftOrder.join(" · ")}
+          Lifts in order: {joinFacts(liftOrder)}
         </p>
       )}
     </div>

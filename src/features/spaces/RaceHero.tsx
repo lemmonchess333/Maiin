@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import { Flag } from "lucide-react";
 import { useAuth } from "@/lib/auth";
-import { THEME } from "@/lib/theme";
+import { dataColour, THEME } from "@/lib/theme";
+import { joinFacts } from "@/utils/formatters";
 import { localDateString } from "@/lib/dateHelpers";
 import { spaceEditorialImage } from "@/lib/editorialImages";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -66,7 +67,7 @@ export default function RaceHero() {
           size={160}
           className="absolute -right-6 -bottom-8"
           style={{
-            color: THEME.running,
+            color: dataColour("running"),
             opacity: 0.16,
             transform: "rotate(-10deg)",
           }}
@@ -84,15 +85,16 @@ export default function RaceHero() {
           Your race ·{" "}
           <InlineNumerals>{weeksToGoLine(race.weeksToGo)}</InlineNumerals>
         </SectionLabel>
-        <p className="text-hero font-extrabold leading-[1.05] tracking-tight break-words text-balance">
+        <p className="text-hero font-extrabold break-words text-balance">
           {race.def.name}
         </p>
         <p
           className={`text-sm font-medium ${photo ? "text-white/85" : "text-muted-foreground"}`}
         >
-          {formatRaceEventDate(race.event)}
-          {" · "}
-          {race.event.city} {race.event.countryFlag}
+          {joinFacts([
+            formatRaceEventDate(race.event),
+            `${race.event.city} ${race.event.countryFlag}`,
+          ])}
         </p>
         {group && (
           <p
