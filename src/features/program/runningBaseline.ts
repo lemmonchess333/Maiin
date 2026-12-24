@@ -8,7 +8,7 @@ import {
 import {
   isLongRunTemplate,
   isRunWalkTemplateId,
-  RETIRED_RUN_TEMPLATE_IDS,
+  OFF_LADDER_RUN_TEMPLATE_IDS,
   RUN_TEMPLATES,
   sameTimeOnFeetFamily,
   TIME_ON_FEET_LONG_MINUTES,
@@ -143,7 +143,7 @@ function longRunRungs(
   const rungs = RUN_TEMPLATES.filter(
     (t) =>
       (t.type === "long" &&
-        !RETIRED_RUN_TEMPLATE_IDS.has(t.id) &&
+        !OFF_LADDER_RUN_TEMPLATE_IDS.has(t.id) &&
         !t.config?.racePaceBlocks &&
         Boolean(t.config?.timeOnFeet) === timeOnFeet) ||
       (t.type === "easy" &&
@@ -499,7 +499,7 @@ export function fitWeekToRunningBaseline(
       (t) =>
         t.type !== "race" &&
         !isRunWalkTemplateId(t.id) &&
-        !RETIRED_RUN_TEMPLATE_IDS.has(t.id) &&
+        (t.id === original.id || !OFF_LADDER_RUN_TEMPLATE_IDS.has(t.id)) &&
         fitsPace(t, easyPaceSPerKm) &&
         // A time trial is fitted to a shorter trial, never to an interval
         // session, nor an interval session to a trial (Run24 (4)).

@@ -634,11 +634,21 @@ export interface ScheduledRunDay {
    *  "longest", "weekly", "review"), or (Eng1 call 13) a long run with no
    *  starting point held to the runs done before its week ("runs"), whose
    *  `confirmedAt` is the day those runs were read. "timed" (C1): a long
-   *  run by time, of a person whose pace isn't known yet. */
+   *  run by time, of a person whose pace isn't known yet. "build" (A3): a
+   *  new runner's long run in the week back from a break, which starts from
+   *  the longest run of the month, `minutes`; the run is the plan's own. */
   trainingBasis?: {
     originalTemplateId: string;
     confirmedAt: string;
-    reason: "experience" | "longest" | "weekly" | "review" | "runs" | "timed";
+    reason:
+      | "experience"
+      | "longest"
+      | "weekly"
+      | "review"
+      | "runs"
+      | "timed"
+      | "build";
+    minutes?: number;
   };
 
   /** Authoritative status enum (v7+). Optional in v1 type because
@@ -757,6 +767,9 @@ export interface RunWalkProgress {
   /** E2: the stage a break stepped the ladder back from, 1 to its last,
    *  until a run is done (`leftOffAfterWeek`). */
   leftOff?: number;
+  /** A3: the day the build after the run-walk weeks counts from, where the
+   *  runs done have moved it past `until` (`newRunnerBuildFrom`). */
+  buildFrom?: string;
 }
 
 /** The goals a plan with no race date can have (Run24 (3)); its specs and

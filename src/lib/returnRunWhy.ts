@@ -88,6 +88,13 @@ export function returnRunWhy(
 ): string | null {
   if (isTimedLongRun(runDay)) return TIMED_LONG_RUN_WHY;
   if (firstHard) return FIRST_HARD_BACK_WHY;
+  // A3: a new runner's long run back from a break (`withBuildStart`).
+  const start =
+    !runDay.userOverride && runDay.trainingBasis?.reason === "build"
+      ? runDay.trainingBasis.minutes
+      : undefined;
+  if (start)
+    return `This week starts from your last long run: ${String(start)} minutes.`;
   if (!comingBack || !runDay.weekKey || !runDay.date) return null;
   const at = returnWeekOf(comingBack, runDay.weekKey);
   if (!at || runDay.date < comingBack.back) return null;

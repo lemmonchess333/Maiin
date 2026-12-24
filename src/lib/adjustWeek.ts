@@ -25,7 +25,7 @@
  * "My week is crowded" (D1) is `crowdedWeek.ts`.
  */
 import {
-  RETIRED_RUN_TEMPLATE_IDS,
+  OFF_LADDER_RUN_TEMPLATE_IDS,
   RUN_TEMPLATES,
   TIME_ON_FEET_LONG_MINUTES,
   timeOnFeetLongId,
@@ -62,7 +62,7 @@ const KM_RUNGS: readonly RunTemplate[] = RUN_TEMPLATES.filter(
     t.type === "long" &&
     !t.config.timeOnFeet &&
     !t.config.racePaceBlocks &&
-    !RETIRED_RUN_TEMPLATE_IDS.has(t.id) &&
+    !OFF_LADDER_RUN_TEMPLATE_IDS.has(t.id) &&
     typeof t.config.targetDistanceKm === "number"
 ).sort((a, b) => a.config.targetDistanceKm! - b.config.targetDistanceKm!);
 
@@ -193,7 +193,10 @@ export function planEasierWeek(
   newRunnerUntil?: string | null,
   /** The highest long run the block has held (`RunPlan.blockInputs`), for
    *  the long run's rung (`easierLongRunId`). */
-  heldLong?: HeldLongRun | null
+  heldLong?: HeldLongRun | null,
+  /** A3: the day a new runner's build counts from
+   *  (`planNewRunnerBuildFrom`). */
+  newRunnerBuildFrom?: string | null
 ): EasySwap[] {
   const easyName =
     RUN_TEMPLATES.find((t) => t.id === EASY_TEMPLATE_ID)?.name ?? "Easy 30";
@@ -227,7 +230,9 @@ export function planEasierWeek(
     const newRunners = newRunnerTemplate(
       EASY_TEMPLATE_ID,
       rd.weekKey ?? "",
-      newRunnerUntil
+      newRunnerUntil,
+      null,
+      newRunnerBuildFrom
     );
     swaps.push({
       key: rd.id ?? rd.dayIndex,

@@ -56,6 +56,18 @@ export function rollingGoalForRace(distance: string): RollingGoal {
   return distance === "5k" ? "build_5k" : "build_10k";
 }
 
+/** A3: the distance a goal builds a new runner's long run to, as a race of
+ *  it does (`newRunnerLongRuns`); null for keep fit, which has none. */
+export const ROLLING_GOAL_DISTANCE: Record<
+  RollingGoal,
+  RoadRaceDistance | null
+> = {
+  keep_fit: null,
+  build_5k: "5k",
+  build_10k: "10k",
+  faster_5k: "5k",
+};
+
 /** Each goal's name, as setup, the run plan editor and Train say it. */
 export const ROLLING_GOAL_NAMES: Record<RollingGoal, string> = {
   keep_fit: "Keep fit",

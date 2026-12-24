@@ -3,7 +3,7 @@ import { wholeWeeksBetween } from "@/lib/dateHelpers";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import type { ScheduleDay } from "@/lib/scheduleUtils";
 import type { DatedRun, LayoffClass } from "./layoffDetection";
-import { planNewRunnerUntil } from "./newRunner";
+import { planNewRunnerBuildFrom, planNewRunnerUntil } from "./newRunner";
 import {
   isRunPlanFromNewerBuild,
   raceAwaitsItsEnding,
@@ -116,6 +116,7 @@ function laidRunWeek(input: LayoutRunWeekInput): {
       weekSchedule,
       weekStart,
       newRunnerUntil: planNewRunnerUntil(profile, plan),
+      newRunnerBuildFrom: planNewRunnerBuildFrom(plan),
       race: recoveryRaceOf(plan),
     });
     runPlan = withRecoveryWeekKey(plan, runDays, weekStart);

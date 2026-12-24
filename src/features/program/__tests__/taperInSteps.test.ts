@@ -21,7 +21,7 @@ import {
 } from "../runScheduler";
 import { newRunnerUntil } from "../newRunner";
 import { generateSchedule } from "@/lib/scheduleUtils";
-import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { NEW_RUNNER_LONG_RUN_IDS, RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import {
   addLocalDays,
   localDateString,
@@ -74,8 +74,11 @@ const easyMinutes = (week: { templateId: string }[]) =>
     .map((t) => t.estimatedDuration);
 const minutes = (week: { templateId: string }[]) =>
   week.reduce((sum, d) => sum + template(d.templateId).estimatedDuration, 0);
-/** The plan's own long-run sizes, as `long_<km>k`. */
-const LONG_SIZES = RUN_TEMPLATES.filter((t) => /^long_\d+k$/.test(t.id))
+/** The plan's own long-run sizes, as `long_<km>k`: 7 and 9 km are a new
+ *  runner's 10K's (A3), and no plan here is one. */
+const LONG_SIZES = RUN_TEMPLATES.filter(
+  (t) => /^long_\d+k$/.test(t.id) && !NEW_RUNNER_LONG_RUN_IDS.has(t.id)
+)
   .map((t) => t.config.targetDistanceKm ?? 0)
   .sort((a, b) => a - b);
 const largestAtMost = (km: number) =>

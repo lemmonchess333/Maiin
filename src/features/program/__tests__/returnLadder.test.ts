@@ -60,9 +60,7 @@ const runner = (
   easyPace: number
 ): ReturnRunner => ({
   answers,
-  race: { distanceM, timeS },
-  weeklyMinutes,
-  longestMinutes,
+  before: { race: { distanceM, timeS }, weeklyMinutes, longestMinutes },
   easyPace,
 });
 /** 2:29 for the marathon, six runs and eight hours a week. */

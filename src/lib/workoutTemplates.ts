@@ -187,6 +187,21 @@ export const RETIRED_RUN_TEMPLATE_IDS: ReadonlySet<string> = new Set([
   "long_25k",
 ]);
 
+/** A3: the long runs between the ladder's rungs, 7 and 9 km. A new
+ *  runner's first plan climbs through them (`newRunnerLongRuns`), as 2 km
+ *  more is 20 minutes more at 10:00 /km. No other plan holds one. */
+export const NEW_RUNNER_LONG_RUN_IDS: ReadonlySet<string> = new Set([
+  "long_7k",
+  "long_9k",
+]);
+
+/** The long runs off the plans' own ladder, which no fit picks for a run
+ *  that isn't one already. */
+export const OFF_LADDER_RUN_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  ...RETIRED_RUN_TEMPLATE_IDS,
+  ...NEW_RUNNER_LONG_RUN_IDS,
+]);
+
 /**
  * Run24 (5), deep dive D5: the long-run rungs that have a race-pace twin
  * (`racePaceLongTemplateId`), by race. A marathon's from 16 km, so its
@@ -1038,6 +1053,16 @@ const BASE_RUN_TEMPLATES: RunTemplate[] = [
     estimatedDuration: 35,
     config: { targetDistanceKm: 6 },
   },
+  // A3: 7 and 9 km are a new runner's alone (`NEW_RUNNER_LONG_RUN_IDS`).
+  {
+    id: "long_7k",
+    name: "Long 7K",
+    type: "long",
+    icon: "route",
+    description: "Easy effort, time on feet",
+    estimatedDuration: 40,
+    config: { targetDistanceKm: 7 },
+  },
   {
     id: "long_8k",
     name: "Long 8K",
@@ -1046,6 +1071,15 @@ const BASE_RUN_TEMPLATES: RunTemplate[] = [
     description: "Easy effort, time on feet",
     estimatedDuration: 45,
     config: { targetDistanceKm: 8 },
+  },
+  {
+    id: "long_9k",
+    name: "Long 9K",
+    type: "long",
+    icon: "route",
+    description: "Easy effort, time on feet",
+    estimatedDuration: 50,
+    config: { targetDistanceKm: 9 },
   },
   {
     id: "long_10k",

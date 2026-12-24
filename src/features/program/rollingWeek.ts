@@ -120,6 +120,8 @@ export function rollingWeeksFrom(input: {
   /** Eng1 call 14: the day a new runner's first weeks end as the plan has
    *  moved it (`planNewRunnerUntil`); absent, the calendar's. */
   newRunnerUntil?: string | null;
+  /** A3: the day their build counts from (`planNewRunnerBuildFrom`). */
+  newRunnerBuildFrom?: string | null;
   /** Run24 (8): the plan's first quality week (`RunPlan.qualityFrom`). */
   qualityFrom?: string | null;
   /** A2: the return the runs show (`readReturn`). */
@@ -143,6 +145,7 @@ export function rollingWeeksFrom(input: {
       input.newRunnerUntil === undefined
         ? runner.newRunnerUntil
         : input.newRunnerUntil,
+    newRunnerBuildFrom: input.newRunnerBuildFrom,
     cameThroughStarter: runner.cameThroughStarter === true,
     qualityFrom: input.qualityFrom ?? null,
     recentRuns: input.recentRuns,
@@ -281,6 +284,7 @@ export function regenerateRollingPlan(input: {
     weekKey: localWeekKey(parseLocalDate(input.weekStart)),
     runsReadOn: input.recentRunsAsOf ?? input.currentDate,
     runs: input.recentRuns,
+    runDays: input.weeklyRunDays,
   });
   /** The plan's week of the Monday `from`: one week on for each week
    *  moved, except in a plan made now, which starts where it is built. */
@@ -318,6 +322,7 @@ export function regenerateRollingPlan(input: {
       runningBaseline: runner.runningBaseline,
       runTimeLimits: runner.runTimeLimits,
       newRunnerUntil: runWalk?.until ?? null,
+      newRunnerBuildFrom: runWalk?.buildFrom,
       cameThroughStarter: runner.cameThroughStarter === true,
       qualityFrom,
       recentRuns: input.recentRuns,

@@ -81,7 +81,10 @@ const NON_RACE_RUN_TEMPLATE_IDS = Object.freeze([
   "time_trial_5k",
   "8x400",
   "long_6k",
+  // A3: the long runs a new runner's first plan climbs through.
+  "long_7k",
   "long_8k",
+  "long_9k",
   "long_10k",
   "long_12k",
   "long_14k",

@@ -78,7 +78,9 @@ export const DELOAD_LADDERS: readonly (readonly string[])[] = [
   ["hills_6x60s", "hills_8x60s", "hills_10x60s"],
   [
     "long_6k",
+    "long_7k",
     "long_8k",
+    "long_9k",
     "long_10k",
     "long_12k",
     "long_14k",

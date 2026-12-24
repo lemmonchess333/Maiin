@@ -26,6 +26,7 @@ import { LAYOFF_DETRAINED_DAYS, type DatedRun } from "./layoffDetection";
 import {
   isRunWalkProgress,
   newRunnerHoldsLongRun,
+  planNewRunnerBuildFrom,
   planNewRunnerUntil,
   runWalkStage,
 } from "./newRunner";
@@ -125,7 +126,11 @@ export function canRepeatWeek(
     return clampStarterStage(plan.stage ?? 1) < STARTER_STAGES;
   if (!storedLadder(plan) || waitsOnRecovery(plan) || plan.phase === "recovery")
     return false;
-  return newRunnerHoldsLongRun(weekKey, planNewRunnerUntil(profile, plan));
+  return newRunnerHoldsLongRun(
+    weekKey,
+    planNewRunnerUntil(profile, plan),
+    planNewRunnerBuildFrom(plan)
+  );
 }
 
 /** Whether the runner has asked to do this week again. */

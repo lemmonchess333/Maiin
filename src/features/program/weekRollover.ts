@@ -51,6 +51,7 @@ import {
 } from "./layoffDetection";
 import {
   cameThroughStarter,
+  planNewRunnerBuildFrom,
   planNewRunnerUntil,
   profileNewRunnerUntil,
 } from "./newRunner";
@@ -663,6 +664,7 @@ function plannedRunWeek(
       weekSchedule,
       weekStart: next.weekStart,
       newRunnerUntil: planNewRunnerUntil(profile, runPlan),
+      newRunnerBuildFrom: planNewRunnerBuildFrom(runPlan),
       race: recoveryRaceOf(runPlan),
     }).filter(
       (run) => !next.plannedFrom || !run.date || run.date >= next.plannedFrom
@@ -715,6 +717,7 @@ function plannedRunWeek(
       weekSchedule,
       weekStart: next.weekStart,
       newRunnerUntil: planNewRunnerUntil(profile, runPlan),
+      newRunnerBuildFrom: planNewRunnerBuildFrom(runPlan),
       race: runPlan.raceGoal,
     }).filter(
       (run) => !next.plannedFrom || !run.date || run.date >= next.plannedFrom

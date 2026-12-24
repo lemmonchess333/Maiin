@@ -404,7 +404,8 @@ describe("a new runner's runs after the run-walk weeks", () => {
       });
     }
     // A 5K fourteen weeks out is the plan's own from week 11, its quality
-    // sessions the same kinds in their own families' turns (Run24 (5)).
+    // sessions the same kinds in their own families' turns (Run24 (5)), and
+    // its long run no longer than the race or 40 minutes (A3): 6 km here.
     const regular = plan("5k", 14, null, ranForty);
     plan("5k", 14, until, ranForty)
       .weeks.slice(10)
@@ -414,6 +415,11 @@ describe("a new runner's runs after the run-walk weeks", () => {
             (day) => day.date === run.date
           )!;
           if (run.type === "tempo" || run.type === "intervals")
+            expect(run.type).toBe(own.type);
+          else if (own.templateId === "long_8k")
+            expect(run.templateId).toBe("long_6k");
+          // The 15% weekly hold reads the shorter long run beside it.
+          else if (own.type === "easy")
             expect(run.type).toBe(own.type);
           else expect(run).toEqual(own);
         }

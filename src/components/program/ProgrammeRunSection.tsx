@@ -184,7 +184,10 @@ import {
   getEasedWeekKey,
 } from "@/lib/easeWeekNudgeMarkers";
 import { planEasierWeek } from "@/lib/adjustWeek";
-import { planNewRunnerUntil } from "@/features/program/newRunner";
+import {
+  planNewRunnerBuildFrom,
+  planNewRunnerUntil,
+} from "@/features/program/newRunner";
 import { track as trackProgram } from "@/lib/programAnalytics";
 import RaceCockpitCard from "./RaceCockpitCard";
 import StarterGoalCard from "./StarterGoalCard";
@@ -2884,6 +2887,7 @@ export default function ProgrammeRunSection({
           unit={unit}
           onClose={closeAdjust}
           newRunnerUntil={newRunnerUntil}
+          newRunnerBuildFrom={planNewRunnerBuildFrom(programState?.runPlan)}
           heldLong={heldLong}
           initialIntent={adjustInitialIntent}
           runDays={runDays}
