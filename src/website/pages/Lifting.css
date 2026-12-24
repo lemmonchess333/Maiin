@@ -191,6 +191,7 @@
   .bar-plate b {
     font-size: clamp(11px, 1.5vw, 19px);
     font-weight: 700;
+    line-height: 1;
     color: #fff;
     writing-mode: vertical-rl;
     font-variant-numeric: tabular-nums;

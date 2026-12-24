@@ -43,12 +43,12 @@ function End({ plates, side }: { plates: number[]; side: "left" | "right" }) {
   );
 }
 
-/** What a warm-up set holds: "15 and 1.25 kg a side", "Empty bar". */
+/** What a warm-up set holds: "15 and 1.25 kg a side". */
 function loadOf(kg: number) {
   const plates = sideOf(kg);
   return plates.length === 0
     ? "The bar on its own"
-    : `${listed(plates)} kg a side`;
+    : `${listed(plates)} kg\u00a0a\u00a0side`;
 }
 
 /** Any weight on the bar, its plates and the warm-up sets on the way. */
@@ -71,8 +71,9 @@ export default function TheBar() {
               What goes on the bar
             </h2>
             <p className="site-lede mt-4 max-w-[30em] text-muted-foreground">
-              The plates for each side, and the warm-up sets on the way to your
-              working weight. Slide to your own.
+              The plates for each side, and the{" "}
+              <span className="whitespace-nowrap">warm-up</span> sets on the way
+              to your working weight. Slide to your own.
             </p>
           </div>
           <div className="the-bar-weight">
