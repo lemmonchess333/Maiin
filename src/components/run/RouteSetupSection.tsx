@@ -188,7 +188,8 @@ export default function RouteSetupSection({
       <div className="@container space-y-1">
         <div className="grid grid-cols-2 gap-2 @max-[18em]:grid-cols-1">
           <Button
-            variant="sport-tinted"
+            variant="secondary"
+            on="page"
             fullWidth
             leftIcon={<Route className="size-4" />}
             onClick={() => {

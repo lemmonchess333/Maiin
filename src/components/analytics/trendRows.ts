@@ -4,7 +4,7 @@
  * History. A row that has nothing true to say is left out rather than
  * shown with a dash.
  */
-import type { AnalyticsPage } from "@/components/analytics/AnalyticsGoDeeper";
+import type { AnalyticsPage } from "@/components/analytics/analyticsPages";
 import type { WeightTrendPoint } from "@/hooks/useBodyweightTrend";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { finishTimeLabel } from "@/lib/runLabels";
