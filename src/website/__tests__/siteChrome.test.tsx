@@ -19,6 +19,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -125,7 +126,9 @@ describe("a move to another page", () => {
       { level: 1, name: "A lifting plan that remembers your last set" },
       { timeout: 10_000 }
     );
-    expect(h1).toHaveFocus();
+    // The headline takes the focus in an effect, just after it is drawn: on
+    // a busy machine it was looked for in between.
+    await waitFor(() => expect(h1).toHaveFocus());
     expect(menu().open).toBe(false);
     expect(window.scrollTo).toHaveBeenCalledWith(
       expect.objectContaining({ top: 0, behavior: "instant" })
@@ -137,7 +140,8 @@ describe("a move to another page", () => {
         { name: "Lifting" }
       )
     ).toHaveAttribute("aria-current", "page");
-  });
+    // Longer than the two waits for a page above, together.
+  }, 25_000);
 });
 
 describe("Home's week in the header", () => {
