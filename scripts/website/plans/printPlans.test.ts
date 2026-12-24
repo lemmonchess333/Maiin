@@ -8,9 +8,10 @@
  * A Vitest file because the season simulator imports `vi`.
  *
  * Time, 24 December 2026: 18 seasons (four plans, twelve more planner weeks,
- * two of lifting) take 7 to 10 s of tests on a busy 4-core machine, about 15 s
- * with the imports, so all of it stays in `unit`. Past 15 s on CI, put the
- * planner's sixteen weeks behind TROPOS_PLANS_FULL=1 in the nightly job.
+ * two of lifting) take 9 to 16 s of tests on a 4-core machine with 20 to 30
+ * jobs waiting, and 12 s was the whole file when it was quieter. All of it
+ * stays in `unit`; it has not run on CI yet. If it takes over 15 s there, put
+ * the planner's sixteen weeks behind TROPOS_PLANS_FULL=1 in the nightly job.
  */
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -82,13 +83,14 @@ beforeAll(() => {
 }, 120_000);
 
 async function check(files: Files) {
+  const changed: string[] = [];
   for (const [name, text] of Object.entries(await formatFiles(files))) {
     written.set(name, text);
     const path = resolve(DATA, name);
     if (PRINT) writeFileSync(path, text);
-    else if (readFileSync(path, "utf8") !== text)
-      throw new Error(`${CHANGED} (${name})`);
+    else if (readFileSync(path, "utf8") !== text) changed.push(name);
   }
+  if (changed.length > 0) throw new Error(`${CHANGED} (${changed.join(", ")})`);
 }
 
 describe("the website's figures are what the app prints", () => {
