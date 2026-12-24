@@ -68,10 +68,10 @@ export function ChartSkeleton({ stagger = 0 }: { stagger?: number }) {
 export function ActivityCardSkeleton({ stagger = 0 }: { stagger?: number }) {
   return (
     <div className="bg-card rounded-2xl overflow-hidden surface-flat">
-      {/* Map / route preview area */}
-      <Skeleton className="h-28 rounded-none" stagger={stagger} />
       <div className="p-4 space-y-3">
-        {/* Author row — avatar + name + time */}
+        {/* Who, then the session, then its figure beside its picture, as
+            the card draws them. The picture came first here, so the card
+            that arrived was another one. */}
         <div className="flex items-center gap-3">
           <Skeleton className="size-10 rounded-full" stagger={stagger} />
           <div className="flex-1 space-y-2">
@@ -79,9 +79,17 @@ export function ActivityCardSkeleton({ stagger = 0 }: { stagger?: number }) {
             <Skeleton className="h-2.5 w-14" stagger={stagger + 1} />
           </div>
         </div>
-        {/* Activity title + stat line */}
         <Skeleton className="h-4 w-2/3" stagger={stagger + 2} />
-        <Skeleton className="h-3 w-1/2" stagger={stagger + 2} />
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-9 w-28" stagger={stagger + 2} />
+            <Skeleton className="h-3 w-32" stagger={stagger + 2} />
+          </div>
+          <Skeleton
+            className="size-[96px] shrink-0 rounded-xl"
+            stagger={stagger + 2}
+          />
+        </div>
         {/* Kudos / comment row */}
         <div className="flex items-center gap-4 pt-2">
           <Skeleton className="h-6 w-14 rounded-full" stagger={stagger + 3} />
@@ -473,7 +481,7 @@ export function PeriodSummarySkeleton() {
             <div key={i} className="min-w-0 px-2 py-2">
               <LineBar
                 as="span"
-                text="text-h2 font-extrabold font-figure tabular-nums leading-tight"
+                text="text-h2 font-extrabold font-figure"
                 className="w-14"
               />
               <LineBar as="span" text="text-sm" className="w-16" />
@@ -632,11 +640,12 @@ export function ProgressDayOneSkeleton() {
 export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
-      <div data-skeleton-for="title" className="pt-1 pb-1">
-        <LineBar
-          text="text-h1 leading-tight tracking-tight font-extrabold"
-          className="w-40"
-        />
+      {/* 44 px tall, as a title beside an action is. */}
+      <div
+        data-skeleton-for="title"
+        className="box-content flex min-h-[44px] items-center pt-1 pb-1"
+      >
+        <LineBar text="text-h1 font-extrabold" className="w-40" />
       </div>
       <div data-skeleton-for="tabs">
         <TrackBar />
@@ -654,10 +663,7 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
             <ProgressStorySkeleton />
           </div>
           <div data-skeleton-for="performance" className="space-y-2 pt-4">
-            <LineBar
-              text="text-h3 font-semibold leading-tight"
-              className="w-36"
-            />
+            <LineBar text="text-h3 font-semibold" className="w-36" />
             <PerformanceCardSkeleton />
             {/* The "Score details" row under the card: 44 px. */}
             <div className="min-h-11" />
@@ -665,10 +671,7 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
           {/* "This period", as History draws it: its heading, the range,
               and the range card inside the same section. */}
           <div data-skeleton-for="range" className="space-y-3 pt-4">
-            <LineBar
-              text="text-h3 font-semibold leading-tight"
-              className="w-32"
-            />
+            <LineBar text="text-h3 font-semibold" className="w-32" />
             <TrackBar />
             <div data-skeleton-for="period-summary">
               <PeriodSummarySkeleton />
@@ -770,29 +773,30 @@ export function ProgramSkeleton() {
   );
 }
 
+/** Social opens on Together: its two tabs beside search and the bell, the
+ *  week's challenge with its medal, and the cards under it. */
 export function SocialSkeleton() {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
-      <Bar className="h-7 w-28" />
-      <PillRowSkeleton count={3} />
-      {[0, 1].map((i) => (
-        <div
-          key={i}
-          className="bg-card rounded-2xl overflow-hidden surface-flat"
-        >
-          <Bar className="h-28 rounded-none" />
-          <div className="p-4 space-y-3">
-            <div className="flex items-center gap-3">
-              <Bar className="size-10 rounded-full" />
-              <div className="flex-1 space-y-2">
-                <Bar className="h-3 w-24" />
-                <Bar className="h-2.5 w-14" />
-              </div>
-            </div>
-            <Bar className="h-4 w-2/3" />
-            <Bar className="h-3 w-1/2" />
-          </div>
+      <div className="flex h-[44px] items-center gap-[12px]">
+        <Bar className="h-[36px] flex-1 rounded-xl" />
+        <Bar className="size-[24px] rounded-full" />
+        <Bar className="size-[24px] rounded-full" />
+      </div>
+      <div className="flex items-center gap-4">
+        <Bar className="size-[126px] shrink-0 rounded-full" />
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <Bar className="h-3.5 w-2/5" />
+          <Bar className="h-8 w-4/5" />
+          <Bar className="h-3.5 w-3/5" />
         </div>
+      </div>
+      <Bar className="h-2 w-full rounded-full" />
+      {[0, 1].map((i) => (
+        <SkelCard key={i}>
+          <Bar className="h-4 w-1/3" />
+          <Bar className="h-12 w-full" />
+        </SkelCard>
       ))}
     </div>
   );
