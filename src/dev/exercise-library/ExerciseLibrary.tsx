@@ -6,14 +6,14 @@ import ExerciseFormContent from "@/components/ExerciseFormContent";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { EXERCISES } from "@/lib/exercises";
-import { FORM_ARTWORK } from "@/lib/formArtwork";
+import { getReleasedFormArtwork } from "@/lib/formArtwork";
 import { readJson, writeJson } from "@/lib/localStore";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import ExerciseCard from "./ExerciseCard";
 
-const exercises = EXERCISES.filter(
-  (e) => FORM_ARTWORK[e.id]?.status === "approved"
-).sort((a, b) => a.name.localeCompare(b.name));
+const exercises = EXERCISES.filter((e) => getReleasedFormArtwork(e.id)).sort(
+  (a, b) => a.name.localeCompare(b.name)
+);
 const flagStorageKey = "tropos.exercise-library.flags.v1";
 
 function loadFlags(): Set<string> {

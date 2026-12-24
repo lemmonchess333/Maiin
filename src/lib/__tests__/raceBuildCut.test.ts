@@ -72,7 +72,6 @@ const slow = (
     learned: false,
     today: TODAY,
     next: build(65),
-    taperPausesCut: true,
     ...over,
   });
 
@@ -134,11 +133,10 @@ describe("the offer to slow the cut", () => {
     expect(slow({ ...profile, runMode: "freeform" })).toBeNull();
   });
 
-  it("leaves a taper alone only where the taper already pauses the cut", () => {
+  it("leaves the taper alone, which already pauses the cut", () => {
     const profile = runner({ runKm: 65, rate: 0.5 });
     const next: NextRunWeek = { runKm: 45, phase: "taper" };
     expect(slow(profile, { next })).toBeNull();
-    expect(slow(profile, { next, taperPausesCut: false })).not.toBeNull();
   });
 
   it("moves a learned target by the change in the cut", () => {

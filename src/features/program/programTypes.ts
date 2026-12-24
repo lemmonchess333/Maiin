@@ -778,6 +778,11 @@ export interface ComingBack {
   /** The days off the return climbs back from: the break's own, and where
    *  it came before an earlier return was over, what was left of that. */
   daysOff: number;
+  /** What was left of an earlier return when this break began, in days. */
+  left?: number;
+  /** They had not run again when this was read, so `back` is not yet the
+   *  day of a run. */
+  isAway?: true;
   before: RunningBefore;
 }
 
@@ -913,6 +918,12 @@ export interface RunPlan {
    *  return from a break counts as run: `runWeekHistory` keeps two weeks,
    *  and a break is read over more. Absent for anyone who saves every run. */
   doneByHand?: DoneRun[];
+  /** The day a race plan was made, "YYYY-MM-DD", carried by every rebuild
+   *  of it and by a race moved to another date (`continuingRacePlan`). The
+   *  weeks cannot say it: a moved race keeps their number and counts them
+   *  back from its new date. Read by `racePlanAccess.ts`, which asks
+   *  whether the runner trained on this plan with Pro. */
+  startedOn?: string;
 }
 
 /* ================================

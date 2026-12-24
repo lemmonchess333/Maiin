@@ -418,7 +418,12 @@ export function fitWeekToRunningBaseline(
   /** A taper or race week (deep dive D13): its weekday runs keep only
    *  their own minutes, not the long run's as well, so the week cuts its
    *  running rather than moving the long run's minutes onto the weekdays. */
-  cutting = false
+  cutting = false,
+  /** A week for a runner back from a break (`OnReturn.sparesSessions`): its
+   *  easy runs come down to `CUTTING_FLOOR_MINUTES` before a session goes.
+   *  A 10K runner on three runs lost the sharpener before her race to a week
+   *  off a month earlier, over ten minutes of easy running. */
+  sparesSessions = false
 ): ScheduledRunDay[] {
   if (!isRunningBaseline(baseline) || !climb) return week;
   const templateOf = (id: string) => RUN_TEMPLATES.find((t) => t.id === id);
@@ -555,13 +560,26 @@ export function fitWeekToRunningBaseline(
         const original = templateFor(row);
         if (!fitted(row) || !original || isLongRow(row)) return [];
         const next = choices(original, minutes(original) - 0.01);
+        // The sharpener of a runner back from a break stays: shorter than
+        // the easy runs it would leave are, and the week's only quick one.
+        if (cutsWeekdays && sparesSessions && original.type !== "easy")
+          return [];
         // A taper or race week with no long run cuts to 20 minutes and no
         // further: the weekday runs it keeps are runs, not 10-minute jogs.
         if (cutsWeekdays && next && minutes(next) < CUTTING_FLOOR_MINUTES)
           return [];
-        return next ? [{ index, next, duration: minutes(original) }] : [];
+        const duration = minutes(original);
+        const goesLast =
+          sparesSessions &&
+          (original.type !== "easy" || duration <= CUTTING_FLOOR_MINUTES);
+        return next ? [{ index, next, duration, goesLast }] : [];
       })
-      .sort((a, b) => b.duration - a.duration || b.index - a.index);
+      .sort(
+        (a, b) =>
+          Number(a.goesLast) - Number(b.goesLast) ||
+          b.duration - a.duration ||
+          b.index - a.index
+      );
     if (!reductions.length) break;
     const { index, next } = reductions[0];
     rows = rows.map((row, i) =>

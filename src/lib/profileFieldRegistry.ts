@@ -212,9 +212,9 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   { field: "preferredSplit", sanitized: true },
   { field: "preferredWeightUnit", sanitized: true },
   { field: "primaryGoal", sanitized: true },
-  // App1 Q56: what Pro changed (the calorie target's moves, the paces a run
-  // moved), written beside each change and counted by the review's month
-  // card and the year recap (src/lib/proReport.ts).
+  // App1 Q56: what Pro changed (the calorie target's moves), written beside
+  // each change and counted by the review's month card and the year recap
+  // (src/lib/proReport.ts).
   { field: "proChanges", sanitized: false },
   { field: "program", sanitized: true },
   // Lift4 (11): "A pull-up bar" beside a home gym's, a minimal or a

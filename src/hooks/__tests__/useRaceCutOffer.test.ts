@@ -9,7 +9,6 @@ const h = vi.hoisted(() => ({
   profile: null as Record<string, unknown> | null,
   next: null as unknown,
   today: "2026-11-16",
-  isPro: false,
   updateProfile: vi.fn(),
 }));
 vi.mock("@/hooks/useLocalDateKey", () => ({
@@ -24,9 +23,6 @@ vi.mock("@/hooks/useTrainingFuelData", () => ({
 }));
 vi.mock("@/hooks/useNextRunWeek", () => ({
   useNextRunWeek: (profile: unknown) => (profile ? h.next : null),
-}));
-vi.mock("@/lib/subscription", () => ({
-  useSubscription: () => ({ isPro: h.isPro }),
 }));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({

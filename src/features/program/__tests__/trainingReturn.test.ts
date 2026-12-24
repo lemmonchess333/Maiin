@@ -230,6 +230,7 @@ describe("which breaks from running are returns (A2)", () => {
       lastRun: daysBefore(21),
       back: daysBefore(0),
       daysOff: 21,
+      isAway: true,
       before: {
         longestKm: 5,
         longestMinutes: 30,

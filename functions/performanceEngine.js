@@ -816,16 +816,13 @@ async function computeAndWritePerformanceForUser(
        a guess. */
     const tier = computeEffectiveTier(profile);
     const resolvedTarget = resolveScoringCalorieTarget(profile, tier);
-    /* Nutr4: in a race taper the app tells a Pro account
+    /* Nutr4: in a race taper the app tells every account
        a different number each day (a cutter's from maintenance, and a carb
        load before a half marathon or longer), so the week is scored
        against what it was told on the days it logged. */
-    const scoringCalories = taperedScoringTarget(
-      resolvedTarget,
-      profile,
-      tier,
-      [...fullFoodDays(meals, cStart, cEnd).keys()]
-    );
+    const scoringCalories = taperedScoringTarget(resolvedTarget, profile, [
+      ...fullFoodDays(meals, cStart, cEnd).keys(),
+    ]);
 
     // Score — delegate to the shared, goal-aware post-baseline scorer (the
     // parity seam, pinned to the client copy). The goal drives five

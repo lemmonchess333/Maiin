@@ -21,7 +21,7 @@ interface ScanOverrides {
   /** `origin` is the button's box when tapped: the scanner grows out of
    *  it. */
   onClick: (origin?: DOMRect) => void;
-  /** No photo scans on this tier. The button looks the same either way;
+  /** No AI on this plan. The button looks the same either way;
    *  the page hands this to the scanner, which opens on Barcode. */
   locked?: boolean;
 }
@@ -29,11 +29,8 @@ interface ScanOverrides {
 interface ScanUsageSnapshot {
   loading: boolean;
   remaining: number;
-  /** Per-tier cap for the action. 0 = the action is Pro-only for this
-   *  tier (not a consumed quota) — the scanner's photo tabs carry that
-   *  gate, so the quota caption must NOT render for it. */
+  /** Reads a day on the account's plan; 0 = AI is not on this plan. */
   limit: number;
-  isUnlimited: boolean;
   resetDate: Date;
 }
 
@@ -82,7 +79,6 @@ interface FoodComposerCardProps {
   scanUsage: ScanUsageSnapshot;
   scanOverrides: ScanOverrides;
   voice?: FoodComposerVoiceControl;
-  onUpgrade: () => void;
   onManualOpen: () => void;
   ref?: Ref<HTMLDivElement>;
 }
@@ -149,7 +145,6 @@ function FoodComposerCard({
   scanUsage,
   scanOverrides,
   voice,
-  onUpgrade,
   onManualOpen,
   ref: suggestionsRef,
 }: FoodComposerCardProps) {
@@ -426,24 +421,13 @@ function FoodComposerCard({
           Listening. Say e.g. “200g chicken, rice and broccoli”
         </p>
       )}
-      {/* Quota caption (wave2 B) — a single 11px muted line directly under
-          the input row, ONLY when a real quota is scarce: a consumable
-          limit exists (limit > 0) and remaining <= 1. No standing quota
-          furniture when the user has headroom; limit === 0 (Pro-only
-          tier) renders nothing because the scanner's photo tabs carry
-          that gate. */}
-      {!scanUsage.isUnlimited &&
-        !scanUsage.loading &&
-        scanUsage.limit > 0 &&
-        scanUsage.remaining <= 1 && (
-          <div className="mt-1.5">
-            <ScanQuotaIndicator
-              remaining={scanUsage.remaining}
-              resetDate={scanUsage.resetDate}
-              onUpgrade={onUpgrade}
-            />
-          </div>
-        )}
+      {/* The day's AI reads, only once they are nearly gone. */}
+      <ScanQuotaIndicator
+        limit={scanUsage.limit}
+        remaining={scanUsage.remaining}
+        loading={scanUsage.loading}
+        resetDate={scanUsage.resetDate}
+      />
     </div>
   );
 }

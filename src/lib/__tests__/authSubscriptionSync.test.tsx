@@ -3,6 +3,7 @@
  * real checkout/provider -> callable -> Firestore -> AuthProvider -> scan gate
  * chain, including a webhook arriving after the best-effort callable failed. */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DAILY_AI_LIMITS } from "@/lib/dailyAiLimits";
 import { useEffect } from "react";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -201,7 +202,7 @@ describe("AuthProvider — live subscription state", () => {
       await purchaseOrRestore(action);
 
       await waitFor(() => expect(state().tier).toBe("pro"));
-      expect(state().limit).toBe("15");
+      expect(state().limit).toBe(String(DAILY_AI_LIMITS.pro));
       expect(state().source).toBe("ios_iap");
       expect(state().trial).toBe("com.tropos.app.pro.monthly");
       expect(h.sync).toHaveBeenCalledOnce();
@@ -219,7 +220,7 @@ describe("AuthProvider — live subscription state", () => {
 
       await writeSubscription(pro);
       await waitFor(() => expect(state().tier).toBe("pro"));
-      expect(state().limit).toBe("15");
+      expect(state().limit).toBe(String(DAILY_AI_LIMITS.pro));
     }
   );
 

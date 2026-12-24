@@ -1,7 +1,7 @@
 /**
  * The activity level offer on Food (whole-app grill Q31): the card, and
  * where it is drawn. The web never reads steps and never shows it; on the
- * phone it shows for a Pro account on the formula's target, with no
+ * phone it shows for any account on the formula's target, with no
  * number of its own and outside a race taper, under the wheel, today only.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -13,7 +13,6 @@ import { groupText } from "@/test/localeGrouping";
 
 const h = vi.hoisted(() => ({
   native: true,
-  isPro: true,
   profile: {} as Record<string, unknown>,
   hookCalls: 0,
   offer: null as unknown,
@@ -23,9 +22,6 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/platform", () => ({ isNativePlatform: () => h.native }));
-vi.mock("@/lib/subscription", () => ({
-  useSubscription: () => ({ isPro: h.isPro }),
-}));
 vi.mock("@/lib/auth", () => ({
   useAuth: () => ({ user: { uid: "u1" }, profile: h.profile }),
   useUid: () => "u1",
@@ -61,6 +57,7 @@ const FORMULA = {
   everydayTarget: 2380,
   adaptiveSource: "formula",
   taperActive: false,
+  calorieMove: null,
   protein: 150,
   carbs: 250,
   fat: 70,
@@ -73,7 +70,6 @@ const FORMULA = {
 
 beforeEach(() => {
   h.native = true;
-  h.isPro = true;
   h.profile = {};
   h.hookCalls = 0;
   h.offer = UP;
@@ -130,9 +126,8 @@ describe("where it reads steps at all", () => {
     expect(h.hookCalls).toBeGreaterThan(0);
   });
 
-  it("not for a free account, a learned or manual target, or a taper", () => {
+  it("not for a learned or manual target, or a taper", () => {
     const cases: Array<[string, () => void, EffectiveTargets]> = [
-      ["free", () => (h.isPro = false), FORMULA],
       [
         "learned",
         () => {},
@@ -142,7 +137,6 @@ describe("where it reads steps at all", () => {
       ["taper", () => {}, { ...FORMULA, taperActive: true }],
     ];
     for (const [name, arrange, targets] of cases) {
-      h.isPro = true;
       h.profile = {};
       h.hookCalls = 0;
       arrange();

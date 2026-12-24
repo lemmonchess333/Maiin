@@ -449,6 +449,7 @@ describe("planShape", () => {
         totalWeeks: runPlan.totalWeeks,
         blockInputs: runPlan.blockInputs,
         shortBase: runPlan.shortBase,
+        startedOn: runPlan.startedOn,
       },
     });
     const shape = shapeOf({

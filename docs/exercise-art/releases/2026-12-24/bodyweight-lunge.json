@@ -1,0 +1,146 @@
+{
+  "exerciseId": "bodyweight-lunge",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 590,
+  "height": 770,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/bodyweight-lunge/3.webp",
+    "sha256": "0fd89e727a28f62d59f8f2dedcb2aebb022317940dd90b9596734a41b2dfac7d"
+  },
+  "cueSha256": "8afefe5040bd52b8346bef30426b81b5152de8eadda38186d51c59499342d3ba",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/bodyweight-lunge/1.webp",
+      "sha256": "e8be970f53faf23f26c11e4d0814d21f5a6c36417669a958d7d84e0e83c303ab",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bodyweight-lunge/1.webp",
+        "sha256": "9ca259aa0233673704e9beef40c6596b49a80b4681e0979ae6dfae57aaa9236b",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bodyweight-lunge/2.webp",
+      "sha256": "0289ce1aef10e65924764245a45ed95becd390e7d0b1471568b0c2ee9302e664",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bodyweight-lunge/2.webp",
+        "sha256": "df68aec89d1f76334ee9a3631a6a865bd31d719d36ae6bdd7d5205a9ed612817",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bodyweight-lunge/3.webp",
+      "sha256": "0fd89e727a28f62d59f8f2dedcb2aebb022317940dd90b9596734a41b2dfac7d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bodyweight-lunge/3.webp",
+        "sha256": "0d878c4e11da8ae75626ff721fd3bc57b5d63d89e19c885348ff071a62f975e5",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bodyweight-lunge/4.webp",
+      "sha256": "0fd89e727a28f62d59f8f2dedcb2aebb022317940dd90b9596734a41b2dfac7d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bodyweight-lunge/4.webp",
+        "sha256": "0d878c4e11da8ae75626ff721fd3bc57b5d63d89e19c885348ff071a62f975e5",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bodyweight-lunge/5.webp",
+      "sha256": "0289ce1aef10e65924764245a45ed95becd390e7d0b1471568b0c2ee9302e664",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bodyweight-lunge/5.webp",
+        "sha256": "df68aec89d1f76334ee9a3631a6a865bd31d719d36ae6bdd7d5205a9ed612817",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bodyweight-lunge/6.webp",
+      "sha256": "e8be970f53faf23f26c11e4d0814d21f5a6c36417669a958d7d84e0e83c303ab",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bodyweight-lunge/6.webp",
+        "sha256": "9ca259aa0233673704e9beef40c6596b49a80b4681e0979ae6dfae57aaa9236b",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-12/bodyweight-lunge.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-12/bodyweight-lunge.json"
+  }
+}

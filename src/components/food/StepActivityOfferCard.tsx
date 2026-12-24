@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import { haptic } from "@/lib/haptic";
 import { useAuth } from "@/lib/auth";
-import { useSubscription } from "@/lib/subscription";
 import { isNativePlatform } from "@/lib/platform";
 import {
   stepActivityOfferWords,
@@ -91,9 +90,8 @@ export default function StepActivityOfferCard({
 /**
  * The offer where steps can change the target: on the phone (Apple Health
  * is not on the web, so the web never reads steps and never shows this),
- * for a Pro account (Q45: the app using your body's data to adjust things
- * for you) whose target is the formula's, with no number of its own, and
- * not in a race taper, whose target is its own for those days.
+ * for an account whose target is the formula's, with no number of its own,
+ * and not in a race taper, whose target is its own for those days.
  */
 export function StepActivityOffer({ targets }: { targets: EffectiveTargets }) {
   if (!isNativePlatform()) return null;
@@ -102,10 +100,8 @@ export function StepActivityOffer({ targets }: { targets: EffectiveTargets }) {
 
 function PhoneStepActivityOffer({ targets }: { targets: EffectiveTargets }) {
   const { profile } = useAuth();
-  const { isPro } = useSubscription();
   const applies =
     stepsFeedTheTarget({
-      isPro,
       adaptiveSource: targets.adaptiveSource,
       manualTarget: !!profile?.customCalorieTarget,
     }) && !targets.taperActive;

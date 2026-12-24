@@ -70,8 +70,9 @@ describe("useProPlanPrices when sign-in's RevenueCat set-up gave up", () => {
     act(() => result.current.retry());
     await waitFor(() =>
       expect(result.current.plans?.map((p) => p.price)).toEqual([
-        "$4.99",
+        // The year first, as the cards show them.
         "$39.99",
+        "$4.99",
       ])
     );
     expect(result.current.failed).toBe(false);

@@ -28,6 +28,9 @@ export interface MuscleKeyProps {
   /** How the figure paints the secondary tier. The rig pales the
    *  purple; supplied card art hatches it. */
   secondaryFill?: "solid" | "hatch";
+  /** The figure is one of the exercise drawings, which have two purples of
+   *  their own. */
+  drawing?: boolean;
 }
 
 const HATCH = `repeating-linear-gradient(45deg, ${THEME.lifting} 0 1.6px, transparent 1.6px 3.4px)`;
@@ -65,13 +68,14 @@ function MuscleKey({
   primary,
   secondary,
   secondaryFill = "solid",
+  drawing = false,
 }: MuscleKeyProps) {
   return (
     <div className="mt-4 flex flex-col gap-1.5">
       <Row
         label="Primary"
         names={primary}
-        swatch={{ background: THEME.lifting }}
+        swatch={{ background: drawing ? THEME.drawingMain : THEME.lifting }}
       />
       <Row
         label="Secondary"
@@ -79,7 +83,9 @@ function MuscleKey({
         swatch={
           secondaryFill === "hatch"
             ? { background: HATCH }
-            : { background: THEME.liftingLight }
+            : {
+                background: drawing ? THEME.drawingHelping : THEME.liftingLight,
+              }
         }
       />
     </div>

@@ -27,6 +27,7 @@ function row(over: Partial<LiftProgressRow> = {}): LiftProgressRow {
     first: set(75, 6, "2026-08-28"),
     latest: set(82.5, 6, "2026-09-25"),
     series: [90, 92, 94, 99],
+    days: ["2026-08-01", "2026-08-08", "2026-08-15", "2026-08-22"],
     direction: "up",
     newBest: null,
     holding: null,
@@ -96,6 +97,7 @@ describe("each lift's line", () => {
         name: "Deadlift",
         exerciseId: "deadlift",
         series: [150, 152, 155],
+        days: ["2026-08-01", "2026-08-08", "2026-08-15"],
       }),
     ]);
     const items = container.querySelectorAll("li");

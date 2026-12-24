@@ -140,19 +140,18 @@ export interface RaceCutInput {
 /**
  * The offer to slow the cut, or null.
  *
- * Race week is left alone, and so is a taper whose target already goes back
- * to maintenance (`taperPausesCut`: Pro's, `resolveTaper`). A free account's
- * taper keeps the cut on, so it is asked there too.
+ * Race week is left alone, and so is the taper, when every account's target
+ * already goes back to maintenance (`resolveTaper`).
  */
 export function slowCutOffer(
-  input: RaceCutInput & { next: NextRunWeek | null; taperPausesCut: boolean }
+  input: RaceCutInput & { next: NextRunWeek | null }
 ): RaceCutOffer | null {
-  const { profile, target, learned, today, next, taperPausesCut } = input;
+  const { profile, target, learned, today, next } = input;
   const race = raceAhead(profile, today);
   const from = cutRateKg(profile);
   if (!race || !next || from === null || from <= SLOWED_RATE_KG) return null;
   if (next.phase === null || next.phase === "race") return null;
-  if (next.phase === "taper" && taperPausesCut) return null;
+  if (next.phase === "taper") return null;
   if (!runningLeavesLittle(profile, target, next.runKm)) return null;
   const change = atRate(profile, SLOWED_RATE_KG, learned);
   // One the calorie floor swallows is no help.

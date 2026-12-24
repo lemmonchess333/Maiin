@@ -1,39 +1,43 @@
 /**
- * Fit each lift's flipbook (hero-motion.ts) to its six form-guide frames,
- * so the form guide can play the rep and still stop on the drawing a step
- * is about, without the figure moving or changing size between the two.
+ * Fit each lift's moving rep, a video (form-clip.ts) or an older flipbook
+ * (hero-motion.ts), to its six form-guide frames, so the form guide can
+ * play the rep and still stop on the drawing a step is about, without the
+ * figure moving or changing size between the two.
  *
  *   npx tsx scripts/art/form-motion.ts [--review out.png]
  *
- * For every flipbook it finds, against the six drawings the guide shows:
+ * For every one it finds, against the six drawings the guide shows:
  *
- * - `box`: where a flipbook frame sits on the guide's square stage, as
- *   shares of the stage. The flipbook was cut out of these drawings and
- *   scaled, so one scale and one offset put it back.
- * - `beats`: which flipbook frame shows each of the guide's six positions,
+ * - `box`: where a frame of it sits on the guide's square stage, as shares
+ *   of the stage. It was made from these drawings and scaled, so one scale
+ *   and one offset put it back.
+ * - `beats`: which of its frames shows each of the guide's six positions,
  *   in order round the loop.
  *
  * Writes src/lib/formMotion.data.ts. --review draws every lift's six
- * frames over the flipbook frames chosen for them: look at it before
- * committing. A flipbook that shows another angle or another range than the
+ * frames over the moving frames chosen for them: look at it before
+ * committing. One that shows another angle or another range than the
  * guide's frames is in KEEPS_FRAMES, and its guide goes on as before.
  */
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import sharp, { type OverlayOptions } from "sharp";
 import { FORM_ART_CUTOUTS } from "../../src/lib/formArtCutouts.data";
 import { getFormBeats } from "../../src/lib/formGuides";
+import { FORM_CLIP_STAGE } from "../../src/lib/formMotion";
 import { formatGenerated } from "./format-generated";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
 const { values } = parseArgs({ options: { review: { type: "string" } } });
 
-/** Flipbooks that show the lift another way than its guide does. Playing
+/** Clips that show the lift another way than its guide does. Playing
  *  one between the other's stills would turn the lifter round, or teach a
  *  range the steps under it do not describe. */
 const KEEPS_FRAMES: Readonly<Record<string, string>> = {
   deadlift: "clip from the front, guide from behind",
+  "trap-bar-deadlift": "clip shows the bar as it was before 24 December 2026",
 };
 
 /** Side of the square the comparison is made on, in pixels. */
@@ -45,6 +49,24 @@ interface Meta {
   frameWidth: number;
   frameHeight: number;
   cols: number;
+}
+/** What form-clip.ts writes beside a video. */
+interface Video {
+  src: string;
+  frames: number;
+  fps: number;
+  width: number;
+  height: number;
+}
+/** A lift's moving frames, whichever way they are kept. */
+interface Moving {
+  frames: number;
+  frameWidth: number;
+  frameHeight: number;
+  grey: Grey[];
+  /** One frame as a picture on black, for the review. */
+  picture: (frame: number) => Promise<Buffer>;
+  video?: Video;
 }
 interface Grey {
   data: Float32Array;
@@ -68,22 +90,73 @@ async function still(file: string): Promise<Grey> {
   return { data: Float32Array.from(data), w: SIDE, h: SIDE };
 }
 
-async function flipbook(meta: Meta): Promise<Grey[]> {
-  const { data, info } = await sharp(join(ROOT, "public", meta.src))
+async function flipbook(meta: Meta): Promise<Moving> {
+  const file = join(ROOT, "public", meta.src);
+  const { data, info } = await sharp(file)
     .flatten({ background: "#000" })
     .greyscale()
     .raw()
     .toBuffer({ resolveWithObject: true });
   const { frameWidth: w, frameHeight: h, cols } = meta;
-  return Array.from({ length: meta.frames }, (_, i) => {
+  const at = (i: number) => ({
+    left: (i % cols) * w,
+    top: Math.floor(i / cols) * h,
+  });
+  const grey = Array.from({ length: meta.frames }, (_, i) => {
     const frame = new Float32Array(w * h);
-    const left = (i % cols) * w;
-    const top = Math.floor(i / cols) * h;
+    const { left, top } = at(i);
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++)
         frame[y * w + x] = data[(top + y) * info.width + left + x];
     return { data: frame, w, h };
   });
+  return {
+    ...meta,
+    grey,
+    picture: (i) =>
+      sharp(file)
+        .extract({ ...at(i), width: w, height: h })
+        .png()
+        .toBuffer(),
+  };
+}
+
+function video(meta: Video): Moving {
+  const { width: w, height: h } = meta;
+  const raw = execFileSync(
+    "ffmpeg",
+    [
+      ...["-v", "error", "-i", join(ROOT, "public", meta.src)],
+      ...["-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+    ],
+    { maxBuffer: 2 ** 31 - 1 }
+  );
+  // Back onto black: a video is drawn on the guide's stage.
+  const floor = Math.max(...FORM_CLIP_STAGE) + 1;
+  const size = w * h * 3;
+  if (raw.length !== size * meta.frames)
+    throw new Error(`${meta.src}: not ${meta.frames} frames of ${w}x${h}`);
+  const grey = Array.from({ length: meta.frames }, (_, i) => {
+    const frame = new Float32Array(w * h);
+    for (let p = 0, at = i * size; p < frame.length; p++, at += 3) {
+      const value = 0.299 * raw[at] + 0.587 * raw[at + 1] + 0.114 * raw[at + 2];
+      frame[p] = value <= floor ? 0 : value;
+    }
+    return { data: frame, w, h };
+  });
+  return {
+    frames: meta.frames,
+    frameWidth: w,
+    frameHeight: h,
+    grey,
+    picture: (i) =>
+      sharp(raw.subarray(i * size, (i + 1) * size), {
+        raw: { width: w, height: h, channels: 3 },
+      })
+        .png()
+        .toBuffer(),
+    video: meta,
+  };
 }
 
 function bounds({ data, w, h }: Grey) {
@@ -99,7 +172,7 @@ function bounds({ data, w, h }: Grey) {
   return { x0, y0, x1, y1 };
 }
 
-/** Mean difference between a stage and a flipbook frame laid on it. */
+/** Mean difference between a stage and a moving frame laid on it. */
 function difference(stage: Grey, frame: Grey, fit: Fit): number {
   let sum = 0;
   for (let y = 0; y < SIDE; y++) {
@@ -167,6 +240,9 @@ function fitTo(pairs: [Grey, Grey][]): Fit {
  *  order round the loop, spread out where a hold looks the same all along. */
 function assign(costs: number[][], frames: number): number[] {
   const even = frames / costs.length;
+  // The same pull towards even spacing however many frames a rep has: it
+  // was set on the flipbooks' 34.
+  const pull = 0.012 * (34 / frames) ** 2;
   let best: { total: number; at: number[] } | null = null;
   for (let first = 0; first < frames; first++) {
     let row = new Map([[first, { total: costs[0][first], at: [first] }]]);
@@ -175,7 +251,7 @@ function assign(costs: number[][], frames: number): number[] {
       for (const [k, path] of row)
         for (let j = k + 2; j < first + frames - 1; j++) {
           const total =
-            path.total + costs[beat][j % frames] + 0.012 * (j - k - even) ** 2;
+            path.total + costs[beat][j % frames] + pull * (j - k - even) ** 2;
           const known = next.get(j);
           if (!known || total < known.total)
             next.set(j, { total, at: [...path.at, j] });
@@ -183,7 +259,7 @@ function assign(costs: number[][], frames: number): number[] {
       row = next;
     }
     for (const [k, path] of row) {
-      const total = path.total + 0.012 * (first + frames - k - even) ** 2;
+      const total = path.total + pull * (first + frames - k - even) ** 2;
       if (!best || total < best.total) best = { total, at: path.at };
     }
   }
@@ -196,7 +272,7 @@ const review: {
   drawings: string[];
   box: number[];
   beats: number[];
-  meta: Meta;
+  moving: Moving;
 }[] = [];
 const ids = readdirSync(dir, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
@@ -213,17 +289,20 @@ for (const id of ids) {
     );
     continue;
   }
-  const meta: Meta = JSON.parse(
-    readFileSync(join(dir, id, "frames.json"), "utf8")
-  );
+  const read = (name: string) =>
+    JSON.parse(readFileSync(join(dir, id, name), "utf8"));
+  // A lift with both plays the video: twice the frames, a quarter the size.
+  const moving = existsSync(join(dir, id, "clip.json"))
+    ? video(read("clip.json"))
+    : await flipbook(read("frames.json"));
   const stills = await Promise.all(
     drawings.map((path) => still(join(ROOT, "public", path)))
   );
-  const frames = await flipbook(meta);
-  // The flipbook starts on the card's drawing. Its other end is about half
+  const frames = moving.grey;
+  // The rep starts on the card's drawing. Its other end is about half
   // way round: the drawing it lies on best there is the second pair.
   const rough = fitTo([[stills[card], frames[0]]]);
-  const turn = frames[Math.round(meta.frames / 2)];
+  const turn = frames[Math.round(moving.frames / 2)];
   const ends = stills
     .map((s, i) => ({ i, d: difference(s, turn, rough) }))
     .sort((a, b) => a.d - b.d);
@@ -232,17 +311,20 @@ for (const id of ids) {
     [stills[ends[0].i], turn],
   ]);
   const costs = stills.map((s) => frames.map((f) => difference(s, f, fit)));
-  const beats = assign(costs, meta.frames);
+  const beats = assign(costs, moving.frames);
   const box = [
     fit.x / SIDE,
     fit.y / SIDE,
-    (meta.frameWidth * fit.scale) / SIDE,
-    (meta.frameHeight * fit.scale) / SIDE,
+    (moving.frameWidth * fit.scale) / SIDE,
+    (moving.frameHeight * fit.scale) / SIDE,
   ].map((n) => Math.round(n * 1e4) / 1e4);
+  const clip = moving.video
+    ? `, video: { src: ${JSON.stringify(moving.video.src)}, frames: ${moving.frames}, fps: ${moving.video.fps} }`
+    : "";
   rows.push(
-    `  ${JSON.stringify(id)}: { box: { left: ${box[0]}, top: ${box[1]}, width: ${box[2]}, height: ${box[3]} }, beats: [${beats.join(", ")}] },`
+    `  ${JSON.stringify(id)}: { box: { left: ${box[0]}, top: ${box[1]}, width: ${box[2]}, height: ${box[3]} }, beats: [${beats.join(", ")}]${clip} },`
   );
-  review.push({ drawings, box, beats, meta });
+  review.push({ drawings, box, beats, moving });
   console.log(
     `${id.padEnd(24)} beats ${beats.join(" ").padEnd(20)} off by ${beats
       .map((k, i) => costs[i][k].toFixed(1))
@@ -255,15 +337,17 @@ writeFileSync(
   file,
   await formatGenerated(
     file,
-    `/* GENERATED by scripts/art/form-motion.ts from the flipbooks and the form
-   frames. Do not edit by hand: re-run the script when either changes. */
+    `/* GENERATED by scripts/art/form-motion.ts from the moving reps and the
+   form frames. Do not edit by hand: re-run the script when either changes. */
 
-/** How a lift's flipbook lies on the form guide's stage. */
+/** How a lift's moving rep lies on the form guide's stage. */
 export interface FormMotionFit {
-  /** The flipbook frame on the square stage, as shares of its side. */
+  /** Its frame on the square stage, as shares of the stage's side. */
   box: { left: number; top: number; width: number; height: number };
-  /** The flipbook frame showing each of the guide's six positions. */
+  /** The frame showing each of the guide's six positions. */
   beats: readonly number[];
+  /** The video it plays; without one, its flipbook in heroMotion.data.ts. */
+  video?: { src: string; frames: number; fps: number };
 }
 
 export const FORM_MOTION: Readonly<Record<string, FormMotionFit>> = {
@@ -275,10 +359,10 @@ ${rows.join("\n")}
 
 if (values.review) {
   // Each lift: the six drawings, the frames chosen, and the two laid over
-  // each other (red the drawing alone, green the flipbook alone).
+  // each other (red the drawing alone, green the moving frame alone).
   const cell = 170;
   const layers: OverlayOptions[] = [];
-  for (const [r, { drawings, box, beats, meta }] of review.entries()) {
+  for (const [r, { drawings, box, beats, moving }] of review.entries()) {
     for (let i = 0; i < 6; i++) {
       const drawn = await sharp(join(ROOT, "public", drawings[i]))
         .flatten({ background: "#000" })
@@ -288,13 +372,7 @@ if (values.review) {
       const k = beats[i];
       const w = Math.round(box[2] * cell);
       const h = Math.round(box[3] * cell);
-      const cut = await sharp(join(ROOT, "public", meta.src))
-        .extract({
-          left: (k % meta.cols) * meta.frameWidth,
-          top: Math.floor(k / meta.cols) * meta.frameHeight,
-          width: meta.frameWidth,
-          height: meta.frameHeight,
-        })
+      const cut = await sharp(await moving.picture(k))
         .resize(w, h, { fit: "fill" })
         .png()
         .toBuffer();

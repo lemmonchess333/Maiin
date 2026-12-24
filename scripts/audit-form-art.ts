@@ -4,16 +4,15 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { EXERCISES } from "../src/lib/exercises";
 import { FORM_ARTWORK } from "../src/lib/formArtwork";
-import { APPROVED_FORM_ART_RELEASES } from "../src/lib/formArtReleases.data";
+import { FORM_ART_RELEASES } from "../src/lib/formArtReleases.data";
 import { getAuthoredBeats } from "../src/lib/bodyRig";
 import { validateOwnerArtworkRelease } from "../src/lib/formArtOwnerRelease";
 import {
   artworkReviewExpectation,
   validateArtworkReview,
 } from "../src/lib/formArtReview";
-import { validateFormArtCompositeRelease } from "../src/lib/formArtComposites";
 import {
-  approvedReleases,
+  releasesInForce,
   readReleaseRecords,
   RELEASES_MODULE,
 } from "./art/form-art-releases";
@@ -26,13 +25,13 @@ export const assetHash = (path: string) =>
 
 const errors: string[] = [];
 let bytes = 0;
-// The approved sets are built from their records, so a record added or
+// The released sets are built from their records, so a record added or
 // corrected without regenerating would not be released, or not as reviewed.
 try {
   if (
     !isDeepStrictEqual(
-      approvedReleases(readReleaseRecords(resolve("."))),
-      APPROVED_FORM_ART_RELEASES
+      releasesInForce(readReleaseRecords(resolve("."))),
+      FORM_ART_RELEASES
     )
   )
     errors.push(
@@ -90,11 +89,6 @@ for (const [id, artwork] of Object.entries(FORM_ARTWORK)) {
             text: sha256,
           })
         ).map((error) => `${id}: ${error}`)
-      );
-      errors.push(
-        ...validateFormArtCompositeRelease(id, review).map(
-          (error) => `${id}: ${error}`
-        )
       );
     } catch (error) {
       errors.push(`${id}: ${String(error)}`);

@@ -7,7 +7,6 @@ const JOB: Record<ProLine["kind"], StatJob> = {
   calories: "nutrition",
   photo_scans: "nutrition",
   typed_scans: "nutrition",
-  paces: "running",
   race_plan: "running",
 };
 

@@ -1,0 +1,142 @@
+{
+  "exerciseId": "weighted-push-ups",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 1030,
+  "height": 721,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/weighted-push-ups/1.webp",
+    "sha256": "308ca48ad95b30855abcf289d5c324a21adcdd14aaa81915581b5f2bd330ea69"
+  },
+  "cueSha256": "9610d9d2c2cbd5f748b61579341543eb7f5a41ddc23a5f0edf4473375041eb17",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/weighted-push-ups/1.webp",
+      "sha256": "308ca48ad95b30855abcf289d5c324a21adcdd14aaa81915581b5f2bd330ea69",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/weighted-push-ups/2026-12-24-redraw/1.webp",
+        "sha256": "025ce13e8b7a70aac3468b088dcdf3f8a5b5779c9a1a02ea0b9c16d7d82d242a"
+      }
+    },
+    {
+      "path": "form-frames/weighted-push-ups/2.webp",
+      "sha256": "e5e29aae3b23ed0259d14fa06f82ee370d2c476ce623ad2b1b2fb87a318f789c",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/weighted-push-ups/2026-12-24-redraw/2.webp",
+        "sha256": "08b0b099b4e4f7c2b53238fcd87254e1ec770987a830e92e3e91c95e2580124e"
+      }
+    },
+    {
+      "path": "form-frames/weighted-push-ups/3.webp",
+      "sha256": "bfdf4f399d6ebbbfd51907f98fb6f43006c8699e951282e04a1603dcd59f9f13",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/weighted-push-ups/2026-12-24-redraw/4.webp",
+        "sha256": "6729536e277769cf9772da902ec05d17fa98a847b887afb9e8578b8efd60fd93"
+      }
+    },
+    {
+      "path": "form-frames/weighted-push-ups/4.webp",
+      "sha256": "bfdf4f399d6ebbbfd51907f98fb6f43006c8699e951282e04a1603dcd59f9f13",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/weighted-push-ups/2026-12-24-redraw/4.webp",
+        "sha256": "6729536e277769cf9772da902ec05d17fa98a847b887afb9e8578b8efd60fd93"
+      }
+    },
+    {
+      "path": "form-frames/weighted-push-ups/5.webp",
+      "sha256": "bb70956525652fa5ad01cb516b8aeeeb4d359fe53bee3ba591d2a2cbafd18a99",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/weighted-push-ups/2026-12-24-redraw/3.webp",
+        "sha256": "1ac75a5f42ca756cd6f62b9c4804f915c113d302b355e73e7329d6730328fdd3"
+      }
+    },
+    {
+      "path": "form-frames/weighted-push-ups/6.webp",
+      "sha256": "308ca48ad95b30855abcf289d5c324a21adcdd14aaa81915581b5f2bd330ea69",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/weighted-push-ups/2026-12-24-redraw/1.webp",
+        "sha256": "025ce13e8b7a70aac3468b088dcdf3f8a5b5779c9a1a02ea0b9c16d7d82d242a"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "The frames were put in the order the six steps read."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-22/weighted-push-ups.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-09-22/weighted-push-ups.json"
+  }
+}

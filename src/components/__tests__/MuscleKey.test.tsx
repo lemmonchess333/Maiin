@@ -43,6 +43,17 @@ describe("MuscleKey", () => {
     expect(s.style.background).toContain(rgb(THEME.liftingLight));
   });
 
+  it("takes the drawings' own two purples beside a drawing", () => {
+    // The drawings are painted in a deeper and a paler purple than the
+    // interface's; two dots in the interface's pair read as one colour.
+    const { container } = render(
+      <MuscleKey primary={["Quads"]} secondary={["Glutes"]} drawing />
+    );
+    const [p, s] = swatches(container);
+    expect(p.style.background).toContain(rgb(THEME.drawingMain));
+    expect(s.style.background).toContain(rgb(THEME.drawingHelping));
+  });
+
   it("hatches the secondary swatch where the art hatches", () => {
     // Supplied card art hatches its secondaries. A solid dot beside a
     // striped muscle is a key describing something that is not there.

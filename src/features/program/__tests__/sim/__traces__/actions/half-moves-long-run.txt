@@ -37,13 +37,13 @@ w7 2026-04-20  build, plan week 7 of 14  counted 3/3  plan 203 min, long 16.0 km
   ran     Wed time_trial_5k 9.1 km/48 min 5:15 · Fri easy_60 9.9 km/60 min 6:05 [on target] · Sun long_16k 16.0 km/98 min 6:07 [on target]
   week    205 min · 34.9 km · easy 89% · longest ×1.14 the month's
   runner  VDOT 41.82 · fitness 169 min · easy own 5:49–6:32, prescribed 5:45–6:28
-w8 2026-04-27  build, plan week 8 of 14  counted 0/3  plan 126 min, long 0.0 km, quality 1
-  planned Wed:hills_6x60s · Fri:easy_50 · Sun:easy_40
+w8 2026-04-27  build, plan week 8 of 14  counted 0/3  plan 159 min, long 12.0 km, quality 1
+  planned Wed:hills_6x60s · Fri:easy_50 · Sun:long_12k
   week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
   runner  VDOT 41.01 · fitness 143 min
   · 2026-04-29: skipped the hills_6x60s
   · 2026-05-01: skipped the easy_50
-  · 2026-05-03: skipped the easy_40
+  · 2026-05-03: skipped the long_12k
 w9 2026-05-04  build, plan week 9 of 14  counted 2/3  plan 143 min, long 12.0 km, quality 0
   planned Wed:easy_30 · Fri:easy_40 · Sun:long_12k
   ran     Fri easy_40 6.5 km/40 min 6:10 [on target] · Sun long_12k 12.0 km/73 min 6:07 [on target]

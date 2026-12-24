@@ -399,9 +399,9 @@ export default function FoodHeroCard({
           offers the target that fits it (G1), for every account. With
           nothing to ask, someone losing weight through a race build whose
           running leaves little is offered a slower cut (G2), and then last
-          week's steps against the activity level the
-          target assumes (whole-app grill Q31): an offer of the level they
-          fall in. Phone and Pro only; never on the web. */}
+          week's steps against the activity level the target assumes
+          (whole-app grill Q31): an offer of the level they fall in. The
+          steps' offer is the phone's only; never on the web. */}
       {isToday && (
         <PlanLevelOffer targets={dailyTargets}>
           <RaceCutOffer targets={dailyTargets}>

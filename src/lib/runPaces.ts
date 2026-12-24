@@ -549,7 +549,7 @@ export function raceDistanceKeyFromKm(
 }
 
 /**
- * Pace Insights (Phase 2, Pro) — the adaptive recalibration signal. Compares
+ * Pace Insights (Phase 2) — the adaptive recalibration signal. Compares
  * the VDOT the user's recent efforts IMPLY against their stored benchmark;
  * when the best recent effort diverges by a meaningful margin, returns a
  * suggestion to recalibrate (the user approves — we never silently change
@@ -764,8 +764,8 @@ export interface BenchmarkEffort {
    *  slowdown the heat model predicts for that weather (a share, 0.0375 is
    *  3.75%), which a runner's first paces take off (`firstPacesEfforts`). */
   heatSlowdown?: number;
-  /** Eng3 call 5: run in the first two weeks of running after a break
-   *  (`inFirstWeeksBack`), so it may raise a benchmark and never lowers one
+  /** Eng3 call 5: run too soon after a break (`soonAfterBreak`: three full
+   *  weeks, and all of a longer return), so it may raise a benchmark and never lowers one
    *  (`heatHoldsBenchmark`): the runner was not yet back. */
   backFromBreak?: boolean;
 }
@@ -806,7 +806,7 @@ export function bestEffort(
  * and the benchmark stays. A hot run over it still raises it: it was run
  * with the heat against it. Steeply hilly efforts (`hillyRun`) are held the
  * same way so climbs never lower VDOT while raw pace remains benchmark truth,
- * and so are efforts in the first two weeks back from a break (Eng3 call 5,
+ * and so are efforts in the first three weeks back from a break (Eng3 call 5,
  * `backFromBreak`): the runner is not yet back to what they were.
  * Every reader of the best effort asks this (the pace offer, a runner's first
  * paces, the benchmark the app derives), so a hot, hilly or first-weeks-back

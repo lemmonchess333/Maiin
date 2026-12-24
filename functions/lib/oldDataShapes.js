@@ -514,16 +514,19 @@ function waterShapes(day) {
 function scanUsageShapes(usage) {
   const out = {};
   if (!isPlainObject(usage)) return out;
-  // 4. The monthly counter before F1b's daily one, read as no use today
-  // (functions/lib/aiScanQuota.js:43-46, :121-130).
-  const monthly =
-    has(usage, "count") ||
-    has(usage, "month") ||
-    ["text_ai", "image_ai"].some(
-      (action) => has(usage, action) && !has(usage[action], "day")
-    );
-  if (monthly) bump(out, "scanUsage.monthlyCounter");
-  // Also found: a `timezone` nothing reads (functions/lib/aiScanQuota.js:41).
+  // 4. The monthly counter before F1b's daily one. Nothing reads it.
+  if (has(usage, "count") || has(usage, "month"))
+    bump(out, "scanUsage.monthlyCounter");
+  // 4. A counter each for photos and typed meals, before the one shared
+  // `ai` count of 23 December 2026 (functions/lib/aiScanQuota.js). Nothing
+  // reads one: a count lasts a day, so there is nothing in it to convert.
+  if (
+    ["text_ai", "image_ai", "text_ai_refunds", "image_ai_refunds"].some((key) =>
+      has(usage, key)
+    )
+  )
+    bump(out, "scanUsage.perKindCounters");
+  // Also found: a `timezone` nothing reads.
   if (has(usage, "timezone")) bump(out, "scanUsage.timezone");
   return out;
 }

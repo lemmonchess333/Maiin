@@ -10,20 +10,14 @@ import { useScanButtonOverrides } from "../scanButtonOverrides";
 describe("useScanButtonOverrides — scan gate", () => {
   const onScan = vi.fn();
 
-  it("free account with no photo scans → still opens the scanner, locked", () => {
-    const o = useScanButtonOverrides(0, false, onScan);
+  it("free account → still opens the scanner, locked", () => {
+    const o = useScanButtonOverrides(false, onScan);
     expect(o.onClick).toBe(onScan);
     expect(o.locked).toBe(true);
   });
 
-  it("Pro/trial (unlimited) → opens the scanner, unlocked", () => {
-    const o = useScanButtonOverrides(0, true, onScan);
-    expect(o.onClick).toBe(onScan);
-    expect(o.locked).toBe(false);
-  });
-
-  it("scans remaining → opens the scanner, unlocked", () => {
-    const o = useScanButtonOverrides(3, false, onScan);
+  it("Pro or trial account → opens the scanner, unlocked, whatever is left of the day's reads", () => {
+    const o = useScanButtonOverrides(true, onScan);
     expect(o.onClick).toBe(onScan);
     expect(o.locked).toBe(false);
   });

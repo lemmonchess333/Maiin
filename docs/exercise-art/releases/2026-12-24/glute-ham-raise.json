@@ -1,0 +1,146 @@
+{
+  "exerciseId": "glute-ham-raise",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1188,
+  "height": 1072,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/glute-ham-raise/1.webp",
+    "sha256": "eb825519ffcb81fcaf6a22d02e033f95f1f9d547728ccb26c64759ef61d72b81"
+  },
+  "cueSha256": "fda949db410dbc06afa8d0a10b68dd02673bab3c5e402d7e5a629e2544c3d4b0",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/glute-ham-raise/1.webp",
+      "sha256": "eb825519ffcb81fcaf6a22d02e033f95f1f9d547728ccb26c64759ef61d72b81",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/glute-ham-raise/1.webp",
+        "sha256": "aeafe26f5de0596f2f7e1924a6d0739d8913f3fe90ef7eda8cb314e4406c1df0",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/glute-ham-raise/2.webp",
+      "sha256": "e2943b274cb4f8b1f4c1efd19388e46041ceaf2a52ee7e0831f9f04c635e2043",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/glute-ham-raise/2.webp",
+        "sha256": "3923e3e7ef9c854f96b27f6c03c7395da3a795c9b1ac0cd76a73991a62369983",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/glute-ham-raise/3.webp",
+      "sha256": "3d7474fa9ab5090438a17fb1444b4172210725af6f7df6db56a1901c2a7b5de6",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/glute-ham-raise/3.webp",
+        "sha256": "25460d71f128fbe650039ebc08cf2abf7fddc706ffd5c3428c96673ab1f22dea",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/glute-ham-raise/4.webp",
+      "sha256": "57841459e98139ec6a75e21c76a27d30c0f86ab44e47ce7d4918ccae2338d907",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/glute-ham-raise/4.webp",
+        "sha256": "7f8192aaf1d743090745ce1fd3458c3fe3db3e2951f18c86a0b16cf5991889b7",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/glute-ham-raise/5.webp",
+      "sha256": "3d7474fa9ab5090438a17fb1444b4172210725af6f7df6db56a1901c2a7b5de6",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/glute-ham-raise/5.webp",
+        "sha256": "25460d71f128fbe650039ebc08cf2abf7fddc706ffd5c3428c96673ab1f22dea",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/glute-ham-raise/6.webp",
+      "sha256": "e2943b274cb4f8b1f4c1efd19388e46041ceaf2a52ee7e0831f9f04c635e2043",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/glute-ham-raise/6.webp",
+        "sha256": "3923e3e7ef9c854f96b27f6c03c7395da3a795c9b1ac0cd76a73991a62369983",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-11/glute-ham-raise.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-11/glute-ham-raise.json"
+  }
+}

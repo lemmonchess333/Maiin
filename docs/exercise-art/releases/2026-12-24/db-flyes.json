@@ -1,0 +1,146 @@
+{
+  "exerciseId": "db-flyes",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1536,
+  "height": 1024,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/db-flyes/1.webp",
+    "sha256": "4a384444842145ff0cfd3b8ca539b50d3a64f6ac1bb9891444314471e370c507"
+  },
+  "cueSha256": "760df832fef93f1de23e75a2f61503cccd37c54dee3f2809616a4b363543d25c",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/db-flyes/1.webp",
+      "sha256": "4a384444842145ff0cfd3b8ca539b50d3a64f6ac1bb9891444314471e370c507",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/db-flyes/1.webp",
+        "sha256": "8566b8132276a66d97589e7b723667e364c494c7e273b50156c69cc09029d2a9",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/db-flyes/2.webp",
+      "sha256": "555d083357dcdb33f1fea80c3bf4e7ad9c8c5e0dc097b49654145d1d700639b6",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/db-flyes/2.webp",
+        "sha256": "65a55709a5a21ecc4b2bf4c05355edef302ce8e0516190c3131576bc9dc1587d",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/db-flyes/3.webp",
+      "sha256": "23c05f8cf90a0033a79c196360b6c270b68d1b059751cf7f27062d810c603f52",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/db-flyes/3.webp",
+        "sha256": "72502eea7335014fb35b4ddfbb067ea9a2c896a4896b261ff5d1dafe6887312a",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/db-flyes/4.webp",
+      "sha256": "23c05f8cf90a0033a79c196360b6c270b68d1b059751cf7f27062d810c603f52",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/db-flyes/4.webp",
+        "sha256": "72502eea7335014fb35b4ddfbb067ea9a2c896a4896b261ff5d1dafe6887312a",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/db-flyes/5.webp",
+      "sha256": "555d083357dcdb33f1fea80c3bf4e7ad9c8c5e0dc097b49654145d1d700639b6",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/db-flyes/5.webp",
+        "sha256": "65a55709a5a21ecc4b2bf4c05355edef302ce8e0516190c3131576bc9dc1587d",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/db-flyes/6.webp",
+      "sha256": "4a384444842145ff0cfd3b8ca539b50d3a64f6ac1bb9891444314471e370c507",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/db-flyes/6.webp",
+        "sha256": "8566b8132276a66d97589e7b723667e364c494c7e273b50156c69cc09029d2a9",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-24/db-flyes.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-09-24/db-flyes.json"
+  }
+}

@@ -17,7 +17,6 @@ import {
   type RaceCutAnswers,
   type RaceCutOffer,
 } from "@/lib/raceBuildCut";
-import { useSubscription } from "@/lib/subscription";
 import { resolveBodyWeightUnit } from "@/lib/weightUnits";
 import type { EffectiveTargets } from "./useEffectiveTargets";
 import { goalFieldsBefore } from "./activityLevelSave";
@@ -46,7 +45,6 @@ export function useRaceCutOffer(
   >
 ): UseRaceCutOffer {
   const { user, profile, updateProfile } = useAuth();
-  const { isPro } = useSubscription();
   const uid = user?.uid ?? null;
   const today = useLocalDateKey();
 
@@ -84,10 +82,9 @@ export function useRaceCutOffer(
             learned,
             today,
             next,
-            taperPausesCut: isPro,
           })
         : null,
-    [building, profile, target, learned, today, next, isPro]
+    [building, profile, target, learned, today, next]
   );
 
   /** What was answered before. Read only with something to ask. */

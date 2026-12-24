@@ -1,0 +1,147 @@
+{
+  "exerciseId": "bayesian-cable-curl",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 990,
+  "height": 1056,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/bayesian-cable-curl/1.webp",
+    "sha256": "e98ec17b332665f46fdd6bd7dd35e342873489c554992fb1675122cd3b310312"
+  },
+  "cueSha256": "e1e3d66ea2bb18369f5c646e6382796b1dd1650f33cbf926f0d2c46591080f53",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/bayesian-cable-curl/1.webp",
+      "sha256": "e98ec17b332665f46fdd6bd7dd35e342873489c554992fb1675122cd3b310312",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bayesian-cable-curl/1.webp",
+        "sha256": "4a48ad2a7e7609980f5bea77055b64e98f13a337c9e7b1b4d630ed24354a18e4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bayesian-cable-curl/2.webp",
+      "sha256": "141b5853b35c663d29e4a56b4176e5979881705bd1998a3c2ed2bcaa55e5dc47",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bayesian-cable-curl/2.webp",
+        "sha256": "1fee004debae2ed4b075debe62e034685c062cf9d556e075aa1fa8536bb7de16",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bayesian-cable-curl/3.webp",
+      "sha256": "d377d1f2cf121abf91ed0d581c3b8870865a769c8c0f9313164359aa81729a0e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bayesian-cable-curl/3.webp",
+        "sha256": "36d9648ef887855ba30f216c8d1f2fc1cd7de721fd8a9b8b0138406e79e078fa",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bayesian-cable-curl/4.webp",
+      "sha256": "d377d1f2cf121abf91ed0d581c3b8870865a769c8c0f9313164359aa81729a0e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bayesian-cable-curl/4.webp",
+        "sha256": "36d9648ef887855ba30f216c8d1f2fc1cd7de721fd8a9b8b0138406e79e078fa",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bayesian-cable-curl/5.webp",
+      "sha256": "141b5853b35c663d29e4a56b4176e5979881705bd1998a3c2ed2bcaa55e5dc47",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bayesian-cable-curl/5.webp",
+        "sha256": "1fee004debae2ed4b075debe62e034685c062cf9d556e075aa1fa8536bb7de16",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/bayesian-cable-curl/6.webp",
+      "sha256": "e98ec17b332665f46fdd6bd7dd35e342873489c554992fb1675122cd3b310312",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/bayesian-cable-curl/6.webp",
+        "sha256": "4a48ad2a7e7609980f5bea77055b64e98f13a337c9e7b1b4d630ed24354a18e4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "The weight stack rests at the bottom in the first position and rises from there."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-04/bayesian-cable-curl.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-04/bayesian-cable-curl.json"
+  }
+}

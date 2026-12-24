@@ -319,23 +319,18 @@ describe(`"Keep" hides the offer for ${STEP_OFFER_DISMISS_DAYS} days`, () => {
 });
 
 describe("where steps can change the target", () => {
-  it("only for Pro, on the formula's target, with no number of its own", () => {
-    const pro = { isPro: true, adaptiveSource: "formula" as const };
-    expect(stepsFeedTheTarget({ ...pro, manualTarget: false })).toBe(true);
-    // Free: Q45 makes the body's data adjusting things Pro.
+  it("only on the formula's target, with no number of its own", () => {
     expect(
-      stepsFeedTheTarget({ ...pro, isPro: false, manualTarget: false })
-    ).toBe(false);
+      stepsFeedTheTarget({ adaptiveSource: "formula", manualTarget: false })
+    ).toBe(true);
     // A learned target already follows what the person burns.
     expect(
-      stepsFeedTheTarget({
-        ...pro,
-        adaptiveSource: "learned",
-        manualTarget: false,
-      })
+      stepsFeedTheTarget({ adaptiveSource: "learned", manualTarget: false })
     ).toBe(false);
     // A manual target ignores the level.
-    expect(stepsFeedTheTarget({ ...pro, manualTarget: true })).toBe(false);
+    expect(
+      stepsFeedTheTarget({ adaptiveSource: "formula", manualTarget: true })
+    ).toBe(false);
   });
 });
 

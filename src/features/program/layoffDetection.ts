@@ -276,55 +276,69 @@ export function layoffFromRuns(
   return absenceFromDays(runSessionDays(runs), todayKey).layoff;
 }
 
-/**
- * Eng3 call 5 (running 13): the Mondays of the weeks a runner came back in
- * after a break, oldest first. A break is `LAYOFF_GAP_DAYS` or more between
- * runs, the line the app's `gap` already draws, and under
- * `LAYOFF_DETRAINED_DAYS`: a longer one is a return the plan climbs back
- * from (`comingBackOn`), with no time trial in its first three full weeks.
- * The week of the first run after each break, and the week of
- * `asOfKey` while the runner is away on one (they come back in it).
- */
-export function breakReturnWeekKeys(
+/** A break between runs, by the first day back. */
+export interface BreakBetweenRuns {
+  /** The day of the first run after it, or the day asked about while the
+   *  runner is still away. */
+  back: string;
+  daysOff: number;
+}
+
+/** Every break of `LAYOFF_GAP_DAYS` or more between runs, oldest first, the
+ *  one the runner is still away on by `asOfKey` among them. */
+export function breaksBetween(
   days: readonly string[],
   asOfKey: string
-): string[] {
+): BreakBetweenRuns[] {
   const dates = [...new Set(days.filter((d) => d <= asOfKey))].sort();
-  const isBreak = (from: string, to: string) => {
-    const away = wholeDaysTo(from, to);
-    return away >= LAYOFF_GAP_DAYS && away < LAYOFF_DETRAINED_DAYS;
-  };
-  const weeks: string[] = [];
-  for (let i = 1; i < dates.length; i++)
-    if (isBreak(dates[i - 1], dates[i]))
-      weeks.push(localWeekKey(parseLocalDate(dates[i])));
-  const last = dates[dates.length - 1];
-  if (last !== undefined && isBreak(last, asOfKey))
-    weeks.push(localWeekKey(parseLocalDate(asOfKey)));
-  return [...new Set(weeks)];
+  return dates.flatMap((lastRun, i) => {
+    const back = dates[i + 1] ?? asOfKey;
+    const daysOff = wholeDaysTo(lastRun, back);
+    return daysOff >= LAYOFF_GAP_DAYS ? [{ back, daysOff }] : [];
+  });
 }
 
-/** The break returns (`breakReturnWeekKeys`) of a runner's saved runs. */
-export function breakReturnWeeksFromRuns(
-  runs: readonly DatedRun[],
-  asOfKey: string
-): string[] {
-  return breakReturnWeekKeys(runSessionDays(runs), asOfKey);
-}
+/** Full weeks back before an effort says what a runner can do. A Tropos
+ *  heuristic. */
+const SOON_AFTER_WEEKS = 3;
 
-/** Eng3 call 5: whether week `weekKey` (a Monday) is one of the first two
- *  weeks of running after a break: the week the runner came back in, or
- *  the week after it. */
-export function inFirstWeeksBack(
-  returnWeeks: readonly string[],
+/**
+ * Eng3 call 5: whether week `weekKey` (a Monday) is too soon after a break
+ * to judge the runner by: the first three full weeks back, and all of a
+ * longer return. The plan holds no time trial then (`trialWaits`), and an
+ * effort run then may raise their paces and never lowers them
+ * (`benchmarkEfforts`).
+ */
+export function soonAfterBreak(
+  { back, daysOff }: BreakBetweenRuns,
   weekKey: string
 ): boolean {
-  return returnWeeks.some(
-    (back) =>
-      weekKey === back ||
-      weekKey === localDateString(addLocalDays(parseLocalDate(back), 7))
+  const monday = localWeekKey(parseLocalDate(back));
+  if (weekKey < monday) return false;
+  const firstFull = back === monday ? monday : shiftDays(monday, 7);
+  return (
+    wholeWeeksBetween(firstFull, weekKey) < SOON_AFTER_WEEKS ||
+    wholeWeeksBetween(returnStarts(back), weekKey) < returnWeeks(daysOff)
   );
 }
+
+/** Whether week `weekKey` waits for its time trial: too soon after the
+ *  return the plan is built for, or after a break in the runs read that
+ *  missed no planned run and so is no return. */
+export const trialWaits = (
+  comingBack: ComingBack | null | undefined,
+  breaks: readonly BreakBetweenRuns[],
+  weekKey: string
+): boolean =>
+  [...(comingBack ? [comingBack] : []), ...breaks].some((one) =>
+    soonAfterBreak(one, weekKey)
+  );
+
+/** The breaks between a runner's saved runs (`breaksBetween`). */
+export const breaksInRuns = (
+  runs: readonly DatedRun[],
+  asOfKey: string
+): BreakBetweenRuns[] => breaksBetween(runSessionDays(runs), asOfKey);
 
 /*
  * A2 (23 December 2026): which breaks the plan climbs back from.
@@ -496,33 +510,35 @@ export function runsForReturn(
   return marked.length === 0 ? (runs ?? []) : [...(runs ?? []), ...marked];
 }
 
-/** A run this short, and under half the shortest run the person's plan
- *  gives them, tries a leg out and ends no break: five minutes on day 24
- *  gave a marathoner back their whole week. Someone whose planned runs are
- *  10 minutes is back with a run of five. Tropos heuristics. */
+/** A run this short, and under half the person's usual run, tries a leg out
+ *  and ends no break: five minutes on day 24 gave a marathoner back their
+ *  whole week. Someone whose runs are 10 minutes is back with a run of five.
+ *  Their usual run is the middle one of the runs before it, not the plan's:
+ *  a return shortens the plan's own to 20 minutes, and 12 then read as back.
+ *  Tropos heuristics. */
 const TEST_JOG_MINUTES = 15;
 const TEST_JOG_SHARE = 0.5;
 
 /** The runs that end a break, or start one: all that count, but a test jog
- *  (`TEST_JOG_MINUTES`). */
-function runsThatCount(
-  runs: readonly DatedRun[],
-  record: PlannedRunsRecord | null | undefined
-): DatedRun[] {
-  const planned = record
-    ? plannedRunsOf(record).flatMap(({ run }) => {
-        const id = run.userOverride ?? run.templateId;
-        const template = RUN_TEMPLATES.find((t) => t.id === id);
-        return template && template.type !== "race"
-          ? [template.estimatedDuration]
-          : [];
-      })
-    : [];
-  const shortest = planned.length > 0 ? Math.min(...planned) : 0;
-  const least = Math.min(TEST_JOG_MINUTES, shortest * TEST_JOG_SHARE);
-  return eligibleRuns(runs).filter(
-    (run) => run.duration === undefined || run.duration >= least * 60
-  );
+ *  (`TEST_JOG_MINUTES`). Oldest first. */
+function runsThatCount(runs: readonly DatedRun[]): DatedRun[] {
+  const counted: DatedRun[] = [];
+  const lengths: number[] = [];
+  for (const run of [...eligibleRuns(runs)].sort((a, b) =>
+    a.date!.localeCompare(b.date!)
+  )) {
+    const usual = [...lengths].sort((a, b) => a - b)[
+      Math.floor(lengths.length / 2)
+    ];
+    const least = Math.min(
+      TEST_JOG_MINUTES * 60,
+      (usual ?? 0) * TEST_JOG_SHARE
+    );
+    if (run.duration !== undefined && run.duration < least) continue;
+    counted.push(run);
+    if (run.duration !== undefined) lengths.push(run.duration);
+  }
+  return counted;
 }
 
 /** What the person was running up to `lastRun`, the break's first day off
@@ -570,18 +586,19 @@ const mostOf = (a: RunningBefore, b: RunningBefore): RunningBefore => ({
  * own record of what was missed.
  *
  * A second break before the first return is over starts from what was left
- * of it: a day back running has paid for a day off, and the rest is added
- * to the new days off. So a return is never eased less for being broken.
+ * of it: a day back running has paid for a day off. Ten days or more off are
+ * added to that. A week off is not, and a week off on its own leaves nothing
+ * behind it: someone who keeps their Sunday long run through three busy
+ * weeks has a week off three times, not three weeks off.
  */
 export function comingBackOn(
   runs: readonly DatedRun[],
   asOfKey: string,
   record: PlannedRunsRecord | null | undefined
 ): ComingBack | null {
-  const read = runsThatCount(
-    runsForReturn(runs, asOfKey, record),
-    record
-  ).filter((run) => run.date! <= asOfKey);
+  const read = runsThatCount(runsForReturn(runs, asOfKey, record)).filter(
+    (run) => run.date! <= asOfKey
+  );
   const dates = [...new Set(read.map((run) => run.date!))].sort();
   const stored = record?.runPlan?.comingBack;
   const kept =
@@ -593,13 +610,12 @@ export function comingBackOn(
       : null;
   let coming: ComingBack | null =
     kept && !dates.includes(kept.lastRun)
-      ? // The break is older than the runs read. The day back is the first
-        // run's, where the plan was built while they were still away.
-        { ...kept, back: dates.find((day) => day >= kept.back) ?? asOfKey }
+      ? keptReturn(kept, dates, asOfKey)
       : null;
   dates.forEach((lastRun, i) => {
     if (kept && lastRun < kept.lastRun) return;
-    const back = dates[i + 1] ?? asOfKey;
+    const next = dates[i + 1];
+    const back = next ?? asOfKey;
     const days = wholeDaysTo(lastRun, back);
     const isKept = kept?.lastRun === lastRun;
     if (
@@ -608,8 +624,8 @@ export function comingBackOn(
     )
       return;
     const left = isKept
-      ? kept.daysOff - wholeDaysTo(kept.lastRun, kept.back)
-      : coming
+      ? (kept.left ?? 0)
+      : coming && coming.daysOff >= SHORT_BREAK_DAYS
         ? Math.max(0, coming.daysOff - wholeDaysTo(coming.back, lastRun))
         : 0;
     const before = runningBefore(read, lastRun);
@@ -621,11 +637,35 @@ export function comingBackOn(
     coming = {
       lastRun,
       back,
-      daysOff: days + left,
+      daysOff: days < SHORT_BREAK_DAYS ? Math.max(days, left) : days + left,
       before: mostOf(before, earlier),
+      ...(left > 0 && { left }),
+      ...(next === undefined && { isAway: true }),
     };
   });
   return coming && shapesWeekOf(coming, asOfKey) ? coming : null;
+}
+
+/** A return whose break is older than the runs read. Its day back stands
+ *  once they have run on it: read from the runs, it became the oldest of
+ *  the latest 20 and moved on a week every week, and a return of four weeks
+ *  never ended. Stored while they were still away, it moves on to the first
+ *  run since, and the days off with it. */
+function keptReturn(
+  kept: ComingBack,
+  dates: readonly string[],
+  asOfKey: string
+): ComingBack {
+  const { isAway, ...rest } = kept;
+  if (!isAway) return kept;
+  const next = dates.find((day) => day >= kept.back);
+  const back = next ?? asOfKey;
+  return {
+    ...rest,
+    back,
+    daysOff: kept.daysOff + wholeDaysTo(kept.back, back),
+    ...(next === undefined && { isAway: true }),
+  };
 }
 
 /*
@@ -660,16 +700,24 @@ export const returnWeeks = (daysOff: number): number =>
     ? 1
     : Math.min(MOST_RETURN_WEEKS, Math.floor(daysOff / 7) + 1);
 
-/** Whether a return says anything of the week of `dayKey`: through its own
- *  weeks, and for as long after them as they sit in the month the plan's
- *  climb is read from, whose short weeks would hold it back
- *  (`RECENT_RUN_DAYS`). */
-export const shapesWeekOf = (comingBack: ComingBack, dayKey: string) =>
+const weeksSince = (comingBack: ComingBack, dayKey: string) =>
   wholeWeeksBetween(
     returnStarts(comingBack.back),
     localWeekKey(parseLocalDate(dayKey))
-  ) <
-  returnWeeks(comingBack.daysOff) + RECENT_RUN_DAYS / 7;
+  ) - returnWeeks(comingBack.daysOff);
+
+/** Whether the return's short weeks sit in the month the plan's climb is
+ *  read from in the week of `dayKey` (`RECENT_RUN_DAYS`), or it is one of
+ *  them: they would hold the climb back. */
+export const holdsClimbOf = (comingBack: ComingBack, dayKey: string) =>
+  weeksSince(comingBack, dayKey) < RECENT_RUN_DAYS / 7;
+
+/** Whether a return says anything of the week of `dayKey`: through its own
+ *  weeks and two months after them. The climb steps on from the short weeks
+ *  for as long as that, a few minutes under the plan's, and a 5K runner on
+ *  six runs lost a session to it six weeks after one week off. */
+export const shapesWeekOf = (comingBack: ComingBack, dayKey: string) =>
+  weeksSince(comingBack, dayKey) < (2 * RECENT_RUN_DAYS) / 7;
 
 /** A return as the generators take it (`readReturn`). */
 export interface ReturnRead {

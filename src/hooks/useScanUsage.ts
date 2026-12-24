@@ -7,46 +7,35 @@ import { useSubscription } from "@/lib/subscription";
 import { DAILY_AI_LIMITS } from "@/lib/subscription";
 
 /**
- * F1b — per-action daily AI scan usage hook.
+ * How many of the day's AI reads the account has used.
  *
- * Reads `scanUsage/{uid}` which the server writes to via
- * `functions/lib/aiScanQuota.js`. The doc shape is
- *   {
- *     text_ai:  { day: "YYYY-MM-DD", count: number },
- *     image_ai: { day: "YYYY-MM-DD", count: number },
- *   }
+ * Reads `scanUsage/{uid}`, which the server writes
+ * (`functions/lib/aiScanQuota.js`):
+ *   { ai: { day: "YYYY-MM-DD", count: number } }
  * where `day` is the UTC day the count belongs to (src/lib/scanQuotaDay.ts
- * says why it is UTC).
+ * says why it is UTC). One count: a photo, a label and a typed meal each
+ * use one read.
  *
- * Default action is `image_ai` to preserve the original
- * single-counter call sites (Food page Scan Meal button). New
- * callers that want the text-AI counter pass `"text_ai"` explicitly.
- *
- * `isUnlimited` is true when the user is Pro OR trialing. Free users
- * see a per-action cap; the `limit === 0` case (free + image_ai)
- * is how callers detect Pro-only features without having to
- * duplicate the tier check.
+ * Pro has a limit too, so this never says "unlimited". It did until 23
+ * December 2026, and every line written for a person running low was hidden
+ * from the only people who could run low.
  *
  * All concurrent callers for the same `uid` share one ref-counted
- * `onSnapshot` listener (e.g. `AiUsageSection` reads both `text_ai` and
- * `image_ai`), and tiers with `limit === 0` skip attaching a listener
- * entirely so free accounts don't pay a live Firestore subscription for
- * an unusable counter.
+ * `onSnapshot` listener, and a plan with a limit of 0 attaches none, so a
+ * free account doesn't pay a live Firestore subscription for a counter it
+ * cannot use.
  */
-export type AiAction = "text_ai" | "image_ai";
-
 export interface ScanUsage {
   used: number;
+  /** Reads a day on the account's plan. 0 = AI is not on this plan. */
   limit: number;
   remaining: number;
   loading: boolean;
   /** When the counter resets: the next 00:00 UTC, which is rarely the
    *  person's own midnight. Show it as a time of day. */
   resetDate: Date;
-  /** True when user has Pro-equivalent access (paid or trialing). */
-  isUnlimited: boolean;
-  /** Which counter this hook instance is tracking. */
-  action: AiAction;
+  /** Pro access, paid or trialing. */
+  isPro: boolean;
 }
 
 interface ScanUsageDocState {
@@ -115,36 +104,23 @@ function subscribeUid(uid: string, listener: () => void): () => void {
   };
 }
 
-function readUsedForAction(
-  data: Record<string, unknown> | null,
-  action: AiAction
-): number {
-  if (!data) return 0;
-  const actionState = data[action] as
-    { day?: unknown; count?: unknown } | undefined;
-  if (
-    actionState &&
-    typeof actionState === "object" &&
-    actionState.day === scanQuotaDayKey() &&
-    typeof actionState.count === "number"
-  ) {
-    return actionState.count;
-  }
-  // Stale day or legacy {count, month} shape — treat as
-  // fresh window. Server handles the same way on its next
-  // write so client + server stay in sync.
-  return 0;
+function readUsed(data: Record<string, unknown> | null): number {
+  const state = data?.ai as { day?: unknown; count?: unknown } | undefined;
+  // An earlier day's count is over: the server starts at 0 as well, on its
+  // next write.
+  return state?.day === scanQuotaDayKey() && typeof state.count === "number"
+    ? state.count
+    : 0;
 }
 
 const noopSubscribe = () => () => {};
 const getIdleSnapshot = () => IDLE_STATE;
 
-export function useScanUsage(action: AiAction = "image_ai"): ScanUsage {
+export function useScanUsage(): ScanUsage {
   const uid = useUid();
-  const { isPro, isInTrial } = useSubscription();
-  const isUnlimited = isPro || isInTrial;
-  const tier = isUnlimited ? "pro" : "free";
-  const limit = DAILY_AI_LIMITS[tier][action];
+  const subscription = useSubscription();
+  const isPro = subscription.isPro || subscription.isInTrial;
+  const limit = DAILY_AI_LIMITS[isPro ? "pro" : "free"];
   const activeUid = uid && limit > 0 ? uid : null;
 
   const subscribe = useCallback(
@@ -164,10 +140,7 @@ export function useScanUsage(action: AiAction = "image_ai"): ScanUsage {
     getIdleSnapshot
   );
 
-  const used =
-    activeUid && !docState.loading
-      ? readUsedForAction(docState.data, action)
-      : 0;
+  const used = activeUid && !docState.loading ? readUsed(docState.data) : 0;
 
   return {
     used,
@@ -175,7 +148,6 @@ export function useScanUsage(action: AiAction = "image_ai"): ScanUsage {
     remaining: Math.max(0, limit - used),
     loading: activeUid ? docState.loading : false,
     resetDate: nextScanQuotaReset(),
-    isUnlimited,
-    action,
+    isPro,
   };
 }

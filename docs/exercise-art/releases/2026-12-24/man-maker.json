@@ -1,0 +1,146 @@
+{
+  "exerciseId": "man-maker",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 700,
+  "height": 920,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/man-maker/4.webp",
+    "sha256": "48c827ae0e66b095b9028ab078e34b8794472d33894382ed66a2872e9bb962a2"
+  },
+  "cueSha256": "0fd97b62b792938d85d607cc3f45ad5656fbd20c2b5c99901159e090da867db5",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/man-maker/1.webp",
+      "sha256": "611b97bad034aa121fbeefab040338a290dde6c37683fe6af7f67f0b4179f4b8",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/man-maker/1.webp",
+        "sha256": "e0dd51ac354c36ba2334536467d424986896461ec7cd86aca7f959698523badf",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/man-maker/2.webp",
+      "sha256": "f333f3f56750edd039eea3dcd4b05c8eba23314cc14fd5191a25935648672d32",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/man-maker/2.webp",
+        "sha256": "624aa3d6ef86ae6ea37651e77b2b841ac1038b21ec9d6051961bd836dcacfe98",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/man-maker/3.webp",
+      "sha256": "8539f8832f927de6526231afd0a566e9e72b88fd38ab078518b0e88c3714366f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/man-maker/3.webp",
+        "sha256": "2d40b83660bea15c5aa1e641577ecff7ec685c23dcdd23e9ed98e9c918609a87",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/man-maker/4.webp",
+      "sha256": "48c827ae0e66b095b9028ab078e34b8794472d33894382ed66a2872e9bb962a2",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/man-maker/2026-10-27/4.webp",
+        "sha256": "0c2130a174e0ba15180b46173c277e8d66064a9c8794c4531caad9ebd0c4c84b",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/man-maker/5.webp",
+      "sha256": "7359c4ea8eceb63de338a288e88d92237b62f9e1a7c087e8954c8b05f9bbf69f",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/man-maker/2026-10-27/5.webp",
+        "sha256": "b1c4713631d2b2e2e2f4da2f25f516059cadf879a0d30d5a9a0ec3d870540177",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/man-maker/6.webp",
+      "sha256": "567993546b1e9c1d64d3c66d8981d27953a525c3f8fd4137d4ed03a52a7be9fb",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/man-maker/2026-10-27/6.webp",
+        "sha256": "0e7ee904114221fe82316191746e5ec9f166d30ff533217912f1d1f2b89c319b",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help.",
+    "The planted shoes that two runtime overlays used to draw are now part of frames 5 and 6."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-27/man-maker.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-27/man-maker.json"
+  }
+}
