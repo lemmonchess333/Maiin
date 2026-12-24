@@ -330,9 +330,16 @@ reference at `/dev/ui`):
   skippable from the start (`docs/DESIGN_DECISIONS.md` §14ae).
 - **A session under way** (workout, circuit, run): each fact once, only the set
   in hand boxed, the row's buttons one shape, and progress as one thin line on
-  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). A run's panel is
-  as tall as what it holds, its buttons never scroll away, and the map keeps
-  the runner in the part still showing (§14ag).
+  the thing it measures (`docs/DESIGN_DECISIONS.md` §14af). What belongs to
+  one set is on its row: its plates, and how hard it was, asked in the plan's
+  words ("Reps to spare") under the set in hand and nowhere else. A set not
+  done yet shows a grey tick to press, never an empty square; one that is a
+  best shows the gold trophy. The bar's one button does the next thing, so it
+  starts and stops a hold as it logs a set. A circuit shows the move by name,
+  large, with "Next" above it in a rest and "Then ..." below. A workout rises
+  over the page that started it and goes back down (`WorkoutRise`). A run's
+  panel is as tall as what it holds, its buttons never scroll away, and the
+  map keeps the runner in the part still showing (§14ag).
 - **Maps:** every map built on the dark basemap calls `dressBasemap`
   (`src/lib/basemap.ts`), which lifts its roads and names off the ground.
 - **Wide screens (iPhone Duo):** a touch screen 800 px or wider (`split:`)

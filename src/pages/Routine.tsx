@@ -25,6 +25,7 @@ import { ErrorState } from "../components/ui/ErrorState";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
 import WorkoutSession from "../components/WorkoutSession";
+import WorkoutRise from "../components/workout/WorkoutRise";
 import { keepTitleWhole } from "@/lib/workoutLabels";
 import { recoveryFoodPath } from "@/lib/recoveryFood";
 import { haptic } from "@/lib/haptic";
@@ -326,19 +327,21 @@ function RoutineContent() {
   ) : undefined;
 
   return (
-    <WorkoutSession
-      day={synthDay}
-      dayIndex={ROUTINE_DAY_INDEX}
-      draftScope={routineDraftScope(routine.id)}
-      draftEpoch={ROUTINE_DRAFT_EPOCH}
-      onCompleteDay={handleCompleteRoutine}
-      onClose={() => navigate("/program")}
-      onViewWorkout={(id) =>
-        navigate(`/workout/${encodeURIComponent(id)}`, { replace: true })
-      }
-      onLogFood={() => navigate(recoveryFoodPath("lift"), { replace: true })}
-      completionExtras={templateSyncNotice}
-      resumeDraft={resumeOnOpen}
-    />
+    <WorkoutRise>
+      <WorkoutSession
+        day={synthDay}
+        dayIndex={ROUTINE_DAY_INDEX}
+        draftScope={routineDraftScope(routine.id)}
+        draftEpoch={ROUTINE_DRAFT_EPOCH}
+        onCompleteDay={handleCompleteRoutine}
+        onClose={() => navigate("/program")}
+        onViewWorkout={(id) =>
+          navigate(`/workout/${encodeURIComponent(id)}`, { replace: true })
+        }
+        onLogFood={() => navigate(recoveryFoodPath("lift"), { replace: true })}
+        completionExtras={templateSyncNotice}
+        resumeDraft={resumeOnOpen}
+      />
+    </WorkoutRise>
   );
 }
