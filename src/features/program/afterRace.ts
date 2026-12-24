@@ -27,7 +27,7 @@ import {
 import { isLowerBodyDay, loadsTheLegs } from "./easierToday";
 import { lighterBy, loadGridFor, lowerWithinKit } from "./loadSteps";
 import type { RaceDistance, RunPlan, WorkoutDay } from "./programTypes";
-import { recoveryRaceOf } from "./rollingAfterRecovery";
+import { recoveryRaceOf } from "./recoveryRace";
 
 const LEG_FREE_DAYS: Record<RaceDistance, number> = {
   "5k": 0,
