@@ -32,7 +32,7 @@ function stateClasses(state: WeekDayState, surface: Surface): string {
     case "both-done":
       return "";
     case "planned":
-      return `border-2 ${groove}`;
+      return "border-2";
     case "missed":
       return `border-2 border-dashed border-foreground/30 ${groove}`;
     case "rest":
@@ -42,20 +42,28 @@ function stateClasses(state: WeekDayState, surface: Surface): string {
   }
 }
 
-/** A planned day's outline, in the colour of what it plans: at full
- *  strength today, when it is the day's job, and faint on the days still
- *  to come. A day with both takes the lift's: the outline says "still to
- *  do", and the label names both sessions. */
+/** A planned day's outline, in the colour of what it plans, at full
+ *  strength on every day still to do: the week is read ahead from here, and
+ *  a faint ring over the groove's grey (1.6:1 on dark, 2:1 on light) looked
+ *  like a rest day switched off. Nothing fills it, so a planned day and a
+ *  rest day differ in shape as well as colour. A day with both takes the
+ *  lift's: the outline says "still to do", and the label names both. */
 const PLANNED_EDGE: Record<string, string> = {
   lift: "border-lifting",
   run: "border-running",
   both: "border-lifting",
 };
-const PLANNED_EDGE_LATER: Record<string, string> = {
-  lift: "border-lifting/45",
-  run: "border-running/45",
-  both: "border-lifting/45",
+/** Today's planned day holds a tint of its colour: the day's job. */
+const PLANNED_TODAY: Record<string, string> = {
+  lift: "bg-lifting/18 dark:bg-lifting/28",
+  run: "bg-running/18 dark:bg-running/28",
+  both: "bg-lifting/18 dark:bg-lifting/28",
 };
+
+/** A still-to-do session's look: its ring, and today its tint. */
+function plannedClasses(sport: string, isToday: boolean): string {
+  return cn(PLANNED_EDGE[sport], isToday && PLANNED_TODAY[sport]);
+}
 
 /** A day with a lift and a run done is split between the two. */
 const BOTH_DONE: CSSProperties = {
@@ -115,8 +123,8 @@ export default function WeekSegment({
      keeps the planned outline, so a hybrid athlete is never shown a solid
      completed bar while their second session is still ahead today. */
   if (pendingSport) {
-    const liftEdge = day.isToday ? PLANNED_EDGE.lift : PLANNED_EDGE_LATER.lift;
-    const runEdge = day.isToday ? PLANNED_EDGE.run : PLANNED_EDGE_LATER.run;
+    const liftEdge = plannedClasses("lift", day.isToday);
+    const runEdge = plannedClasses("run", day.isToday);
     const fillInner = (cls: string) =>
       arriving ? (
         <div className={cn("ds-segment-fill h-full w-full", cls)} />
@@ -129,11 +137,7 @@ export default function WeekSegment({
         data-pending-sport={pendingSport}
         data-today={day.isToday || undefined}
         data-arriving={arriving ? "" : undefined}
-        className={cn(
-          "flex h-3.5 w-full overflow-hidden rounded-full",
-          GROOVE[surface],
-          ring
-        )}
+        className={cn("flex h-3.5 w-full overflow-hidden rounded-full", ring)}
       >
         {state === "lift-done" ? (
           <>
@@ -167,8 +171,8 @@ export default function WeekSegment({
   /* A double day with both lift and run still planned: left half outlined
      in lifting purple, right half in running coral, matching `both-done`. */
   if (state === "planned" && day.sType === "both") {
-    const liftEdge = day.isToday ? PLANNED_EDGE.lift : PLANNED_EDGE_LATER.lift;
-    const runEdge = day.isToday ? PLANNED_EDGE.run : PLANNED_EDGE_LATER.run;
+    const liftEdge = plannedClasses("lift", day.isToday);
+    const runEdge = plannedClasses("run", day.isToday);
     return (
       <div
         data-state={state}
@@ -176,7 +180,6 @@ export default function WeekSegment({
         data-today={day.isToday || undefined}
         className={cn(
           "flex h-3.5 w-full overflow-hidden rounded-full transition-colors",
-          GROOVE[surface],
           ring
         )}
       >
@@ -231,10 +234,7 @@ export default function WeekSegment({
       className={cn(
         "h-3.5 w-full rounded-full transition-colors",
         stateClasses(state, surface),
-        state === "planned" &&
-          (day.isToday
-            ? PLANNED_EDGE[day.sType]
-            : PLANNED_EDGE_LATER[day.sType]),
+        state === "planned" && plannedClasses(day.sType, day.isToday),
         emptyRim,
         ring
       )}
