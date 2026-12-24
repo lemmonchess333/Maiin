@@ -79,9 +79,10 @@ export default function ExerciseRowSummary({
         />
       )}
       <div className="min-w-0 flex-1">
-        {/* Two lines before it is cut: at larger text on a small phone
-            "Dumbbell Bench Press" read "Dumbbell Ben…". */}
-        <p className="line-clamp-2 text-balance text-base font-semibold text-foreground">
+        {/* Three lines before it is cut: at larger text on a small phone
+            "Dumbbell Bench Press" read "Dumbbell Ben…", and two lines
+            still cut it at double text. */}
+        <p className="line-clamp-3 text-balance text-base font-semibold text-foreground">
           {exercise.name}
         </p>
         {/* The count keeps its number and word on one line, so a wrap at

@@ -265,7 +265,7 @@ export default function SavedRoutinesSection({
                   void handleDelete(routine.id);
                 }}
                 disabled={deletingId === routine.id}
-                className="shrink-0 -my-2 -mr-2 text-muted-foreground hover:text-destructive-strong"
+                className="shrink-0 -my-[8px] -mr-[8px] text-muted-foreground hover:text-destructive-strong"
               />
             </div>
           );

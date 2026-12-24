@@ -1088,7 +1088,9 @@ function ProgramInner() {
               aria-haspopup="dialog"
               aria-expanded={showOverflow}
               icon={<MoreHorizontal className="size-5" />}
-              className="-mr-3"
+              // px, as the 44px target is: in rem it grew with the text and
+              // left the screen at double size.
+              className="-mr-[12px]"
             />
           )}
         </>
