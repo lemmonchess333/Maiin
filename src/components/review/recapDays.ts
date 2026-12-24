@@ -1,3 +1,4 @@
+import { getDaysInMonth } from "date-fns";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
 import type { TrainingRecap } from "@/lib/trainingRecap";
 import { formatDayMonthLong } from "@/utils/formatters";
@@ -13,11 +14,7 @@ export function monthCells(
 ): ({ key: string; day: number } | null)[] {
   const first = parseLocalDate(start);
   const lead = (first.getDay() + 6) % 7;
-  const length = new Date(
-    first.getFullYear(),
-    first.getMonth() + 1,
-    0
-  ).getDate();
+  const length = getDaysInMonth(first);
   return [
     ...Array.from({ length: lead }, () => null),
     ...Array.from({ length }, (_, i) => ({

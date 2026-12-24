@@ -49,7 +49,7 @@ export default function PortionFigures({
               </span>
               {MACRO_NAME[macro]}
             </dt>
-            <dd className="text-base font-semibold text-foreground">
+            <dd className="font-mono text-base font-semibold text-foreground">
               {figures ? `${macroText(figures[macro])}g` : "–"}
             </dd>
           </div>
