@@ -33,15 +33,8 @@ import { useMemo, useRef, useState } from "react";
 import SectionLabel from "@/components/ui/SectionLabel";
 import MetaLine from "@/components/ui/MetaLine";
 import Select from "@/components/ui/Select";
-import {
-  Footprints,
-  Dumbbell,
-  Check,
-  X,
-  TriangleAlert,
-  RotateCcw,
-  CalendarDays,
-} from "lucide-react";
+import { Check, X, TriangleAlert, RotateCcw, CalendarDays } from "lucide-react";
+import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import { THEME } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import {
@@ -444,7 +437,7 @@ export default function DayActionContent({
           <div className="flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-1 basis-40">
               <div className="flex items-center gap-1.5">
-                <Footprints
+                <RunIcon
                   className="size-4 text-running shrink-0"
                   aria-hidden="true"
                 />
@@ -842,7 +835,7 @@ export default function DayActionContent({
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
-                <Dumbbell
+                <LiftIcon
                   className="size-4 text-lifting shrink-0"
                   aria-hidden="true"
                 />

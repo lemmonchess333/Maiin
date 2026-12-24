@@ -35,6 +35,7 @@
  * ScheduleLayoutSheet, which this editor links to.
  */
 import { OptionMark } from "@/components/ui/OptionMark";
+import { optionTile } from "@/components/ui/buttonClasses";
 import { appErrorMessage } from "@/lib/callableErrors";
 import {
   rollingGoalOf,
@@ -45,14 +46,12 @@ import { Dialog } from "@/components/ui/Dialog";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import {
   Target,
-  Warehouse,
-  User,
   PersonStanding,
   Award,
-  Sparkles,
-  Check,
   AlertTriangle,
   CalendarDays,
+  Building2,
+  House,
 } from "lucide-react";
 import { LiftIcon } from "@/components/icons/TroposIcons";
 import { toast } from "@/lib/toast";
@@ -194,7 +193,8 @@ function GroupHeading({ children }: { children: React.ReactNode }) {
 interface PickerOptionRowProps {
   selected: boolean;
   onSelect: () => void;
-  icon: React.ReactNode;
+  /** Only where the picture tells one row from the next: a kind of gym. */
+  icon?: React.ReactNode;
   label: string;
   desc?: string;
   disabled?: boolean;
@@ -221,16 +221,16 @@ function PickerOptionRow({
         disabled={disabled}
         aria-pressed={selected}
         className={cn(
-          "h-auto min-h-[60px] justify-start gap-3 rounded-2xl border px-3.5 py-3 text-left whitespace-normal font-normal",
-          "bg-card text-foreground surface-flat hover:bg-muted/40",
-          selected
-            ? "border-primary ring-1 ring-primary"
-            : "border-border/70 dark:border-transparent"
+          "h-auto min-h-[60px] justify-start gap-3 rounded-2xl px-3.5 py-3 text-left whitespace-normal font-normal",
+          "text-foreground",
+          optionTile(selected)
         )}
       >
-        <span className="shrink-0 text-muted-foreground @max-[15em]:hidden">
-          {icon}
-        </span>
+        {icon ? (
+          <span className="shrink-0 text-muted-foreground @max-[15em]:hidden">
+            {icon}
+          </span>
+        ) : null}
         <span className="min-w-0 flex-1 break-words hyphens-auto">
           <span className="block text-base font-bold">{label}</span>
           {desc ? (
@@ -288,25 +288,21 @@ const EXPERIENCE_OPTIONS: {
   id: Experience;
   label: string;
   desc: string;
-  icon: React.ReactNode;
 }[] = [
   {
     id: "beginner",
     label: "Beginner",
-    desc: "0 – 6 months of consistent training",
-    icon: <Target size={20} style={{ color: THEME.chrome.text }} />,
+    desc: "Up to six months of consistent training",
   },
   {
     id: "intermediate",
     label: "Intermediate",
-    desc: "6 months – 2 years of training",
-    icon: <Award size={20} style={{ color: THEME.chrome.text }} />,
+    desc: "Six months to two years of consistent training",
   },
   {
     id: "advanced",
     label: "Advanced",
-    desc: "2+ years of structured training",
-    icon: <Sparkles size={20} className="text-foreground" />,
+    desc: "More than two years of consistent training",
   },
 ];
 
@@ -320,19 +316,19 @@ const EQUIPMENT_OPTIONS: {
     id: "full_gym",
     label: "Full gym",
     desc: "Barbells, dumbbells, cables, machines",
-    icon: <Warehouse size={20} className="text-foreground" />,
+    icon: <Building2 size={20} className="text-foreground" />,
   },
   {
     id: "home_gym",
     label: "Home gym",
     desc: "Dumbbells, bench",
-    icon: <LiftIcon size={20} className="text-foreground" />,
+    icon: <House size={20} className="text-foreground" />,
   },
   {
     id: "minimal",
     label: "Minimal",
     desc: "Dumbbells and bodyweight",
-    icon: <User size={20} className="text-foreground" />,
+    icon: <LiftIcon size={20} className="text-foreground" />,
   },
   {
     id: "no_equipment",
@@ -346,43 +342,36 @@ const INJURY_OPTIONS: {
   id: string;
   label: string;
   desc: string;
-  icon: React.ReactNode;
 }[] = [
   {
     id: "none",
     label: "No injuries",
     desc: "No limitations",
-    icon: <Check size={20} className="text-foreground" />,
   },
   {
     id: "lower_back",
     label: "Lower back",
     desc: "Avoids heavy loads on your spine",
-    icon: <AlertTriangle size={20} className="text-muted-foreground" />,
   },
   {
     id: "shoulder",
     label: "Shoulder",
     desc: "Adjusts pressing movements",
-    icon: <AlertTriangle size={20} className="text-muted-foreground" />,
   },
   {
     id: "knee",
     label: "Knee",
     desc: "Adjusts squat and lunge variations",
-    icon: <AlertTriangle size={20} className="text-muted-foreground" />,
   },
   {
     id: "elbow",
     label: "Elbow",
     desc: "Swaps heavy curls and dips for cable work",
-    icon: <AlertTriangle size={20} className="text-muted-foreground" />,
   },
   {
     id: "wrist",
     label: "Wrist",
     desc: "Picks neutral-grip and machine variants",
-    icon: <AlertTriangle size={20} className="text-muted-foreground" />,
   },
 ];
 
@@ -1307,7 +1296,6 @@ export default function ProgrammeSettings({
                 setExperience(opt.id);
                 setOpenSheet(null);
               }}
-              icon={opt.icon}
               label={opt.label}
               desc={opt.desc}
             />
@@ -1351,9 +1339,13 @@ export default function ProgrammeSettings({
             {INJURY_OPTIONS.map((opt) => (
               <PickerOptionRow
                 key={opt.id}
-                selected={injuries.includes(opt.id)}
+                selected={
+                  injuries.includes(opt.id) ||
+                  // An account that never answered has none listed, which
+                  // the row behind this sheet already calls "No injuries".
+                  (opt.id === "none" && injuries.length === 0)
+                }
                 onSelect={() => toggleInjury(opt.id)}
-                icon={opt.icon}
                 label={opt.label}
                 desc={opt.desc}
               />

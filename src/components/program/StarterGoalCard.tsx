@@ -1,4 +1,4 @@
-import { Footprints } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
 import {
@@ -38,7 +38,7 @@ export default function StarterGoalCard({
           as="span"
           className="inline-flex items-center gap-1.5 font-bold text-stage-foreground/85"
         >
-          <Footprints className="size-3.5" aria-hidden="true" />
+          <RunIcon className="size-3.5" aria-hidden="true" />
           {STARTER_GOAL_NAME}
         </SectionLabel>
         <p className="text-h3 font-bold text-stage-foreground">

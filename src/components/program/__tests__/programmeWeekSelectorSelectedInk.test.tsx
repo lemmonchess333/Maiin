@@ -1,11 +1,10 @@
 /**
  * The selected day's number is drawn in the ink made for its fill.
  *
- * The selected circle is filled with `--segment-selected`: near-black on
- * the light theme and near-white on the dark one. Its number was a fixed
+ * The selected circle is filled with the page's ink: near-black on the
+ * light theme and near-white on the dark one. Its number was a fixed
  * `text-white`, so on the dark theme the selected day was a blank white
- * circle. `--segment-selected-foreground` is the fill's own pair, which
- * `controlBoundaries.test.ts` holds at 4.5:1 or better in both themes.
+ * circle. The page's own colour is the ink's pair in both.
  */
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";

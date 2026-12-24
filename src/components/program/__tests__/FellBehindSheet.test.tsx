@@ -146,12 +146,10 @@ describe("FellBehindSheet", () => {
   });
 
   it("disables all buttons during an in-flight action (double-tap guard)", async () => {
-    // Make the writer slow so we can observe the disabled state.
+    // The write is held open, so the disabled state is there to observe
+    // however busy the machine is: a 50 ms write had often ended first.
     const dismissFellBehindPrompt = vi.fn(
-      () =>
-        new Promise<ProgramOutcome>((resolve) =>
-          setTimeout(() => resolve(APPLIED), 50)
-        )
+      () => new Promise<ProgramOutcome>(() => {})
     );
     const realignRacePlan = vi.fn(async () => {});
     const onRaceMoved = vi.fn();
