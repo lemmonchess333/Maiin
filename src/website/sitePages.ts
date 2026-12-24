@@ -88,7 +88,7 @@ export const SITE_PAGES: readonly SitePage[] = [
     path: "/pro",
     title: "Tropos Pro",
     description:
-      "Pro adds photo food logging, a calorie target that adapts to you and paces that move with your runs. Your training plan stays free.",
+      "Pro adds photo food logging, a calorie target that adapts to you and plans for a half marathon or longer. Lifting, 5K and 10K plans stay free.",
     image: "/og/pro.jpg",
     inSitemap: true,
   },

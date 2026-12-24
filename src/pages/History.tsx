@@ -39,6 +39,7 @@ import { useSubscription } from "@/lib/subscription";
 import { track } from "@/lib/paywallAnalytics";
 import {
   HISTORY_UPGRADE_PATH,
+  SCORE_UPGRADE_PATH,
   isRangeOpen,
   lockedRanges,
 } from "@/lib/historyAccess";
@@ -369,7 +370,8 @@ export default function History() {
   const setScoreOpen = useCallback(
     (open: boolean) => {
       if (open && !isPro) {
-        openHistoryPro();
+        track("paywall_cta_clicked", { source: "score" });
+        navigate(SCORE_UPGRADE_PATH);
         return;
       }
       setSearchParams(
@@ -382,7 +384,7 @@ export default function History() {
         { replace: true }
       );
     },
-    [setSearchParams, isPro, openHistoryPro]
+    [setSearchParams, isPro, navigate]
   );
   /* A push, not a replace: the back gesture on a page returns to the
      overview, the way a pushed screen would. */

@@ -100,6 +100,14 @@ describe("firstWeekAction", () => {
     expect(firstWeekPriorityTask(both)).toBe("workout");
     // Home draws the run first for a running aim, and the list follows it.
     expect(firstWeekPriorityTask({ ...both, runFirst: true })).toBe("run");
+    // A run that waits on Pro never leads the lift, as on Home.
+    expect(
+      firstWeekPriorityTask({
+        ...both,
+        runFirst: true,
+        run: { ...both.run!, locked: true },
+      })
+    ).toBe("workout");
   });
 
   it("leads with the startable sport on a run-only hybrid day", () => {

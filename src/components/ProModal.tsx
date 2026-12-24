@@ -49,12 +49,8 @@ import {
   useStoreTrialEligibility,
 } from "@/hooks/useStoreTrialEligibility";
 import { track } from "@/lib/paywallAnalytics";
-import {
-  DAILY_AI_LIMITS,
-  isCheckoutTrialEligible,
-  useSubscription,
-} from "@/lib/subscription";
-import { Check, X } from "lucide-react";
+import { isCheckoutTrialEligible, useSubscription } from "@/lib/subscription";
+import { X } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Spinner } from "@/components/ui/Spinner";
 import { Button } from "@/components/ui/Button";
@@ -63,36 +59,20 @@ import { PaywallLegalLinks } from "@/components/paywall/PaywallLegalLinks";
 import PlanPricesPending from "@/components/paywall/PlanPricesPending";
 import PlanPicker from "@/components/paywall/PlanPicker";
 import RenewalDisclosure from "@/components/paywall/RenewalDisclosure";
-import ProPreview from "@/components/paywall/ProPreview";
+import ProJobLead from "@/components/paywall/ProJobLead";
+import ProJobRows from "@/components/paywall/ProJobRows";
 import ScanTile from "@/components/paywall/ScanTile";
 import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
-
-const DEFAULT_HERO = {
-  title: "Upgrade to Pro",
-  tagline: "AI food logging, plus a calorie target that adapts to you.",
-};
-
-const PRO_FEATURE_BULLETS: {
-  label: string;
-  sub: string;
-}[] = [
-  {
-    // Not "unlimited": the server caps Pro photo scans (DAILY_AI_LIMITS).
-    label: "AI food photo logging",
-    sub: `Log meals from a photo, up to ${DAILY_AI_LIMITS.pro.image_ai} scans a day. No manual searching.`,
-  },
-  {
-    label: "Adaptive calorie target",
-    sub: "Your target learns from your real intake and weight trend.",
-  },
-];
+import { PRO_JOB_WORDS, jobForFeature } from "@/components/paywall/proJobWords";
+import { useProExamples } from "@/hooks/useProExamples";
+import { orderProJobs, proLooker } from "@/lib/proJobs";
 
 interface Props {
   onClose: () => void;
   featureKey?: ProFeatureKey;
   /** Pre-select a plan when the modal opens. Defaults to the
    *  recommended plan (DEFAULT_PLAN). Used by entry points that
-   *  want a specific plan focused — e.g. a "Save 52% with yearly"
+   *  want a specific plan focused — e.g. a "Save 63% with yearly"
    *  promo could pass "yearly" explicitly. */
   initialPlan?: PlanId;
 }
@@ -172,18 +152,19 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
   const onSale = canSellInThisBuild();
   const showRestore = isNativeIOS() && onSale;
 
-  const feature = getProFeature(featureKey);
-  const showsTargetPreview =
-    featureKey === "adaptive_tdee" || featureKey === "adaptive_macros";
-
-  // Hero derived from the registry when a featureKey is supplied,
-  // otherwise the generic upgrade hero.
-  const hero = feature
-    ? {
-        title: feature.title,
-        tagline: feature.tagline,
-      }
-    : DEFAULT_HERO;
+  // The feature a lock names leads; opened from Home's offer, the job that
+  // carries on what this person already does does (`proJobs.ts`).
+  const [leadJob, ...otherJobs] = orderProJobs(
+    proLooker(profile, jobForFeature(featureKey))
+  );
+  const examples = useProExamples();
+  const words = PRO_JOB_WORDS[leadJob];
+  // The feature's own title while its job leads; a job this person would get
+  // nothing from gives way to the next one, and its words go with it.
+  const title =
+    (leadJob === jobForFeature(featureKey) &&
+      getProFeature(featureKey)?.title) ||
+    words.heading;
 
   const handlePlanSelect = (plan: PlanId) => {
     setSelectedPlan(plan);
@@ -242,194 +223,165 @@ export default function ProModal({ onClose, featureKey, initialPlan }: Props) {
       ? getCheckoutCtaLabel(selected, withTrial)
       : null;
 
-  const featureList = (
-    <ul
-      className="min-w-0 flex-1 space-y-2 self-center"
-      aria-label="Pro features"
-    >
-      {PRO_FEATURE_BULLETS.map((f) => (
-        <li key={f.label} className="flex items-start gap-2.5">
-          <Check
-            className="mt-0.5 size-4 shrink-0 text-primary"
-            strokeWidth={3}
-            aria-hidden="true"
-          />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold leading-tight text-foreground">
-              {f.label}
-            </p>
-            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-              {f.sub}
-            </p>
-          </div>
-        </li>
-      ))}
-    </ul>
-  );
-
   return (
     <BottomSheet
       open
       onOpenChange={(next) => {
         if (!next && !loading) onClose();
       }}
-      title={hero.title}
-      description={hero.tagline}
+      title={title}
+      description={words.sub}
       hideHeader
       maxHeight="max-h-[92dvh]"
       dismissible={!loading}
     >
-      {/* Header strip — visual drag handle + close X. hideHeader on
+      {/* The gutter is the wrapper's; the three parts run edge to edge and
+          keep it inside, so the footer's line and the scroll reach the
+          sheet's sides. */}
+      <div className="@container flex min-h-0 flex-1 flex-col px-5">
+        {/* Header strip — visual drag handle + close X, as tall as the X at
+          every size, so what scrolls under it stops below. hideHeader on
           the primitive lets us own this layout; BottomSheet emits a
           sr-only Drawer.Title + Drawer.Description for SRs. */}
-      <div className="relative shrink-0 px-5 pt-3 pb-1">
-        <div
-          className="w-10 h-1 rounded-full sheet-handle mx-auto"
-          aria-hidden="true"
-        />
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close upgrade modal"
-          disabled={loading}
-          className="absolute top-2 right-3 size-11 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-40"
-        >
-          <X className="size-4" aria-hidden="true" />
-        </button>
-      </div>
-
-      {/* Scrollable body — matches TrialOffer's §14w layout so the product,
-          features, and PlanPicker fit comfortably without tinted icon boxes. */}
-      <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-4">
-        <div className="space-y-2 pr-8">
-          <p className="text-xs font-semibold text-primary">Tropos Pro</p>
-          <h2 className="text-h2 font-extrabold leading-tight tracking-tight text-foreground text-balance">
-            {hero.title}
-          </h2>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {hero.tagline}
-          </p>
+        <div className="relative -mx-5 shrink-0 px-5 pt-3 pb-1 min-h-13">
+          <div
+            className="w-10 h-1 rounded-full sheet-handle mx-auto"
+            aria-hidden="true"
+          />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close upgrade modal"
+            disabled={loading}
+            className="absolute top-2 right-3 size-11 rounded-full flex items-center justify-center text-muted-foreground hover:bg-muted active:scale-[0.97] transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:opacity-40"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
         </div>
 
-        {showsTargetPreview ? (
-          <>
-            <ProPreview frames={["target"]} variant="single" />
-            {featureList}
-          </>
-        ) : (
-          <div className="@container">
-            <div className="flex items-stretch gap-3">
-              {/* Its widest in rem, as the trial offer's is: in px its
-                  caption overflowed at large text on a wide screen. */}
-              <ScanTile className="min-h-[7rem] w-[32%] max-w-[7.75rem] shrink-0 @max-[16em]:hidden" />
-              {featureList}
+        {/* Scrollable body: the job that leads, drawn from the person's own
+          numbers where there are some, the rest a picture and a line each,
+          then the plans with what stays free under them. On a small phone
+          with large text the pinned footer left one line of it, so there
+          (in em, which follows the text) the two scroll as one. */}
+        <div className="-mx-5 flex min-h-0 flex-1 flex-col @max-[15em]:block @max-[15em]:overflow-y-auto">
+          <div className="flex-1 overflow-y-auto px-5 pb-4 space-y-4 @max-[15em]:overflow-visible">
+            <div className="space-y-2 pr-8">
+              <p className="text-xs font-semibold text-primary">Tropos Pro</p>
+              <h2 className="text-h2 font-extrabold leading-tight tracking-tight text-foreground text-balance">
+                {title}
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {words.sub}
+              </p>
             </div>
-          </div>
-        )}
 
-        <div className="space-y-1">
-          <p className="text-xs text-muted-foreground leading-snug">
-            Also includes training-day macros, adaptive running paces, Apple
-            Health readiness, full history, and half, full, and ultra race
-            plans.
-          </p>
-          <p className="text-xs text-muted-foreground leading-snug">
-            {FREE_KEEPS}
-          </p>
-        </div>
-
-        {/* Plan selector — shared with the Upgrade page. */}
-        {!onSale ? (
-          <ProNotOnSale />
-        ) : plans ? (
-          <div className="space-y-4">
-            <PlanPicker
-              plans={plans}
-              selectedPlan={selectedPlan}
-              onSelect={handlePlanSelect}
-              disabled={loading}
+            <ProJobLead
+              job={leadJob}
+              examples={examples}
+              meal={<ScanTile className="h-[176px]" />}
             />
-            {/* Sub1a trial transparency — lives in the scroll body so short
+            <ProJobRows jobs={otherJobs} examples={examples} />
+
+            {/* Plan selector — shared with the Upgrade page. */}
+            {!onSale ? (
+              <ProNotOnSale />
+            ) : plans ? (
+              <div className="space-y-4">
+                <PlanPicker
+                  plans={plans}
+                  selectedPlan={selectedPlan}
+                  onSelect={handlePlanSelect}
+                  disabled={loading}
+                />
+                <p className="text-xs text-muted-foreground leading-snug text-pretty">
+                  {FREE_KEEPS}
+                </p>
+                {/* Sub1a trial transparency — lives in the scroll body so short
                 phones and 2x text keep room for the plans above the footer. */}
-            {selected && withTrial ? <TrialTimeline plan={selected} /> : null}
+                {selected && withTrial ? (
+                  <TrialTimeline plan={selected} />
+                ) : null}
+              </div>
+            ) : (
+              <PlanPricesPending failed={pricesFailed} onRetry={retryPrices} />
+            )}
           </div>
-        ) : (
-          <PlanPricesPending failed={pricesFailed} onRetry={retryPrices} />
-        )}
-      </div>
 
-      {/* Sticky footer — CTA + disclosure + optional restore. */}
-      <div className="shrink-0 border-t border-border bg-background px-5 pt-3 pb-3 space-y-2">
-        {error ? (
-          <p
-            role="alert"
-            className="text-xs text-destructive-strong bg-destructive/10 rounded-lg px-3 py-2"
-          >
-            {error}
-          </p>
-        ) : null}
-        {notice ? (
-          <p
-            role="status"
-            className="text-xs text-foreground bg-muted rounded-lg px-3 py-2"
-          >
-            {notice}
-          </p>
-        ) : null}
+          {/* Sticky footer — CTA + disclosure + optional restore. */}
+          <div className="shrink-0 border-t border-border bg-background px-5 pt-3 pb-3 space-y-2">
+            {error ? (
+              <p
+                role="alert"
+                className="text-xs text-destructive-strong bg-destructive/10 rounded-lg px-3 py-2"
+              >
+                {error}
+              </p>
+            ) : null}
+            {notice ? (
+              <p
+                role="status"
+                className="text-xs text-foreground bg-muted rounded-lg px-3 py-2"
+              >
+                {notice}
+              </p>
+            ) : null}
 
-        {onSale && selected ? (
-          <>
-            {/* The app's primary button, as Upgrade's are: it was a
+            {onSale && selected ? (
+              <>
+                {/* The app's primary button, as Upgrade's are: it was a
                 purple-to-teal gradient. */}
-            <Button
-              size="lg"
-              fullWidth
-              onClick={handleCheckout}
-              disabled={loading}
-            >
-              {loading ? (
-                <>
-                  <Spinner
-                    size="sm"
-                    variant="inverse"
-                    label="Starting checkout"
-                  />
-                  <span>Starting checkout…</span>
-                </>
-              ) : (
-                <span>{ctaLabel}</span>
-              )}
-            </Button>
+                <Button
+                  size="lg"
+                  fullWidth
+                  onClick={handleCheckout}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <Spinner
+                        size="sm"
+                        variant="inverse"
+                        label="Starting checkout"
+                      />
+                      <span>Starting checkout…</span>
+                    </>
+                  ) : (
+                    <span>{ctaLabel}</span>
+                  )}
+                </Button>
 
-            {/* Directly beneath the button: what it charges, after the trial
+                {/* Directly beneath the button: what it charges, after the trial
                 when there is one, and that it renews. */}
-            <RenewalDisclosure
-              plan={selected}
-              platform={platform}
-              withTrial={withTrial}
-            />
-            <StepDetails failed={!!error} waiting={loading} />
-          </>
-        ) : onSale ? null : (
-          <Button size="lg" variant="secondary" fullWidth onClick={onClose}>
-            Close
-          </Button>
-        )}
+                <RenewalDisclosure
+                  plan={selected}
+                  platform={platform}
+                  withTrial={withTrial}
+                />
+                <StepDetails failed={!!error} waiting={loading} />
+              </>
+            ) : onSale ? null : (
+              <Button size="lg" variant="secondary" fullWidth onClick={onClose}>
+                Close
+              </Button>
+            )}
 
-        {showRestore ? (
-          <div className="text-center">
-            <button
-              type="button"
-              onClick={handleRestore}
-              disabled={loading}
-              className="inline-flex items-center justify-center min-h-[44px] px-2 text-micro text-muted-foreground underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
-            >
-              Restore purchases
-            </button>
+            {showRestore ? (
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={handleRestore}
+                  disabled={loading}
+                  className="inline-flex items-center justify-center min-h-[44px] px-2 text-micro text-muted-foreground underline underline-offset-2 rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
+                >
+                  Restore purchases
+                </button>
+              </div>
+            ) : null}
+
+            <PaywallLegalLinks />
           </div>
-        ) : null}
-
-        <PaywallLegalLinks />
+        </div>
       </div>
     </BottomSheet>
   );

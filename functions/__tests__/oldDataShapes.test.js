@@ -411,21 +411,33 @@ describe("meals, water and the scan counter (shape 4)", () => {
     expect(shapes.scanUsageShapes({ count: 3, month: "2026-03" })).toEqual({
       "scanUsage.monthlyCounter": 1,
     });
-    expect(shapes.scanUsageShapes({ text_ai: { count: 2 } })).toEqual({
-      "scanUsage.monthlyCounter": 1,
-    });
     expect(
       shapes.scanUsageShapes({
-        text_ai: { day: TODAY, count: 1 },
-        image_ai: { day: TODAY, count: 0 },
+        ai: { day: TODAY, count: 1 },
+        ai_refunds: { day: TODAY, count: 1 },
       })
     ).toEqual({});
     expect(
       shapes.scanUsageShapes({
         timezone: "Europe/London",
-        text_ai: { day: TODAY, count: 1 },
+        ai: { day: TODAY, count: 1 },
       })
     ).toEqual({ "scanUsage.timezone": 1 });
+  });
+
+  it("tells a counter for each kind of read from the shared one", () => {
+    expect(
+      shapes.scanUsageShapes({
+        text_ai: { day: TODAY, count: 1 },
+        image_ai: { day: TODAY, count: 0 },
+      })
+    ).toEqual({ "scanUsage.perKindCounters": 1 });
+    expect(
+      shapes.scanUsageShapes({
+        ai: { day: TODAY, count: 1 },
+        image_ai_refunds: { day: TODAY, count: 1 },
+      })
+    ).toEqual({ "scanUsage.perKindCounters": 1 });
   });
 });
 

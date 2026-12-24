@@ -45,7 +45,7 @@ export function runningTrial(
   return trial && ends && ends.getTime() > now.getTime() ? trial : null;
 }
 
-/** "£3.99 a month", "£34.99 a year", the bare price when the period is
+/** "£8.99 a month", "£39.99 a year", the bare price when the period is
  *  unknown, or null when the app never reported one. */
 export function trialPriceText(trial: SubscriptionTrial): string | null {
   const price = trial.price?.display;
@@ -116,7 +116,7 @@ export function relativeDayText(at: Date, now: Date): string {
 
 /**
  * Home's strip in a renewing trial's last two days: "Free trial ends
- * tomorrow, then £3.99 a month". Null at any other time, and once
+ * tomorrow, then £8.99 a month". Null at any other time, and once
  * renewal is off, since nothing will be charged.
  */
 export function trialStripText(

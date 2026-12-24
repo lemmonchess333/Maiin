@@ -1,32 +1,28 @@
 /**
- * F1b TDD — daily AI scan quota with per-action counters.
+ * The daily allowance of AI reads: one count for photos, labels and typed
+ * meals.
  *
- * Pinned-by-test invariants (lock = F1b → B+C hybrid, 8 pins):
+ * Pinned-by-test invariants:
  *
- *   1. Free user + text_ai: BLOCKED at 0 (no AI on the free plan, #1102).
- *   2. Free user + image_ai: BLOCKED at 0 (image-AI is Pro-only).
- *   3. Pro user + image_ai: 15/day server-side cap.
- *   4. Pro user + text_ai: 15/day server-side cap.
- *   5. Counters are SEPARATE — burning text_ai doesn't affect
- *      image_ai (lock pin #7).
- *   6. Window rolls over when the UTC date changes, and only then: the
+ *   1. Free: BLOCKED at 0, with no write (no AI on the free plan, #1102).
+ *   2. Pro: 15 reads a day, whatever mix of photos and typed meals.
+ *   3. Window rolls over when the UTC date changes, and only then: the
  *      client-written `timezone` on the user doc cannot move it.
- *   7. quotaDayKey is the UTC date, whatever the profile's timezone.
- *   8. Trial user (subscriptionTier="pro" via webhook) gets Pro
- *      limits — `computeEffectiveTier` handles this, no separate
+ *   4. quotaDayKey is the UTC date, whatever the profile's timezone.
+ *   5. Trial user (subscriptionTier="pro" via webhook) gets the Pro
+ *      limit — `computeEffectiveTier` handles this, no separate
  *      branch needed.
- *   9. Legacy {count, month} doc shape (pre-F1b) is treated as
- *      fresh window — first call writes the new shape; no migration
- *      script required.
- *  10. Validation — unknown action throws.
- *  11. Fail-closed — transaction errors return
+ *   6. Fail-closed — transaction errors return
  *      `{ allowed: false, error: "quota-check-failed" }`.
+ *   7. A refusal says which it was: used up (never an upgrade), Pro only,
+ *      or could not check.
  */
 import { describe, it, expect, vi } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { memoryFirestore } = require("./helpers/memoryFirestore.cjs");
+const { DAILY_LIMITS } = require("../lib/aiScanQuota");
 
 // Light Firestore stub — same shape as our other helper tests.
 // `userData` and `usageData` are the fixture-injected current state;
@@ -68,7 +64,7 @@ function makeFirestoreStub({ userData = null, usageData = null } = {}) {
 }
 
 describe("checkDailyAiQuota", () => {
-  it("Cycle 1 (tracer): pro user + text_ai allowed, increments counter", async () => {
+  it("Cycle 1 (tracer): a Pro read is allowed and counted", async () => {
     const { checkDailyAiQuota } = require("../lib/aiScanQuota");
     const { firestore, writes } = makeFirestoreStub({
       userData: { subscriptionTier: "pro" },
@@ -77,43 +73,24 @@ describe("checkDailyAiQuota", () => {
     const now = new Date("2026-05-25T15:00:00Z");
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_alice",
-      action: "text_ai",
       now,
     });
     expect(result.allowed).toBe(true);
-    expect(result.limit).toBe(15);
-    expect(result.remaining).toBe(14);
+    expect(result.limit).toBe(DAILY_LIMITS.pro);
+    expect(result.remaining).toBe(DAILY_LIMITS.pro - 1);
     expect(result.tier).toBe("pro");
     expect(writes).toHaveLength(1);
-    expect(writes[0].data.text_ai).toEqual({ day: "2026-05-25", count: 1 });
+    expect(writes[0].data.ai).toEqual({ day: "2026-05-25", count: 1 });
     expect(writes[0].opts).toEqual({ merge: true });
   });
 
-  it("Cycle 1 (free): free user + text_ai is blocked at 0 — no AI on the free plan (#1102)", async () => {
+  it("Cycle 2: a free account is blocked at 0 — no AI on the free plan (#1102)", async () => {
     const { checkDailyAiQuota } = require("../lib/aiScanQuota");
     const { firestore, writes } = makeFirestoreStub({
       userData: { subscriptionTier: "free" },
     });
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_alice",
-      action: "text_ai",
-      now: new Date("2026-05-25T15:00:00Z"),
-    });
-    expect(result.allowed).toBe(false);
-    expect(result.limit).toBe(0);
-    expect(result.remaining).toBe(0);
-    expect(result.tier).toBe("free");
-    expect(writes).toHaveLength(0);
-  });
-
-  it("Cycle 2: free user + image_ai is blocked at 0 (lock: image-AI is Pro-only)", async () => {
-    const { checkDailyAiQuota } = require("../lib/aiScanQuota");
-    const { firestore, writes } = makeFirestoreStub({
-      userData: { subscriptionTier: "free" },
-    });
-    const result = await checkDailyAiQuota(firestore, {
-      uid: "uid_bob",
-      action: "image_ai",
       now: new Date("2026-05-25T15:00:00Z"),
     });
     expect(result.allowed).toBe(false);
@@ -125,73 +102,36 @@ describe("checkDailyAiQuota", () => {
     expect(writes).toHaveLength(0);
   });
 
-  it("Cycle 3: pro user + image_ai allowed up to 15/day", async () => {
+  it("Cycle 3: the last read of the day is allowed", async () => {
     const { checkDailyAiQuota } = require("../lib/aiScanQuota");
     const { firestore } = makeFirestoreStub({
       userData: { subscriptionTier: "pro" },
-      usageData: { image_ai: { day: "2026-05-25", count: 14 } },
+      usageData: { ai: { day: "2026-05-25", count: DAILY_LIMITS.pro - 1 } },
     });
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_carol",
-      action: "image_ai",
       now: new Date("2026-05-25T15:00:00Z"),
     });
     expect(result.allowed).toBe(true);
-    expect(result.limit).toBe(15);
+    expect(result.limit).toBe(DAILY_LIMITS.pro);
     expect(result.remaining).toBe(0);
     // The next call would block.
   });
 
-  it("Cycle 3 guard: pro user + image_ai at 15/15 is blocked", async () => {
+  it("Cycle 3 guard: the one after it is blocked, and writes nothing", async () => {
     const { checkDailyAiQuota } = require("../lib/aiScanQuota");
     const { firestore, writes } = makeFirestoreStub({
       userData: { subscriptionTier: "pro" },
-      usageData: { image_ai: { day: "2026-05-25", count: 15 } },
+      usageData: { ai: { day: "2026-05-25", count: DAILY_LIMITS.pro } },
     });
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_carol",
-      action: "image_ai",
       now: new Date("2026-05-25T15:00:00Z"),
     });
     expect(result.allowed).toBe(false);
     expect(result.remaining).toBe(0);
-    expect(result.limit).toBe(15);
+    expect(result.limit).toBe(DAILY_LIMITS.pro);
     expect(writes).toHaveLength(0);
-  });
-
-  it("Cycle 4: pro user + text_ai uses the 15/day cap", async () => {
-    const { checkDailyAiQuota } = require("../lib/aiScanQuota");
-    const { firestore } = makeFirestoreStub({
-      userData: { subscriptionTier: "pro" },
-      usageData: { text_ai: { day: "2026-05-25", count: 5 } },
-    });
-    const result = await checkDailyAiQuota(firestore, {
-      uid: "uid_dave",
-      action: "text_ai",
-      now: new Date("2026-05-25T15:00:00Z"),
-    });
-    expect(result.allowed).toBe(true);
-    expect(result.limit).toBe(15);
-    expect(result.remaining).toBe(9);
-  });
-
-  it("Cycle 5: counters are separate — burning text_ai doesn't touch image_ai", async () => {
-    const { checkDailyAiQuota } = require("../lib/aiScanQuota");
-    const { firestore, writes } = makeFirestoreStub({
-      userData: { subscriptionTier: "pro" },
-      usageData: { image_ai: { day: "2026-05-25", count: 80 } },
-    });
-    const result = await checkDailyAiQuota(firestore, {
-      uid: "uid_eve",
-      action: "text_ai",
-      now: new Date("2026-05-25T15:00:00Z"),
-    });
-    expect(result.allowed).toBe(true);
-    expect(result.remaining).toBe(14); // text_ai starts fresh at 0/15
-    // The write only mutates text_ai; image_ai field is left alone
-    // (merge: true preserves it).
-    expect(writes[0].data.text_ai).toBeDefined();
-    expect(writes[0].data.image_ai).toBeUndefined();
   });
 
   it("Cycle 6: window rollover — yesterday's count is ignored when today's date differs", async () => {
@@ -199,15 +139,14 @@ describe("checkDailyAiQuota", () => {
     // User maxed out yesterday but it's now a fresh day.
     const { firestore } = makeFirestoreStub({
       userData: { subscriptionTier: "pro" },
-      usageData: { text_ai: { day: "2026-05-24", count: 15 } },
+      usageData: { ai: { day: "2026-05-24", count: DAILY_LIMITS.pro } },
     });
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_frank",
-      action: "text_ai",
       now: new Date("2026-05-25T00:01:00Z"),
     });
     expect(result.allowed).toBe(true);
-    expect(result.remaining).toBe(14);
+    expect(result.remaining).toBe(DAILY_LIMITS.pro - 1);
   });
 
   it("Cycle 6 (UTC day): a zone ahead of UTC does not reset at its own midnight", async () => {
@@ -217,11 +156,10 @@ describe("checkDailyAiQuota", () => {
     expect(quotaDayKey(new Date("2026-05-25T13:00:00Z"))).toBe("2026-05-25");
     const { firestore } = makeFirestoreStub({
       userData: { subscriptionTier: "pro", timezone: "Pacific/Auckland" },
-      usageData: { text_ai: { day: "2026-05-25", count: 15 } },
+      usageData: { ai: { day: "2026-05-25", count: DAILY_LIMITS.pro } },
     });
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_grace",
-      action: "text_ai",
       now: new Date("2026-05-25T13:00:00Z"),
     });
     expect(result.allowed).toBe(false);
@@ -237,10 +175,9 @@ describe("checkDailyAiQuota", () => {
         timezone: "Pacific/Kiritimati",
       },
     });
-    const scan = (now) =>
-      checkDailyAiQuota(db, { uid: "uid_hopper", action: "image_ai", now });
+    const scan = (now) => checkDailyAiQuota(db, { uid: "uid_hopper", now });
     const noon = new Date("2026-05-25T12:00:00Z");
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < DAILY_LIMITS.pro; i++) {
       expect((await scan(noon)).allowed).toBe(true);
     }
     expect((await scan(noon)).allowed).toBe(false);
@@ -252,14 +189,17 @@ describe("checkDailyAiQuota", () => {
       // Before: each switch moved the day key, and the count restarted.
       expect((await scan(noon)).allowed).toBe(false);
     }
-    expect(db.data.get("scanUsage/uid_hopper").image_ai).toEqual({
+    expect(db.data.get("scanUsage/uid_hopper").ai).toEqual({
       day: "2026-05-25",
-      count: 15,
+      count: DAILY_LIMITS.pro,
     });
     // 00:00 UTC is the one thing that starts a fresh count.
     const next = await scan(new Date("2026-05-26T00:00:00Z"));
-    expect(next).toMatchObject({ allowed: true, remaining: 14 });
-    expect(db.data.get("scanUsage/uid_hopper").image_ai).toEqual({
+    expect(next).toMatchObject({
+      allowed: true,
+      remaining: DAILY_LIMITS.pro - 1,
+    });
+    expect(db.data.get("scanUsage/uid_hopper").ai).toEqual({
       day: "2026-05-26",
       count: 1,
     });
@@ -281,13 +221,12 @@ describe("checkDailyAiQuota", () => {
     });
     await checkDailyAiQuota(firestore, {
       uid: "uid_ivy",
-      action: "text_ai",
       now: new Date("2026-05-25T15:00:00Z"),
     });
     expect(writes[0].data).not.toHaveProperty("timezone");
   });
 
-  it("Cycle 8: trial user (subscriptionTier=pro via webhook) gets Pro limits — no extra branch", async () => {
+  it("Cycle 8: trial user (subscriptionTier=pro via webhook) gets the Pro limit — no extra branch", async () => {
     const { checkDailyAiQuota } = require("../lib/aiScanQuota");
     // Sub1a P1: trialing → "pro" mapping flips subscriptionTier
     // immediately. computeEffectiveTier resolves to "pro" with no
@@ -297,47 +236,11 @@ describe("checkDailyAiQuota", () => {
     });
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_trial",
-      action: "image_ai",
       now: new Date("2026-05-25T15:00:00Z"),
     });
     expect(result.allowed).toBe(true);
-    expect(result.limit).toBe(15);
+    expect(result.limit).toBe(DAILY_LIMITS.pro);
     expect(result.tier).toBe("pro");
-  });
-
-  it("Cycle 9: legacy {count, month} doc shape is treated as fresh window (no migration needed)", async () => {
-    const { checkDailyAiQuota } = require("../lib/aiScanQuota");
-    const { firestore, writes } = makeFirestoreStub({
-      userData: { subscriptionTier: "pro" },
-      // Pre-F1b shape — does NOT have action-keyed sub-objects.
-      usageData: { count: 7, month: "2026-05" },
-    });
-    const result = await checkDailyAiQuota(firestore, {
-      uid: "uid_legacy",
-      action: "text_ai",
-      now: new Date("2026-05-25T15:00:00Z"),
-    });
-    expect(result.allowed).toBe(true);
-    expect(result.remaining).toBe(14); // fresh — 1 of 15 used today
-    // Write adds the new action-keyed field; merge:true means the
-    // legacy fields stay until naturally aged out (no migration
-    // script needed).
-    expect(writes[0].data.text_ai).toEqual({ day: "2026-05-25", count: 1 });
-    expect(writes[0].opts).toEqual({ merge: true });
-  });
-
-  it("Cycle 10 (validation): unknown action throws", async () => {
-    const { checkDailyAiQuota } = require("../lib/aiScanQuota");
-    const { firestore } = makeFirestoreStub({
-      userData: { subscriptionTier: "free" },
-    });
-    await expect(
-      checkDailyAiQuota(firestore, {
-        uid: "uid_x",
-        action: "voice_ai",
-        now: new Date("2026-05-25T15:00:00Z"),
-      })
-    ).rejects.toThrow(/action must be one of/);
   });
 
   it("Cycle 11 (fail-closed): transaction error returns allowed=false + quota-check-failed", async () => {
@@ -352,7 +255,6 @@ describe("checkDailyAiQuota", () => {
     };
     const result = await checkDailyAiQuota(firestore, {
       uid: "uid_panic",
-      action: "text_ai",
       now: new Date("2026-05-25T15:00:00Z"),
     });
     expect(result.allowed).toBe(false);
@@ -362,7 +264,7 @@ describe("checkDailyAiQuota", () => {
 });
 
 /* Refunds (the scan given back when the service failed after the charge)
-   are bounded per action per UTC day. A person can make the model fail:
+   are bounded per UTC day. A person can make the model fail:
    a typed list long enough runs the answer past its token limit, and the
    unreadable answer was refunded every time, so the daily cap stopped
    bounding the spend. */
@@ -379,13 +281,11 @@ describe("refundDailyAiQuota", () => {
   async function failedScan(db, now = NOON) {
     const charge = await checkDailyAiQuota(db, {
       uid: "uid_loop",
-      action: "text_ai",
       now,
     });
     expect(charge.allowed).toBe(true);
     return refundDailyAiQuota(db, {
       uid: "uid_loop",
-      action: "text_ai",
       dayKey: charge.dayKey,
     });
   }
@@ -397,7 +297,7 @@ describe("refundDailyAiQuota", () => {
     for (let i = 0; i < MAX_REFUNDS_PER_DAY; i++) {
       expect(await failedScan(db)).toBe(true);
     }
-    expect(db.data.get("scanUsage/uid_loop").text_ai).toEqual({
+    expect(db.data.get("scanUsage/uid_loop").ai).toEqual({
       day: "2026-05-25",
       count: 0,
     });
@@ -413,7 +313,6 @@ describe("refundDailyAiQuota", () => {
     for (;;) {
       const charge = await checkDailyAiQuota(db, {
         uid: "uid_loop",
-        action: "text_ai",
         now: NOON,
       });
       if (!charge.allowed) break;
@@ -421,7 +320,6 @@ describe("refundDailyAiQuota", () => {
       if (
         await refundDailyAiQuota(db, {
           uid: "uid_loop",
-          action: "text_ai",
           dayKey: charge.dayKey,
         })
       )
@@ -429,33 +327,21 @@ describe("refundDailyAiQuota", () => {
       expect(calls).toBeLessThan(1000);
     }
     expect(refunded).toBe(MAX_REFUNDS_PER_DAY);
-    expect(calls).toBe(DAILY_LIMITS.pro.text_ai + MAX_REFUNDS_PER_DAY);
+    expect(calls).toBe(DAILY_LIMITS.pro + MAX_REFUNDS_PER_DAY);
   });
 
-  it("starts the day's refunds again with the day, and counts each action alone", async () => {
+  it("starts the day's refunds again with the day", async () => {
     const db = memoryFirestore({
       "users/uid_loop": { subscriptionTier: "pro" },
     });
     for (let i = 0; i < MAX_REFUNDS_PER_DAY; i++) await failedScan(db);
     expect(await failedScan(db)).toBe(false);
     expect(await failedScan(db, new Date("2026-05-26T00:00:00Z"))).toBe(true);
-    const photo = await checkDailyAiQuota(db, {
-      uid: "uid_loop",
-      action: "image_ai",
-      now: NOON,
-    });
-    expect(
-      await refundDailyAiQuota(db, {
-        uid: "uid_loop",
-        action: "image_ai",
-        dayKey: photo.dayKey,
-      })
-    ).toBe(true);
   });
 
   it("says the scan was not used only when it was given back", () => {
     expect(failedScanResponse(undefined).body.message).toMatch(
-      /didn't use a scan/
+      /didn't use an AI read/
     );
     expect(
       failedScanResponse(undefined, { refunded: false }).body.message
@@ -463,5 +349,60 @@ describe("refundDailyAiQuota", () => {
     expect(failedScanResponse(429, { refunded: false }).body.message).toBe(
       "Food analysis is busy right now. Try again in a minute."
     );
+  });
+});
+
+describe("refusedQuotaResponse", () => {
+  const {
+    AI_LIMIT_REASON,
+    checkDailyAiQuota,
+    refusedQuotaResponse,
+  } = require("../lib/aiScanQuota");
+  const refuse = async (userData, usageData) => {
+    const { firestore } = makeFirestoreStub({ userData, usageData });
+    return refusedQuotaResponse(
+      await checkDailyAiQuota(firestore, {
+        uid: "uid_x",
+        now: new Date("2026-05-25T15:00:00Z"),
+      })
+    );
+  };
+
+  it("tells a Pro account what it used, and never to upgrade", async () => {
+    const { status, body } = await refuse(
+      { subscriptionTier: "pro" },
+      { ai: { day: "2026-05-25", count: DAILY_LIMITS.pro } }
+    );
+    expect(status).toBe(429);
+    expect(body).toEqual({
+      error: `You've used today's ${DAILY_LIMITS.pro} AI reads.`,
+      reason: AI_LIMIT_REASON,
+      remaining: 0,
+      limit: DAILY_LIMITS.pro,
+    });
+    expect(JSON.stringify(body)).not.toMatch(/upgrade|part of Pro/i);
+  });
+
+  it("tells a free account it is part of Pro, not that it used anything", async () => {
+    const { status, body } = await refuse({ subscriptionTier: "free" });
+    expect(status).toBe(429);
+    expect(body).toEqual({
+      error: "Reading meals with AI is part of Pro.",
+      remaining: 0,
+      limit: 0,
+    });
+  });
+
+  it("says to try again when the count could not be read", () => {
+    const { status, body } = refusedQuotaResponse({
+      allowed: false,
+      limit: 0,
+      error: "quota-check-failed",
+    });
+    expect(status).toBe(503);
+    expect(body).toEqual({
+      error: "Couldn't check your AI reads. Try again in a moment.",
+      transient: true,
+    });
   });
 });

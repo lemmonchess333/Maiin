@@ -100,6 +100,8 @@ interface Props {
   /** Photo scanning is not on this account's tier: the scanner opens on
    *  Barcode and its photo tabs carry the Pro offer. See PhotoLock. */
   photoLock?: PhotoLock | null;
+  /** The day's AI reads are used (`useScanUsage`). */
+  noReadsLeft?: boolean;
   /** Permission before a photo goes to Google (src/lib/aiConsent.ts).
    *  Required, with no default: a scanner that forgot it would send
    *  photos nobody agreed to send. Food owns the gate, so the scanner and
@@ -306,6 +308,7 @@ export default function FoodAnalyzer({
   onRequestManualLog,
   effectiveDailyTarget,
   photoLock = null,
+  noReadsLeft = false,
   aiConsent,
   onCameraShown,
   onDescribeProduct,
@@ -1068,7 +1071,7 @@ export default function FoodAnalyzer({
       return;
     }
 
-    const { data, errorMessage } = await analyzeFood(base64);
+    const { data, errorMessage, limitReached } = await analyzeFood(base64);
     /* The user may have X-ed out during the round-trip (the escape
        hatch exists precisely for slow scans), which abandons the scan.
        A late outcome must not act on a closed modal: no failure parked
@@ -1092,7 +1095,7 @@ export default function FoodAnalyzer({
       setCameraOpen(false);
     } else {
       setScanFailureDetail(data ? null : errorMessage);
-      setScanFailure(data ? "no-food" : "error");
+      setScanFailure(data ? "no-food" : limitReached ? "limit" : "error");
     }
   };
 
@@ -1208,6 +1211,7 @@ export default function FoodAnalyzer({
         onCaptureBase64={onCaptureBase64}
         onBarcodeDetected={onBarcodeDetected}
         photoLock={photoLock}
+        noReadsLeft={noReadsLeft}
         aiOff={
           aiConsent.status === "off"
             ? { onTurnOn: () => void aiConsent.ask() }

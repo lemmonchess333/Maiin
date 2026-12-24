@@ -79,7 +79,17 @@ vi.mock("@/hooks/useStoreTrialEligibility", async (importOriginal) => ({
   useStoreTrialEligibility: () => storeTrialMock(),
 }));
 
+// The person's own numbers, which the hook reads from Firestore.
+vi.mock("@/hooks/useProExamples", async () => {
+  const { NO_EXAMPLES } =
+    await vi.importActual<typeof import("@/lib/proExamples")>(
+      "@/lib/proExamples"
+    );
+  return { useProExamples: () => NO_EXAMPLES };
+});
+
 import ProModal from "../ProModal";
+import { FREE_KEEPS } from "@/components/paywall/proIncludesCopy";
 
 function renderModal(props: Parameters<typeof ProModal>[0]) {
   return render(
@@ -111,37 +121,43 @@ afterEach(cleanup);
 
 describe("ProModal — visible copy (no white-on-white regression)", () => {
   it("renders the visible hero title with text-foreground (not text-white)", () => {
-    // "Upgrade to Pro" appears twice in the rendered DOM: as the
-    // sr-only Drawer.Title and as the visible h2 hero. Target the
-    // visible one by filtering to the non-sr-only heading.
+    // The title appears twice in the rendered DOM: as the sr-only
+    // Drawer.Title and as the visible h2 hero. Target the visible one by
+    // filtering to the non-sr-only heading.
     renderModal({ onClose: () => {} });
-    const headings = screen.getAllByRole("heading", { name: "Upgrade to Pro" });
+    const headings = screen.getAllByRole("heading", {
+      name: "Your calorie target, kept up to date",
+    });
     const visible = headings.find((h) => !h.className.includes("sr-only"));
     expect(visible).toBeTruthy();
     expect(visible!.className).toContain("text-foreground");
     expect(visible!.className).not.toContain("text-white");
   });
 
-  it("renders the feature list labels as visible text", () => {
+  it("names the other jobs, a picture and a line each", () => {
     renderModal({ onClose: () => {} });
-    // #977: bullets reconciled to the two real, runtime-gated Pro features.
-    expect(screen.getByText("AI food photo logging")).toBeTruthy();
-    expect(screen.getByText("Adaptive calorie target")).toBeTruthy();
-    // Stripped vapor/free features must no longer be advertised.
-    expect(screen.queryByText("Adaptive macros")).toBeNull();
-    expect(screen.queryByText("Advanced insights")).toBeNull();
+    const rows = within(
+      screen.getByRole("list", { name: "Also in Pro" })
+    ).getAllByRole("listitem");
+    expect(rows.map((row) => row.querySelector("p")?.textContent)).toEqual([
+      "Log a meal from a photo",
+      "Charts beyond 3 months",
+      "Readiness from your sleep",
+      "Long race plans",
+    ]);
+    // Free since Sub2 and 24 December 2026, so never sold.
+    expect(screen.queryByText(/insights/i)).toBeNull();
+    expect(screen.queryByText(/paces/i)).toBeNull();
   });
 
-  it("states Pro's daily scan cap rather than promising unlimited scans", () => {
-    // The server stops Pro at DAILY_AI_LIMITS.pro.image_ai photo scans a
-    // day, so "Unlimited" was a claim the product does not keep.
+  it("states Pro's daily allowance rather than promising unlimited reads", () => {
+    // The server stops Pro at DAILY_AI_LIMITS.pro reads a day, so "Unlimited" was a claim the product does not keep.
     const { container } = renderModal({ onClose: () => {} });
     expect(
       screen.getByText(
-        `Log meals from a photo, up to ${DAILY_AI_LIMITS.pro.image_ai} scans a day. No manual searching.`
+        `A photo, a label or your own words, up to ${DAILY_AI_LIMITS.pro} a day.`
       )
     ).toBeInTheDocument();
-    expect(DAILY_AI_LIMITS.pro.image_ai).toBe(15);
     expect(container.ownerDocument.body.textContent).not.toMatch(/unlimited/i);
   });
 });
@@ -180,7 +196,7 @@ describe("ProModal — plan radiogroup", () => {
     const radios = screen.getAllByRole("radio");
     const monthly = radios.find((r) => r.textContent?.includes("Monthly"))!;
     fireEvent.click(monthly);
-    expect(screen.getByText("Start Pro · £6.99/mo")).toBeTruthy();
+    expect(screen.getByText("Start Pro · £8.99/mo")).toBeTruthy();
   });
 
   it("draws checkout as the app's primary button, not a gradient", () => {
@@ -204,7 +220,7 @@ describe("ProModal — plan radiogroup", () => {
     fireEvent.click(monthly);
     expect(
       screen.getByText(
-        "£6.99 a month. Renews automatically until cancelled. Cancel any time."
+        "£8.99 a month. Renews automatically until cancelled. Cancel any time."
       )
     ).toBeTruthy();
   });
@@ -218,7 +234,7 @@ describe("ProModal — initialPlan", () => {
     const yearly = radios.find((r) => r.textContent?.includes("Yearly"));
     expect(monthly?.getAttribute("aria-checked")).toBe("true");
     expect(yearly?.getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByText("Start Pro · £6.99/mo")).toBeTruthy();
+    expect(screen.getByText("Start Pro · £8.99/mo")).toBeTruthy();
   });
 
   it("opens with Yearly pre-selected when initialPlan='yearly'", () => {
@@ -235,15 +251,6 @@ describe("ProModal — initialPlan", () => {
 });
 
 describe("ProModal — feature-specific hero", () => {
-  it("the default modal shows the ScanTile meal photo beside the feature list (§14w)", () => {
-    renderModal({ onClose: vi.fn() });
-    const frame = screen.getByRole("img", { name: /^Sample: a meal photo/ });
-    expect(frame).toHaveAttribute("data-scan-tile");
-    expect(
-      screen.getByRole("list", { name: "Pro features" })
-    ).toBeInTheDocument();
-  });
-
   it("the AI-food gate shows the product, not a blurred stand-in", () => {
     renderModal({ onClose: vi.fn(), featureKey: "ai_food_logging" });
     const frame = screen.getByRole("img", { name: /^Sample: a meal photo/ });
@@ -251,18 +258,51 @@ describe("ProModal — feature-specific hero", () => {
     expect(screen.queryByText("Detected: Chicken & rice bowl")).toBeNull();
   });
 
-  it.each(["adaptive_tdee", "adaptive_macros"] as const)(
-    "the %s gate shows the adaptive target, not just a tagline",
-    (featureKey) => {
-      renderModal({ onClose: vi.fn(), featureKey });
-      expect(
-        screen.getByRole("img", { name: /^Sample: a calorie target/ })
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole("img", { name: /^Sample: a meal photo/ })
-      ).toBeNull();
-    }
-  );
+  it.each([
+    ["adaptive_tdee", "Sample: A target that moved"],
+    ["adaptive_macros", "Sample: Same calories, two kinds of day"],
+  ] as const)("the %s gate opens on its own picture", (featureKey, name) => {
+    // Somebody whose macros would move, as the gate's own condition asks.
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      primaryGoal: "general_fitness",
+      weightKg: 75,
+      targetCalories: 2600,
+      targetProtein: 140,
+    });
+    renderModal({ onClose: vi.fn(), featureKey });
+    expect(screen.getByRole("region", { name })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("img", { name: /^Sample: a meal photo/ })
+    ).toBeNull();
+  });
+
+  it("a job this person would get nothing from gives its title up with its place", () => {
+    // No fat to move, so the macros are left out and the next job leads.
+    authProfileMock.mockReturnValue({
+      hasUsedTrial: true,
+      primaryGoal: "lose_fat",
+      weightKg: 85,
+      targetCalories: 1500,
+      targetProtein: 170,
+    });
+    renderModal({ onClose: vi.fn(), featureKey: "adaptive_macros" });
+    expect(screen.queryByRole("heading", { name: /macros/i })).toBeNull();
+    expect(
+      screen.getAllByRole("heading", {
+        name: "Your calorie target, kept up to date",
+      }).length
+    ).toBeGreaterThan(0);
+  });
+
+  it("stops what scrolls below the close button at every size", () => {
+    renderModal({ onClose: vi.fn() });
+    // The button is 0.5rem down and 2.75rem tall: 3.25rem, `min-h-13`.
+    const header = screen.getByRole("button", {
+      name: "Close upgrade modal",
+    }).parentElement!;
+    expect(header).toHaveClass("min-h-13");
+  });
 
   it("renders the registry's title for featureKey='adaptive_tdee'", () => {
     renderModal({ onClose: () => {}, featureKey: "adaptive_tdee" });
@@ -270,7 +310,7 @@ describe("ProModal — feature-specific hero", () => {
     // pre-unification this used to silently fall back to the generic
     // "Upgrade to Pro" hero because the lookup key didn't match.
     const headings = screen.getAllByRole("heading", {
-      name: "Adaptive TDEE is part of Pro",
+      name: "A calorie target that adapts is part of Pro",
     });
     const visible = headings.find((h) => !h.className.includes("sr-only"));
     expect(visible).toBeTruthy();
@@ -377,11 +417,11 @@ describe("ProModal — checkout", () => {
 });
 
 describe("ProModal — Sub1a P1 trial CTA", () => {
-  it("Cycle 5 (tracer): free user with hasUsedTrial=false sees 'Start your 7-day free trial' CTA", () => {
+  it("Cycle 5 (tracer): free user with hasUsedTrial=false sees 'Start free trial' CTA", () => {
     authProfileMock.mockReturnValue({ hasUsedTrial: false });
     renderModal({ onClose: () => {} });
     expect(
-      screen.getByRole("button", { name: /Start your 7-day free trial/ })
+      screen.getByRole("button", { name: /Start free trial/ })
     ).toBeTruthy();
   });
 
@@ -391,7 +431,7 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
     authProfileMock.mockReturnValue({ hasUsedTrial: false });
     renderModal({ onClose: () => {} });
     const cta = screen.getByRole("button", {
-      name: "Start your 7-day free trial",
+      name: "Start free trial",
     });
     const beneath = cta.nextElementSibling as HTMLElement;
     expect(beneath.textContent).toBe(
@@ -414,10 +454,10 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
     );
     expect(
       (
-        screen.getByRole("button", { name: "Start your 7-day free trial" })
+        screen.getByRole("button", { name: "Start free trial" })
           .nextElementSibling as HTMLElement
       ).textContent
-    ).toMatch(/^7 days free, then £6\.99 a month\. /);
+    ).toMatch(/^7 days free, then £8\.99 a month\. /);
   });
 
   it("the timeline's last step names what is then charged", () => {
@@ -484,9 +524,7 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
     authProfileMock.mockReturnValue({ hasUsedTrial: false });
     purchaseMock.mockResolvedValueOnce({ kind: "bought" });
     renderModal({ onClose: () => {} });
-    fireEvent.click(
-      screen.getByRole("button", { name: /Start your 7-day free trial/ })
-    );
+    fireEvent.click(screen.getByRole("button", { name: /Start free trial/ }));
     await waitFor(() => {
       expect(purchaseMock).toHaveBeenCalledTimes(1);
     });
@@ -517,7 +555,7 @@ describe("ProModal — Sub1a P1 trial CTA", () => {
     authProfileMock.mockReturnValue(null);
     renderModal({ onClose: () => {} });
     expect(
-      screen.getByRole("button", { name: /Start your 7-day free trial/ })
+      screen.getByRole("button", { name: /Start free trial/ })
     ).toBeTruthy();
   });
 });
@@ -548,7 +586,7 @@ describe("ProModal — restore purchases visibility", () => {
     expect(screen.queryByText("Restore purchases")).toBeNull();
     // What Pro does is still there, and the sheet closes.
     expect(
-      screen.getByRole("list", { name: "Pro features" })
+      screen.getByRole("list", { name: "Also in Pro" })
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(onClose).toHaveBeenCalled();
@@ -592,9 +630,7 @@ describe("ProModal — close button", () => {
       featureKey: "adaptive_tdee",
       platform: "web",
     });
-    expect(
-      screen.getByText(/Free keeps your training plan/)
-    ).toBeInTheDocument();
+    expect(screen.getByText(FREE_KEEPS)).toBeInTheDocument();
     spy.mockRestore();
   });
 });

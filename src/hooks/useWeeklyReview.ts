@@ -40,6 +40,8 @@ import {
 import { epley1RMExact } from "@/lib/analytics";
 import { workoutTonnageKg } from "@/hooks/useWorkouts";
 import { resolveSnapshotCalorieTarget } from "@/lib/adaptiveTarget";
+import { averageToldCalories } from "@/lib/taperNutrition";
+import { isFoodDay } from "@/lib/foodDay";
 import { useSubscription } from "@/lib/subscription";
 import { isPaceEligible, isVolumeEligible } from "@/lib/runStatsEligibility";
 import { fetchSavedRuns, type SavedRun } from "@/lib/savedRuns";
@@ -630,6 +632,7 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
           retuned = Number.isFinite(t) && t >= startT && t <= endT;
         }
 
+        const snapshotTarget = resolveSnapshotCalorieTarget(profile, isPro);
         const data: WeeklyReviewData = {
           weekKey,
           workouts,
@@ -678,8 +681,21 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
              below); quoting the pre-adaptive target beside that would have
              the recap contradict both the app's guidance and the PI it
              sits next to. */
-          calorieTarget:
-            resolveSnapshotCalorieTarget(profile, isPro)?.value ?? null,
+          calorieTarget: snapshotTarget
+            ? averageToldCalories(
+                snapshotTarget.value,
+                profile,
+                // The days the review averages (`isFoodDay`), so a taper's
+                // lower or a carb load's higher target is compared with the
+                // eating it was set for.
+                mealDays
+                  .filter(
+                    (m) =>
+                      isFoodDay(m.calories) && m.date >= start && m.date <= end
+                  )
+                  .map((m) => m.date)
+              )
+            : null,
           adaptiveRetunedInWeek: retuned,
           hideWeightNumber: Boolean(profile?.hideWeightNumber),
           established,

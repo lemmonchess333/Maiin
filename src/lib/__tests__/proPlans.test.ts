@@ -4,7 +4,7 @@
  * Pins the source-of-truth invariants the paywall flow depends on:
  *   - Both plan ids ("monthly" and "yearly") exist
  *   - Exactly one plan is marked recommended (DEFAULT_PLAN tracks it)
- *   - The recommended plan carries a topBadge so the marketing card
+ *   - The recommended plan carries its saving so the marketing card
  *     ribbon renders
  *   - getCheckoutCtaLabel returns the "Start Pro · £X/<period>"
  *     shape both ProModal and Upgrade.tsx rely on
@@ -28,9 +28,8 @@ import {
   localizePlans,
   yearlySavingPercent,
   type PlanId,
-  type ProPlan,
   type StorePrice,
-  weeklyPriceLabel,
+  perMonthLabel,
 } from "../proPlans";
 
 /** An amount written the way this runtime writes `currency` — the store
@@ -67,9 +66,9 @@ describe("PRO_PLANS — shape", () => {
     expect(DEFAULT_PLAN).toBe(recommended?.id);
   });
 
-  it("recommended plan has a topBadge (ribbon copy)", () => {
+  it("recommended plan carries its saving, the pill on its card", () => {
     const recommended = PRO_PLANS.find((p) => p.recommended);
-    expect(recommended?.topBadge).toBeTruthy();
+    expect(recommended?.savingsLabel).toBeTruthy();
   });
 
   it("recommended plan has a savingsLabel", () => {
@@ -88,7 +87,7 @@ describe("PRO_PLANS — shape", () => {
 describe("findPlan", () => {
   it("returns the matching plan", () => {
     expect(findPlan(PRO_PLANS, "monthly").id).toBe("monthly");
-    expect(findPlan(PRO_PLANS, "yearly")).toBe(PRO_PLANS[1]);
+    expect(findPlan(PRO_PLANS, "yearly")).toBe(PRO_PLANS[0]);
   });
 
   it("throws on unknown plan", () => {
@@ -104,7 +103,7 @@ describe("findPlan", () => {
 describe("getCheckoutCtaLabel", () => {
   it("formats as 'Start Pro · <price>/<short-period>'", () => {
     expect(getCheckoutCtaLabel(getPlan("monthly"))).toBe(
-      "Start Pro · £6.99/mo"
+      "Start Pro · £8.99/mo"
     );
     expect(getCheckoutCtaLabel(getPlan("yearly"))).toBe(
       "Start Pro · £39.99/yr"
@@ -118,9 +117,12 @@ describe("getCheckoutCtaLabel", () => {
     );
   });
 
-  it("the trial CTA names the trial's length", () => {
+  it("the trial CTA is short enough for one line; the price line under it names the length", () => {
     expect(getCheckoutCtaLabel(getPlan("yearly"), true)).toBe(
-      `Start your ${TRIAL_DAYS}-day free trial`
+      "Start free trial"
+    );
+    expect(getBilledPriceLine(getPlan("yearly"), true)).toMatch(
+      `${TRIAL_DAYS} days free`
     );
     expect(TRIAL_DAYS).toBe(7);
   });
@@ -132,13 +134,13 @@ describe("getBilledPriceLine — what is billed, and from when", () => {
       "7 days free, then £39.99 a year"
     );
     expect(getBilledPriceLine(getPlan("monthly"), true)).toBe(
-      "7 days free, then £6.99 a month"
+      "7 days free, then £8.99 a month"
     );
   });
 
   it("without the trial, the price and its period", () => {
     expect(getBilledPriceLine(getPlan("yearly"), false)).toBe("£39.99 a year");
-    expect(getBilledPriceLine(getPlan("monthly"), false)).toBe("£6.99 a month");
+    expect(getBilledPriceLine(getPlan("monthly"), false)).toBe("£8.99 a month");
   });
 });
 
@@ -156,18 +158,18 @@ describe("getRenewalDisclosure", () => {
 
   it("iOS without the trial: the price, then the same renewal sentence", () => {
     expect(getRenewalDisclosure(getPlan("monthly"), { platform: "ios" })).toBe(
-      "£6.99 a month. Renews automatically until cancelled. Manage or cancel in your Apple Account subscriptions."
+      "£8.99 a month. Renews automatically until cancelled. Manage or cancel in your Apple Account subscriptions."
     );
   });
 
   it("names the selected plan's period, so it flips with the selection", () => {
     expect(getRenewalDisclosure(getPlan("yearly"))).toContain("£39.99 a year");
-    expect(getRenewalDisclosure(getPlan("monthly"))).toContain("£6.99 a month");
+    expect(getRenewalDisclosure(getPlan("monthly"))).toContain("£8.99 a month");
   });
 
   it("web: renews until cancelled, and can be cancelled any time", () => {
     expect(getRenewalDisclosure(getPlan("monthly"), { platform: "web" })).toBe(
-      "£6.99 a month. Renews automatically until cancelled. Cancel any time."
+      "£8.99 a month. Renews automatically until cancelled. Cancel any time."
     );
   });
 
@@ -185,7 +187,7 @@ describe("getRenewalDisclosure", () => {
 describe("getInlinePriceSummary", () => {
   it("both plans, from the list it is given", () => {
     expect(getInlinePriceSummary(PRO_PLANS)).toBe(
-      "£6.99 a month or £39.99 a year"
+      "£8.99 a month or £39.99 a year"
     );
     expect(getInlinePriceSummary(localizePlans(US_STOREFRONT))).toBe(
       "$4.99 a month or $39.99 a year"
@@ -193,59 +195,61 @@ describe("getInlinePriceSummary", () => {
   });
 });
 
-/* Weekly-price anchoring — derived from priceValue so the per-week copy can
- * never drift from the display price; pins the exact strings the paywall
- * shows and that yearly reads cheaper per week than monthly. */
-describe("weeklyPriceLabel", () => {
-  it("expresses both plans per week", () => {
-    expect(weeklyPriceLabel(getPlan("monthly"))).toBe("≈ £1.61/wk");
-    expect(weeklyPriceLabel(getPlan("yearly"))).toBe("≈ £0.77/wk");
+/* What the year comes to a month (owner, 24 December 2026), derived from
+ * priceValue so it can never drift from the display price; pins the exact
+ * string the paywall shows and that it undercuts the monthly price. */
+describe("perMonthLabel", () => {
+  it("says what the year comes to a month, and nothing on the monthly plan", () => {
+    expect(perMonthLabel(getPlan("yearly"))).toBe("£3.33 a month");
+    expect(perMonthLabel(getPlan("monthly"))).toBeNull();
   });
 
-  it("yearly per-week undercuts monthly per-week (the anchoring point)", () => {
-    const perWeek = (plan: ProPlan) =>
-      (plan.priceValue * plan.periodsPerYear) / 52;
-    expect(perWeek(getPlan("yearly"))).toBeLessThan(
-      perWeek(getPlan("monthly"))
+  it("the year undercuts the month in the month's own unit", () => {
+    const yearly = getPlan("yearly");
+    expect((yearly.priceValue * yearly.periodsPerYear) / 12).toBeLessThan(
+      getPlan("monthly").priceValue
     );
   });
 
   it("is written in the plan's own currency", () => {
     const plans = localizePlans(US_STOREFRONT);
-    expect(weeklyPriceLabel(findPlan(plans, "yearly"))).toBe(
-      `≈ ${money(39.99 / 52, "USD")}/wk`
-    );
-    expect(weeklyPriceLabel(findPlan(plans, "monthly"))).toBe(
-      `≈ ${money((4.99 * 12) / 52, "USD")}/wk`
+    expect(perMonthLabel(findPlan(plans, "yearly"))).toBe(
+      `${money(39.99 / 12, "USD")} a month`
     );
   });
 
   it("is hidden (null), not guessed, when the currency cannot be written", () => {
     expect(
-      weeklyPriceLabel({ ...getPlan("yearly"), currencyCode: "" })
+      perMonthLabel({ ...getPlan("yearly"), currencyCode: "" })
     ).toBeNull();
     expect(
-      weeklyPriceLabel({ ...getPlan("yearly"), priceValue: Number.NaN })
+      perMonthLabel({ ...getPlan("yearly"), priceValue: Number.NaN })
     ).toBeNull();
+  });
+});
+
+describe("PRO_PLANS — the order a picker shows them in", () => {
+  it("the year first, and it is the plan chosen for you", () => {
+    expect(PRO_PLANS.map((plan) => plan.id)).toEqual(["yearly", "monthly"]);
+    expect(DEFAULT_PLAN).toBe("yearly");
   });
 });
 
 describe("localizePlans — the App Store's prices, in one currency", () => {
   it("takes Apple's string, number and currency for every plan", () => {
     const plans = localizePlans(US_STOREFRONT);
-    expect(plans.map((p) => p.price)).toEqual(["$4.99", "$39.99"]);
-    expect(plans.map((p) => p.priceValue)).toEqual([4.99, 39.99]);
+    expect(plans.map((p) => p.price)).toEqual(["$39.99", "$4.99"]);
+    expect(plans.map((p) => p.priceValue)).toEqual([39.99, 4.99]);
     expect(plans.every((p) => p.currencyCode === "USD")).toBe(true);
     // Written the viewer's way, as Apple's own string is.
     expect(plans.every((p) => p.priceLocale === undefined)).toBe(true);
     // Everything that is not a price stays as authored.
     expect(plans.map((p) => p.id)).toEqual(PRO_PLANS.map((p) => p.id));
     expect(findPlan(plans, "yearly").recommended).toBe(true);
-    expect(findPlan(plans, "yearly").topBadge).toBe("Most popular");
   });
 
   it("works the saving out from the store's own prices", () => {
-    // $4.99 × 12 = $59.88 against $39.99: 33%, not the pound plans' 52%.
+    // $4.99 × 12 = $59.88 against $39.99: 33%, not the pound plans' 63%.
     const plans = localizePlans(US_STOREFRONT);
     expect(yearlySavingPercent(plans)).toBe(33);
     expect(findPlan(plans, "yearly").savingsLabel).toBe("Save 33%");
@@ -302,7 +306,7 @@ describe("localizePlans — the App Store's prices, in one currency", () => {
       ...plans.flatMap((plan) => [
         plan.price,
         plan.savingsLabel ?? "",
-        weeklyPriceLabel(plan) ?? "",
+        perMonthLabel(plan) ?? "",
         getCheckoutCtaLabel(plan),
         getBilledPriceLine(plan, true),
         getRenewalDisclosure(plan, { platform: "ios", withTrial: true }),
@@ -320,12 +324,11 @@ describe("localizePlans — the App Store's prices, in one currency", () => {
  * The two hand-written derivations the module says cannot drift.
  *
  * `priceValue` is documented as the reason "the maths can never drift from
- * the display string", and `weeklyPriceLabel` as "Derived from priceValue so
- * it can never drift from the display price". Both are true only while the
+ * the display string", and `perMonthLabel` as worked out from it. Both are true only while the
  * number and the STRING agree — and they are two hand-written fields on the
  * same object literal, bound by nothing. Edit `price` to "£4.99" and forget
  * `priceValue` and every existing test here still passes, while the paywall
- * shows £4.99 and anchors it at "≈ £1.61/wk".
+ * shows £4.99 and works everything else out from £8.99.
  *
  * `savingsLabel` is the third copy of the same two numbers, and the one most
  * likely to be left behind: it reads as marketing copy rather than as a
@@ -366,8 +369,8 @@ describe("PRO_PLANS — the derived copy cannot drift from the price", () => {
   });
 
   it("periodsPerYear and periodPhrase agree with the billing frequency", () => {
-    // weeklyPriceLabel multiplies by periodsPerYear; a yearly plan with 12
-    // would anchor the annual price twelve times too high. periodPhrase is
+    // perMonthLabel multiplies by periodsPerYear; a yearly plan with 12
+    // would print the annual price as a month's. periodPhrase is
     // the disclosure's "£39.99 a year".
     for (const plan of PRO_PLANS) {
       const monthly = plan.billingFrequency === "monthly";
@@ -398,12 +401,11 @@ describe("PRO_PLANS — the derived copy cannot drift from the price", () => {
     expect(yearlySavingPercent(PRO_PLANS)).toBe(actual);
   });
 
-  it("the weekly anchor is computed from the displayed price", () => {
+  it("the monthly figure is computed from the displayed price", () => {
     // Closes the loop: the label a user compares plans on is tied to the
     // number on the card, not to a second field that may have moved.
-    for (const plan of PRO_PLANS) {
-      const perWeek = (displayedNumber(plan.price) * plan.periodsPerYear) / 52;
-      expect(weeklyPriceLabel(plan)).toBe(`≈ £${perWeek.toFixed(2)}/wk`);
-    }
+    const yearly = getPlan("yearly");
+    const perMonth = displayedNumber(yearly.price) / 12;
+    expect(perMonthLabel(yearly)).toBe(`£${perMonth.toFixed(2)} a month`);
   });
 });

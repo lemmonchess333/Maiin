@@ -34,6 +34,7 @@ import {
   TAPER_CUT_MAX,
   TAPER_CUT_MIN,
   goalDeficitOffset,
+  averageToldCalories,
   isAdaptiveExcludedDate,
   resolveTaper,
 } from "@/lib/taperNutrition";
@@ -74,7 +75,6 @@ const resolution =
     taperedScoringTarget: (
       resolved: { source: string; value: number } | null,
       userData: unknown,
-      effectiveTier: "free" | "pro",
       foodDayKeys: string[]
     ) => number | null;
   };
@@ -235,7 +235,7 @@ describe("why the server needs no learned maintenance", () => {
 
 /* The evaluation's four people on a cut, each eating exactly what Food
    showed them every day (`resolveTaper` on the client, as
-   `useEffectiveTargets` applies it for Pro), scored over every 7-day window
+   `useEffectiveTargets` applies it, on a free account and on Pro), scored over every 7-day window
    that holds a taper day. */
 const PEOPLE = [
   { name: "A, 10K", distance: "10k", target: 2200 },
@@ -288,7 +288,6 @@ describe("eating as told scores 100 through the taper", () => {
         const target = resolution.taperedScoringTarget(
           resolved,
           profile,
-          "pro",
           w.keys
         );
         expect(calorieScore(w.eaten, target)).toBe(100);
@@ -308,7 +307,6 @@ describe("eating as told scores 100 through the taper", () => {
     const target = resolution.taperedScoringTarget(
       { source: "formula", value: 2400 },
       profile,
-      "pro",
       keys
     );
     expect(calorieScore(eaten, target)).toBe(100);
@@ -321,7 +319,6 @@ describe("eating as told scores 100 through the taper", () => {
     const target = resolution.taperedScoringTarget(
       { source: "learned", value: 2400 },
       profile,
-      "pro",
       logged
     );
     const mean =
@@ -331,27 +328,39 @@ describe("eating as told scores 100 through the taper", () => {
   });
 });
 
+describe("the weekly review quotes the target the score used", () => {
+  it("in every window through the taper, with and without a manual target", () => {
+    for (const person of PEOPLE) {
+      for (const manual of [undefined, person.target]) {
+        const profile = profileOf({
+          raceGoal: { distance: person.distance, targetDate: RACE } as never,
+          ...(manual ? { customCalorieTarget: manual } : {}),
+        });
+        for (const w of windowsThroughRace(profile, person.target)) {
+          const server = resolution.taperedScoringTarget(
+            { source: "formula", value: person.target },
+            profile,
+            w.keys
+          );
+          expect(averageToldCalories(person.target, profile, w.keys)).toBe(
+            Math.round(server ?? NaN)
+          );
+        }
+      }
+    }
+    expect(averageToldCalories(2400, profileOf({}), [])).toBe(2400);
+  });
+});
+
 describe("where the app applies no taper, the target is unchanged", () => {
   const profile = profileOf({});
   const keys = [day(-3), day(-2), day(-1), day(0)];
-
-  it("a free account (the client shows the label, not the move)", () => {
-    expect(
-      resolution.taperedScoringTarget(
-        { source: "formula", value: 2400 },
-        profile,
-        "free",
-        keys
-      )
-    ).toBe(2400);
-  });
 
   it("a pinned number (Nutr4: the manual override wins)", () => {
     expect(
       resolution.taperedScoringTarget(
         { source: "formula", value: 2000 },
         profileOf({ customCalorieTarget: 2000 }),
-        "pro",
         keys
       )
     ).toBe(2000);
@@ -360,17 +369,13 @@ describe("where the app applies no taper, the target is unchanged", () => {
   it("a window with no taper day, no food day, or no target", () => {
     const resolved = { source: "formula", value: 2400 };
     expect(
-      resolution.taperedScoringTarget(resolved, profile, "pro", [
+      resolution.taperedScoringTarget(resolved, profile, [
         day(-40),
         day(-39),
         day(-38),
       ])
     ).toBe(2400);
-    expect(resolution.taperedScoringTarget(resolved, profile, "pro", [])).toBe(
-      2400
-    );
-    expect(
-      resolution.taperedScoringTarget(null, profile, "pro", keys)
-    ).toBeNull();
+    expect(resolution.taperedScoringTarget(resolved, profile, [])).toBe(2400);
+    expect(resolution.taperedScoringTarget(null, profile, keys)).toBeNull();
   });
 });

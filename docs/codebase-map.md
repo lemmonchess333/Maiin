@@ -112,7 +112,7 @@ its test: add the row with the route, and remove it with the page.
 | `League.tsx`                           | `/league`                          | The weekly league: your group's standings, its zones, the countdown, Leave      |
 | `Segment.tsx`                          | `/segment/:segmentId`              | A segment: its line, your best and your efforts, the board of who you follow    |
 | `ActivityPost.tsx`                     | `/activity/:activityId`            | One shared session with its props and comments (the tray's props/comment rows)  |
-| `Upgrade.tsx`                          | `/upgrade`                         | Pro pricing + purchase page                                                     |
+| `Upgrade.tsx`                          | `/upgrade`                         | The Pro offer, led by the job that suits the person, then the plans             |
 | `TrialOffer.tsx`                       | `/trial-offer`                     | The trial offer that ends setup, then Home; skipped once a trial was had (A6)   |
 | `SettingsIndex.tsx`                    | `/settings`                        | Settings section list — iOS nested-page IA                                      |
 | `settings/SettingsProfile.tsx`         | `/settings/profile`                | Profile — photo, name, body metrics in the chosen units                         |
@@ -374,7 +374,7 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   week" card that closed the page, with its Performance row, is gone,
   and the score is on Progress. Nor does it carry a steps count (App1
   Q31, 2026-11-13): steps feed the activity level offer under Food's
-  wheel (`stepActivity.ts`, Pro, phone only), and Home asks to connect
+  wheel (`stepActivity.ts`, phone only), and Home asks to connect
   Health only where they can change the target.
   Nothing checks this line against the page since #3815 removed its
   test, so re-read it against `src/pages/Home.tsx` when you add, rename

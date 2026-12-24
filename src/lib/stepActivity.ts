@@ -163,20 +163,18 @@ export function isStepOfferDismissed(
 }
 
 /**
- * Whether steps can change anything for this account: it is Pro (the
- * whole-app grill's Q45: Pro is the app using your body's data to adjust
- * things for you), its target is the formula's, and it has not set a
- * number of its own. A learned target already follows what the person
- * burns, and a manual one ignores the level, so for either the offer
- * would name a target that never arrives. Home asks to connect Health for
- * steps only when this holds.
+ * Whether steps can change anything for this account: its target is the
+ * formula's, and it has not set a number of its own. A learned target
+ * already follows what the person burns, and a manual one ignores the
+ * level, so for either the offer would name a target that never arrives.
+ * Home asks to connect Health for steps only when this holds. Every
+ * account gets it: anyone can already set the level by hand in Settings.
  */
 export function stepsFeedTheTarget(p: {
-  isPro: boolean;
   adaptiveSource: "formula" | "learned" | undefined;
   manualTarget: boolean;
 }): boolean {
-  return p.isPro && p.adaptiveSource !== "learned" && !p.manualTarget;
+  return p.adaptiveSource !== "learned" && !p.manualTarget;
 }
 
 export interface StepActivityOffer {

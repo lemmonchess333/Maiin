@@ -13,7 +13,7 @@
  *   props are set.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { createElement, forwardRef, type Ref } from "react";
 
 type Recorded = {
@@ -339,5 +339,84 @@ describe("ScanDemo's Food page", () => {
       expect(row.className).toContain("px-3 py-2.5");
       expect(row.querySelector("img")?.className).toContain("size-12");
     }
+  });
+});
+
+describe("ScanDemo's log, start to finish", () => {
+  it("plays aiming, reading, the result and the diary when motion is allowed", () => {
+    const { container } = render(<ScanDemo />);
+    const beats = (name: string) =>
+      container.querySelectorAll(`[data-beat="${name}"]`).length;
+    expect(beats("aim")).toBeGreaterThanOrEqual(1);
+    expect(beats("reading")).toBeGreaterThanOrEqual(1);
+    expect(beats("result")).toBe(1);
+    // After Log, the meal is a row in the day's food log.
+    expect(beats("logged")).toBe(1);
+    // The scanner's own words, so the demo reads as the product.
+    expect(
+      screen.getByText("Fit the whole plate in the frame")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Reading your plate…")).toBeInTheDocument();
+    expect(screen.getByText("Counting the macros…")).toBeInTheDocument();
+    expect(screen.getByText("Food log · 4 items")).toBeInTheDocument();
+  });
+
+  it("adds no heading to the page it sits on, moving or still", () => {
+    // The Upgrade page and the Pro popup own their one h1, and the
+    // signed-in accessibility specs count every h1, hidden or not.
+    for (const reduce of [false, true]) {
+      vi.mocked(useReducedMotion).mockReturnValue(reduce);
+      const { container, unmount } = render(<ScanDemo />);
+      expect(
+        container.querySelectorAll("h1, h2, h3, h4, h5, h6"),
+        reduce ? "reduced motion" : "motion"
+      ).toHaveLength(0);
+      unmount();
+    }
+  });
+
+  it("scans a real photo, not a blank slot", () => {
+    const { container } = render(<ScanDemo />);
+    const photos = [...container.querySelectorAll("img")].map(
+      (img) => img.getAttribute("src") ?? ""
+    );
+    expect(photos.some((src) => /rigatoni/.test(src))).toBe(true);
+  });
+
+  it("under reduced motion, shows the settled result and nothing that aims or reads", () => {
+    vi.mocked(useReducedMotion).mockReturnValue(true);
+    const { container } = render(<ScanDemo />);
+    expect(container.querySelectorAll("[data-beat]")).toHaveLength(0);
+    expect(screen.queryByText("Reading your plate…")).toBeNull();
+    expect(screen.queryByText("Fit the whole plate in the frame")).toBeNull();
+    expect(screen.getByText("720")).toBeInTheDocument();
+    expect(screen.getByText("Log to Dinner")).toBeInTheDocument();
+  });
+
+  it("gives every number its tier, with tabular figures", () => {
+    /* Two tiers (DESIGN_GUIDE §4): the scan's own 720 is the figure tier,
+       the 95 in the macro line sits inline. */
+    const { container } = render(<ScanDemo />);
+    // The element whose OWN text is the number, not one that wraps it.
+    const ownText = (n: Element) =>
+      Array.from(n.childNodes)
+        .filter((c) => c.nodeType === Node.TEXT_NODE)
+        .map((c) => c.textContent ?? "")
+        .join("")
+        .trim();
+    const tiers = (text: string) =>
+      Array.from(container.querySelectorAll("p, span"))
+        .filter((n) => ownText(n) === text)
+        .map((n) => {
+          expect(n.className, text).toContain("tabular-nums");
+          return /\bfont-figure\b/.test(n.className)
+            ? "figure"
+            : /\bfont-mono\b/.test(n.className)
+              ? "inline"
+              : "none";
+        });
+    expect(tiers("720")).toContain("figure");
+    expect(tiers("95")).toEqual(["inline"]);
+    expect(tiers("720")).not.toContain("none");
   });
 });

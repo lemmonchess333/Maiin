@@ -209,7 +209,8 @@ TestFlight group (`scripts/ios/testflight-build.mjs`, `docs/ios-release.md`).
 
 - **2.3.1(a), 2.3.2.** `docs/app-store/listing.md` no longer matches main:
   - "Steps from Apple Health on Home" (`listing.md:98`): Home dropped steps
-    (App1 Q31); steps now feed the activity-level offer under Food, for Pro.
+    (App1 Q31); steps now feed the activity-level offer under Food (Pro then, free
+    on every account since 24 December 2026).
   - The review notes send the reviewer to "the offer shown after setup"
     (`listing.md:262`): setup goes straight to Home (App1 Q27).
   - "Race plans for 5K, 10K, half marathon and marathon" sits under the free
