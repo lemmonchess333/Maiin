@@ -397,6 +397,19 @@ export const StreakIcon = make(
   </>
 );
 
+/** A raised hand. For props. */
+export const PropsIcon = make(
+  "PropsIcon",
+  <>
+    <path d="M8.2 12.5V6.2a1.5 1.5 0 0 1 3 0V11M11.2 10.5V4.7a1.5 1.5 0 0 1 3 0V11M14.2 6.3a1.5 1.5 0 0 1 3 0v5.2M17.2 9a1.5 1.5 0 0 1 3 0v5.2a7 7 0 0 1-7 7h-.8a6.8 6.8 0 0 1-5.3-2.6L3.5 14.4a1.55 1.55 0 0 1 2.3-2.05l2.4 2.3v-2.5" />
+  </>,
+  <>
+    <g fill="currentColor" stroke="none">
+      <path d="M7.2 6.3a1.7 1.7 0 0 1 3.4 0v5h.6V4.2a1.7 1.7 0 0 1 3.4 0v7.1h.6V6a1.7 1.7 0 0 1 3.3 0v6h.6V9.4a1.6 1.6 0 0 1 3.2 0v4.8a7.9 7.9 0 0 1-7.9 7.9h-1.2a7.7 7.7 0 0 1-6-2.9L2.6 14.4a2 2 0 0 1 3-2.7l1.6 1.5Z" />
+    </g>
+  </>
+);
+
 /** Food: the Food tab's bowl. */
 export const FoodIcon = make(
   "FoodIcon",
