@@ -43,6 +43,7 @@ import {
 } from "@/lib/dateHelpers";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { racePaceWorkFor } from "@/lib/racePace";
+import { isTimedLongRun } from "@/lib/returnRunWhy";
 import { runSessionName } from "@/lib/runSessionAbout";
 import {
   isRunWalkTemplateId,
@@ -56,6 +57,7 @@ import {
   isRunStepBackWeek,
   type RaceLongRunReach,
 } from "./runPlanTiming";
+import { longRunKmHeld } from "./runningBaseline";
 import { raceBlockWeek, type RaceBlockWeek } from "./weekPrescription";
 import { nextRunWeek } from "./weekRollover";
 
@@ -98,6 +100,23 @@ export interface RaceWeekAhead {
    *  week falls on it too (Lift4 (9)). Never a taper week or race week. */
   lighter: boolean;
   holds: WeekHolds;
+}
+
+/** A week's long run: the km it counts for (`longRunKmHeld`), 0 with none,
+ *  and its minutes where it is by time (C1), 0 where it isn't. */
+interface LongRunSize {
+  km: number;
+  minutesByTime: number;
+}
+
+function longRunSizeOf(runDays: readonly ScheduledRunDay[]): LongRunSize {
+  const byTime = runDays
+    .filter(isTimedLongRun)
+    .map((day) => templateOf(day.templateId)?.estimatedDuration ?? 0);
+  return {
+    km: Math.max(0, ...runDays.map(longRunKmHeld)),
+    minutesByTime: Math.max(0, ...byTime),
+  };
 }
 
 const templateOf = (id: string | null | undefined): RunTemplate | undefined =>
@@ -203,18 +222,7 @@ export function hasRaceWeeksAhead(
   return outlineSpan(profile, programState, today) !== null;
 }
 
-/**
- * The race plan's weeks after this one, to race week, as the rollover will
- * build them from the plan and the profile as they stand. Empty without a
- * race plan, or when the race is this week.
- */
-export function raceWeeksAhead({
-  profile,
-  programState,
-  recentLayoff,
-  recentRuns = null,
-  today,
-}: {
+interface RaceWalkInput {
   profile: UserProfile;
   programState: ProgramState | null | undefined;
   /** Today's layoff reading (`useProgram`'s `recentLayoff`), which the
@@ -225,27 +233,45 @@ export function raceWeeksAhead({
   recentRuns?: readonly DatedRun[] | null;
   /** Local "YYYY-MM-DD". */
   today: string;
-}): RaceWeekAhead[] {
+}
+
+/**
+ * The race plan's weeks after this one, to race week, as the rollover will
+ * build them from the plan and the profile as they stand. Empty without a
+ * race plan, or when the race is this week.
+ */
+export const raceWeeksAhead = (input: RaceWalkInput): RaceWeekAhead[] =>
+  walkRaceWeeks(input).map(({ week }) => week);
+
+/** The weeks ahead, each with its long run's size. */
+function walkRaceWeeks({
+  profile,
+  programState,
+  recentLayoff,
+  recentRuns = null,
+  today,
+}: RaceWalkInput): { week: RaceWeekAhead; longRun: LongRunSize }[] {
   const span = outlineSpan(profile, programState, today);
   if (!span || !programState) return [];
   const { thisWeek, raceWeek } = span;
 
-  const weeks: RaceWeekAhead[] = [];
+  const weeks: ReturnType<typeof walkRaceWeeks> = [];
   // The rollover moves a plan on from its runs' week (`weekRolloverAnchor`).
   // A plan behind the calendar is walked through the weeks it has still to
   // catch up; one that already holds next week's runs (a week whose run
   // days were all gone plans next week's, Run19) has its first week ahead.
   let week = runWeekKeyOf(programState) ?? thisWeek;
   if (week > thisWeek) {
-    weeks.push(
-      weekAhead(
+    weeks.push({
+      week: weekAhead(
         week,
         programState.runDays ?? [],
         programState.runPlan,
         raceBlockWeek(programState.runPlan),
         profile
-      )
-    );
+      ),
+      longRun: longRunSizeOf(programState.runDays ?? []),
+    });
   }
   let state: ProgramState = programState;
   while (weeks.length < MAX_WEEKS_AHEAD) {
@@ -271,15 +297,16 @@ export function raceWeeksAhead({
     state = { ...state, runDays: moved.runDays, runPlan: moved.runPlan };
     week = next.weekStart;
     if (week > thisWeek) {
-      weeks.push(
-        weekAhead(
+      weeks.push({
+        week: weekAhead(
           week,
           moved.runDays ?? [],
           moved.runPlan,
           moved.raceBlock,
           profile
-        )
-      );
+        ),
+        longRun: longRunSizeOf(moved.runDays ?? []),
+      });
     }
   }
   return weeks;
@@ -293,17 +320,20 @@ const RACE_KM: Record<string, number> = {
   marathon: 42.2,
 };
 
+/** The longest of some weeks' long runs. */
+const longestOf = (sizes: readonly LongRunSize[]): LongRunSize => ({
+  km: Math.max(0, ...sizes.map((size) => size.km)),
+  minutesByTime: Math.max(0, ...sizes.map((size) => size.minutesByTime)),
+});
+
 /** The longest long run in the weeks after this one to race week, as the
  *  rollover will build them; 0 when they hold none. */
-function longestLongKm(input: Parameters<typeof raceWeeksAhead>[0]): number {
-  return Math.max(
-    0,
-    ...raceWeeksAhead(input).map(({ holds }) => {
-      const km = templateOf(holds.long?.templateId)?.config.targetDistanceKm;
-      return holds.race === null && typeof km === "number" ? km : 0;
-    })
+const longestLongRun = (input: RaceWalkInput): LongRunSize =>
+  longestOf(
+    walkRaceWeeks(input)
+      .filter(({ week }) => week.holds.race === null)
+      .map(({ longRun }) => longRun)
   );
-}
 
 /**
  * How far a race is past the long run the plan can build to before it
@@ -320,24 +350,28 @@ function longestLongKm(input: Parameters<typeof raceWeeksAhead>[0]): number {
  * the runs are read.
  */
 export function raceLongRunReach(
-  input: Parameters<typeof raceWeeksAhead>[0]
+  input: RaceWalkInput
 ): RaceLongRunReach | null {
   const goal = input.profile.raceGoal;
   const raceKm = RACE_KM[goal?.distance ?? ""];
   if (!goal || !raceKm) return null;
   if (input.recentLayoff === "detrained" && !input.recentRuns) return null;
   const thisWeek = localWeekKey(parseLocalDate(input.today));
-  const rebuiltKm = input.programState?.runPlan?.comingBack
-    ? (input.programState.runDays ?? [])
-        .filter((run) => run.weekKey === thisWeek)
-        .map((run) => templateOf(run.userOverride ?? run.templateId))
-        .filter((template) => template?.type === "long")
-        .map((template) => template?.config.targetDistanceKm ?? 0)
+  const rebuilt = input.programState?.runPlan?.comingBack
+    ? (input.programState.runDays ?? []).filter(
+        (run) => run.weekKey === thisWeek
+      )
     : [];
-  const longestKm = Math.max(longestLongKm(input), ...rebuiltKm);
+  const ahead = longestLongRun(input);
+  const { km: longestKm, minutesByTime } = longestOf([
+    ahead,
+    longRunSizeOf(rebuilt),
+  ]);
   if (longestKm === 0) return null;
+  // Runs saved since this week was built give a pace: the rest is in km.
+  const byTime = ahead.km === 0 || ahead.minutesByTime > 0;
   const fullWeeks = getRaceMinWeeks(goal.distance) + 2;
-  const fullKm = longestLongKm({
+  const { km: fullKm } = longestLongRun({
     ...input,
     profile: {
       ...input.profile,
@@ -352,5 +386,10 @@ export function raceLongRunReach(
       },
     },
   });
-  return { longestKm, raceKm, fullKm: Math.max(fullKm, longestKm) };
+  return {
+    longestKm,
+    ...(byTime && minutesByTime > 0 ? { longestMinutes: minutesByTime } : {}),
+    raceKm,
+    fullKm: Math.max(fullKm, longestKm),
+  };
 }

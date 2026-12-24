@@ -1765,7 +1765,8 @@ describe("the longest run setup states", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "Edit running" }));
     const peak = () => screen.getByText(/Your longest run will be/);
-    expect(peak()).toHaveTextContent(/Your longest run will be 32 km\.$/);
+    // No pace known yet: every long run is by time, the longest too (C1).
+    expect(peak()).toHaveTextContent(/Your longest run will be 3 h\.$/);
     // A 10K in 68:00, as a 2:30 half: easy about 8:25 /km, where the
     // marathon's 180 minutes reach 20 km.
     const recentRace = screen.getByRole("region", { name: "Recent race" });

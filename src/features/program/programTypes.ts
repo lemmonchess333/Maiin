@@ -630,8 +630,8 @@ export interface ScheduledRunDay {
    *  running starting point confirmed on `confirmedAt` ("experience",
    *  "longest", "weekly", "review"), or (Eng1 call 13) a long run with no
    *  starting point held to the runs done before its week ("runs"), whose
-   *  `confirmedAt` is the day those runs were read. "timed" (C1): the first
-   *  long run of a person whose pace isn't known yet, by time. */
+   *  `confirmedAt` is the day those runs were read. "timed" (C1): a long
+   *  run by time, of a person whose pace isn't known yet. */
   trainingBasis?: {
     originalTemplateId: string;
     confirmedAt: string;

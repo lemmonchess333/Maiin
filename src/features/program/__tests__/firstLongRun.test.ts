@@ -18,6 +18,7 @@ import {
   planningEasyPaceSPerKm,
   type RunFitnessInput,
 } from "@/lib/runPaces";
+import { isTimedLongRun } from "@/lib/returnRunWhy";
 import { longRunPaceSPerKm, statedPaceSPerKm } from "@/lib/sizingPace";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import {
@@ -27,6 +28,9 @@ import {
   type RunningBaseline,
 } from "../runningBaseline";
 import type { ScheduledRunDay } from "../programTypes";
+import { raceLongRunReach, raceWeeksAhead, weekHolds } from "../raceWeeksAhead";
+import { rollingWeeksAhead } from "../rollingWeeksAhead";
+import { raceOutOfReach } from "../runPlanTiming";
 import { nextRunWeek } from "../weekRollover";
 
 const MONDAY = "2026-11-02";
@@ -258,6 +262,75 @@ describe("a first long run is no longer than the longest given (C1)", () => {
       expect(long.trainingBasis?.reason).toBe("timed");
       expect(templateOf(long).estimatedDuration).toBeLessThanOrEqual(90);
     }
+  });
+
+  it("shows the weeks ahead by time too, as each week then gives them", () => {
+    // Setup said "Long 18K" for week 2, and the Monday gave 90 minutes.
+    for (const [name, answers] of GOALS) {
+      const made = setUp(answers, start(90));
+      const profile = {
+        uid: "u",
+        ...made.profileUpdates,
+        runningBaseline: start(90),
+      } as unknown as UserProfile;
+      const outlook = {
+        profile,
+        programState: made.programState,
+        recentLayoff: "none" as const,
+        recentRuns: [],
+        today: MONDAY,
+      };
+      const ahead = answers.raceTargetDate
+        ? raceWeeksAhead(outlook)
+        : rollingWeeksAhead(outlook).weeks;
+      let state = made.programState;
+      let byTime = 0;
+      for (const week of ahead.slice(0, 8)) {
+        const moved = nextRunWeek(
+          state,
+          { weekStart: week.weekKey, date: week.weekKey },
+          profile,
+          "none",
+          []
+        );
+        state = { ...state, runDays: moved.runDays, runPlan: moved.runPlan };
+        const given = weekHolds(moved.runDays ?? [], {
+          profile,
+          runPlan: moved.runPlan,
+        });
+        expect(week.holds.long, `${name}, ${week.weekKey}`).toEqual(given.long);
+        expect(
+          (moved.runDays ?? []).filter(
+            (run) =>
+              templateOf(run).type === "long" &&
+              templateOf(run).config.targetDistanceKm
+          ),
+          `${name}, ${week.weekKey}`
+        ).toEqual([]);
+        if (moved.runDays?.some(isTimedLongRun)) byTime += 1;
+      }
+      expect(byTime, name).toBeGreaterThan(1);
+    }
+  });
+
+  it("weighs a race against long runs by time, and says them in minutes", () => {
+    const made = setUp(
+      { raceDistance: "marathon", raceTargetDate: shift(MONDAY, 6 * 7 - 1) },
+      start(45)
+    );
+    const reach = raceLongRunReach({
+      profile: {
+        uid: "u",
+        ...made.profileUpdates,
+        runningBaseline: start(45),
+      } as unknown as UserProfile,
+      programState: made.programState,
+      recentLayoff: "none",
+      recentRuns: [],
+      today: MONDAY,
+    });
+    expect(reach!.longestMinutes).toBeGreaterThanOrEqual(45);
+    expect(raceOutOfReach(reach)).toBe(true);
   });
 
   it("typing the distance never gives a longer long run than leaving it empty", () => {

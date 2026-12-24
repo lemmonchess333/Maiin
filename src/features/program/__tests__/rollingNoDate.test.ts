@@ -535,6 +535,46 @@ describe("another goal with no race date keeps the plan's level (Eng2 call 1)", 
     expect(out.runPlan?.rollingGoal).toBe("faster_5k");
   });
 
+  it("keeps the level of a runner with no confirmed pace (C1)", () => {
+    // Their longest run in minutes, no pace known: the weeks searched read
+    // as holding no long run, so a change of goal went back to the opening.
+    const runningBaseline = {
+      version: 1,
+      experience: "regular",
+      weeklyMinutes: 90,
+      longestRunMinutes: 35,
+      confirmedAt: day(-56),
+      source: "self_reported",
+    } as const;
+    const week = plan("build_10k").findIndex((w) => longKm(w) === 8);
+    const held = heldAt("build_10k", week);
+    const switched = (state: ProgramState) =>
+      switchTo(state, "faster_5k", { runningBaseline, runFitness: null });
+    const fromKm = switched(held).runPlan?.currentWeek;
+    expect(fromKm).toBe(firstWeekAt("faster_5k", 8));
+    // The same long run by time is the same level.
+    const byTime = switched({
+      ...held,
+      runDays: held.runDays!.map((run) =>
+        run.type === "long"
+          ? {
+              ...run,
+              templateId: "long_time_45",
+              trainingBasis: {
+                originalTemplateId: run.templateId,
+                confirmedAt: day(-56),
+                reason: "timed" as const,
+              },
+            }
+          : run
+      ),
+    });
+    expect(byTime.runPlan?.currentWeek).toBe(fromKm);
+    expect(
+      byTime.runDays!.some((run) => run.trainingBasis?.reason === "timed")
+    ).toBe(true);
+  });
+
   it("starts at the new goal's own peak when the long run held is past it", () => {
     const from = plan("build_10k");
     const peak = ROLLING_SPECS.keep_fit.horizon.longKm;

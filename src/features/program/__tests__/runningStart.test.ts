@@ -114,24 +114,20 @@ describe("the starting point is where the plan starts, and it climbs (R5, R6)", 
       expect(minutesOf(run.templateId), run.date).toBeLessThanOrEqual(
         minutesOf(curve.get(run.date)!)
       );
-    // The long run climbs a rung a week at most, by the ladder the climb
-    // uses, and reaches the race plan's peak before the taper.
-    const ladder = [
-      10, 20, 30, 35, 45, 55, 65, 75, 85, 100, 110, 120, 135, 145, 160, 170,
-      180,
-    ];
+    // The long run climbs a rung a week at most, 15 minutes on the time
+    // ladder, and reaches the race plan's peak before the taper.
     const longest = withStart.weeks
       .slice(1, -1)
       .map((week) => Math.max(...week.map((run) => minutesOf(run.templateId))));
-    let highest = ladder.indexOf(longest[0]);
+    let highest = longest[0];
     for (const minutes of longest) {
-      const rung = ladder.findIndex((m) => m >= minutes);
-      expect(rung).toBeLessThanOrEqual(highest + 1);
-      highest = Math.max(highest, rung);
+      expect(minutes).toBeLessThanOrEqual(highest + 15);
+      highest = Math.max(highest, minutes);
     }
-    expect(
-      withStart.weeks.flat().some((run) => run.templateId === "long_32k")
-    ).toBe(true);
+    // The race plan's 32 km, by time while no pace is known (C1).
+    expect(withStart.weeks.flat().map((run) => run.templateId)).toContain(
+      "long_time_180"
+    );
   });
 
   it("keeps a regular runner's tempo while their running builds, and turns a building runner's easy", () => {
@@ -178,18 +174,22 @@ describe("the starting point is where the plan starts, and it climbs (R5, R6)", 
       confirmedAt: "2026-09-14",
     };
     const plan = ownerPlan(regular);
-    // The plan's first long run is by time, with no pace known (C1).
-    const [timed, ...others] = plan.weeks
-      .flat()
-      .filter((run) => run.trainingBasis);
-    expect(others).toEqual([]);
-    expect(timed.trainingBasis?.reason).toBe("timed");
+    // The plan's long runs are by time, with no pace known (C1), and
+    // nothing else is changed.
+    const changed = plan.weeks.flat().filter((run) => run.trainingBasis);
+    expect(changed.length).toBeGreaterThan(1);
+    for (const run of changed)
+      expect(run.trainingBasis?.reason, run.date).toBe("timed");
     const planned = (weeks: ScheduledRunDay[][]) =>
       weeks.map((week) =>
         week.map((run) => [
           run.date,
           run.type,
-          run.trainingBasis?.originalTemplateId ?? run.templateId,
+          // A run by time holds no blocks at marathon pace.
+          (run.trainingBasis?.originalTemplateId ?? run.templateId).replace(
+            "_mp",
+            ""
+          ),
         ])
       );
     expect(planned(plan.weeks)).toEqual(planned(ownerPlan(null).weeks));
