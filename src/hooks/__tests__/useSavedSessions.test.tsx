@@ -279,4 +279,36 @@ describe("shared ref-counted live session pool", () => {
     dropLingeringStreams(null);
     expect(activeSharedSessionStreamCount()).toBe(0);
   });
+
+  it("gives a borrower its own read when the stream it borrowed fails, and keeps its rows meanwhile", async () => {
+    seedFirestore({
+      "users/runner/workouts/push": savedWorkoutDoc("2026-09-01"),
+    });
+    const { result, unmount } = renderHook(() => ({
+      wide: useSavedSessions(SAVED_WORKOUTS, "runner", { all: true }),
+      narrow: useSavedSessions(SAVED_WORKOUTS, "runner", WINDOW),
+    }));
+    await waitFor(() => expect(result.current.narrow.answered).toBe(true));
+    expect(activeSharedSessionStreamCount()).toBe(1);
+
+    // From here the cache answers first, as it does on a phone.
+    act(() =>
+      setSnapshotMetadata("users/runner/workouts", { fromCache: true })
+    );
+    failNextFirestore("onSnapshot", { path: "users/runner/workouts" });
+    act(() => result.current.wide.refresh());
+    expect(unfiredFailures()).toEqual([]);
+    expect(result.current.wide.readFailed).toBe(true);
+    expect(result.current.narrow.items.map((w) => w.id)).toEqual(["push"]);
+    // A total drawn from them stays up while they are asked for again.
+    expect(result.current.narrow.settled).toBe(true);
+    await waitFor(() => expect(result.current.narrow.answered).toBe(true));
+    expect(result.current.narrow.loading).toBe(false);
+    expect(result.current.narrow.readFailed).toBe(false);
+    expect(result.current.narrow.items.map((w) => w.id)).toEqual(["push"]);
+
+    unmount();
+    dropLingeringStreams(null);
+    expect(activeSharedSessionStreamCount()).toBe(0);
+  });
 });

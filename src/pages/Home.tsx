@@ -225,7 +225,7 @@ export default function Home() {
   const {
     programState,
     loading: programLoading,
-    needsMaintenance: programNeedsMaintenance,
+    sessionPending: programSessionPending,
     maintenanceFailed: programMaintenanceFailed,
     retry: retryProgram,
     retrying: programRetrying,
@@ -1129,7 +1129,7 @@ export default function Home() {
   // is no signal.
   const raceWeekBuilding = racePlanNeedsBuild && !programMaintenanceFailed;
   const maintenanceReconciling =
-    Boolean(programNeedsMaintenance) && !programMaintenanceFailed;
+    Boolean(programSessionPending) && !programMaintenanceFailed;
   /* A race week that could not be built leaves the runs unknown, not the
      lifts: today's lift and the week are drawn as the plan has them, with a
      line saying what is missing. On a day with no lift there is nothing

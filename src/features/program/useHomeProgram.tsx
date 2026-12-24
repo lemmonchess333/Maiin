@@ -64,6 +64,7 @@ export function useHomeProgram() {
     uid: string;
     programState: ProgramState | null;
     needsMaintenance: boolean;
+    sessionPending: boolean;
   } | null>(null);
   const [loadedController, setController] = useState<{
     uid: string;
@@ -213,7 +214,12 @@ export function useHomeProgram() {
       },
       (error) => {
         if (active) {
-          setSnapshot({ uid, programState: null, needsMaintenance: false });
+          setSnapshot({
+            uid,
+            programState: null,
+            needsMaintenance: false,
+            sessionPending: false,
+          });
           logger.warn("Home programme read failed", error);
         }
       }
@@ -291,8 +297,10 @@ export function useHomeProgram() {
         (!current.programState &&
           current.needsMaintenance &&
           buildFailed !== uid)),
-    /** True while the stored plan needs rollover or upkeep from the engine. */
-    needsMaintenance: !!uid && !!current?.needsMaintenance,
+    /** True while the engine's upkeep can still change today's session: a
+     *  rollover, or a week to build. Not while it only stores the plan's
+     *  shape (`homeProgramSnapshot`). */
+    sessionPending: !!uid && !!current?.sessionPending,
     /** The plan's upkeep failed, or has not finished within
      *  `HOME_MAINTENANCE_PATIENCE_MS` (at once when offline); it clears if
      *  the upkeep then finishes. While it is under way, and not yet that

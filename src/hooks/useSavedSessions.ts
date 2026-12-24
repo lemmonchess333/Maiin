@@ -97,7 +97,8 @@ interface DirectSubscriber {
 
 interface BorrowedSubscriber {
   notify: () => void;
-  rebind: () => void;
+  /** Read for itself, starting from what the lost stream last held. */
+  rebind: (held: StreamSnapshot<unknown>) => void;
 }
 
 interface SharedStream<T = unknown, W = unknown> {
@@ -219,13 +220,17 @@ function attachStream<T, W>(
         if (stream.gen !== myGen) return;
         readFailed = true;
         clearTimeout(wait);
+        const held = stream.snapshot;
         stream.snapshot = {
-          items: stream.snapshot.items,
+          items: held.items,
           answered: true,
           failed: true,
           authoritative: false,
           settled: true,
         };
+        // A failed stream covers nobody (`findCoveringStream`), so a borrower
+        // left on it would find no stream at all and load for good.
+        releaseBorrowers(stream as SharedStream, held);
         emitStream(stream as SharedStream);
         logger.error(
           `[useSavedSessions] Failed to load ${stream.source.collection}`,
@@ -280,20 +285,23 @@ function release(stream: SharedStream) {
   });
 }
 
+/** Moves everyone borrowing `stream` to a read of their own. */
+function releaseBorrowers(stream: SharedStream, held: StreamSnapshot<unknown>) {
+  const borrowers = [...stream.borrowedListeners];
+  stream.borrowedListeners.clear();
+  for (const borrower of borrowers) {
+    borrower.rebind(held);
+    borrower.notify();
+  }
+}
+
 function teardownIfUnused(stream: SharedStream) {
   if (stream.directListeners.size > 0) return;
   detachStream(stream);
   if (sharedStreams.get(stream.key) === stream) {
     sharedStreams.delete(stream.key);
   }
-  if (stream.borrowedListeners.size > 0) {
-    const borrowers = [...stream.borrowedListeners];
-    stream.borrowedListeners.clear();
-    for (const borrower of borrowers) {
-      borrower.rebind();
-      borrower.notify();
-    }
-  }
+  releaseBorrowers(stream, stream.snapshot);
 }
 
 function subscribeSessionStream<T, W>(
@@ -311,15 +319,15 @@ function subscribeSessionStream<T, W>(
   const directSub: DirectSubscriber = { notify };
   const borrowedSub: BorrowedSubscriber = {
     notify,
-    rebind: () => {
+    rebind: (held) => {
       if (disposed) return;
       boundStream = null;
       boundMode = null;
-      bind();
+      bind(held as StreamSnapshot<T>);
     },
   };
 
-  function bind() {
+  function bind(held?: StreamSnapshot<T>) {
     const existing = findCoveringStream(source, uid, window, exactKey);
     if (existing && existing.key !== exactKey) {
       boundStream = existing;
@@ -336,7 +344,14 @@ function subscribeSessionStream<T, W>(
         uid,
         window,
         gen: 0,
-        snapshot: PENDING_SNAPSHOT as StreamSnapshot<T>,
+        snapshot: held
+          ? {
+              ...PENDING_SNAPSHOT,
+              items: projectWindow(source, held.items, window),
+              // As in `attachStream`: a total drawn from these rows stays.
+              settled: held.settled,
+            }
+          : (PENDING_SNAPSHOT as StreamSnapshot<T>),
         directListeners: new Set(),
         borrowedListeners: new Set(),
         unsubscribes: [],
