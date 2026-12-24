@@ -36,6 +36,15 @@ interface Lingering {
   close: (forced: boolean) => void;
 }
 
+/** Whose streams may be open: the account last announced, null when signed
+ *  out, undefined until anyone has been. */
+let owner: string | null | undefined;
+
+/** The account has been left: nothing is to be opened, or kept, for it. */
+export function isDepartedAccount(uid: string): boolean {
+  return owner !== undefined && owner !== uid;
+}
+
 /** Oldest first, as a Map keeps them. */
 const lingering = new Map<object, Lingering>();
 
@@ -57,6 +66,12 @@ export function lingerStream(
   close: (forced: boolean) => void
 ) {
   keepStream(stream);
+  // A screen of the account just left, going after the sweep that closed the
+  // rest, or a stream one of those was holding.
+  if (isDepartedAccount(uid)) {
+    close(true);
+    return;
+  }
   lingering.set(stream, {
     uid,
     timer: setTimeout(() => closeNow(stream, false), STREAM_LINGER_MS),
@@ -79,6 +94,7 @@ export function keepStream(stream: object): boolean {
 /** Signed out, or another account: nothing read for anyone else stays open.
  *  Called as the account changes, before a screen draws the new one. */
 export function dropLingeringStreams(exceptUid: string | null) {
+  owner = exceptUid;
   for (const [stream, held] of [...lingering])
     if (held.uid !== exceptUid) closeNow(stream, true);
 }
@@ -92,4 +108,5 @@ export function registerSharedStreamReset(reset: () => void): void {
 export function resetSharedStreams(): void {
   for (const stream of [...lingering.keys()]) closeNow(stream, true);
   for (const reset of resetters) reset();
+  owner = undefined;
 }

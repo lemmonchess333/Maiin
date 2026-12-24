@@ -5,6 +5,7 @@ import { localDateString } from "@/lib/dateHelpers";
 import {
   deferReads,
   pendingReads,
+  rejectRead,
   releaseRead,
   seedCache,
   seedFirestore,
@@ -259,6 +260,25 @@ describe("useHomeData", { timeout: 5000 }, () => {
       releaseRead();
     });
     await waitFor(() => expect(result.current.lastWeightInfo?.kg).toBe(81));
+  });
+
+  it("keeps the phone's own weigh-in when the server's read fails", async () => {
+    seedCache({
+      [`${WEIGHT}/2026-03-29`]: { date: "2026-03-29", weight: 80 },
+    });
+    deferReads();
+    const user = { uid: "u1" };
+    const profile = makeProfile();
+    const runs: never[] = [];
+    const { result } = renderHook(() =>
+      useHomeData(user, profile, [], "kg", null, TODAY, runs)
+    );
+    await waitFor(() => expect(result.current.lastWeightInfo?.kg).toBe(80));
+    await act(async () => {
+      rejectRead();
+    });
+    await waitFor(() => expect(result.current.error).toBeTruthy());
+    expect(result.current.lastWeightInfo?.kg).toBe(80);
   });
 
   it("refreshes the weight after a saved entry or undo", async () => {

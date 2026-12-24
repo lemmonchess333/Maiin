@@ -13,7 +13,7 @@ import {
   type User,
 } from "firebase/auth";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
-import { openOnStoredSession } from "../authLaunch";
+import { onStoredSessionChanged, openOnStoredSession } from "../authLaunch";
 
 /* The SDK's Node build keeps the `fetch` it finds as it is imported. */
 const server = vi.hoisted(() => {
@@ -46,7 +46,11 @@ const account = (over = {}) =>
 const refused = (message: string) => json({ error: { message } }, 400);
 
 /** A phone holding a signed-in session, its token live or an hour stale. */
-function launch({ stored = true, expired = false } = {}): Auth {
+function launch({
+  stored = true,
+  expired = false,
+  verified = true,
+} = {}): Auth {
   const persistence = inMemoryPersistence as unknown as {
     new (): Record<string, unknown>;
   };
@@ -59,7 +63,7 @@ function launch({ stored = true, expired = false } = {}): Auth {
         ] = {
           uid: "u1",
           email: "old@tropos.test",
-          emailVerified: true,
+          emailVerified: verified,
           isAnonymous: false,
           providerData: [],
           stsTokenManager: {
@@ -144,6 +148,29 @@ it("does not wait for an expired token either", async () => {
   expect((await nextState(auth))?.uid).toBe("u1");
   await vi.waitFor(() => expect(lookups[0]).toContain("/v1/token"));
 });
+
+it("says so when the check finds the address verified since", async () => {
+  const auth = launch({ verified: false });
+  const changed = vi.fn();
+  const stop = onStoredSessionChanged(changed);
+  expect((await nextState(auth))?.emailVerified).toBe(false);
+  await vi.waitFor(() => expect(lookups).toHaveLength(1));
+  answer(account());
+  await vi.waitFor(() => expect(changed).toHaveBeenCalledTimes(1));
+  expect(auth.currentUser?.emailVerified).toBe(true);
+  stop();
+});
+
+it.each(["INVALID_REFRESH_TOKEN", "PROJECT_NUMBER_MISMATCH"])(
+  "signs the account out once an expired token is refused with %s",
+  async (message) => {
+    const auth = launch({ expired: true });
+    await nextState(auth);
+    await vi.waitFor(() => expect(lookups).toHaveLength(1));
+    answer(refused(message));
+    await vi.waitFor(() => expect(auth.currentUser).toBeNull());
+  }
+);
 
 it.each(["USER_DISABLED", "USER_NOT_FOUND", "INVALID_ID_TOKEN"])(
   "signs the account out once the server says %s",

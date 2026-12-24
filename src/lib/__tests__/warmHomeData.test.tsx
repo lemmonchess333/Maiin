@@ -20,8 +20,12 @@ import { subscribeProgramState } from "../programStateStore";
 import { recentMealsWindow } from "../recentMealsWindow";
 import { dropLingeringStreams } from "../sharedStreamRegistry";
 import { warmHomeData } from "../warmHomeData";
-import { useMeals } from "@/hooks/useMeals";
-import { useSavedSessions } from "@/hooks/useSavedSessions";
+import { activeSharedMealsStreamCount, useMeals } from "@/hooks/useMeals";
+import { activeSharedWaterStreamCount } from "@/hooks/useWaterLog";
+import {
+  activeSharedSessionStreamCount,
+  useSavedSessions,
+} from "@/hooks/useSavedSessions";
 import { useTrainingFuelData } from "@/hooks/useTrainingFuelData";
 
 const TODAY = localDateString();
@@ -66,7 +70,19 @@ it("answers Home's first draw from what was read before it, once each", async ()
 it("closes for another account, which sees none of it", async () => {
   warmHomeData("u1");
   await flushSnapshots();
+  // The streak's half-year, borrowing the newest workouts, as a screen of
+  // the account being left does.
+  const streak = renderHook(() =>
+    useSavedSessions(SAVED_WORKOUTS, "u1", { since: "2020-01-01", cap: 400 })
+  );
+  const left = listens().length;
   act(() => dropLingeringStreams("u2"));
+  streak.unmount();
+  // Nothing of the first account's is left open, or opened by its closing.
+  expect(activeSharedSessionStreamCount()).toBe(0);
+  expect(activeSharedMealsStreamCount()).toBe(0);
+  expect(activeSharedWaterStreamCount()).toBe(0);
+  expect(listens()).toHaveLength(left);
   const before = listens().length;
   uid = "u2";
   const seen: unknown[] = [];

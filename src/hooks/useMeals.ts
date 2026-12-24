@@ -296,6 +296,7 @@ function attachMealsStream(stream: SharedMealsStream, resetAnswered: boolean) {
     emitMealsStream(stream);
   }
   let firstSnapshot = true;
+  let confirmed = false;
   let wasAnswered = false;
   const mealsRef = collection(db, "users", stream.uid, "meals");
   const q =
@@ -329,13 +330,25 @@ function attachMealsStream(stream: SharedMealsStream, resetAnswered: boolean) {
         serverConfirmed:
           !result.metadata.fromCache && !result.metadata.hasPendingWrites,
       };
+      // Until the server has answered, what arrives is the diary being read,
+      // meals logged on another device among it, and not meals being logged;
+      // only one saved here since and still on its way is new.
+      if (stream.from && !confirmed)
+        noteActivitySnapshot(
+          "food",
+          stream.uid,
+          result.docs
+            .filter((d) => firstSnapshot || !d.metadata?.hasPendingWrites)
+            .map((d) => d.id),
+          { baseline: true }
+        );
+      firstSnapshot = false;
+      confirmed ||= !result.metadata.fromCache;
       noteActivitySnapshot(
         "food",
         stream.uid,
-        result.docs.map((d) => d.id),
-        { baseline: !!stream.from && firstSnapshot }
+        result.docs.map((d) => d.id)
       );
-      firstSnapshot = false;
       emitMealsStream(stream);
       resolveMealsWaiters(stream);
     },
@@ -445,10 +458,11 @@ function subscribeMealsStream(
     sharedMealsStreams.set(scope, stream);
   }
   const bound = stream;
-  const returning = keepStream(bound);
+  keepStream(bound);
   bound.listeners.add(listener);
-  // One that failed while no screen was on it is asked again.
-  if (!bound.unsubscribe || (returning && bound.snapshot.error)) {
+  // A failed read has ended, whoever is still on it: a screen that joins, or
+  // comes back, asks again rather than being handed the failure.
+  if (!bound.unsubscribe || bound.snapshot.error) {
     attachMealsStream(bound, false);
   }
   return () => {

@@ -74,8 +74,9 @@ export function useEmailVerificationGate(
     if (needsVerification && uid) awaitingVerification = uid;
   }, [needsVerification, uid]);
 
-  /* Verified while the app was closed. Starting up, the Auth SDK reloads the
-     account, so `emailVerified` already reads true and `recheck` never runs;
+  /* Verified while the app was closed. The account is checked as the app
+     opens (`authLaunch.ts`), so `emailVerified` can read true without
+     `recheck` having run;
      but the ID token Firestore sends is the one cached from before, still
      saying `email_verified: false`, and the rules refused every post and
      comment for up to an hour while the app said nothing was wrong. Read the

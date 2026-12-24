@@ -15,7 +15,11 @@ vi.mock("firebase/firestore");
 vi.mock("@/lib/firebase", () => ({ db: {} }));
 vi.mock("@/lib/auth", () => ({ useUid: () => "runner" }));
 
-import { dropLingeringStreams } from "@/lib/sharedStreamRegistry";
+import {
+  STREAM_LINGER_MAX,
+  dropLingeringStreams,
+  lingerStream,
+} from "@/lib/sharedStreamRegistry";
 import { useSavedRuns } from "../useSavedRuns";
 import {
   activeSharedSessionStreamCount,
@@ -270,7 +274,10 @@ describe("shared ref-counted live session pool", () => {
     expect(narrow.result.current.answered).toBe(true);
 
     // The wide stream is closed for good: narrow opens its own.
-    act(() => dropLingeringStreams(null));
+    act(() => {
+      for (let i = 0; i <= STREAM_LINGER_MAX; i++)
+        lingerStream({}, "runner", () => {});
+    });
     await waitFor(() => expect(narrow.result.current.answered).toBe(true));
     expect(activeSharedSessionStreamCount()).toBe(1);
     expect(narrow.result.current.runs.map((r) => r.id)).toEqual(["sep", "old"]);

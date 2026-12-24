@@ -82,6 +82,8 @@ export function subscribeAdaptiveEvidence(
     let live = true;
     let mealsReady = false;
     let weightsReady = false;
+    let mealsFailed = false;
+    let weightsFailed = false;
     let rawIntakeByDay = new Map<string, number>();
     const publish = (patch: Partial<Evidence>) => {
       if (!live) return;
@@ -89,6 +91,7 @@ export function subscribeAdaptiveEvidence(
         ...owner.value,
         ...patch,
         loaded: mealsReady && weightsReady,
+        failed: mealsFailed || weightsFailed,
       };
       owner.listeners.forEach((listener) => listener());
     };
@@ -131,6 +134,7 @@ export function subscribeAdaptiveEvidence(
         if (mealsReady && sameIntake(rawIntakeByDay, byDay)) return;
         rawIntakeByDay = byDay;
         mealsReady = true;
+        mealsFailed = false;
         publish({
           intakeByDay: buildIntakeRows(
             rawIntakeByDay,
@@ -141,7 +145,8 @@ export function subscribeAdaptiveEvidence(
       () => {
         rawIntakeByDay = new Map();
         mealsReady = false;
-        publish({ intakeByDay: [], failed: true });
+        mealsFailed = true;
+        publish({ intakeByDay: [] });
       }
     );
     const stopWeights = onSnapshot(
@@ -167,6 +172,7 @@ export function subscribeAdaptiveEvidence(
           })
         );
         weightsReady = true;
+        weightsFailed = false;
         publish({
           weighIns: rows.map((row) => ({
             dateKey: row.date,
@@ -176,7 +182,8 @@ export function subscribeAdaptiveEvidence(
       },
       () => {
         weightsReady = false;
-        publish({ weighIns: [], failed: true });
+        weightsFailed = true;
+        publish({ weighIns: [] });
       }
     );
     owner.stop = () => {

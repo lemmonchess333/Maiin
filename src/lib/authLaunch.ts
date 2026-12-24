@@ -73,16 +73,40 @@ async function reloadQuietly(auth: Auth, user: User): Promise<void> {
   }
 }
 
+/** Refusals the SDK reports without signing out, having left that to the step
+ *  this module replaces: a token the server cannot read, or a refresh token it
+ *  will no longer take. Not every error that step signed out for: one of
+ *  Google's own faults, or a rate limit, is no reason to lose a session. */
+const SESSION_REFUSED = new Set([
+  "auth/invalid-user-token",
+  "auth/invalid-refresh-token",
+  "auth/project-number-mismatch",
+  "auth/user-not-found",
+]);
+
+const checkListeners = new Set<() => void>();
+
+/** Told when the check found another email address, or the address verified
+ *  since: it changes the account in place, which draws nothing by itself. */
+export function onStoredSessionChanged(listener: () => void): () => void {
+  checkListeners.add(listener);
+  return () => {
+    checkListeners.delete(listener);
+  };
+}
+
 async function checkStoredSession(auth: Auth, user: User): Promise<void> {
+  const { email, emailVerified } = user;
   try {
     await reloadQuietly(auth, user);
+    if (user.email !== email || user.emailVerified !== emailVerified)
+      for (const listener of [...checkListeners]) listener();
   } catch (error) {
-    // The SDK signs out a disabled, deleted or expired account itself. A
-    // token the server will not read at all it only reports, having left
-    // signing out to the step this replaced.
+    // The SDK signs out a disabled, deleted or expired account itself.
     const code = (error as { code?: unknown } | null)?.code;
     if (
-      code === "auth/invalid-user-token" &&
+      typeof code === "string" &&
+      SESSION_REFUSED.has(code) &&
       auth.currentUser?.uid === user.uid
     )
       await auth.signOut().catch(() => {});

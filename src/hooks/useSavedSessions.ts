@@ -18,6 +18,7 @@ import {
 import {
   CACHED_ANSWER_WAIT_MS,
   answerIsFinal,
+  isDepartedAccount,
   keepStream,
   lingerStream,
   registerSharedStreamReset,
@@ -325,6 +326,9 @@ function release(stream: SharedStream) {
 function releaseBorrowers(stream: SharedStream, held: StreamSnapshot<unknown>) {
   const borrowers = [...stream.borrowedListeners];
   stream.borrowedListeners.clear();
+  // The account has gone, and these screens are going: asking again for its
+  // rows would only be refused.
+  if (isDepartedAccount(stream.uid)) return;
   for (const borrower of borrowers) {
     borrower.rebind(held);
     borrower.notify();

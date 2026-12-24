@@ -63,6 +63,7 @@ import type { NotificationPreferences } from "@/lib/notificationPreferences";
 import type { ProChange } from "@/lib/proChange";
 import type { EmailConsentRecord } from "@/lib/emailConsent";
 import { auth } from "./firebaseApp";
+import { onStoredSessionChanged } from "@/lib/authLaunch";
 import { dropLingeringStreams } from "@/lib/sharedStreamRegistry";
 import { logger } from "./logger";
 import { traceBoot } from "@/lib/bootTrace";
@@ -2218,6 +2219,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ? "failed"
           : "missing";
 
+  /* The launch's check of the stored session changes the account in place
+     (`authLaunch.ts`): draw what reads its address or its verification
+     again, and settle an email change the check has just shown landed. */
+  const [accountChecks, setAccountChecks] = useState(0);
+  useEffect(
+    () =>
+      onStoredSessionChanged(() => {
+        if (emailChangeLanded(auth.currentUser?.email ?? null))
+          clearEmailChange();
+        setAccountChecks((n) => n + 1);
+      }),
+    []
+  );
+
   const identityValue = useMemo<AuthIdentityContextType>(
     () => ({
       user,
@@ -2225,7 +2240,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       profileLoad,
       watchAccountCleanup,
     }),
-    [user, loading, leavingForReload, profileLoad, watchAccountCleanup]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `accountChecks` stands for what the check changed inside `user`
+    [
+      user,
+      accountChecks,
+      loading,
+      leavingForReload,
+      profileLoad,
+      watchAccountCleanup,
+    ]
   );
 
   const actionsValue = useMemo<AuthActionsContextType>(

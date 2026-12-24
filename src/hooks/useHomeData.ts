@@ -295,11 +295,13 @@ export function useHomeData(
       // held its placeholder for the round trip. Draw the phone's own copy
       // meanwhile, while there is nothing on the tile yet; the server's
       // answer below replaces it.
+      let kept: ReturnType<typeof readWeighIns> | null = null;
       if (!isPullRefresh)
         void getDocsFromCache(weighIns)
           .then((snap) => {
             if (cancelled || snap.empty) return;
             const figures = readWeighIns(snap);
+            kept = figures;
             setState((prev) =>
               prev.loading && !prev.lastWeightInfo
                 ? {
@@ -351,8 +353,10 @@ export function useHomeData(
         } else {
           logger.error("[useHomeData] weight fetch failed:", results[1].reason);
           errors.push("Couldn’t load your weight");
-          // Fallback to profile weight
-          if (profile?.weightKg) {
+          // The phone's own weigh-ins, already on the tile, stand; without
+          // any, the weight on the profile.
+          if (kept) ({ weightInfo, recentWeights, weightTrend } = kept);
+          else if (profile?.weightKg) {
             const w = formatBodyWeightValue(profile.weightKg, weightUnit);
             weightInfo = {
               kg: profile.weightKg,
