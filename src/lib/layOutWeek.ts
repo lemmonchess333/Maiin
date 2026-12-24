@@ -125,6 +125,7 @@ import {
 import { nextUpIndex } from "@/features/program/nextUpCursor";
 import { isLowerBodyDay } from "@/features/program/easierToday";
 import { isRaceRestDay } from "@/features/program/raceRest";
+import { afterRaceOrder, legFreeWindow } from "@/features/program/afterRace";
 import { legSets } from "@/features/program/legSets";
 import { isLongScheduledRun } from "./runSpacing";
 import { runModeWithPlan } from "@/features/program/programMaintenance";
@@ -885,7 +886,8 @@ export function manageLiftOn(day: LayoutDay | null): ResolvedLift {
  * as this week's are laid. A forecast for a line that looks past Sunday
  * (Home's "tomorrow"); the week itself is laid out when it comes. Tropos
  * heuristic: a race week's single session (`raceWeekSession`) is decided
- * at the rollover, so it is not foreseen here.
+ * at the rollover, so it is not foreseen here. The week after a race is
+ * (`layAfterRace`): it is what "tomorrow" says on race day.
  */
 export function liftsOpeningNextWeek(
   week: WeekLayout,
@@ -905,8 +907,21 @@ export function liftsOpeningNextWeek(
       !beforeStart(d, startKey) &&
       !isRaceRestDay(programState?.runPlan, d)
   );
+  const rotated = plan.map((_, k) => (lead + k) % plan.length);
+  const order =
+    programState?.raceWeek === "race"
+      ? afterRaceOrder(
+          rotated.map((i) => ({
+            ...plan[i],
+            completed: false,
+            skipped: false,
+          })),
+          nextWeek,
+          legFreeWindow(programState.runPlan)
+        ).order.map((k) => rotated[k])
+      : rotated;
   return nextWeek.slice(0, plan.length).map((date, k) => {
-    const index = (lead + k) % plan.length;
+    const index = order[k];
     return {
       date,
       lift: {

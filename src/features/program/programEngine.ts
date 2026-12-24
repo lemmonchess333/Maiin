@@ -86,6 +86,13 @@ import {
   takesBodyweightFloor,
 } from "./roleTable";
 import { nextUpIndex } from "./nextUpCursor";
+import {
+  layAfterRace,
+  legFreeWindow,
+  liftDatesOf,
+  withLightLegs,
+  withPlacesBack,
+} from "./afterRace";
 import { deloadIsThisWeeks, easeIsThisWeeks } from "./reductionWeek";
 import { buildsNoPullDay } from "./programLabels";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
@@ -3586,12 +3593,15 @@ export function advanceWeek(
      rest follow in their order, once each, with nothing doubled up to catch
      up. Every calendar surface puts workouts[0] on the week's first lift day,
      so the week strip opens with it too. When nothing was left to do, or the
-     first session was still next, the order stays as it was.
+     first session was still next, the order stays as it was. A week whose
+     order a race changed has the plan's own back first (`withPlacesBack`).
 
      Last, after every per-day transform, so they all run on the same days
      they did before; the archive above keeps the week in the order it was
      trained in. */
-  const upNext = nextUpIndex(state);
+  const back = withPlacesBack(workouts, nextUpIndex(state), weekWasTrained);
+  workouts = back.workouts;
+  const upNext = back.upNext;
   if (upNext > 0) {
     workouts = [...workouts.slice(upNext), ...workouts.slice(0, upNext)];
   }
@@ -3627,6 +3637,17 @@ export function advanceWeek(
   if (raceWeek === "race") {
     workouts = raceWeekSession(
       workouts,
+      state.settings?.smallPlates === true,
+      state.settings?.loadUnit ?? "kg"
+    );
+  }
+  // The week after a half marathon or longer: upper-body sessions on the
+  // days nearest the race, and light legs where a full-body one falls there.
+  if (raceWeek === "after" && nextWeekKey) {
+    workouts = layAfterRace(
+      workouts,
+      liftDatesOf(nextWeekKey, schedule),
+      legFreeWindow(state.runPlan),
       state.settings?.smallPlates === true,
       state.settings?.loadUnit ?? "kg"
     );
@@ -3747,9 +3768,7 @@ export function withRaceLegTrim(
  * week's days still to do (the week's first, from a rollover), with nothing
  * heavy for the legs; the other days still to do are skipped, and a day
  * done stays as it was. Its sets are already halved (`applyDeload`), and
- * each leg lift comes down to half its weight on its own steps, stashed so
- * the next week gets it back (`resetToBaseSets`). A leg lift already under
- * its stash stays as it is, so a rebuild can apply it again.
+ * each leg lift comes down to half its weight (`withLightLegs`).
  */
 export function raceWeekSession(
   workouts: WorkoutDay[],
@@ -3763,30 +3782,7 @@ export function raceWeekSession(
       ? toDo(day)
         ? { ...day, skipped: true }
         : day
-      : {
-          ...day,
-          exercises: day.exercises.map((ex) => {
-            if (!loadsTheLegs(ex) || !(ex.weight > 0)) return ex;
-            if ((ex.preDeloadWeight ?? 0) > ex.weight) return ex;
-            const light = lowerWithinKit(
-              ex.exerciseId,
-              ex.weight,
-              lighterBy(
-                loadGridFor(ex.exerciseId, smallPlates, unit),
-                ex.weight,
-                0.5
-              ),
-              unit
-            );
-            return light !== null && light > 0
-              ? {
-                  ...ex,
-                  preDeloadWeight: Math.max(ex.weight, ex.preDeloadWeight ?? 0),
-                  weight: light,
-                }
-              : ex;
-          }),
-        }
+      : withLightLegs(day, smallPlates, unit)
   );
 }
 

@@ -49,6 +49,9 @@ interface DeloadBannerProps {
   /** The week is a runner's first back from a break, which a run-only plan
    *  says in place of the taper's line. */
   returning?: boolean;
+  /** In the week after a race: the days with nothing heavy for the legs
+   *  (`legFreeLine`), null after a race too short to have any. */
+  legFree?: string | null;
   /** Lift4 (10): today is one of the race's rest days (`isRaceRestDay`),
    *  when a session not done is skipped, so the banner says why. */
   raceRest?: boolean;
@@ -110,6 +113,7 @@ export default function DeloadBanner({
   reason,
   runsEased,
   raceWeek,
+  legFree = null,
   raceRest = false,
   returning = false,
   onApply,
@@ -129,7 +133,7 @@ export default function DeloadBanner({
       : "";
   /* The race's final weeks say what each is for (Lift4 (10)), and its rest
      days why nothing is left to lift. Run-only athletes get running copy
-     rather than "half the sets at the same weights". */
+     rather than "fewer sets at the same weights". */
   const active =
     sport === "run" && returning && !raceRest && raceWeek !== "race"
       ? {
@@ -172,7 +176,7 @@ export default function DeloadBanner({
           : raceWeek === "taper"
             ? {
                 title: "Taper",
-                body: "Half the sets this week, at the same weights, so you reach the race fresh.",
+                body: "Fewer sets this week, at the same weights, so you start the race fresh.",
               }
             : raceWeek === "race"
               ? {
@@ -182,11 +186,11 @@ export default function DeloadBanner({
               : raceWeek === "after"
                 ? {
                     title: "Recovery",
-                    body: "Half the sets this week, at the same weights, while you recover from the race. The full plan is back next week.",
+                    body: `Fewer sets this week while you recover from the race.${legFree ? ` ${legFree}` : ""} The full plan is back next week.`,
                   }
                 : {
                     title: "Lighter week",
-                    body: `Half the sets this week, at the same weights.${runsEasedClause} The full plan is back next week.`,
+                    body: `Fewer sets this week, at the same weights.${runsEasedClause} The full plan is back next week.`,
                   };
   const prefersReducedMotion = useReducedMotion();
   // viewedFiredRef ensures the viewed event fires at most once per

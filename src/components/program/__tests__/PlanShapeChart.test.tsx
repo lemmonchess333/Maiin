@@ -59,7 +59,7 @@ function draw(shape: PlanShape | null, outline = raceOutline()) {
       outline={outline}
       shape={shape}
       unit="km"
-      rule="Your lighter weeks fall on your run plan’s easier weeks, with half the sets at the same weights."
+      rule="Your lighter weeks fall on your run plan’s easier weeks, with fewer sets at the same weights."
     />
   );
 }

@@ -28,6 +28,7 @@ import {
   WELCOME_BACK_DAYS,
 } from "@/features/program/liftLayoff";
 import { RACE_REST_DAYS } from "@/features/program/raceRest";
+import { legFreeDays } from "@/features/program/afterRace";
 import type { Experience } from "@/features/program/programTypes";
 import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
 import type { LiftPurposeProgramme } from "@/lib/liftSessionPurpose";
@@ -119,8 +120,8 @@ export function lighterWeeksLine(ctx: LiftRulesContext): string {
       ? `Your plan schedules none on ${word(ctx.liftDays)} lift ${ctx.liftDays === 1 ? "day" : "days"} a week.`
       : "Your plan schedules none while you’re new to lifting."
     : ctx.racing
-      ? "Your lighter weeks fall on your run plan’s easier weeks, with half the sets at the same weights."
-      : `Every ${ordinal(LIGHTER_WEEK_EVERY)} week you train is lighter, with half the sets at the same weights.`;
+      ? "Your lighter weeks fall on your run plan’s easier weeks, with fewer sets at the same weights."
+      : `Every ${ordinal(LIGHTER_WEEK_EVERY)} week you train is lighter, with fewer sets at the same weights.`;
 }
 
 /** The rules that apply to this person, in the order the sheet shows them. */
@@ -178,7 +179,7 @@ export function liftRules(ctx: LiftRulesContext): LiftRule[] {
     rules.push({
       id: "race",
       title: "Your race",
-      body: `The last two weeks before your race are lighter. Race week is one short session with nothing heavy for your legs, at least ${word(RACE_REST_DAYS + 1)} days before the race: the ${word(RACE_REST_DAYS)} days before it have no lifting. The week after is light. If you chose to lighten your leg sessions while your runs build, your leg lifts have a third fewer sets from the build weeks until those two lighter weeks. You can change that in your run plan.`,
+      body: `The last two weeks before your race are lighter. Race week is one short session with nothing heavy for your legs, at least ${word(RACE_REST_DAYS + 1)} days before the race: the ${word(RACE_REST_DAYS)} days before it have no lifting. The week after is light, with nothing heavy for your legs for ${word(legFreeDays("half"))} days after a half marathon, or ${word(legFreeDays("marathon"))} after a marathon or longer. Your leg lifts have a third fewer sets from the build weeks until those two lighter weeks, unless you turn that off in Run plan.`,
     });
   }
   rules.push(

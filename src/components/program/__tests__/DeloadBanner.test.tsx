@@ -235,11 +235,13 @@ describe("DeloadBanner", () => {
     ).toBeNull();
   });
 
-  it("active copy describes the one recipe: half the sets, same weights", () => {
+  it("active copy describes the one recipe: fewer sets, same weights", () => {
     render(<DeloadBanner visible weekKey="w20" deloadActive />);
     expect(
-      screen.getByText(/Half the sets this week, at the same weights/i)
+      screen.getByText(/Fewer sets this week, at the same weights/i)
     ).toBeInTheDocument();
+    // Three sets become two: no lighter week takes half.
+    expect(screen.queryByText(/half the sets/i)).toBeNull();
     expect(screen.queryByText(/lighter weights/i)).toBeNull();
   });
 
@@ -335,7 +337,7 @@ describe("DeloadBanner — the race's final weeks", () => {
     expect(screen.getByRole("region", { name: "Taper" })).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Half the sets this week, at the same weights, so you reach the race fresh."
+        "Fewer sets this week, at the same weights, so you start the race fresh."
       )
     ).toBeInTheDocument();
   });
@@ -357,7 +359,37 @@ describe("DeloadBanner — the race's final weeks", () => {
         "One short session this week, with nothing heavy for your legs, at least three days before the race."
       )
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Half the sets/)).toBeNull();
+    expect(screen.queryByText(/Fewer sets/)).toBeNull();
+  });
+
+  it("says how long the legs have nothing heavy after a long race", () => {
+    const { rerender } = render(
+      <DeloadBanner
+        visible={false}
+        weekKey="w42"
+        deloadActive
+        raceWeek="after"
+        legFree="Nothing heavy for your legs in the five days after a marathon."
+      />
+    );
+    expect(
+      screen.getByText(
+        "Fewer sets this week while you recover from the race. Nothing heavy for your legs in the five days after a marathon. The full plan is back next week."
+      )
+    ).toBeInTheDocument();
+    rerender(
+      <DeloadBanner
+        visible={false}
+        weekKey="w42"
+        deloadActive
+        raceWeek="after"
+      />
+    );
+    expect(
+      screen.getByText(
+        "Fewer sets this week while you recover from the race. The full plan is back next week."
+      )
+    ).toBeInTheDocument();
   });
 
   it("says why nothing is left to lift on the race's rest days", () => {

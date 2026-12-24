@@ -110,6 +110,7 @@ import {
   rollingPlanAfterRecovery,
   waitsOnRecovery,
 } from "./rollingAfterRecovery";
+import { layAfterRace, legFreeWindow, liftDatesOf } from "./afterRace";
 import { isInRecoveryOn } from "@/lib/runPlanResolver";
 import { represcribeMainLifts, represcribeSwapped } from "./represcribe";
 import { refitSessionsToTime, sessionMinutesFor } from "./sessionFit";
@@ -504,7 +505,8 @@ type LiftProgramInput = Pick<
   | "loadUnit"
   | "smallPlates"
   | "lastSets"
->;
+> &
+  Partial<Pick<PlanBuilderInput, "currentDate">>;
 
 function buildLiftProgram(
   input: LiftProgramInput,
@@ -840,7 +842,7 @@ function buildLiftProgram(
       : workouts;
   const weekBuilt =
     !preserve || refit
-      ? keepWeekLighter(input, weekHeld)
+      ? keepWeekLighter(input, weekHeld, buildWeekSchedule(input))
       : (levelSets?.workouts ?? keptLength);
   return {
     splitType: base.splitType,
@@ -977,25 +979,39 @@ function backFromRaceWeek(workouts: WorkoutDay[]): WorkoutDay[] {
 /**
  * A rebuild inside a lighter week keeps the week lighter (the precedence
  * table in the lifting handoff): half the sets in a lighter week, with race
- * week's one short session; one set fewer in the first week back. Without
- * it, new lift days or a new session length gave the week its full sets
- * while it still read as lighter.
+ * week's one short session and light legs in the days after a long race;
+ * one set fewer in the first week back. Without it, new lift days or a new
+ * session length gave the week its full sets while it still read as lighter.
  */
 function keepWeekLighter(
-  input: Pick<PlanBuilderInput, "existingState" | "preserveHistory">,
-  workouts: WorkoutDay[]
+  input: Pick<
+    LiftProgramInput,
+    "existingState" | "preserveHistory" | "currentDate"
+  >,
+  workouts: WorkoutDay[],
+  schedule: readonly ScheduleDay[]
 ): WorkoutDay[] {
   const kept = input.preserveHistory ? input.existingState : undefined;
   if (!kept) return workouts;
   if (kept.currentPhase === "deload") {
     const lighter = applyDeload(workouts);
-    return kept.raceWeek === "race"
-      ? raceWeekSession(
-          lighter,
-          kept.settings?.smallPlates === true,
-          kept.settings?.loadUnit ?? "kg"
-        )
-      : lighter;
+    const smallPlates = kept.settings?.smallPlates === true;
+    const unit = kept.settings?.loadUnit ?? "kg";
+    if (kept.raceWeek === "race")
+      return raceWeekSession(lighter, smallPlates, unit);
+    // The days still to lift on, as the week lays them from today.
+    const today = input.currentDate;
+    if (kept.raceWeek === "after" && today)
+      return layAfterRace(
+        lighter,
+        liftDatesOf(localWeekKey(parseLocalDate(today)), schedule).filter(
+          (date) => date >= today
+        ),
+        legFreeWindow(kept.runPlan),
+        smallPlates,
+        unit
+      );
+    return lighter;
   }
   return firstWeekBack(kept) ? oneSetFewer(workouts) : workouts;
 }

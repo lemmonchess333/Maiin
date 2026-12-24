@@ -600,6 +600,17 @@ supersedes RP2, which was never built, and reverses the lifting v8
 evaluation's STATUS of 2026-08-02c that kept running out of the lift plan
 (noted there).
 
+STATUS 2026-12-24 (H3): after a half marathon the legs have nothing heavy
+for two days, and after a marathon or longer for five; not after a 5K or
+10K. The days are a Tropos heuristic on Wang 2025 and Petersen 2007
+(`legFreeDays`, `src/features/program/afterRace.ts`). The race's own rest
+days are unchanged. In the week after the race the upper-body sessions go on
+those days first and two leg sessions stay a day apart where they can
+(`afterRaceOrder`); a leg lift still inside the days is at half weight, as in
+a race week. No session is dropped, and the plan's own order
+(`placeBeforeRace`) and weights are back the week after. The lighter week's
+words say "fewer sets", because `applyDeload` rounds up: three become two.
+
 STATUS 2026-11-15 (Run27 call 19): an ultra's back-to-back run counts as a
 long run for both of the rules above. A new ultra plan's lift order weighs
 the day before the back-to-back as Lift13 weighs the day before the long

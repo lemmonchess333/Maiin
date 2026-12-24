@@ -376,8 +376,37 @@ export function defaultWeekSchedule(
   runDays: number,
   bothWeekendDays = false
 ): ScheduleDay[] {
-  const first = weekendRunWeek(generateSchedule(liftDays, runDays));
+  const first = longRunOnSunday(
+    weekendRunWeek(generateSchedule(liftDays, runDays)),
+    liftDays,
+    runDays
+  );
   return bothWeekendDays ? weekendRunWeek(first, true) : first;
+}
+
+/**
+ * Three lifts with three runs, and two with four, rest on Saturday and run
+ * long on Sunday, as Run20 (2) says ("Sunday when free, else Saturday").
+ * `generateSchedule` gives them a Friday lift before a Saturday long run and
+ * a Monday lift before the faster run, every week; these are full-body
+ * weeks, so no order of the sessions helps. The cost is a lift the day after
+ * the long run, and in three and three one the day after the faster run.
+ */
+function longRunOnSunday(
+  schedule: ScheduleDay[],
+  liftDays: number,
+  runDays: number
+): ScheduleDay[] {
+  const sixDays =
+    (liftDays === 3 && runDays === 3) || (liftDays === 2 && runDays === 4);
+  if (!sixDays) return schedule;
+  return schedule.map((d) =>
+    d.day === 6
+      ? { ...d, type: "rest" }
+      : d.day === 0
+        ? { ...d, type: "run" }
+        : d
+  );
 }
 
 /** `schedule` with a run moved onto a free weekend day, when no run is on

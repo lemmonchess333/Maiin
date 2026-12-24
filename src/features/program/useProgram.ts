@@ -290,10 +290,10 @@ function lighterWeekStarted(raceWeek: ProgramState["raceWeek"]): string {
   if (raceWeek === "race")
     return "Race week: one short session, with nothing heavy for your legs";
   if (raceWeek === "taper")
-    return "A lighter week before your race: half the sets, at the same weights";
+    return "A lighter week before your race: fewer sets, at the same weights";
   if (raceWeek === "after")
-    return "A lighter week after your race: half the sets, at the same weights";
-  return "A lighter week: half the sets, at the same weights";
+    return "A lighter week after your race: fewer sets while you recover";
+  return "A lighter week: fewer sets, at the same weights";
 }
 
 /** See `readiness` on the hook's return. */

@@ -1233,7 +1233,7 @@ describe("DayPeekCard — why this lift", () => {
     renderDay(liftProgramme({ weekNumber: 4, currentPhase: "deload" }));
     const why = await openWhy();
     expect(why).toHaveTextContent(
-      "This is a lighter week, with half the sets at the same weights, so the fatigue of recent weeks can clear."
+      "This is a lighter week, with fewer sets at the same weights, so the fatigue of recent weeks can clear."
     );
     expect(why).not.toHaveTextContent(/built for/);
   });

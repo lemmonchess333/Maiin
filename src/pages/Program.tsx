@@ -27,6 +27,7 @@ import { focusLabel } from "@/features/program/trainingBlock";
 import { useProgramEngine } from "@/features/program/useProgramEngine";
 import { useLiftSession } from "@/features/program/useLiftSession";
 import { isRaceRestDay } from "@/features/program/raceRest";
+import { legFreeLine } from "@/features/program/afterRace";
 import { useAuth, useUidForStorageKey } from "@/lib/auth";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useClaimMapForProgram } from "@/hooks/useClaimMapForProgram";
@@ -196,7 +197,7 @@ function ProgramInner() {
       );
       return false;
     }
-    toast.success("A lighter week: half the sets, at the same weights", {
+    toast.success("A lighter week: fewer sets, at the same weights", {
       duration: 8000,
       action: {
         label: "Undo",
@@ -1031,6 +1032,7 @@ function ProgramInner() {
         deloadActive={programState.currentPhase === "deload"}
         runsEased={deloadRunSwapCount(programState)}
         raceWeek={programState.raceWeek}
+        legFree={legFreeLine(programState.runPlan)}
         raceRest={isRaceRestDay(programState.runPlan, todayKey)}
         returning={["eased", "detrained"].includes(
           returnWeekKind(
@@ -1480,7 +1482,7 @@ function ProgramInner() {
                     Take a lighter week
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    Half the sets this week, at the same weights
+                    Fewer sets this week, at the same weights
                   </span>
                 </span>
               </Button>

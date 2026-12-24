@@ -14,6 +14,7 @@
  * `revertEaseWeek`), run on the plan the save built, so the snapshot the
  * save keeps is the one the server checks.
  */
+import { generateSchedule } from "@/lib/scheduleUtils";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import {
@@ -70,6 +71,9 @@ const starter: PlanBuilderInput = {
   ...base,
   runMode: "starter",
   weeklyRunDays: 3,
+  // Chosen days with a Tuesday run, so the week has one before Wednesday: a
+  // new plan of three and three now runs on Wednesday and Sunday.
+  weekSchedule: generateSchedule(3, 3),
 };
 
 /** The plan made on Monday, with its first run of the week (Monday's or

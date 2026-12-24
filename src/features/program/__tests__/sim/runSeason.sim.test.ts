@@ -160,12 +160,17 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      chest and shoulders (`lift:acsm-coverage`), and with no race-week
      squat at half weight to break it, the squat's 87.5 kg × 10, held
      through the trimmed build, the taper and the weeks after the race,
-     reads as one run of held weeks (`lift:stall:squat`). */
+     reads as one run of held weeks (`lift:stall:squat`).
+     H3: the week after the race now opens on upper-body days and its squat
+     is at half weight, which breaks that run. The new order changes which
+     session this seed skips, and the overhead press's 42.5 kg × 9 is the
+     one held now. Over seeds 1 to 12 the count of stalls is the same and
+     the lifts end within 0.2 kg of where they did. */
   "owner-marathon": [
     "derived-low",
     "lift:acsm-coverage:posterior",
     "lift:acsm-coverage:quads",
-    "lift:stall:squat",
+    "lift:stall:overhead-press",
     "long-share",
     "spike",
     "taper-long",
