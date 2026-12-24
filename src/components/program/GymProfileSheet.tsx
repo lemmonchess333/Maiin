@@ -218,7 +218,7 @@ export default function GymProfileSheet({
               <Button
                 variant="ghost"
                 size="md"
-                className="min-h-11 text-xs"
+                className="min-h-11 shrink-0 whitespace-nowrap text-xs"
                 onClick={() => {
                   haptic("light");
                   setAddingCustom(true);
@@ -327,7 +327,7 @@ export default function GymProfileSheet({
               return (
                 <div key={profile.id} className="flex items-center gap-1">
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     fullWidth
                     aria-pressed={active}
                     onClick={() => {
@@ -335,7 +335,7 @@ export default function GymProfileSheet({
                       setSelectedId(profile.id);
                     }}
                     className={cn(
-                      "h-auto justify-between rounded-xl px-3 py-3 text-left font-normal",
+                      "h-auto justify-between gap-3 whitespace-normal rounded-xl px-3 py-3 text-left font-normal",
                       optionTile(active),
                       "text-foreground"
                     )}
@@ -346,15 +346,17 @@ export default function GymProfileSheet({
                         className="size-5 shrink-0 text-foreground"
                       />
                       <span className="min-w-0 space-y-1">
-                        <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                          <span className="truncate">{profile.name}</span>
+                        <span className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold text-foreground">
+                          <span className="min-w-0 break-words">
+                            {profile.name}
+                          </span>
                           {isDefault && (
                             <span className="shrink-0 text-xs font-normal text-muted-foreground">
                               Default
                             </span>
                           )}
                         </span>
-                        <span className="block truncate text-xs text-muted-foreground">
+                        <span className="block text-xs text-muted-foreground">
                           {profile.summary}
                         </span>
                       </span>

@@ -26,9 +26,8 @@ import {
 import { changeStands } from "@/features/program/programOutcome";
 import { nextUpIndex } from "@/features/program/nextUpCursor";
 
-const GymProfileSheet = lazyRetry(
-  () => import("@/components/program/GymProfileSheet")
-);
+const loadGymSheet = () => import("@/components/program/GymProfileSheet");
+const GymProfileSheet = lazyRetry(loadGymSheet);
 import { useAuth } from "@/lib/auth";
 import { Button } from "@/components/ui/Button";
 import {
@@ -772,6 +771,10 @@ export default function LiftSessionView({
                     ? () => {
                         haptic("light");
                         setShowSessionOptions(true);
+                        // Switch gym is one of the menu's rows: its sheet is
+                        // fetched while the menu is read, so it opens on the
+                        // tap. A failed fetch is asked again by the sheet.
+                        loadGymSheet().catch(() => {});
                       }
                     : undefined
                 }
@@ -899,7 +902,7 @@ export default function LiftSessionView({
                   <SectionHeading
                     as="h3"
                     size="compact"
-                    className="items-center px-[12px]"
+                    className="items-center"
                     action={
                       status === "today" || status === "upcoming" ? (
                         <LiftPurpose

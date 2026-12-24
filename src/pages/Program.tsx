@@ -43,9 +43,9 @@ import ProgrammeWeekSelector from "@/components/program/ProgrammeWeekSelector";
 import type { ProgrammeWeekSelectorCell } from "@/components/program/ProgrammeWeekSelector";
 import UnifiedTrainWeekStrip from "@/components/program/UnifiedTrainWeekStrip";
 
-const TrainQuickStartSheet = lazyRetry(
-  () => import("@/components/program/TrainQuickStartSheet")
-);
+const loadQuickStart = () =>
+  import("@/components/program/TrainQuickStartSheet");
+const TrainQuickStartSheet = lazyRetry(loadQuickStart);
 import {
   dayFocusLabel,
   generatedDayType,
@@ -1053,6 +1053,8 @@ function ProgramInner() {
         <>
           <IconButton
             variant="ghost"
+            // Fetched as the finger lands, so the sheet rises on the tap.
+            onPointerDown={() => void loadQuickStart().catch(() => {})}
             onClick={() => {
               haptic("light");
               openQuickStart();

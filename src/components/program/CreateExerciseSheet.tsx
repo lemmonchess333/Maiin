@@ -117,7 +117,7 @@ export default function CreateExerciseSheet({
         if (!next) onClose();
       }}
       title={initial ? "Edit custom exercise" : "New custom exercise"}
-      description="Works with plate math, muscle maps, and PR tracking just like built-in lifts."
+      description="Works with plate math, muscle maps and new bests, like the built-in lifts."
       maxHeight="max-h-[90dvh]"
       overlayClassName="z-[84]"
       className="z-[85]"
@@ -126,7 +126,7 @@ export default function CreateExerciseSheet({
         <div className="space-y-2">
           <label
             htmlFor="custom-exercise-name"
-            className="text-sm font-medium text-muted-foreground"
+            className="block text-xs font-medium text-muted-foreground"
           >
             Exercise name
           </label>
@@ -200,14 +200,14 @@ export default function CreateExerciseSheet({
             ).map(([value, label, sub]) => (
               <Button
                 key={value}
-                variant="outline"
+                variant="ghost"
                 aria-pressed={mechanic === value}
                 onClick={() => {
                   haptic("light");
                   setMechanic(value);
                 }}
                 className={cn(
-                  "h-auto justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-foreground",
+                  "h-auto justify-between gap-2 whitespace-normal rounded-xl px-3 py-2.5 text-left text-foreground",
                   optionTile(mechanic === value)
                 )}
               >
@@ -226,7 +226,7 @@ export default function CreateExerciseSheet({
         <div className="space-y-2">
           <label
             htmlFor="custom-exercise-tip"
-            className="text-sm font-medium text-muted-foreground"
+            className="block text-xs font-medium text-muted-foreground"
           >
             Setup cue (optional)
           </label>
@@ -234,7 +234,7 @@ export default function CreateExerciseSheet({
             id="custom-exercise-tip"
             type="text"
             value={tip}
-            placeholder="e.g. Seat height 4, pause 1s at the bottom"
+            placeholder="e.g. Seat height 4, pause 1 s at the bottom"
             maxLength={CUSTOM_EXERCISE_TIP_MAX}
             onChange={(e) => setTip(e.target.value)}
             className="ds-input px-3 py-3 text-base"
