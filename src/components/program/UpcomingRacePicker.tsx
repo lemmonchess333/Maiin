@@ -79,11 +79,11 @@ export default function UpcomingRacePicker({
           haptic();
           setOpen((o) => !o);
         }}
-        className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2.5 text-left chip-edge"
+        className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg bg-card surface-flat dark:bg-muted dark:chip-edge px-3 py-2.5 text-left"
       >
         <span className="flex items-center gap-2 min-w-0">
           <RaceIcon className="size-4 shrink-0 text-running" aria-hidden />
-          <span className="text-sm font-medium text-foreground truncate">
+          <span className="text-sm font-medium text-foreground">
             {selected ? selected.name : "Choose an upcoming race"}
           </span>
         </span>
@@ -158,7 +158,7 @@ export default function UpcomingRacePicker({
                       // Picked is the app's one line, whatever the sport.
                       isSelected
                         ? "border-primary ring-1 ring-primary"
-                        : "border-border/50"
+                        : "border-transparent surface-flat"
                     )}
                   >
                     {/* The race's real place (Soc16), as Runna's race

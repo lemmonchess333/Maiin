@@ -1698,6 +1698,8 @@ html.launching [data-brand-mark] {
   }
 }
 .photo-hero__photo img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1707,6 +1709,19 @@ html.launching [data-brand-mark] {
 }
 .photo-hero__photo img[data-shown] {
   opacity: 1;
+}
+/* Another day's photograph comes in over the one before it, which stays
+   whole underneath until it has. */
+.photo-hero__photo img[data-over] {
+  transition: none;
+}
+.photo-hero__photo img[data-over][data-shown] {
+  animation: photo-over 240ms var(--ease-out);
+}
+@keyframes photo-over {
+  from {
+    opacity: 0;
+  }
 }
 /* The header's shade: the date, the plan's week and the clock at 4.5:1 or
    more over the brightest spot of every photograph in the set

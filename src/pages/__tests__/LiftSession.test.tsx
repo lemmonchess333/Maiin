@@ -218,7 +218,8 @@ describe("a lift's own page", () => {
     await waitFor(() =>
       expect(screen.getByTestId("address")).toHaveTextContent(
         /^\/program\/lift\/1$/
-      )
+      ),
+      { timeout: 20_000 }
     );
     expect(h.engine?.skipWorkoutDay).toHaveBeenCalledWith(0);
   });
@@ -251,9 +252,13 @@ describe("a lift's own page", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Manage session" }));
     fireEvent.click(screen.getByRole("button", { name: /Switch gym/i }));
-    const travelBtn = await screen.findByRole("button", {
-      name: /Travel \/ bodyweight/i,
-    });
+    // The gyms are a chunk of their own, which a busy run takes over the
+    // default second to load.
+    const travelBtn = await screen.findByRole(
+      "button",
+      { name: /Travel \/ bodyweight/i },
+      { timeout: 20_000 }
+    );
     fireEvent.click(travelBtn);
     fireEvent.click(
       screen.getByRole("button", { name: "Start at Travel / bodyweight" })

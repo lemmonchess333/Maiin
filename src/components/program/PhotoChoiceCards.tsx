@@ -1,3 +1,4 @@
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import { useRef } from "react";
 import { Check } from "lucide-react";
 import { haptic } from "@/lib/haptic";
@@ -145,7 +146,7 @@ export default function PhotoChoiceCards<T extends string>({
                  photographs of a row stay level when one name takes more
                  lines than the other. */
               "photo-choice relative row-span-2 grid grid-rows-subgrid gap-y-0 overflow-hidden rounded-xl bg-card text-left surface-flat",
-              "motion-safe:transition-transform active:scale-[0.98]",
+              PRESS_CARD,
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               // An odd last card takes the whole row.
               !large && options.length % 2 === 1 && index === options.length - 1
@@ -195,8 +196,8 @@ export default function PhotoChoiceCards<T extends string>({
               <span
                 id={`${id}-label`}
                 className={cn(
-                  "photo-choice-name block px-3 pb-2.5 pt-6 font-bold [grid-area:1/1] leading-tight tracking-tight text-stage-foreground",
-                  large ? "text-xl" : "text-lg"
+                  "photo-choice-name block px-3 pb-2.5 pt-6 [grid-area:1/1] text-balance text-stage-foreground",
+                  large ? "text-h2 font-extrabold" : "text-h3 font-bold"
                 )}
               >
                 {option.label}

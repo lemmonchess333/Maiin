@@ -282,7 +282,7 @@ describe("buildWeekRhythm", () => {
 
     const model = buildWeekRhythm(days);
     expect(model.spacingInsight?.tone).toBe("warn");
-    expect(model.spacingInsight?.text).toMatch(/back-to-back/i);
+    expect(model.spacingInsight?.text).toMatch(/back to back/i);
   });
 
   it("collapses cleanly to lift-only spacing when no runs are scheduled", () => {

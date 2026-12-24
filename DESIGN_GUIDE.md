@@ -107,7 +107,8 @@ or coloured `rgba()` into components.
   with an `OptionMark`: a grey tile, or a white one with a solid line and a
   filled mark. Options that stand on the page itself (setup, the two Pro
   plans) take `optionTile(picked, "page")`, white before they are picked too.
-  A loose chip or day is a filled pill. Never a sport's tint: it
+  A loose chip is a filled pill (`FilterChip`), and the day you are on in a
+  week is a disc of ink. Never a sport's tint: it
   says "running" where it means "chosen".
 
 ---
@@ -320,7 +321,15 @@ reference at `/dev/ui`):
   a card under the week, with the same name, line and button. One photograph a
   screen: a double day's second session is the small washed card with its
   drawing. The exercise rows keep their drawings, which show what a photograph
-  cannot: the muscles at work.
+  cannot: the muscles at work. Another day's photograph fades in over the one
+  before it (240 ms) while its words come in from the side; the card itself
+  stays up.
+- **An offer about the week is one row** (`OfferRow`): what is offered and a
+  chevron, on a white card. The reason, the yes and "Not this week" are in the
+  sheet it opens. A tinted card with its own buttons, between the session and
+  its exercises, was louder than both.
+- **Gold is the standing best.** On an exercise's page one point of the chart
+  and one session carry it, not each session that was a best in its day.
 - **Live workout & PRs:** Live logging keeps steppers unobstructed at all
   times. Mid-workout PRs fire `haptic("newBest")`, mark the set chip gold, and
   show a compact, tap-to-dismiss top-bar pill (`NewBestMoment` `variant="pill"`,

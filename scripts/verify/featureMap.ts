@@ -663,8 +663,8 @@ export const FEATURES: Feature[] = [
       { see: { text: /^4 × [\d.]+ kg × 8$/ } },
     ],
     expected:
-      "Bench Press's progression chart and its recent sessions, one line " +
-      "each (4 × 60 kg × 8), with a gold Best on the ones that were.",
+      "Bench Press's estimated max, its chart and recent sessions, one line " +
+      "each (4 × 60 kg × 8), with a gold Best on the one that stands.",
   },
   {
     id: "form-guide",

@@ -158,12 +158,18 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   neutral: NEUTRAL,
 };
 
-const ON_PAGE: Partial<Record<ButtonVariant, string>> = {
+const ON_PAGE: Partial<Record<ButtonVariant, string>> & {
+  secondary: string;
+} = {
   secondary:
     "bg-card text-foreground surface-flat hover:bg-card/80 dark:bg-muted dark:chip-edge dark:hover:bg-muted/80",
   outline:
     "bg-card text-foreground surface-flat hover:bg-card/80 border border-transparent dark:bg-transparent dark:border-border dark:shadow-none dark:hover:bg-muted",
 };
+
+/** A quiet button on the page, or on a sheet, which is the page's own grey
+ *  in light: for `ChoiceSheet`, which sizes its own rows. */
+export const SECONDARY_ON_PAGE = ON_PAGE.secondary;
 
 /**
  * Size → height + padding + text + icon gap. `md` is the canonical

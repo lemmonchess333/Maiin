@@ -214,7 +214,7 @@ export default function RoutineEditorSheet({
         title={routine ? "Edit routine" : "New routine"}
         description="Build a reusable lifting template with your own sets and targets."
       >
-        <div className="min-h-0 flex-1 overflow-y-auto space-y-4 px-4 pt-3 pb-6">
+        <div className="min-h-0 flex-1 overflow-y-auto space-y-4 px-[16px] pt-3 pb-6">
           <div className="space-y-2">
             <label
               htmlFor={nameId}
@@ -242,10 +242,10 @@ export default function RoutineEditorSheet({
               rows.map((row, idx) => (
                 <div
                   key={row.key}
-                  className="space-y-2 rounded-xl border border-border bg-card p-3 dark:border-transparent surface-flat"
+                  className="space-y-2 rounded-xl bg-card p-3 surface-flat"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">
+                    <p className="min-w-0 flex-1 text-balance text-sm font-semibold text-foreground">
                       {row.name}
                     </p>
                     <div className="flex shrink-0 items-center">
@@ -340,6 +340,7 @@ export default function RoutineEditorSheet({
 
             <Button
               variant="outline"
+              on="page"
               fullWidth
               leftIcon={<Plus className="size-4" aria-hidden="true" />}
               onClick={() => setPickerOpen(true)}

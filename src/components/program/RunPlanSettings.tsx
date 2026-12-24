@@ -1,3 +1,4 @@
+import { OptionMark } from "@/components/ui/OptionMark";
 import { useLocalDateKey } from "@/hooks/useLocalDateKey";
 import { STARTER_MOST_RUNS_A_WEEK } from "@/features/program/starterPlan";
 import { STARTER_GOAL_NAME } from "@/features/program/starterProgress";
@@ -75,7 +76,7 @@ import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatClock } from "@/utils/formatters";
 import { useSearchParams } from "react-router-dom";
-import { Check, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
@@ -347,7 +348,7 @@ function RunGoalRadioGroup({
     <div
       role="radiogroup"
       aria-label="Running goal"
-      className="rounded-xl bg-card overflow-hidden divide-y divide-border/40 surface-flat"
+      className="rounded-2xl bg-card overflow-hidden surface-flat"
     >
       {options.map((opt, index) => {
         const selected = index === selectedIndex;
@@ -370,9 +371,7 @@ function RunGoalRadioGroup({
             onKeyDown={(e) => onKeyDown(e, index)}
             className={cn(
               "h-auto min-h-[56px] justify-start gap-3 rounded-none px-[16px] py-3 text-left whitespace-normal font-normal",
-              selected
-                ? "bg-running/8 ring-1 ring-inset ring-running hover:bg-running/10"
-                : "hover:bg-muted/35"
+              "row-divider [--row-start:16px] hover:bg-muted/35"
             )}
           >
             {opt.placeThumb && (
@@ -385,7 +384,7 @@ function RunGoalRadioGroup({
             <span className="min-w-0 flex-1">
               <span
                 id={`${optId}-label`}
-                className="block text-sm font-semibold text-foreground leading-tight"
+                className="block text-sm font-semibold text-foreground"
               >
                 {opt.label}
               </span>
@@ -396,17 +395,7 @@ function RunGoalRadioGroup({
                 {opt.fact}
               </span>
             </span>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "size-5 shrink-0 rounded-full flex items-center justify-center transition-colors duration-150",
-                selected
-                  ? "bg-running text-white"
-                  : "border border-border/80 bg-transparent"
-              )}
-            >
-              {selected && <Check className="size-3" strokeWidth={2.75} />}
-            </span>
+            <OptionMark picked={selected} />
           </Button>
         );
       })}
@@ -1414,9 +1403,7 @@ export default function RunPlanSettings({
         <div className="space-y-3">
           <div className="space-y-2">
             <SectionLabel>Add running</SectionLabel>
-            <h2 className="text-h2 leading-tight tracking-tight font-extrabold">
-              How much do you run now?
-            </h2>
+            <h2 className="text-h2 font-extrabold">How much do you run now?</h2>
             <p className="text-sm text-muted-foreground">
               Your runs go into your week from today. Your lifts keep their
               days.
@@ -1446,9 +1433,7 @@ export default function RunPlanSettings({
           whether there is a race. Grouped iOS Settings rows keep 2-deep
           Settings calm while preserving the real bound race's place photo. */}
           <div className="space-y-2">
-            <SectionHeading size="compact" className="px-1">
-              Running goal
-            </SectionHeading>
+            <SectionHeading size="compact">Running goal</SectionHeading>
             <RunGoalRadioGroup
               options={raceOrNotOptions(starterOffered, {
                 spaceId: raceEventSpaceId,
@@ -1778,7 +1763,7 @@ export default function RunPlanSettings({
       {/* ── Stop running (TrainWk1 step 6; Q33's pair) ── */}
       {!addingRunning &&
         (stopHeld ? (
-          <p className="px-1 text-xs text-muted-foreground">{stopHeldLine}</p>
+          <p className="text-xs text-muted-foreground">{stopHeldLine}</p>
         ) : (
           <SettingsGroup
             footer={

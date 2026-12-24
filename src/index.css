@@ -280,13 +280,13 @@
     right: var(--row-end, 16px);
     bottom: 0;
     left: var(--row-start, 0px);
-    height: 0.5px;
-    background: rgb(60 60 67 / 0.13);
+    /* A border, not a box half a pixel tall: at larger text the rows end
+       between two pixels and a box that thin was often drawn as nothing. */
+    border-bottom: 0.5px solid rgb(60 60 67 / 0.13);
     pointer-events: none;
   }
   .dark &:not(:last-child)::after {
-    height: 1px;
-    background: hsl(var(--border) / 0.5);
+    border-bottom: 1px solid hsl(var(--border) / 0.5);
   }
 }
 
