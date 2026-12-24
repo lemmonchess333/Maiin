@@ -46,11 +46,11 @@ import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
-import { preloadPressedLinks } from "@/lib/preloadTab";
+import { pageCode, preloadPressedLinks } from "@/lib/preloadTab";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
-import { lazyRetry } from "@/lib/lazyRetry";
+import { lazyRetry, loadAhead } from "@/lib/lazyRetry";
 import MinVersionGate from "@/components/MinVersionGate";
 import {
   KEPT_PLAN_NOTICE,
@@ -86,13 +86,23 @@ const OneTimeMaintenance = lazyRetry(
    only when it renders, so left to that, each would wait for the one above
    it to load: six round trips in series before Home paints.
    `prefetchSignedInShell` starts all six once the session is known, and
-   the module map hands each lazy() below the same promise. */
+   what has come by the time it is drawn is drawn at once (`loadAhead`): no
+   placeholder, and none of the 300 ms React holds a page back for after
+   one. */
 const loadMotionRoot = () => import("@/components/MotionRoot");
-const loadStreaks = () => import("@/features/streaks/useStreaks");
-const loadReminders = () => import("@/hooks/RemindersProvider");
-const loadDailyLogs = () => import("@/hooks/DailyLogsProvider");
+const loadStreaks = () =>
+  import("@/features/streaks/useStreaks").then((m) => ({
+    default: m.StreaksProvider,
+  }));
+const loadReminders = () =>
+  import("@/hooks/RemindersProvider").then((m) => ({
+    default: m.RemindersProvider,
+  }));
+const loadDailyLogs = () =>
+  import("@/hooks/DailyLogsProvider").then((m) => ({
+    default: m.DailyLogsProvider,
+  }));
 const loadLayout = () => import("@/components/Layout");
-const loadHome = () => import("@/pages/Home");
 
 function prefetchSignedInShell(): void {
   // A failed prefetch is the lazy import's to retry when it renders.
@@ -102,9 +112,9 @@ function prefetchSignedInShell(): void {
     loadReminders,
     loadDailyLogs,
     loadLayout,
-    loadHome,
+    pageCode.Home,
   ])
-    void load().catch(() => {});
+    void loadAhead(load).catch(() => {});
 }
 
 /* A device that has had an account almost always restores it, so the shell
@@ -119,21 +129,9 @@ if (hasSignedInOnThisDevice()) {
 /* framer's MotionConfig, around the signed-in branches only: nothing
    signed out animates with framer, so Login paints without it. */
 const MotionRoot = lazyRetry(loadMotionRoot);
-const StreaksProvider = lazyRetry(() =>
-  loadStreaks().then((m) => ({
-    default: m.StreaksProvider,
-  }))
-);
-const RemindersProvider = lazyRetry(() =>
-  loadReminders().then((m) => ({
-    default: m.RemindersProvider,
-  }))
-);
-const DailyLogsProvider = lazyRetry(() =>
-  loadDailyLogs().then((m) => ({
-    default: m.DailyLogsProvider,
-  }))
-);
+const StreaksProvider = lazyRetry(loadStreaks);
+const RemindersProvider = lazyRetry(loadReminders);
+const DailyLogsProvider = lazyRetry(loadDailyLogs);
 
 // Lazy-loaded pages & layout for code splitting
 const ShareComposerSheet = lazyRetry(
@@ -163,13 +161,13 @@ const PrivacyPolicy = lazyRetry(() => import("@/pages/PrivacyPolicy"));
 const TermsOfService = lazyRetry(() => import("@/pages/TermsOfService"));
 const Support = lazyRetry(() => import("@/pages/Support"));
 const PublicPost = lazyRetry(() => import("@/pages/PublicPost"));
-const WeeklyReviewPage = lazyRetry(() => import("@/pages/WeeklyReview"));
-const Home = lazyRetry(loadHome);
-const Food = lazyRetry(() => import("@/pages/Food"));
-const History = lazyRetry(() => import("@/pages/History"));
-const TrainingHistory = lazyRetry(() => import("@/pages/TrainingHistory"));
-const YourRoutes = lazyRetry(() => import("@/pages/YourRoutes"));
-const SettingsIndex = lazyRetry(() => import("@/pages/SettingsIndex"));
+const WeeklyReviewPage = lazyRetry(pageCode.WeeklyReview);
+const Home = lazyRetry(pageCode.Home);
+const Food = lazyRetry(pageCode.Food);
+const History = lazyRetry(pageCode.History);
+const TrainingHistory = lazyRetry(pageCode.TrainingHistory);
+const YourRoutes = lazyRetry(pageCode.YourRoutes);
+const SettingsIndex = lazyRetry(pageCode.SettingsIndex);
 const SettingsProfile = lazyRetry(
   () => import("@/pages/settings/SettingsProfile")
 );
@@ -216,36 +214,34 @@ const SettingsWidgets = lazyRetry(
 const SettingsHiddenPosts = lazyRetry(
   () => import("@/pages/settings/SettingsHiddenPosts")
 );
-const Upgrade = lazyRetry(() => import("@/pages/Upgrade"));
+const Upgrade = lazyRetry(pageCode.Upgrade);
 // The trial offer that ends setup (Biz1 call 3, A6 call 2).
 const TrialOffer = lazyRetry(() => import("@/pages/TrialOffer"));
 // Train and the session pages under it share one programme engine, held
 // by this route (TrainWk1 call 2).
-const ProgramEngineRoute = lazyRetry(
-  () => import("@/features/program/ProgramEngineRoute")
-);
-const Program = lazyRetry(() => import("@/pages/Program"));
-const LiftSession = lazyRetry(() => import("@/pages/LiftSession"));
-const RunSession = lazyRetry(() => import("@/pages/RunSession"));
-const TrainingPlan = lazyRetry(() => import("@/pages/TrainingPlan"));
+const ProgramEngineRoute = lazyRetry(pageCode.ProgramEngineRoute);
+const Program = lazyRetry(pageCode.Program);
+const LiftSession = lazyRetry(pageCode.LiftSession);
+const RunSession = lazyRetry(pageCode.RunSession);
+const TrainingPlan = lazyRetry(pageCode.TrainingPlan);
 const Run = lazyRetry(() => import("@/pages/Run"));
 const RunSummary = lazyRetry(() => import("@/pages/RunSummary"));
-const RunDetail = lazyRetry(() => import("@/pages/RunDetail"));
-const WorkoutDetail = lazyRetry(() => import("@/pages/WorkoutDetail"));
-const Space = lazyRetry(() => import("@/pages/Space"));
+const RunDetail = lazyRetry(pageCode.RunDetail);
+const WorkoutDetail = lazyRetry(pageCode.WorkoutDetail);
+const Space = lazyRetry(pageCode.Space);
 const SpacePost = lazyRetry(() => import("@/pages/SpacePost"));
 const ActivityPost = lazyRetry(() => import("@/pages/ActivityPost"));
-const Social = lazyRetry(() => import("@/pages/Social"));
+const Social = lazyRetry(pageCode.Social);
 const Routine = lazyRetry(() => import("@/pages/Routine"));
 const EmptyWorkout = lazyRetry(() => import("@/pages/EmptyWorkout"));
 const Circuit = lazyRetry(() => import("@/pages/Circuit"));
-const UserProfile = lazyRetry(() => import("@/pages/UserProfile"));
+const UserProfile = lazyRetry(pageCode.UserProfile);
 const FollowList = lazyRetry(() => import("@/pages/FollowList"));
 // Soc15 call 3: the weekly league, opened from its card on Social.
-const League = lazyRetry(() => import("@/pages/League"));
+const League = lazyRetry(pageCode.League);
 // Run26 call 3: a segment's page, your efforts and the board of who you follow.
 const Segment = lazyRetry(() => import("@/pages/Segment"));
-const ExerciseHistory = lazyRetry(() => import("@/pages/ExerciseHistory"));
+const ExerciseHistory = lazyRetry(pageCode.ExerciseHistory);
 // PR N (audit P2 #17): hidden operator-diagnostics route. Lazy-loaded
 // like every other page; not wired into any nav. Reachable only by
 // direct URL (/diagnostics) so the support flow is "open this URL
