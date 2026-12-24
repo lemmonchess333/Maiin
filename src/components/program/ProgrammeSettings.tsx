@@ -1030,9 +1030,9 @@ export default function ProgrammeSettings({
           />
         </SettingsGroup>
         {pullNote && (
-          <p className="px-1 text-xs text-muted-foreground">{pullNote}</p>
+          <p className="text-xs text-muted-foreground">{pullNote}</p>
         )}
-        {openSheet !== "injuries" && <ExerciseWarning className="px-1" />}
+        {openSheet !== "injuries" && <ExerciseWarning />}
       </div>
 
       {/* ── Group 2: Weekly schedule (inline segmented pickers + derived split + layout) ── */}
@@ -1179,9 +1179,7 @@ export default function ProgrammeSettings({
           with the reason when it would leave no sport, or while a training
           block runs. */}
       {stopHeld ? (
-        <p className="px-1 text-xs text-muted-foreground">
-          {stopHeld.sentence}
-        </p>
+        <p className="text-xs text-muted-foreground">{stopHeld.sentence}</p>
       ) : (
         <SettingsGroup
           footer={

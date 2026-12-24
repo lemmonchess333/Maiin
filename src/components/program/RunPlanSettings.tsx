@@ -371,7 +371,7 @@ function RunGoalRadioGroup({
             onKeyDown={(e) => onKeyDown(e, index)}
             className={cn(
               "h-auto min-h-[56px] justify-start gap-3 rounded-none px-[16px] py-3 text-left whitespace-normal font-normal",
-              "row-divider hover:bg-muted/35"
+              "row-divider [--row-start:16px] hover:bg-muted/35"
             )}
           >
             {opt.placeThumb && (
@@ -1433,9 +1433,7 @@ export default function RunPlanSettings({
           whether there is a race. Grouped iOS Settings rows keep 2-deep
           Settings calm while preserving the real bound race's place photo. */}
           <div className="space-y-2">
-            <SectionHeading size="compact" className="px-1">
-              Running goal
-            </SectionHeading>
+            <SectionHeading size="compact">Running goal</SectionHeading>
             <RunGoalRadioGroup
               options={raceOrNotOptions(starterOffered, {
                 spaceId: raceEventSpaceId,
@@ -1765,7 +1763,7 @@ export default function RunPlanSettings({
       {/* ── Stop running (TrainWk1 step 6; Q33's pair) ── */}
       {!addingRunning &&
         (stopHeld ? (
-          <p className="px-1 text-xs text-muted-foreground">{stopHeldLine}</p>
+          <p className="text-xs text-muted-foreground">{stopHeldLine}</p>
         ) : (
           <SettingsGroup
             footer={
