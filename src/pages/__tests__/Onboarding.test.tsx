@@ -2829,6 +2829,50 @@ describe("the agreement to store health details", () => {
   });
 });
 
+/* G1: the activity level came from the lift days alone, so everyone who only
+   runs was "light", whether they ran 25 or 80 km a week. */
+describe("the daily target counts the running in the plan", () => {
+  const runner: OnboardingDraft = {
+    ...draft,
+    trainingActivity: "running",
+    daysPerWeek: 0,
+    runFrequency: "regular",
+    runMode: "race_prep",
+    weeklyRunDays: 6,
+    raceDistance: "marathon",
+    raceTargetDate: localDateString(addLocalDays(new Date(), 18 * 7)),
+    raceEntry: "race",
+    runningWeekMinutes: "360",
+    runningLongestMinutes: "120",
+  };
+  const commit = async (answers: OnboardingDraft) => {
+    saveOnboardingDraft("setup-test", answers);
+    open();
+    const target = screen.getByRole("region", { name: "Your daily target" });
+    const shown = target.textContent;
+    fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
+    await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    return { shown, sent: complete.mock.calls[0][0].profileData };
+  };
+
+  it("six runs a week and no lifting is not light, and says what it is set for", async () => {
+    const { shown, sent } = await commit(runner);
+    expect(["moderate", "active", "very_active"]).toContain(sent.activityLevel);
+    expect(sent.activityLevelSource).toBe("plan");
+    expect(shown).toMatch(/Set for 6 runs a week, about \d+ km\./);
+  });
+
+  it("someone who only lifts keeps the level their lift days gave", async () => {
+    const { shown, sent } = await commit({
+      ...draft,
+      daysPerWeek: 4,
+      runFrequency: "none",
+    });
+    expect(sent.activityLevel).toBe("moderate");
+    expect(shown).toContain("Set for 4 lifts a week.");
+  });
+});
+
 /* Setup wrote `sex: "male"` for every answer but female, "Prefer not to
    say" included, so the BMR read 166 kcal above a woman's and the first
    weights took a man's (rankings spec, 22 November 2026). It now sends

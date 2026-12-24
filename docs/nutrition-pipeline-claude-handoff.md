@@ -61,6 +61,22 @@ no tier shift the two must agree exactly; `storedVsDisplayedMacros.test.ts`
 pins that equality rather than hand-computed grams, so they cannot drift apart
 silently again.
 
+## The activity level counts the plan's running (G1, 24 December 2026)
+
+The target is flat with training inside it (Nutr1), which was only true of
+lifting: setup set the activity level from the lift days, so a runner of 25
+or 81 km a week was "light" either way. `activityLevelForTraining`
+(`src/lib/trainingActivityLevel.ts`) now works it out from the energy of the
+plan's ordinary week, and never returns less than the lift days gave.
+
+- Setup, Food's offer, the steps' offer and Settings all read that one
+  function, over the one reading of the plan (`plannedTraining.ts`).
+- The same sum says the lift days' level is about 230 kcal a day high at
+  four lift days and 690 at six. **Left alone on purpose**: lowering
+  lifters' food is the owner's call.
+- The target never moves by itself. A plan that asks for another level is
+  offered on Food, and only where the person did not pick the level.
+
 ## Deliberately NOT fixed — do not "finish" these without a decision
 
 Each was considered and declined for a stated reason. Re-deciding them from

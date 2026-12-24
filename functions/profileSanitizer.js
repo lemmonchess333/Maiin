@@ -229,6 +229,8 @@ const PROFILE_FIELD_VALIDATORS = Object.freeze({
   sex: (v) => cleanEnum(v, ["male", "female"]),
   activityLevel: (v) =>
     cleanEnum(v, ["sedentary", "light", "moderate", "active", "very_active"]),
+  // G1: whether the plan's training or the person set that level.
+  activityLevelSource: (v) => cleanEnum(v, ["plan", "chosen"]),
 
   // Body metrics
   heightCm: (v) => cleanNumber(v, { min: 120, max: 230 }),

@@ -93,6 +93,8 @@ export const PROFILE_FIELD_REGISTRY: readonly ProfileFieldEntry[] = [
   { field: "activationBillingFirsts", sanitized: false, serverOnly: true },
   { field: "activationJourneyVersion", sanitized: false, serverOnly: true },
   { field: "activityLevel", sanitized: true },
+  // G1: whether the plan or the person set the level above.
+  { field: "activityLevelSource", sanitized: true },
   { field: "adaptiveCapState", sanitized: true },
   // The age an account set up before `birthYear` was given, read as its
   // fallback (`profileAge`) and changed in Settings → Nutrition until the

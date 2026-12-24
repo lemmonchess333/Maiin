@@ -243,6 +243,32 @@ describe("when the steps and the level disagree", () => {
     ).toMatchObject({ direction: "down" });
   });
 
+  it("never offers a level below the one the plan's running works out at (G1)", () => {
+    const low = week([4000, 4000, 4000, 4000, 4000, 4000, 4000]);
+    const mid = week([8500, 8500, 8500, 8500, 8500, 8500, 8500]);
+    expect(
+      offerFor({ storedLevel: "active", dailySteps: low, planLevel: "active" })
+    ).toBeNull();
+    expect(
+      offerFor({
+        storedLevel: "very_active",
+        dailySteps: low,
+        planLevel: "moderate",
+      })
+    ).toBeNull();
+    // Down to the plan's own level, or up past it, is still offered.
+    expect(
+      offerFor({
+        storedLevel: "very_active",
+        dailySteps: mid,
+        planLevel: "moderate",
+      })
+    ).toMatchObject({ to: "moderate", direction: "down" });
+    expect(
+      offerFor({ storedLevel: "light", planLevel: "moderate" })
+    ).toMatchObject({ to: "active", direction: "up" });
+  });
+
   it("offers a move up whatever was lifted, since steps only undercount", () => {
     expect(offerFor({ liftDays: LAST_WEEK })).toMatchObject({
       to: "active",

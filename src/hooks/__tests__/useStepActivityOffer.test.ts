@@ -131,8 +131,11 @@ describe("useStepActivityOffer reads", () => {
       direction: "up",
     });
     expect(result.current.nextTarget).toBe(
-      buildActivityLevelPersistPayload(LIGHT_CUTTER as never, "active")
-        .targetCalories
+      buildActivityLevelPersistPayload(
+        LIGHT_CUTTER as never,
+        "active",
+        "chosen"
+      ).targetCalories
     );
   });
 
@@ -199,7 +202,9 @@ describe("useStepActivityOffer saves", () => {
     });
     const expected = buildActivityLevelPersistPayload(
       LIGHT_CUTTER as never,
-      "active"
+      "active",
+      // The level is theirs from here: the plan does not recount it (G1).
+      "chosen"
     ).payload;
     expect(h.updateProfile).toHaveBeenCalledTimes(1);
     expect(h.updateProfile).toHaveBeenCalledWith(expected);
@@ -221,6 +226,7 @@ describe("useStepActivityOffer saves", () => {
     });
     expect(h.updateProfile).toHaveBeenLastCalledWith({
       activityLevel: "light",
+      activityLevelSource: "plan",
       goalWeightKg: 82,
       weeklyRateKg: -0.5,
       program: { goal: "cut", currentPhase: "build" },

@@ -458,11 +458,13 @@ describe("sanitizeProfileData — enum fields", () => {
     const out = sanitizeProfileData({
       sex: "male",
       activityLevel: "moderate",
+      activityLevelSource: "plan",
       preferredWeightUnit: "kg",
       runMode: "race_prep",
     });
     expect(out.sex).toBe("male");
     expect(out.activityLevel).toBe("moderate");
+    expect(out.activityLevelSource).toBe("plan");
     expect(out.preferredWeightUnit).toBe("kg");
     expect(out.runMode).toBe("race_prep");
   });
@@ -471,11 +473,13 @@ describe("sanitizeProfileData — enum fields", () => {
     const out = sanitizeProfileData({
       sex: "non-binary",
       activityLevel: "olympic",
+      activityLevelSource: "coach",
       preferredWeightUnit: "stones",
       runMode: "freestyle",
     });
     expect(out.sex).toBeUndefined();
     expect(out.activityLevel).toBeUndefined();
+    expect(out.activityLevelSource).toBeUndefined();
     expect(out.preferredWeightUnit).toBeUndefined();
     expect(out.runMode).toBeUndefined();
   });

@@ -1,0 +1,238 @@
+/**
+ * G1: the week the food target counts is an ordinary one of the plan, the
+ * same all the way through it, and the level setup saves is the level the
+ * plan is read at afterwards.
+ */
+import { describe, expect, it } from "vitest";
+import type { UserProfile } from "@/lib/auth";
+import {
+  addLocalDays,
+  localDateString,
+  parseLocalDate,
+} from "@/lib/dateHelpers";
+import type { OnboardingDraft } from "@/lib/onboardingDraft";
+import { buildOnboardingPlan } from "@/lib/onboardingPlan";
+import { manualRunFitness, benchmarkFromRaceTime } from "@/lib/runPaces";
+import {
+  activityLevelForPlan,
+  planLevelMove,
+} from "@/lib/trainingActivityLevel";
+import { plannedTraining } from "../plannedTraining";
+import { planShape } from "../planShape";
+import { setupActivityLevel } from "../setupActivityLevel";
+import { rollRunWeek } from "../weekRollover";
+
+const TODAY = "2026-11-16"; // a Monday
+const inWeeks = (n: number) =>
+  localDateString(addLocalDays(parseLocalDate(TODAY), n * 7 - 1));
+
+type Answers = Parameters<typeof buildOnboardingPlan>[0];
+const ANSWERS: Answers = {
+  primaryGoal: "general",
+  daysPerWeek: 0,
+  equipment: "full_gym",
+  gender: "female",
+  birthYearText: "1993",
+  experience: "intermediate",
+  runFrequency: "regular",
+  runMode: "race_prep",
+  weeklyRunDays: 5,
+  raceDistance: "half",
+  raceTargetDate: inWeeks(14),
+  injuries: ["none"],
+  weightKg: 62,
+  sessionMinutes: 60,
+} as Answers;
+
+const benchmark = benchmarkFromRaceTime("10k", "50:00");
+if ("error" in benchmark) throw new Error(benchmark.error);
+
+function setUp(over: Partial<OnboardingDraft>, weeklyMinutes = 270) {
+  const answers = { ...ANSWERS, ...over };
+  const plan = buildOnboardingPlan(answers, "recomp", TODAY, {
+    runningBaseline: {
+      version: 1,
+      experience: "regular",
+      weeklyMinutes,
+      longestRunMinutes: Math.round(weeklyMinutes / 3),
+      confirmedAt: TODAY,
+      source: "self_reported",
+    },
+    runFitness: benchmark as never,
+  });
+  // What the account stores: the plan's fields, the race typed, and the
+  // server's stamp.
+  const profile = {
+    ...plan.profileUpdates,
+    weightKg: 62,
+    heightCm: 165,
+    birthYear: 1993,
+    sex: "female",
+    runFrequency: answers.runFrequency,
+    runFitness: manualRunFitness(benchmark as never, parseLocalDate(TODAY)),
+    onboardingCompletedAt: {
+      toMillis: () => parseLocalDate(TODAY).getTime(),
+    },
+  } as unknown as UserProfile;
+  return { answers, plan, profile, state: plan.programState };
+}
+
+describe("the plan's ordinary week", () => {
+  it("is under the biggest week and over the first, and leaves the taper out", () => {
+    const { profile, state } = setUp({});
+    const planned = plannedTraining({
+      profile,
+      programState: state,
+      today: TODAY,
+    });
+    const weeks = planShape({
+      profile,
+      programState: state,
+      recentLayoff: "none",
+      today: TODAY,
+    })!.weeks;
+    const km = weeks.map((week) => week.runKm);
+    expect(planned!.runs).toBe(5);
+    expect(planned!.runKm).toBeLessThan(Math.max(...km));
+    expect(planned!.runKm).toBeGreaterThan(
+      weeks.filter((w) => w.phase === "taper").at(-1)!.runKm
+    );
+  });
+
+  it("does not move as the weeks go by, so nothing is asked mid-plan", () => {
+    const { profile, plan, state } = setUp({});
+    const level = activityLevelForPlan(
+      profile,
+      plannedTraining({ profile, programState: state, today: TODAY })!
+    );
+    let now = state;
+    for (let week = 1; week < 14; week++) {
+      const weekStart = localDateString(
+        addLocalDays(parseLocalDate(TODAY), week * 7)
+      );
+      now = rollRunWeek(
+        now,
+        profile,
+        { weekStart, date: weekStart },
+        "none",
+        null
+      ).state;
+      const planned = plannedTraining({
+        profile,
+        programState: now,
+        today: weekStart,
+      });
+      expect(planned, `week ${week + 1}`).not.toBeNull();
+      expect(planLevelMove(level, profile, planned!)).toBeNull();
+    }
+    expect(plan.programState.runPlan!.mode).toBe("race_prep");
+  });
+
+  it("counts lifts by the plan's days, and free running with no plan as none", () => {
+    const lifter = setUp({ runFrequency: "none", daysPerWeek: 4 });
+    expect(
+      plannedTraining({
+        profile: lifter.profile,
+        programState: lifter.state,
+        today: TODAY,
+      })
+    ).toEqual({ runs: 0, runKm: 0, liftDays: 4, sessionMinutes: 60 });
+  });
+
+  it("reads the 30-minute goal's own week", () => {
+    const starter = setUp({
+      runFrequency: "new",
+      runMode: "starter",
+      weeklyRunDays: 3,
+    });
+    const planned = plannedTraining({
+      profile: starter.profile,
+      programState: starter.state,
+      today: TODAY,
+    })!;
+    expect(planned.runs).toBe(3);
+    expect(planned.runKm).toBeGreaterThan(5);
+    expect(planned.runKm).toBeLessThan(20);
+  });
+
+  it("says nothing in a race's recovery, nor with no plan", () => {
+    const { profile, state } = setUp({});
+    expect(
+      plannedTraining({ profile, programState: null, today: TODAY })
+    ).toBeNull();
+    expect(
+      plannedTraining({
+        profile,
+        programState: {
+          ...state,
+          runPlan: { ...state.runPlan!, phase: "recovery" },
+        },
+        today: TODAY,
+      })
+    ).toBeNull();
+  });
+});
+
+describe("setup's activity level", () => {
+  const saved = (over: Partial<OnboardingDraft>, weeklyMinutes?: number) => {
+    const { answers, plan, profile, state } = setUp(over, weeklyMinutes);
+    const setup = setupActivityLevel({
+      plan,
+      liftDays: answers.daysPerWeek,
+      body: { weightKg: 62, heightCm: 165, age: 33, sex: "female" },
+      runFrequency: answers.runFrequency,
+      runFitness: benchmark as never,
+      today: TODAY,
+      unit: "km",
+    });
+    return { setup, profile, state };
+  };
+
+  it("six runs a week and no lifting is not light", () => {
+    const { setup } = saved(
+      {
+        raceDistance: "marathon",
+        weeklyRunDays: 6,
+        raceTargetDate: inWeeks(18),
+      },
+      360
+    );
+    expect(setup.activityLevel).not.toBe("light");
+    expect(setup.line).toMatch(/^Set for 6 runs a week, about \d+ km\.$/);
+  });
+
+  it("is the level the stored plan is read at, so Food asks nothing on day one", () => {
+    for (const over of [
+      {},
+      { raceDistance: "marathon", weeklyRunDays: 6 },
+      { raceDistance: "10k", weeklyRunDays: 3, daysPerWeek: 3 },
+      { runMode: "freeform", rollingGoal: "build_10k", weeklyRunDays: 4 },
+      { runMode: "starter", runFrequency: "new", weeklyRunDays: 3 },
+      { runFrequency: "none", daysPerWeek: 5 },
+    ] as Partial<OnboardingDraft>[]) {
+      const { setup, profile, state } = saved(over);
+      const planned = plannedTraining({
+        profile,
+        programState: state,
+        today: TODAY,
+      })!;
+      expect(activityLevelForPlan(profile, planned), JSON.stringify(over)).toBe(
+        setup.activityLevel
+      );
+    }
+  });
+
+  it("stands in the lift days' level before a step that shows it", () => {
+    expect(
+      setupActivityLevel({
+        plan: null,
+        liftDays: 4,
+        body: {},
+        runFrequency: "none" as never,
+        runFitness: null,
+        today: TODAY,
+        unit: "km",
+      })
+    ).toEqual({ activityLevel: "moderate", line: null });
+  });
+});

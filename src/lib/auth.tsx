@@ -251,6 +251,11 @@ export interface UserProfileFitness {
   age?: number;
   sex?: "male" | "female";
   activityLevel?: "sedentary" | "light" | "moderate" | "active" | "very_active";
+  /** Whose level that is (G1): "plan", worked out from the plan's training
+   *  at setup or taken from its offer, or "chosen", picked by the person.
+   *  A chosen one is never recounted; the plan may offer to move the
+   *  other. */
+  activityLevelSource?: "plan" | "chosen";
   program?: {
     goal: Goal;
     currentPhase: string;

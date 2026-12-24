@@ -46,6 +46,7 @@ function shapeOf(outline: PlanShapeOutline): PlanShape {
     liftMinutes: i === 15 ? 47 : [3, 7, 11, 13, 14].includes(i) ? 135 : 165,
     runs: 4,
     runMinutes: i === 15 ? 194 : 213,
+    runKm: i === 15 ? 30 : 33,
     longKm: i === 15 ? null : 14,
     lighter: [3, 7, 11, 13, 14, 15].includes(i),
   }));

@@ -147,6 +147,10 @@ export function resolveGoalWeightPlan(args: {
   };
 }
 
+/** Who set the activity level: worked out from the plan's training
+ *  (`trainingActivityLevel.ts`), or picked by the person. */
+export type ActivityLevelSource = "plan" | "chosen";
+
 // ── Shared persist recipe + the goal-reached offer ────────────────────────
 
 /** The slice of UserProfile the goal-weight persist recipe reads. Structural,
@@ -401,6 +405,9 @@ export function buildGoalWeightPersistPayload(args: {
  * payload; the activity level offer on Food (whole-app grill Q31) writes
  * both in one patch.
  *
+ * `source` says whose level it is: the plan's own training, which a change
+ * of plan may offer to move (G1), or the person's, which nothing recounts.
+ *
  * `keepsPhase` says the save leaves the nutrition phase where it is. When
  * the person's weight has moved across their goal since the last save,
  * re-deriving would also switch them to maintenance or out of it, which
@@ -408,9 +415,13 @@ export function buildGoalWeightPersistPayload(args: {
  */
 export function buildActivityLevelPersistPayload(
   profile: GoalWeightProfileInputs,
-  activityLevel: ActivityLevel
+  activityLevel: ActivityLevel,
+  source: ActivityLevelSource
 ): {
-  payload: GoalWeightPersistPayload & { activityLevel: ActivityLevel };
+  payload: GoalWeightPersistPayload & {
+    activityLevel: ActivityLevel;
+    activityLevelSource: ActivityLevelSource;
+  };
   targetCalories: number;
   keepsPhase: boolean;
 } {
@@ -422,7 +433,11 @@ export function buildActivityLevelPersistPayload(
     rateKgPerWeek: Math.abs(profile.weeklyRateKg ?? 0) || 0.5,
   });
   return {
-    payload: { activityLevel, ...built.payload },
+    payload: {
+      activityLevel,
+      activityLevelSource: source,
+      ...built.payload,
+    },
     targetCalories: built.payload.targetCalories,
     keepsPhase: built.plan.fitnessGoal === getNutritionPhase(profile),
   };
