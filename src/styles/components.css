@@ -1268,10 +1268,19 @@ html.booting #boot-splash {
   pointer-events: none;
 }
 /* The ground behind the mark, its own layer so it can fade while the
-   mark stays solid on its way into Home's header. The launch colour in
-   both themes, as the native launch image is: the theme can change while
-   the app loads (a light-mode user's page turns light once the profile
-   arrives), and the overlay hides that rather than flashing with it. */
+   mark stays solid on its way into Home's header. It is the page's own
+   colour in the theme the launch opened in (`data-launch`, set once by
+   public/init.js), as the native launch image is. The page can still turn
+   while the app loads, when the account's theme is not the one this phone
+   last drew, and the overlay hides that rather than flashing with it. */
+.launch-splash {
+  --launch: var(--launch-dark);
+  --launch-mark: var(--launch-dark-mark);
+}
+html[data-launch="light"] .launch-splash {
+  --launch: var(--launch-light);
+  --launch-mark: var(--launch-light-mark);
+}
 .launch-splash-ground {
   position: absolute;
   inset: 0;
@@ -1282,7 +1291,7 @@ html.booting #boot-splash {
   display: block;
   height: calc(max(100vw, 100vh) * 0.111);
   width: auto;
-  color: hsl(var(--lifting));
+  color: hsl(var(--launch-mark));
 }
 /* The mark's moving parts (LaunchSplash), each a layer of its own that
    only transform and opacity move, so the browser can run the motion off
@@ -1301,7 +1310,7 @@ html.booting #boot-splash {
   position: absolute;
   inset: 0;
   opacity: 0;
-  color: hsl(var(--lifting));
+  color: hsl(var(--launch-mark));
   will-change: transform, opacity;
 }
 .launch-splash-stem > svg {
