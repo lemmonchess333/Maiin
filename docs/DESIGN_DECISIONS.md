@@ -1180,3 +1180,11 @@ Benchmarked against Runna, Hevy, and Strava:
 - **A Circle's sheet is its people.** Faces first, the week's focus as its one filled button, and the circle's upkeep (its code, its name, leaving) as rows on one plate at the foot. Seven buttons of one weight had set leaving beside checking in.
 - **Everyone has their month and their year.** "Your December", offered for the first week of January, and "Your 2026" with it: the sessions over a photograph with the days they fell on, the best moment with its drawing, every new best beside what it was, to scale, and Share. It is `TrainingRecapStory`; the recap of what Pro did (`YearRecap`) is still its own. A quieter month is not told it was one, and under four sessions it points at the next session.
 - **An award can be sent.** A badge and a league week that went up or held have Share, as a medal has. A week moved down has none.
+
+### 14ao. The last screens of the design pass (24 December 2026)
+
+- **Food's day is one card in light.** The wheel, its week and its macros share a white card: on the pale page the wheel's track all but went. Dark keeps the wheel on the page. The orange light that had come back behind it in December is gone from both themes, as §14o asks.
+- **A day on Food does not move the page.** "Learning your metabolism" is a card at the foot of today, where the learned target arrives. It stood between the wheel and the week on today alone, so every step to another day moved everything under it by 38 px.
+- **Every search result has its picture** and one line of facts, in the diary's shape, so six fit above the keyboard where fewer than four did.
+- **Home keeps today's lift when only the runs are missing.** A race plan's week that could not be built took the whole of Home's training away. The lift and the week are drawn now, over one line, "Your runs for this week haven't loaded.", with Retry. With nothing known about today, the notice is a card with its own Retry in place of a button to another screen.
+- **A recap slide has one figure.** The weekly review had five of one size in four colours, each a line above its unit. "6 sessions" leads now, with what it is made of under it, and the rest are ruled rows with the figure beside its unit at the right. The week ahead counts the runs it lists, and its button is docked like the first slide's.

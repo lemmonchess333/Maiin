@@ -275,12 +275,9 @@ export default function CalorieRing({
               y1={t.y1}
               x2={t.x2}
               y2={t.y2}
-              stroke={t.terminal ? COLOR_RING : undefined}
-              style={
-                t.terminal
-                  ? undefined
-                  : { stroke: t.major ? COLOR_TICK_MAJOR : COLOR_TICK_MINOR }
-              }
+              /* The two ends are the scale's, not the person's: in the
+                 arc's orange an empty day showed food at both of them. */
+              style={{ stroke: t.major ? COLOR_TICK_MAJOR : COLOR_TICK_MINOR }}
               strokeWidth={t.terminal ? (hero ? 2 : 2.2) : t.major ? 1.5 : 1}
               strokeLinecap="round"
             />

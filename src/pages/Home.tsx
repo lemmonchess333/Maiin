@@ -42,6 +42,7 @@ import { recordHomeReady } from "@/lib/perfTelemetry";
 import NewBadgeRow from "@/components/home/NewBadgeRow";
 import HealthRunsRow from "@/components/home/HealthRunsRow";
 import WidgetsRow from "@/components/home/WidgetsRow";
+import TrainingRecapRow from "@/components/home/TrainingRecapRow";
 import YearRecapRow from "@/components/home/YearRecapRow";
 
 import { useSubscription } from "@/lib/subscription";
@@ -107,7 +108,9 @@ import { formatShortWeekdayDayMonth } from "@/utils/formatters";
 import WeekStrip from "@/components/home/WeekStrip";
 import WeekSessions from "@/components/home/WeekSessions";
 import InlineNumerals from "@/components/ui/InlineNumerals";
+import { Card } from "@/components/ui/Card";
 import { cardClasses } from "@/components/ui/cardClasses";
+import SectionHeading from "@/components/ui/SectionHeading";
 import DayPeekCard from "@/components/home/DayPeekCard";
 import { useSurface } from "@/components/SurfaceCoordinatorProvider";
 import { useEducationCard } from "@/components/EducationLaneProvider";
@@ -131,7 +134,6 @@ import WeightTile from "@/components/home/WeightTile";
 import TodayEnergy from "@/components/home/TodayEnergy";
 import WeeklyReviewEntry from "@/components/home/WeeklyReviewEntry";
 import WeekSummary from "@/components/home/WeekSummary";
-import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { useSnoozeDismiss } from "@/hooks/useSnoozeDismiss";
 
@@ -188,6 +190,9 @@ const RunReturnSheet = lazyRetry(
   () => import("@/components/program/RunReturnSheet")
 );
 
+/** A plain week's card, in px: its place before this phone has drawn one. */
+const WEEK_CARD_HEIGHT = 211;
+
 export default function Home() {
   const { user, profile, updateProfile, refreshProfile } = useAuth();
   const homeVisitUid = user?.uid ?? null;
@@ -222,6 +227,8 @@ export default function Home() {
     loading: programLoading,
     needsMaintenance: programNeedsMaintenance,
     maintenanceFailed: programMaintenanceFailed,
+    retry: retryProgram,
+    retrying: programRetrying,
     overrideRunDay,
     markManualComplete,
     skipRunDay,
@@ -821,7 +828,7 @@ export default function Home() {
   // Relative time string for weight tile
   const weightRelativeTime = useMemo(
     function () {
-      if (!lastWeightInfo) return "Tap to log";
+      if (!lastWeightInfo) return "No weigh-ins yet";
       if (!lastWeightInfo.rawDate) return "From profile";
       return loggedAgo(lastWeightInfo.rawDate, todayKey);
     },
@@ -1123,11 +1130,16 @@ export default function Home() {
   const raceWeekBuilding = racePlanNeedsBuild && !programMaintenanceFailed;
   const maintenanceReconciling =
     Boolean(programNeedsMaintenance) && !programMaintenanceFailed;
+  /* A race week that could not be built leaves the runs unknown, not the
+     lifts: today's lift and the week are drawn as the plan has them, with a
+     line saying what is missing. On a day with no lift there is nothing
+     true to say about today, since a run may be planned. */
+  const raceWeekFailed = racePlanNeedsBuild && programMaintenanceFailed;
   const trainingUnavailable =
     !programLoading &&
     (!programState ||
       (firstWeekLifts && !workoutsLoading && workoutsFailed) ||
-      (racePlanNeedsBuild && programMaintenanceFailed));
+      (raceWeekFailed && !(session.lift && heroLead(session) === "lift")));
   /* The hero waits for what decides it: the programme, pending programme
      maintenance/rollover, a race plan's week being built, and the workouts
      (a new account's first-workout offer must not flash before the real
@@ -1141,7 +1153,11 @@ export default function Home() {
     !programLoading &&
     (!firstWeekLifts || (!workoutsLoading && !workoutsFailed)) &&
     !!programState &&
-    !racePlanNeedsBuild;
+    !raceWeekBuilding;
+  const retryTraining = () => {
+    retryProgram();
+    if (workoutsFailed) refreshWorkouts?.();
+  };
   useEffect(() => {
     if (!homeVisitSettled || homeVisitUid === null) return;
     markHomeVisited();
@@ -1232,7 +1248,7 @@ export default function Home() {
   const widgetTrainingReady =
     !programLoading &&
     !raceWeekBuilding &&
-    !(racePlanNeedsBuild && programMaintenanceFailed) &&
+    !raceWeekFailed &&
     (!firstWeekLifts || (!workoutsLoading && !workoutsFailed)) &&
     !savedRunsLoading;
   // The week's segments, as the strip draws them, from the same layout.
@@ -1511,19 +1527,24 @@ export default function Home() {
                 <PhotoHeroFrame photo={null} data-hero-pending="" />
               </div>
             ) : trainingUnavailable ? (
-              <Banner
-                variant="neutral"
-                title="Training isn’t ready"
-                description="Couldn’t load today’s training. Open your plan to try again."
-                action={
-                  <Button
-                    variant="secondary"
-                    onClick={() => navigate("/program")}
-                  >
-                    Open training plan
-                  </Button>
-                }
-              />
+              <Card className="space-y-3">
+                <div className="space-y-1">
+                  <SectionHeading>Training isn’t ready</SectionHeading>
+                  <p className="text-sm text-muted-foreground">
+                    {programState && raceWeekFailed
+                      ? "Your runs for this week haven’t loaded."
+                      : "Today’s training hasn’t loaded."}
+                  </p>
+                </div>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  loading={programRetrying}
+                  onClick={retryTraining}
+                >
+                  Retry
+                </Button>
+              </Card>
             ) : (
               <TrackSectionView section="stacked_cta">
                 <SectionErrorBoundary sectionName="quick-actions">
@@ -1549,14 +1570,35 @@ export default function Home() {
             )}
           </m.div>
 
-          {/* The week card's place while the programme is read, once it has
-          been drawn today: without it the card arrived under the hero and
-          pushed the food card down its whole height. */}
-          {heroPlaceholder && !showWeekStrip && weekCardHeight && (
+          {raceWeekFailed && !trainingUnavailable && (
+            <div
+              role="status"
+              className="flex items-center justify-between gap-3"
+            >
+              <p className="text-sm text-muted-foreground">
+                Your runs for this week haven’t loaded.
+              </p>
+              <Button
+                variant="secondary"
+                on="page"
+                className="shrink-0"
+                loading={programRetrying}
+                onClick={retryTraining}
+              >
+                Retry
+              </Button>
+            </div>
+          )}
+
+          {/* The week card's place while the programme is read, at the height
+          it last had, or a plain week's before it has been drawn: without
+          it the card arrived under the hero and pushed the food card down
+          its whole height. */}
+          {heroPlaceholder && !showWeekStrip && (
             <div
               aria-hidden="true"
               className="rounded-xl bg-muted motion-safe:animate-pulse"
-              style={{ height: weekCardHeight }}
+              style={{ height: weekCardHeight ?? WEEK_CARD_HEIGHT }}
             />
           )}
 
@@ -1681,6 +1723,12 @@ export default function Home() {
           (App1 Q56). Renders nothing for anyone else. */}
           <SectionErrorBoundary sectionName="year-recap">
             <YearRecapRow />
+          </SectionErrorBoundary>
+
+          {/* The month just gone, for the first week of a month, and the year
+          with it in January, for everyone. Nothing in the other weeks. */}
+          <SectionErrorBoundary sectionName="training-recap">
+            <TrainingRecapRow />
           </SectionErrorBoundary>
 
           {/* The iPhone's widgets, offered once from the third session in

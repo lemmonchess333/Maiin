@@ -123,7 +123,7 @@ describe("WeightTile", function () {
         lastWeight={null}
         weightUnit="kg"
         onLogWeight={vi.fn()}
-        lastWeightDate="Tap to log"
+        lastWeightDate="No weigh-ins yet"
         hideNumber
         weightTrend="down"
       />
@@ -132,7 +132,7 @@ describe("WeightTile", function () {
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: /^Weight, Tap to log\. Not yet logged\./,
+        name: /^Weight\. No weigh-ins yet\./,
       })
     ).toBeInTheDocument();
   });
@@ -143,13 +143,13 @@ describe("WeightTile", function () {
         lastWeight={null}
         weightUnit="kg"
         onLogWeight={vi.fn()}
-        lastWeightDate="Tap to log"
+        lastWeightDate="No weigh-ins yet"
         loading
       />
     );
     expect(screen.getAllByRole("status", { name: /loading/i }).length).toBe(2);
     expect(screen.queryByText("\u2014")).toBeNull();
-    expect(screen.queryByText("Tap to log")).toBeNull();
+    expect(screen.queryByText("No weigh-ins yet")).toBeNull();
     expect(
       screen.getByRole("button", { name: /weight loading/i })
     ).toBeInTheDocument();
@@ -175,13 +175,13 @@ describe("WeightTile", function () {
         lastWeight={null}
         weightUnit="kg"
         onLogWeight={vi.fn()}
-        lastWeightDate="Tap to log"
+        lastWeightDate="No weigh-ins yet"
       />
     );
     expect(screen.getByText("\u2014")).toBeInTheDocument();
-    expect(screen.getByText("Tap to log")).toBeInTheDocument();
+    expect(screen.getByText("No weigh-ins yet")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /not yet logged/i })
+      screen.getByRole("button", { name: /no weigh-ins yet/i })
     ).toBeInTheDocument();
   });
 

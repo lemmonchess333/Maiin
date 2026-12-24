@@ -680,20 +680,35 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
   );
 }
 
-export function FoodSkeleton() {
+/** Food: the day and the targets gear, then the wheel over its week and its
+ *  macros, the box a meal is typed in, and the diary. Food itself keeps its
+ *  own header while the meals load, so it asks for the rest alone. */
+export function FoodSkeleton({ header = true }: { header?: boolean }) {
   return (
     <div role="status" aria-label="Loading" className="space-y-4">
-      <Bar className="h-7 w-24" />
-      {/* Match the compact summary and standing logging group. */}
-      <Bar className="h-32 w-full rounded-2xl" />
-      <Bar className="h-36 w-full rounded-xl" />
+      {header && (
+        <div className="flex h-11 items-center justify-between">
+          <Bar className="h-5 w-40" />
+          <Bar className="size-5 rounded-full" />
+        </div>
+      )}
+      <div className="food-day-card space-y-4">
+        <div className="flex h-[258px] justify-center">
+          <Bar className="aspect-square h-full rounded-full opacity-60" />
+        </div>
+        <Bar className="h-10 w-full" />
+        <div className="grid grid-cols-3 gap-x-4">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Bar key={i} className="h-11 w-full" />
+          ))}
+        </div>
+      </div>
+      <Bar className="h-[52px] w-full rounded-xl" />
       <SkelCard>
         <Bar className="h-4 w-1/3" />
-        <Bar className="h-10 w-full" />
-      </SkelCard>
-      <SkelCard>
-        <Bar className="h-4 w-1/3" />
-        <Bar className="h-10 w-full" />
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Bar key={i} className="h-12 w-full" />
+        ))}
       </SkelCard>
     </div>
   );

@@ -1,4 +1,5 @@
-import StatRow, { type StatJob } from "@/components/review/StatRow";
+import StatRow from "@/components/review/StatRow";
+import type { StatJob } from "@/components/review/statJob";
 import { Button } from "@/components/ui/Button";
 import { proLineWords, proNothingLine, type ProLine } from "@/lib/proReport";
 
