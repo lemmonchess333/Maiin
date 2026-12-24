@@ -70,7 +70,7 @@ h1 { font-weight: 700; letter-spacing: -0.02em; line-height: 1.04; text-wrap: pr
 .day i { bottom: 24px; font: italic 900 21px/1.1 "Archivo Cover"; white-space: nowrap; }
 .photo { width: 100%; height: 100%; object-fit: cover; display: block; }
 .crew { position: absolute; inset: 0; } .about .words { width: 400px; } .about .part { left: 500px; }
-.pair { position: absolute; inset: 0; overflow: hidden; }
+.pair { position: absolute; inset: 0; }
 .screen { position: absolute; width: 276px; height: 640px; overflow: hidden; border-radius: 36px; background: var(--background); box-shadow: 0 0 0 1px hsl(240 10% 10% / 0.1), 0 30px 60px -20px hsl(240 20% 20% / 0.35); }
 .screen img { display: block; width: 100%; }
 .week { display: grid; gap: 15px; }
