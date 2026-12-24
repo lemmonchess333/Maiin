@@ -362,6 +362,7 @@ describe("FellBehindSheet, once the week is already eased", () => {
       runDays: Array.from({ length: hard }, () => ({
         weekKey: localWeekKey(parseLocalDate(today)),
         templateId: "4x1k",
+        date: today,
       })),
     } as never,
     profile: {} as UserProfile,

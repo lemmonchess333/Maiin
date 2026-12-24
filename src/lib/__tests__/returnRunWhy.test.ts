@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ComingBack } from "@/features/program/layoffDetection";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 import { RUN_WALK_TEMPLATE_IDS } from "../workoutTemplates";
-import { returnRunWhy, returnWeekNote } from "../returnRunWhy";
+import { hardRunsIn, returnRunWhy, returnWeekNote } from "../returnRunWhy";
 import { runSessionPresentation } from "../runSessionExplainer";
 
 /** The week of Monday 1 March 2027. */
@@ -100,7 +100,7 @@ describe("what a run says in a return week", () => {
       day(weekKey, "long_12k", "long", weekKey),
     ];
     expect(returnRunWhy(long(SECOND)[0], long(SECOND), back(12), "km")).toBe(
-      "Second week back. The long run is still a little shorter while you build back up."
+      "Second week back. The long run is building back up."
     );
     expect(returnRunWhy(long(THIRD)[0], long(THIRD), back(17), "km")).toContain(
       "Third week back."
@@ -145,18 +145,19 @@ describe("what a run says in a return week", () => {
   it("gives the week its own line in the plan's picture, true of its runs", () => {
     const easy = [day(SECOND, "easy_30", "easy", SECOND)];
     const one = [...easy, day(SECOND, "4x1k", "intervals", SECOND)];
+    const third = one.map((run) => ({ ...run, date: THIRD, weekKey: THIRD }));
     expect(returnWeekNote(back(12), "2027-03-01", week)).toBe(
       "First week back: easy runs and a shorter week while you build back up."
     );
     expect(returnWeekNote(back(12), SECOND, one)).toBe(
-      "Second week back: still a little shorter, with one harder session."
+      "Second week back: shorter, with one harder session."
     );
     // The plan's session was dropped, or the week never had one.
     expect(returnWeekNote(back(12), SECOND, easy)).toBe(
-      "Second week back: still a little shorter, and every run is easy."
+      "Second week back: shorter, and every run is easy."
     );
-    expect(returnWeekNote(back(17), THIRD, one)).toBe(
-      "Third week back: still a little shorter, with one harder session."
+    expect(returnWeekNote(back(17), THIRD, third)).toBe(
+      "Third week back: nearly your full week, with one harder session."
     );
     expect(returnWeekNote(back(12), THIRD, one)).toBeNull();
     expect(returnWeekNote(null, "2027-03-01", week)).toBeNull();
@@ -164,6 +165,54 @@ describe("what a run says in a return week", () => {
     expect(
       returnWeekNote(back(12), SECOND, [...one, { ...one[1], id: "own" }])
     ).toBeNull();
+  });
+
+  it("says how short a week is by its share of the plan's", () => {
+    const easy = [day(SECOND, "easy_30", "easy", SECOND)];
+    // Half the plan's week, then more than nine tenths of it.
+    expect(returnWeekNote(back(42), SECOND, easy)).toBe(
+      "Second week back: shorter, and every run is easy."
+    );
+    expect(returnWeekNote(back(10), SECOND, easy)).toBe(
+      "Second week back: nearly your full week, and every run is easy."
+    );
+  });
+
+  it("promises no harder session missed before the day back, or skipped", () => {
+    const missed = [
+      day("2027-03-03", "4x1k", "intervals"),
+      day("2027-03-05", "easy_40", "easy"),
+      day("2027-03-07", "easy_40", "easy"),
+    ];
+    const late = { ...back(8), back: "2027-03-05" };
+    expect(returnRunWhy(missed[1], missed, late, "km")).toBe(
+      "First week back. Every run this week is easy."
+    );
+    expect(returnWeekNote(late, "2027-03-01", missed)).toBe(
+      "First week back: every run is easy."
+    );
+    expect(hardRunsIn(missed, "2027-03-01", late)).toBe(0);
+    expect(hardRunsIn(missed, "2027-03-01", back(8))).toBe(1);
+    const skipped = missed.map((run) => ({
+      ...run,
+      status: "skipped" as const,
+    }));
+    expect(hardRunsIn(skipped, "2027-03-01", back(8))).toBe(0);
+  });
+
+  it("welcomes a weekend return once, not again on the Monday", () => {
+    const weekend = { ...back(28), back: "2027-03-07" };
+    const sunday = [day("2027-03-07", "easy_20", "easy")];
+    const next = [
+      day("2027-03-08", "easy_20", "easy", SECOND),
+      day("2027-03-14", "long_8k", "long", SECOND),
+    ];
+    expect(returnRunWhy(sunday[0], sunday, weekend, "km")).toBe(
+      "Welcome back. Your first week is easy."
+    );
+    expect(returnRunWhy(next[0], next, weekend, "km")).toBe(
+      "First week back. Every run is easy, and the week is shorter while you build back up."
+    );
   });
 
   it("leaves every other run its own reason", () => {
