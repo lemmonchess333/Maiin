@@ -526,9 +526,10 @@ describe("RunPlanSettings", () => {
     const noRace = screen.getByRole("radio", { name: "Just log runs" });
     expect(group).toContainElement(noRace);
     expect(noRace).toHaveAttribute("aria-checked", "true");
-    // A ring: the outline it had was taken off a tapped card by the
-    // global :focus rule, so the chosen row draws a coral inset ring.
-    expect(noRace.className).toMatch(/(^| )ring-running( |$)/);
+    // The row chosen carries the ink tick every list of choices uses, not
+    // a coral ring: coral says running, and each row here is about it.
+    expect(noRace.className).not.toMatch(/running/);
+    expect(noRace.querySelector(".bg-primary svg")).not.toBeNull();
     // The fact is the row's description, not part of its name.
     expect(noRace).toHaveAccessibleDescription("Run when you like");
     // No generic stock photos inside 2-deep Settings when unbound.

@@ -6,6 +6,9 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import { haptic } from "@/lib/haptic";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { optionTile } from "@/components/ui/buttonClasses";
+import { OptionMark } from "@/components/ui/OptionMark";
+import { FilterChip } from "@/components/ui/FilterChip";
 import {
   CUSTOM_EXERCISE_CATEGORIES,
   CUSTOM_EXERCISE_EQUIPMENT,
@@ -101,10 +104,9 @@ export default function CreateExerciseSheet({
       return;
     }
     haptic("light");
-    toast.success(
-      initial ? `Updated ${saved.name}` : `Created ${saved.name}`,
-      { id: "custom-exercise-saved" }
-    );
+    toast.success(initial ? `Updated ${saved.name}` : `Created ${saved.name}`, {
+      id: "custom-exercise-saved",
+    });
     onClose();
   };
 
@@ -147,24 +149,16 @@ export default function CreateExerciseSheet({
             className="flex flex-wrap gap-2"
           >
             {CUSTOM_EXERCISE_CATEGORIES.map((cat) => (
-              <Button
+              <FilterChip
                 key={cat}
-                variant="outline"
-                size="sm"
-                aria-pressed={category === cat}
+                picked={category === cat}
                 onClick={() => {
                   haptic("light");
                   setCategory(cat);
                 }}
-                className={cn(
-                  "rounded-full px-3.5 text-xs",
-                  category === cat
-                    ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground hover:bg-segment-selected/90"
-                    : "font-medium text-muted-foreground"
-                )}
               >
                 {cat}
-              </Button>
+              </FilterChip>
             ))}
           </div>
         </div>
@@ -177,24 +171,16 @@ export default function CreateExerciseSheet({
             className="flex flex-wrap gap-2"
           >
             {CUSTOM_EXERCISE_EQUIPMENT.map((eq) => (
-              <Button
+              <FilterChip
                 key={eq}
-                variant="outline"
-                size="sm"
-                aria-pressed={equipment === eq}
+                picked={equipment === eq}
                 onClick={() => {
                   haptic("light");
                   setEquipment(eq);
                 }}
-                className={cn(
-                  "rounded-full px-3.5 text-xs",
-                  equipment === eq
-                    ? "border-transparent bg-segment-selected font-semibold text-segment-selected-foreground hover:bg-segment-selected/90"
-                    : "font-medium text-muted-foreground"
-                )}
               >
                 {eq === "Cable Machine" ? "Cable" : eq}
-              </Button>
+              </FilterChip>
             ))}
           </div>
         </div>
@@ -221,16 +207,17 @@ export default function CreateExerciseSheet({
                   setMechanic(value);
                 }}
                 className={cn(
-                  "h-auto flex-col items-start gap-0.5 rounded-xl px-3 py-2.5 text-left",
-                  mechanic === value
-                    ? "border-primary bg-primary/10 text-foreground"
-                    : "text-foreground"
+                  "h-auto justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-foreground",
+                  optionTile(mechanic === value)
                 )}
               >
-                <span className="text-sm font-semibold">{label}</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  {sub}
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold">{label}</span>
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {sub}
+                  </span>
                 </span>
+                <OptionMark picked={mechanic === value} />
               </Button>
             ))}
           </div>

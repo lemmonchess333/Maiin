@@ -1,3 +1,5 @@
+import { optionTile } from "@/components/ui/buttonClasses";
+import { OptionMark } from "@/components/ui/OptionMark";
 import { formatLoad } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -137,13 +139,12 @@ interface Props {
    * The running row's title was `liftWeekLabel` — the same string, from
    * the same function, that the week row renders 400 px above it — and
    * its subtitle repeated the number a third time for a legacy block.
-   * Managing a running block moves to the page's ⋯, which opens the
-   * detail sheet through the two props below.
+   * Managing a running block is on Your plan, in the plan's settings.
    */
   hideRunningRow?: boolean;
   /** Suppress the inline "Start a training block" card on Train so the
-   *  entry lives calmly inside Plan options (⋯) and Your plan. Controlled
-   *  through `createOpen` / `onCreateOpenChange`. */
+   *  entry lives calmly on Your plan. Controlled through `createOpen` /
+   *  `onCreateOpenChange` there. */
   hideCreateRow?: boolean;
   /** Controlled create sheet. Uncontrolled when omitted. */
   createOpen?: boolean;
@@ -212,8 +213,8 @@ export default function TrainingBlockCard({
   const showCreate = createOpen ?? ownCreate;
   const setShowCreate = onCreateOpenChange ?? setOwnCreate;
   const [ownDetail, setOwnDetail] = useState(false);
-  /* Controlled when the page passes both, uncontrolled otherwise —
-     Program drives it from ⋯ now that the running row is gone. */
+  /* Controlled when the page passes both, uncontrolled otherwise: Your
+     plan opens it from its settings. */
   const showDetail = detailOpen ?? ownDetail;
   const setShowDetail = onDetailOpenChange ?? setOwnDetail;
   const [confirmEnd, setConfirmEnd] = useState<"switch" | "end" | null>(null);
@@ -476,9 +477,7 @@ export default function TrainingBlockCard({
                   }}
                   className={cn(
                     "w-full min-h-[44px] px-3 rounded-xl flex items-center justify-between gap-3 transition active:scale-[0.97]",
-                    focus === g
-                      ? "bg-card border border-primary ring-1 ring-primary"
-                      : "bg-muted chip-edge border border-transparent"
+                    optionTile(focus === g)
                   )}
                 >
                   <span className="text-sm font-semibold text-foreground text-left">
@@ -496,12 +495,13 @@ export default function TrainingBlockCard({
                       </span>
                     )}
                   </span>
-                  <span className="text-xs text-muted-foreground whitespace-nowrap">
+                  <span className="ml-auto text-xs text-muted-foreground whitespace-nowrap">
                     <span className="font-mono tabular-nums">
                       {focusRepSummary(g, experience)}
                     </span>{" "}
                     reps
                   </span>
+                  <OptionMark picked={focus === g} />
                 </button>
               ))}
             </div>
@@ -557,18 +557,19 @@ export default function TrainingBlockCard({
                       setPace(p.value);
                     }}
                     className={cn(
-                      "w-full min-h-[44px] p-3 rounded-xl text-left transition active:scale-[0.97]",
-                      pace === p.value
-                        ? "bg-card border border-primary ring-1 ring-primary"
-                        : "bg-muted chip-edge border border-transparent"
+                      "flex w-full min-h-[44px] items-center gap-3 p-3 rounded-xl text-left transition active:scale-[0.98]",
+                      optionTile(pace === p.value)
                     )}
                   >
-                    <p className="text-sm font-semibold text-foreground">
-                      {p.label}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {p.description}
-                    </p>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-foreground">
+                        {p.label}
+                      </span>{" "}
+                      <span className="block text-xs text-muted-foreground">
+                        {p.description}
+                      </span>
+                    </span>
+                    <OptionMark picked={pace === p.value} />
                   </button>
                 ))}
               </div>

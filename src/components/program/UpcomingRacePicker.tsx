@@ -154,7 +154,9 @@ export default function UpcomingRacePicker({
                     }}
                     className={cn(
                       "race-pick-row relative w-full min-h-[72px] overflow-hidden flex flex-col justify-center items-start gap-1 rounded-xl bg-card px-3 py-2.5 text-left border transition-colors",
-                      isSelected ? "border-running" : "border-border/50"
+                      isSelected
+                        ? "border-primary ring-1 ring-primary"
+                        : "border-transparent surface-flat"
                     )}
                   >
                     {/* The race's real place (Soc16), as Runna's race

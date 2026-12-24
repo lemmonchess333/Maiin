@@ -1,3 +1,4 @@
+import { optionTile } from "@/components/ui/buttonClasses";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -399,10 +400,8 @@ export default function MoveRunSheet({
                   <label
                     key={candidate.dayIndex}
                     className={cn(
-                      "flex min-h-[44px] items-center gap-3 rounded-xl border p-3 text-sm",
-                      target === candidate.dayIndex
-                        ? "border-running-strong bg-running/12"
-                        : "border-border"
+                      "flex min-h-[44px] items-center gap-3 rounded-xl p-3 text-sm",
+                      optionTile(target === candidate.dayIndex)
                     )}
                   >
                     <input
