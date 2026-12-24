@@ -8,38 +8,29 @@ import SiteLayout from "@/website/chrome/SiteLayout";
 import SiteLink from "@/website/chrome/SiteLink";
 import { grouped } from "@/website/parts/grouped";
 import { sitePage } from "@/website/sitePages";
+import { listed } from "@/website/tools/listed";
+import { EXAMPLES } from "@/website/tools/examples";
+import { maxRange } from "@/website/tools/oneRepMax";
 import Fan from "@/website/tools/Fan";
 import LoadedBar from "@/website/tools/LoadedBar";
-import { calorieAnswer, CALORIE_ADDRESS } from "@/website/tools/calories";
-import { MAX_ADDRESS, maxRange } from "@/website/tools/oneRepMax";
-import { PACE_ADDRESS, paceAnswer } from "@/website/tools/pace";
-import { PLATE_ADDRESS, plateAnswer } from "@/website/tools/plates";
 import { TOOLS, type ToolKey } from "@/website/tools/toolList";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 
 /** 55:00 for 10K, as the paces it sets: the slower, the longer the bar. */
 function Paces() {
-  const { race, time } = PACE_ADDRESS.example;
-  const paces = paceAnswer(race, time);
-  if ("error" in paces) return null;
-  const runs = [
-    ["Easy", paces.easy],
-    ["Marathon", paces.marathon],
-    ["Tempo", paces.tempo],
-    ["Intervals", paces.interval],
-  ] as const;
+  const { time, runs } = EXAMPLES.pace;
   return (
     <>
       <p className="tools-figure">
         {time} <small>for 10K</small>
       </p>
       <dl className="tools-paces">
-        {runs.map(([name, [fast, slow]]) => (
+        {runs.map(({ name, band: [fast, slow] }) => (
           <div
             key={name}
             style={
               {
-                "--share": ((slow / paces.easy[1]) * 100).toFixed(1),
+                "--share": ((slow / runs[0].band[1]) * 100).toFixed(1),
               } as CSSProperties
             }
           >
@@ -56,8 +47,8 @@ function Paces() {
 
 /** 80 kg for 5, as the range it gives. */
 function Max() {
-  const { weight, reps } = MAX_ADDRESS.example;
-  const range = maxRange(Number(weight), reps);
+  const { weight, reps } = EXAMPLES.max;
+  const range = maxRange(weight, reps);
   return (
     <>
       <p className="tools-figure">
@@ -66,31 +57,26 @@ function Max() {
       <p>
         From {weight} kg for {reps} reps.
       </p>
-      <Fan weight={Number(weight)} at={reps} />
+      <Fan weight={weight} at={reps} />
     </>
   );
 }
 
 function Calories() {
-  const day = calorieAnswer(CALORIE_ADDRESS.example);
-  if ("none" in day) return null;
-  const { cm, weight } = CALORIE_ADDRESS.example;
+  const { cm, kg, kcal, macros } = EXAMPLES.calories;
   return (
     <>
       <p className="tools-figure">
-        {grouped(day.targetCalories)} <small>kcal</small>
+        {grouped(kcal)} <small>kcal</small>
       </p>
       <p>
-        To hold {weight} kg at {cm} cm, training 3 to 5 days a week.
+        To hold {kg} kg at {cm} cm, training 3 to 5 days a week.
       </p>
       <dl className="tools-macros">
-        {(["protein", "carbs", "fat"] as const).map((key) => (
-          <div
-            key={key}
-            style={{ flexGrow: day[key] * (key === "fat" ? 9 : 4) }}
-          >
-            <dt>{key}</dt>
-            <dd>{day[key]}g</dd>
+        {macros.map((macro) => (
+          <div key={macro.name} style={{ flexGrow: macro.kcal }}>
+            <dt>{macro.name}</dt>
+            <dd>{macro.grams}g</dd>
           </div>
         ))}
       </dl>
@@ -99,21 +85,19 @@ function Calories() {
 }
 
 function Plates() {
-  const { example } = PLATE_ADDRESS;
-  const bar = plateAnswer(example);
-  if ("problem" in bar) return null;
+  const { kg, perSide } = EXAMPLES.plates;
   return (
     <>
       <p className="tools-figure">
-        {bar.total} <small>kg</small>
+        {kg} <small>kg</small>
       </p>
-      <p>25, 5 and 1.25 kg on each side.</p>
-      <LoadedBar perSide={bar.perSide} largest={25} />
+      <p>{listed(perSide)} kg on each side.</p>
+      <LoadedBar perSide={perSide} largest={25} />
     </>
   );
 }
 
-const EXAMPLES: Record<ToolKey, { ground: string; drawn: ReactNode }> = {
+const TILES: Record<ToolKey, { ground: string; drawn: ReactNode }> = {
   toolPace: { ground: "site-card", drawn: <Paces /> },
   toolMax: { ground: "tools-lavender", drawn: <Max /> },
   toolCalories: { ground: "tools-orange", drawn: <Calories /> },
@@ -137,7 +121,7 @@ export default function Tools() {
       </div>
       <ul className="site-container tools-grid">
         {TOOLS.map(({ key, name, line }) => {
-          const { ground, drawn } = EXAMPLES[key];
+          const { ground, drawn } = TILES[key];
           return (
             <li key={key} data-tool={key}>
               <article className={`tools-tile ${ground}`}>

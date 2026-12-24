@@ -145,7 +145,6 @@
   }
   .tool-warmups li[data-working] {
     background: hsl(var(--site-lift-stage));
-    --muted-foreground: 245 10% 34%;
   }
   @media (min-width: 768px) {
     .tool-warmups li {
@@ -162,7 +161,7 @@
   @media (min-width: 1024px) {
     .tool-warmups li > div {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 250px;
+      grid-template-columns: minmax(0, 1fr) 370px;
       align-items: center;
       gap: 40px;
     }
@@ -171,4 +170,10 @@
       text-wrap: balance;
     }
   }
+}
+
+/* Outside the layer, to come before the utility class it answers: grey
+   words need to be darker on lavender. */
+.tool-warmups li[data-working] .text-muted-foreground {
+  color: hsl(245 10% 34%);
 }

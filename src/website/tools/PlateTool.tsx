@@ -6,7 +6,7 @@ import {
   removePlatePerSide,
   type PlateCount,
 } from "@/lib/plateMath";
-import { listed } from "@/website/home/facts";
+import { listed } from "@/website/tools/listed";
 import PlateBar from "@/website/parts/PlateBar";
 import Segmented from "@/website/parts/Segmented";
 import { BigNumber } from "@/website/tools/NumberField";
@@ -216,8 +216,7 @@ export default function PlateTool() {
                   </span>
                   {works.wanted !== null && (
                     <span>
-                      These plates can’t make {asTyped(works.wanted)} {label}.{" "}
-                      {asTyped(works.total)} {label} is the nearest.
+                      {`These plates can’t make ${asTyped(works.wanted)}\u00a0${label}. ${asTyped(works.total)}\u00a0${label} is the nearest.`}
                     </span>
                   )}
                 </>

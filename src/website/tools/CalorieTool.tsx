@@ -262,7 +262,11 @@ export default function CalorieTool() {
             />
           </div>
           <div className="tool-calories-answer">
-            <h2>{answerHeading(state)}</h2>
+            <h2>
+              {answerHeading(
+                "held" in answer && answer.held === "bmi" ? "hold" : state.goal
+              )}
+            </h2>
             {"none" in answer ? (
               <output className="tool-kcal-none">
                 {answer.none === "low" ? (
@@ -293,7 +297,7 @@ export default function CalorieTool() {
   );
 }
 
-const answerHeading = ({ goal }: CalorieInputs) =>
+const answerHeading = (goal: CalorieInputs["goal"]) =>
   goal === "hold"
     ? "To hold your weight"
     : goal === "lose"

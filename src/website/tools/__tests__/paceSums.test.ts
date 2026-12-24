@@ -1,5 +1,6 @@
 /** The pace calculator gives the app's own paces and splits. */
 import { describe, expect, it } from "vitest";
+import { RACE_DISTANCE_PRESETS } from "@/lib/raceStrategy";
 import { formatClock } from "@/utils/formatters";
 import { PACES } from "@/website/data/paces";
 import { RACE_DAY } from "@/website/data/raceDay";
@@ -7,10 +8,10 @@ import {
   PACE_ADDRESS,
   RACES,
   paceAnswer,
-  splitsFor,
   steppedTime,
   type PaceAnswer,
 } from "@/website/tools/pace";
+import { splitsFor } from "@/website/tools/splits";
 
 const answer = (...args: Parameters<typeof paceAnswer>): PaceAnswer => {
   const got = paceAnswer(...args);
@@ -48,6 +49,12 @@ describe("the pace calculator", () => {
         marathon: row.predicted.marathon,
       });
     }
+  });
+
+  it("has the app's races, with their limits", () => {
+    expect(RACES.map(({ value, ...race }) => ({ id: value, ...race }))).toEqual(
+      RACE_DISTANCE_PRESETS
+    );
   });
 
   it("splits a race as the race day on the site does", () => {

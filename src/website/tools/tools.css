@@ -236,6 +236,12 @@
     }
   }
 
+  /* The last section is dark, a layer further in than the foot looks
+     (`chrome.css`). */
+  main:has(.site-dark:last-child) + .site-foot {
+    padding-top: 16px;
+  }
+
   /* ─── The other calculators ────────────────────────────────── */
   .tool-others {
     display: grid;
@@ -291,9 +297,10 @@
   font-variant-numeric: inherit;
   opacity: 1;
 }
-:is(.tool-figure, .tool-box) input:focus {
+.tool-card :is(.tool-figure, .tool-box) input:focus {
   outline: none;
-  box-shadow: none;
+  /* The app's field ring names every kind of input, and so outranks this. */
+  box-shadow: none !important;
 }
 .tool-figure input {
   width: var(--typed);
@@ -306,6 +313,9 @@
 }
 input.tool-range[type="range"] {
   height: 48px;
+}
+input.tool-range[type="range"]:focus-visible {
+  border-radius: 16px;
 }
 input.tool-range[type="range"]::-webkit-slider-runnable-track {
   height: 8px;

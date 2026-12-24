@@ -7,19 +7,19 @@ import {
   paceUnitLabel,
   type DistanceUnit,
 } from "@/lib/distanceUnits";
-import { parseRaceTimeToSeconds, type PaceBand } from "@/lib/runPaces";
-import { STRATEGY_META, type PacingStrategy } from "@/lib/raceStrategy";
-import { formatClock, formatDuration } from "@/utils/formatters";
+import type { PaceBand } from "@/lib/runPaces";
+import { formatClock } from "@/utils/formatters";
 import Segmented from "@/website/parts/Segmented";
 import { BigNumber } from "@/website/tools/NumberField";
 import ToolCard from "@/website/tools/ToolCard";
 import {
   PACE_ADDRESS,
   RACES,
+  RACE_NAMES,
   TIME_PROBLEMS,
+  pace,
   paceAnswer,
   presetFor,
-  splitsFor,
   stepWords,
   steppedTime,
   type PaceAnswer,
@@ -39,21 +39,6 @@ const UNITS = [
   { value: "km", label: "km" },
   { value: "mi", label: "miles" },
 ] as const;
-const PACINGS = (["even", "negative"] as const).map((value) => ({
-  value,
-  label: STRATEGY_META[value].label,
-}));
-const RACE_NAMES = {
-  "5k": "5K",
-  "10k": "10K",
-  half: "half marathon",
-  marathon: "marathon",
-} as const;
-
-/** "5:30", for a pace held in seconds a kilometre. */
-const pace = (sPerKm: number, unit: DistanceUnit) =>
-  formatClock(paceIn(sPerKm, unit));
-
 /** From an easy run after a slow race to a repeat after a fast one, wider
  *  for anyone past either end. */
 function scaleFor({ easy, interval }: PaceAnswer) {
@@ -144,137 +129,7 @@ function OtherRaces({
   );
 }
 
-/** The race day: a finish time, when to pass each marker and where the
- *  gels go. */
-function Splits({
-  state,
-  change,
-  paces,
-}: {
-  state: PaceInputs;
-  change: (part: Partial<PaceInputs>) => void;
-  paces: PaceAnswer | null;
-}) {
-  const { next, pacing, unit, goal } = state;
-  const predicted = paces ? formatClock(paces.times[next]) : "";
-  const finish = goal ?? predicted;
-  const plan = splitsFor(next, parseRaceTimeToSeconds(finish), pacing, unit);
-  const { minTimeS, maxTimeS } = presetFor(next);
-  const slowest = Math.max(...(plan?.splits.map((s) => s.segmentPaceS) ?? []));
-  return (
-    <ToolCard label="Race splits" className="tool-card--bare">
-      <div className="tool-splits">
-        <div className="grid content-start gap-5">
-          <Segmented
-            label="The race ahead"
-            options={RACES}
-            value={next}
-            onChange={(value) => change({ next: value, goal: null })}
-          />
-          <BigNumber
-            label="Finish time"
-            value={finish}
-            onChange={(text) => change({ goal: text })}
-            onStep={(direction) =>
-              change({ goal: steppedTime(next, finish, direction) })
-            }
-            stepWords={[
-              `${stepWords(next)} faster`,
-              `${stepWords(next)} slower`,
-            ]}
-            problem={
-              plan
-                ? undefined
-                : `A ${RACE_NAMES[next]} from ${formatClock(minTimeS)} to ${formatClock(maxTimeS)}.`
-            }
-          />
-          <Segmented<PacingStrategy>
-            label="How to run it"
-            options={PACINGS}
-            value={pacing}
-            onChange={(value) => change({ pacing: value })}
-          />
-          <p className="tool-note">
-            {plan && pacing === "negative" ? (
-              <>
-                <b>
-                  {formatClock(plan.firstHalfS)} out,{" "}
-                  {formatClock(plan.secondHalfS)} back.
-                </b>{" "}
-                {STRATEGY_META.negative.summary}
-              </>
-            ) : (
-              STRATEGY_META.even.summary
-            )}{" "}
-            {goal === null && predicted !== "" && (
-              <>The finish time is the one predicted above. Type your own.</>
-            )}
-          </p>
-        </div>
-        {plan && (
-          <div className="min-w-0">
-            <table className="tool-split-table">
-              <caption className="sr-only">
-                When to pass each marker, for a {RACE_NAMES[next]} in{" "}
-                {formatClock(plan.targetTimeS)}
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">At</th>
-                  <th scope="col">Pace</th>
-                  <th scope="col">Clock</th>
-                </tr>
-              </thead>
-              <tbody>
-                {plan.splits.map((split) => (
-                  <tr key={split.label}>
-                    <th scope="row">{split.label}</th>
-                    <td>
-                      <span
-                        className="tool-split-bar"
-                        style={
-                          {
-                            "--share": (
-                              1 -
-                              (1 - split.segmentPaceS / slowest) * 6
-                            ).toFixed(3),
-                          } as CSSProperties
-                        }
-                      >
-                        {pace(split.segmentPaceS, unit)} {paceUnitLabel(unit)}
-                      </span>
-                    </td>
-                    <td>{formatClock(split.cumulativeS)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {plan.fueling && (
-              <p className="tool-note mt-5">
-                <b>
-                  {plan.fueling.checkpoints.length === 1
-                    ? "One gel"
-                    : `${String(plan.fueling.checkpoints.length)} gels`}
-                  , with water:
-                </b>{" "}
-                {plan.fueling.checkpoints
-                  .map(
-                    ({ elapsedS, approxDistanceLabel }) =>
-                      `${formatDuration(elapsedS)} (${approxDistanceLabel.replace("~", "about ")})`
-                  )
-                  .join(", ")}
-                .
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-    </ToolCard>
-  );
-}
-
-/** One race time, the paces it sets, the races it predicts and the splits
- *  for the next one. */
+/** One race time, the paces it sets and the races it predicts. */
 export default function PaceTool() {
   const [state, change] = useToolState(PACE_ADDRESS);
   const { race, time, unit } = state;
@@ -282,81 +137,62 @@ export default function PaceTool() {
   const paces = "error" in answer ? null : answer;
   const km = presetFor(race).km;
   return (
-    <>
-      <div className="site-container">
-        <ToolCard label="Pace calculator" className="site-card">
-          <div className="tool-pace-top">
-            <Segmented
-              label="The race you ran"
-              options={RACES}
-              value={race}
-              onChange={(value) =>
-                change({
-                  race: value,
-                  // The same fitness at the new distance, not the old time.
-                  time: paces
-                    ? formatClock(paces.times[value])
-                    : formatClock(presetFor(value).defaultTimeS),
-                })
+    <div className="site-container">
+      <ToolCard label="Pace calculator" className="site-card">
+        <div className="tool-pace-top">
+          <Segmented
+            label="The race you ran"
+            options={RACES}
+            value={race}
+            onChange={(value) =>
+              change({
+                race: value,
+                // The same fitness at the new distance, not the old time.
+                time: paces
+                  ? formatClock(paces.times[value])
+                  : formatClock(presetFor(value).defaultTimeS),
+              })
+            }
+          />
+          <Segmented
+            label="Paces in"
+            options={UNITS}
+            value={unit}
+            onChange={(value) => change({ unit: value })}
+          />
+        </div>
+        <div className="tool-pace-middle">
+          <div>
+            <BigNumber
+              className="tool-pace-time"
+              label={`Your ${race === "half" ? "half marathon" : RACE_NAMES[race]} time`}
+              value={time}
+              onChange={(text) => change({ time: text })}
+              onStep={(direction) =>
+                change({ time: steppedTime(race, time, direction) })
+              }
+              stepWords={[
+                `${stepWords(race)} faster`,
+                `${stepWords(race)} slower`,
+              ]}
+              problem={
+                "error" in answer ? TIME_PROBLEMS[answer.error] : undefined
               }
             />
-            <Segmented
-              label="Paces in"
-              options={UNITS}
-              value={unit}
-              onChange={(value) => change({ unit: value })}
-            />
+            {paces && (
+              <p className="tool-note mt-3">
+                {asTyped(distanceIn(km * 1000, unit), 1)}{" "}
+                {distanceUnitLabel(unit)} at{" "}
+                <b>
+                  {pace(paces.times[race] / km, unit)} {paceUnitLabel(unit)}
+                </b>
+              </p>
+            )}
           </div>
-          <div className="tool-pace-middle">
-            <div>
-              <BigNumber
-                className="tool-pace-time"
-                label={`Your ${race === "half" ? "half marathon" : RACE_NAMES[race]} time`}
-                value={time}
-                onChange={(text) => change({ time: text })}
-                onStep={(direction) =>
-                  change({ time: steppedTime(race, time, direction) })
-                }
-                stepWords={[
-                  `${stepWords(race)} faster`,
-                  `${stepWords(race)} slower`,
-                ]}
-                problem={
-                  "error" in answer ? TIME_PROBLEMS[answer.error] : undefined
-                }
-              />
-              {paces && (
-                <p className="tool-note mt-3">
-                  {asTyped(distanceIn(km * 1000, unit), 1)}{" "}
-                  {distanceUnitLabel(unit)} at{" "}
-                  <b>
-                    {pace(paces.times[race] / km, unit)} {paceUnitLabel(unit)}
-                  </b>
-                </p>
-              )}
-            </div>
-            {paces && <OtherRaces paces={paces} state={state} />}
-          </div>
-          {paces && <Ladder paces={paces} unit={unit} />}
-        </ToolCard>
-      </div>
-      <section
-        className="dark site-dark site-section mt-16 md:mt-24"
-        aria-labelledby="splits"
-      >
-        <div className="site-container">
-          <div className="tool-opening-words mb-8 md:mb-10">
-            <h2 id="splits" className="site-h2 max-w-[11em]">
-              Splits for the next one
-            </h2>
-            <p className="site-lede mt-4 max-w-[34em] text-muted-foreground lg:mt-0">
-              When to pass each marker, at one pace or with a faster finish. A
-              race past 1 h 15 min has its gels too.
-            </p>
-          </div>
-          <Splits state={state} change={change} paces={paces} />
+          {paces && <OtherRaces paces={paces} state={state} />}
         </div>
-      </section>
-    </>
+        {paces && <Ladder paces={paces} unit={unit} />}
+      </ToolCard>
+    </div>
   );
 }

@@ -7,6 +7,7 @@
   }
   .tool-max-top {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 28px;
   }
   .tool-max-answer h2 {
@@ -93,6 +94,21 @@
     .tool-max-range {
       font-size: 148px;
       line-height: 144px;
+    }
+  }
+
+  /* Past 1,000 lb the answer has eight figures and two commas. */
+  .tool-max-range[data-long] {
+    font-size: 48px;
+  }
+  @media (max-width: 359px) {
+    .tool-max-range[data-long] {
+      font-size: 40px;
+    }
+  }
+  @media (min-width: 768px) {
+    .tool-max-range[data-long] {
+      font-size: 84px;
     }
   }
 

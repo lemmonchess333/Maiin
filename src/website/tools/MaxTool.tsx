@@ -2,6 +2,7 @@ import "./MaxTool.css";
 import type { CSSProperties } from "react";
 import { liftUnitLabel, type LiftUnit } from "@/lib/liftLoad";
 import { kgToLb, lbToKg } from "@/lib/weightUnits";
+import { grouped } from "@/website/parts/grouped";
 import Segmented from "@/website/parts/Segmented";
 import { BigNumber } from "@/website/tools/NumberField";
 import ToolCard from "@/website/tools/ToolCard";
@@ -90,12 +91,16 @@ export default function MaxTool() {
             <h2>Your one-rep max</h2>
             <output>
               {range ? (
-                <span className="tool-max-range">
+                <span
+                  className="tool-max-range"
+                  data-long={range.high >= 1000 ? "" : undefined}
+                >
                   {range.percent === 0 ? (
-                    range.point
+                    grouped(range.point)
                   ) : (
                     <>
-                      {range.low} <small>to</small> {range.high}
+                      {grouped(range.low)} <small>to</small>{" "}
+                      {grouped(range.high)}
                     </>
                   )}{" "}
                   <small>{label}</small>
@@ -110,7 +115,7 @@ export default function MaxTool() {
                     ? `${reps(state.reps)} is too far from one. Try a heavier set of ${String(E1RM_MAX_REPS)} or fewer.`
                     : range.percent === 0
                       ? "One rep is your max, nothing to estimate."
-                      : `The middle is ${String(range.point)} ${label}. From ${reps(state.reps)}, it could be ${String(range.percent)}% either way.`}
+                      : `The middle is ${grouped(range.point)} ${label}. From ${reps(state.reps)}, it could be ${String(range.percent)}% either way.`}
               </span>
             </output>
           </div>

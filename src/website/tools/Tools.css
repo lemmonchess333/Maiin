@@ -35,11 +35,9 @@
     z-index: 1;
     border-radius: inherit;
   }
-  .tools-tile h2 a:focus-visible {
-    outline: none;
-  }
   .tools-tile:has(:focus-visible) {
-    outline: 3px solid hsl(var(--foreground));
+    /* Drawn on the page's ground, whatever the tile's own. */
+    outline: 3px solid hsl(240 10% 4%);
     outline-offset: 3px;
   }
   .tools-tile h2 svg {
@@ -149,9 +147,6 @@
     font-size: 15px;
     line-height: 20px;
   }
-  .tools-macros dt::first-letter {
-    text-transform: uppercase;
-  }
   .tools-macros dd {
     font-size: 24px;
     line-height: 32px;
@@ -210,4 +205,9 @@
       min-height: 600px;
     }
   }
+}
+
+/* Outside the layer, to stand over the app's own ring: the tile has it. */
+.tools-tile h2 a:focus-visible {
+  outline: none;
 }

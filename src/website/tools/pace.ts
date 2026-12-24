@@ -1,15 +1,10 @@
 /**
  * The pace calculator's sums, all of them the app's: the training bands from
- * a race (`runPaces.ts`), the other distances by Riegel's formula, and the
- * race-day splits (`raceStrategy.ts`).
+ * a race (`runPaces.ts`) and the other distances by Riegel's formula. The
+ * race-day splits are in `splits.ts`.
  */
-import type { DistanceUnit } from "@/lib/distanceUnits";
-import {
-  RACE_DISTANCE_PRESETS,
-  buildRaceStrategy,
-  type PacingStrategy,
-  type RaceStrategyPlan,
-} from "@/lib/raceStrategy";
+import { paceIn, type DistanceUnit } from "@/lib/distanceUnits";
+import type { PacingStrategy, RaceDistancePreset } from "@/lib/raceStrategy";
 import {
   benchmarkFromRaceTime,
   marathonDurabilityRange,
@@ -24,11 +19,51 @@ import { EXAMPLE } from "@/website/data/example";
 import { stepped } from "@/website/tools/numbers";
 import type { ToolAddress } from "@/website/tools/useToolState";
 
-export const RACES = RACE_DISTANCE_PRESETS.map(({ id, label, km }) => ({
-  value: id,
-  label,
-  km,
-}));
+/** `RACE_DISTANCE_PRESETS`: its module brings the whole race day with it,
+ *  which this page fetches with the splits; `paceSums.test.ts` holds the
+ *  two together. */
+export const RACES: readonly (Omit<RaceDistancePreset, "id"> & {
+  value: RaceDistanceKey;
+})[] = [
+  {
+    value: "5k",
+    label: "5K",
+    km: 5,
+    defaultTimeS: 25 * 60,
+    minTimeS: 13 * 60,
+    maxTimeS: 75 * 60,
+  },
+  {
+    value: "10k",
+    label: "10K",
+    km: 10,
+    defaultTimeS: 52 * 60,
+    minTimeS: 27 * 60,
+    maxTimeS: 150 * 60,
+  },
+  {
+    value: "half",
+    label: "Half",
+    km: 21.0975,
+    defaultTimeS: 115 * 60,
+    minTimeS: 60 * 60,
+    maxTimeS: 270 * 60,
+  },
+  {
+    value: "marathon",
+    label: "Marathon",
+    km: 42.195,
+    defaultTimeS: 240 * 60,
+    minTimeS: 125 * 60,
+    maxTimeS: 480 * 60,
+  },
+];
+export const RACE_NAMES = {
+  "5k": "5K",
+  "10k": "10K",
+  half: "half marathon",
+  marathon: "marathon",
+} as const;
 const isRace = (text: string | null): text is RaceDistanceKey =>
   RACES.some((race) => race.value === text);
 
@@ -149,22 +184,8 @@ export function steppedTime(
 
 /** A race's limits and its usual time, as the app's own calculator has them. */
 export const presetFor = (race: RaceDistanceKey) =>
-  RACE_DISTANCE_PRESETS.find((p) => p.id === race) ?? RACE_DISTANCE_PRESETS[0];
+  RACES.find((r) => r.value === race) ?? RACES[0];
 
-/** The splits for a finish time, or null when it is not one the race-day
- *  sums cover. */
-export function splitsFor(
-  race: RaceDistanceKey,
-  finishS: number | null,
-  pacing: PacingStrategy,
-  unit: DistanceUnit
-): RaceStrategyPlan | null {
-  const { minTimeS, maxTimeS } = presetFor(race);
-  if (finishS === null || finishS < minTimeS || finishS > maxTimeS) return null;
-  return buildRaceStrategy({
-    distance: race,
-    targetTimeS: finishS,
-    strategy: pacing,
-    unit,
-  });
-}
+/** "5:30", for a pace held in seconds a kilometre. */
+export const pace = (sPerKm: number, unit: DistanceUnit) =>
+  formatClock(paceIn(sPerKm, unit));

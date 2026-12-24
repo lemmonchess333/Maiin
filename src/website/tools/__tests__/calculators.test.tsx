@@ -9,6 +9,7 @@ import { restoreRealTimers } from "@/test/fakeTimers";
 import { renderPage } from "@/website/prerender";
 import CalorieTool from "@/website/tools/CalorieTool";
 import MaxTool from "@/website/tools/MaxTool";
+import PaceBelow from "@/website/tools/PaceBelow";
 import PaceTool from "@/website/tools/PaceTool";
 import PlateTool from "@/website/tools/PlateTool";
 
@@ -57,12 +58,24 @@ describe("the page before any script", () => {
 });
 
 describe("the pace calculator", () => {
-  it("opens on the race its link carries", () => {
-    show(<PaceTool />, "#5k=22:30&next=marathon");
-    expect(screen.getByLabelText("Your 5K time")).toHaveValue("22:30");
+  it("opens on the race its link carries, and its splits follow", () => {
+    show(
+      <>
+        <PaceTool />
+        <PaceBelow />
+      </>,
+      "#5k=22:30&next=marathon"
+    );
+    const time = screen.getByLabelText("Your 5K time");
+    const finish = screen.getByLabelText("Finish time") as HTMLInputElement;
+    expect(time).toHaveValue("22:30");
+    expect(finish.value).toMatch(/^3:/);
+    const before = finish.value;
+    type(time, "24:00");
+    expect(finish.value > before).toBe(true);
     expect(
-      within(screen.getByRole("table")).getByText("Finish")
-    ).toBeInTheDocument();
+      within(screen.getByRole("table")).getAllByText(finish.value)
+    ).toHaveLength(1);
   });
 
   it("moves the time with the arrow keys and keeps it in the address", () => {
@@ -115,6 +128,7 @@ describe("the calorie calculator", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Lose" }));
     expect(answer()?.textContent).toBe(held);
     expect(screen.getByText(/below a BMI of 18.5/)).toBeInTheDocument();
+    expect(screen.getByText("To hold your weight")).toBeInTheDocument();
   });
 
   it("shows no figure a sum brings in under 1,200", () => {
