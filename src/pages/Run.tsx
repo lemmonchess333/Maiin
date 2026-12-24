@@ -2190,11 +2190,11 @@ export default function Run() {
 
     // Run24 (12), deep dive D17: an easy or a long run going faster than
     // easy, in its easy running only (`judgesEasyNow`), never on a run-walk.
-    // With a live heart rate and a max to read it against, heart rate
-    // judges it (`easyHeartRateCeiling`, the top of Zone 2); without one,
-    // pace does, for a runner with a confirmed benchmark (`paceTable`,
-    // RUN-EV-08). A run adjusted for heat is heat's to judge: its heart-rate
-    // ceiling while beats arrive (`hrGoverns`, the top of the same zone on
+    // With a live heart rate and a max the runner measured, heart rate
+    // judges it (`easyHeartRateCeiling`, F1). Otherwise, a max guessed from
+    // age included, pace does, for a runner with a confirmed benchmark
+    // (`paceTable`, RUN-EV-08), and nobody without one. A run adjusted for heat is heat's to judge: its heart-rate
+    // ceiling while beats arrive (`hrGoverns`, the same ceiling on
     // an easy run, from a measured max only), else the eased easy pace, and
     // none when adjusted to effort only. So the heat line and the easy
     // heart-rate cue never both speak on one run.
@@ -2204,7 +2204,9 @@ export default function Run() {
       : paceTable;
     const easyFastEdge = easyTable?.easy[0];
     const easyHrCeiling =
-      hr.bpm != null && !adjustedForHeat ? easyHeartRateCeiling(hr.maxHr) : 0;
+      hr.bpm != null && !adjustedForHeat
+        ? easyHeartRateCeiling(hr.maxHr, hr.maxHrSource === "measured")
+        : 0;
     if (!hrGoverns && !runWalkSession && judgingEasy) {
       if (hr.bpm != null && easyHrCeiling > 0) {
         audioCues.checkEasyHeartRate(hr.bpm, easyHrCeiling, seconds);
@@ -2245,6 +2247,7 @@ export default function Run() {
     judgingEasy,
     hr.bpm,
     hr.maxHr,
+    hr.maxHrSource,
     activeGhost,
   ]);
 

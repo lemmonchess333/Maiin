@@ -4,7 +4,7 @@ import {
   hrZones,
   zoneForHr,
   targetZoneForRun,
-  zoneShortLabel,
+  targetHeartRateItems,
   ZONE_NAMES,
   summarizeHeartRate,
   watchReadingSetAside,
@@ -14,11 +14,33 @@ import {
   ZONE_COVERAGE_MIN,
 } from "../hrZones";
 
-describe("zoneShortLabel", () => {
-  it("is the zone and its range in one item, without the zone's name", () => {
-    const easy = hrZones(186).find((z) => z.zone === 2)!;
-    expect(zoneShortLabel(easy)).toBe(`Z2 ${easy.minBpm}–${easy.maxBpm} bpm`);
-    expect(zoneShortLabel(easy)).not.toContain(easy.name);
+describe("targetHeartRateItems", () => {
+  it("is a run's zone, its name and its range, or the short form", () => {
+    expect(targetHeartRateItems("tempo", 190)).toEqual([
+      "Z4",
+      "Comfortably hard",
+      "152–171 bpm",
+    ]);
+    expect(targetHeartRateItems("tempo", 190, { short: true })).toEqual([
+      "Z4 152–171 bpm",
+    ]);
+    expect(targetHeartRateItems("race", 200, { raceDistanceKm: 5 })[0]).toBe(
+      "Z5"
+    );
+  });
+
+  it("reaches to the easy ceiling on an easy or a long run, with no zone number (F1)", () => {
+    for (const type of ["easy", "long"] as const) {
+      expect(targetHeartRateItems(type, 190)).toEqual(["Easy", "114–150 bpm"]);
+      expect(targetHeartRateItems(type, 190, { short: true })).toEqual([
+        "114–150 bpm",
+      ]);
+    }
+  });
+
+  it("is empty with no max", () => {
+    expect(targetHeartRateItems("easy", 0)).toEqual([]);
+    expect(targetHeartRateItems("tempo", Number.NaN)).toEqual([]);
   });
 });
 
@@ -310,18 +332,24 @@ describe("watchReadingSetAside — one reading at a time", () => {
   });
 });
 
-describe("easyHeartRateCeiling — the top of Zone 2", () => {
-  it("is the band Train's run card shows for an easy run", () => {
-    expect(easyHeartRateCeiling(187)).toBe(131);
-    expect(easyHeartRateCeiling(187)).toBe(
-      targetZoneForRun("easy", 187)?.maxBpm
+describe("easyHeartRateCeiling — the top of easy running", () => {
+  it("is 79% of a measured max, the top of the range the run card shows", () => {
+    expect(easyHeartRateCeiling(190, true)).toBe(150);
+    expect(targetHeartRateItems("easy", 190, { short: true })[0]).toMatch(
+      /–150 bpm$/
     );
-    expect(easyHeartRateCeiling(200)).toBe(140);
   });
 
-  it("is 0 when the max is unknown", () => {
-    expect(easyHeartRateCeiling(0)).toBe(0);
-    expect(easyHeartRateCeiling(Number.NaN)).toBe(0);
+  it("leaves the zones where they were", () => {
+    expect(hrZones(190).map((z) => z.maxBpm)).toEqual([
+      114, 133, 152, 171, 190,
+    ]);
+  });
+
+  it("is 0 from a max guessed from age, and with none", () => {
+    expect(easyHeartRateCeiling(190, false)).toBe(0);
+    expect(easyHeartRateCeiling(0, true)).toBe(0);
+    expect(easyHeartRateCeiling(Number.NaN, true)).toBe(0);
   });
 });
 

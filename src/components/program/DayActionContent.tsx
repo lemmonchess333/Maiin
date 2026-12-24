@@ -68,7 +68,7 @@ import {
 } from "@/lib/runPaces";
 import { runDoseLine } from "@/lib/runDose";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
-import { targetZoneForRun, zoneMetaItems } from "@/lib/hrZones";
+import { targetHeartRateItems } from "@/lib/hrZones";
 import { profileMaxHr } from "@/lib/maxHeartRate";
 import {
   formatShortWeekday,
@@ -322,18 +322,15 @@ export default function DayActionContent({
         ...(selectedRunPace ? [selectedRunPace] : []),
       ].join(" · ")
     : null;
-  // Target HR zone — the HR analogue of the pace target ("run easy in Zone 2").
+  // Target heart rate, the companion to the pace target.
   // Uses the measured max HR, else the age estimate; null when neither exists
   // (then we just don't show the pill — the pace pill still stands alone).
   const selectedRunHr: string[] = (() => {
     if (!selectedRunTemplate) return [];
     const { maxHr } = profileMaxHr(profile);
-    const band = targetZoneForRun(
-      selectedRunTemplate.type,
-      maxHr,
-      selectedRunTemplate.config.targetDistanceKm
-    );
-    return band ? zoneMetaItems(band) : [];
+    return targetHeartRateItems(selectedRunTemplate.type, maxHr, {
+      raceDistanceKm: selectedRunTemplate.config.targetDistanceKm,
+    });
   })();
   // WAVE1-EXPLAIN (roadmap A5): one honest "why this session" sentence,
   // derived from the plan's REAL phase — null for freeform/extras, and the

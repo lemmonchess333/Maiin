@@ -152,7 +152,7 @@ import {
 } from "@/lib/runPaces";
 import { runDoseLine } from "@/lib/runDose";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
-import { targetZoneForRun, zoneShortLabel } from "@/lib/hrZones";
+import { targetHeartRateItems } from "@/lib/hrZones";
 import { profileMaxHr } from "@/lib/maxHeartRate";
 import AdjustWeekSheet from "./AdjustWeekSheet";
 import EaseWeekNudgeCard from "./EaseWeekNudgeCard";
@@ -1129,16 +1129,14 @@ export default function ProgrammeRunSection({
   const selectedHrItems: string[] = (() => {
     if (!selectedTemplate) return [];
     const { maxHr } = profileMaxHr(profile);
-    const band = targetZoneForRun(
-      selectedTemplate.type,
-      maxHr,
-      selectedTemplate.config.targetDistanceKm
-    );
-    return band ? [zoneShortLabel(band)] : [];
+    return targetHeartRateItems(selectedTemplate.type, maxHr, {
+      raceDistanceKm: selectedTemplate.config.targetDistanceKm,
+      short: true,
+    });
   })();
 
   // Meta line for the selected run: the dose, the pace when there is one,
-  // and the zone ("30 min · Z2 112–130 bpm"). The title names the session
+  // and the heart rate ("30 min · 112–147 bpm"). The title names the session
   // and the feel line above gives its effort in words, so neither the type
   // nor the zone's name is said again here; the day's sheet keeps them.
   const selectedRunMeta: string[] = (() => {

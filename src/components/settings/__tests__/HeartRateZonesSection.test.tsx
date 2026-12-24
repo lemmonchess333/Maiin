@@ -59,7 +59,7 @@ describe("HeartRateZonesSection", () => {
     // reason to set it.
     renderSection();
     expect(screen.getByText(/190/)).toBeInTheDocument();
-    expect(screen.getByText(/estimated from your age/i)).toBeInTheDocument();
+    expect(screen.getByText(/an estimate from your age/i)).toBeInTheDocument();
   });
 
   it("suggests the estimate it shows, not a number of its own", () => {
@@ -112,6 +112,13 @@ describe("HeartRateZonesSection", () => {
     expect(updateProfile).not.toHaveBeenCalled();
   });
 
+  it("says that some medicines lower heart rate (F1)", () => {
+    renderSection();
+    expect(
+      screen.getByText(/^Some medicines, such as beta blockers, lower/)
+    ).toBeInTheDocument();
+  });
+
   it("says where the zones come from, and promises no live heart rate", () => {
     /* It said "Live heart rate streams in the app during runs (Apple
        Watch / HealthKit)", and no heart-rate source exists on any
@@ -122,7 +129,7 @@ describe("HeartRateZonesSection", () => {
     renderSection();
     expect(
       screen.getByText(
-        "Estimated from your age. Set your max for closer zones."
+        "Your max is an estimate from your age. Add a measured one and your runs can use it."
       )
     ).toBeInTheDocument();
     expect(screen.queryByText(/^Zones come from/)).toBeNull();

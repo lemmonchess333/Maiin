@@ -81,7 +81,7 @@ export default function HeartRateZonesSection({
                 <p className="text-xs text-muted-foreground">
                   {maxHrSource === "measured"
                     ? "Your measured max"
-                    : "Estimated from your age. Set your max for closer zones."}
+                    : "Your max is an estimate from your age. Add a measured one and your runs can use it."}
                 </p>
               </div>
               <Button
@@ -121,6 +121,10 @@ export default function HeartRateZonesSection({
                 </div>
               ))}
             </div>
+            <p className="text-xs text-muted-foreground">
+              Some medicines, such as beta blockers, lower your heart rate. Go
+              by how the run feels, and ask your doctor or pharmacist.
+            </p>
           </>
         ) : (
           <div>

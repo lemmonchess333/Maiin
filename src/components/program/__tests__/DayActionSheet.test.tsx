@@ -691,7 +691,7 @@ describe("DayActionSheet — planned run", () => {
       unmount();
       return text;
     };
-    expect(zoneLine("easy_30")).toContain("Z2 · Easy · 120–140 bpm");
+    expect(zoneLine("easy_30")).toContain("Easy · 120–158 bpm");
     expect(zoneLine("5k_race")).toContain("Z5 · Hard · 180–200 bpm");
     expect(zoneLine("marathon_race")).toContain(
       "Z4 · Comfortably hard · 160–180 bpm"

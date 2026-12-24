@@ -67,7 +67,7 @@ const h = vi.hoisted(() => ({
   timeCue: vi.fn(),
   coachedRun: vi.fn(),
   speak: vi.fn(),
-  hr: { bpm: null as number | null, maxHr: 0 },
+  hr: { bpm: null as number | null, maxHr: 0, maxHrSource: "unknown" },
   /** The runner's benchmark, which gives a session its pace band. */
   runFitness: undefined as import("@/lib/runPaces").RunFitnessInput | undefined,
   easyHeartRate: vi.fn(),
@@ -395,7 +395,7 @@ beforeEach(() => {
   h.timeCue.mockReset();
   h.coachedRun.mockReset();
   h.speak.mockReset();
-  h.hr = { bpm: null, maxHr: 0 };
+  h.hr = { bpm: null, maxHr: 0, maxHrSource: "unknown" };
   h.runFitness = undefined;
   h.easyHeartRate.mockReset();
   h.easyCeiling.mockReset();
@@ -1004,28 +1004,45 @@ describe("a run-walk's announcements", () => {
   });
 });
 
-/* Run24 (12) with live heart rate: an easy run is held to the top of Zone 2
-   when there is a reading and a max to read it against, and to pace
-   otherwise. */
+/* Run24 (12) with live heart rate: an easy run is held to the top of easy
+   running when there is a reading and a measured max to read it against
+   (F1), and to pace otherwise. */
 describe("the easy cue's source", () => {
-  it("reads heart rate against the top of Zone 2 when there is a live reading", async () => {
-    h.hr = { bpm: 150, maxHr: 187 };
+  it("reads heart rate against 79% of a measured max when there is a live reading", async () => {
+    h.hr = { bpm: 150, maxHr: 187, maxHrSource: "measured" };
     await resumeFromSnapshot("active");
-    expect(h.easyHeartRate).toHaveBeenCalledWith(150, 131, 600);
+    expect(h.easyHeartRate).toHaveBeenCalledWith(150, 148, 600);
     expect(h.easyCeiling).not.toHaveBeenCalled();
   });
 
+  it("keeps to the confirmed paces when the max is only guessed from age (F1)", async () => {
+    h.hr = { bpm: 165, maxHr: 187, maxHrSource: "estimate" };
+    h.runFitness = {
+      benchmark: { distanceM: 5000, timeS: 1500 },
+      vdot: 38,
+    };
+    const { view } = await resumeFromSnapshot("active");
+    // Forty seconds at 4 m/s, for the pace the check reads.
+    h.gps.points = Array.from({ length: 41 }, (_, i) =>
+      point(i * 4, Date.now() - (40 - i) * 1000)
+    );
+    h.gps.distance = 160;
+    view.rerender(tree());
+    expect(h.easyHeartRate).not.toHaveBeenCalled();
+    expect(h.easyCeiling).toHaveBeenCalled();
+  });
+
   it("asks nothing of heart rate with no reading, or no max to read it against", async () => {
-    h.hr = { bpm: null, maxHr: 187 };
+    h.hr = { bpm: null, maxHr: 187, maxHrSource: "measured" };
     const first = await resumeFromSnapshot("active");
     first.view.unmount();
-    h.hr = { bpm: 150, maxHr: 0 };
+    h.hr = { bpm: 150, maxHr: 0, maxHrSource: "unknown" };
     await resumeFromSnapshot("active");
     expect(h.easyHeartRate).not.toHaveBeenCalled();
   });
 
   it("is not a tempo's, nor a run-walk's", async () => {
-    h.hr = { bpm: 150, maxHr: 187 };
+    h.hr = { bpm: 150, maxHr: 187, maxHrSource: "measured" };
     const tempo = await resumeFromSnapshot("active", { activityType: "tempo" });
     tempo.view.unmount();
     const runWalk = RUN_TEMPLATES.find((t) => t.id === "run_walk_1")!;
