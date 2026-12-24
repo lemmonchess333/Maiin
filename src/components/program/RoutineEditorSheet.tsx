@@ -214,7 +214,7 @@ export default function RoutineEditorSheet({
         title={routine ? "Edit routine" : "New routine"}
         description="Build a reusable lifting template with your own sets and targets."
       >
-        <div className="min-h-0 flex-1 overflow-y-auto space-y-4 px-4 pt-3 pb-6">
+        <div className="min-h-0 flex-1 overflow-y-auto space-y-4 px-[16px] pt-3 pb-6">
           <div className="space-y-2">
             <label
               htmlFor={nameId}
@@ -340,6 +340,7 @@ export default function RoutineEditorSheet({
 
             <Button
               variant="outline"
+              on="page"
               fullWidth
               leftIcon={<Plus className="size-4" aria-hidden="true" />}
               onClick={() => setPickerOpen(true)}

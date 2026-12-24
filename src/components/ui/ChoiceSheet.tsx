@@ -16,6 +16,7 @@
 
 import { useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
+import { SECONDARY_ON_PAGE } from "@/components/ui/buttonClasses";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
@@ -59,8 +60,8 @@ interface ChoiceSheetProps {
 const VARIANT_CLASSES: Record<ChoiceVariant, string> = {
   primary:
     "bg-primary-strong text-primary-foreground hover:bg-primary-strong/90 text-sm font-semibold",
-  secondary:
-    "bg-muted chip-edge text-foreground hover:bg-muted/80 text-sm font-semibold",
+  // On the sheet's own grey, where a grey plate had no edge in light.
+  secondary: `${SECONDARY_ON_PAGE} text-sm font-semibold`,
   ghost: "text-muted-foreground hover:text-foreground text-sm font-medium",
   /* The running CTA, added when a second consumer surfaced it exactly as
      this file's header anticipated: FellBehindSheet is a run surface,
@@ -116,7 +117,7 @@ export function ChoiceSheet({
       description={description}
       hideHeader={hideHeader}
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4 space-y-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-6 pt-4 space-y-4">
         {/* The drag handle, ONLY when the sheet's own header (which draws
             one) is hidden. With a title the two stacked — a pill under the
             description on the session chooser and the goal-reached ask,

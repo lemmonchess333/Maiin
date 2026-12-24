@@ -311,7 +311,12 @@ export default function DeloadBanner({
                     Take a lighter week
                   </Button>
                 )}
-                <Button variant="outline" fullWidth onClick={handleDismiss}>
+                <Button
+                  variant="outline"
+                  on="page"
+                  fullWidth
+                  onClick={handleDismiss}
+                >
                   Not this week
                 </Button>
               </div>

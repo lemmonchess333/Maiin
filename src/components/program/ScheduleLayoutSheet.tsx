@@ -190,7 +190,7 @@ function ScheduleLayoutSheetBody({
           : "Tap any day to cycle through Rest, Lift, Run, Both."
       }
     >
-      <div className="@container min-h-0 overflow-y-auto overscroll-contain px-5 pb-6 pt-4 space-y-5">
+      <div className="@container min-h-0 overflow-y-auto overscroll-contain px-[16px] pb-6 pt-4 space-y-5">
         {guided && reviewing ? (
           <>
             <Banner
@@ -278,6 +278,7 @@ function ScheduleLayoutSheetBody({
               <Button
                 fullWidth
                 variant="secondary"
+                on="page"
                 disabled={saving}
                 onClick={() => setReviewing(false)}
               >
@@ -422,6 +423,7 @@ function ScheduleLayoutSheetBody({
             <div className="flex gap-2">
               <Button
                 variant="secondary"
+                on="page"
                 onClick={requestClose}
                 disabled={saving}
                 className={

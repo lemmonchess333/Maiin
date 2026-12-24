@@ -78,7 +78,7 @@ export default function UpcomingRacePicker({
           haptic();
           setOpen((o) => !o);
         }}
-        className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2.5 text-left chip-edge"
+        className="w-full min-h-[44px] flex items-center justify-between gap-2 rounded-lg bg-card surface-flat dark:bg-muted dark:chip-edge px-3 py-2.5 text-left"
       >
         <span className="flex items-center gap-2 min-w-0">
           <Flag className="size-4 shrink-0 text-running" aria-hidden />

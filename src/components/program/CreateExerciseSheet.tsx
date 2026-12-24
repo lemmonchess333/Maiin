@@ -122,7 +122,7 @@ export default function CreateExerciseSheet({
       overlayClassName="z-[84]"
       className="z-[85]"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] py-4 space-y-5">
         <div className="space-y-2">
           <label
             htmlFor="custom-exercise-name"

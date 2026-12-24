@@ -55,7 +55,7 @@ export default function OfferRow({
         />
       </button>
       <BottomSheet open={open} onOpenChange={onOpenChange} title={title}>
-        <div className="space-y-4 overflow-y-auto px-4 pb-4 pt-4">
+        <div className="space-y-4 overflow-y-auto px-[16px] pb-4 pt-4">
           {children}
         </div>
       </BottomSheet>

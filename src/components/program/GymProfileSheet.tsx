@@ -209,7 +209,7 @@ export default function GymProfileSheet({
       description="Adapt today’s workout to the kit around you without changing your main plan."
       maxHeight="max-h-[90dvh]"
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 space-y-5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] py-4 space-y-5">
         {/* Saved + built-in gym profiles */}
         <section aria-label="Gym profiles" className="space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -309,6 +309,7 @@ export default function GymProfileSheet({
                 </Button>
                 <Button
                   variant="secondary"
+                  on="page"
                   fullWidth
                   disabled={!newName.trim()}
                   onClick={handleSaveCustom}

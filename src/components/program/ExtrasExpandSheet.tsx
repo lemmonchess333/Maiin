@@ -67,7 +67,7 @@ export default function ExtrasExpandSheet({
       title={dateKey ? `Extra runs on ${dateLabel}` : "Extra runs"}
       hideHeader
     >
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-6 pt-4 space-y-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-[16px] pb-6 pt-4 space-y-3">
         {/* Drag handle (BottomSheet hides its own when hideHeader). */}
         <div className="w-9 h-1 rounded-full sheet-handle mx-auto" />
         <div>

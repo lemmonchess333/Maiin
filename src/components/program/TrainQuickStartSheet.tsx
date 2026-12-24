@@ -222,7 +222,7 @@ export default function TrainQuickStartSheet({
           description="Run, edit or build reusable workouts."
           maxHeight="max-h-[82dvh]"
         >
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-2 pb-4">
+          <div className="flex-1 min-h-0 overflow-y-auto px-[16px] pt-2 pb-4">
             {routinesOpen && (
               <Suspense fallback={null}>
                 <SavedRoutinesSection embedded onCountChange={setSavedCount} />

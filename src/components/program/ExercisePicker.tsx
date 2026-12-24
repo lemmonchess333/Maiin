@@ -687,6 +687,7 @@ export default function ExercisePicker({
                   {allowCustom && (
                     <Button
                       variant="secondary"
+                      on="page"
                       fullWidth
                       onClick={() => {
                         haptic("light");

@@ -465,7 +465,7 @@ export default function TrainingBlockCard({
             the scroll area so both are visible at every scroll position;
             the focus rows are single-line so the common path (no Pace
             disclosure) fits without scrolling at all. */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 space-y-4">
+        <div className="flex-1 min-h-0 overflow-y-auto px-[16px] pt-3 space-y-4">
           <div className="space-y-2">
             <SectionLabel>Focus</SectionLabel>
             <div className="space-y-2">
@@ -586,7 +586,7 @@ export default function TrainingBlockCard({
             modal: every block is reversible, and a second tap to confirm
             what the sentence already said is friction, not safety), which
             is exactly why it must never scroll out of view. */}
-        <div className="px-4 pt-3 pb-2 border-t border-border/30 space-y-3">
+        <div className="px-[16px] pt-3 pb-2 border-t border-border/30 space-y-3">
           <p className="text-xs text-muted-foreground">{consequence}</p>
           <Button
             className="w-full"
@@ -606,7 +606,7 @@ export default function TrainingBlockCard({
         description="Your current training block"
       >
         {block && (
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 space-y-4 pb-2">
+          <div className="flex-1 min-h-0 overflow-y-auto px-[16px] pt-3 space-y-4 pb-2">
             <div>
               <p className="text-sm text-foreground">
                 <span className="font-mono">
@@ -641,6 +641,7 @@ export default function TrainingBlockCard({
                 never the focus, the prescription, exercises or loads. */}
             <Button
               variant="secondary"
+              on="page"
               className="w-full"
               onClick={() => {
                 haptic("light");
@@ -660,6 +661,7 @@ export default function TrainingBlockCard({
                 screen reader — the confirm button included. */}
             <Button
               variant="secondary"
+              on="page"
               className="w-full"
               onClick={() => {
                 haptic("light");
@@ -696,7 +698,7 @@ export default function TrainingBlockCard({
             <Spinner />
           </div>
         ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto px-4 pt-3 space-y-4 pb-2">
+          <div className="flex-1 min-h-0 overflow-y-auto px-[16px] pt-3 space-y-4 pb-2">
             <p className="text-sm text-foreground">{review.verdict}</p>
             <p className="text-xs text-muted-foreground">
               <span className="font-mono">{review.completedLifts}</span> of{" "}
@@ -804,6 +806,7 @@ export default function TrainingBlockCard({
             </Button>
             <Button
               variant="secondary"
+              on="page"
               className="w-full"
               loading={busy}
               onClick={() => {
@@ -824,6 +827,7 @@ export default function TrainingBlockCard({
             </Button>
             <Button
               variant="secondary"
+              on="page"
               className="w-full"
               loading={busy}
               onClick={() => {
