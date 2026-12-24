@@ -16,7 +16,7 @@ import { PLAN_FACTS } from "@/website/data/planFacts";
 import type { PlanKey, SitePlan } from "@/website/data/types";
 import PlanSkyline from "@/website/parts/PlanSkyline";
 import { RACE_PLAN_COPY } from "@/website/racePlanCopy";
-import later from "@/website/running/later";
+import later from "@/website/parts/later";
 import PlansCrumb from "@/website/running/PlansCrumb";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";

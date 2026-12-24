@@ -1,5 +1,5 @@
 import "./BringYourHistory.css";
-import AppScreen from "@/website/blocks/AppScreen";
+import AppScreen from "@/website/parts/AppScreen";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import PageOpening from "@/website/blocks/PageOpening";
 import SiteLayout from "@/website/chrome/SiteLayout";

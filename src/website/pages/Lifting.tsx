@@ -7,7 +7,7 @@ import SiteLayout from "@/website/chrome/SiteLayout";
 import { FACTS } from "@/website/data/facts";
 import SportOpening from "@/website/lifting/SportOpening";
 import SportPhoto from "@/website/parts/SportPhoto";
-import later from "@/website/running/later";
+import later from "@/website/parts/later";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 

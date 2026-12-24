@@ -86,7 +86,8 @@ export default function PriceCard({
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-x-4">
           {badge && <AppStoreBadge />}
-          <p className="site-small max-w-[13em] text-muted-foreground">
+          {/* Beside the badge, or under it where that leaves a word a line. */}
+          <p className="site-small max-w-[13em] min-w-[8em] flex-1 text-muted-foreground">
             Start Pro inside the app. Prices in pounds.
           </p>
         </div>

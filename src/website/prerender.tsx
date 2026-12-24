@@ -14,13 +14,17 @@
 import { prerenderToNodeStream } from "react-dom/static";
 import { StaticRouter } from "react-router-dom";
 import WebsiteRoutes from "@/website/WebsiteRoutes";
+import { described } from "@/website/pageDescriptions";
+import { SITE_PAGES as PAGES } from "@/website/sitePages";
 
 export {
   NOT_FOUND_TITLE,
   PAGE_ALIASES,
-  SITE_PAGES,
   canonicalUrl,
 } from "@/website/sitePages";
+
+/** Every page, with the description only its HTML carries. */
+export const SITE_PAGES = PAGES.map(described);
 
 /**
  * The HTML inside `#root` for the page at `path`. A page that throws while
@@ -34,7 +38,13 @@ export async function renderPage(path: string): Promise<string> {
     <StaticRouter location={path}>
       <WebsiteRoutes />
     </StaticRouter>,
-    { onError: (error) => void errors.push(error) }
+    {
+      onError: (error) => void errors.push(error),
+      // React writes a large part it fetched later into a hidden box at the
+      // end of the page and moves it with a script in the HTML, which the
+      // site's policy refuses: the part would be missing with no script.
+      progressiveChunkSize: Number.POSITIVE_INFINITY,
+    }
   );
   const chunks: Buffer[] = [];
   for await (const chunk of prelude) chunks.push(Buffer.from(chunk));

@@ -140,10 +140,15 @@ describe("D15 · DS invariant — touch-target primitive (44px floor)", () => {
   // Toggle primitive (which supplies the 44px floor + focus ring + haptic). A
   // hand-rolled <button role="switch"> bypasses all three. The Toggle primitive
   // itself legitimately carries the role, so it's excluded.
+  // The website's switch is a checkbox on its own styles: it loads none of the
+  // app's primitives (`docs/website/design.md`), and axe measures its target
+  // in a browser (`npm run check:site`).
+  const WEBSITE_SWITCH = "src/website/running/YourStreets.tsx";
   const SWITCH_BASELINE = 0; // fully burned down — every toggle is now the Toggle primitive. Floor is 0: any hand-rolled role=switch fails.
   it("hand-rolled role=switch toggles do not increase (use the Toggle primitive)", () => {
     const { total, byFile } = scan((src, rel) => {
-      if (rel.endsWith("components/ui/Toggle.tsx")) return 0;
+      if (rel.endsWith("components/ui/Toggle.tsx") || rel === WEBSITE_SWITCH)
+        return 0;
       return (src.match(/role=("switch"|'switch')/g) || []).length;
     });
     expectRatchet("hand-rolled role=switch", total, SWITCH_BASELINE, byFile);
@@ -437,10 +442,16 @@ describe("DS ratchets — surface-level drift", () => {
   // 219: the workout's exercise drawing, a picture that opens how to do it
   // (December 2026); it took the place of an IconButton, so the count rose.
   // 218: the lowered run panel's Pause is a RunControlButton (December 2026).
+  // The website is not counted (24 December 2026). Its pages load none of the
+  // app's components, so its buttons are its own (`.site-button`,
+  // `docs/website/design.md`), and axe measures their targets on every page
+  // in a browser (`npm run check:site`).
   const RAW_BUTTON_BASELINE = 218;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
-    const { total, byFile } = scan(
-      (src) => (src.match(/<button\b/g) ?? []).length
+    const { total, byFile } = scan((src, rel) =>
+      rel.startsWith("src/website/")
+        ? 0
+        : (src.match(/<button\b/g) ?? []).length
     );
     expectRatchet("raw <button>", total, RAW_BUTTON_BASELINE, byFile);
   });
@@ -1461,6 +1472,14 @@ describe("form controls share the field primitive", () => {
     "src/components/run/TreadmillMode.tsx": {
       count: 1,
       why: "the run screen's dark stage, white on translucent white",
+    },
+    "src/website/help/HelpAnswers.tsx": {
+      count: 1,
+      why: "the website's search line, on the website's own field styles",
+    },
+    "src/website/tools/NumberField.tsx": {
+      count: 2,
+      why: "the website's calculators' field, on its own styles",
     },
   };
   const NOT_TYPED = /\btype="(checkbox|radio|range|hidden|file|color)"/;

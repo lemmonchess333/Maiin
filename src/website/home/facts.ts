@@ -1,9 +1,7 @@
 /** The week Home tells, read once: each chapter takes its own day. */
 import type { DayKey, SiteSession } from "@/website/data/types";
-// eslint-disable-next-line tropos/unit-treatment -- a file's address, not a rate
 import { WEEK6 } from "@/website/data/week";
 
-// eslint-disable-next-line tropos/unit-treatment -- a file's address, not a rate
 export * from "@/website/data/week";
 
 export function sessionOn(key: DayKey): SiteSession {

@@ -96,7 +96,7 @@ describe("fixed sentences", () => {
 
   it("says who the example is, in the example's own figures", () => {
     expect(copy.EXAMPLE_LINE).toBe(
-      "This is the app’s own output for a 65 kg runner whose last 10K took 55:00. Yours starts from your own answers."
+      "This is the app’s own output for a 65\u00a0kg runner whose last 10K took 55:00. Yours starts from your own answers."
     );
   });
 

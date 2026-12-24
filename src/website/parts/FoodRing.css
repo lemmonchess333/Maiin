@@ -1,6 +1,9 @@
 /* The Food page's dial: three quarters of a circle that fills as the day is
    eaten, with what is left in the middle. */
 @layer components {
+  .food-ring-dial ~ * {
+    font-variant-numeric: tabular-nums;
+  }
   .food-ring-dial {
     position: relative;
     max-width: 340px;

@@ -44,7 +44,6 @@ export default function Saturday() {
   return (
     <DayChapter day="sat" word="Saturday" className="dark site-dark pb-0!">
       <Suspense>
-        {" "}
         <RouteFlight
           {...film}
           captions={[

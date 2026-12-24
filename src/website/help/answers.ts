@@ -179,7 +179,7 @@ export const ANSWER_GROUPS: readonly AnswerGroup[] = [
         way: ["Settings", "Nutrition"],
         a: [
           "Your target follows your goal weight and how fast you want to get there, so change those first.",
-          "To set your own number, type it in **Override daily target (optional)**. **Reset to calculated** goes back.",
+          "To set your own number, type it in **Your own daily target (optional)**. **Reset to calculated** goes back.",
         ],
         words: "kcal goal macros protein lose gain",
       },

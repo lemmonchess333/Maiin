@@ -1,24 +1,20 @@
 import "./Home.css";
-// The styles of the two parts fetched on their own: their HTML is here first.
+// The styles of the parts fetched on their own: their HTML is here first.
 import "@/website/parts/RouteFlight.css";
 import "@/website/parts/VoiceClip.css";
+import "@/website/parts/WeekRow.css";
 import { Suspense, lazy, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { ArrowRight, Mail, MapPin } from "lucide-react";
+import { Mail, MapPin } from "lucide-react";
 import AppStoreBadge from "@/website/AppStoreBadge";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import HeroWeek, { type HeroPlanWeek } from "@/website/blocks/HeroWeek";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
-import SiteLink from "@/website/chrome/SiteLink";
-import { EXAMPLE_LINE, PHOTO_WORDS, PRICES } from "@/website/copy";
-import { FACTS } from "@/website/data/facts";
+import { EXAMPLE_LINE } from "@/website/copy";
 import { FOOD_LEFT } from "@/website/data/food";
 import { PLAN_FACTS } from "@/website/data/planFacts";
 import type { PlanKey } from "@/website/data/types";
-import Closer from "@/website/home/Closer";
-import ComesUp from "@/website/home/ComesUp";
-import FreeAndPro from "@/website/home/FreeAndPro";
 import Friday from "@/website/home/Friday";
 import Monday from "@/website/home/Monday";
 import Saturday from "@/website/home/Saturday";
@@ -26,10 +22,9 @@ import Sunday from "@/website/home/Sunday";
 import Thursday from "@/website/home/Thursday";
 import Tuesday from "@/website/home/Tuesday";
 import Wednesday from "@/website/home/Wednesday";
-import YourHistory from "@/website/home/YourHistory";
 import { EXAMPLE, WEEK6, capital, inWords, raceIn } from "@/website/home/facts";
 import { grouped } from "@/website/parts/grouped";
-import Questions from "@/website/parts/Questions";
+import later from "@/website/parts/later";
 import Segmented from "@/website/parts/Segmented";
 import { sitePage } from "@/website/sitePages";
 import { useLandingContext } from "@/website/useLandingContext";
@@ -55,41 +50,19 @@ if (
 )
   void loadInvite();
 
+/** What follows the week waits for a visitor to come near: its HTML is
+ *  whole without it. The days do not, because the header follows them. */
+const AfterTheWeek = later(
+  "after-the-week",
+  () => import("@/website/home/AfterTheWeek")
+);
+
 const RACES = [
   { value: "5k", label: "5K" },
   { value: "10k", label: "10K" },
   { value: "half", label: "Half" },
   { value: "marathon", label: "Marathon" },
 ] as const;
-
-const QUESTIONS = [
-  {
-    q: "Is it free?",
-    a: `Yes. The plan, the workout log, GPS runs, 5K and 10K race plans and the food log are free, with no adverts. Pro is ${PRICES.monthly} a month or ${PRICES.yearly} a year.`,
-  },
-  {
-    q: "Do I have to do all three?",
-    a: "No. Use one, two or all three. A plan can be lifting only, running only or both.",
-  },
-  {
-    q: "Does it work with Apple Watch?",
-    a: "There is no Watch app. Tropos records runs on your iPhone.",
-  },
-  {
-    q: "Is there an Android app?",
-    a: `No. Tropos is an iPhone app, for iOS ${FACTS.iosVersion} or later.`,
-  },
-  {
-    q: "What happens to my data?",
-    a: (
-      <>
-        It isn’t sold, and you can export or delete all of it. If you photograph
-        a meal with Pro: {PHOTO_WORDS.charAt(0).toLowerCase()}
-        {PHOTO_WORDS.slice(1)}
-      </>
-    ),
-  },
-];
 
 /** The week under the headline, and the race it is for. */
 function Week() {
@@ -160,7 +133,7 @@ export default function Home() {
   const home = sitePage("home");
   usePageHead({
     title: home.title,
-    description: home.description,
+    page: "home",
     ...landingHead(pathname, search),
   });
   const { invite, note } = useLandingContext();
@@ -244,21 +217,7 @@ export default function Home() {
       <Saturday />
       <Sunday />
 
-      <ComesUp />
-      <FreeAndPro />
-      <Closer />
-      <YourHistory />
-
-      <Questions
-        title="Before you download"
-        items={QUESTIONS}
-        className="site-section--join"
-      >
-        <SiteLink to={sitePage("help").path} className="site-link">
-          Something else? Help
-          <ArrowRight className="size-[18px]" aria-hidden="true" />
-        </SiteLink>
-      </Questions>
+      <AfterTheWeek />
 
       <GetTheApp
         title="See you Monday"

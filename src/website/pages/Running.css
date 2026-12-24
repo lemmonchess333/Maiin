@@ -90,10 +90,6 @@
   .after-film .route-flight-figures {
     margin-top: 0;
   }
-  /* A weight the page has: the part's own is a font of its own to fetch. */
-  .after-film .route-flight-figures small {
-    font-weight: 400;
-  }
   .after-splits .run-splits {
     margin-top: 16px;
   }

@@ -68,7 +68,7 @@ export default function SetLogger({
           />
         )}
         <h4 className="min-w-0 flex-1 text-xl font-bold">{exercise.name}</h4>
-        <p className="text-lg text-muted-foreground tabular-nums">
+        <p className="text-lg text-muted-foreground">
           {exercise.sets} × {exercise.reps}
         </p>
       </div>

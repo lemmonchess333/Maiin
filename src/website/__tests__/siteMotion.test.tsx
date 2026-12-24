@@ -1,6 +1,6 @@
 /**
  * The website's motion rules (docs/website/design.md): nothing loops, nothing
- * runs a frame loop, and a live part plays once, from a finished state that
+ * runs a frame loop but the flight's film while it plays, and a live part plays once, from a finished state that
  * is what the page's HTML, Reduce Motion and a browser without a script all
  * show.
  */
@@ -36,7 +36,12 @@ describe("the website's code", () => {
     expect(files.length).toBeGreaterThan(40);
     for (const { name, code } of files) {
       expect(code, name).not.toMatch(/\binfinite\b|iterations:\s*Infinity/);
-      expect(code, name).not.toMatch(/requestAnimationFrame|setInterval/);
+      // The flight's film, whose line and figures follow it frame by frame
+      // while it plays, for its 20 seconds, and are cancelled when it stops:
+      // `timeupdate` comes four times a second, and the line would jerk.
+      if (name === "parts/RouteFlight.tsx")
+        expect(code.match(/cancelAnimationFrame/g), name).toHaveLength(1);
+      else expect(code, name).not.toMatch(/requestAnimationFrame|setInterval/);
       // A shared card loading is the app's own skeleton.
       if (name !== "pages/SharedCard.tsx")
         expect(code, name).not.toMatch(/animate-(pulse|spin|bounce|ping)/);

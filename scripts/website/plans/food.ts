@@ -151,10 +151,14 @@ export function whatFits(target: SiteMacros, day: SiteMacros) {
  *  them. The weights are made up, steady at the runner's own; the line is the
  *  app's. */
 export function weightTrend() {
-  const wobble = [0, 5, -3, 7, 2, -6, 3, -1, 8, -4, 1, 6, -7, 2];
-  const entries = Array.from({ length: 42 }, (_, i) => ({
+  // Tenths of a kilogram, written out: a rule would show its pattern.
+  const wobble = [
+    2, -3, -1, 4, 6, 1, -5, -2, 3, 0, -4, 5, 8, 3, -1, -6, -3, 1, 2, 7, 4, -2,
+    0, -5, -7, 1, 3, 6, 2, -1, 4, -3, -4, 0, 5, 3, -2, -6, 1, -1, 4, 2,
+  ];
+  const entries = wobble.map((tenths, i) => ({
     date: dayAfter(START, i),
-    weight: Math.round((RUNNER.weightKg + wobble[(i * 5) % 14] / 10) * 10) / 10,
+    weight: Math.round((RUNNER.weightKg + tenths / 10) * 10) / 10,
   }));
   return calculateEMA(entries).map((day) => ({
     date: day.date,

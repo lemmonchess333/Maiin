@@ -6,7 +6,7 @@ import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import DailyTarget from "@/website/food/DailyTarget";
 import SportOpening from "@/website/lifting/SportOpening";
-import later from "@/website/running/later";
+import later from "@/website/parts/later";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 

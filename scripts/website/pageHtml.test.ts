@@ -8,11 +8,13 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { PRO_PLANS } from "@/lib/proPlans";
 import { APP_STORE_URL, PUBLIC_APP_ORIGIN } from "@/lib/publicLinks";
+import { described } from "@/website/pageDescriptions";
 import {
   canonicalUrl,
-  sitePage,
-  sitePagesWith,
-  SITE_PAGES,
+  sitePage as pageOf,
+  sitePagesWith as pagesWith,
+  SITE_PAGES as PAGES,
+  type SitePageKey,
 } from "@/website/sitePages";
 import {
   APP_STORE_ID,
@@ -27,6 +29,12 @@ import { chunksOf, pageFiles } from "./pageChunks";
 import { structuredData } from "./structuredData";
 import { WEBSITE_ENTRY } from "./websiteEntry";
 import { scopedTo } from "./websiteStyles";
+
+// As the build has them, each with its description.
+const SITE_PAGES = PAGES.map(described);
+const sitePage = (key: SitePageKey) => described(pageOf(key));
+const sitePagesWith = (webAccount: boolean) =>
+  pagesWith(webAccount).map(described);
 
 const TEMPLATE = `<!doctype html>
 <html lang="en-GB">
@@ -120,7 +128,6 @@ describe("fillPage", () => {
     const html = fillPage(TEMPLATE, page, "", canonicalUrl(page), {
       css: ["/assets/Lifting.css"],
       js: ["/assets/Lifting.js"],
-      image: "/og/home.jpg",
     });
     expect(html).toContain(
       '<link rel="stylesheet" crossorigin href="/assets/Lifting.css" />'
@@ -130,7 +137,6 @@ describe("fillPage", () => {
     );
     expect(html).toContain('property="og:locale" content="en_GB"');
     expect(html).toContain('property="og:image:alt" content="Tropos. Lifting:');
-    expect(html).toContain('content="https://troposfit.com/og/home.jpg"');
   });
 
   it("lets the two pages that sign a person in reach Google and Firebase, and no other page", () => {

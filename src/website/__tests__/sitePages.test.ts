@@ -22,6 +22,7 @@ import {
 import { raceSpaceDefs } from "@/features/spaces/spaceDefs";
 import { footColumns } from "@/website/chrome/footPages";
 import { HEADER_PAGES } from "@/website/headerPages";
+import { described } from "@/website/pageDescriptions";
 import { PLAN_FACTS } from "@/website/data/planFacts";
 import { RACES } from "@/website/data/races";
 import type { PlanKey } from "@/website/data/types";
@@ -30,7 +31,7 @@ import { PLAN_WEEKS, RACE_COUNT } from "@/website/siteFigures";
 const root = process.cwd();
 
 /** Every page, with the owner's switch on. */
-const ALL = sitePagesWith(true);
+const ALL = sitePagesWith(true).map(described);
 
 describe("the page table", () => {
   it("gives each page its own address, title and description", () => {
@@ -53,9 +54,11 @@ describe("the page table", () => {
   });
 
   it("names a preview picture for each page after its address", () => {
-    expect(existsSync(join(root, "src/website/og/home.jpg"))).toBe(true);
     for (const page of ALL) {
       expect(page.image).toMatch(/^\/og\/[a-z0-9-]+\.jpg$/);
+      expect(existsSync(join(root, "src/website", page.image)), page.path).toBe(
+        true
+      );
       expect(page.imageAlt).toMatch(/^Tropos\. /);
     }
     const own = ALL.filter((p) => p.inSitemap && p.image !== "/og/home.jpg");
@@ -140,7 +143,7 @@ describe("the page table", () => {
     } as const satisfies Record<PlanKey, string>;
     for (const key of Object.keys(pages) as PlanKey[]) {
       const { weeks, runsAWeek, liftsAWeek, free } = PLAN_FACTS[key];
-      const { title, description } = sitePage(pages[key]);
+      const { title, description } = described(sitePage(pages[key]));
       expect(PLAN_WEEKS[key], key).toBe(weeks);
       expect(title).toContain(`${String(weeks)} weeks`);
       expect(description).toContain(`${String(weeks)}-week`);

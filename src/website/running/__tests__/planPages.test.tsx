@@ -183,14 +183,17 @@ describe("/running", () => {
 });
 
 describe("race day", () => {
-  it.each(["10k", "half"] as const)("%s shows every split and gel", (key) => {
-    const day = RACE_DAY[key];
-    show(<RaceDayLine day={day} race="Race" />);
-    expect(screen.getByText(formatClock(day.targetS))).toBeInTheDocument();
-    for (const split of day.splits.slice(0, -1))
-      expect(screen.getByText(formatClock(split.atS))).toBeInTheDocument();
-    expect(screen.queryAllByText(/^Gel \d$/)).toHaveLength(day.gels.length);
-  });
+  it.each(["5k", "10k", "half", "marathon"] as const)(
+    "%s shows every split and gel",
+    (key) => {
+      const day = RACE_DAY[key];
+      show(<RaceDayLine day={day} race="Race" />);
+      expect(screen.getByText(formatClock(day.targetS))).toBeInTheDocument();
+      for (const split of day.splits.slice(0, -1))
+        expect(screen.getByText(formatClock(split.atS))).toBeInTheDocument();
+      expect(screen.queryAllByText(/^Gel \d$/)).toHaveLength(day.gels.length);
+    }
+  );
 });
 
 describe("the ghost", () => {

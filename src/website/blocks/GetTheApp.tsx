@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import { APP_STORE_URL } from "@/lib/publicLinks";
 import AppStoreBadge from "@/website/AppStoreBadge";
-import qr from "@/website/art/app-store-qr.svg";
+import qr from "@/website/art/app-store-qr.svg?no-inline";
 import SiteLink from "@/website/chrome/SiteLink";
 
 /**

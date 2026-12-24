@@ -70,10 +70,6 @@
     }
   }
   /* The badge and the line beside it stay side by side on a phone. */
-  .pro-opening-price .site-small {
-    flex: 1 1 0;
-    min-width: 0;
-  }
 
   /* ─── One switch ───────────────────────────────────────────
      Stays while its six tiles pass, on the page's own grey. */

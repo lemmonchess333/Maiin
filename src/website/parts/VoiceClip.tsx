@@ -66,7 +66,7 @@ export default function VoiceClip({
     <button
       type="button"
       className={clsx("voice-clip", className)}
-      aria-label={`${playing ? "Pause" : "Play"} ${who}: ${words}`}
+      aria-label={`${playing ? "Pause" : "Play"} ${[who, about].filter(Boolean).join(" ")}: ${words}`}
       onClick={press}
     >
       <span className="voice-clip-play" aria-hidden="true">

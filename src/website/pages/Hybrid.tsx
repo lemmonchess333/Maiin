@@ -4,7 +4,7 @@ import "@/website/parts/WeekRow.css";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import BothSports from "@/website/hybrid/BothSports";
-import later from "@/website/running/later";
+import later from "@/website/parts/later";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 

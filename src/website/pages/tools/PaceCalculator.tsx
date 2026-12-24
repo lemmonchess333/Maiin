@@ -3,7 +3,7 @@ import SiteLayout from "@/website/chrome/SiteLayout";
 import { sitePage } from "@/website/sitePages";
 import PaceTool from "@/website/tools/PaceTool";
 import ToolOpening from "@/website/tools/ToolOpening";
-import later from "@/website/running/later";
+import later from "@/website/parts/later";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 
 const PaceBelow = later(

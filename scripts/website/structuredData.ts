@@ -6,6 +6,7 @@
  * questions-and-answers or how-to markup, which search engines no longer
  * draw for a site like this. Every figure comes from the app's own plans.
  */
+import type { DescribedPage } from "../../src/website/pageDescriptions";
 import type { SitePage } from "../../src/website/sitePages";
 import { PRO_PLANS } from "../../src/lib/proPlans";
 import { APP_STORE_ID, SITE_ORIGIN } from "./pageHtml";
@@ -41,7 +42,7 @@ function breadcrumb(page: SitePage, section: SitePage, sectionName: string) {
 
 /** The page's objects, or none. `pages` finds the section it is in. */
 export function structuredData(
-  page: SitePage,
+  page: DescribedPage,
   pages: readonly SitePage[]
 ): object | null {
   const graph: object[] = [];

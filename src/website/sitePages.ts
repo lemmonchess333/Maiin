@@ -1,7 +1,8 @@
 /**
  * troposfit.com's pages, from the website’s design: each page's address,
- * its title and description, the picture a pasted link shows, whether it
- * is in the sitemap, and which of the header's links it belongs under. One
+ * its title, the picture a pasted link shows, whether it is in the sitemap,
+ * and which of the header's links it belongs under (its description, which
+ * the first script has no use for, is in `pageDescriptions.ts`). One
  * table, read by the routes, by the build step that writes each page out as
  * its own HTML (`scripts/website/prerender.ts`) and by the sitemap, so a
  * page cannot be in one and missing from another.
@@ -13,8 +14,7 @@
  * are in the table only with the owner's switch (`switches.ts`).
  */
 import { PUBLIC_APP_ORIGIN } from "@/lib/publicLinks";
-import { PRO_PLANS, TRIAL_DAYS, findPlan } from "@/lib/proPlans";
-import { PLAN_WEEKS, RACE_COUNT } from "@/website/siteFigures";
+import { PLAN_WEEKS } from "@/website/siteFigures";
 import { WEB_ACCOUNT } from "@/website/switches";
 
 export type SitePageKey =
@@ -56,10 +56,8 @@ export interface SitePage {
   path: string;
   /** The browser tab's title. */
   title: string;
-  /** The search result's and a pasted link's line, 160 characters or fewer. */
-  description: string;
-  /** A pasted link's picture, 1200 x 630, under `/og/`. The build uses
-   *  Home's until the page's own file is there (`previewPicture`). */
+  /** A pasted link's picture, 1200 x 630, under `/og/`
+   *  (`src/website/og/`, made by `scripts/website/renderOgImages.ts`). */
   image: string;
   /** What that picture shows, for someone who cannot see it. */
   imageAlt: string;
@@ -80,9 +78,6 @@ export interface SitePage {
   signsIn?: boolean;
 }
 
-const YEARLY = findPlan(PRO_PLANS, "yearly").price;
-const MONTHLY = findPlan(PRO_PLANS, "monthly").price;
-
 type Row = Omit<SitePage, "image" | "imageAlt" | "inSitemap"> & {
   image?: string;
   inSitemap?: boolean;
@@ -93,38 +88,29 @@ const ROWS: readonly Row[] = [
     key: "home",
     path: "/",
     title: "Tropos: lifting, running and food in one plan",
-    description:
-      "Tropos plans your lifting and running week together and works out a daily calorie target. Race plans, a workout log and a food log in one iPhone app.",
   },
   {
     key: "lifting",
     path: "/lifting",
     section: "lifting",
     title: "Lifting: a plan that starts from your last session · Tropos",
-    description:
-      "A lifting plan for 2 to 6 days a week, over 150 drawn exercises, warm-up sets, a plate calculator and a map of the muscles you’ve worked.",
   },
   {
     key: "running",
     path: "/running",
     section: "running",
     title: "Running: race plans, paces and GPS runs · Tropos",
-    description:
-      "Race plans built back from race day, paces set from your last 10K, GPS runs with splits, and a plan for the day itself. Free 5K and 10K plans.",
   },
   {
     key: "food",
     path: "/food",
     section: "food",
     title: "Food: calories and macros beside your training · Tropos",
-    description:
-      "A daily calorie target with protein, carbs and fat. Log by typing, searching or scanning a barcode, free. Photo logging is part of Pro.",
   },
   {
     key: "social",
     path: "/social",
     title: "Train together: Circles, Spaces and challenges · Tropos",
-    description: `Circles of up to 8 with meet-ups, Spaces for ${RACE_COUNT} races, challenges with medals, and a weekly league scored against your own plan.`,
   },
   {
     key: "pro",
@@ -132,15 +118,12 @@ const ROWS: readonly Row[] = [
     section: "pro",
     structured: "app",
     title: "Tropos Pro: what it adds and what it costs",
-    description: `Tropos Pro is ${MONTHLY} a month or ${YEARLY} a year, with ${TRIAL_DAYS} days free. See what Pro adds, what stays free and how to cancel.`,
   },
   {
     key: "racePlans",
     path: "/race-plans",
     section: "racePlans",
     title: "Race training plans from 5K to 100K · Tropos",
-    description:
-      "See every week of a 5K, 10K, half marathon or marathon plan before you download. Printed from Tropos, with lifting on the same week.",
   },
   {
     key: "first5k",
@@ -148,8 +131,6 @@ const ROWS: readonly Row[] = [
     section: "racePlans",
     structured: "plan",
     title: "First 5K plan: from walking to 30 min of running · Tropos",
-    description:
-      "Nine stages, from one-minute runs with walks to 30 minutes without a break. You move on when you’ve done two of a stage’s three runs.",
   },
   {
     key: "plan5k",
@@ -157,7 +138,6 @@ const ROWS: readonly Row[] = [
     section: "racePlans",
     structured: "plan",
     title: `5K training plan, ${PLAN_WEEKS["5k"]} weeks with lifting · Tropos`,
-    description: `An ${PLAN_WEEKS["5k"]}-week 5K plan with three runs and two lifts a week, printed from Tropos. Free in the app, from the first week to race day.`,
   },
   {
     key: "plan10k",
@@ -165,7 +145,6 @@ const ROWS: readonly Row[] = [
     section: "racePlans",
     structured: "plan",
     title: `10K training plan, ${PLAN_WEEKS["10k"]} weeks with lifting · Tropos`,
-    description: `A ${PLAN_WEEKS["10k"]}-week 10K plan with three runs and two lifts a week, printed from Tropos. Free in the app, from the first week to race day.`,
   },
   {
     key: "planHalf",
@@ -173,7 +152,6 @@ const ROWS: readonly Row[] = [
     section: "racePlans",
     structured: "plan",
     title: `Half marathon training plan, ${PLAN_WEEKS.half} weeks with lifting · Tropos`,
-    description: `A ${PLAN_WEEKS.half}-week half marathon plan with four runs and two lifts a week, printed from Tropos. Every session, with its pace. The first week is free.`,
   },
   {
     key: "planMarathon",
@@ -181,82 +159,61 @@ const ROWS: readonly Row[] = [
     section: "racePlans",
     structured: "plan",
     title: `Marathon training plan, ${PLAN_WEEKS.marathon} weeks with lifting · Tropos`,
-    description: `A ${PLAN_WEEKS.marathon}-week marathon plan with four runs and two lifts a week, printed from Tropos. Every session, with its pace. The first week is free.`,
   },
   {
     key: "hybrid",
     path: "/hybrid",
     title: "Hybrid training: lifting and running on one plan · Tropos",
-    description:
-      "A lifting split and a race plan on the same week. See a real week, what the research says about doing both, and what Tropos moves when life does.",
   },
   {
     key: "history",
     path: "/bring-your-history",
     title: "Import from Strava, Garmin, Hevy and MyFitnessPal files · Tropos",
-    description:
-      "Move your runs, lifts, weight and meals into Tropos from the files other apps export, and take everything out again when you like.",
   },
   {
     key: "tools",
     path: "/tools",
     title: "Free running, lifting and calorie calculators · Tropos",
-    description:
-      "Free calculators for running paces, race times, one-rep max, calories and plates. The same sums the app uses, and nothing you type is sent anywhere.",
   },
   {
     key: "toolPace",
     path: "/tools/pace-calculator",
     structured: "tool",
     title: "Running pace calculator with race times · Tropos",
-    description:
-      "Enter a recent race and get your easy, tempo and interval paces, times for 5K to marathon, and even or faster-finish splits.",
   },
   {
     key: "toolMax",
     path: "/tools/one-rep-max",
     structured: "tool",
     title: "One-rep max calculator that shows its range · Tropos",
-    description:
-      "Work out your one-rep max from a set. The range widens as reps go up, and past 15 reps there is no answer, because nobody can know it.",
   },
   {
     key: "toolCalories",
     path: "/tools/calorie-calculator",
     structured: "tool",
     title: "Calorie and macro calculator for training · Tropos",
-    description:
-      "Estimate your daily calories, protein, carbs and fat from your age, height, weight and training. For healthy adults, with its limits stated.",
   },
   {
     key: "toolPlates",
     path: "/tools/plate-calculator",
     structured: "tool",
     title: "Plate calculator with warm-up sets, kg and lb · Tropos",
-    description:
-      "See which plates go on each side of the bar, in kg or lb, and the warm-up sets on the way to your working weight.",
   },
   {
     key: "help",
     path: "/help",
     title: "Help · Tropos",
-    description:
-      "Answers about your plan, runs, lifts, food, Pro and your account, and how to reach us.",
   },
   {
     key: "about",
     path: "/about",
     structured: "organization",
     title: "About Tropos",
-    description:
-      "Why lifting, running and food share one plan, how Tropos treats you and your data, and who runs it.",
   },
   {
     key: "press",
     path: "/press",
     title: "Press kit · Tropos",
-    description:
-      "Screens, the logo and facts about Tropos, an iPhone app that plans lifting, running and food together. Free to use in a story about the app.",
   },
   {
     // The App Store listing's Support address: Help, opened at how to
@@ -267,24 +224,18 @@ const ROWS: readonly Row[] = [
     inSitemap: false,
     image: "/og/help.jpg",
     title: "Support · Tropos",
-    description:
-      "Get help with Tropos: how to reach support, what to send with a problem and what to do when you can’t sign in.",
   },
   {
     key: "privacy",
     path: "/privacy",
     image: "/og/home.jpg",
     title: "Privacy Policy · Tropos",
-    description:
-      "How Tropos collects, uses and protects your data, and the choices you have.",
   },
   {
     key: "terms",
     path: "/terms",
     image: "/og/home.jpg",
     title: "Terms of Service · Tropos",
-    description:
-      "The terms for using Tropos and Tropos Pro: your account, subscriptions, what you post and what each side is responsible for.",
   },
   {
     key: "proInfo",
@@ -292,8 +243,6 @@ const ROWS: readonly Row[] = [
     section: "pro",
     webAccount: true,
     title: "Buying Tropos Pro on this website · Tropos",
-    description:
-      "The full information before you pay for Tropos Pro by card in the UK: price, renewal, cancelling, refunds, who sells it and where to write.",
   },
   {
     key: "proBuy",
@@ -305,8 +254,6 @@ const ROWS: readonly Row[] = [
     inSitemap: false,
     image: "/og/pro.jpg",
     title: "Get Pro on the web · Tropos",
-    description:
-      "Buy a year of Tropos Pro by card in the UK, for the account you already use in the iPhone app.",
   },
   {
     key: "account",
@@ -317,8 +264,6 @@ const ROWS: readonly Row[] = [
     inSitemap: false,
     image: "/og/pro.jpg",
     title: "Your subscription · Tropos",
-    description:
-      "See and cancel the Tropos Pro subscription you bought by card on this website.",
   },
 ];
 

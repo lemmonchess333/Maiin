@@ -6,6 +6,7 @@ import {
   type ComponentProps,
   type ComponentType,
 } from "react";
+import { flushSync } from "react-dom";
 import { lazyRetry } from "@/lib/lazyRetry";
 import { useInBrowser } from "@/website/parts/useInBrowser";
 
@@ -41,16 +42,51 @@ function whenWanted(part: Element, go: () => void) {
   return () => stop.abort();
 }
 
-const CONTROLS = "button, a, summary, input";
+const CONTROLS = "button, a, summary, input, select";
 const controls = (part: Element) => [
   ...part.querySelectorAll<HTMLElement>(CONTROLS),
 ];
 
+/** What a control holds: a choice that is made, or what is typed. */
+type Held = boolean | string | null;
+const held = (control: HTMLElement): Held =>
+  control instanceof HTMLInputElement
+    ? /^(radio|checkbox)$/.test(control.type)
+      ? control.checked
+      : control.value
+    : control instanceof HTMLSelectElement
+      ? control.value
+      : null;
+
+/** Puts `was` back in a control, as if the person did it now. */
+function hold(control: HTMLElement | undefined, was: Held) {
+  if (!control || was === null || held(control) === was) return;
+  if (typeof was === "boolean") {
+    // A radio is only ever let go by choosing another.
+    if (was || (control as HTMLInputElement).type === "checkbox")
+      control.click();
+    return;
+  }
+  // React keeps its own count of an input's value; the browser's setter
+  // goes past it, so the event that follows is a change.
+  const own = Object.getOwnPropertyDescriptor(
+    control instanceof HTMLSelectElement
+      ? HTMLSelectElement.prototype
+      : HTMLInputElement.prototype,
+    "value"
+  );
+  own?.set?.call(control, was);
+  for (const type of ["input", "change"])
+    control.dispatchEvent(new Event(type, { bubbles: true }));
+}
+
 /** What a person did to the HTML before its script came: the control a
- *  keyboard is at, the one that was pressed, and the folds left open. */
+ *  keyboard is at, the one that was pressed, what was chosen or typed, and
+ *  the folds left open. */
 interface Done {
   focused: number;
   pressed: number;
+  held: Held[];
   open: boolean[];
 }
 
@@ -108,9 +144,11 @@ export default function later<Part extends ComponentType<any>>(
                 document.activeElement as HTMLElement
               ),
               pressed,
+              held: controls(part).map(held),
               open: folds(part).map((fold) => fold.open),
             };
-            setWorking(() => loaded.default);
+            // At once, so a Tab pressed meanwhile is not lost.
+            flushSync(() => setWorking(() => loaded.default));
           },
           () => undefined
         );
@@ -131,9 +169,10 @@ export default function later<Part extends ComponentType<any>>(
       folds(part).forEach((fold, i) => {
         fold.open = before.open[i] ?? fold.open;
       });
-      const all = controls(part);
-      all[before.focused]?.focus({ preventScroll: true });
-      all[before.pressed]?.click();
+      // Asked for again each time: a choice can redraw what follows it.
+      before.held.forEach((was, i) => hold(controls(part)[i], was));
+      controls(part)[before.pressed]?.click();
+      controls(part)[before.focused]?.focus({ preventScroll: true });
     }, [Working]);
 
     return (

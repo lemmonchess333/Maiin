@@ -35,7 +35,7 @@ export const NO_WEB_TRIAL =
 export { MODELS_LINE } from "./photos/credits";
 
 /** Beside every plan, week or pace on the site. */
-export const EXAMPLE_LINE = `This is the app’s own output for a ${String(EXAMPLE.weightKg)} kg runner whose last 10K took ${EXAMPLE.tenK}. Yours starts from your own answers.`;
+export const EXAMPLE_LINE = `This is the app’s own output for a ${String(EXAMPLE.weightKg)}\u00a0kg runner whose last 10K took ${EXAMPLE.tenK}. Yours starts from your own answers.`;
 
 const yearly = findPlan(PRO_PLANS, "yearly");
 const monthly = findPlan(PRO_PLANS, "monthly");

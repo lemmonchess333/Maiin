@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import later from "@/website/running/later";
+import later from "@/website/parts/later";
 
 function Part({ step }: { step: number }) {
   const [n, setN] = useState(0);
@@ -88,6 +88,58 @@ describe("a part whose script comes later", () => {
     expect(screen.getByRole("button")).toHaveTextContent("Pressed 4");
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
+  });
+
+  it("keeps what was chosen and typed before the script came", async () => {
+    function Form() {
+      const [plan, setPlan] = useState("5k");
+      const [time, setTime] = useState("55:00");
+      return (
+        <form>
+          {["5k", "10k"].map((key) => (
+            <input
+              key={key}
+              type="radio"
+              name="plan"
+              aria-label={key}
+              checked={plan === key}
+              onChange={() => setPlan(key)}
+            />
+          ))}
+          <input
+            aria-label="Time"
+            value={time}
+            onChange={(event) => setTime(event.target.value)}
+          />
+          <p>
+            {plan} in {time}
+          </p>
+        </form>
+      );
+    }
+    host.innerHTML =
+      '<div id="part"><div><form><input type="radio" name="plan" aria-label="5k" checked=""><input type="radio" name="plan" aria-label="10k"><input aria-label="Time" value="55:00"><p>5k in 55:00</p></form></div></div>';
+    let arrive: (part: { default: typeof Form }) => void = () => undefined;
+    const Later = later(
+      "part",
+      () => new Promise<{ default: typeof Form }>((done) => (arrive = done))
+    );
+    act(() => {
+      root = hydrateRoot(host, <Later />);
+    });
+    fireEvent.scroll(window);
+    act(() => seen([{ isIntersecting: true }]));
+    screen.getByLabelText<HTMLInputElement>("10k").checked = true;
+    const time = screen.getByLabelText<HTMLInputElement>("Time");
+    time.value = "48:30";
+    time.focus();
+    act(() => arrive({ default: Form }));
+
+    await waitFor(() =>
+      expect(screen.getByText("10k in 48:30")).toBeInTheDocument()
+    );
+    expect(screen.getByLabelText("10k")).toBeChecked();
+    expect(screen.getByLabelText("Time")).toHaveFocus();
   });
 
   it("keeps the words when the script never comes", async () => {

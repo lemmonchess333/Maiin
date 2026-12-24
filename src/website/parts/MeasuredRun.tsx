@@ -62,11 +62,14 @@ export default function MeasuredRun({ className }: { className?: string }) {
             </span>
             Slower
           </p>
-          <p>Example run. © OpenMapTiles, data from OpenStreetMap.</p>
+          <p>
+            Example run. Map: OpenFreeMap © OpenMapTiles, data from
+            OpenStreetMap.
+          </p>
         </div>
       </div>
       <figcaption>
-        <dl className="grid grid-cols-3 gap-4 tabular-nums lg:gap-6">
+        <dl className="run-figures grid grid-cols-3 gap-4 lg:gap-6">
           {[
             { what: "Distance", figure: RUN.km.toFixed(2), unit: "km" },
             { what: "Time", figure: formatClock(RUN.seconds), unit: "" },
@@ -74,7 +77,7 @@ export default function MeasuredRun({ className }: { className?: string }) {
           ].map(({ what, figure, unit }) => (
             <div key={what}>
               <dt className="text-base text-muted-foreground">{what}</dt>
-              <dd className="text-[clamp(22px,7.1vw,28px)] leading-9 font-bold tracking-tight lg:text-[34px] lg:leading-[42px]">
+              <dd>
                 {figure}
                 {unit && (
                   <span className="ml-1 text-lg font-semibold">{unit}</span>

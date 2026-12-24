@@ -1,7 +1,6 @@
 # The website's app screens
 
-The app as it runs, in its light theme, on troposfit.com (`AppScreen`, the
-build spec's 12.4). Every one is captured by
+The app as it runs, in its light theme, on troposfit.com (`AppScreen`). Every one is captured by
 `e2e/screenshots/website.capture.spec.ts` on the emulator rig
 (`docs/agents/capture-rig.md`), at 393 x 852 and three times its pixels, and
 saved here at 786 x 1704 by `scripts/website/siteScreens.ts`.
@@ -17,7 +16,7 @@ person's data.
 
 | File                | Day        | Shows                                                    | Used by                         |
 | ------------------- | ---------- | -------------------------------------------------------- | ------------------------------- |
-| `home-today.webp`   | Mon 8 Feb  | Home on a lift day: Full Body A and the week             | Press, Help                     |
+| `home-today.webp`   | Mon 8 Feb  | Home on a lift day: Full Body A and the week             | Press                           |
 | `train-week.webp`   | Mon 8 Feb  | Train: the week's days and today's exercises             | Lift and run                    |
 | `set-log.webp`      | Mon 8 Feb  | A workout in progress, two squat sets done               | Lifting, Press                  |
 | `muscle-map.webp`   | Fri 12 Feb | Progress: the muscles trained each week                  | Lifting                         |
@@ -48,7 +47,3 @@ TZ=UTC SITE_ACCOUNT=/tmp/account.json E2E_AUTH_EMULATOR=1 \
   npx playwright test website.capture --project=auth-emulator
 npx tsx scripts/website/siteScreens.ts
 ```
-
-Seven files from November (`challenge-board`, `feed`, `lift-best`,
-`lift-day`, `run`, `together`, `train-run`) are the old dark look. They stay
-only while a page still imports them, and go with the last import.

@@ -84,9 +84,7 @@ export default function FoodRing({
               {name}
             </span>
             <span className="block text-base text-muted-foreground">
-              <b className="text-xl font-bold text-foreground tabular-nums">
-                {left[key]}g
-              </b>{" "}
+              <b className="text-xl font-bold text-foreground">{left[key]}g</b>{" "}
               left
             </span>
             <span className="food-ring-bar" aria-hidden="true">

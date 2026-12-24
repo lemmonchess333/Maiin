@@ -4,6 +4,7 @@
  * and the sitemap and robots.txt that list the pages. Plain functions, so
  * `pageHtml.test.ts` reads what they write without a build.
  */
+import type { DescribedPage } from "../../src/website/pageDescriptions";
 import type { SitePage } from "../../src/website/sitePages";
 
 /** troposfit.com (`PUBLIC_APP_ORIGIN`), named here so this file needs
@@ -65,8 +66,6 @@ export interface PageFiles {
   js?: readonly string[];
   /** Its JSON-LD (`structuredData.ts`). */
   data?: object | null;
-  /** Its preview picture, when it is not the table's. */
-  image?: string;
 }
 
 /**
@@ -81,7 +80,7 @@ export interface PageFiles {
  */
 export function fillPage(
   template: string,
-  page: SitePage,
+  page: DescribedPage,
   body: string,
   canonical: string,
   files: PageFiles = {}
@@ -92,7 +91,7 @@ export function fillPage(
   const title = escapeHtml(page.title);
   const description = escapeHtml(page.description);
   const url = escapeHtml(canonical);
-  const image = escapeHtml(SITE_ORIGIN + (files.image ?? page.image));
+  const image = escapeHtml(SITE_ORIGIN + page.image);
   const tags = [
     `<meta name="description" content="${description}" />`,
     `<meta property="og:site_name" content="Tropos" />`,

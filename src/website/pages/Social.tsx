@@ -4,7 +4,7 @@ import SiteHeadline from "@/website/blocks/SiteHeadline";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import CoverWord from "@/website/parts/CoverWord";
 import SportPhoto from "@/website/parts/SportPhoto";
-import later from "@/website/running/later";
+import later from "@/website/parts/later";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 

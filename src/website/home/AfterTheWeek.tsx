@@ -1,0 +1,63 @@
+import { ArrowRight } from "lucide-react";
+import SiteLink from "@/website/chrome/SiteLink";
+import { PHOTO_WORDS, PRICES } from "@/website/copy";
+import { FACTS } from "@/website/data/facts";
+import Closer from "@/website/home/Closer";
+import ComesUp from "@/website/home/ComesUp";
+import FreeAndPro from "@/website/home/FreeAndPro";
+import YourHistory from "@/website/home/YourHistory";
+import Questions from "@/website/parts/Questions";
+import { sitePage } from "@/website/sitePages";
+
+const QUESTIONS = [
+  {
+    q: "Is it free?",
+    a: `Yes. The plan, the workout log, GPS runs, 5K and 10K race plans and the food log are free, with no adverts. Pro is ${PRICES.monthly} a month or ${PRICES.yearly} a year.`,
+  },
+  {
+    q: "Do I have to do all three?",
+    a: "No. Use one, two or all three. A plan can be lifting only, running only or both.",
+  },
+  {
+    q: "Does it work with Apple Watch?",
+    a: "There is no Watch app. Tropos records runs on your iPhone.",
+  },
+  {
+    q: "Is there an Android app?",
+    a: `No. Tropos is an iPhone app, for iOS ${FACTS.iosVersion} or later.`,
+  },
+  {
+    q: "What happens to my data?",
+    a: (
+      <>
+        It isn’t sold, and you can export or delete all of it. If you photograph
+        a meal with Pro: {PHOTO_WORDS.charAt(0).toLowerCase()}
+        {PHOTO_WORDS.slice(1)}
+      </>
+    ),
+  },
+];
+
+/** Home past Sunday: what moves when life does, what is free, a week closer
+ *  to the visitor's own, what they have already logged, and the questions. */
+export default function AfterTheWeek() {
+  return (
+    <>
+      <ComesUp />
+      <FreeAndPro />
+      <Closer />
+      <YourHistory />
+
+      <Questions
+        title="Before you download"
+        items={QUESTIONS}
+        className="site-section--join"
+      >
+        <SiteLink to={sitePage("help").path} className="site-link">
+          Something else? Help
+          <ArrowRight className="size-[18px]" aria-hidden="true" />
+        </SiteLink>
+      </Questions>
+    </>
+  );
+}

@@ -26,7 +26,6 @@ import { build } from "vite";
 import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
-  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -35,6 +34,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import type { DescribedPage } from "../../src/website/pageDescriptions";
 import type { SitePage, SitePageKey } from "../../src/website/sitePages";
 import { chunksOf, pageFiles, type Manifest } from "./pageChunks";
 import { fillNotFound, fillPage, robotsTxt, sitemapXml } from "./pageHtml";
@@ -69,16 +69,21 @@ const server = (await import(
   pathToFileURL(join(serverOut, "prerender.js")).href
 )) as {
   renderPage: (path: string) => Promise<string>;
-  SITE_PAGES: readonly SitePage[];
+  SITE_PAGES: readonly DescribedPage[];
   NOT_FOUND_TITLE: string;
   canonicalUrl: (page: SitePage) => string;
   PAGE_ALIASES: Readonly<Record<string, SitePageKey>>;
 };
 
-/** A page drawn whole: one headline, and no part React left for the
- *  browser to draw again (`<!--$!-->`, a boundary that failed). */
+/** A page drawn whole: one headline, no part React left for the browser to
+ *  draw again (`<!--$!-->`, a boundary that failed), and none it wrote at
+ *  the end for a script in the HTML to move into place (`<template`), which
+ *  the site's policy refuses to run. */
 function assertDrawn(path: string, body: string): void {
-  if (body.includes("<!--$!-->") || body.match(/<h1[\s>]/g)?.length !== 1) {
+  if (
+    /<!--\$!-->|<template[\s>]/.test(body) ||
+    body.match(/<h1[\s>]/g)?.length !== 1
+  ) {
     throw new Error(`prerender: ${path} did not draw whole`);
   }
 }
@@ -106,12 +111,6 @@ function chunksFor(page: SitePage) {
 }
 
 const og = join(root, "src/website/og");
-/** A page's own preview picture, or Home's until it has one. */
-function previewPicture(page: SitePage): string {
-  return existsSync(join(og, page.image.replace("/og/", "")))
-    ? page.image
-    : "/og/home.jpg";
-}
 
 /** The day the page's file last changed, or null in a checkout without the
  *  history to say. */
@@ -140,16 +139,12 @@ function writePage(path: string, html: string): void {
 }
 
 const template = readFileSync(join(dist, "index.html"), "utf8");
-const withoutPicture: string[] = [];
 for (const page of server.SITE_PAGES) {
   const body = await server.renderPage(page.path);
   assertDrawn(page.path, body);
-  const image = previewPicture(page);
-  if (image !== page.image) withoutPicture.push(page.image);
   const html = fillPage(template, page, body, server.canonicalUrl(page), {
     ...chunksFor(page),
     data: structuredData(page, server.SITE_PAGES),
-    image,
   });
   writePage(page.path, html);
   // An older address of the same page, where its own HTML is needed: the
@@ -157,11 +152,6 @@ for (const page of server.SITE_PAGES) {
   for (const [alias, key] of Object.entries(server.PAGE_ALIASES))
     if (key === page.key && page.signsIn) writePage(alias, html);
 }
-if (withoutPicture.length > 0)
-  console.log(
-    `prerender: Home's preview picture stands in for ${withoutPicture.join(", ")}`
-  );
-
 // The 404. Any address with no page here and none of the app's own draws
 // it, with a 404 status.
 const notFound = await server.renderPage("/404");

@@ -67,7 +67,7 @@ export default function WebsiteInvite({ code }: { code: string }) {
         </div>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <p className="rounded-[14px] bg-muted px-4 py-2 font-mono text-xl leading-7 font-semibold tabular-nums select-all">
+        <p className="rounded-[14px] bg-muted px-4 py-2 font-mono text-lg leading-7 font-semibold select-all">
           {formatInviteCode(code)}
         </p>
         <button

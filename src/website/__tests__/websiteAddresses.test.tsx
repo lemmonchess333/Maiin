@@ -790,7 +790,8 @@ describe("the website's page at each address", () => {
         await screen.findByRole("heading", { level: 1, name: shows.heading })
       ).toBeInTheDocument();
       // Apple's badge once a page, and every page leads to it.
-      const badges = screen.getAllByRole("link", {
+      // A part of a page may come after its first screen (`parts/later`).
+      const badges = await screen.findAllByRole("link", {
         name: "Download on the App Store",
       });
       expect(badges).toHaveLength(1);

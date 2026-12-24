@@ -4,10 +4,10 @@ import { resolve } from "node:path";
 import { EXERCISES } from "@/lib/exercises";
 import { buildRaceStrategy } from "@/lib/raceStrategy";
 import {
+  benchmarkFromRaceTime,
   manualRunFitness,
   paceTableFromFitness,
   predictedRaceTimesFromFitness,
-  vdotFromRace,
 } from "@/lib/runPaces";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { GOAL_SPACE_MAX_MEMBERS } from "@/features/goalSpace/goalSpaceTypes";
@@ -18,18 +18,22 @@ import {
   STARTER_STAGE_TEMPLATE_IDS,
 } from "@/features/program/starterPlan";
 import { RACE_COUNTRIES, raceSpaceDefs } from "@/features/spaces/spaceDefs";
-import type { SitePaces, SiteRaceDay, SiteStage } from "@/website/data/types";
+import type {
+  PlanKey,
+  SitePaces,
+  SiteRaceDay,
+  SiteStage,
+} from "@/website/data/types";
+import { clock } from "./words";
 
 const root = resolve(import.meta.dirname, "../../..");
 
+/** As setup stores a typed 10K, so a pace here is the one on the plan. */
 export function pacesFor(tenKS: number): SitePaces {
-  const fitness = manualRunFitness(
-    {
-      benchmark: { distanceM: 10_000, timeS: tenKS },
-      vdot: vdotFromRace(10_000, tenKS),
-    },
-    new Date("2027-01-04T12:00:00Z")
-  );
+  const typed = benchmarkFromRaceTime("10k", clock(tenKS));
+  if ("error" in typed)
+    throw new Error(`the app refuses a 10K in ${String(tenKS)} s`);
+  const fitness = manualRunFitness(typed, new Date("2027-01-04T12:00:00Z"));
   const table = paceTableFromFitness(fitness);
   const race = predictedRaceTimesFromFitness(fitness);
   if (!table || !race)
@@ -54,7 +58,7 @@ export const allPaces = () =>
   Array.from({ length: 91 }, (_, i) => pacesFor(35 * 60 + i * 30));
 
 export function raceDay(
-  distance: "10k" | "half",
+  distance: PlanKey,
   targetTimeS: number,
   strategy: "even" | "negative"
 ): SiteRaceDay {

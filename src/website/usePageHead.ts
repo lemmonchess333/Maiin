@@ -1,11 +1,16 @@
 import { useEffect } from "react";
-import { canonicalUrl, type SitePage } from "@/website/sitePages";
+import {
+  canonicalUrl,
+  type SitePage,
+  type SitePageKey,
+} from "@/website/sitePages";
 
 /** What a page puts in the document's head while it is on screen. */
 export interface PageHead {
   title: string;
-  /** The search result's line; left as it is when absent. */
-  description?: string;
+  /** The page whose description it is (`pageDescriptions.ts`); left as it
+   *  is when absent. */
+  page?: SitePageKey;
   /** The page's canonical address, or none. */
   canonical?: string | null;
   /** Asks search engines not to keep the page. */
@@ -16,7 +21,7 @@ export interface PageHead {
 export function sitePageHead(page: SitePage): PageHead {
   return {
     title: page.title,
-    description: page.description,
+    page: page.key,
     canonical: canonicalUrl(page),
     noindex: page.noindex,
   };
@@ -24,6 +29,28 @@ export function sitePageHead(page: SitePage): PageHead {
 
 /** The tags a page adds to the head are marked, so they go when it does. */
 const MARK = "data-website-head";
+
+/** The page the head's description is, once one has been put there. */
+let describing: string | undefined;
+
+/** Puts `page`'s description in the head, unless the HTML came with it. */
+async function describe(page: SitePageKey, stale: () => boolean) {
+  describing ??= document.getElementById("root")?.dataset.page;
+  if (describing === page) return;
+  // A page that cannot fetch it keeps the last one: nothing on screen.
+  const words = await import("@/website/pageDescriptions").catch(() => null);
+  if (!words || stale()) return;
+  describing = page;
+  let meta = document.head.querySelector<HTMLMetaElement>(
+    'meta[name="description"]'
+  );
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "description";
+    document.head.appendChild(meta);
+  }
+  meta.content = words.PAGE_DESCRIPTIONS[page];
+}
 
 /**
  * The tab's title, the description, the canonical address and the robots
@@ -35,20 +62,11 @@ const MARK = "data-website-head";
  * with it.
  */
 export function usePageHead(head: PageHead): void {
-  const { title, description, canonical = null, noindex = false } = head;
+  const { title, page, canonical = null, noindex = false } = head;
   useEffect(() => {
     document.title = title;
-    if (description !== undefined) {
-      let meta = document.head.querySelector<HTMLMetaElement>(
-        'meta[name="description"]'
-      );
-      if (!meta) {
-        meta = document.createElement("meta");
-        meta.name = "description";
-        document.head.appendChild(meta);
-      }
-      meta.content = description;
-    }
+    let gone = false;
+    if (page) void describe(page, () => gone);
     for (const el of document.head.querySelectorAll(
       'link[rel="canonical"], meta[name="robots"]'
     )) {
@@ -72,7 +90,8 @@ export function usePageHead(head: PageHead): void {
       document.head.appendChild(el);
     }
     return () => {
+      gone = true;
       for (const el of added) el.remove();
     };
-  }, [title, description, canonical, noindex]);
+  }, [title, page, canonical, noindex]);
 }

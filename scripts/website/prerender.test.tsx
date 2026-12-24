@@ -182,13 +182,12 @@ describe("each page drawn at build time", () => {
       // Nor what the site never says (its design, "Never on the site"): the
       // weeks before a race, voices as if a person had recorded them, the
       // example runner as a woman or a man, and three claims the app does
-      // not make. "As the paces ease" is the race day card's own line.
-      const said = text.replaceAll("the paces ease", "");
-      expect(said).not.toMatch(/\btaper|\beas(e|es|ing)\b (off|down|back)/i);
-      expect(said).not.toMatch(/recorded coach|recorded voices/i);
-      expect(said).not.toMatch(/\b(she|her|hers|he|him|his)\b/i);
-      expect(said).not.toMatch(/\b(sync|syncs|synced|unlimited)\b/i);
-      expect(said).not.toMatch(/couch to 5k|prevents? injur/i);
+      // not make.
+      expect(text).not.toMatch(/\btaper|\beas(e|es|ing)\b (off|down|back)/i);
+      expect(text).not.toMatch(/recorded coach|recorded voices/i);
+      expect(text).not.toMatch(/\b(she|her|hers|he|him|his)\b/i);
+      expect(text).not.toMatch(/\b(sync|syncs|synced|unlimited)\b/i);
+      expect(text).not.toMatch(/couch to 5k|prevents? injur/i);
     }
   );
 });

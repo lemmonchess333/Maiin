@@ -1,4 +1,4 @@
-import "@/website/blocks/blocks.css";
+import "./AppScreen.css";
 
 /**
  * A screen of the app as it runs, captured from the capture rig on the

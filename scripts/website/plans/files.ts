@@ -22,10 +22,10 @@ import { warmupRamp } from "@/features/program/warmupRamp";
 import {
   classifyVolume,
   JUDGEMENT_MUSCLE_LABEL,
-  judgementLandmark,
   weeklySplitByJudgementMuscle,
   type JudgementMuscle,
 } from "@/features/program/volumeModel";
+import { volumeTargetsFor } from "@/features/program/volumeTargets";
 import { muscleWeekReading } from "@/lib/muscleReadings";
 import { changesOn, EASIER_PERCENT } from "./changes";
 import { dayAfter } from "./dates";
@@ -229,13 +229,12 @@ const perSide = (kg: number) =>
 function muscles(season: PrintedSeason, week: SiteWeek) {
   const morning = season.mornings.get(week.start);
   if (!morning) throw new Error("the told week has no Monday");
+  // The ranges Progress shows this runner: fitted to the plan they are on.
+  const targets = volumeTargetsFor(morning.profile, morning.state);
   const rows = weeklySplitByJudgementMuscle(morning.state.workouts).map(
     ({ muscle, main, helping, sets }) => {
-      const landmark = judgementLandmark(
-        morning.state.primaryGoal,
-        muscle,
-        "intermediate"
-      );
+      const landmark = targets.get(muscle);
+      if (!landmark) throw new Error(`no range for ${muscle}`);
       return {
         muscle,
         status: classifyVolume(sets, landmark),
@@ -255,8 +254,8 @@ function muscles(season: PrintedSeason, week: SiteWeek) {
   return { reading: muscleWeekReading(rows), rows: rows.map((r) => r.row) };
 }
 
-/** The three on Home: one under its range and two in theirs, which is what
- *  the map is for. */
+/** The three on Home: two the week works hard and one it only just reaches
+ *  the range of, which is what the map is for. */
 const HOME_MUSCLES: readonly JudgementMuscle[] = [
   "Quads",
   "Hamstrings",
@@ -525,15 +524,17 @@ export function listFiles(): Files {
         value: allPaces().findIndex((p) => p.tenKS === TEN_K_S),
       },
     ]),
-    "raceDay.ts": source(typesFrom("SiteRaceDay"), [
+    "raceDay.ts": source(typesFrom("PlanKey", "SiteRaceDay"), [
       {
         name: "RACE_DAY",
-        type: 'Readonly<Record<"10k" | "half", SiteRaceDay>>',
+        type: "Readonly<Record<PlanKey, SiteRaceDay>>",
         about:
-          "The app’s plan for race day at the times it predicts: the 10K with a faster finish, the half at an even pace with its gels.",
+          "The app’s plan for race day at the times it predicts: the 5K and 10K with a faster finish, the half and the marathon at an even pace with their gels.",
         value: {
+          "5k": raceDay("5k", start.predicted["5k"], "negative"),
           "10k": raceDay("10k", start.predicted["10k"], "negative"),
           half: raceDay("half", start.predicted.half, "even"),
+          marathon: raceDay("marathon", start.predicted.marathon, "even"),
         },
       },
     ]),

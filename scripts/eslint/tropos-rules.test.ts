@@ -214,8 +214,12 @@ tester.run("tropos/unit-treatment", rule("unit-treatment"), {
     at(`<span>{bodyweight ? "+" : ""}</span>`),
     at('const n = `${count}${capped ? "+" : ""} posts`;'),
     at(`withSign(delta, String(Math.abs(delta)))`),
-    // Comments are prose.
+    // Comments are prose, and a file's address is not text.
     at(`// a 60kg squat at 5:34/km in 3min`),
+    at(
+      `import { WEEK6 } from "@/website/data/week"; export * from "./a/week";`
+    ),
+    at(`const page = () => import("@/website/data/week");`),
   ],
   invalid: [
     bad(`const w = "60kg";`, "unspacedUnit"),

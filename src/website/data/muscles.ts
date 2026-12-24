@@ -10,9 +10,9 @@ export const MUSCLES: readonly SiteMuscle[] = [
     sets: 7,
     main: 4,
     helping: 3,
-    from: 8,
+    from: 7,
     to: 16,
-    reads: "low",
+    reads: "optimal",
   },
   {
     id: "FrontDelts",
@@ -40,9 +40,9 @@ export const MUSCLES: readonly SiteMuscle[] = [
     sets: 7,
     main: 0,
     helping: 7,
-    from: 8,
+    from: 7,
     to: 16,
-    reads: "low",
+    reads: "optimal",
   },
   {
     id: "Lats",
@@ -90,9 +90,9 @@ export const MUSCLES: readonly SiteMuscle[] = [
     sets: 5,
     main: 5,
     helping: 0,
-    from: 8,
+    from: 5,
     to: 16,
-    reads: "low",
+    reads: "optimal",
   },
   {
     id: "Hamstrings",
@@ -124,9 +124,9 @@ export const HOME_MUSCLES: readonly SiteMuscle[] = [
     sets: 5,
     main: 5,
     helping: 0,
-    from: 8,
+    from: 5,
     to: 16,
-    reads: "low",
+    reads: "optimal",
   },
   {
     id: "Hamstrings",
@@ -151,5 +151,4 @@ export const HOME_MUSCLES: readonly SiteMuscle[] = [
 ];
 
 /** Progress’s own line for a week like it. */
-export const MUSCLE_READING =
-  "8 of 11 muscles on target. Chest, triceps and quads are below their range." as const;
+export const MUSCLE_READING = "All 11 muscles on target." as const;
