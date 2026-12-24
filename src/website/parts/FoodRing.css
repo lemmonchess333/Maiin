@@ -57,4 +57,21 @@
     transform-origin: 0 50%;
     transition: transform var(--site-fill) var(--site-ease);
   }
+  /* The app's own marks, printed (`home/__tests__/icons.test.tsx`). */
+  .food-ring-icon {
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    mask: var(--icon) center / contain no-repeat;
+    forced-color-adjust: none;
+  }
+  [data-macro="protein"] {
+    --icon: url("./icons/protein.svg");
+  }
+  [data-macro="carbs"] {
+    --icon: url("./icons/carbs.svg");
+  }
+  [data-macro="fat"] {
+    --icon: url("./icons/fat.svg");
+  }
 }

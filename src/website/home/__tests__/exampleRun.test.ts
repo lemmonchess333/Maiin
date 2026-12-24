@@ -42,7 +42,11 @@ function run(): { points: GPSPoint[]; km: number; seconds: number } {
     lat,
     lon,
     altitude,
+    accuracy: 5,
+    speed: null,
     timestamp: s * 1000,
+    rawLat: lat,
+    rawLon: lon,
   }));
   let metres = 0;
   const points = [raw[0]];

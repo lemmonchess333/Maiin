@@ -1,11 +1,13 @@
 import "./FoodRing.css";
 import type { CSSProperties, ReactNode } from "react";
 import { clsx } from "clsx";
-import { MACRO_ICON, type MacroIconKey } from "@/components/icons/macroIcons";
 import type { SiteMacros } from "@/website/data/types";
 import { grouped } from "@/website/parts/grouped";
 
-const MACROS: readonly { key: MacroIconKey; name: string }[] = [
+const MACROS: readonly {
+  key: "protein" | "carbs" | "fat";
+  name: string;
+}[] = [
   { key: "protein", name: "Protein" },
   { key: "carbs", name: "Carbs" },
   { key: "fat", name: "Fat" },
@@ -71,26 +73,27 @@ export default function FoodRing({
         </p>
       </div>
       <ul className="mt-2 grid grid-cols-3 gap-4 md:gap-5">
-        {MACROS.map(({ key, name }) => {
-          const Icon = MACRO_ICON[key];
-          return (
-            <li key={key} style={share(left[key], target[key])}>
-              <span className="flex items-center gap-1.5 text-base">
-                <Icon filled className="size-[16px]" />
-                {name}
-              </span>
-              <span className="block text-base text-muted-foreground">
-                <b className="text-xl font-bold text-foreground tabular-nums">
-                  {left[key]}g
-                </b>{" "}
-                left
-              </span>
-              <span className="food-ring-bar" aria-hidden="true">
-                <i />
-              </span>
-            </li>
-          );
-        })}
+        {MACROS.map(({ key, name }) => (
+          <li key={key} style={share(left[key], target[key])}>
+            <span className="flex items-center gap-1.5 text-base">
+              <i
+                className="food-ring-icon"
+                data-macro={key}
+                aria-hidden="true"
+              />
+              {name}
+            </span>
+            <span className="block text-base text-muted-foreground">
+              <b className="text-xl font-bold text-foreground tabular-nums">
+                {left[key]}g
+              </b>{" "}
+              left
+            </span>
+            <span className="food-ring-bar" aria-hidden="true">
+              <i />
+            </span>
+          </li>
+        ))}
       </ul>
     </div>
   );

@@ -74,7 +74,7 @@ export default function MeasuredRun({ className }: { className?: string }) {
           ].map(({ what, figure, unit }) => (
             <div key={what}>
               <dt className="text-base text-muted-foreground">{what}</dt>
-              <dd className="text-[28px] leading-9 font-bold tracking-tight lg:text-[34px] lg:leading-[42px]">
+              <dd className="text-[clamp(22px,7.1vw,28px)] leading-9 font-bold tracking-tight lg:text-[34px] lg:leading-[42px]">
                 {figure}
                 {unit && (
                   <span className="ml-1 text-lg font-semibold">{unit}</span>
