@@ -405,8 +405,8 @@ function WeekAgreement({
   const raceModeActive = profile?.runMode === "race_prep" && !!profile.raceGoal;
   const prompt = programState?.pendingFellBehindPrompt;
 
-  /* New paces, as the run summary offers them to every account (Run24
-     (4)). Read only for someone with paces to change. */
+  /* New paces, as the run summary offers them (Run24 (4)). Read only for
+     someone with paces to change. */
   const paceWindow = useMemo(
     () =>
       profile?.runFitness
@@ -423,12 +423,8 @@ function WeekAgreement({
   const pace = usePaceInsightFromRuns(paceRuns.runs, {
     enabled: paceWindow !== null,
     loading: paceRuns.loading,
-    everyAccount: true,
+    firstPaces: true,
   });
-  /* An offer the person's plan cannot take, where the controller marks one
-     (`locked`: new paces that are Pro's): the review is no paywall (Rev1
-     Q7), so it is not offered here. */
-  const paceLocked = "locked" in pace && pace.locked === true;
 
   const offers = reviewWeekOffers({
     fellBehind:
@@ -454,14 +450,13 @@ function WeekAgreement({
               .length,
           }
         : null,
-    paces:
-      pace.insight && !paceLocked
-        ? {
-            direction: pace.insight.direction,
-            currentVdot: pace.insight.currentVdot,
-            suggestedVdot: pace.insight.suggestedVdot,
-          }
-        : null,
+    paces: pace.insight
+      ? {
+          direction: pace.insight.direction,
+          currentVdot: pace.insight.currentVdot,
+          suggestedVdot: pace.insight.suggestedVdot,
+        }
+      : null,
     unit,
   });
 

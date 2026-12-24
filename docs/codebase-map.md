@@ -372,7 +372,7 @@ Helper: `syncChallengeProgress()` — auto-updates challenge participant progres
   week" card that closed the page, with its Performance row, is gone,
   and the score is on Progress. Nor does it carry a steps count (App1
   Q31, 2026-11-13): steps feed the activity level offer under Food's
-  wheel (`stepActivity.ts`, Pro, phone only), and Home asks to connect
+  wheel (`stepActivity.ts`, phone only), and Home asks to connect
   Health only where they can change the target.
   Nothing checks this line against the page since #3815 removed its
   test, so re-read it against `src/pages/Home.tsx` when you add, rename

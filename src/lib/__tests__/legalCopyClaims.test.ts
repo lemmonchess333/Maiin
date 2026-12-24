@@ -415,7 +415,7 @@ describe("Apple Health permissions and storage match the policy", () => {
     const share = appInfoPlistString("NSHealthShareUsageDescription", "NO");
     const update = appInfoPlistString("NSHealthUpdateUsageDescription", "NO");
     expect(share).toMatch(/step count/);
-    // Readiness reads sleep, resting heart rate and HRV, when added;
+    // Readiness reads sleep, resting heart rate and HRV (Pro, when added);
     // a standard build reads no heart rate during a run.
     expect(share).toMatch(
       /your sleep, resting heart rate and heart rate variability/

@@ -316,9 +316,9 @@ export interface UserProfileSubscription {
    *  shown, so it shows once across devices (App1 Q56). */
   yearRecapShownFor?: string | null;
   /** What Pro changed for this person, newest last and capped
-   *  (`appendProChange`): the calorie target's moves and the paces a run
-   *  moved. The review's month card and the year recap count them (App1
-   *  Q56). Written by the app alongside the change itself. */
+   *  (`appendProChange`): the calorie target's moves. The review's month
+   *  card and the year recap count them (App1 Q56). Written by the app
+   *  alongside the change itself. */
   proChanges?: ProChange[] | null;
 }
 

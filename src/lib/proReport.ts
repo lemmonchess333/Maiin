@@ -7,11 +7,9 @@
  * Every line counts something the app keeps, and a line with nothing kept
  * behind it is left out rather than guessed:
  *
- *   - The calorie target's moves and the paces a run moved. Neither was kept
- *     before Q56 (the target kept only its last value, `adaptiveCapState`;
- *     the paces only the current VDOT, `runFitness`), so both are now
- *     written beside the change (`proChanges`, `appendProChange`) and count
- *     from then on.
+ *   - The calorie target's moves. The target keeps only its last value
+ *     (`adaptiveCapState`), so each move is written beside the change
+ *     (`proChanges`, `appendProChange`).
  *   - Meals the AI scan worked out, read off each meal: a photo scan is
  *     saved with the model's confidence ("high", "medium" or "low"), a typed
  *     meal Gemini read as "ai-parse" (Food.tsx, FoodAnalyzer.tsx).
@@ -43,22 +41,23 @@ import { CALORIE_UNIT } from "@/utils/formatNutrition";
 // The stored shape lives in proChange.ts, which imports nothing, because the
 // profile type in auth.tsx needs it and this module reads the profile type.
 import type { ProChange } from "./proChange";
-export type { ProChange, ProChangeKind } from "./proChange";
+export type { ProChange } from "./proChange";
 
 /** How many changes the account keeps: the target moves at most once a
- *  week (`CAP_CADENCE_DAYS`), so this holds well over a year of both. */
+ *  week (`CAP_CADENCE_DAYS`), so this holds well over a year of them. */
 export const PRO_CHANGES_KEPT = 120;
 
 function isProChange(value: unknown): value is ProChange {
   if (!value || typeof value !== "object") return false;
   const c = value as Partial<ProChange>;
   return (
-    (c.kind === "calories" || c.kind === "paces") &&
+    c.kind === "calories" &&
     typeof c.at === "string" &&
     Number.isFinite(Date.parse(c.at)) &&
     typeof c.to === "number" &&
     Number.isFinite(c.to) &&
-    (c.from === null || (typeof c.from === "number" && Number.isFinite(c.from)))
+    typeof c.from === "number" &&
+    Number.isFinite(c.from)
   );
 }
 
@@ -136,7 +135,6 @@ export type ProLine =
   | { kind: "calories"; count: number; from: number; to: number }
   | { kind: "photo_scans"; count: number }
   | { kind: "typed_scans"; count: number }
-  | { kind: "paces"; from: number | null; to: number }
   | ({ kind: "race_plan" } & ProRacePlan);
 
 function inPeriod(at: string, period: ProPeriod): boolean {
@@ -153,14 +151,13 @@ export function proReportLines(input: ProReportInput): ProLine[] {
     .filter((c) => inPeriod(c.at, input))
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 
-  const calories = changes.filter((c) => c.kind === "calories");
-  if (calories.length > 0) {
-    const first = calories[0];
+  if (changes.length > 0) {
+    const first = changes[0];
     lines.push({
       kind: "calories",
-      count: calories.length,
-      from: Math.round(first.from ?? first.to),
-      to: Math.round(calories[calories.length - 1].to),
+      count: changes.length,
+      from: Math.round(first.from),
+      to: Math.round(changes[changes.length - 1].to),
     });
   }
 
@@ -174,15 +171,6 @@ export function proReportLines(input: ProReportInput): ProLine[] {
   }
   if (photo > 0) lines.push({ kind: "photo_scans", count: photo });
   if (typed > 0) lines.push({ kind: "typed_scans", count: typed });
-
-  const paces = changes.filter((c) => c.kind === "paces");
-  if (paces.length > 0) {
-    lines.push({
-      kind: "paces",
-      from: paces[0].from,
-      to: paces[paces.length - 1].to,
-    });
-  }
 
   if (input.racePlan) lines.push({ kind: "race_plan", ...input.racePlan });
   return lines;
@@ -253,14 +241,6 @@ export function proLineWords(line: ProLine): ProLineWords {
       return {
         value: String(line.count),
         caption: `typed ${plural(line.count, "meal", "meals")} read for you`,
-      };
-    case "paces":
-      return {
-        value: String(line.to),
-        caption:
-          line.from === null || line.from <= 0
-            ? "VDOT your training paces were set from"
-            : `VDOT for your training paces, up from ${line.from}`,
       };
     case "race_plan":
       return {

@@ -110,7 +110,6 @@ function sourceFromParam(from: string | null): PaywallSource {
   if (from === "history") return "history";
   if (from === "personal_target") return "personal_target";
   if (from === "race_plan") return "race_plan";
-  if (from === "paces") return "paces";
   if (from === "settings") return "settings";
   return "upgrade_page";
 }
@@ -589,12 +588,6 @@ export default function Upgrade() {
                 return {
                   heading: "Every week of your race plan",
                   sub: "Pro continues your half marathon, marathon or ultra plan past week 1. The taper, race day and recovery are free.",
-                  feature: undefined,
-                };
-              case "paces":
-                return {
-                  heading: "Running paces that follow your fitness",
-                  sub: "Pro updates your easy, tempo, and interval paces as your runs get faster, alongside photo logging and adaptive calories.",
                   feature: undefined,
                 };
               case "trial_end":

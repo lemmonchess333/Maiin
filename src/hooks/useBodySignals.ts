@@ -21,26 +21,24 @@ import type { BodySignals } from "@/lib/readiness";
 export const BODY_SIGNALS_ASKED_KEY = "tropos-body-signals-asked";
 
 export interface UseBodySignals {
-  /** Today's sleep and heart, or null: off the phone, not yet asked, not
-   *  needed now, or still reading. */
+  /** Today's sleep and heart, or null: off the phone, not Pro, not yet
+   *  asked, or still reading. */
   signals: BodySignals | null;
-  /** On the phone, before Health has been asked. */
+  /** On the phone, for a Pro account, before Health has been asked. */
   canConnect: boolean;
   /** Ask Health to read sleep and heart, then read them. */
   connect: () => Promise<void>;
 }
 
 /**
- * Sleep and heart from Apple Health for readiness (whole-app grill Q39-Q44),
- * for every account: a word that tells someone to go easier protects them,
- * and it costs nothing to read. Read on the phone from Health's own record
- * each time Home opens on a new day; nothing is stored or sent.
+ * Sleep and heart from Apple Health for readiness (whole-app grill Q39-Q44,
+ * Q76 as recommended: these are Pro). Read on the phone from Health's own
+ * record each time Home opens on a new day; nothing is stored or sent.
  *
- * `enabled` is whether the caller needs them now: Run asks only while a
- * hard session waits to start. Off the phone, or when not enabled, this
- * reads nothing and asks nothing.
+ * `enabled` is the caller's Pro check. Off the phone, or when not enabled,
+ * this reads nothing and asks nothing.
  */
-export function useBodySignals(enabled = true): UseBodySignals {
+export function useBodySignals(enabled: boolean): UseBodySignals {
   const uid = useUid();
   const today = useLocalDateKey();
   const native = isNativePlatform();

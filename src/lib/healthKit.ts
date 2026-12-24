@@ -187,7 +187,8 @@ export async function requestStepsReadPermission(): Promise<
   }
 }
 
-/** What readiness reads from Health (whole-app grill Q39-Q43): sleep, resting heart rate and heart rate variability. Read
+/** What readiness reads from Health for a Pro account (whole-app grill
+ *  Q39-Q43): sleep, resting heart rate and heart rate variability. Read
  *  on the phone each time and never stored or sent (`bodySignals.ts`). */
 export const BODY_SIGNAL_TYPES = [
   "sleep",

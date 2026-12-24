@@ -66,9 +66,6 @@ export type PaywallSource =
   /** A half, marathon or ultra plan between its free first week and its
    *  taper: Home's run card or Train's (whole-app grill Q85, Run27 (18)). */
   | "race_plan"
-  /** The run summary's offer of faster paces to a free account (owner,
-   *  13 November 2026). */
-  | "paces"
   | "unknown";
 
 export interface PaywallEventMetadata {

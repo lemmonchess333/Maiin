@@ -900,13 +900,6 @@ describe("Upgrade — where 'not now' goes", () => {
       )
     ).toBeInTheDocument();
     cleanup();
-    renderPage("/upgrade?from=paces");
-    expect(
-      screen.getByRole("heading", {
-        name: "Running paces that follow your fitness",
-      })
-    ).toBeInTheDocument();
-    cleanup();
     renderPage("/upgrade?from=trial_end");
     expect(
       screen.getByRole("heading", { name: "Keep your Pro tools" })
