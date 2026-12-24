@@ -636,7 +636,9 @@ export interface ScheduledRunDay {
    *  `confirmedAt` is the day those runs were read. "timed" (C1): a long
    *  run by time, of a person whose pace isn't known yet. "build" (A3): a
    *  new runner's long run in the week back from a break, which starts from
-   *  the longest run of the month, `minutes`; the run is the plan's own. */
+   *  the longest run of the month, `minutes`; the run is the plan's own.
+   *  "trial" (B2): an easy run in place of a time trial, for someone still
+   *  building, who may choose to run it. */
   trainingBasis?: {
     originalTemplateId: string;
     confirmedAt: string;
@@ -647,7 +649,8 @@ export interface ScheduledRunDay {
       | "review"
       | "runs"
       | "timed"
-      | "build";
+      | "build"
+      | "trial";
     minutes?: number;
   };
 

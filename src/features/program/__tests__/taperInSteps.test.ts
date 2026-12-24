@@ -305,7 +305,9 @@ describe("the taper retains quality only when the fitted build held it", () => {
       source: "self_reported",
     }) as const;
 
-  it.each(["building", "returning"] as const)(
+  // Someone building a routine earns one faster session a week (B2), so
+  // their build holds quality; someone returning stays easy.
+  it.each(["returning"] as const)(
     "does not introduce intervals after an all-easy %s runner's build",
     (experience) => {
       for (const days of [3, 4, 6]) {
@@ -353,7 +355,7 @@ describe("the taper retains quality only when the fitted build held it", () => {
   );
 
   it("keeps the same easy taper when regenerated after the build has passed", () => {
-    const more = { runningBaseline: startingPoint("building") };
+    const more = { runningBaseline: startingPoint("returning") };
     const p = built("marathon", 16, more);
     for (const at of [12, 13, 14]) {
       const week = built("marathon", 16, more, at).weeks[0];
@@ -366,9 +368,9 @@ describe("the taper retains quality only when the fitted build held it", () => {
     for (const more of [
       {},
       { runningBaseline: startingPoint("regular") },
-      // A building runner's build now holds none: it climbs toward the
-      // marathon's longer long run all block, and a climbing runner who is
-      // not a regular one runs easy (Run24 (1)).
+      // A building runner's build holds one a week from the fifth week,
+      // while their running still climbs toward the plan's (B2).
+      { runningBaseline: startingPoint("building") },
       { ...runDays(2), runningBaseline: startingPoint("regular") },
     ]) {
       const p = built("marathon", 16, more);

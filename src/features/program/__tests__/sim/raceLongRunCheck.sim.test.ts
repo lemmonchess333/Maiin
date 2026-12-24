@@ -3,9 +3,9 @@
  * marathon seasons, read as Home reads it each day the app is opened, from
  * the plan, the profile and the runs it read then (`observeHome`).
  *
- * - The owner's marathon (`OWNER_MARATHON`, the trace): at seed 1 the
- *   long runs of four build weeks are missed while most of the rest is
- *   run, and the check opens the sheet in the last build week.
+ * - The owner's marathon (`OWNER_MARATHON`): at seed 20 the long runs at
+ *   the end of the build are missed while most of the rest is run, and the
+ *   check opens the sheet in the last build week.
  * - The reviewer's runner: the same set-up with a 10K benchmark at VDOT 27
  *   (easy about 8:30 /km), whose marathon's 180-minute ceiling holds the
  *   plan's long run to 20 km, under half the race. Going out for every run
@@ -25,7 +25,9 @@ import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
 import { OWNER_MARATHON } from "@/test/sim/runPersonas";
 import { raceTimeS } from "@/test/sim/runSeason";
 
-const SEED = 1;
+/** One in about ten seasons misses the last long runs. Seed 1 was one
+ *  until B2 changed which runs its weeks hold. */
+const SEED = 20;
 /** To the race, through its recovery and on. */
 const WEEKS = 33;
 /** Each season takes a few seconds here; CI's slowest jobs run several
@@ -96,8 +98,7 @@ describe("the weekly race check through a marathon season", () => {
   it(
     "opens in the owner's last build week, after a month without a long run",
     () => {
-      // The trace's week 22, plan week 21 of 25: one build week left, and
-      // 4 km builds to 6.
+      // Plan week 21 of 25: one build week left.
       expect(openedWeeks(checkedSeason(OWNER_MARATHON))).toEqual([
         ["2026-08-03", "build"],
       ]);

@@ -51,6 +51,31 @@ describe("current run planning explanation", () => {
     );
     expect(screen.queryByText(/Another demanding run/)).toBeNull();
   });
+  it("B2: an easy run in a time trial's place offers the trial", () => {
+    render(
+      <RunPlanPurpose
+        purpose="Easy running."
+        run={{
+          ...source,
+          templateId: "easy_40",
+          type: "easy",
+          trainingBasis: {
+            originalTemplateId: "time_trial_5k",
+            confirmedAt: "2026-09-07",
+            reason: "trial",
+          },
+        }}
+        runDays={[source]}
+      />
+    );
+    fireEvent.click(screen.getByText("Why this run"));
+    expect(
+      screen.getByText(
+        "Easy for now. If you feel ready, this can be a 3K time trial, which can set your paces: choose it under Template on this day."
+      )
+    ).toBeVisible();
+    expect(screen.queryByText(/review this in your run plan/)).toBeNull();
+  });
   it("C1: a long run by time says it is by time until a saved run gives the pace", () => {
     render(
       <RunPlanPurpose

@@ -122,19 +122,13 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   /* The owner's own set-up (R5): six run days and six lift days, a
      marathon 25 weeks out from about 3 km a run. The long run climbs a rung
      a done week from their 25 minutes, at the pace of their own runs, each
-     rung past the single-run guard (`spike`, Run23's one-rung steps). The
-     marathon read whole (R1) gives a benchmark 5 VDOT under them
-     (`derived-low`). It waits for them to accept it, so it sets no paces,
-     and the run summary judges no run against it: it no longer calls
-     their recovery runs too fast.
+     rung past the single-run guard (`spike`, Run23's one-rung steps). On
+     25 minutes a week the plan runs two or three of the six days to begin
+     with (B2), so the long run is a large share of them (`long-share`).
+     From the build it holds one faster session a week, whose time trials
+     keep their paces with them, and the taper keeps its long runs.
      Six lift days leave a major group out of some weeks
-     (`lift:acsm-coverage`). With the rolling base before its 20-week block
-     (Run24 (3)) and the block's sizes kept (`RaceBlockInputs`), the build
-     holds a 20 km long run, which this runner skips, so the taper's reduced
-     long runs (14 and 12 km) are past the 50 minutes their own running has
-     climbed to, and the starting point's fit makes each an easy run of
-     those minutes (a 6 km long run takes 51 at their pace): no long run in
-     the two weeks before race week (`taper-long`). With the race build's
+     (`lift:acsm-coverage`). With the race build's
      leg trim on by default (Eng1 call 4), their Romanian deadlift no longer
      stalls. */
   /* Run26 (2): a 50K over hills on four runs and about five hours a week,
@@ -158,18 +152,15 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      and its Romanian deadlift stall is gone from it. With calls 3, 4 and 9
      together, the race week's one lift is a push day, not the squat day:
      that week leaves the quads and posterior chain out instead of the
-     chest and shoulders (`lift:acsm-coverage`), and with no race-week
-     squat at half weight to break it, the squat's 87.5 kg × 10, held
-     through the trimmed build, the taper and the weeks after the race,
-     reads as one run of held weeks (`lift:stall:squat`). */
+     chest and shoulders (`lift:acsm-coverage`). B2's weeks move which days
+     are missed: some weeks leave the chest out too, and the squat's run of
+     held weeks no longer shows. */
   "owner-marathon": [
-    "derived-low",
+    "lift:acsm-coverage:chest",
     "lift:acsm-coverage:posterior",
     "lift:acsm-coverage:quads",
-    "lift:stall:squat",
     "long-share",
     "spike",
-    "taper-long",
     "volume-jump",
   ],
 };

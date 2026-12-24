@@ -130,7 +130,7 @@ describe("the starting point is where the plan starts, and it climbs (R5, R6)", 
     );
   });
 
-  it("keeps a regular runner's tempo while their running builds, and turns a building runner's easy", () => {
+  it("keeps a regular runner's tempo while their running builds, and a building runner's to one a week after four easy ones", () => {
     const at = (experience: RunningBaseline["experience"]) =>
       ownerPlan({
         ...OWNER,
@@ -144,10 +144,14 @@ describe("the starting point is where the plan starts, and it climbs (R5, R6)", 
       runs.filter((run) => run.type === "tempo" || run.type === "intervals");
     expect(quality(at("regular")).length).toBeGreaterThan(0);
     const building = at("building");
-    // Easy while the start still holds the week under the plan's...
-    expect(quality(building.filter((run) => run.date! < "2027-01-01"))).toEqual(
+    // Easy for the first four weeks, then one faster session a week while
+    // the start still holds the week under the plan's (B2).
+    expect(quality(building.filter((run) => run.date! < "2026-11-30"))).toEqual(
       []
     );
+    const held = quality(building.filter((run) => run.date! < "2027-01-01"));
+    expect(held.length).toBeGreaterThan(0);
+    expect(new Set(held.map((run) => run.weekKey)).size).toBe(held.length);
   });
 
   it("a lower report the person confirms caps the plan", () => {

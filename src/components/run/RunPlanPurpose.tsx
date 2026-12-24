@@ -57,14 +57,17 @@ export default function RunPlanPurpose({
       <RunAbout about={about} why={purpose} />
       {fittedTo && (
         <p className="text-sm text-muted-foreground leading-relaxed mt-2">
-          {fittedTo === "experience"
-            ? "Easy running while your running builds towards the plan."
-            : fittedTo === "review"
-              ? "Easy running is in place until you review your current training."
-              : fittedTo === "runs"
-                ? "Shorter for now: the long run builds a step after each week you run."
-                : "Shorter for now: the plan builds a step a week from the running you gave."}{" "}
-          You can review this in your run plan settings.
+          {fittedTo === "trial"
+            ? "Easy for now. If you feel ready, this can be a 3K time trial, which can set your paces: choose it under Template on this day."
+            : fittedTo === "experience"
+              ? "Easy running while your running builds towards the plan."
+              : fittedTo === "review"
+                ? "Easy running is in place until you review your current training."
+                : fittedTo === "runs"
+                  ? "Shorter for now: the long run builds a step after each week you run."
+                  : "Shorter for now: the plan builds a step a week from the running you gave."}
+          {fittedTo !== "trial" &&
+            " You can review this in your run plan settings."}
         </p>
       )}
       {timeLimit && (

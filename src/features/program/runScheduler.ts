@@ -2,6 +2,7 @@ import {
   climbFromDone,
   doneRungOf,
   fitWeekToRunningBaseline,
+  readyForOneFaster,
   isRunningBaseline,
   runningClimb,
   timedLongRun,
@@ -32,6 +33,7 @@ import {
   backToBackId,
   BASE_LIGHT_TEMPLATE_IDS,
   DESCENT_BASE_LIGHT_TEMPLATE_IDS,
+  isLongRunTemplate,
   racePaceLongTemplateId,
   RUN_TEMPLATES,
   TIME_ON_FEET_LONG_MINUTES,
@@ -3557,15 +3559,16 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             longRunDayOf(limited, weekKey)
           )
         : null;
+    const climbOptions = (from: typeof done) => ({
+      easyPaceSPerKm: climbPace,
+      atRacePace: !!input.easyPaceSPerKm,
+      timeOnFeet: ladder.inTime,
+      isStepBack: isStepBackWeek,
+      done: from,
+    });
     const climbTo = (from: typeof done) =>
       baseline && weekKey
-        ? runningClimb(baseline, weekKey, {
-            easyPaceSPerKm: climbPace,
-            atRacePace: !!input.easyPaceSPerKm,
-            timeOnFeet: ladder.inTime,
-            isStepBack: isStepBackWeek,
-            done: from,
-          })
+        ? runningClimb(baseline, weekKey, climbOptions(from))
         : null;
     const lately = done && weekKey ? returning.doneLately(weekKey, done) : null;
     const climb = climbTo(lately && lately.week);
@@ -3574,9 +3577,21 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       baseline,
       climb,
       climbPace,
-      // A taper or race week cuts its running (deep dive D13).
-      isCuttingWeek,
-      !!lately && !!weekKey && returning.sparesSessions(weekKey)
+      {
+        // A taper or race week cuts its running (deep dive D13).
+        cutting: isCuttingWeek,
+        ready:
+          !!baseline &&
+          !!weekKey &&
+          readyForOneFaster(
+            baseline,
+            weekKey,
+            wholeWeeksBetween(blockWeekZero, weekKey) + preBlock,
+            climbOptions(lately && lately.week)
+          ),
+        sparesSessions:
+          !!lately && !!weekKey && returning.sparesSessions(weekKey),
+      }
     );
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a starting point's
@@ -3642,9 +3657,10 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
             readOn: runsReadOn,
           })
         : given;
-    return said.map((row, index) => {
+    return said.map((row) => {
       const rd =
-        row === week[index]
+        // A fit may give a run up (B2), which moves the rest along.
+        week.includes(row)
           ? row
           : { ...row, id: generateScheduledRunId(row, row.weekKey!) };
       return HARD_RUN_TYPES.has(rd.type) && bothDays.has(rd.dayIndex)
@@ -3716,11 +3732,13 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       // the ramp's size held to no more than the medium-long was; with no
       // easy run at all, the ramp's sizes stand.
       const easy = planned
-        .map((run, i) => ({
-          run,
-          planned: minutesOf(run),
-          held: minutesOf(week[i]),
-        }))
+        .flatMap((run) => {
+          // A run the fit gave up (B2) was not held.
+          const kept = week.find((day) => day.dayIndex === run.dayIndex);
+          return kept
+            ? [{ run, planned: minutesOf(run), held: minutesOf(kept) }]
+            : [];
+        })
         // Run26 (2): an ultra's back-to-back run is the weekend's, not
         // the week's medium-long; the taper keeps none.
         .filter(
@@ -3937,7 +3955,9 @@ function plannedWeekMinutes(
  * A week held to `capMinutes` (Run24 (6)'s weekly hold, and a rolling
  * week's horizon): its easy runs give way, the longest first, a tier at a
  * time, never under the base 30. The long run and the quality stay, and so
- * does the run on `longDay`, a new runner's long run by time (A3).
+ * do the run on `longDay`, a new runner's long run by time (A3), and an easy
+ * run a starting point put in the long run's place (B2): in a week of two
+ * runs it was the one to give way, 50 minutes to 30.
  */
 function easeEasyRunsUnder(
   week: ScheduledRunDay[],
@@ -3954,7 +3974,14 @@ function easeEasyRunsUnder(
       .map((run, i) => ({ run, i, tier: easyTierBelow(run.templateId) }))
       .filter(
         ({ run, tier }) =>
-          run.type === "easy" && tier !== null && run.dayIndex !== longDay
+          run.type === "easy" &&
+          tier !== null &&
+          run.dayIndex !== longDay &&
+          !isLongRunTemplate(
+            RUN_TEMPLATES.find(
+              (t) => t.id === run.trainingBasis?.originalTemplateId
+            )
+          )
       )
       .sort(
         (a, b) =>
@@ -4798,15 +4825,16 @@ export function generateRollingPlan(
             longRunDayOf(limited, weekKey)
           )
         : null;
+    const climbOptions = (from: typeof done) => ({
+      easyPaceSPerKm: climbPace,
+      atRacePace: !!input.easyPaceSPerKm,
+      isStepBack: (key: string) =>
+        stepsBack(wholeWeeksBetween(weekKeyOf(0), key)),
+      done: from,
+    });
     const climbTo = (from: typeof done) =>
       baseline && weekKey
-        ? runningClimb(baseline, weekKey, {
-            easyPaceSPerKm: climbPace,
-            atRacePace: !!input.easyPaceSPerKm,
-            isStepBack: (key) =>
-              stepsBack(wholeWeeksBetween(weekKeyOf(0), key)),
-            done: from,
-          })
+        ? runningClimb(baseline, weekKey, climbOptions(from))
         : null;
     const lately = done && weekKey ? returning.doneLately(weekKey, done) : null;
     const climb = climbTo(lately && lately.week);
@@ -4815,8 +4843,19 @@ export function generateRollingPlan(
       baseline,
       climb,
       climbPace,
-      false,
-      !!lately && !!weekKey && returning.sparesSessions(weekKey)
+      {
+        ready:
+          !!baseline &&
+          !!weekKey &&
+          readyForOneFaster(
+            baseline,
+            weekKey,
+            k,
+            climbOptions(lately && lately.week)
+          ),
+        sparesSessions:
+          !!lately && !!weekKey && returning.sparesSessions(weekKey),
+      }
     );
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a race block's does
@@ -4862,11 +4901,10 @@ export function generateRollingPlan(
             readOn: runsReadOn,
           })
         : given;
-    return said.map((row, index) => {
-      const rd =
-        row === planned[index]
-          ? row
-          : { ...row, id: generateScheduledRunId(row, row.weekKey!) };
+    return said.map((row) => {
+      const rd = planned.includes(row)
+        ? row
+        : { ...row, id: generateScheduledRunId(row, row.weekKey!) };
       return HARD_RUN_TYPES.has(rd.type) && bothDays.has(rd.dayIndex)
         ? { ...rd, clashesWithLift: true }
         : rd;

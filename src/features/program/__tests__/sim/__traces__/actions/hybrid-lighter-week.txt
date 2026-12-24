@@ -62,54 +62,54 @@ w12 2026-05-25  build, plan week 12 of 16  counted 3/4  plan 213 min, long 14.0 
   week    174 min · 28.3 km · easy 88% · longest ×0.88 the month's
   runner  VDOT 40.33 · fitness 192 min · easy own 5:58–6:43, prescribed 5:59–6:44
 w13 2026-06-01  build, plan week 13 of 16  counted 2/4  plan 209 min, long 14.0 km, quality 1
-  planned Tue:easy_40 · Wed:progression_40 · Sat:easy_40_strides · Sun:long_14k
-  ran     Tue easy_40 6.3 km/40 min 6:21 [on target] · Wed progression_40 6.7 km/40 min 6:00 [on target] INJURY short
-  week    80 min · 13.0 km · easy 88% · longest ×0.42 the month's
-  runner  VDOT 39.85 · fitness 175 min · easy own 5:57–6:41, prescribed 5:59–6:44
-  · 2026-06-03: short injury on progression_40
+  planned Tue:easy_40 · Wed:progression_50 · Sat:easy_30_strides · Sun:long_14k
+  ran     Tue easy_40 6.3 km/40 min 6:21 [on target] · Wed progression_50 8.4 km/50 min 5:56 [on target] INJURY short
+  week    90 min · 14.7 km · easy 83% · longest ×0.53 the month's
+  runner  VDOT 39.89 · fitness 176 min · easy own 5:57–6:41, prescribed 5:59–6:44
+  · 2026-06-03: short injury on progression_50
 w14 2026-06-08  taper, plan week 14 of 16  counted 4/4  plan 183 min, long 12.0 km, quality 1
   planned Tue:easy_40 · Wed:sharpener_half · Sat:easy_30 · Sun:long_12k
   ran     Tue easy_40 6.4 km/40 min 6:14 [on target] · Wed sharpener_half 6.6 km/37 min 5:35 [on target] · Sat easy_30 4.8 km/30 min 6:13 [on target] · Sun long_12k 12.0 km/76 min 6:21 [on target]
   week    183 min · 29.9 km · easy 89% · longest ×0.75 the month's
-  runner  VDOT 39.92 · fitness 177 min · easy own 6:01–6:46, prescribed 5:59–6:44
+  runner  VDOT 39.96 · fitness 178 min · easy own 6:01–6:46, prescribed 5:59–6:44
 w15 2026-06-15  taper, plan week 15 of 16  counted 4/4  plan 127 min, long 0.0 km, quality 1
   planned Tue:easy_30 · Wed:sharpener_half · Sat:easy_30 · Sun:easy_30
-  ran     Tue easy_30 4.8 km/30 min 6:15 [on target] · Wed sharpener_half 6.5 km/37 min 5:41 [on target] (target too fast) · Sat easy_30 4.8 km/30 min 6:19 [on target] · Sun easy_30 4.8 km/30 min 6:17 [on target]
-  week    127 min · 20.8 km · easy 84% · longest ×0.47 the month's
-  runner  VDOT 39.72 · fitness 170 min · easy own 6:01–6:46, prescribed 5:59–6:44
+  ran     Tue easy_30 4.8 km/30 min 6:15 [on target] · Wed sharpener_half 6.5 km/37 min 5:41 [on target] (target too fast) · Sat easy_30 4.8 km/30 min 6:18 [on target] · Sun easy_30 4.8 km/30 min 6:16 [on target]
+  week    127 min · 20.9 km · easy 84% · longest ×0.47 the month's
+  runner  VDOT 39.75 · fitness 171 min · easy own 6:01–6:46, prescribed 5:59–6:44
 w16 2026-06-22  recovery, plan week 16 of 16  counted 4/4  plan 194 min, long 0.0 km, quality 0
   planned Tue:easy_20 · Wed:easy_20 · Sat:easy_20 · Sun:half_race
-  ran     Tue easy_20 3.2 km/20 min 6:18 [on target] · Wed easy_20 3.1 km/20 min 6:22 [on target] · Sat easy_20 3.2 km/20 min 6:21 [on target] · Sun half_race 21.1 km/110 min 5:14 [on target] finish 1:50:30
+  ran     Tue easy_20 3.2 km/20 min 6:17 [on target] · Wed easy_20 3.1 km/20 min 6:22 [on target] · Sat easy_20 3.2 km/20 min 6:21 [on target] · Sun half_race 21.1 km/110 min 5:14 [on target] finish 1:50:25
   week    170 min · 30.6 km · easy 35% · longest ×1.51 the month's
-  runner  VDOT 39.91 · fitness 177 min · easy own 6:04–6:49, prescribed 5:59–6:44
+  runner  VDOT 39.94 · fitness 178 min · easy own 6:03–6:49, prescribed 5:59–6:44
   · 2026-06-28: server entered recovery until 2026-07-19
 w17 2026-06-29  recovery, plan week 16 of 16  counted 0/1  plan 20 min, long 0.0 km, quality 0
   planned Sat:easy_20
   week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
-  runner  VDOT 39.09 · fitness 150 min
+  runner  VDOT 39.12 · fitness 150 min
 w18 2026-07-06  recovery, plan week 16 of 16  counted 3/3  plan 80 min, long 0.0 km, quality 0
   planned Tue:easy_20 · Sat:easy_30 · Sun:easy_30
   ran     Tue easy_20 3.1 km/20 min 6:24 [on target] · Sat easy_30 4.7 km/30 min 6:23 [on target] · Sun easy_30 4.7 km/30 min 6:21 [on target]
   week    80 min · 12.6 km · easy 100% · longest ×0.22 the month's
-  runner  VDOT 38.76 · fitness 139 min · easy own 6:08–6:54, prescribed 5:59–6:44
+  runner  VDOT 38.78 · fitness 140 min · easy own 6:08–6:54, prescribed 5:59–6:44
 w19 2026-07-13  recovery, plan week 16 of 16  counted 4/4  plan 140 min, long 0.0 km, quality 0
   planned Tue:easy_30 · Wed:easy_30 · Sat:easy_40 · Sun:easy_40
-  ran     Tue easy_30 4.6 km/30 min 6:31 [on target] · Wed easy_30 4.7 km/30 min 6:24 [on target] · Sat easy_40 6.2 km/40 min 6:27 [on target] · Sun easy_40 6.1 km/40 min 6:34 [on target]
+  ran     Tue easy_30 4.6 km/30 min 6:31 [on target] · Wed easy_30 4.7 km/30 min 6:24 [on target] · Sat easy_40 6.2 km/40 min 6:27 [on target] · Sun easy_40 6.1 km/40 min 6:33 [on target]
   week    140 min · 21.6 km · easy 100% · longest ×0.29 the month's
-  runner  VDOT 38.78 · fitness 140 min · easy own 6:08–6:54, prescribed 5:59–6:44
+  runner  VDOT 38.79 · fitness 140 min · easy own 6:08–6:54, prescribed 5:59–6:44
 w20 2026-07-20  no plan  counted 0/0  plan 0 min, long 0.0 km, quality 0
   week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
-  runner  VDOT 38.03 · fitness 118 min
+  runner  VDOT 38.05 · fitness 119 min
   · 2026-07-26: server ended recovery
 w21 2026-07-27  no plan  counted 0/0  plan 0 min, long 0.0 km, quality 0
   week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
-  runner  VDOT 37.36 · fitness 100 min
+  runner  VDOT 37.37 · fitness 101 min
 w22 2026-08-03  no plan  counted 0/0  plan 0 min, long 0.0 km, quality 0
   week    0 min · 0.0 km · easy -% · longest ×0.00 the month's
-  runner  VDOT 36.74 · fitness 85 min
+  runner  VDOT 36.76 · fitness 85 min
 
-runs 65 · counted 65 of the 65 planned · injuries 1 · VDOT 40.0 → 36.74
-race 2026-06-28 half_race 1:50:30 at VDOT 39.32
+runs 65 · counted 65 of the 65 planned · injuries 1 · VDOT 40.0 → 36.76
+race 2026-06-28 half_race 1:50:25 at VDOT 39.35
 
 hybrid-lighter-week · seed 1 · base model · 22 weeks from 2026-03-09 · sessions fitted to 60 minutes
 
@@ -221,7 +221,7 @@ w13 2026-06-01  plan week 13 deload (race: build)  3/3 sessions  44–46 min
   overhead-press  plan 42.5 × 9 × 2  1RM 52.0 logged 53.8  42.5×[8,6] hold
   sets/days: Chest 6/3 · FrontDelts 6/3 · RearDelts 6/3 · Triceps 6/3 · Lats 6/3 · UpperBack 6/2 · LowerBack 4/2 · Biceps 8/3 · Quads 6/3 · Hamstrings 10/3 · Glutes 10/3 · Calves 4/2 · Abs 2/1
   · 2026-06-01: took a lighter week after 3 misses
-  · 2026-06-03: short injury on progression_40
+  · 2026-06-03: short injury on progression_50
 
 w14 2026-06-08  plan week 14 deload (race: taper)  3/3 sessions  44–46 min
   squat           plan 85 × 11 × 2  1RM 108.0 logged 116.2  85×[11,11] hold | 85×[10,10] hold

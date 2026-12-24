@@ -97,6 +97,7 @@ import {
   raceRunDaysNote,
   raceTargetVerdict,
 } from "@/lib/raceGoalPlanner";
+import { runDaysForNowLine } from "@/lib/runDaysForNow";
 import { raceGoalEntry, type RaceGoalEntry } from "@/lib/raceGoalEntry";
 import {
   droppedRaceNotice,
@@ -942,6 +943,17 @@ export default function RunPlanSettings({
     ]
   );
 
+  // B2: the runs a week of few minutes fits, under the days control.
+  const runDaysNote = runDaysForNowLine({
+    runningBaseline:
+      runMode === "race_prep" ? draftBaseline : saved.runningBaseline,
+    runDays: weeklyRunDays,
+    today,
+    easyPaceSPerKm: planningEasyPaceSPerKm(profile.runFitness),
+    recentRuns: recentRunsDone,
+    newRunnerUntil,
+  });
+
   const raceDateInvalid =
     runMode === "race_prep" && (!raceTargetDate || raceTargetDate < today);
 
@@ -1652,55 +1664,63 @@ export default function RunPlanSettings({
           {/* ── Run days / week (race prep and a plan with no race date;
           freeform has no schedule) ── */}
           {(runMode === "race_prep" || runMode === "rolling") && (
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <SectionHeading size="compact">Run days / week</SectionHeading>
-                {liftDays + weeklyRunDays > 7 && (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    <span className="font-mono tabular-nums">{liftDays}</span>{" "}
-                    lift and{" "}
-                    <span className="font-mono tabular-nums">
-                      {weeklyRunDays}
-                    </span>{" "}
-                    run days, so some days hold both.
-                  </p>
-                )}
-                {runMode === "race_prep" &&
-                  raceRunDaysNote(raceDistance, weeklyRunDays) && (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <SectionHeading size="compact">
+                    Run days / week
+                  </SectionHeading>
+                  {liftDays + weeklyRunDays > 7 && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {raceRunDaysNote(raceDistance, weeklyRunDays)}
+                      <span className="font-mono tabular-nums">{liftDays}</span>{" "}
+                      lift and{" "}
+                      <span className="font-mono tabular-nums">
+                        {weeklyRunDays}
+                      </span>{" "}
+                      run days, so some days hold both.
                     </p>
                   )}
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <IconButton
-                  variant="secondary"
-                  aria-label="Decrease run days"
-                  icon={<Minus className="size-4" />}
-                  onClick={() => {
-                    haptic();
-                    setWeeklyRunDays((n) => Math.max(minRunDays, n - 1));
-                  }}
-                  disabled={weeklyRunDays <= minRunDays}
-                  /* px, not rem: a control keeps its size with larger text,
+                  {runMode === "race_prep" &&
+                    raceRunDaysNote(raceDistance, weeklyRunDays) && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {raceRunDaysNote(raceDistance, weeklyRunDays)}
+                      </p>
+                    )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <IconButton
+                    variant="secondary"
+                    aria-label="Decrease run days"
+                    icon={<Minus className="size-4" />}
+                    onClick={() => {
+                      haptic();
+                      setWeeklyRunDays((n) => Math.max(minRunDays, n - 1));
+                    }}
+                    disabled={weeklyRunDays <= minRunDays}
+                    /* px, not rem: a control keeps its size with larger text,
                  so the heading beside it keeps the row (largeText). */
-                  className="size-[44px] rounded-lg"
-                />
-                <span className="font-mono tabular-nums text-sm font-semibold min-w-[1.5rem] text-center">
-                  {weeklyRunDays}
-                </span>
-                <IconButton
-                  variant="secondary"
-                  aria-label="Increase run days"
-                  icon={<Plus className="size-4" />}
-                  onClick={() => {
-                    haptic();
-                    setWeeklyRunDays((n) => Math.min(7, n + 1));
-                  }}
-                  disabled={weeklyRunDays >= 7}
-                  className="size-[44px] rounded-lg"
-                />
+                    className="size-[44px] rounded-lg"
+                  />
+                  <span className="font-mono tabular-nums text-sm font-semibold min-w-[1.5rem] text-center">
+                    {weeklyRunDays}
+                  </span>
+                  <IconButton
+                    variant="secondary"
+                    aria-label="Increase run days"
+                    icon={<Plus className="size-4" />}
+                    onClick={() => {
+                      haptic();
+                      setWeeklyRunDays((n) => Math.min(7, n + 1));
+                    }}
+                    disabled={weeklyRunDays >= 7}
+                    className="size-[44px] rounded-lg"
+                  />
+                </div>
               </div>
+              {/* Under the row, not in its narrow column (largeText). */}
+              {runDaysNote && (
+                <p className="text-xs text-muted-foreground">{runDaysNote}</p>
+              )}
             </div>
           )}
 

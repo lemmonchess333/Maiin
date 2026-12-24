@@ -11,6 +11,7 @@ import {
 } from "@/features/program/rollingPlan";
 import { resolveRunCoverPhoto } from "@/lib/planPhotos";
 import PlanCardRow from "./PlanCardRow";
+import { planRunDaysLine } from "@/lib/runDaysForNow";
 import RollingWeeksAhead from "./RollingWeeksAhead";
 
 /**
@@ -38,6 +39,12 @@ export default function RollingPlanCard({
   /** Opens Adjust this week, as the race card's row does (D1). */
   onAdjustWeek: () => void;
 }) {
+  const runDaysLine = planRunDaysLine({
+    profile,
+    programState,
+    recentRuns,
+    today,
+  });
   const cover = resolveRunCoverPhoto({ rollingGoal: goal });
   return (
     <Card
@@ -71,6 +78,9 @@ export default function RollingPlanCard({
       <p className="text-sm text-muted-foreground">
         {ROLLING_GOAL_LINES[goal]}
       </p>
+      {runDaysLine && (
+        <p className="text-sm text-muted-foreground">{runDaysLine}</p>
+      )}
       <RollingWeeksAhead
         profile={profile}
         programState={programState}

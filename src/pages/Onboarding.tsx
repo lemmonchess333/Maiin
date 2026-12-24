@@ -78,6 +78,7 @@ import {
   MIN_RACE_RUN_DAYS,
   raceRunDaysNote,
 } from "@/lib/raceGoalPlanner";
+import { runDaysForNowLine } from "@/lib/runDaysForNow";
 import {
   adoptSignedOutDraft,
   clearSignedOutDraft,
@@ -1163,6 +1164,14 @@ export default function Onboarding() {
   // Run21 (5): a long run's minutes at a confirmed easy pace, the one the
   // plan itself uses: a race typed here is the benchmark the save keeps.
   const easyPaceSPerKm = planningEasyPaceSPerKm(planRunFitness);
+  // B2: the runs a week of few minutes fits, under the days control.
+  const runDaysNote = runDaysForNowLine({
+    runningBaseline: planRunningBaseline,
+    runDays: weeklyRunDays,
+    today: currentDate,
+    easyPaceSPerKm,
+    newRunnerUntil: newRunnerUntil(runFrequency, currentDate),
+  });
   const intervalPaceSPerKm = plannedIntervalPaceSPerKm(planRunFitness);
   // C1: a long run's minutes on a card, at the pace the plan sizes it at:
   // that one, or the longest run's typed here.
@@ -2360,6 +2369,11 @@ export default function Onboarding() {
                           }
                         />
                       </label>
+                      {runDaysNote && (
+                        <p className="text-sm text-muted-foreground">
+                          {runDaysNote}
+                        </p>
+                      )}
                       {runningNowFields}
                     </div>
                   )}
@@ -2382,6 +2396,11 @@ export default function Onboarding() {
                           }
                         />
                       </label>
+                      {runDaysNote && (
+                        <p className="text-sm text-muted-foreground">
+                          {runDaysNote}
+                        </p>
+                      )}
                       <SegmentedControl<RoadRaceDistance>
                         ariaLabel="Race distance"
                         value={

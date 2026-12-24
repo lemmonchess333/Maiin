@@ -17,6 +17,7 @@ import {
 } from "@/lib/workoutTemplates";
 import { shorteningRank } from "@/lib/planDeloadWeek";
 import { isLongestRunKm, statedPaceSPerKm } from "@/lib/sizingPace";
+import { BEGINNER_QUALITY_RUN_MINUTES } from "./newRunner";
 import { firstFullWeekKey } from "./runPlanTiming";
 import { plannedRunMinutes } from "./runTimeLimits";
 import { fitsPace } from "./sessionDose";
@@ -398,33 +399,132 @@ const RECENT_REPORT_WEEKS = 4;
  *  Tropos heuristic for a pace's day-to-day spread. */
 export const DONE_RUNG_SHARE = 0.95;
 
+/** The shortest run a fit cuts to: a taper's (deep dive D13), and any
+ *  week's, which runs fewer days instead (B2). A Tropos heuristic. */
+const SHORTEST_RUN_MINUTES = 20;
+
+/** B2: how many weeks of a plan someone building a routine runs before one
+ *  faster session may join a week their climb still holds. A Tropos
+ *  heuristic, the shorter end of the four to six weeks a new runner has. */
+const EASY_WEEKS_FIRST = 4;
+
+/**
+ * B2: whether someone building a routine is ready for one faster session a
+ * week in a week the climb still holds under the plan's: four weeks into the
+ * plan, with a run of 40 minutes behind them
+ * (`BEGINNER_QUALITY_RUN_MINUTES`). It went by the climb alone, which the
+ * plan's days set: 90 minutes a week got a faster session in ten weeks of a
+ * 12-week 10K plan on three days, two on four and none on five.
+ */
+export function readyForOneFaster(
+  baseline: RunningBaseline,
+  weekKey: string,
+  /** Whole weeks of the plan before this one. */
+  weeksIn: number,
+  options: Parameters<typeof runningClimb>[2] = {}
+): boolean {
+  return (
+    baseline.experience === "building" &&
+    weeksIn >= EASY_WEEKS_FIRST &&
+    longestRunBefore(baseline, weekKey, options) >=
+      BEGINNER_QUALITY_RUN_MINUTES * DONE_RUNG_SHARE
+  );
+}
+
+/** The longest run done before a week, in minutes: the saved runs' where they
+ *  are known (`done`), else where the climb had come by then, as if
+ *  followed. The two weeks before are asked, as one may be a step-back. */
+function longestRunBefore(
+  baseline: RunningBaseline,
+  weekKey: string,
+  options: Parameters<typeof runningClimb>[2] = {}
+): number {
+  if (options.done) return options.done.longestMinutes ?? 0;
+  return Math.max(
+    ...[1, 2].map(
+      (back) =>
+        runningClimb(
+          baseline,
+          localDateString(addLocalDays(parseLocalDate(weekKey), -7 * back)),
+          options
+        ).longestMinutes
+    )
+  );
+}
+
+/** Of a week's runs, the one to give up first so the rest keep the most room
+ *  between them, the week taken round from Sunday to Monday; then the latest.
+ *  Its index, null with none to give up. */
+function mostCrowdedRun(
+  week: readonly ScheduledRunDay[],
+  mayGo: (row: ScheduledRunDay) => boolean
+): number | null {
+  const gapsWithout = (index: number): number[] => {
+    const days = week
+      .filter((_, i) => i !== index)
+      .map((row) => row.dayIndex)
+      .sort((a, b) => a - b);
+    return days
+      .map((day, i) => (days[i + 1] ?? days[0] + 7) - day)
+      .sort((a, b) => a - b);
+  };
+  let best: { index: number; gaps: number[] } | null = null;
+  week.forEach((row, index) => {
+    if (!mayGo(row)) return;
+    const gaps = gapsWithout(index);
+    const differs = best
+      ? gaps.findIndex((gap, i) => gap !== best!.gaps[i])
+      : 0;
+    if (!best || differs < 0 || gaps[differs] > best.gaps[differs])
+      best = { index, gaps };
+  });
+  return best === null ? null : (best as { index: number }).index;
+}
+
 /**
  * Fit a week of generated runs to how far the person's running has climbed
  * (`runningClimb`). Each run takes at most the climb's longest run, and the
  * runs besides the long run at most the climb's minutes for them, so the
- * long run keeps its rung. Floors bind honestly: no day is deleted to make
- * the total appear to fit. Saved work, run-walk sessions and the race are left as
- * they are. Someone building a routine or returning after a break runs easy
- * while the climb still holds their week under the plan's; once it doesn't,
+ * long run keeps its rung. The minutes come out of the easy runs first, the
+ * longest first, so the week keeps one faster session (B2): it came out of
+ * the longest run of the weekday, which was the session, so each day more
+ * someone offered took faster running away. Saved work, run-walk sessions
+ * and the race are left as they are.
+ *
+ * Someone building a routine runs easy while the climb still holds their
+ * week under the plan's: strides stay once an easy run is 30 minutes, and
+ * one faster session once they are `ready` (`readyForOneFaster`). Someone
+ * returning after a break has neither. Once the climb doesn't hold the week,
  * the plan's own sessions stand.
+ *
+ * A week without the minutes for 20 on every day runs fewer days instead,
+ * two at least (B2): 60 minutes on five days is three runs of 20, not one of
+ * 20 and four of 10. The days come back as the climb goes on. A floor still
+ * binds honestly: the total may stand over the climb's.
  */
-/** The shortest run a taper or race week's fit cuts to (deep dive D13). */
-const CUTTING_FLOOR_MINUTES = 20;
-
 export function fitWeekToRunningBaseline(
   week: ScheduledRunDay[],
   baseline: RunningBaseline | null | undefined,
   climb: RunningClimbWeek | null,
   easyPaceSPerKm?: number | null,
-  /** A taper or race week (deep dive D13): its weekday runs keep only
-   *  their own minutes, not the long run's as well, so the week cuts its
-   *  running rather than moving the long run's minutes onto the weekdays. */
-  cutting = false,
-  /** A week for a runner back from a break (`OnReturn.sparesSessions`): its
-   *  easy runs come down to `CUTTING_FLOOR_MINUTES` before a session goes.
-   *  A 10K runner on three runs lost the sharpener before her race to a week
-   *  off a month earlier, over ten minutes of easy running. */
-  sparesSessions = false
+  {
+    cutting = false,
+    ready = false,
+    sparesSessions = false,
+  }: {
+    /** A taper or race week (deep dive D13): its weekday runs keep only
+     *  their own minutes, not the long run's as well, so the week cuts its
+     *  running rather than moving the long run's minutes onto the weekdays. */
+    cutting?: boolean;
+    /** `readyForOneFaster`: a held week keeps one faster session. */
+    ready?: boolean;
+    /** A week for a runner back from a break (`OnReturn.sparesSessions`):
+     *  its easy runs come down to `SHORTEST_RUN_MINUTES` before any session
+     *  goes, and its taper's sharpener stays. A 10K runner on three runs
+     *  lost the sharpener before her race to a week off a month earlier,
+     *  over ten minutes of easy running. */
+    sparesSessions?: boolean;
+  } = {}
 ): ScheduledRunDay[] {
   if (!isRunningBaseline(baseline) || !climb) return week;
   const templateOf = (id: string) => RUN_TEMPLATES.find((t) => t.id === id);
@@ -458,7 +558,7 @@ export function fitWeekToRunningBaseline(
   // moved onto the weekdays.
   const noLongRun = !week.some((row) => fitted(row) && isLongRow(row));
   /** A taper or race week with no long run: its weekday runs keep their
-   *  own minutes, cut to no shorter than `CUTTING_FLOOR_MINUTES`. */
+   *  own minutes, cut to no shorter than `SHORTEST_RUN_MINUTES`. */
   const cutsWeekdays = cutting && noLongRun;
   const otherMinutes =
     climb.otherMinutes + (noLongRun && !cutting ? climb.longestMinutes : 0);
@@ -472,6 +572,24 @@ export function fitWeekToRunningBaseline(
     runMinutes(week.filter((row) => fitted(row) && !isLongRow(row))) >
       otherMinutes;
   const easyOnly = building && baseline.experience !== "regular";
+  const isSession = (t: RunTemplate | undefined) =>
+    t?.type === "tempo" || t?.type === "intervals";
+  // B2: the faster session a held week keeps, a time trial before any other,
+  // else the longest.
+  let kept: number | null = null;
+  if (!easyOnly || ready)
+    week.forEach((row, index) => {
+      const t = templateFor(row);
+      if (!t || !isSession(t) || !fitted(row)) return;
+      const best = kept === null ? undefined : templateFor(week[kept]);
+      const trial = (x: RunTemplate) => Number(Boolean(x.config.timeTrial));
+      if (
+        !best ||
+        trial(t) > trial(best) ||
+        (trial(t) === trial(best) && minutes(t) > minutes(best))
+      )
+        kept = index;
+    });
   const replace = (
     row: ScheduledRunDay,
     t: RunTemplate,
@@ -538,26 +656,51 @@ export function fitWeekToRunningBaseline(
       ).sort((a, b) => minutes(b) - minutes(a))[0]
     );
   };
-  let rows = week.map((row) => {
+  const shortTrial = RUN_TEMPLATES.find((t) => t.id === "time_trial_3k")!;
+  const rows = week.map((row, index) => {
     const original = templateFor(row);
     if (!fitted(row) || !original) return row;
-    // Faster running: a tempo, intervals or strides. A long run is run
-    // easy, and climbs as a long run.
+    // A long run is run easy, and climbs as a long run.
     const faster =
-      (original.type !== "easy" && original.type !== "long") ||
+      isSession(original) ||
       Boolean(original.config?.strides) ||
       Boolean(original.config?.pickUps);
-    const ceiling = Math.min(minutes(original), climb.longestMinutes);
-    const replacement = choices(original, ceiling, easyOnly && faster);
+    const strides =
+      Boolean(original.config?.strides) && baseline.experience === "building";
+    const easy = easyOnly && faster && !strides && index !== kept;
+    const ceiling = Math.min(
+      minutes(original),
+      climb.longestMinutes,
+      // B2: an all-out trial in a held week is 3 km.
+      easyOnly && index === kept && original.config.timeTrial
+        ? minutes(shortTrial)
+        : Infinity
+    );
+    const replacement = choices(original, ceiling, easy);
     return replacement
-      ? replace(row, replacement, easyOnly && faster ? "experience" : "longest")
+      ? replace(
+          row,
+          replacement,
+          !easy
+            ? "longest"
+            : original.config.timeTrial && baseline.experience === "building"
+              ? "trial"
+              : "experience"
+        )
       : row;
   });
-  // The rest of the week: take the smallest available reduction from its
-  // longest run, a step at a time. The long run keeps its rung.
-  const others = () => rows.filter((row) => !isLongRow(row) || !fitted(row));
-  while (runMinutes(others()) > otherMinutes) {
-    const reductions = rows
+  /**
+   * What the week gives up next to come under its minutes: the smallest
+   * step down of the first of these there is, from the longest run it can.
+   * An easy run, down to 30 minutes; a second faster session; an easy run
+   * to 20, one with strides last; then, where nothing else is `left` to
+   * give, the kept session to a shorter one of its kind, an easy run to 10
+   * and the kept session to an easy run. In the weeks a return from a break
+   * can still be read in (`sparesSessions`) every session goes with the kept
+   * one. The order is a Tropos heuristic.
+   */
+  const nextCut = (from: readonly ScheduledRunDay[], left: boolean) =>
+    from
       .flatMap((row, index) => {
         const original = templateFor(row);
         if (!fitted(row) || !original || isLongRow(row)) return [];
@@ -568,27 +711,73 @@ export function fitWeekToRunningBaseline(
           return [];
         // A taper or race week with no long run cuts to 20 minutes and no
         // further: the weekday runs it keeps are runs, not 10-minute jogs.
-        if (cutsWeekdays && next && minutes(next) < CUTTING_FLOOR_MINUTES)
+        if (!next || (cutsWeekdays && minutes(next) < SHORTEST_RUN_MINUTES))
           return [];
-        const duration = minutes(original);
-        const goesLast =
-          sparesSessions &&
-          (original.type !== "easy" || duration <= CUTTING_FLOOR_MINUTES);
-        return next ? [{ index, next, duration, goesLast }] : [];
+        const atLeast = (most: number) => minutes(next) >= most;
+        const order = isSession(original)
+          ? weekRowOf(row) !== kept && !sparesSessions
+            ? 1
+            : isSession(next)
+              ? 4
+              : 6
+          : atLeast(30)
+            ? 0
+            : atLeast(SHORTEST_RUN_MINUTES)
+              ? original.config.strides
+                ? 3
+                : 2
+              : 5;
+        return order < 4 || left
+          ? [{ index, next, order, duration: minutes(original) }]
+          : [];
       })
       .sort(
         (a, b) =>
-          Number(a.goesLast) - Number(b.goesLast) ||
-          b.duration - a.duration ||
-          b.index - a.index
+          a.order - b.order || b.duration - a.duration || b.index - a.index
+      )[0];
+  /** A row's place in the week given, which dropping a run doesn't move. */
+  const weekRowOf = (row: ScheduledRunDay) =>
+    week.findIndex((planned) => planned.dayIndex === row.dayIndex);
+  const others = (all: readonly ScheduledRunDay[]) =>
+    runMinutes(all.filter((row) => !isLongRow(row) || !fitted(row)));
+  const trimmed = (
+    from: readonly ScheduledRunDay[],
+    left: boolean
+  ): ScheduledRunDay[] => {
+    let held = [...from];
+    while (others(held) > otherMinutes) {
+      const cut = nextCut(held, left);
+      if (!cut) break;
+      held = held.map((row, i) =>
+        i === cut.index
+          ? replace(
+              row,
+              cut.next,
+              // A trial made an easy run is still on offer, shorter or not.
+              row.trainingBasis?.reason === "trial" ? "trial" : "weekly"
+            )
+          : row
       );
-    if (!reductions.length) break;
-    const { index, next } = reductions[0];
-    rows = rows.map((row, i) =>
-      i === index ? replace(row, next, "weekly") : row
-    );
+    }
+    return held;
+  };
+  if (cutsWeekdays) return trimmed(rows, true);
+  // B2: a run is given up where the minutes don't reach 20 for each, and the
+  // rest keep theirs.
+  for (let on: readonly ScheduledRunDay[] = rows; ;) {
+    const held = trimmed(on, false);
+    if (others(held) <= otherMinutes) return held;
+    const goes =
+      on.length > 2
+        ? mostCrowdedRun(
+            on,
+            (row) =>
+              fitted(row) && !isLongRow(row) && !isSession(templateFor(row))
+          )
+        : null;
+    if (goes === null) return trimmed(on, true);
+    on = on.filter((_, i) => i !== goes);
   }
-  return rows;
 }
 
 /**

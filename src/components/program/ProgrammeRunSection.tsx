@@ -153,6 +153,7 @@ import {
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
+import { planRunDaysLine } from "@/lib/runDaysForNow";
 import { runDoseLine } from "@/lib/runDose";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { targetHeartRateItems } from "@/lib/hrZones";
@@ -1517,6 +1518,16 @@ export default function ProgrammeRunSection({
   // removed, `currentMode` (the last-saved profile.runMode) is the
   // only source of truth for reads on this page.
 
+  // B2: a week of few minutes runs fewer days than chosen, and says so.
+  const runDaysLine = profile
+    ? planRunDaysLine({
+        profile,
+        programState,
+        recentRuns,
+        today: todayKeyDerivation,
+      })
+    : null;
+
   /** D3: run the race ahead easy, or take that back. */
   async function saveRaceEasy(easy: boolean): Promise<boolean> {
     if ((await setRaceEasy(easy)).status !== "applied") return false;
@@ -2672,13 +2683,21 @@ export default function ProgrammeRunSection({
               }
               /* R23: the plan's coming weeks, a week a row. */
               weeksAhead={
-                <RaceWeeksAhead
-                  profile={profile}
-                  programState={programState}
-                  recentLayoff={recentLayoff}
-                  recentRuns={recentRuns}
-                  today={todayKeyDerivation}
-                />
+                <>
+                  {/* Not in a taper, whose runs get shorter. */}
+                  {runDaysLine && !raceCockpitVM.inTaper && (
+                    <p className="text-sm text-muted-foreground">
+                      {runDaysLine}
+                    </p>
+                  )}
+                  <RaceWeeksAhead
+                    profile={profile}
+                    programState={programState}
+                    recentLayoff={recentLayoff}
+                    recentRuns={recentRuns}
+                    today={todayKeyDerivation}
+                  />
+                </>
               }
               /* Run13 (RUN-02): the standing, proactive week adjustment,
                    not gated on falling behind. Hidden in recovery and just
