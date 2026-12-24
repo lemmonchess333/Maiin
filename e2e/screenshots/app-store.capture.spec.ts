@@ -918,11 +918,9 @@ for (const frameClass of FRAME_CLASSES) {
       await expect(
         page.getByRole("heading", { name: "Last 30 days" })
       ).toBeVisible();
-      await expect(
-        page
-          .getByRole("region", { name: "Muscles each week" })
-          .getByTestId("muscle-week-line")
-      ).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator("[data-story]")).toBeVisible({
+        timeout: 30_000,
+      });
       // No skeleton left anywhere, the Performance card's included.
       await expect(
         page.locator('[class*="animate-pulse"]:visible')

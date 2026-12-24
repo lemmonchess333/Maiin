@@ -6,7 +6,8 @@
  * fallback are tested without mounting History. A page with nothing true
  * to say keeps its plain description.
  */
-import type { AnalyticsPage } from "./AnalyticsGoDeeper";
+import type { AnalyticsPage, GoDeeperRow } from "./AnalyticsGoDeeper";
+import type { TrendRow } from "./trendRows";
 import { NEW_BEST_DAYS, type LiftProgressRow } from "@/lib/liftProgress";
 import type { PaceByKindRow } from "@/lib/runInsights";
 import { paceIn, paceUnitLabel, type DistanceUnit } from "@/lib/distanceUnits";
@@ -99,4 +100,60 @@ export function goDeeperLines(
     if (line) out[page] = line;
   }
   return out;
+}
+
+/**
+ * The overview's four rows, each page once: its live line, with the figure
+ * and the shape of the measure it charts. Body weight, calories, protein
+ * and the 10K prediction were four rows of their own ("Trends") that
+ * opened the same four pages the rows under them did.
+ */
+export function goDeeperRows({
+  lines,
+  trends,
+  musclesOnTarget,
+}: {
+  lines: Partial<Record<AnalyticsPage, string>>;
+  trends: readonly TrendRow[];
+  /** "9 of 13 muscles on target", when there are weeks to judge. */
+  musclesOnTarget: string | null;
+}): Partial<Record<AnalyticsPage, GoDeeperRow>> {
+  const trend = (key: string) => trends.find((row) => row.key === key);
+  const join = (...parts: (string | null | undefined)[]) =>
+    parts.filter(Boolean).join(" · ");
+  const rows: Partial<Record<AnalyticsPage, GoDeeperRow>> = {};
+  const lifting = join(lines.lifting, musclesOnTarget);
+  if (lifting) rows.lifting = { detail: lifting };
+  const tenK = trend("10k");
+  if (tenK)
+    rows.running = {
+      detail: join("10K prediction", lines.running),
+      value: tenK.value,
+    };
+  else if (lines.running) rows.running = { detail: lines.running };
+  const weight = trend("weight");
+  if (weight)
+    rows.body = {
+      detail: weight.detail,
+      value: weight.value,
+      unit: weight.unit,
+      series: weight.series,
+      color: weight.color,
+    };
+  else if (lines.body) rows.body = { detail: lines.body };
+  const calories = trend("calories");
+  const protein = trend("protein");
+  if (calories)
+    rows.food = {
+      detail: join(
+        "Daily average",
+        protein && keepTogether(`${protein.value} g protein`)
+      ),
+      value: calories.value,
+      unit: calories.unit,
+      series: calories.series,
+      color: calories.color,
+    };
+  else if (lines.food) rows.food = { detail: lines.food };
+  return rows;
 }

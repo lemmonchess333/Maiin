@@ -155,14 +155,14 @@ describe("the lead: load against your usual (App1 Q10)", () => {
     ).toBeInTheDocument();
   });
 
-  it("leads with the verdict, the screen's largest words", () => {
+  it("leads with the verdict, the card's largest words", () => {
     serve(history(72, "high"));
     renderSection();
     const verdict = within(lead()).getByText(/^Sharpening$/);
-    expect(verdict.className).toMatch(/\btext-hero\b/);
+    expect(verdict.className).toMatch(/\btext-h2\b/);
     // Stepping down to the card's width where a long word would not fit
     // (320 pt at the largest text), rather than splitting it.
-    expect(verdict.className).toMatch(/min\(var\(--text-hero\),17cqi\)/);
+    expect(verdict.className).toMatch(/min\(var\(--text-h2\),17cqi\)/);
     expect(verdict.parentElement!.className).toMatch(/@container/);
   });
 
@@ -528,7 +528,7 @@ describe("the lead before there is a score", () => {
        The parts drawn over a box, the bar's fill and its tick, take no
        room and are left out. */
     const SETS_HEIGHT =
-      /^(text-(xs|sm|base|hero)|supports-.*|leading-.*|space-y-\d+|gap-\d+|h-\d+|size-\d+|p-\d+|inline-flex|flex-wrap|items-(baseline|center)|@container)$/;
+      /^(text-(xs|sm|base|h2)|supports-.*|leading-.*|space-y-\d+|gap-\d+|h-\d+|size-\d+|p-\d+|inline-flex|flex-wrap|items-(baseline|center)|@container)$/;
     const boxes = (root: Element) =>
       [root, ...root.querySelectorAll("*")]
         .filter((el) => !el.classList.contains("absolute"))

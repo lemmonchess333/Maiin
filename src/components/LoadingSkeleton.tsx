@@ -373,7 +373,7 @@ export function PerformanceCardSkeleton() {
           </p>
         </div>
         <LineBar
-          text="text-hero supports-[container-type:inline-size]:text-[length:min(var(--text-hero),17cqi)] font-extrabold leading-[1.05] tracking-tight"
+          text="text-h2 supports-[container-type:inline-size]:text-[length:min(var(--text-h2),17cqi)] font-extrabold leading-[1.05] tracking-tight"
           className="w-48 max-w-full"
         />
         <p aria-hidden className="text-sm">
@@ -519,6 +519,36 @@ function PillRowSkeleton({ count }: { count: number }) {
   );
 }
 
+/**
+ * Progress's story while its reads are out (`ProgressStory`): the headline
+ * on two lines, its line of evidence, the body's 264 px, which most
+ * stories open on, and three rows.
+ */
+export function ProgressStorySkeleton() {
+  return (
+    <div role="status" aria-label="Loading" data-skeleton="progress-story">
+      <LineBar text="text-hero leading-[1.05]" className="w-4/5" />
+      <LineBar text="text-hero leading-[1.05]" className="w-3/5" />
+      <LineBar text="mt-2 text-base" className="w-11/12" />
+      <Bar className="mx-auto mt-6 h-[264px] w-[300px] max-w-full rounded-2xl" />
+      <div className="mt-4 divide-y divide-border">
+        {[0, 1, 2].map((row) => (
+          <div
+            key={row}
+            className="flex min-h-14 items-center justify-between py-2.5"
+          >
+            <div className="flex-1">
+              <LineBar text="text-base" className="w-2/5" />
+              <LineBar text="text-sm" className="w-3/5" />
+            </div>
+            <LineBar text="text-xl" className="w-20" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** The words of Progress's first-week card (`ProgressDayOneView`), as
  *  stand-ins: set in the card's own type and never seen, so each line
  *  breaks where the card's will. `historySkeleton.test.tsx` holds them to
@@ -588,7 +618,7 @@ export function ProgressDayOneSkeleton() {
 /**
  * Progress while its page loads, block for block in the overview's own
  * order and rhythm (Pol1): PageShell's title, the Overview / Bests
- * switch, Performance under its heading, then "This period": its
+ * switch, the story, Performance under its heading, then "This period": its
  * heading, the range and the range card, 12 pt apart under a section's
  * extra 16 pt (owner, 28 November 2026). In any other order the whole
  * page reshuffles as it arrives. `historySkeleton.test.tsx` holds the
@@ -620,7 +650,10 @@ export function HistorySkeleton({ dayOne = false }: { dayOne?: boolean }) {
         </>
       ) : (
         <>
-          <div data-skeleton-for="performance" className="space-y-2">
+          <div data-skeleton-for="story">
+            <ProgressStorySkeleton />
+          </div>
+          <div data-skeleton-for="performance" className="space-y-2 pt-4">
             <LineBar
               text="text-h3 font-semibold leading-tight"
               className="w-36"

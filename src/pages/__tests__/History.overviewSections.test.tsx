@@ -1,15 +1,24 @@
 /**
- * The Progress overview, in the order a person reads it (owner, 28
- * November 2026: "fewer, clearer sections"). The Performance hero; then
- * "This period", the range pill with the range's summary and its chart;
- * then Trends; then "Muscles and form", the muscles map, Fitness and form
- * and the load pattern; then Go deeper and Lifetime. Each is a heading on
- * the page with its cards or rows under it, not a card round a heading.
+ * The Progress overview, in the order a person reads it: one story about
+ * them, then the last seven days, then "This period", the range pill with
+ * the range's summary and its chart, then Go deeper and Lifetime. Each is a
+ * heading on the page with its cards or rows under it, not a card round a
+ * heading. It was seven sections of charts until the page opened with the
+ * story; Trends and the muscles are lines in Go deeper's four rows now, and
+ * Fitness and form is folded under Performance.
  *
  * History is rendered for real with its data hooks replaced, as
  * `History.trainingCards.test.tsx` does (its setup, copied).
  */
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addLocalDays, localDateString } from "@/lib/dateHelpers";
@@ -139,17 +148,6 @@ vi.mock("@/components/analytics/RacePredictionsCard", () => ({
   },
 }));
 
-/* Trends draws only rows with data behind them (weight, food, a race
-   time); its own suite draws those. Here it stands in with its heading,
-   so the order is History's alone to get right. */
-vi.mock("@/components/analytics/AnalyticsTrends", () => ({
-  default: () => (
-    <section aria-label="Trends">
-      <h2>Trends</h2>
-    </section>
-  ),
-}));
-
 import History from "../History";
 
 const dayKey = (daysAgo: number) =>
@@ -249,15 +247,13 @@ describe("the Progress overview reads in sections", () => {
     h.workouts = liftWeeks();
     open("/history");
     await settle();
-    await screen.findByText("Fitness and form");
     const headings = screen
       .getAllByRole("heading", { level: 2 })
       .map((el) => el.textContent?.trim());
     expect(headings).toEqual([
+      expect.stringMatching(/^You’ve trained every week for \d+\sweeks$/),
       "Performance",
       "This period",
-      "Trends",
-      "Muscles and form",
       "Go deeper",
       "Lifetime",
     ]);
@@ -276,20 +272,50 @@ describe("the Progress overview reads in sections", () => {
     ).toBeInTheDocument();
   });
 
-  it("holds the muscles map and Fitness and form under Muscles and form without the raw Monotony card", async () => {
+  it("tells the same story whatever range the pill shows", async () => {
+    h.workouts = liftWeeks();
+    const told = new Set<string>();
+    for (const range of ["1W", "3M"]) {
+      open(`/history?range=${range}`);
+      await settle();
+      told.add(document.querySelector("[data-story]")!.textContent!);
+      cleanup();
+    }
+    expect(told.size).toBe(1);
+  });
+
+  it("opens the story's rows on the lift or run they are about", async () => {
     h.workouts = liftWeeks();
     open("/history");
     await settle();
-    await screen.findByText("Fitness and form");
-    const group = screen.getByRole("region", { name: "Muscles and form" });
+    const story = document.querySelector<HTMLElement>("[data-story]")!;
+    const links = within(story).getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).toContain(
+      "/history/exercise/Bench%20Press"
+    );
+  });
+
+  it("keeps Fitness and form folded under Performance until it is asked for", async () => {
+    h.workouts = liftWeeks();
+    open("/history");
+    await settle();
+    const row = screen.getByRole("button", { name: "Fitness and form" });
+    expect(row).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(row);
+    expect(row).toHaveAttribute("aria-expanded", "true");
+    // The row, and the card it opens.
+    await waitFor(() =>
+      expect(screen.getAllByText("Fitness and form")).toHaveLength(2)
+    );
+    expect(screen.queryByText("Training load pattern")).toBeNull();
+  });
+
+  it("offers no fold when there is too little training to draw", async () => {
+    h.runs = h.runs.slice(-3);
+    open("/history");
+    await settle();
     expect(
-      within(group).getByRole("region", { name: "Muscles each week" })
-    ).toBeInTheDocument();
-    expect(within(group).getByText("Fitness and form")).toBeInTheDocument();
-    expect(within(group).queryByText("Training load pattern")).toBeNull();
-    // The muscles card names itself; the page's heading names the group.
-    expect(
-      screen.queryByRole("heading", { name: "Muscles each week" })
+      screen.queryByRole("button", { name: "Fitness and form" })
     ).toBeNull();
   });
 });

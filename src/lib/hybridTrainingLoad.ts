@@ -14,7 +14,11 @@
  */
 import { addLocalDays, localDateString, parseLocalDate } from "./dateHelpers";
 import { runLoadAU, workoutLoadAU } from "./trainingMonotony";
-import { TRAINING_LOAD_DAYS } from "./trainingLoadWindow";
+import {
+  LOAD_MIN_ACTIVE_DAYS,
+  LOAD_MIN_SPAN_DAYS,
+  TRAINING_LOAD_DAYS,
+} from "./trainingLoadWindow";
 import {
   crossTrainingLoadAU,
   type CrossTrainingSession,
@@ -33,8 +37,8 @@ const CTL_TIME_CONSTANT_DAYS = 42;
 const ATL_TIME_CONSTANT_DAYS = 7;
 const HYBRID_LOAD_WINDOW_DAYS = TRAINING_LOAD_DAYS;
 const HYBRID_LOAD_SERIES_DAYS = 42;
-const HYBRID_LOAD_MIN_ACTIVE_DAYS = 5;
-const HYBRID_LOAD_MIN_SPAN_DAYS = 14;
+const HYBRID_LOAD_MIN_ACTIVE_DAYS = LOAD_MIN_ACTIVE_DAYS;
+const HYBRID_LOAD_MIN_SPAN_DAYS = LOAD_MIN_SPAN_DAYS;
 const HYBRID_PROJECTION_HORIZON_DAYS = 14;
 const HYBRID_RACE_PROJECTION_MAX_DAYS = 21;
 

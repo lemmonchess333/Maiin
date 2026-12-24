@@ -89,7 +89,7 @@ its test: add the row with the route, and remove it with the page.
 | -------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------- |
 | `Home.tsx`                             | `/`                                | Main dashboard — WeekStrip, hero cards, energy, insights                        |
 | `Food.tsx`                             | `/food`                            | Food/meal logging with camera, NL parsing, barcode                              |
-| `History.tsx`                          | `/history`                         | Progress: an overview, with Lifting / Running / Body / Food pages (`?view=`)    |
+| `History.tsx`                          | `/history`                         | Progress: opens on one story, with Lifting / Running / Body / Food (`?view=`)   |
 | `TrainingHistory.tsx`                  | `/history/sessions`                | Saved lifts and runs, with period, sport and name filters                       |
 | `ExerciseHistory.tsx`                  | `/history/exercise/:name`          | Progress, Form, and on a barbell lift a Leaderboard of who you follow           |
 | `Program.tsx`                          | `/program`                         | Train; it and the session pages share one engine (`ProgramEngineRoute`)         |
@@ -178,6 +178,8 @@ Support & legal.
 | `trainingWeek.ts`       | The week done and planned, which every week count reads        |
 | `layOutWeek.ts`         | The week laid out, lifts that slide: Home's card, strip, peek  |
 | `firstWeekPicture.ts`   | Progress on day one: this week's sessions, or next week's      |
+| `progressStory.ts`      | The one true sentence Progress opens with, and its evidence    |
+| `progressStoryWords.ts` | That story's words, in the person's units                      |
 | `foodDay.ts`            | A food day: 800 kcal or more, the one rule every count reads   |
 | `trainingKind.ts`       | Lifts, runs or both, read from the plan, not setup's answer    |
 | `sportChange.ts`        | A sport added or removed: the plan's input and profile fields  |

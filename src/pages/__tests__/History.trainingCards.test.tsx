@@ -20,7 +20,14 @@
  * its own window, as the real hook reads them. The two cards are replaced
  * by what they are handed; the cards' own suites draw them.
  */
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -276,7 +283,10 @@ const loadWindowStart = localDateString(rollingWindowStart(84, new Date()));
 describe("the training cards read the runner's own 84 days", () => {
   it.each(RANGES)("Fitness and form gets the same runs on %s", async (r) => {
     open(`/history?range=${r}`);
-    expect(await screen.findByText("Fitness and form")).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Fitness and form" })
+    );
+    await waitFor(() => expect(h.loadCard).not.toBeNull());
     await settle();
     const handed = (h.loadCard?.runs ?? []).map((run) => run.id).sort();
     const expected = h.runs
