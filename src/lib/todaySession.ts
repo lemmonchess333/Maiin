@@ -28,6 +28,7 @@ import { lockedPlanRunStarts } from "@/lib/racePlanAccess";
 import { START_ON_ARRIVAL_PARAM } from "@/features/run/startOnArrival";
 import { runDoseLine } from "@/lib/runDose";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
+import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { racePaceWorkFor, type RacePaceWork } from "@/lib/racePace";
 import { resolveDistanceUnit } from "@/lib/distanceUnits";
 import { runSessionName } from "@/lib/runSessionAbout";
@@ -407,7 +408,7 @@ export function todaySession(input: TodaySessionInput): TodaySession {
           startTarget: runStartTarget(resolved.run.runDay),
           completed: resolved.run.isCompleted,
           isFirst: framing.firstRun,
-          dose: runDose(resolved.run.runDay, profile),
+          dose: runDose(resolved.run.runDay, profile, programState),
           easyPaceSPerKm: planningEasyPaceSPerKm(profile?.runFitness),
           intervalPaceSPerKm: plannedIntervalPaceSPerKm(profile?.runFitness),
           ...runNameAndPace(resolved.run.runDay, profile, programState),
@@ -710,10 +711,11 @@ function sessionsAhead(
   };
 }
 
-/** A planned run's dose at the person's confirmed easy pace (Run21 (5)). */
+/** A planned run's dose at the pace its plan sizes it at (Run21 (5), C1). */
 function runDose(
   runDay: ScheduledRunDay | null,
-  profile: UserProfile | null
+  profile: UserProfile | null,
+  programState: ProgramState | null
 ): string | null {
   const template = runDay
     ? RUN_TEMPLATES.find(
@@ -723,7 +725,7 @@ function runDose(
   return template
     ? runDoseLine(
         template,
-        planningEasyPaceSPerKm(profile?.runFitness),
+        longRunPaceSPerKm(profile, programState?.runPlan),
         plannedIntervalPaceSPerKm(profile?.runFitness)
       )
     : null;

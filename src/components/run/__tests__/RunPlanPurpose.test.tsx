@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import RunPlanPurpose from "../RunPlanPurpose";
+import { TIMED_LONG_RUN_WHY } from "@/lib/returnRunWhy";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
 
@@ -49,6 +50,36 @@ describe("current run planning explanation", () => {
       />
     );
     expect(screen.queryByText(/Another demanding run/)).toBeNull();
+  });
+  it("C1: a first long run by time says it stands in for a distance until there is a pace", () => {
+    render(
+      <RunPlanPurpose
+        purpose={TIMED_LONG_RUN_WHY}
+        template={RUN_TEMPLATES.find((t) => t.id === "long_time_90")!}
+        run={{
+          ...neighbour,
+          templateId: "long_time_90",
+          trainingBasis: {
+            originalTemplateId: "long_16k",
+            confirmedAt: "2026-09-07",
+            reason: "timed",
+          },
+        }}
+        runDays={[neighbour]}
+      />
+    );
+    fireEvent.click(screen.getByText("Why this run"));
+    expect(
+      screen.getByText(
+        "Your first long run is by time. After it, we know your pace."
+      )
+    ).toBeVisible();
+    expect(
+      screen.getByText(/by time\. Go as far as the time takes you/)
+    ).toBeVisible();
+    expect(screen.queryByText(/Shorter for now/)).toBeNull();
+    // An ultra's words, for the same session in its block.
+    expect(screen.queryByText(/climb/i)).toBeNull();
   });
   it("Run21 (3): says what the session is, how it should feel, why and what to do", () => {
     const tempo = RUN_TEMPLATES.find((t) => t.id === "tempo_20")!;

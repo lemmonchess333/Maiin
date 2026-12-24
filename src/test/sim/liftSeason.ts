@@ -135,6 +135,7 @@ import {
   runTypeOf,
   RunSide,
   runnerStartingPoint,
+  setupRecentRace,
   type RunHabits,
   type RunRecord,
 } from "./runSeason";
@@ -895,12 +896,10 @@ export function simulateLiftSeason(
       options.runningStart !== undefined
         ? options.runningStart
         : runnerStartingPoint(persona, start);
-    const plan = buildOnboardingPlan(
-      answers,
-      persona.nutrition,
-      start,
-      runningStart ? { runningBaseline: runningStart } : undefined
-    );
+    const plan = buildOnboardingPlan(answers, persona.nutrition, start, {
+      ...(runningStart ? { runningBaseline: runningStart } : {}),
+      runFitness: setupRecentRace(persona.running),
+    });
     let state = migrateProgramState(
       normalizeProgramState(plan.programState),
       weekOf(start)

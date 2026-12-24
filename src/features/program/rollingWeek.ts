@@ -9,6 +9,7 @@ import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { getWeeklyRunTarget, type ScheduleDay } from "@/lib/scheduleUtils";
 import {
   comingBackOn,
+  recentPace,
   type ComingBack,
   type DatedRun,
   type LayoffClass,
@@ -369,10 +370,19 @@ export function regenerateRollingPlan(input: {
     newRunnerUntil: runWalk?.until ?? null,
     cameThroughStarter: runner.cameThroughStarter === true,
   });
+  // C1: what a long run's card times it at, kept when a read fails.
+  const runsPaceSPerKm =
+    (input.recentRuns &&
+      recentPace(
+        input.recentRuns,
+        input.recentRunsAsOf ?? input.currentDate
+      )) ??
+    input.record?.runPlan?.runsPaceSPerKm;
   return {
     runDays,
     runPlan: {
       ...rollingRunPlan(input.goal, planWeekOf(weekStart), weekStart),
+      ...(runsPaceSPerKm ? { runsPaceSPerKm } : {}),
       ...(runWalk ? { runWalk } : {}),
       ...(comingBack ? { comingBack } : {}),
       ...(qualityWaits && qualityFrom !== null ? { qualityFrom } : {}),

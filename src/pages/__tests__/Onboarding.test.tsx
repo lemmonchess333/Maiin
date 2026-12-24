@@ -987,6 +987,39 @@ describe("a race with or without its date", () => {
     expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
   });
 
+  // C1: how far the longest run was, optional, sizes the first long run.
+  it("takes the longest run's distance, or none, and says so when the two don't go together", () => {
+    reachRunningPlan();
+    fireEvent.click(screen.getByRole("radio", { name: "Race plan" }));
+    fireEvent.change(screen.getByLabelText("Race target date"), {
+      target: { value: RACE_DATE },
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "On my own" }));
+    fireEvent.change(screen.getByLabelText("Minutes a week"), {
+      target: { value: "200" },
+    });
+    fireEvent.change(screen.getByLabelText("Longest run, min"), {
+      target: { value: "90" },
+    });
+    const next = () => screen.getByRole("button", { name: "Continue" });
+    expect(next()).toBeEnabled();
+    expect(
+      screen.getByText("Add the distance and your first long run matches it.")
+    ).toBeInTheDocument();
+    const distance = screen.getByLabelText("Longest run, km");
+    // 90 minutes for 108 km: a decimal point left out.
+    fireEvent.change(distance, { target: { value: "108" } });
+    expect(
+      screen.getByText(
+        "Check the time and distance. That pace isn’t one we can use."
+      )
+    ).toBeInTheDocument();
+    expect(next()).toBeDisabled();
+    fireEvent.change(distance, { target: { value: "10,8" } });
+    expect(next()).toBeEnabled();
+    expect(screen.queryByText(/Add the distance/)).toBeNull();
+  });
+
   it("doesn't ask someone new to running, whose plan starts with run-walk", () => {
     open();
     fireEvent.click(screen.getByRole("radio", { name: "Running first" }));
@@ -1556,7 +1589,12 @@ describe("new runners", () => {
     reachRunStep();
     fireEvent.click(screen.getByRole("button", { name: tier }));
     fireEvent.click(screen.getByRole("radio", { name: /race plan/i }));
-    fireEvent.click(screen.getByRole("radio", { name: distance }));
+    // The recent race's own control has a Half too (C1).
+    fireEvent.click(
+      within(
+        screen.getByRole("radiogroup", { name: "Race distance" })
+      ).getByRole("radio", { name: distance })
+    );
     fireEvent.change(screen.getByLabelText("Race target date"), {
       target: { value: localDateString(addLocalDays(new Date(), daysOut)) },
     });
@@ -1647,6 +1685,31 @@ describe("a recent race at setup", () => {
     type("Minutes", "");
     expect(back()).toBeEnabled();
     expect(within(recentRace()!).queryByRole("alert")).toBeNull();
+  });
+
+  // C1: a half's paces are a runner's too, and most of a slower field's
+  // races are long ones.
+  it("takes a half or a marathon with its hours", () => {
+    saveOnboardingDraft("setup-test", draft);
+    const builder = vi.spyOn(planning, "buildOnboardingPlan");
+    const benchmark = () =>
+      builder.mock.calls.at(-1)![3]?.runFitness?.benchmark;
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit running" }));
+    const hours = () =>
+      within(recentRace()!).queryByRole("textbox", { name: "Hours" });
+    expect(hours()).toBeNull();
+    fireEvent.click(within(recentRace()!).getByRole("radio", { name: "Half" }));
+    fireEvent.change(hours()!, { target: { value: "2" } });
+    type("Minutes", "35");
+    expect(benchmark()).toEqual({ distanceM: 21097.5, timeS: 9300 });
+    // Minutes past the hour, for someone who thinks of it that way.
+    fireEvent.change(hours()!, { target: { value: "" } });
+    type("Minutes", "155");
+    expect(benchmark()).toEqual({ distanceM: 21097.5, timeS: 9300 });
+    fireEvent.click(back());
+    expect(screen.getByText(/recent half in 2:35:00/)).toBeInTheDocument();
+    builder.mockRestore();
   });
 
   it("comes back with a resumed setup", () => {

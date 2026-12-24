@@ -6,9 +6,9 @@
  * recent race time, so the app has no pace of theirs to work from. The
  * journey reads each surface Run21 (and Run20 (1)) set for a planned run:
  *
- * - Home's card states the run's own dose: a long run's distance with no
- *   minutes, which only a confirmed pace can give, and a timed run its time
- *   (E6);
+ * - the first long run is by time, because no pace says how far the longest
+ *   run they gave was, and says so (C1);
+ * - Home's card states the run's own dose, a timed run's its time (E6);
  * - Train's week names each day's run (E2a), and its card gives the run one
  *   feel line, its effort word first (E2c, E1);
  * - "Why this run" says what it is, how it should feel, why it's in the week
@@ -42,6 +42,7 @@ import {
 } from "../helpers/journey";
 import { resetNodeClock } from "../helpers/nodeClock";
 import type { ScheduledRunDay } from "../../src/features/program/programTypes";
+import { isTimedLongRun, TIMED_LONG_RUN_WHY } from "../../src/lib/returnRunWhy";
 import { runDoseLine } from "../../src/lib/runDose";
 import { runSessionAbout, runSessionName } from "../../src/lib/runSessionAbout";
 import {
@@ -89,7 +90,9 @@ async function expectTrainExplains(
   run: ScheduledRunDay
 ): Promise<void> {
   const template = templateOf(run);
-  const about = runSessionAbout(template);
+  const about = runSessionAbout(template, {
+    timedForNow: isTimedLongRun(run),
+  });
   const parts = [
     RUN_ABOUT.what,
     RUN_ABOUT.feel,
@@ -166,12 +169,13 @@ test("a runner with no benchmark, through every surface that explains a planned 
     expect(first, "the first week holds a long run").toBeTruthy();
     await moveDay(page, first!.date!);
 
-    // Home: the long run, by name, with its distance and no minutes: no
-    // pace of the runner's own to give them from.
+    expect(isTimedLongRun(first), "the first long run is by time").toBe(true);
+
+    // Home: the long run, by name, with its time.
     await openTab(page, TABS.home);
     const long = templateOf(first!);
     const longDose = runDoseLine(long, null);
-    expect(longDose, "a long run's dose with no pace").not.toMatch(/min/);
+    expect(longDose, "no longer than the 70 minutes given").toBe("60 min");
     await expect(
       page
         .getByText(runSessionName(long, null, "km"), { exact: true })
@@ -187,6 +191,9 @@ test("a runner with no benchmark, through every surface that explains a planned 
     ).toHaveCount(0);
 
     await expectTrainExplains(page, first!);
+    await expect(
+      page.getByRole("definition").filter({ hasText: TIMED_LONG_RUN_WHY })
+    ).toHaveCount(1);
 
     // On to the first week with a quality session, and to its day.
     let monday = start;

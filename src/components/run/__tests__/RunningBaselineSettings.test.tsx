@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import RunningBaselineSettings from "../RunningBaselineSettings";
 import { getRaceGoalPlannerState } from "@/lib/raceGoalPlanner";
 import { newRunnerUntil } from "@/features/program/newRunner";
@@ -92,5 +92,49 @@ describe("the running starting point, for someone new to running", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(/won['’]t increase on its own/)).toBeNull();
     expect(screen.queryByText(/needs a review/)).toBeNull();
+  });
+
+  /* C1: how far the longest run was, optional, beside its minutes. */
+  it("takes the longest run's distance and leaves it out when cleared", () => {
+    const onChange = vi.fn();
+    const value: RunningBaseline = {
+      ...baseline,
+      experience: "regular",
+      weeklyMinutes: 200,
+      longestRunMinutes: 90,
+      longestRunKm: 10.8,
+    };
+    const { rerender } = render(
+      <RunningBaselineSettings
+        value={value}
+        onChange={onChange}
+        preview={preview(null)}
+      />
+    );
+    expect(
+      screen.getByText(
+        (_, node) =>
+          node?.tagName === "P" &&
+          node.textContent ===
+            "Starting from your running: about 200 min a week, longest run 90 min, 10.8 km."
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    const box = screen.getByLabelText("Longest run, km");
+    expect(box).toHaveValue("10.8");
+    fireEvent.change(box, { target: { value: "" } });
+    expect(onChange.mock.calls.at(-1)![0]).not.toHaveProperty("longestRunKm");
+    fireEvent.change(box, { target: { value: "12.5" } });
+    expect(onChange.mock.calls.at(-1)![0].longestRunKm).toBe(12.5);
+    rerender(
+      <RunningBaselineSettings
+        value={{ ...value, longestRunKm: 108 }}
+        onChange={onChange}
+        preview={preview(null)}
+      />
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Check the time and distance. That pace isn’t one we can use."
+    );
   });
 });

@@ -4,8 +4,11 @@ import {
   fitWeekToRunningBaseline,
   isRunningBaseline,
   runningClimb,
+  timedFirstLongRun,
+  withinLongestRun,
   type RunningBaseline,
 } from "@/features/program/runningBaseline";
+import { statedPaceSPerKm } from "@/lib/sizingPace";
 /* ─────────────────────────────────────────────
    Run Day Scheduler
    Auto-distributes run types across the week,
@@ -516,7 +519,7 @@ export function raceBlockStartingPoint(
   baseline: RunningBaseline | null | undefined
 ): string | null {
   return isRunningBaseline(baseline)
-    ? `${baseline.weeklyMinutes}/${baseline.longestRunMinutes}/${baseline.confirmedAt}`
+    ? `${baseline.weeklyMinutes}/${baseline.longestRunMinutes}/${baseline.confirmedAt}${baseline.longestRunKm === undefined ? "" : `/${baseline.longestRunKm}`}`
     : null;
 }
 
@@ -2009,15 +2012,18 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
    *  read (setup reads none) takes the first pace a rebuild reads, once, so
    *  a runner with no benchmark is sized at their own pace (Run24 (1)); a
    *  new starting point, the runner saying how they run now, reads it
-   *  again, keeping the last if the read fails. */
+   *  again, keeping the last if the read fails and they gave no pace of
+   *  their own. */
+  const statedPace = statedPaceSPerKm(input.runningBaseline);
   const runsPaceSPerKm =
     kept?.runsPaceSPerKm != null && kept.startingPoint === startingPoint
       ? kept.runsPaceSPerKm
-      : (readPace ?? kept?.runsPaceSPerKm ?? null);
+      : (readPace ?? (statedPace ? null : (kept?.runsPaceSPerKm ?? null)));
   /** The pace the block's distances are sized at: the confirmed easy pace,
-   *  else the runs' own, else the template minutes. Sizes only: a
-   *  prescription keeps the confirmed pace alone (RUN-EV-08). */
-  const blockPace = input.easyPaceSPerKm ?? runsPaceSPerKm;
+   *  else the runs' own, else the longest run's they gave (C1), else the
+   *  template minutes. Sizes only: a prescription keeps the confirmed pace
+   *  alone (RUN-EV-08). */
+  const blockPace = input.easyPaceSPerKm ?? runsPaceSPerKm ?? statedPace;
   /* Eng1 call 10 (owner, 28 November 2026): every minutes check of the
      block (the runner's time limits, the week held to 15% over the last,
      the taper's minutes) sizes a run at the block's pace too, confirmed or
@@ -3559,9 +3565,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
       const phase = phaseOf(index);
       return phase === "taper" || phase === "race";
     })();
-    const fitted = fitWeekToRunningBaseline(
-      limited,
-      baseline,
+    const climb =
       baseline && weekKey
         ? runningClimb(baseline, weekKey, {
             easyPaceSPerKm: climbPace,
@@ -3582,11 +3586,25 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
                   )
                 : null,
           })
-        : null,
+        : null;
+    const sized = fitWeekToRunningBaseline(
+      limited,
+      baseline,
+      climb,
       climbPace,
       // A taper or race week cuts its running (deep dive D13).
       isCuttingWeek
     );
+    // C1: the first long run by time while no pace is known.
+    const fitted =
+      weekKey && !climbPace
+        ? timedFirstLongRun(sized, baseline, {
+            weekKey,
+            isFirstWeek: wholeWeeksBetween(blockWeekZero, weekKey) <= -preBlock,
+            climb,
+            longRunLimitMinutes: input.runTimeLimits?.longRunMinutes,
+          })
+        : sized;
     // The long-run cap (`longRunCapFor`): one rung over the longest run of
     // the 30 days before the long run, for a runner coming back from a gap.
     const recentCap =
@@ -3901,7 +3919,10 @@ function ownWeekOf(input: {
     const template = RUN_TEMPLATES.find((t) => t.id === tier.id);
     if (
       template &&
-      plannedRunMinutes(template, input.paceSPerKm) <= start.longestRunMinutes
+      withinLongestRun(start, {
+        minutes: plannedRunMinutes(template, input.paceSPerKm),
+        km: template.config.targetDistanceKm,
+      })
     )
       longKm = Math.max(longKm, tier.size);
   }
@@ -4671,27 +4692,25 @@ export function generateRollingPlan(
   const baseline = isRunningBaseline(input.runningBaseline)
     ? input.runningBaseline
     : null;
+  /* The pace the plan's runs are sized at: the confirmed easy pace, else
+     the recent runs', else the longest run's they gave (C1). Eng1 call 10:
+     every minutes check (the time limits, the week held to 15% over the
+     last) reads it, as the climb does. */
+  const climbPace =
+    input.easyPaceSPerKm ??
+    (input.recentRuns ? recentPace(input.recentRuns, runsReadOn) : null) ??
+    statedPaceSPerKm(baseline);
   const own =
     detrained || beginnerPlan
       ? null
       : ownWeekOf({
           baseline,
-          paceSPerKm:
-            input.easyPaceSPerKm ??
-            (input.recentRuns
-              ? recentPace(input.recentRuns, runsReadOn)
-              : null),
+          paceSPerKm: climbPace,
           weeklyRunDays: input.weeklyRunDays,
           runSlots: availableRunSlots.length,
           openingLongKm: spec.startLongKm,
         });
   const stepsBack = (k: number) => k >= 0 && isRollingStepBack(k);
-  /* The pace the plan's runs are sized at: the confirmed easy pace, else
-     the recent runs'. Eng1 call 10: every minutes check (the time limits,
-     the week held to 15% over the last) reads it, as the climb does. */
-  const climbPace =
-    input.easyPaceSPerKm ??
-    (input.recentRuns && recentPace(input.recentRuns, runsReadOn));
   /* The time trials, as a race block holds them: without a benchmark a
      3 km one in the second week, then a 5 km one every five weeks, a week
      earlier where that week steps back; never in a week with no quality. */
@@ -4793,9 +4812,7 @@ export function generateRollingPlan(
       fitRunToTimeLimit(row, input.runTimeLimits, climbPace)
     );
     const weekKey = planned[0]?.weekKey;
-    const fitted = fitWeekToRunningBaseline(
-      limited,
-      baseline,
+    const climb =
       baseline && weekKey
         ? runningClimb(baseline, weekKey, {
             easyPaceSPerKm: climbPace,
@@ -4813,9 +4830,18 @@ export function generateRollingPlan(
                   )
                 : null,
           })
-        : null,
-      climbPace
-    );
+        : null;
+    const sized = fitWeekToRunningBaseline(limited, baseline, climb, climbPace);
+    // C1: the first long run by time, as a race block's.
+    const fitted =
+      weekKey && !climbPace
+        ? timedFirstLongRun(sized, baseline, {
+            weekKey,
+            isFirstWeek: k === 0,
+            climb,
+            longRunLimitMinutes: input.runTimeLimits?.longRunMinutes,
+          })
+        : sized;
     // Eng1 call 13: with no starting point, this week's long run keeps the
     // one climb rule by the runs done before it, as a race block's does
     // (`holdLongRunToDone`); the weeks ahead, and a person with no saved

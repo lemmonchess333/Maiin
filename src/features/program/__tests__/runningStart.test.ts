@@ -178,21 +178,45 @@ describe("the starting point is where the plan starts, and it climbs (R5, R6)", 
       confirmedAt: "2026-09-14",
     };
     const plan = ownerPlan(regular);
-    expect(plan.weeks).toEqual(ownerPlan(null).weeks);
+    // The plan's first long run is by time, with no pace known (C1).
+    const [timed, ...others] = plan.weeks
+      .flat()
+      .filter((run) => run.trainingBasis);
+    expect(others).toEqual([]);
+    expect(timed.trainingBasis?.reason).toBe("timed");
+    const planned = (weeks: ScheduledRunDay[][]) =>
+      weeks.map((week) =>
+        week.map((run) => [
+          run.date,
+          run.type,
+          run.trainingBasis?.originalTemplateId ?? run.templateId,
+        ])
+      );
+    expect(planned(plan.weeks)).toEqual(planned(ownerPlan(null).weeks));
   });
 
   it("fills a starting point from the runs recorded in the last four weeks", () => {
     // One 25-minute run in four weeks: about 25 a week, not 6.
     expect(
       baselineFromRecentRunning(
-        { count: 1, averageWeeklyMinutes: 25.3 / 4, longestMinutes: 25.3 },
+        {
+          count: 1,
+          averageWeeklyMinutes: 25.3 / 4,
+          longestMinutes: 25.3,
+          longestKm: 2.85,
+        },
         SUNDAY,
         "building"
       )
-    ).toEqual({ ...OWNER });
+    ).toEqual({ ...OWNER, longestRunKm: 2.9 });
     expect(
       baselineFromRecentRunning(
-        { count: 0, averageWeeklyMinutes: 0, longestMinutes: 0 },
+        {
+          count: 0,
+          averageWeeklyMinutes: 0,
+          longestMinutes: 0,
+          longestKm: 0,
+        },
         SUNDAY,
         "building"
       )

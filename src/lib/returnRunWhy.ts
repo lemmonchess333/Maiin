@@ -4,6 +4,9 @@
  * once a week. Which week it is comes from `returnWeek.ts`; nothing here
  * decides a run.
  *
+ * A first long run by time (C1) says so here too: like a return, it is the
+ * week's own reason and not the plan's phase.
+ *
  * It names what the week holds and nothing about the person: no days off,
  * no runs missed, no word on fitness lost.
  */
@@ -17,6 +20,16 @@ import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 const templateOf = (run: ScheduledRunDay) =>
   RUN_TEMPLATES.find((t) => t.id === (run.userOverride ?? run.templateId));
 
+/** C1: the first long run of a person whose pace isn't known yet. */
+export const TIMED_LONG_RUN_WHY =
+  "Your first long run is by time. After it, we know your pace.";
+
+/** Whether a day holds that run, as the plan gave it. */
+export const isTimedLongRun = (
+  runDay: ScheduledRunDay | null | undefined
+): boolean =>
+  !!runDay && !runDay.userOverride && runDay.trainingBasis?.reason === "timed";
+
 /** The line for `runDay`, one of `runDays`, or null for a run that keeps its
  *  own reason. */
 export function returnRunWhy(
@@ -25,6 +38,7 @@ export function returnRunWhy(
   comingBack: ComingBack | null | undefined,
   unit: DistanceUnit
 ): string | null {
+  if (isTimedLongRun(runDay)) return TIMED_LONG_RUN_WHY;
   if (!comingBack || !runDay.weekKey || !runDay.date) return null;
   const kind = returnWeekKind(comingBack, runDay.weekKey);
   const week = (runDays ?? [])

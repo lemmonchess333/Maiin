@@ -370,6 +370,21 @@ const PROFILE_FIELD_VALIDATORS = Object.freeze({
       Number(v.confirmedAt.slice(0, 4)) < 1000
     )
       return undefined;
+    // C1: how far the longest run was, where they said, km to one decimal, at
+    // a pace between 3:00 and 15:00 a km (`src/lib/sizingPace.ts`,
+    // `isLongestRunKm`; planningPreferences.cross.test.ts pins the two).
+    if (v.longestRunKm !== undefined) {
+      const km = v.longestRunKm;
+      if (
+        typeof km !== "number" ||
+        !Number.isFinite(km) ||
+        km <= 0 ||
+        Math.round(km * 10) / 10 !== km ||
+        (v.longestRunMinutes * 60) / km < 180 ||
+        (v.longestRunMinutes * 60) / km > 900
+      )
+        return undefined;
+    }
     const date = new Date(v.confirmedAt + "T00:00:00Z");
     if (
       !Number.isFinite(date.getTime()) ||
@@ -381,6 +396,7 @@ const PROFILE_FIELD_VALIDATORS = Object.freeze({
       experience: v.experience,
       weeklyMinutes: v.weeklyMinutes,
       longestRunMinutes: v.longestRunMinutes,
+      ...(v.longestRunKm !== undefined ? { longestRunKm: v.longestRunKm } : {}),
       confirmedAt: v.confirmedAt,
       source: v.source,
     };

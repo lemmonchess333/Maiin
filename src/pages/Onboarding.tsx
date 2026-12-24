@@ -129,6 +129,7 @@ import {
 import {
   legTrimLine,
   predictionLine,
+  raceWord,
   revealHero,
   startingLifts,
   type RevealRace,
@@ -173,9 +174,16 @@ import { isRoadDistance } from "@/features/program/runPlanTiming";
 import UltraDistanceChoice from "@/components/program/UltraDistanceChoice";
 import RaceClimbField from "@/components/program/RaceClimbField";
 import { climbFieldText, parseClimbField } from "@/lib/raceClimb";
-import { resolveDistanceUnit } from "@/lib/distanceUnits";
+import { distanceUnitLabel, resolveDistanceUnit } from "@/lib/distanceUnits";
+import {
+  LONGEST_RUN_KM_HELP,
+  LONGEST_RUN_KM_OFF,
+  longestRunKmFromText,
+  longRunPaceSPerKm,
+} from "@/lib/sizingPace";
 import {
   isRunningBaseline,
+  longestRunKmIsOff,
   type RunningBaseline,
 } from "@/features/program/runningBaseline";
 import { runDoseLine } from "@/lib/runDose";
@@ -667,6 +675,9 @@ export default function Onboarding() {
   const [recentRaceDistance, setRecentRaceDistance] = useState<
     NonNullable<OnboardingDraft["recentRaceDistance"]>
   >(draft?.recentRaceDistance ?? "5k");
+  const [recentRaceHours, setRecentRaceHours] = useState(
+    draft?.recentRaceHours ?? ""
+  );
   const [recentRaceMinutes, setRecentRaceMinutes] = useState(
     draft?.recentRaceMinutes ?? ""
   );
@@ -679,6 +690,10 @@ export default function Onboarding() {
   );
   const [runningLongestMinutes, setRunningLongestMinutes] = useState(
     draft?.runningLongestMinutes ?? ""
+  );
+  // C1: how far that run was, optional, as typed in their unit.
+  const [runningLongestDistance, setRunningLongestDistance] = useState(
+    draft?.runningLongestDistance ?? ""
   );
   const [injuries, setInjuries] = useState<string[]>(draft?.injuries ?? []);
   const [gender, setGender] = useState<OnboardingDraft["gender"]>(
@@ -765,10 +780,12 @@ export default function Onboarding() {
       raceLegTrim,
       ...(trainingDays ? { trainingDays } : {}),
       recentRaceDistance,
+      recentRaceHours,
       recentRaceMinutes,
       recentRaceSeconds,
       runningWeekMinutes,
       runningLongestMinutes,
+      runningLongestDistance,
       goalWeightText,
       paceKgPerWeek,
       healthConsentVersion,
@@ -816,10 +833,12 @@ export default function Onboarding() {
       raceLegTrim,
       trainingDays,
       recentRaceDistance,
+      recentRaceHours,
       recentRaceMinutes,
       recentRaceSeconds,
       runningWeekMinutes,
       runningLongestMinutes,
+      runningLongestDistance,
       goalWeightText,
       paceKgPerWeek,
       healthConsentVersion,
@@ -966,22 +985,38 @@ export default function Onboarding() {
     [weightKg, heightCm, age, activityLevel, goalPlan, sex]
   );
   /* Asked of someone who runs already: a new runner has no recent race to
-     give. Typed as minutes and seconds, because a phone's number pad has no
-     colon. Blank is no answer, and an answer the plan can't read holds the
-     step until it's corrected or cleared. */
+     give. Typed in a box each for hours (a half's or a marathon's), minutes
+     and seconds, because a phone's number pad has no colon. Blank is no
+     answer, and an answer the plan can't read holds the step until it's
+     corrected or cleared. */
   const askRecentRace =
     runConfirmed &&
     (runFrequency === "occasional" || runFrequency === "regular");
-  const recentRace = useMemo(
-    () =>
-      askRecentRace && (recentRaceMinutes !== "" || recentRaceSeconds !== "")
-        ? benchmarkFromRaceTime(
-            recentRaceDistance,
-            `${recentRaceMinutes || "0"}:${recentRaceSeconds.padStart(2, "0")}`
-          )
-        : null,
-    [askRecentRace, recentRaceDistance, recentRaceMinutes, recentRaceSeconds]
-  );
+  const recentRaceTakesHours =
+    recentRaceDistance === "half" || recentRaceDistance === "marathon";
+  const recentRace = useMemo(() => {
+    const hours = recentRaceTakesHours ? recentRaceHours : "";
+    if (
+      !askRecentRace ||
+      (hours === "" && recentRaceMinutes === "" && recentRaceSeconds === "")
+    )
+      return null;
+    const seconds = recentRaceSeconds.padStart(2, "0");
+    // With no hours the minutes hold them all: a half in "105" minutes.
+    return benchmarkFromRaceTime(
+      recentRaceDistance,
+      hours === ""
+        ? `${recentRaceMinutes || "0"}:${seconds}`
+        : `${hours}:${recentRaceMinutes || "0"}:${seconds}`
+    );
+  }, [
+    askRecentRace,
+    recentRaceDistance,
+    recentRaceTakesHours,
+    recentRaceHours,
+    recentRaceMinutes,
+    recentRaceSeconds,
+  ]);
   const recentRaceBenchmark =
     recentRace && !("error" in recentRace) ? recentRace : null;
   /* R5: someone who runs already, setting up a race plan or a plan with
@@ -991,6 +1026,10 @@ export default function Onboarding() {
     runConfirmed &&
     (runMode === "race_prep" || runMode === "rolling") &&
     (runFrequency === "occasional" || runFrequency === "regular");
+  const runningLongestKm = longestRunKmFromText(
+    runningLongestDistance,
+    climbUnit
+  );
   const runningStart = useMemo<RunningBaseline | null>(
     () =>
       askRunningNow
@@ -999,6 +1038,9 @@ export default function Onboarding() {
             experience: runFrequency === "regular" ? "regular" : "building",
             weeklyMinutes: Number(runningWeekMinutes || NaN),
             longestRunMinutes: Number(runningLongestMinutes || NaN),
+            ...(runningLongestKm === undefined
+              ? {}
+              : { longestRunKm: runningLongestKm }),
             confirmedAt: currentDate,
             source: "self_reported",
           }
@@ -1008,11 +1050,13 @@ export default function Onboarding() {
       runFrequency,
       runningWeekMinutes,
       runningLongestMinutes,
+      runningLongestKm,
       currentDate,
     ]
   );
   const runningStartValid =
     runningStart === null || isRunningBaseline(runningStart);
+  const runningLongestKmOff = longestRunKmIsOff(runningStart);
   /* What the save builds the run plan from, which the race preview reads
      too, so the longest run setup states is the plan's: the typed race over
      the stored benchmark, and the starting point typed here over the stored
@@ -1118,6 +1162,12 @@ export default function Onboarding() {
   // plan itself uses: a race typed here is the benchmark the save keeps.
   const easyPaceSPerKm = planningEasyPaceSPerKm(planRunFitness);
   const intervalPaceSPerKm = plannedIntervalPaceSPerKm(planRunFitness);
+  // C1: a long run's minutes on a card, at the pace the plan sizes it at:
+  // that one, or the longest run's typed here.
+  const longRunPace = longRunPaceSPerKm(
+    { runFitness: planRunFitness, runningBaseline: planRunningBaseline },
+    plan.programState.runPlan
+  );
   /* Deep dive D8, Run24 (1): the preview runs the plan the save builds,
      with its easy pace, time limits and starting point; without the easy
      pace a runner who typed a slow race was told the longest run of a plan
@@ -1777,7 +1827,7 @@ export default function Onboarding() {
               ? `${STARTER_GOAL_NAME} · ${effectiveRunDays} runs per week`
               : `${raceEventName ? `${raceEventName} · ` : ""}${racePreview.distanceLabel} · ${effectiveRunDays} runs per week${raceTargetDate ? ` · ${formatDayMonthYear(parseLocalDate(raceTargetDate))}` : ""}`) +
         (recentRaceBenchmark
-          ? ` · recent ${recentRaceDistance === "5k" ? "5K" : "10K"} in ${finishTimeLabel(recentRaceBenchmark.benchmark.timeS)}`
+          ? ` · recent ${raceWord(recentRaceDistance)} in ${finishTimeLabel(recentRaceBenchmark.benchmark.timeS)}`
           : "");
   /* DS12 call 3: the plan revealed at setup's end. A race plan counts down
      to its race over its season; every other plan opens on its week. */
@@ -1845,19 +1895,42 @@ export default function Onboarding() {
                 value: runningLongestMinutes,
                 set: setRunningLongestMinutes,
               },
+              {
+                key: "longestRunKm",
+                label: `Longest run, ${distanceUnitLabel(climbUnit)}`,
+                placeholder: "Optional",
+                value: runningLongestDistance,
+                set: setRunningLongestDistance,
+              },
             ] as const
           ).map((field) => (
-            <label key={field.key} className="block space-y-1 text-sm">
+            <label
+              key={field.key}
+              className={cn(
+                "block space-y-1 text-sm",
+                // The longest run's two boxes share a row, under the week's.
+                field.key === "weeklyMinutes" && "col-span-full"
+              )}
+            >
               <span className="text-muted-foreground">{field.label}</span>
               <input
-                inputMode="numeric"
-                enterKeyHint={field.key === "weeklyMinutes" ? "next" : "done"}
+                inputMode={field.key === "longestRunKm" ? "decimal" : "numeric"}
+                enterKeyHint={field.key === "longestRunKm" ? "done" : "next"}
                 placeholder={field.placeholder}
                 className="ds-input min-h-11 w-full font-mono tabular-nums placeholder:text-muted-foreground"
                 value={field.value}
-                aria-invalid={field.value !== "" && !runningStartValid}
+                aria-invalid={
+                  field.value !== "" &&
+                  (runningLongestKmOff
+                    ? field.key !== "weeklyMinutes"
+                    : field.key !== "longestRunKm" && !runningStartValid)
+                }
                 onChange={(event) =>
-                  field.set(event.target.value.replace(/\D/g, "").slice(0, 4))
+                  field.set(
+                    field.key === "longestRunKm"
+                      ? event.target.value.replace(/[^\d.,]/g, "").slice(0, 5)
+                      : event.target.value.replace(/\D/g, "").slice(0, 4)
+                  )
                 }
               />
             </label>
@@ -1867,11 +1940,16 @@ export default function Onboarding() {
           {runningWeekMinutes !== "" &&
           runningLongestMinutes !== "" &&
           !runningStartValid
-            ? "The longest run is part of the week, so it can’t be more, and each is at least 10 min."
+            ? runningLongestKmOff
+              ? LONGEST_RUN_KM_OFF
+              : "The longest run is part of the week, so it can’t be more, and each is at least 10 min."
             : runMode === "rolling"
               ? "The plan starts from here and builds a step at a time."
               : "The plan starts from here and builds a step a week towards the race."}
         </p>
+        {runningLongestDistance === "" && (
+          <p className="text-sm text-muted-foreground">{LONGEST_RUN_KM_HELP}</p>
+        )}
       </div>
     ) : null;
   return (
@@ -2163,7 +2241,7 @@ export default function Onboarding() {
                   runDays={plan.programState.runDays}
                   draft
                   freeRunning={freeRunning}
-                  easyPaceSPerKm={easyPaceSPerKm}
+                  easyPaceSPerKm={longRunPace}
                   intervalPaceSPerKm={intervalPaceSPerKm}
                 />
               )}
@@ -2452,47 +2530,59 @@ export default function Onboarding() {
                       className="rounded-2xl bg-card surface-flat p-4 space-y-3"
                       aria-label="Recent race"
                     >
-                      {/* The distance drops under the heading at larger
-                          text, and never grows past the card. */}
-                      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-                        <h2 className="text-base font-semibold">Recent race</h2>
-                        <SegmentedControl<
-                          NonNullable<OnboardingDraft["recentRaceDistance"]>
-                        >
-                          ariaLabel="Recent race distance"
-                          className="w-36 max-w-full shrink-0"
-                          value={recentRaceDistance}
-                          onChange={setRecentRaceDistance}
-                          options={[
-                            { value: "5k", label: "5K" },
-                            { value: "10k", label: "10K" },
-                          ]}
-                        />
-                      </div>
+                      <h2 className="text-base font-semibold">Recent race</h2>
+                      <SegmentedControl<
+                        NonNullable<OnboardingDraft["recentRaceDistance"]>
+                      >
+                        ariaLabel="Recent race distance"
+                        layout="fill-wrap"
+                        value={recentRaceDistance}
+                        onChange={setRecentRaceDistance}
+                        options={[
+                          { value: "5k", label: "5K" },
+                          { value: "10k", label: "10K" },
+                          { value: "half", label: "Half" },
+                          { value: "marathon", label: "Marathon" },
+                        ]}
+                      />
                       <p className="text-sm text-muted-foreground">
                         Optional. A recent race or hard solo run sets your
                         training paces. You can add one later in Settings.
                       </p>
-                      <div className="flex gap-3">
-                        {(
-                          [
-                            {
-                              label: "Minutes",
-                              unit: "min",
-                              value: recentRaceMinutes,
-                              set: setRecentRaceMinutes,
-                              digits: 3,
-                            },
-                            {
-                              label: "Seconds",
-                              unit: "sec",
-                              value: recentRaceSeconds,
-                              set: setRecentRaceSeconds,
-                              digits: 2,
-                            },
-                          ] as const
-                        ).map((field) => (
-                          <label key={field.unit} className="flex-1 min-w-0">
+                      {/* Each box holds its digits at any text size: the
+                          three wrap onto more rows before one is cut. */}
+                      <div className="flex flex-wrap gap-3">
+                        {[
+                          ...(recentRaceTakesHours
+                            ? [
+                                {
+                                  label: "Hours",
+                                  unit: "h",
+                                  value: recentRaceHours,
+                                  set: setRecentRaceHours,
+                                  digits: 1,
+                                },
+                              ]
+                            : []),
+                          {
+                            label: "Minutes",
+                            unit: "min",
+                            value: recentRaceMinutes,
+                            set: setRecentRaceMinutes,
+                            digits: 3,
+                          },
+                          {
+                            label: "Seconds",
+                            unit: "sec",
+                            value: recentRaceSeconds,
+                            set: setRecentRaceSeconds,
+                            digits: 2,
+                          },
+                        ].map((field) => (
+                          <label
+                            key={field.unit}
+                            className="min-w-[4.5rem] flex-1"
+                          >
                             <span className="sr-only">{field.label}</span>
                             <input
                               inputMode="numeric"
@@ -2546,7 +2636,7 @@ export default function Onboarding() {
                   runDays={plan.programState.runDays}
                   draft
                   freeRunning={freeRunning}
-                  easyPaceSPerKm={easyPaceSPerKm}
+                  easyPaceSPerKm={longRunPace}
                   intervalPaceSPerKm={intervalPaceSPerKm}
                 />
               )}
@@ -2603,7 +2693,7 @@ export default function Onboarding() {
                   runDays={plan.programState.runDays}
                   draft
                   freeRunning={freeRunning}
-                  easyPaceSPerKm={easyPaceSPerKm}
+                  easyPaceSPerKm={longRunPace}
                   intervalPaceSPerKm={intervalPaceSPerKm}
                 />
               </details>
@@ -2862,7 +2952,7 @@ export default function Onboarding() {
                 workouts={plan.programState.workouts}
                 runDays={plan.programState.runDays}
                 freeRunning={freeRunning}
-                easyPaceSPerKm={easyPaceSPerKm}
+                easyPaceSPerKm={longRunPace}
                 intervalPaceSPerKm={intervalPaceSPerKm}
               />
               {runningFirst ? (
@@ -2888,7 +2978,7 @@ export default function Onboarding() {
                   <p className="text-sm text-muted-foreground">
                     <InlineNumerals>
                       {firstRunTemplate
-                        ? `${runDoseLine(firstRunTemplate, easyPaceSPerKm, intervalPaceSPerKm, climbUnit)} · ${firstRun?.date ? formatDayMonth(parseLocalDate(firstRun.date)) : ""}`
+                        ? `${runDoseLine(firstRunTemplate, longRunPace, intervalPaceSPerKm, climbUnit)} · ${firstRun?.date ? formatDayMonth(parseLocalDate(firstRun.date)) : ""}`
                         : effectiveRunMode === "race_prep" || savedRollingGoal
                           ? `${effectiveRunDays} runs per week · see your upcoming week in Train.`
                           : "Choose your route and pace. No scheduled runs or weekly quota."}
@@ -3212,7 +3302,11 @@ export default function Onboarding() {
                     missing.push("race elevation");
                   }
                   if (!runningStartValid) {
-                    missing.push("your current weekly and longest run minutes");
+                    missing.push(
+                      runningLongestKmOff
+                        ? "your longest run’s time and distance"
+                        : "your current weekly and longest run minutes"
+                    );
                   }
                   if (recentRace && "error" in recentRace) {
                     missing.push("a valid recent race time");

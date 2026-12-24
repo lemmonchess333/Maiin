@@ -66,13 +66,17 @@ describe("confirmed running starting point", () => {
       plan.programState.runDays!.reduce((sum, row) => sum + duration(row), 0)
     ).toBe(preview.firstWeekMinutes);
     expect(preview.firstWeekMinutes).toBeLessThanOrEqual(90);
-    // The first week's long run is the rung at or under the longest run
-    // given, run as a long run; the rest are easy.
+    // With no pace known, the first week's long run is by time, at or under
+    // the longest run given: 40 minutes, where it was 6 km (C1). The rest
+    // are easy.
     const runs = plan.programState.runDays!;
-    expect(runs.find((row) => row.type === "long")?.templateId).toBe("long_6k");
     expect(
-      runs.every((row) => row.type === "easy" || row.type === "long")
-    ).toBe(true);
+      runs.find((row) => row.trainingBasis?.reason === "timed")
+    ).toMatchObject({
+      templateId: "easy_40",
+      trainingBasis: { originalTemplateId: "long_14k" },
+    });
+    expect(runs.every((row) => row.type === "easy")).toBe(true);
     expect(Math.max(...runs.map(duration))).toBeLessThanOrEqual(40);
     expect(plan.programState.runDays!.map((row) => row.date)).toEqual(
       original.programState.runDays!.map((row) => row.date)

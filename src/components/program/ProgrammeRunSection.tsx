@@ -1,5 +1,5 @@
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
-import { returnRunWhy } from "@/lib/returnRunWhy";
+import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { weekDone } from "@/lib/trainingWeek";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import {
@@ -146,12 +146,12 @@ import { haptic } from "@/lib/haptic";
 import { unlockSpeech } from "@/lib/speechUnlock";
 import { resolveDayPagerDelta } from "@/lib/dayPagerSwipe";
 import {
-  planningEasyPaceSPerKm,
   prescriptivePaceTableFromFitness,
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
 import { runDoseLine } from "@/lib/runDose";
+import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { targetZoneForRun, zoneShortLabel } from "@/lib/hrZones";
 import { profileMaxHr } from "@/lib/maxHeartRate";
 import AdjustWeekSheet from "./AdjustWeekSheet";
@@ -1148,7 +1148,7 @@ export default function ProgrammeRunSection({
     meta.push(
       runDoseLine(
         selectedTemplate,
-        planningEasyPaceSPerKm(profile.runFitness),
+        longRunPaceSPerKm(profile, programState?.runPlan),
         plannedIntervalPaceSPerKm(profile.runFitness)
       )
     );
@@ -2002,6 +2002,9 @@ export default function ProgrammeRunSection({
                             : selectedTemplate
                               ? runSessionAbout(selectedTemplate, {
                                   racePace: selectedRacePace,
+                                  timedForNow: isTimedLongRun(
+                                    selectedRun?.runDay
+                                  ),
                                 }).feel
                               : undefined
                         }

@@ -425,7 +425,7 @@ export interface PlannedRunsRecord {
     runDays: readonly PlannedRunDay[];
     manualCompletions?: Readonly<Record<string, unknown>>;
   }[];
-  runPlan?: { comingBack?: ComingBack } | null;
+  runPlan?: { comingBack?: ComingBack; runsPaceSPerKm?: number } | null;
 }
 interface PlannedRunDay {
   id?: string;

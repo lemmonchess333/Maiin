@@ -11,9 +11,12 @@ import {
   RETIRED_RUN_TEMPLATE_IDS,
   RUN_TEMPLATES,
   sameTimeOnFeetFamily,
+  TIME_ON_FEET_LONG_MINUTES,
+  timeOnFeetLongId,
   type RunTemplate,
 } from "@/lib/workoutTemplates";
 import { shorteningRank } from "@/lib/planDeloadWeek";
+import { isLongestRunKm, statedPaceSPerKm } from "@/lib/sizingPace";
 import { firstFullWeekKey } from "./runPlanTiming";
 import { plannedRunMinutes } from "./runTimeLimits";
 import type { ScheduledRunDay } from "./programTypes";
@@ -31,6 +34,10 @@ export interface RunningBaseline {
   experience: "building" | "returning" | "regular";
   weeklyMinutes: number;
   longestRunMinutes: number;
+  /** How far that longest run was, km to one decimal, where they said: the
+   *  first long run is then no longer than it (C1), and their pace sizes the
+   *  plan until a benchmark or saved runs give one (`statedPaceSPerKm`). */
+  longestRunKm?: number;
   confirmedAt: string;
   source: "self_reported" | "recorded";
 }
@@ -49,7 +56,8 @@ export function isRunningBaseline(
     !/^\d{4}-\d{2}-\d{2}$/.test(v.confirmedAt) ||
     localDateString(parseLocalDate(v.confirmedAt)) !== v.confirmedAt ||
     !Number.isFinite(v.weeklyMinutes) ||
-    !Number.isFinite(v.longestRunMinutes)
+    !Number.isFinite(v.longestRunMinutes) ||
+    (v.longestRunKm !== undefined && !Number.isFinite(v.longestRunKm))
   )
     return false;
   return (
@@ -60,8 +68,40 @@ export function isRunningBaseline(
       Number.isInteger(v.longestRunMinutes) &&
       v.longestRunMinutes >= 10 &&
       v.longestRunMinutes <= 300 &&
-      v.longestRunMinutes <= v.weeklyMinutes)
+      v.longestRunMinutes <= v.weeklyMinutes &&
+      (v.longestRunKm === undefined ||
+        isLongestRunKm(v.longestRunKm, v.longestRunMinutes)))
   );
+}
+
+/** Whether a starting point holds back only for its longest run's distance:
+ *  the minutes are a plan's to start from, and no one runs that far in them.
+ *  The two forms that ask for it say so, in place of the minutes' line. */
+export function longestRunKmIsOff(value: RunningBaseline | null): boolean {
+  if (!value || value.longestRunKm === undefined) return false;
+  const { longestRunKm: _off, ...minutes } = value;
+  return isRunningBaseline(minutes) && !isRunningBaseline(value);
+}
+
+/** A watch reads a 14 km run as 13.8: a rung within 2% of the longest run is
+ *  the same run. A Tropos heuristic. */
+const SAME_DISTANCE = 1.02;
+
+/**
+ * Whether a run of a plan's ladder is no longer than the longest run a
+ * starting point gives (C1): by its distance where both have one, else by
+ * its minutes. Read by minutes alone, a long run was one the person had
+ * never run wherever the plan's pace was quicker than theirs.
+ */
+export function withinLongestRun(
+  baseline: Pick<RunningBaseline, "longestRunMinutes" | "longestRunKm">,
+  run: { minutes: number; km?: number }
+): boolean {
+  return baseline.longestRunKm !== undefined &&
+    run.km !== undefined &&
+    Number.isFinite(run.km)
+    ? run.km <= baseline.longestRunKm * SAME_DISTANCE
+    : run.minutes <= baseline.longestRunMinutes;
 }
 
 /** One rung of the climb: its minutes, whether it is a long run, and a
@@ -191,7 +231,7 @@ export function runningClimb(
   const rungs = longRunRungs(options.easyPaceSPerKm, options.timeOnFeet);
   let start = 0;
   rungs.forEach((rung, i) => {
-    if (rung.minutes <= baseline.longestRunMinutes) start = i;
+    if (withinLongestRun(baseline, rung)) start = i;
   });
   const startWeek = firstFullWeekKey(baseline.confirmedAt);
   const week = localWeekKey(parseLocalDate(weekKey));
@@ -205,7 +245,16 @@ export function runningClimb(
   // A step-back week is a rung under the week before it.
   const steps =
     week >= startWeek && isStepBack(week) ? Math.max(0, climbed - 2) : climbed;
-  const startOther = Math.max(0, baseline.weeklyMinutes - rungs[start].minutes);
+  // The long run's share of their week, at the pace they ran it where they
+  // gave its distance.
+  const statedPace = statedPaceSPerKm(baseline);
+  const startOther = Math.max(
+    0,
+    baseline.weeklyMinutes -
+      (statedPace && Number.isFinite(rungs[start].km)
+        ? (rungs[start].km * statedPace) / 60
+        : rungs[start].minutes)
+  );
   let longSteps = steps;
   let otherMinutes = startOther + CLIMB_OTHER_RUNS_MINUTES * steps;
   const done = options.done;
@@ -230,11 +279,16 @@ export function runningClimb(
       done.longestMinutes ?? 0,
       longestKm
     );
+    const statedKm = baseline.longestRunKm;
     const reportedRung = reported
       ? doneRungOf(
-          rungs.map((rung) => ({ minutes: rung.minutes, km: Infinity })),
+          rungs.map((rung) =>
+            statedKm !== undefined && Number.isFinite(rung.km)
+              ? { minutes: Infinity, km: rung.km }
+              : { minutes: rung.minutes, km: Infinity }
+          ),
           baseline.longestRunMinutes,
-          0
+          statedKm ?? 0
         )
       : -1;
     const doneRung = Math.max(runsRung, reportedRung);
@@ -500,4 +554,82 @@ export function fitWeekToRunningBaseline(
     );
   }
   return rows;
+}
+
+/**
+ * C1: a plan's first long run, by time, where no pace of the person's is
+ * known. Minutes turn into kilometres at the template's pace there, about
+ * 5:30 /km, so a longest run of 90 minutes was handed 16 km: 133 minutes for
+ * a runner at 8:20 /km. A run far longer than the month's longest goes with
+ * more injuries (Frandsen 2025, 10.1136/bjsports-2024-109380). So it is a
+ * run in time at or under the minutes they gave, on the time ladder an
+ * ultra's long runs climb (`TIME_ON_FEET_LONG_MINUTES`), or a short easy run
+ * under its first rung. Once a run is saved its pace sizes the weeks after
+ * (`recentPace`), and with none ever saved they keep the template's minutes
+ * (Eng1 call 19).
+ *
+ * `weekKey` is that week, and `isFirstWeek` the plan's own first: a starting
+ * point given again later has a first week of its own. A long run the plan
+ * holds under their longest anyway (a taper, a time limit) keeps its own
+ * minutes as the most.
+ */
+export function timedFirstLongRun(
+  week: ScheduledRunDay[],
+  baseline: RunningBaseline | null,
+  options: {
+    weekKey: string;
+    isFirstWeek: boolean;
+    climb: RunningClimbWeek | null;
+    longRunLimitMinutes?: number | null;
+  }
+): ScheduledRunDay[] {
+  if (
+    !baseline ||
+    !options.climb ||
+    (!options.isFirstWeek &&
+      options.weekKey > firstFullWeekKey(baseline.confirmedAt))
+  )
+    return week;
+  const { longestMinutes } = options.climb;
+  return week.map((row) => {
+    const planned = RUN_TEMPLATES.find((t) => t.id === row.templateId);
+    if (
+      row.completed ||
+      row.userOverride ||
+      (row.status && row.status !== "planned") ||
+      planned?.type !== "long" ||
+      !planned.config?.targetDistanceKm
+    )
+      return row;
+    const minutes = plannedRunMinutes(planned);
+    const most = Math.min(
+      minutes >= longestMinutes ? baseline.longestRunMinutes : minutes,
+      options.longRunLimitMinutes ?? Infinity
+    );
+    const long = TIME_ON_FEET_LONG_MINUTES.filter((m) => m <= most).at(-1);
+    const template = long
+      ? RUN_TEMPLATES.find((t) => t.id === timeOnFeetLongId(long))
+      : RUN_TEMPLATES.filter(
+          (t) =>
+            t.type === "easy" &&
+            !t.config?.strides &&
+            !t.config?.pickUps &&
+            !t.config?.backToBack &&
+            !isRunWalkTemplateId(t.id) &&
+            t.estimatedDuration <= most
+        ).sort((a, b) => b.estimatedDuration - a.estimatedDuration)[0];
+    return template
+      ? {
+          ...row,
+          templateId: template.id,
+          type: template.type,
+          trainingBasis: {
+            originalTemplateId:
+              row.trainingBasis?.originalTemplateId ?? row.templateId,
+            confirmedAt: baseline.confirmedAt,
+            reason: "timed" as const,
+          },
+        }
+      : row;
+  });
 }

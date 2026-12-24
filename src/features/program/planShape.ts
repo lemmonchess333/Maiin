@@ -53,6 +53,7 @@ import {
   startDayKey,
 } from "@/lib/startDay";
 import { weekScheduleFor } from "@/lib/trainingResolver";
+import { statedPaceSPerKm } from "@/lib/sizingPace";
 import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
 import { estimateSessionMinutes } from "./expressSession";
 import {
@@ -99,15 +100,16 @@ export function runMinutesAtPace(
 
 /** The pace a plan sizes its distances at: the runner's confirmed easy
  *  pace (`planningEasyPaceSPerKm`), else the pace of the runs the race
- *  block was sized from (`RaceBlockInputs.runsPaceSPerKm`). */
+ *  block was sized from (`RaceBlockInputs.runsPaceSPerKm`), else that of
+ *  the longest run the person gave (C1). */
 export function planEasyPace(
-  profile: Pick<UserProfile, "runFitness">,
+  profile: Pick<UserProfile, "runFitness" | "runningBaseline">,
   state: Pick<ProgramState, "runPlan"> | null | undefined
 ): number | null {
   return (
     planningEasyPaceSPerKm(profile.runFitness) ??
     state?.runPlan?.blockInputs?.runsPaceSPerKm ??
-    null
+    statedPaceSPerKm(profile.runningBaseline)
   );
 }
 

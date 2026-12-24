@@ -94,6 +94,11 @@ const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {};
 const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   "couch-to-5k": ["spike", "volume-jump"],
   "half-3-days": ["spike", "volume-jump"],
+  /* C1: a runner of 63 at 8:22 /km, on their own pace from the second week.
+     The long run climbs a rung a week, each past the single-run guard, and
+     the week after a cutback is over a quarter on it, as every race plan's
+     are. */
+  "older-half-runner": ["spike", "volume-jump"],
   "sub-3-30": ["spike", "volume-jump"],
   "sick-six-weeks": ["spike", "volume-jump"],
   "new-runner-marathon": ["long-share", "spike", "volume-jump"],

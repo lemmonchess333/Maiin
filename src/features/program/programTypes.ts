@@ -632,11 +632,12 @@ export interface ScheduledRunDay {
    *  running starting point confirmed on `confirmedAt` ("experience",
    *  "longest", "weekly", "review"), or (Eng1 call 13) a long run with no
    *  starting point held to the runs done before its week ("runs"), whose
-   *  `confirmedAt` is the day those runs were read. */
+   *  `confirmedAt` is the day those runs were read. "timed" (C1): the first
+   *  long run of a person whose pace isn't known yet, by time. */
   trainingBasis?: {
     originalTemplateId: string;
     confirmedAt: string;
-    reason: "experience" | "longest" | "weekly" | "review" | "runs";
+    reason: "experience" | "longest" | "weekly" | "review" | "runs" | "timed";
   };
 
   /** Authoritative status enum (v7+). Optional in v1 type because
@@ -767,6 +768,12 @@ export interface RunPlan {
    *  tempo or intervals, a week key, once the runs have shown it, as a race
    *  block keeps it (`RaceBlockInputs.qualityFrom`). Absent elsewhere. */
   qualityFrom?: string;
+  /** C1: the pace of the recent runs a plan with no race date was last
+   *  sized at, seconds a km, as a race block keeps its own
+   *  (`RaceBlockInputs.runsPaceSPerKm`): what a long run's card times it at
+   *  without a confirmed benchmark (`longRunPaceSPerKm`). Kept when a read
+   *  fails. Absent until runs give one. */
+  runsPaceSPerKm?: number;
   raceGoal?: {
     distance: string;
     targetDate: string;

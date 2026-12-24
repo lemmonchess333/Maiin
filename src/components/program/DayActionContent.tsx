@@ -1,5 +1,5 @@
 import { liftDayNameIn } from "@/lib/liftDayLabel";
-import { returnRunWhy } from "@/lib/returnRunWhy";
+import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import RunPlanPurpose from "@/components/run/RunPlanPurpose";
 import LiftPurpose from "@/components/program/LiftPurpose";
@@ -62,12 +62,12 @@ import { sessionFuelingLine } from "@/lib/fueling";
 import { runTemplateName, sessionPaceDisplay } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
-  planningEasyPaceSPerKm,
   prescriptivePaceTableFromFitness,
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
 import { runDoseLine } from "@/lib/runDose";
+import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { targetZoneForRun, zoneMetaItems } from "@/lib/hrZones";
 import { profileMaxHr } from "@/lib/maxHeartRate";
 import {
@@ -316,7 +316,7 @@ export default function DayActionContent({
         // Run21 (5): a long run's minutes at the runner's own pace.
         runDoseLine(
           selectedRunTemplate,
-          planningEasyPaceSPerKm(profile?.runFitness),
+          longRunPaceSPerKm(profile, programState?.runPlan),
           plannedIntervalPaceSPerKm(profile?.runFitness)
         ),
         ...(selectedRunPace ? [selectedRunPace] : []),
@@ -467,6 +467,7 @@ export default function DayActionContent({
                   {
                     runSessionAbout(selectedRunTemplate, {
                       racePace: selectedRacePace,
+                      timedForNow: isTimedLongRun(run.runDay),
                     }).feel
                   }
                 </p>
