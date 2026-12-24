@@ -313,9 +313,10 @@ export function starterOfferedTo(
 }
 
 /**
- * The plan a running level starts on, as setup starts it: new to running
- * begins the starter goal on two runs a week; anyone else runs freely, with
- * two or three run days kept ready for a goal they choose
+ * The plan a running level starts on when running is added after setup. New
+ * to running begins the starter goal, as at setup, on two runs a week;
+ * anyone else runs freely, with two or three run days kept ready for a goal
+ * they choose. Setup starts those runners on the ongoing plan
  * (`Onboarding.tsx`'s running question).
  */
 export function runLevelStart(level: RunLevel): {
