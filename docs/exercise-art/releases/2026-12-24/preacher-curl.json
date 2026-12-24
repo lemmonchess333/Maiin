@@ -1,0 +1,146 @@
+{
+  "exerciseId": "preacher-curl",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1120,
+  "height": 1360,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/preacher-curl/1.webp",
+    "sha256": "fe0d34110d1e085ca388c95b0c1aa7a83c323736071bd8c4f63933a74e3eca8e"
+  },
+  "cueSha256": "67e1e4fa7600273722069d53a3b81ae6b6e62cf9e0f76a8cc96945bd10a8dc48",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/preacher-curl/1.webp",
+      "sha256": "fe0d34110d1e085ca388c95b0c1aa7a83c323736071bd8c4f63933a74e3eca8e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/preacher-curl/1.webp",
+        "sha256": "27e7cde6d375ee153e6faa9ad3a65d724b6c404a15bc8e12b96a5b69cd7dbf21",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/preacher-curl/2.webp",
+      "sha256": "01335e649a11d7a3f2620274836c61ea95a7d33c5e38df80b6b88764965a5d5e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/preacher-curl/2.webp",
+        "sha256": "687cbf49da9bde57442d96a8cc02d435769aefcd52bcefc32740f7e328ad9dc5",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/preacher-curl/3.webp",
+      "sha256": "0db4e8b126c3bf97938e877cf345abc1b653e1a46ce1910be8a2fc22a30f5935",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/preacher-curl/3.webp",
+        "sha256": "f6ba961323a21f88363d6da2db8ca5f6aa91b08b17fe210d18f55f45bb5edb0e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/preacher-curl/4.webp",
+      "sha256": "0db4e8b126c3bf97938e877cf345abc1b653e1a46ce1910be8a2fc22a30f5935",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/preacher-curl/4.webp",
+        "sha256": "f6ba961323a21f88363d6da2db8ca5f6aa91b08b17fe210d18f55f45bb5edb0e",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/preacher-curl/5.webp",
+      "sha256": "01335e649a11d7a3f2620274836c61ea95a7d33c5e38df80b6b88764965a5d5e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/preacher-curl/5.webp",
+        "sha256": "687cbf49da9bde57442d96a8cc02d435769aefcd52bcefc32740f7e328ad9dc5",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/preacher-curl/6.webp",
+      "sha256": "fe0d34110d1e085ca388c95b0c1aa7a83c323736071bd8c4f63933a74e3eca8e",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/preacher-curl/6.webp",
+        "sha256": "27e7cde6d375ee153e6faa9ad3a65d724b6c404a15bc8e12b96a5b69cd7dbf21",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-04/preacher-curl.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-10-04/preacher-curl.json"
+  }
+}

@@ -1,0 +1,146 @@
+{
+  "exerciseId": "barbell-shrug",
+  "version": "anatomy-v3-2026-12-24-one-look-v1",
+  "width": 1024,
+  "height": 1536,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/barbell-shrug/1.webp",
+    "sha256": "545fe6c5bdb489106b6d5dc2c8801b79b3a7c50c9c34906069df5350c4409245"
+  },
+  "cueSha256": "c645eb0c2967731fb295dfee08e2c2d92515f48a66cb7a1e4b163f02763c9ab9",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/barbell-shrug/1.webp",
+      "sha256": "545fe6c5bdb489106b6d5dc2c8801b79b3a7c50c9c34906069df5350c4409245",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/barbell-shrug/1.webp",
+        "sha256": "6b0c887d9d7b07db7cb1820faa1e5a22567ac6d3f0aedc46882eefd8107ca554",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/barbell-shrug/2.webp",
+      "sha256": "d62e86043923d6c3e471e073d21a8a663cf40b0eb458e2094a2b3dcd801374ae",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/barbell-shrug/2.webp",
+        "sha256": "e823695c168e59319bf51737aeae7ea51c2622003f0a92ec0c2261164570f21a",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/barbell-shrug/3.webp",
+      "sha256": "6c60efecacdb98f033fb9dcf181d5055a031c670ee869df6d914ee9e97e4debc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/barbell-shrug/3.webp",
+        "sha256": "859f2a47b6cdfe9915e9711760d9503eebdac3f6e268652ce51bb6649fc4e3c4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/barbell-shrug/4.webp",
+      "sha256": "6c60efecacdb98f033fb9dcf181d5055a031c670ee869df6d914ee9e97e4debc",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/barbell-shrug/4.webp",
+        "sha256": "859f2a47b6cdfe9915e9711760d9503eebdac3f6e268652ce51bb6649fc4e3c4",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/barbell-shrug/5.webp",
+      "sha256": "d62e86043923d6c3e471e073d21a8a663cf40b0eb458e2094a2b3dcd801374ae",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/barbell-shrug/5.webp",
+        "sha256": "e823695c168e59319bf51737aeae7ea51c2622003f0a92ec0c2261164570f21a",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    },
+    {
+      "path": "form-frames/barbell-shrug/6.webp",
+      "sha256": "545fe6c5bdb489106b6d5dc2c8801b79b3a7c50c9c34906069df5350c4409245",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "public/form-frames/barbell-shrug/6.webp",
+        "sha256": "6b0c887d9d7b07db7cb1820faa1e5a22567ac6d3f0aedc46882eefd8107ca554",
+        "commit": "1cfa2fba468d489b8e9a0ee855820b030b3eb4fb"
+      }
+    }
+  ],
+  "changes": [
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "The drawing itself is the earlier release; only what is listed under changes moved.",
+    "3 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-09-29/barbell-shrug.json",
+  "provenance": {
+    "method": "scripts/art/form-art-shade.py over the earlier release",
+    "previousRelease": "docs/exercise-art/releases/2026-09-29/barbell-shrug.json"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "reviewStatus": "reviewed",
+  "image": "burpees.png",
+  "imageSha256": "031612b5b5166fcd1dbb5b44620fe5c24cf9c361ed19f9f84465ea45725b5046",
+  "reference": "form-frames/burpees/1.webp",
+  "referenceSha256": "5a8935e699f9092b74f1be5e76013f9b7eb277fce9e915acb324a07a5817af78",
+  "method": "Keyed from the released frame as scripts/art/keying.ts does, and the small black gaps the body closes off (under an arm, between the legs) are clear too."
+}

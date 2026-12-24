@@ -1,0 +1,141 @@
+{
+  "exerciseId": "lat-pulldown",
+  "version": "anatomy-v3-2026-12-24-redraw-v1",
+  "width": 617,
+  "height": 895,
+  "decision": "owner-released-with-findings",
+  "reviewer": "Claude Code, by looking at every different drawing",
+  "reviewedAt": "2026-12-24T12:00:00+00:00",
+  "reference": {
+    "path": "form-frames/lat-pulldown/4.webp",
+    "sha256": "764a3f243d6b74e2e63d0e0c46c453fc9823e2ad8cf5dbf90d29e0d3f9b7ec6d"
+  },
+  "cueSha256": "9cbad7c2e8610877da261d0d6f7e8db8a03acb5e49f4f3085dfc5de14743ca50",
+  "checks": {
+    "identity": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one faceless, shirtless athlete through the six positions."
+    },
+    "camera": {
+      "passed": null,
+      "evidence": "Unverified. Observed: one view and one canvas through the six positions."
+    },
+    "anatomy": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands and feet looked at one by one in every different drawing."
+    },
+    "equipment": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the same equipment through the six positions."
+    },
+    "contact": {
+      "passed": null,
+      "evidence": "Unverified. Observed: hands, feet and support looked at on the full-size drawings, not measured."
+    },
+    "physics": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the order of the six positions read against the rep."
+    },
+    "muscles": {
+      "passed": null,
+      "evidence": "Unverified. Observed: main and helping muscles compared with the exercise's own list."
+    },
+    "cueAgreement": {
+      "passed": null,
+      "evidence": "Unverified. Observed: each step's words read against its drawing."
+    },
+    "sequenceAndLoop": {
+      "passed": null,
+      "evidence": "Unverified. Observed: the six positions read in order and back to the first."
+    },
+    "mobileLight": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    },
+    "mobileDark": {
+      "passed": null,
+      "evidence": "Unverified. Observed: not looked at on a phone for this record."
+    }
+  },
+  "frames": [
+    {
+      "path": "form-frames/lat-pulldown/1.webp",
+      "sha256": "8f9127b16694d85ff9db61d79a40e2be6bb33ce7c4b92e9b0b7fe39bb828a393",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/lat-pulldown/2026-12-24-redraw/1.webp",
+        "sha256": "5fb730a0772fe204767a548e1f22f7889b0492a9cf4736416381550c3a01e8ad"
+      }
+    },
+    {
+      "path": "form-frames/lat-pulldown/2.webp",
+      "sha256": "a7ced516c9e771689696b83936e641c67223e4ed406e9151ecc1cc4e297a3a7a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/lat-pulldown/2026-12-24-redraw/2.webp",
+        "sha256": "28955662d55a729c574a070cd74b941cc493a506cc4feb368f822d0337a9b146"
+      }
+    },
+    {
+      "path": "form-frames/lat-pulldown/3.webp",
+      "sha256": "fc33b01eb134a4b8e6fa14920cc1151a6766c339d8fe55ab85e8f463051ee4a6",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/lat-pulldown/2026-12-24-redraw/3.webp",
+        "sha256": "58072532b5f607027ca2d3494a6e6a31f822d5c48ae0f0347dadaea55796c302"
+      }
+    },
+    {
+      "path": "form-frames/lat-pulldown/4.webp",
+      "sha256": "764a3f243d6b74e2e63d0e0c46c453fc9823e2ad8cf5dbf90d29e0d3f9b7ec6d",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/lat-pulldown/2026-12-24-redraw/4.webp",
+        "sha256": "71b2b530ecec9368102459bd822cd066b568514c29fd2426a6b9916c176e5205"
+      }
+    },
+    {
+      "path": "form-frames/lat-pulldown/5.webp",
+      "sha256": "fc33b01eb134a4b8e6fa14920cc1151a6766c339d8fe55ab85e8f463051ee4a6",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/lat-pulldown/2026-12-24-redraw/3.webp",
+        "sha256": "58072532b5f607027ca2d3494a6e6a31f822d5c48ae0f0347dadaea55796c302"
+      }
+    },
+    {
+      "path": "form-frames/lat-pulldown/6.webp",
+      "sha256": "a7ced516c9e771689696b83936e641c67223e4ed406e9151ecc1cc4e297a3a7a",
+      "anchors": {},
+      "invariantDimensions": {},
+      "source": {
+        "path": "docs/exercise-art/sources/lat-pulldown/2026-12-24-redraw/2.webp",
+        "sha256": "28955662d55a729c574a070cd74b941cc493a506cc4feb368f822d0337a9b146"
+      }
+    }
+  ],
+  "changes": [
+    "Redrawn from this set's own athlete and equipment: the frames follow the machine or the weight through the rep, and the hands and feet were checked one by one.",
+    "One body white, one amount of shading and two purples in every set: #5C48EB for the muscles that do the most, #BEB4FA for the ones that help."
+  ],
+  "findings": [
+    "The eleven strict checks were not run again on a phone, so this set is not certified by them. The owner released it on what the agent and the owner saw.",
+    "Generated drawings: small contour differences between positions remain, and the machine or the weight is an illustration, not a named product.",
+    "4 different drawings fill the six positions; the rest repeat one on purpose."
+  ],
+  "approval": {
+    "actor": "Repository owner",
+    "instruction": "Go for it then is it time to animate them?",
+    "context": "24 December 2026. The answer to: \"Are you happy with the drawings, and shall I get all 152 ready to go in the app?\" The owner had the before and after sheets of the redrawn and recoloured sets."
+  },
+  "supersedesApprovedRelease": "docs/exercise-art/releases/2026-10-09/lat-pulldown.json",
+  "provenance": {
+    "method": "gemini-nano-banana-3 image edits from the set's own drawing, then scripts/art/form-art-shade.py",
+    "previousRelease": "docs/exercise-art/releases/2026-10-09/lat-pulldown.json"
+  }
+}
