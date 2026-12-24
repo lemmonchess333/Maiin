@@ -69,6 +69,9 @@ describe("each page drawn at build time", () => {
     const badges = html.match(/alt="Download on the App Store"/g) ?? [];
     expect(badges).toHaveLength(NO_BADGE.has(page.key) ? 0 : 1);
     expect(html).toContain(`href="${APP_STORE_URL}"`);
+    // Nothing waits for a script to be shown: React writes a late part of a
+    // page into a hidden box and moves it into place in the browser.
+    expect(html).not.toContain("<template");
     // Every picture it names from public/ ships with the website, which
     // carries only the files it uses (`WEBSITE_PUBLIC_ART`).
     for (const [, path] of html.matchAll(
@@ -78,6 +81,32 @@ describe("each page drawn at build time", () => {
       if (/^(assets|src)\//.test(path)) continue;
       expect(SHIPPED.has(path), `${page.path} draws /${path}`).toBe(true);
     }
+  });
+
+  it("Home tells one week in order, every session and figure in its HTML", async () => {
+    const html = await renderPage("/");
+    expect(
+      [...html.matchAll(/<section id="([a-z]+day)"/g)].map(([, day]) => day)
+    ).toEqual([
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday",
+      "sunday",
+    ]);
+    // Seven cards under the headline, one to each of those days.
+    const [hero] = html.split('<section id="monday"');
+    expect(hero.match(/<a href="#[a-z]+day">/g)).toHaveLength(7);
+    // The live parts as they stand when they are done.
+    const text = textOf(html);
+    for (const words of [
+      "All three done.",
+      "On pace from",
+      "Next week is ready",
+    ])
+      expect(text).toContain(words);
   });
 
   it("draws the 404 for an address that is not a page", async () => {

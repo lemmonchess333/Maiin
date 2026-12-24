@@ -1,0 +1,133 @@
+/**
+ * Home's week, pressed: the log ticks and says what comes next, the race and
+ * the number of lifts lay the week out again, a missed lift moves and a
+ * lighter one shrinks. And what Home says of the recorded coaches is what
+ * its two clips hold.
+ */
+import { useRef } from "react";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import Closer from "@/website/home/Closer";
+import ComesUp from "@/website/home/ComesUp";
+import { listed, NEXT_MONDAY, sessionOn } from "@/website/home/facts";
+import Home from "@/website/pages/Home";
+import SetLogger from "@/website/parts/SetLogger";
+import { useSetLog } from "@/website/parts/useSetLog";
+
+afterEach(cleanup);
+
+/** What a day's place in a week row says. */
+const dayOf = (list: HTMLElement, i: number) =>
+  within(list).getAllByRole("listitem")[i].textContent;
+
+describe("the set log", () => {
+  const squat = sessionOn("mon").exercises![0];
+  function Log() {
+    const card = useRef<HTMLDivElement>(null);
+    const log = useSetLog(card, squat.sets);
+    return (
+      <SetLogger
+        ref={card}
+        exercise={squat}
+        next={NEXT_MONDAY}
+        when="Next Monday"
+        log={log}
+      />
+    );
+  }
+
+  it("is finished as sent, then takes a press a set", () => {
+    render(<Log />);
+    expect(screen.getAllByText("Done", { selector: "td *" })).toHaveLength(3);
+    expect(screen.getByText("All three done.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /again/ }));
+    expect(screen.getAllByText("Not yet")).toHaveLength(3);
+    for (const set of [1, 2, 3])
+      fireEvent.click(screen.getByText(`Log set ${String(set)}`));
+    expect(screen.queryAllByText("Not yet")).toHaveLength(0);
+    expect(screen.getByText(/Next Monday, 3 × 9 at 52.5 kg/)).toHaveTextContent(
+      "Reps go up first, then the weight."
+    );
+  });
+});
+
+describe("the week on Home", () => {
+  it("is laid out again for another race, each day still a link to its place", async () => {
+    render(
+      <MemoryRouter>
+        <Home />
+      </MemoryRouter>
+    );
+    const [marathon] = screen.getAllByRole("radio", { name: "Marathon" });
+    expect(
+      screen.getByRole("link", { name: /^Tuesday, 3 × 2K/ })
+    ).toHaveAttribute("href", "#tuesday");
+    fireEvent.click(marathon);
+    expect(
+      await screen.findByRole(
+        "list",
+        { name: "Week 6 of a marathon plan" },
+        { timeout: 10_000 }
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /^Saturday, Long 16 km/ })
+    ).toHaveAttribute("href", "#saturday");
+    expect(
+      screen.getByText(/The first week of this plan is free/)
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a week nearer yours", () => {
+  it("comes from the planner, with what it adds up to and its plan's page", async () => {
+    render(
+      <MemoryRouter>
+        <Closer />
+      </MemoryRouter>
+    );
+    expect(screen.getByText(/^Three runs and two lifts/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Half" }));
+    fireEvent.click(screen.getByRole("radio", { name: "None" }));
+    expect(
+      await screen.findByText(/^Four runs, about/, undefined, {
+        timeout: 10_000,
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Week 1 is free, then it’s part of Pro.")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /See the whole half/ })
+    ).toHaveAttribute("href", "/race-plans/half-marathon");
+  });
+});
+
+describe("a week that goes wrong", () => {
+  it("moves the missed lift, or makes it lighter where it stands", () => {
+    render(<ComesUp />);
+    const row = screen.getByRole("list", { name: "Thursday to Monday" });
+    expect(dayOf(row, 1)).toContain("Missed");
+    expect(dayOf(row, 4)).toContain("Full Body B");
+    fireEvent.click(screen.getByRole("radio", { name: /feeling/ }));
+    expect(dayOf(row, 1)).toMatch(/Full Body B\s*41 min/);
+    expect(dayOf(row, 4)).toContain("Full Body A");
+  });
+});
+
+it("says what the two coaches' clips say (home/voices/README.md)", () => {
+  const work = sessionOn("tue").steps?.find((step) => step.kind === "work");
+  expect(work?.cue).toBe("Rep 1 of 3. Settle in, don't over-cook it.");
+});
+
+it("lists things as a person writes them", () => {
+  expect(listed([12, 12, 12])).toBe("12, 12 and 12");
+  expect(listed(["Quads"])).toBe("Quads");
+});
