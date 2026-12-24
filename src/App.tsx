@@ -44,6 +44,7 @@ import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { Button } from "@/components/ui/Button";
 import LaunchSplash from "@/components/LaunchSplash";
 import RoutePlaceholder from "@/components/RoutePlaceholder";
+import { preloadPressedLinks } from "@/lib/preloadTab";
 import { ErrorBoundary } from "@/components/AppErrorBoundary";
 /* Chunk-error-recovering lazy wrapper. Extracted to src/lib/lazyRetry
    so sub-component lazy loads (Soc5 item 10) can share it. */
@@ -1268,6 +1269,8 @@ export function SignedInRootOverlays() {
 }
 
 function App() {
+  // A page's code starts on its way as a finger lands on the link to it.
+  useEffect(preloadPressedLinks, []);
   return (
     <ErrorBoundary>
       <BrowserRouter basename={import.meta.env.BASE_URL}>

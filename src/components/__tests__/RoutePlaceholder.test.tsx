@@ -52,4 +52,22 @@ describe("RoutePlaceholder", () => {
     const { container } = render(<RoutePlaceholder pathname="/history" />);
     expect(dayOne(container)).toBeNull();
   });
+
+  it.each([
+    "/settings/units-appearance",
+    "/program/plan",
+    "/history/exercise/Bench%20Press",
+    "/history/sessions",
+    "/workout/abc",
+    "/run/abc",
+  ])("draws %s in its own shape, not the tab's under it", (pathname) => {
+    account.profile = null;
+    const { container } = render(<RoutePlaceholder pathname={pathname} />);
+    expect(
+      container.querySelector('[data-skeleton="pushed-page"]')
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-skeleton="performance-card"]')
+    ).toBeNull();
+  });
 });
