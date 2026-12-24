@@ -112,6 +112,9 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
     "spike",
     "volume-jump",
   ],
+  /* C2: a marathon and the half after it, both on the ladder every race plan
+     climbs. */
+  "half-after-marathon": ["spike", "volume-jump"],
   "hybrid-3-4-trim": ["back-to-back", "spike", "volume-jump"],
   "hybrid-3-4-no-trim": ["back-to-back", "spike", "volume-jump"],
   "hybrid-2-3-trim": ["lift:misses:overhead-press", "spike"],

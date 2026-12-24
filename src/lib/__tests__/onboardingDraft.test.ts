@@ -362,6 +362,7 @@ describe("a recent race (adaptive paces §10.2)", () => {
       recentRaceDistance: "10k",
       recentRaceMinutes: "48",
       recentRaceSeconds: "",
+      recentRaceAge: "3_to_12_months",
     });
     saveOnboardingDraft(UID_A, answered);
     expect(loadOnboardingDraft(UID_A, MAX_STEP)).toEqual(answered);
@@ -380,6 +381,7 @@ describe("a recent race (adaptive paces §10.2)", () => {
       { recentRaceHours: 2 },
       { recentRaceMinutes: 48 },
       { recentRaceSeconds: null },
+      { recentRaceAge: "yesterday" },
     ]) {
       expect(
         isValidDraft(

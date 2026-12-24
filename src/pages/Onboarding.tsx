@@ -41,6 +41,7 @@ import { spaceEditorialImage } from "@/lib/editorialImages";
 import RollingGoalPicker from "@/components/run/RollingGoalPicker";
 import {
   ROLLING_GOAL_NAMES,
+  rollingFirstTrialWeek,
   type RollingGoal,
 } from "@/features/program/rollingPlan";
 import AccountFormLead, {
@@ -190,6 +191,12 @@ import {
 import { runDoseLine } from "@/lib/runDose";
 import { liftUnitForBodyWeight } from "@/lib/liftLoad";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
+import {
+  oldRacePacesLine,
+  RACE_AGE_OPTIONS,
+  raceIsOld,
+  type RaceAge,
+} from "@/lib/raceAge";
 import NewAccountMethodNote from "@/components/onboarding/NewAccountMethodNote";
 import { chosenDraftName, startingDisplayName } from "@/lib/onboardingName";
 import {
@@ -685,6 +692,10 @@ export default function Onboarding() {
   const [recentRaceSeconds, setRecentRaceSeconds] = useState(
     draft?.recentRaceSeconds ?? ""
   );
+  // C2: how long ago it was, which decides whether it sets the paces.
+  const [recentRaceAge, setRecentRaceAge] = useState(
+    draft?.recentRaceAge ?? null
+  );
   // R5: the running a race plan starts from.
   const [runningWeekMinutes, setRunningWeekMinutes] = useState(
     draft?.runningWeekMinutes ?? ""
@@ -784,6 +795,7 @@ export default function Onboarding() {
       recentRaceHours,
       recentRaceMinutes,
       recentRaceSeconds,
+      ...(recentRaceAge ? { recentRaceAge } : {}),
       runningWeekMinutes,
       runningLongestMinutes,
       runningLongestDistance,
@@ -837,6 +849,7 @@ export default function Onboarding() {
       recentRaceHours,
       recentRaceMinutes,
       recentRaceSeconds,
+      recentRaceAge,
       runningWeekMinutes,
       runningLongestMinutes,
       runningLongestDistance,
@@ -1020,6 +1033,8 @@ export default function Onboarding() {
   ]);
   const recentRaceBenchmark =
     recentRace && !("error" in recentRace) ? recentRace : null;
+  // Until it's answered, no pace is set from it.
+  const recentRaceIsOld = recentRaceAge === null || raceIsOld(recentRaceAge);
   /* R5: someone who runs already, setting up a race plan or a plan with
      no race date (Run24 (3)), says how much they run, and the plan starts
      there. Someone new to running starts with the run-walk weeks instead. */
@@ -1062,7 +1077,13 @@ export default function Onboarding() {
      too, so the longest run setup states is the plan's: the typed race over
      the stored benchmark, and the starting point typed here over the stored
      one. */
-  const planRunFitness = recentRaceBenchmark ?? profile?.runFitness;
+  const planRunFitness = useMemo(
+    () =>
+      recentRaceBenchmark
+        ? { ...recentRaceBenchmark, pendingConfirmation: recentRaceIsOld }
+        : profile?.runFitness,
+    [recentRaceBenchmark, recentRaceIsOld, profile?.runFitness]
+  );
   const planRunningBaseline =
     runningStart && runningStartValid
       ? runningStart
@@ -1241,6 +1262,7 @@ export default function Onboarding() {
         raceClimbM === null)
     ) &&
     !(recentRace && "error" in recentRace) &&
+    !(recentRaceBenchmark && recentRaceAge === null) &&
     runningStartValid;
   const validBody =
     birthYear !== null &&
@@ -1490,7 +1512,13 @@ export default function Onboarding() {
         preferredSplit: "auto",
         runFrequency,
         ...(recentRaceBenchmark
-          ? { runFitness: manualRunFitness(recentRaceBenchmark, new Date()) }
+          ? {
+              runFitness: manualRunFitness(
+                recentRaceBenchmark,
+                new Date(),
+                recentRaceIsOld
+              ),
+            }
           : {}),
         // #975: race_prep without a date → freeform substrate (Run9a),
         // never a dangling race_prep with no raceGoal. Single source of
@@ -1842,7 +1870,7 @@ export default function Onboarding() {
               ? `${STARTER_GOAL_NAME} · ${effectiveRunDays} runs per week`
               : `${raceEventName ? `${raceEventName} · ` : ""}${racePreview.distanceLabel} · ${effectiveRunDays} runs per week${raceTargetDate ? ` · ${formatDayMonthYear(parseLocalDate(raceTargetDate))}` : ""}`) +
         (recentRaceBenchmark
-          ? ` · recent ${raceWord(recentRaceDistance)} in ${finishTimeLabel(recentRaceBenchmark.benchmark.timeS)}`
+          ? ` · ${recentRaceIsOld ? "past" : "recent"} ${raceWord(recentRaceDistance)} in ${finishTimeLabel(recentRaceBenchmark.benchmark.timeS)}`
           : "");
   /* DS12 call 3: the plan revealed at setup's end. A race plan counts down
      to its race over its season; every other plan opens on its week. */
@@ -1883,6 +1911,7 @@ export default function Onboarding() {
         recentDistance: recentRaceDistance,
         raceDistance,
         predictedS: revealPredicted,
+        old: recentRaceIsOld,
         label: finishTimeLabel,
       })
     : null;
@@ -2578,8 +2607,9 @@ export default function Onboarding() {
                         ]}
                       />
                       <p className="text-sm text-muted-foreground">
-                        Optional. A recent race or hard solo run sets your
-                        training paces. You can add one later in Settings.
+                        Optional. A race or hard solo run from the last three
+                        months sets your training paces. You can add one later
+                        in Settings.
                       </p>
                       {/* Each box holds its digits at any text size: the
                           three wrap onto more rows before one is cut. */}
@@ -2649,6 +2679,34 @@ export default function Onboarding() {
                             ? "Seconds go up to 59."
                             : "That time doesn’t look right. Check it and try again."}
                         </p>
+                      )}
+                      {recentRaceBenchmark && (
+                        <div className="space-y-2">
+                          <h3 className="text-sm font-semibold">
+                            When was it?
+                          </h3>
+                          <SegmentedControl<RaceAge>
+                            ariaLabel="When was it?"
+                            layout="fill-wrap"
+                            value={recentRaceAge}
+                            onChange={setRecentRaceAge}
+                            options={[...RACE_AGE_OPTIONS]}
+                          />
+                          {recentRaceAge !== null && recentRaceIsOld && (
+                            <p
+                              role="status"
+                              className="text-sm text-muted-foreground"
+                            >
+                              {oldRacePacesLine(
+                                runMode === "race_prep" && raceTargetDate
+                                  ? racePreview.firstTrialWeek
+                                  : savedRollingGoal
+                                    ? rollingFirstTrialWeek(savedRollingGoal)
+                                    : null
+                              )}
+                            </p>
+                          )}
+                        </div>
                       )}
                     </section>
                   )}
@@ -3343,6 +3401,9 @@ export default function Onboarding() {
                   }
                   if (recentRace && "error" in recentRace) {
                     missing.push("a valid recent race time");
+                  }
+                  if (recentRaceBenchmark && recentRaceAge === null) {
+                    missing.push("when your race was");
                   }
                   if (usualDaysOnRunStep && !usualDaysHold) {
                     missing.push(

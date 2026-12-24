@@ -131,7 +131,8 @@ export function legTrimLine(cut: number): string | null {
 }
 
 /** The race time a recent race implies, as today's fitness: "Your recent
- *  10K puts your half at about 1:52:30 today." Only a road race has one. */
+ *  10K puts your half at about 1:52:30 today." A race over three months old
+ *  says nothing about today (C2). Only a road race has one. */
 export function predictionLine(input: {
   /** The recent race's distance as setup asks it: "5k" or "10k". */
   recentDistance: string;
@@ -140,10 +141,14 @@ export function predictionLine(input: {
   predictedS: number | null;
   /** "1:52:30", from `finishTimeLabel`. */
   label: (seconds: number) => string;
+  /** The race was over three months ago. */
+  old?: boolean;
 }): string | null {
   const { recentDistance, raceDistance, predictedS, label } = input;
   if (predictedS === null || !Number.isFinite(predictedS) || predictedS <= 0)
     return null;
   if (raceWord(raceDistance) === "race") return null;
+  if (input.old)
+    return `Your ${raceWord(recentDistance)} time points to a ${raceWord(raceDistance)} of about ${label(predictedS)}, if you’re as fit as you were then.`;
   return `Your recent ${raceWord(recentDistance)} puts your ${raceWord(raceDistance)} at about ${label(predictedS)} today.`;
 }

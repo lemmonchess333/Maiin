@@ -400,6 +400,15 @@ predictions and the race-goal feasibility read keep the full table.
 | RUN-EV-09 — P1, investigation then correction | Planned-dose execution is not complete until the generated row survives launch, edits, saved completion, slot claim, history, analytics, and lifecycle effects. First trace: runPlanMetadata/template prefill, Run, RunLaunchCard, RunSummary, scheduledRunCompletion, and lifecycle writers.                      | Add journey tests across generated, custom, and modified completion; do not declare a scheduler helper complete on its own.                                                                                                                                         |
 | RUN-EV-10 — P2, owner decision                | Hard-session placement needs a documented cyclic and hybrid constraint model. First trace: runScheduler, week schedule, lifting overlap, and date-boundary tests.                                                                                                                                                  | When changing placement, test Saturday-to-Sunday and other adjacent hard/easy relationships plus heavy-lift stress. Flag conflicts and offer choices rather than silently deleting work.                                                                            |
 
+STATUS 2026-12-24 (C2, training build list): two starting points changed.
+A race the person types as over three months old is stored with
+`source: "manual"` and `pendingConfirmation: true` (`isOldRace`): it keeps
+its predictions and goals, gives no training pace, and any newer effort
+takes its place. And a new race, or one moved past four weeks, starts from
+the usual training week on record (`usualRunning.ts`, `newRaceStart`), not
+from the numbers typed at setup; a taper, race week and recovery are not a
+usual week, and neither is anything before a break of three weeks.
+
 ## What Runna-like quality means in Tropos
 
 | Quality                | Tropos behavior                                                                                                                  | Anti-pattern                                               |

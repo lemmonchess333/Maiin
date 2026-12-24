@@ -142,6 +142,17 @@ describe("the reveal's lines", () => {
     expect(
       predictionLine({
         recentDistance: "10k",
+        raceDistance: "half",
+        predictedS: 6600,
+        label,
+        old: true,
+      })
+    ).toBe(
+      "Your 10K time points to a half of about 110 min, if you’re as fit as you were then."
+    );
+    expect(
+      predictionLine({
+        recentDistance: "10k",
         raceDistance: "50k",
         predictedS: 18000,
         label,

@@ -53,6 +53,8 @@ const EXPECTED: Record<string, string> = {
   "freeform-runner": "steady easy running: little change",
   "year-out-marathon":
     "+2 to +5 VDOT over the year; finish about 3:45–3:50, 80% 3:35–4:10",
+  "half-after-marathon":
+    "a marathon, then a half: little change by the marathon on three hours a week",
   "hybrid-3-4-trim": "16 weeks recreational: +1.5–3 VDOT (§6.1)",
   "hybrid-3-4-no-trim": "16 weeks recreational: +1.5–3 VDOT (§6.1)",
   "hybrid-2-3-trim": "12 weeks novice-to-recreational: +1–3 VDOT (§6.1)",

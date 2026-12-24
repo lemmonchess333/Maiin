@@ -490,6 +490,130 @@ describe("RunPlanSettings", () => {
     });
   });
 
+  /* C2: the numbers given at setup, months old, were what a new race or one
+     moved past four weeks started from. */
+  describe("a race moved past four weeks", () => {
+    const back = (days: number) => addLocalDays(new Date(), -days);
+    const baseline = {
+      version: 1,
+      experience: "regular",
+      weeklyMinutes: 120,
+      longestRunMinutes: 45,
+      confirmedAt: localDateString(back(70)),
+      source: "self_reported",
+    } as const;
+    const goal = { distance: "10k" as const, targetDate: RACE_TARGET_DATE };
+    const profile = (uid: string) =>
+      ({
+        ...baseProfile,
+        uid,
+        runFrequency: "regular",
+        runMode: "race_prep",
+        weeklyRunDaysTarget: 4,
+        raceGoal: goal,
+        runningBaseline: baseline,
+      }) as UserProfile;
+    const block = () =>
+      ({
+        workouts: [],
+        runDays: [],
+        runPlan: {
+          mode: "race_prep",
+          currentWeek: 8,
+          totalWeeks: 12,
+          raceGoal: goal,
+        },
+      }) as unknown as ProgramState;
+    const move = (days: number) =>
+      fireEvent.change(screen.getByLabelText("Target date"), {
+        target: {
+          value: localDateString(
+            addLocalDays(parseLocalDate(RACE_TARGET_DATE), days)
+          ),
+        },
+      });
+    const line = (text: string) => (_: string, node: Element | null) =>
+      node?.tagName === "P" && node.textContent === text;
+
+    beforeEach(() => {
+      recorded.runs = [0, 7, 14, 21].flatMap((week) =>
+        [
+          { days: 1, minutes: 50, km: 9 },
+          { days: 3, minutes: 40, km: 7 },
+          { days: 5, minutes: 90, km: 15 },
+        ].map(({ days, minutes, km }) => ({
+          id: `run-${week}-${days}`,
+          distance: km * 1000,
+          duration: minutes * 60,
+          completedAt: back(week + days),
+          avgPace: (minutes * 60) / km,
+          elevationGain: 0,
+          calories: 0,
+          activityType: "run",
+          relativeEffort: null,
+        }))
+      );
+    });
+    afterEach(() => {
+      recorded.runs = [];
+    });
+
+    it("starts from the block they leave, says so and saves it", async () => {
+      renderPage(profile("moved-owner"), undefined, { programState: block() });
+      expect(
+        screen.getByText(
+          line(
+            "Starting from your running: about 120 min a week, longest run 45 min."
+          )
+        )
+      ).toBeInTheDocument();
+      move(35);
+      expect(
+        screen.getByText(
+          line("Starts from your last block: long run 12 km, 180 min a week.")
+        )
+      ).toBeInTheDocument();
+      // They ran 15 km; a 10K's plan builds to 12.
+      expect(
+        screen.getByText(
+          /The long run opens at the longest a plan for this race builds to\./
+        )
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Save .*plan/ }));
+      await waitFor(() => expect(configureSpy).toHaveBeenCalledTimes(1));
+      expect(sentPayload().profileUpdates.runningBaseline).toEqual({
+        ...baseline,
+        weeklyMinutes: 180,
+        longestRunMinutes: 72,
+        longestRunKm: 12,
+        confirmedAt: localDateString(),
+        source: "recorded",
+      });
+    });
+
+    it("keeps the block, and its start, within four weeks", () => {
+      renderPage(profile("nudged-owner"), undefined, {
+        programState: block(),
+      });
+      move(28);
+      expect(screen.queryByText(/Starts from your last block/)).toBeNull();
+    });
+
+    it("keeps a start the person changes here", () => {
+      renderPage(profile("changed-owner"), undefined, {
+        programState: block(),
+      });
+      move(35);
+      fireEvent.click(screen.getByRole("button", { name: "Change" }));
+      fireEvent.change(screen.getByLabelText("Minutes a week"), {
+        target: { value: "150" },
+      });
+      expect(screen.getByLabelText("Minutes a week")).toHaveValue(150);
+      expect(screen.getByLabelText("Longest run, min")).toHaveValue(72);
+      expect(screen.queryByText(/Starts from your last block/)).toBeNull();
+    });
+  });
+
   it("clears the stored starting point through the atomic plan save", async () => {
     renderPage({
       ...baseProfile,

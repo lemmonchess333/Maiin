@@ -5,7 +5,8 @@
  * weeks of easy running and a long run that did not move for six months.
  */
 import { describe, expect, it } from "vitest";
-import { generateRacePlanV2 } from "../runScheduler";
+import { generateRacePlanV2, generateRollingPlan } from "../runScheduler";
+import { ROLLING_GOALS, rollingFirstTrialWeek } from "../rollingPlan";
 import {
   getPhaseForWeek,
   isRunStepBackWeek,
@@ -236,5 +237,33 @@ describe("the race block cap (Run24 (3), D9)", () => {
     const longs = plan.weeks.map(longKm);
     for (let w = 1; w < 10; w++)
       expect(longs[w] - Math.max(...longs.slice(0, w))).toBeLessThanOrEqual(2);
+  });
+});
+
+/* C2: setup says which week holds the trial that sets an old race's paces. */
+describe("the week of a rolling plan's first trial", () => {
+  it("is the one the generator plans it in, for every goal and run days", () => {
+    for (const goal of ROLLING_GOALS)
+      for (const runDays of [2, 3, 4, 5, 6]) {
+        const weeks = generateRollingPlan({
+          goal,
+          weekSchedule: generateSchedule(0, runDays),
+          weeklyRunDays: runDays,
+          currentDate: START,
+          weekStart: START,
+          planWeek: 0,
+          recentLayoff: "none",
+          easyPaceSPerKm: null,
+          weeks: 4,
+        });
+        const at = weeks.findIndex((week) =>
+          week.some((run) => run.templateId === "time_trial_3k")
+        );
+        expect([goal, runDays, at < 0 ? null : at + 1]).toEqual([
+          goal,
+          runDays,
+          rollingFirstTrialWeek(goal),
+        ]);
+      }
   });
 });

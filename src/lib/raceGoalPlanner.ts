@@ -57,6 +57,7 @@ import {
   parseLocalDate,
 } from "./dateHelpers";
 import {
+  recoveryWeeksForDistance,
   firstBuildWeek,
   getRaceMinWeeks,
   getRaceFloorWeeks,
@@ -67,7 +68,6 @@ import {
 } from "@/features/program/runPlanTiming";
 import {
   generateRacePlanV2,
-  recoveryWeeksForDistance,
   type RunTuning,
 } from "@/features/program/runScheduler";
 import { raceDistanceLabel } from "./runProgrammeViewModel";
@@ -400,6 +400,8 @@ export interface RaceGoalPlannerInput {
   distanceUnit?: DistanceUnit;
 }
 
+const FIRST_TRIAL = "time_trial_3k";
+
 export interface RaceGoalPlannerState {
   status: RacePlannerStatus;
   /** Natural (unclamped) weeks until the race, for display. 0 on race day. */
@@ -435,6 +437,9 @@ export interface RaceGoalPlannerState {
   /** B5: the line that says the run days can't hold the week they run now
    *  (`runDaysHoldLine`); null where they can. */
   runDaysHold: string | null;
+  /** The plan's week that holds the 3 km time trial a runner with no paces
+   *  sets them from; null where it holds none. */
+  firstTrialWeek: number | null;
   /** Post-race easy weeks (5k=1, 10k=2, half=3, marathon=4). */
   recoveryWeeks: number;
   compressed: boolean;
@@ -483,6 +488,7 @@ export function getRaceGoalPlannerState(
     newRunnerNote: null,
     shortOfRace: null,
     runDaysHold: null,
+    firstTrialWeek: null,
     recoveryWeeks,
     compressed: false,
     belowFloor: false,
@@ -781,6 +787,10 @@ export function getRaceGoalPlannerState(
     ctaLabel = "Save mostly-easy plan";
   }
 
+  // Counted from the plan's first full week, as its weeks are.
+  const trialAt = plan.weeks
+    .slice(plan.leadInWeek ? 1 : 0)
+    .findIndex((week) => week.some((run) => run.templateId === FIRST_TRIAL));
   const timeLimitedRuns = plan.weeks
     .flat()
     .filter((run) => run.timeLimit).length;
@@ -795,6 +805,7 @@ export function getRaceGoalPlannerState(
     recommendedRunDays,
     doubleDays,
     hardClashDays,
+    firstTrialWeek: trialAt < 0 ? null : trialAt + 1,
     timeLimitedRuns,
     firstWeekMinutes: week0.reduce((total, run) => {
       const template = RUN_TEMPLATES.find(

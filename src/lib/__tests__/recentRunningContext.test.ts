@@ -1,13 +1,18 @@
 import { describe, it, expect } from "vitest";
 import { recentRunningContext } from "../recentRunningContext";
+import {
+  baselineFromRecentRunning,
+  usualRunningSource,
+} from "@/features/program/runningStartDraft";
+import type { RunPlan } from "@/features/program/programTypes";
 import type { RunSummaryItem } from "@/hooks/useRunningStats";
 
 const now = new Date(2026, 8, 13, 12);
 const run = (
   id: string,
   day: number,
-  extra: Partial<RunSummaryItem> = {}
-): RunSummaryItem => ({
+  extra: Partial<RunSummaryItem & { templateId: string }> = {}
+): RunSummaryItem & { templateId?: string } => ({
   id,
   distance: 5000,
   duration: 1800,
@@ -26,9 +31,10 @@ describe("recorded running context", () => {
       [run("today", 13), run("lastweek", 6), run("oldest", -14)],
       now
     );
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       count: 3,
       activeWeeks: 3,
+      weeks: 4,
       averageWeeklyMinutes: 22.5,
       averageWeeklyKm: 3.75,
       longestMinutes: 30,
@@ -36,6 +42,7 @@ describe("recorded running context", () => {
       latestDate: "2026-09-13",
     });
   });
+  /* C2: two days of running are one week, not a quarter of one. */
   it("keeps eligible manual/treadmill workload, ignores future, invalid and duplicate records", () => {
     const result = recentRunningContext(
       [
@@ -47,41 +54,169 @@ describe("recorded running context", () => {
         run("bad-gps", 10, { isInvalid: true }),
         run("infinite", 9, { duration: Infinity }),
         run("bad-date", 8, { completedAt: new Date(NaN) }),
-        run("outside", -15),
       ],
       now
     );
     expect(result.count).toBe(2);
-    expect(result.averageWeeklyMinutes).toBe(17.5);
-    expect(result.averageWeeklyKm).toBe(2.5);
+    expect(result.averageWeeklyMinutes).toBe(70);
+    expect(result.averageWeeklyKm).toBe(10);
     expect(result.longestMinutes).toBe(40);
   });
   it("reads the longest run from the last 30 days, the window the plan reads it from (Eng1 call 15)", () => {
     // 29 days ago, today included, is the window's first day: outside the
     // four weeks' count and average, and the longest run.
     const result = recentRunningContext(
-      [run("today", 13), run("long", -16, { duration: 5400 })],
+      [
+        run("today", 13),
+        run("between", 0),
+        run("long", -16, { duration: 5400 }),
+      ],
       now
     );
-    expect(result.count).toBe(1);
-    expect(result.averageWeeklyMinutes).toBe(7.5);
+    expect(result.count).toBe(2);
+    expect(result.averageWeeklyMinutes).toBe(15);
     expect(result.longestMinutes).toBe(90);
     expect(
       recentRunningContext(
-        [run("today", 13), run("too-old", -17, { duration: 5400 })],
+        [
+          run("today", 13),
+          run("between", 0),
+          run("too-old", -17, { duration: 5400 }),
+        ],
         now
       ).longestMinutes
     ).toBe(30);
   });
   it("has no latest date when nothing eligible is recorded", () => {
-    expect(recentRunningContext([], now)).toEqual({
+    expect(recentRunningContext([], now)).toMatchObject({
       count: 0,
       activeWeeks: 0,
+      weeks: 0,
       averageWeeklyMinutes: 0,
       averageWeeklyKm: 0,
       longestMinutes: 0,
       longestKm: 0,
       latestDate: null,
+    });
+  });
+
+  /* C2, the four histories: the week a new plan starts from is a training
+     week, whatever the last four weeks held. */
+  describe("the usual training week", () => {
+    /** Three 40-minute runs and a long run in the week `back` weeks ago. */
+    const trainingWeek = (
+      back: number,
+      long: { duration: number; distance: number }
+    ) => [
+      ...[7, 9, 11].map((d) =>
+        run(`w${back}-${d}`, d - 7 * back, { duration: 2400, distance: 7000 })
+      ),
+      run(`w${back}-long`, 13 - 7 * back, long),
+    ];
+    const long = { duration: 6000, distance: 16000 };
+    const half: RunPlan = {
+      mode: "race_prep",
+      currentWeek: 12,
+      raceGoal: { distance: "half", targetDate: "2026-08-30" },
+    } as RunPlan;
+
+    it("is the last four weeks for someone in training", () => {
+      const result = recentRunningContext(
+        [0, 1, 2, 3, 4, 5].flatMap((back) => trainingWeek(back, long)),
+        now
+      );
+      expect(result).toMatchObject({
+        count: 16,
+        weeks: 4,
+        averageWeeklyMinutes: 220,
+        longestMinutes: 100,
+        longestKm: 16,
+        skippedRace: false,
+        startShare: { long: 1, other: 1 },
+      });
+      const start = baselineFromRecentRunning(result, "2026-09-13", "regular");
+      expect(start).toMatchObject({
+        weeklyMinutes: 220,
+        longestRunMinutes: 100,
+        longestRunKm: 16,
+      });
+    });
+
+    it("is the weeks before the taper two weeks after a race", () => {
+      const runs = [
+        // Two weeks of recovery and the race, then two of taper.
+        run("easy1", 11, { duration: 1200, distance: 3000 }),
+        run("easy2", 4, { duration: 1200, distance: 3000 }),
+        run("race", -1, {
+          duration: 6300,
+          distance: 21097,
+          templateId: "half_race",
+        }),
+        run("taper1", -6, { duration: 1500, distance: 4000 }),
+        run("taper2", -13, { duration: 1800, distance: 5000 }),
+        ...[5, 6, 7, 8].flatMap((back) => trainingWeek(back, long)),
+      ];
+      const result = recentRunningContext(runs, now, half);
+      expect(result).toMatchObject({
+        count: 16,
+        weeks: 4,
+        averageWeeklyMinutes: 220,
+        skippedRace: true,
+        // Still recovering: half of it.
+        startShare: { long: 0.5, other: 0.5 },
+      });
+      expect(
+        baselineFromRecentRunning(result, "2026-09-13", "regular")
+      ).toMatchObject({ weeklyMinutes: 110, longestRunMinutes: 50 });
+      // Never less than the week they have just run.
+      expect(
+        baselineFromRecentRunning(
+          { ...result, lastWeekMinutes: 140 },
+          "2026-09-13",
+          "regular"
+        )
+      ).toMatchObject({ weeklyMinutes: 140, longestRunMinutes: 50 });
+      // The week the recovery is over: three quarters.
+      expect(
+        recentRunningContext(runs, new Date(2026, 8, 21, 12), half).startShare
+      ).toEqual({ long: 0.75, other: 0.75 });
+      // The race's own saved run says when it was, with no plan to read.
+      expect(recentRunningContext(runs, now).averageWeeklyMinutes).toBe(220);
+      expect(usualRunningSource(result)).toBe(
+        "From four weeks of training, leaving out your race’s taper and recovery. Set lower for the weeks after a race."
+      );
+    });
+
+    it("is two weeks for someone with two weeks recorded", () => {
+      const result = recentRunningContext(
+        [0, 1].flatMap((back) => trainingWeek(back, long)),
+        now
+      );
+      expect(result).toMatchObject({
+        count: 8,
+        weeks: 2,
+        averageWeeklyMinutes: 220,
+      });
+      expect(usualRunningSource(result)).toBe(
+        "From the runs recorded here, over two weeks."
+      );
+    });
+
+    it("never reaches back past a break of three weeks", () => {
+      const result = recentRunningContext(
+        [
+          run("back1", 12, { duration: 1200, distance: 3000 }),
+          run("back2", 8, { duration: 1200, distance: 3000 }),
+          ...[4, 5].flatMap((back) => trainingWeek(back, long)),
+        ],
+        now
+      );
+      expect(result).toMatchObject({
+        count: 2,
+        weeks: 1,
+        averageWeeklyMinutes: 40,
+        longestMinutes: 20,
+      });
     });
   });
 });

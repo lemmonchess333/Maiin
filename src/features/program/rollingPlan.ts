@@ -254,3 +254,10 @@ export function raceBaseRolling(distance: RaceDistance): RollingSpec {
 /** How many build weeks a rolling easy run takes per 10-minute tier: three,
  *  a tier a cycle. */
 export const ROLLING_WEEKS_PER_EASY_TIER = 3;
+
+/** The week of a rolling plan that holds the 3 km time trial a runner with no
+ *  paces sets them from: its second, for the goals that hold trials
+ *  (`holdsTrial` in `generateRollingPlan`), else null. */
+export function rollingFirstTrialWeek(goal: RollingGoal): number | null {
+  return ROLLING_SPECS[goal].timeTrials ? 2 : null;
+}

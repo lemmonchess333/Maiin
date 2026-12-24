@@ -19,7 +19,11 @@ import {
 import {
   baselineFromRecentRunning,
   blankRunningStart,
+  newRaceStart,
+  usualRunningSource,
 } from "@/features/program/runningStartDraft";
+import { USUAL_RUNNING_DAYS } from "@/features/program/usualRunning";
+import { runEvidenceDate } from "@/lib/runExecutionEvidence";
 import { isNonRaceGoal, type NonRaceGoal } from "@/lib/nonRaceGoal";
 import RunningBaselineSettings from "@/components/run/RunningBaselineSettings";
 import { usePacedFromBeforeBreak } from "@/hooks/usePacedFromBeforeBreak";
@@ -133,7 +137,11 @@ import {
 import { getNutritionPhase } from "@/lib/nutritionPhase";
 import { httpsCallable } from "firebase/functions";
 import { getFirebaseFunctions } from "@/lib/firebaseFunctions";
-import { localDateString } from "@/lib/dateHelpers";
+import {
+  localDateString,
+  parseLocalDate,
+  rollingWindowStart,
+} from "@/lib/dateHelpers";
 import {
   loadRunPlanDraft,
   saveRunPlanDraft,
@@ -768,22 +776,22 @@ export default function RunPlanSettings({
   );
 
   /* R5: a race plan set up or changed with no starting point starts from
-     the person's own running: the runs recorded here in the last four
-     weeks and the longest of the last 30 days, or, with none, the two
-     numbers they give. */
+     the person's own running: their usual training week from the runs
+     recorded here (`usualRunning`), or, with none, the two numbers they
+     give. */
   const {
     runs: recentRuns,
     loading: recentLoading,
     failed: recentFailed,
-  } = useRunningStats(LONGEST_RECENT_RUN_DAYS);
+  } = useRunningStats(USUAL_RUNNING_DAYS);
   const startExperience =
     profile.runFrequency === "regular" ? "regular" : "building";
   const recentContext = useMemo(
     () =>
       recentLoading || recentFailed
         ? null
-        : recentRunningContext(recentRuns, new Date()),
-    [recentRuns, recentLoading, recentFailed]
+        : recentRunningContext(recentRuns, new Date(), programState?.runPlan),
+    [recentRuns, recentLoading, recentFailed, programState?.runPlan]
   );
   const recentStart = useMemo(
     () =>
@@ -792,12 +800,15 @@ export default function RunPlanSettings({
         : null,
     [recentContext, today, startExperience]
   );
-  /* The same runs, for the plan to climb from what was done and to size
-     its long runs at this runner's pace. */
-  const recentRunsDone = useMemo(
-    () => (recentLoading || recentFailed ? null : datedRuns(recentRuns)),
-    [recentRuns, recentLoading, recentFailed]
-  );
+  /* The last 30 days of them, for the plan to climb from what was done and
+     to size its long runs at this runner's pace. */
+  const recentRunsDone = useMemo(() => {
+    if (recentLoading || recentFailed) return null;
+    const from = localDateString(
+      rollingWindowStart(LONGEST_RECENT_RUN_DAYS, parseLocalDate(today))
+    );
+    return datedRuns(recentRuns.filter((run) => runEvidenceDate(run) >= from));
+  }, [recentRuns, recentLoading, recentFailed, today]);
   const planChanged =
     runMode !== saved.runMode ||
     (runMode === "starter" && weeklyRunDays !== saved.weeklyRunDays) ||
@@ -826,9 +837,44 @@ export default function RunPlanSettings({
     runningBaseline === null &&
     !baselineRemoved &&
     !recentLoading;
-  /** The starting point the section shows: the person's own, else the one
-   *  filled in from their recorded runs, else the questions, blank. */
+  /* C2: a new race, or one moved past four weeks, starts where the plan
+     they leave had got to, not from the numbers given at setup. Changed or
+     taken away here, theirs stands. */
+  const startUntouched =
+    saved.runningBaseline !== null &&
+    JSON.stringify(runningBaseline) === JSON.stringify(saved.runningBaseline);
+  const lastBlockStart = useMemo(
+    () =>
+      runMode === "race_prep" &&
+      planChanged &&
+      startUntouched &&
+      saved.runningBaseline !== null &&
+      recentContext !== null
+        ? newRaceStart({
+            usual: recentContext,
+            given: saved.runningBaseline,
+            runPlan: programState?.runPlan,
+            goal: { distance: raceDistance, targetDate: raceTargetDate },
+            today,
+          })
+        : null,
+    [
+      runMode,
+      planChanged,
+      startUntouched,
+      saved.runningBaseline,
+      recentContext,
+      raceTargetDate,
+      raceDistance,
+      programState?.runPlan,
+      today,
+    ]
+  );
+  /** The starting point the section shows: where their last block got to,
+   *  else the person's own, else the one filled in from their recorded runs,
+   *  else the questions, blank. */
   const shownBaseline: RunningBaseline | null =
+    lastBlockStart ??
     runningBaseline ??
     (fillsStart
       ? (recentStart ?? blankRunningStart(startExperience, today))
@@ -1266,6 +1312,9 @@ export default function RunPlanSettings({
          disk describing edits that are now committed. */
       clearRunPlanDraft(profile.uid);
       await refreshProfile();
+      // The start this save filled in is now theirs. Left as it was, the
+      // page showed the old one again as an unsaved change.
+      if (runMode === "race_prep") setRunningBaseline(draftBaseline);
       toast.success(
         addingRunning
           ? "Running added"
@@ -1747,11 +1796,21 @@ export default function RunPlanSettings({
                   setRunningBaseline(next);
                 }}
                 preview={plannerState}
-                fromRecent={
-                  runningBaseline === null &&
-                  recentStart !== null &&
-                  shownBaseline === recentStart
+                source={
+                  recentContext !== null &&
+                  shownBaseline !== null &&
+                  (shownBaseline === lastBlockStart ||
+                    (runningBaseline === null && shownBaseline === recentStart))
+                    ? usualRunningSource(recentContext, shownBaseline)
+                    : null
                 }
+                fromLastBlock={
+                  shownBaseline !== null &&
+                  shownBaseline === lastBlockStart &&
+                  (programState?.runPlan?.mode === "race_prep" ||
+                    programState?.runPlan?.mode === "rolling")
+                }
+                plan={programState?.runPlan}
                 recentStart={recentStart}
                 defaultExperience={startExperience}
               />

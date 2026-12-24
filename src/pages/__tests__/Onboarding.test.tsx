@@ -1639,6 +1639,44 @@ describe("a recent race at setup", () => {
   const type = (name: "Minutes" | "Seconds", value: string) =>
     fireEvent.change(field(name), { target: { value } });
   const back = () => screen.getByRole("button", { name: "Back to review" });
+  const when = (name: string) =>
+    fireEvent.click(within(recentRace()!).getByRole("radio", { name }));
+
+  /* C2: a race from last spring was read as today's fitness. */
+  it("keeps an old race's time and leaves the paces to the week-2 trial", async () => {
+    saveOnboardingDraft("setup-test", {
+      ...draft,
+      runMode: "race_prep",
+      raceDistance: "half",
+      raceTargetDate: localDateString(addLocalDays(new Date(), 16 * 7 + 6)),
+      raceEntry: "own",
+      runningWeekMinutes: "150",
+      runningLongestMinutes: "60",
+      runningLongestDistance: "10",
+    });
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Edit running" }));
+    fireEvent.click(within(recentRace()!).getByRole("radio", { name: "10K" }));
+    expect(
+      within(recentRace()!).queryByRole("radiogroup", { name: "When was it?" })
+    ).toBeNull();
+    type("Minutes", "48");
+    when("Last 3 months");
+    expect(within(recentRace()!).queryByRole("status")).toBeNull();
+    when("3–12 months ago");
+    expect(within(recentRace()!).getByRole("status")).toHaveTextContent(
+      "We’ll set your paces from a 3 km trial in week 2."
+    );
+    fireEvent.click(back());
+    expect(screen.getByText(/past 10K in 48:00/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start my plan" }));
+    await waitFor(() => expect(complete).toHaveBeenCalledTimes(1));
+    expect(complete.mock.calls[0][0].profileData.runFitness).toMatchObject({
+      vdot: 42,
+      source: "manual",
+      pendingConfirmation: true,
+    });
+  });
 
   it("sets the plan's paces and is saved as the person's own benchmark", async () => {
     saveOnboardingDraft("setup-test", draft);
@@ -1647,9 +1685,16 @@ describe("a recent race at setup", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit running" }));
     fireEvent.click(within(recentRace()!).getByRole("radio", { name: "10K" }));
     type("Minutes", "48");
+    // C2: no pace is set from it, and the step holds, until it says when.
+    expect(back()).toBeDisabled();
+    expect(
+      screen.getByText(/Complete when your race was to continue\./)
+    ).toBeInTheDocument();
+    when("Last 3 months");
     expect(builder.mock.calls.at(-1)![3]?.runFitness).toEqual({
       benchmark: { distanceM: 10000, timeS: 2880 },
       vdot: 42,
+      pendingConfirmation: false,
     });
     fireEvent.click(back());
     expect(screen.getByText(/recent 10K in 48:00/)).toBeInTheDocument();
@@ -1677,6 +1722,7 @@ describe("a recent race at setup", () => {
     );
     expect(back()).toBeDisabled();
     type("Seconds", "");
+    when("Last 3 months");
     expect(back()).toBeEnabled();
     // Nobody has run a 5K in nine minutes.
     type("Minutes", "9");
@@ -1709,6 +1755,7 @@ describe("a recent race at setup", () => {
     fireEvent.change(hours()!, { target: { value: "" } });
     type("Minutes", "155");
     expect(benchmark()).toEqual({ distanceM: 21097.5, timeS: 9300 });
+    when("Last 3 months");
     fireEvent.click(back());
     expect(screen.getByText(/recent half in 2:35:00/)).toBeInTheDocument();
     builder.mockRestore();
@@ -1719,6 +1766,7 @@ describe("a recent race at setup", () => {
       ...draft,
       recentRaceMinutes: "22",
       recentRaceSeconds: "30",
+      recentRaceAge: "last_3_months",
     });
     open();
     expect(screen.getByText(/recent 5K in 22:30/)).toBeInTheDocument();
@@ -1774,6 +1822,9 @@ describe("the longest run setup states", () => {
     fireEvent.change(
       within(recentRace).getByRole("textbox", { name: "Minutes" }),
       { target: { value: "68" } }
+    );
+    fireEvent.click(
+      within(recentRace).getByRole("radio", { name: "Last 3 months" })
     );
     expect(peak()).toHaveTextContent(
       /Your longest run will be 20 km, about 2 h 50 min\.$/
@@ -2924,6 +2975,7 @@ describe("the plan revealed at setup's end", () => {
       recentRaceDistance: "10k",
       recentRaceMinutes: "50",
       recentRaceSeconds: "00",
+      recentRaceAge: "last_3_months",
       runningWeekMinutes: "120",
       runningLongestMinutes: "50",
       trainingActivity: "both",

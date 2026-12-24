@@ -576,7 +576,9 @@ export interface UserProfileRunning {
     sourceRunAt?: string;
     /** RUN-EV-08 two-tier consent: true while an auto-derived benchmark
      *  awaits explicit acceptance — measurement surfaces use it,
-     *  prescriptions don't (`prescriptivePaceTableFromFitness`). Cleared
+     *  prescriptions don't (`prescriptivePaceTableFromFitness`). True too on
+     *  a race the person typed as over three months old (C2, `isOldRace`),
+     *  until a newer effort takes its place. Cleared
      *  EXPLICITLY (`false`) on accept/manual save — Firestore merge writes
      *  deep-merge maps, so omitting the key would leave a stale `true`. */
     pendingConfirmation?: boolean;

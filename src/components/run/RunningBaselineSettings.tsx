@@ -8,8 +8,9 @@ import {
 } from "@/features/program/runningBaseline";
 import {
   blankRunningStart,
-  recordedLongestKm,
+  newBlockLine,
 } from "@/features/program/runningStartDraft";
+import type { RunPlan } from "@/features/program/programTypes";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { distanceUnitLabel } from "@/lib/distanceUnits";
 import { longRunDistanceLabel } from "@/lib/runLabels";
@@ -29,9 +30,11 @@ import SectionHeading from "@/components/ui/SectionHeading";
 /**
  * The running a race plan starts from, in the run plan editor. A plan set
  * up or changed with no starting point takes one from the runs recorded in
- * the last four weeks, which the editor fills in (`fromRecent`) and this
- * says in a line with a way to change it; with none, it asks for the two
- * numbers, and how far the longest run was, which is optional (C1). What it shows is what the save keeps. Someone new to running
+ * their usual training week, and a new race after a block takes that block's
+ * (C2). The editor fills either in and says where it is from (`source`), with
+ * a way to change it; with none, it asks for the two numbers, and how far the
+ * longest run was, which is optional (C1). What it shows is what the save
+ * keeps. Someone new to running
  * starts from setup's "New to running" instead (Run20 (5); the starter goal
  * Run9 reopened for them), not from here.
  */
@@ -39,15 +42,21 @@ export default function RunningBaselineSettings({
   value,
   onChange,
   preview,
-  fromRecent = false,
+  source = null,
+  fromLastBlock = false,
+  plan = null,
   recentStart = null,
   defaultExperience = "building",
 }: {
   value: RunningBaseline | null;
   onChange: (value: RunningBaseline | null) => void;
   preview: RaceGoalPlannerState;
-  /** `value` is the editor's fill from the recorded runs, untouched. */
-  fromRecent?: boolean;
+  /** Where the editor's own fill was read from, while it is untouched. */
+  source?: string | null;
+  /** That fill is where the block they are leaving had got to. */
+  fromLastBlock?: boolean;
+  /** The run plan they are on. */
+  plan?: RunPlan | null;
   /** The starting point the recorded runs give, to go back to. */
   recentStart?: RunningBaseline | null;
   defaultExperience?: RunningBaseline["experience"];
@@ -93,25 +102,22 @@ export default function RunningBaselineSettings({
         <div className="space-y-2 text-xs text-muted-foreground leading-relaxed">
           <p className="text-sm text-foreground">
             <InlineNumerals>
-              {`Starting from ${
-                value.source === "recorded"
-                  ? "your recent running"
-                  : "your running"
-              }: about ${value.weeklyMinutes} min a week, longest run ${
-                value.longestRunMinutes
-              } min${
-                value.longestRunKm
-                  ? `, ${longRunDistanceLabel(value.longestRunKm, unit)}`
-                  : ""
-              }.`}
+              {fromLastBlock
+                ? newBlockLine(value, unit)
+                : `Starting from ${
+                    value.source === "recorded"
+                      ? "your recent running"
+                      : "your running"
+                  }: about ${value.weeklyMinutes} min a week, longest run ${
+                    value.longestRunMinutes
+                  } min${
+                    value.longestRunKm
+                      ? `, ${longRunDistanceLabel(value.longestRunKm, unit)}`
+                      : ""
+                  }.`}
             </InlineNumerals>
           </p>
-          {fromRecent && (
-            <p>
-              From the runs recorded here: the last four weeks, and your longest
-              run in the last 30 days.
-            </p>
-          )}
+          {source && <p>{source}</p>}
           {preview.status !== "empty" && preview.status !== "invalid" && (
             <p>
               Previewed week: about{" "}
@@ -253,23 +259,9 @@ export default function RunningBaselineSettings({
         </>
       )}
       <RecentRunningContext
-        onUse={(context) => {
-          const { longestRunKm: _replaced, ...rest } = value ?? empty;
-          onChange({
-            ...rest,
-            weeklyMinutes: Math.max(
-              Math.round(context.longestMinutes),
-              Math.round(context.averageWeeklyMinutes)
-            ),
-            longestRunMinutes: Math.round(context.longestMinutes),
-            ...recordedLongestKm(
-              context.longestKm,
-              Math.round(context.longestMinutes)
-            ),
-            source: "recorded",
-            confirmedAt: today,
-          });
-        }}
+        plan={plan}
+        experience={value?.experience ?? defaultExperience}
+        onUse={onChange}
       />
     </section>
   );

@@ -4000,32 +4000,6 @@ function pickRaceTemplateId(distance: RaceDistance): string {
   }
 }
 
-/**
- * PR-D / PR-E: recovery duration by race distance, in whole weeks.
- * Used by `completeRunDay` to set `runPlan.recoveryEndDate` when a
- * race-day runDay transitions to completed_*. Standard coach
- * periodisation: bigger races → longer recovery.
- */
-export function recoveryWeeksForDistance(distance: RaceDistance): number {
-  switch (distance) {
-    case "5k":
-      return 1;
-    case "10k":
-      return 2;
-    case "half":
-      return 3;
-    case "marathon":
-      return 4;
-    // Run26 (2): a 50K the marathon's four weeks, a 50 miler and a 100K
-    // five (`RECOVERY_STEPS`). Tropos heuristics.
-    case "50k":
-      return 4;
-    case "50mi":
-    case "100k":
-      return 5;
-  }
-}
-
 /* ─────────────────────────────────────────────
    Run24 (3) · Rolling plans, and the base before a far race
    ───────────────────────────────────────────── */

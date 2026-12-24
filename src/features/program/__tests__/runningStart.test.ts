@@ -18,6 +18,7 @@ import { isRunDayComplete } from "@/lib/scheduledRunCompletion";
 import type { UserProfile } from "@/lib/auth";
 import { runningClimb, type RunningBaseline } from "../runningBaseline";
 import { baselineFromRecentRunning } from "../runningStartDraft";
+import { usualRunning } from "../usualRunning";
 import { isWeekDone, recentRunning } from "../layoffDetection";
 import { generateRacePlanV2 } from "../runScheduler";
 import { plannedRunMinutes } from "../runTimeLimits";
@@ -201,29 +202,20 @@ describe("the starting point is where the plan starts, and it climbs (R5, R6)", 
 
   it("fills a starting point from the runs recorded in the last four weeks", () => {
     // One 25-minute run in four weeks: about 25 a week, not 6.
+    const run = (date: string, minutes: number, km: number) => ({
+      date,
+      duration: minutes * 60,
+      distance: km * 1000,
+    });
     expect(
       baselineFromRecentRunning(
-        {
-          count: 1,
-          averageWeeklyMinutes: 25.3 / 4,
-          longestMinutes: 25.3,
-          longestKm: 2.85,
-        },
+        usualRunning([run("2026-10-20", 25.3, 2.85)], SUNDAY),
         SUNDAY,
         "building"
       )
     ).toEqual({ ...OWNER, longestRunKm: 2.9 });
     expect(
-      baselineFromRecentRunning(
-        {
-          count: 0,
-          averageWeeklyMinutes: 0,
-          longestMinutes: 0,
-          longestKm: 0,
-        },
-        SUNDAY,
-        "building"
-      )
+      baselineFromRecentRunning(usualRunning([], SUNDAY), SUNDAY, "building")
     ).toBeNull();
   });
 });

@@ -180,6 +180,37 @@ export const YEAR_OUT_MARATHON: LiftPersona = {
     runner: { vdot: 40, weeklyMinutes: 195, runningWeeks: 150, lifts: true },
     runShare: 0.85,
     benchmark: { distanceM: 10000, timeS: 3000 },
+    // C2: with the marathon's recovery behind them, a half twelve weeks on.
+    newRace: { week: 57, distance: "half", inWeeks: 12 },
+  },
+};
+
+/** C2: a runner who tells setup three hours a week and an hour's longest run,
+ *  builds to a marathon on four runs, and once its four recovery weeks are
+ *  done picks a half twelve weeks on. */
+export const HALF_AFTER_MARATHON: LiftPersona = {
+  name: "half-after-marathon",
+  answers: {
+    ...RUNNING_ONLY,
+    runFrequency: "regular",
+    runMode: "race_prep",
+    weeklyRunDays: 4,
+    raceDistance: "marathon",
+    raceTargetDate: fromStart(17, 6),
+    experience: "intermediate",
+  },
+  nutrition: "recomp",
+  ...NO_LIFTING,
+  running: {
+    runner: {
+      vdot: 42,
+      weeklyMinutes: 180,
+      runningWeeks: 150,
+      longestRunKm: 11,
+    },
+    runShare: 0.9,
+    benchmark: { distanceM: 10000, timeS: 2880 },
+    newRace: { week: 23, distance: "half", inWeeks: 12 },
   },
 };
 
@@ -538,7 +569,8 @@ export const RUN_PERSONAS: readonly { persona: LiftPersona; weeks: number }[] =
     { persona: FREEFORM_RUNNER, weeks: 20 },
     { persona: BUILD_10K_NO_DATE, weeks: 20 },
     { persona: KEEP_FIT_REGULAR, weeks: 27 },
-    { persona: YEAR_OUT_MARATHON, weeks: 59 },
+    { persona: YEAR_OUT_MARATHON, weeks: 72 },
+    { persona: HALF_AFTER_MARATHON, weeks: 38 },
     { persona: HYBRID_3_4_TRIM, weeks: 22 },
     { persona: HYBRID_3_4_NO_TRIM, weeks: 22 },
     { persona: HYBRID_2_3_TRIM, weeks: 17 },

@@ -7,12 +7,9 @@
  * The road plans, 5K to marathon, hold none of it.
  */
 import { describe, expect, it } from "vitest";
+import { generateRacePlanV2, type RacePlanV2Input } from "../runScheduler";
 import {
-  generateRacePlanV2,
   recoveryWeeksForDistance,
-  type RacePlanV2Input,
-} from "../runScheduler";
-import {
   climbEffortFactor,
   getPhaseForWeek,
   isDescentHeavy,

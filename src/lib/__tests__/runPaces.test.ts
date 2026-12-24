@@ -20,8 +20,11 @@ import {
   prescriptivePaceTableFromFitness,
   raceTargetBand,
   benchmarkFromRaceTime,
+  isOldRace,
   manualRunFitness,
+  planningEasyPaceSPerKm,
 } from "../runPaces";
+import { raceIsOld } from "../raceAge";
 
 describe("vdotFromRace", () => {
   it("matches the known Daniels value for a 20:00 5K (~49.8)", () => {
@@ -425,6 +428,52 @@ describe("benchmarkFromRaceTime and manualRunFitness", () => {
       benchmark: { distanceM: 5000, timeS: 2700 },
       vdot: 18.7,
     });
+  });
+
+  /* C2: a race from last spring is not today's fitness. It keeps its
+     predictions and gives no pace to run at. */
+  it("gives an old race no training pace, and keeps its predictions", () => {
+    const entry = benchmarkFromRaceTime("10k", "48:00");
+    if ("error" in entry) throw new Error("48:00 reads as a 10K");
+    const now = new Date("2026-10-08T07:00:00.000Z");
+    const recent = manualRunFitness(entry, now);
+    const old = manualRunFitness(entry, now, raceIsOld("3_to_12_months"));
+    expect(raceIsOld("last_3_months")).toBe(false);
+    expect(raceIsOld("longer_ago")).toBe(true);
+    expect(isOldRace(recent)).toBe(false);
+    expect(isOldRace(old)).toBe(true);
+    expect(prescriptivePaceTableFromFitness(recent)).not.toBeNull();
+    expect(prescriptivePaceTableFromFitness(old)).toBeNull();
+    expect(planningEasyPaceSPerKm(old)).toBeNull();
+    expect(predictedRaceTimesFromFitness(old)).toEqual(
+      predictedRaceTimesFromFitness(recent)
+    );
+    // A benchmark the app derived waits too, and is not an old race.
+    expect(isOldRace({ source: "derived", pendingConfirmation: true })).toBe(
+      false
+    );
+  });
+
+  it("lets a newer effort set the first paces over an old race, a hot one too", () => {
+    const old = manualRunFitness(
+      { benchmark: { distanceM: 10000, timeS: 2400 }, vdot: 51.9 },
+      new Date("2026-10-08T07:00:00.000Z"),
+      true
+    );
+    const hotTrial = {
+      kind: "race" as const,
+      distanceM: 3000,
+      timeS: 780,
+      hotDay: true,
+    };
+    expect(resolveFirstPaces(old, [hotTrial])).toMatchObject({
+      direction: "first",
+      suggested: { benchmark: { distanceM: 3000, timeS: 780 } },
+    });
+    // The app's own unconfirmed reading is still held (Run27 (14)).
+    expect(
+      resolveFirstPaces({ ...old, source: "derived" }, [hotTrial])
+    ).toBeNull();
   });
 
   it("stores a typed benchmark as the person's own, never pending (RUN-EV-08)", () => {

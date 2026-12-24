@@ -19,7 +19,7 @@ import {
   type RunningBaseline,
   type RunningClimbWeek,
 } from "./runningBaseline";
-import { baselineFromRecentRunning } from "./runningStartDraft";
+import { recordedStart } from "./runningStartDraft";
 
 /** How far over their start a regular runner's Keep fit goes. A Tropos
  *  heuristic: room for a long run and a faster session, and no more. */
@@ -149,10 +149,9 @@ export function keepFitFromHeld(
       confirmedAt: today,
       source: "recorded",
     };
-  return baselineFromRecentRunning(
+  return recordedStart(
     {
-      count: recent.length,
-      averageWeeklyMinutes: Math.max(start.weeklyMinutes, heldMinutes),
+      weeklyMinutes: Math.max(start.weeklyMinutes, heldMinutes),
       longestMinutes: minutes,
       longestKm: (longest?.distance ?? 0) / 1000,
     },
