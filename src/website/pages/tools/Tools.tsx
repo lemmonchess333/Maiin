@@ -1,4 +1,4 @@
-import "@/website/tools/Tools.css";
+import "@/website/tools/toolsPage.css";
 import type { CSSProperties, ReactNode } from "react";
 import { ArrowRight } from "lucide-react";
 import GetTheApp from "@/website/blocks/GetTheApp";
