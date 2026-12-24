@@ -131,6 +131,7 @@ import {
   withoutKitSwapNotes,
 } from "./matchTemplate";
 import { doneByHand, readReturn } from "./layoffDetection";
+import { feelFrom } from "./returnWeek";
 import { heldForInjury } from "./injurySubstitutions";
 import { capSupermanVolume, withHoldRanges } from "./noEquipment";
 import {
@@ -1249,6 +1250,11 @@ function buildRunPlan(
       input.existingState
     );
     const { comingBack } = coming;
+    const byFeelFrom = feelFrom(
+      comingBack,
+      input.existingState,
+      input.currentDate
+    );
     const marked = doneByHand(
       recentRuns,
       input.currentDate,
@@ -1294,6 +1300,7 @@ function buildRunPlan(
       blockInputs: _keptInputs,
       shortBase: _keptShortBase,
       comingBack: _keptComingBack,
+      feelFrom: _keptFeelFrom,
       doneByHand: _keptMarks,
       ...kept
     } = continued ?? {};
@@ -1325,6 +1332,7 @@ function buildRunPlan(
         // decided it.
         ...(racePlan.shortBase ? { shortBase: true } : {}),
         ...(comingBack ? { comingBack } : {}),
+        ...(byFeelFrom ? { feelFrom: byFeelFrom } : {}),
         ...(marked.length > 0 ? { doneByHand: marked } : {}),
       },
     };

@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import {
   comeBack,
   addDays,
+  away,
   follow,
   halfRunner,
   idsOf,
@@ -22,6 +23,7 @@ import {
   rebuildOn,
   seasonDay,
   seasonMornings,
+  startSeason,
   tenKRunner,
   typeOf,
   type ReturnRunner,
@@ -30,6 +32,7 @@ import {
 import type { ScheduledRunDay } from "../programTypes";
 import {
   easedWeek,
+  feelFrom,
   firstHardBack,
   noLongerThanReplaced,
   returnEasyMinutes,
@@ -555,7 +558,7 @@ describe("the first hard session back (F3)", () => {
     history: ScheduledRunDay[] = []
   ) => ({
     runPlan: {
-      comingBack: { lastRun: "2027-02-01", back: "2027-03-01", step },
+      ...(step === "detrained" ? { feelFrom: "2027-03-01" } : {}),
     },
     runDays,
     runWeekHistory: [{ runDays: history }],
@@ -589,5 +592,54 @@ describe("the first hard session back (F3)", () => {
     expect(firstHardBack(plan([before]), before)).toBe(false);
     const trial = day("2027-03-09", "time_trial_5k");
     expect(firstHardBack(plan([trial]), trial)).toBe(false);
+  });
+
+  it.each([
+    ["a half marathoner off for three weeks", halfRunner(18, 4), 5, 21],
+    ["a marathoner off for six weeks", marathonRunner(24, 5), 6, 42],
+    ["a plan with no race date, four weeks off", noDateRunner(), 6, 28],
+  ])("%s: the plan keeps it until it comes, weeks on", (_, who, week, off) => {
+    const from = seasonDay(week);
+    const back = addDays(from, off);
+    let at = away(
+      follow(startSeason(who), seasonDay(1), from),
+      from,
+      back,
+      "opened"
+    );
+    const byFeel: string[] = [];
+    const hard: string[] = [];
+    for (let on = back; on < addDays(back, 63); on = addDays(on, 1)) {
+      at = openOn(at, on);
+      const [run] = plannedFrom(at, on);
+      if (run?.date === on) {
+        const id = run.userOverride ?? run.templateId;
+        if (["tempo", "intervals"].includes(typeOf(id))) hard.push(on);
+        if (firstHardBack(at.state, run)) byFeel.push(on);
+      }
+      at = follow(at, on, addDays(on, 1));
+    }
+    expect(hard.length).toBeGreaterThan(1);
+    // Past the three weeks the return itself is kept for.
+    expect(hard[0] > addDays(back, 20)).toBe(true);
+    expect(byFeel).toEqual([hard[0]]);
+    expect(at.state.runPlan?.feelFrom).toBeUndefined();
+  });
+
+  it("is let go once a hard session has been, or ten weeks have", () => {
+    const back = {
+      lastRun: "2027-02-01",
+      back: "2027-03-01",
+      step: "detrained",
+    } as const;
+    expect(feelFrom(back, null, "2027-03-01")).toBe("2027-03-01");
+    expect(
+      feelFrom({ ...back, step: "reduced" }, null, "2027-03-01")
+    ).toBeNull();
+    const kept = plan([tempo]);
+    expect(feelFrom(null, kept, tempo.date!)).toBe("2027-03-01");
+    expect(feelFrom(null, kept, "2027-03-10")).toBeNull();
+    expect(feelFrom(null, plan([easy]), "2027-05-10")).toBe("2027-03-01");
+    expect(feelFrom(null, plan([easy]), "2027-05-11")).toBeNull();
   });
 });

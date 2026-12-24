@@ -213,9 +213,15 @@ export function returnWeekKind(
 
 /** The run weeks a plan keeps, as `firstHardBack` reads them. */
 interface KeptRunWeeks {
-  runPlan?: { comingBack?: ComingBack } | null;
-  runDays?: readonly ScheduledRunDay[];
-  runWeekHistory?: readonly { runDays: readonly ScheduledRunDay[] }[];
+  runPlan?: { comingBack?: ComingBack; feelFrom?: string } | null;
+  runDays?: readonly KeptRunDay[];
+  runWeekHistory?: readonly { runDays: readonly KeptRunDay[] }[];
+}
+interface KeptRunDay {
+  date?: string;
+  templateId?: string;
+  userOverride?: string | null;
+  status?: string;
 }
 
 /**
@@ -229,27 +235,66 @@ export function firstHardBack(
   state: KeptRunWeeks | null | undefined,
   run: ScheduledRunDay | null | undefined
 ): boolean {
-  const back = state?.runPlan?.comingBack;
-  if (back?.step !== "detrained" || !run?.date) return false;
-  const hard = (day: ScheduledRunDay) => {
-    const id = day.userOverride || day.templateId;
-    const type = templateOf(id)?.type;
-    return (
-      (type === "tempo" || type === "intervals") && !isTimeTrialTemplateId(id)
-    );
-  };
-  if (!hard(run) || run.date < back.back) return false;
-  return ![
+  const from = state?.runPlan?.feelFrom;
+  if (!from || !run?.date || run.date < from || !isHardSession(run))
+    return false;
+  return (
+    !isTimeTrialTemplateId(run.userOverride || run.templateId) &&
+    !hardSessionBetween(state, from, run.date)
+  );
+}
+
+const isHardSession = (day: KeptRunDay) => {
+  const type = templateOf(day.userOverride || day.templateId || "")?.type;
+  return type === "tempo" || type === "intervals";
+};
+
+/** Whether a plan held a hard session from `from` and before `until`, one
+ *  the runner did not skip. A time trial is one: the paces after it can come
+ *  from it. */
+const hardSessionBetween = (
+  state: KeptRunWeeks | null | undefined,
+  from: string,
+  until: string
+): boolean =>
+  [
     ...(state?.runWeekHistory ?? []).flatMap((week) => week.runDays),
     ...(state?.runDays ?? []),
   ].some(
     (day) =>
       !!day.date &&
-      day.date >= back.back &&
-      day.date < run.date! &&
-      getScheduledRunStatus(day) !== "skipped" &&
-      hard(day)
+      day.date >= from &&
+      day.date < until &&
+      day.status !== "skipped" &&
+      isHardSession(day)
   );
+
+/** How long a break is kept for its first hard session, days: well past the 38
+ *  the latest one came after, on the plans tried. A Tropos heuristic. */
+const FEEL_FROM_DAYS = 70;
+
+/**
+ * F3: the day back from a break of three weeks or more whose first hard
+ * session is still to come, for the plan to keep (`RunPlan.feelFrom`), or
+ * null. The return itself is kept for three weeks (`comingBackOn`) and holds
+ * the hard sessions off for longer than that, so the session it was for came
+ * with the break forgotten, and with its paces.
+ */
+export function feelFrom(
+  comingBack: ComingBack | null,
+  record: KeptRunWeeks | null | undefined,
+  /** Local "YYYY-MM-DD". */
+  asOf: string
+): string | null {
+  const from =
+    comingBack?.step === "detrained"
+      ? comingBack.back
+      : record?.runPlan?.feelFrom;
+  return from &&
+    asOf <= dayAfter(from, FEEL_FROM_DAYS) &&
+    !hardSessionBetween(record, from, asOf)
+    ? from
+    : null;
 }
 
 /**

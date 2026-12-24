@@ -931,6 +931,10 @@ export interface RunPlan {
    *  the weeks after it are eased by (`returnWeekKind`). Absent for anyone
    *  who hasn't been away. */
   comingBack?: ComingBack;
+  /** F3: the day back from three weeks off or more, while the first hard
+   *  session since is still to come: that one is run by feel
+   *  (`feelFrom`, returnWeek.ts). Absent once it has been. */
+  feelFrom?: string;
   /** The runs of the last weeks marked done by hand (`doneByHand`), which a
    *  return from a break counts as run: `runWeekHistory` keeps two weeks,
    *  and a break is read over more. Absent for anyone who saves every run. */

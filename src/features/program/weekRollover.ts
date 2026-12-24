@@ -71,7 +71,7 @@ import {
 } from "./programMaintenance";
 import { advanceWeek } from "./programEngine";
 import { easeIsThisWeeks, withoutPassedReductions } from "./reductionWeek";
-import { rebuiltForReturn, returnWeekKind } from "./returnWeek";
+import { feelFrom, rebuiltForReturn, returnWeekKind } from "./returnWeek";
 import {
   RUN_WEEKS_KEPT,
   type RaceDistance,
@@ -403,6 +403,8 @@ export function regenerateRacePlan({
   );
   if (runDays.length === 0) runPlan.emptyRunWeekKey = runWeekStart;
   if (comingBack) runPlan.comingBack = comingBack;
+  const byFeelFrom = feelFrom(comingBack, record, runsReadOn);
+  if (byFeelFrom) runPlan.feelFrom = byFeelFrom;
   const marked = doneByHand(recentRuns, runsReadOn, record);
   if (marked.length > 0) runPlan.doneByHand = marked;
   if (carry?.completedRaces) {
