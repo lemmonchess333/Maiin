@@ -326,6 +326,26 @@ describe("the first weeks back after missed runs (A2)", () => {
     expect(longKmOf(second)).toBeLessThanOrEqual(12);
   });
 
+  it("back two weeks before race week, 10 to 13 days off keep the short sharpener of the week between", () => {
+    let returns = 0;
+    for (const lastRunDay of [1, 2, 4]) {
+      // The day after a run of week 12, to the Monday of week 14.
+      const from = addDays(seasonDay(12, lastRunDay), 1);
+      const days = 13 - lastRunDay;
+      const cameBack = comeBack(half, from, days, "closed");
+      const { daysOff } = cameBack.at.state.runPlan!.comingBack!;
+      expect(cameBack.back).toBe(seasonDay(14));
+      if (daysOff < 10 || daysOff > 13) continue;
+      returns += 1;
+      const [first, second] = [seasonDay(14), seasonDay(15)].map((week) =>
+        idsIn(weeksBack(cameBack, 2), week)
+      );
+      expect(first.filter(isHard)).toEqual([]);
+      expect(second.filter(isHard)).toEqual(["sharpener_half"]);
+    }
+    expect(returns).toBeGreaterThan(1);
+  });
+
   it("a week off with its runs missed keeps the plan's kinds, no hard session above the last done", () => {
     const from = seasonDay(7);
     const { at, back } = comeBack(tenK, from, 8);

@@ -707,10 +707,14 @@ export function onReturn(plan: PlanOnReturn): OnReturn {
     // what they ran before the break where a taper or lighter week is under
     // it, or a plan they weren't following is well over it. The hard session
     // is a whole one, so the easy runs give way to it, minute for minute with
-    // the easy run it would be in a week with none.
-    const others = planned
+    // the easy run it would be in a week with none. A week whose longest run
+    // is an easy one counts it as the long run, as `otherMinutes` does.
+    const besides = planned
       .filter((run) => !isPlainLong(run))
-      .reduce((sum, run) => sum + sizing.minutesOf(run.templateId), 0);
+      .map((run) => sizing.minutesOf(run.templateId));
+    const others =
+      besides.reduce((sum, minutes) => sum + minutes, 0) -
+      (planned.some(isPlainLong) ? 0 : Math.max(0, ...besides));
     const ran = others > 0 ? before.otherMinutes / others : 1;
     const share = Math.min(
       1,

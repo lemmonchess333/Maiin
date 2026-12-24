@@ -100,8 +100,10 @@ const KNOWN_RULE_FAILURES: Partial<Record<string, readonly Rule[]>> = {};
  *   158 (29%), and 0.5% over the last full week (Run24 (6) holds 15%). The
  *   week after a cutback rising back to the line it stepped back from is
  *   D2's known shape. Gone since A2: the week missed before it makes the
- *   next two a week of easy running and a week with one hard session, so
- *   the climb back is 158, 213 then 184 minutes run.
+ *   next two a week of easy running and a week with one hard session. Back
+ *   since the return is one ramp (`returnWeek.ts`): its steps are larger
+ *   than a build's, on the way up to weeks the person has run, and the
+ *   second week is over a quarter on the first.
  */
 const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
   "light-trainer-skips": [
@@ -125,7 +127,7 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
     "spike",
     "volume-jump",
   ],
-  "half-moves-long-run": ["spike"],
+  "half-moves-long-run": ["spike", "volume-jump"],
 };
 
 const seasons = new Map<string, Season>();
