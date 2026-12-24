@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { pendingWeights, weightSyncFailed } from "@/lib/weightQueue";
+import {
+  pendingWeights,
+  weightChanges,
+  weightSyncFailed,
+} from "@/lib/weightQueue";
+import { keptRead, sameQuestion, type KeptRead } from "@/lib/keptRead";
 import { formatBodyWeightValue, type BodyWeightUnit } from "@/lib/weightUnits";
 import { collection, query, getDocs, orderBy, limit } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -125,6 +130,7 @@ export function useHomeData(
   const [weightVersion, setWeightVersion] = useState(0);
   const [refreshTick, setRefreshTick] = useState(0);
   const prevRefreshTickRef = useRef(0);
+  const keptWeighIns = useRef<(KeptRead & { changes: number }) | null>(null);
   const refresh = useCallback(() => {
     setRefreshTick((v) => v + 1);
   }, []);
@@ -165,10 +171,30 @@ export function useHomeData(
     function () {
       if (!user?.uid) return;
 
+      /* Home stays mounted behind the other tabs and this runs again each
+         time it comes back. The weigh-ins on it stand for a few minutes
+         unless this phone has changed one; after that they are read again
+         behind the ones shown, never over the card's placeholder. The runs
+         have no such word of a change, so a caller without its own reads
+         them every time. */
+      const asked = [
+        user.uid,
+        weightUnit,
+        profile?.weightKg,
+        weightVersion,
+        refreshTick,
+        today.key,
+        hasExternalRuns,
+      ];
+      const kept = keptWeighIns.current;
+      const changes = weightChanges();
+      if (hasExternalRuns && kept?.changes === changes && keptRead(kept, asked))
+        return;
+
       let cancelled = false;
       const isPullRefresh = refreshTick !== prevRefreshTickRef.current;
       prevRefreshTickRef.current = refreshTick;
-      if (!isPullRefresh) {
+      if (!isPullRefresh && !sameQuestion(kept, asked)) {
         setState(function (prev) {
           return { ...prev, loading: true, error: null };
         });
@@ -318,6 +344,9 @@ export function useHomeData(
           }
         }
 
+        // A failed read is asked again at the next look.
+        keptWeighIns.current =
+          errors.length > 0 ? null : { asked, at: Date.now(), changes };
         setState({
           lastRunAtMs,
           lastWeightInfo: weightInfo,

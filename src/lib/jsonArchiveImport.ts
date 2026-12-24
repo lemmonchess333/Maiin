@@ -14,6 +14,7 @@ import {
   type BulkImportProgress,
 } from "@/lib/bulkImportWrite";
 import { localDateString } from "@/lib/dateHelpers";
+import { noteWeightsChanged } from "@/lib/weightQueue";
 import { matchCatalogExercise } from "@/lib/workoutCsvImport";
 import { estimateLiftBurn, estimateRunBurn } from "@/lib/workoutBurn";
 import {
@@ -586,7 +587,12 @@ export async function importFullBackupJson(
     });
   }
 
-  await commitBulkImportWrites(uid, writes, options.onProgress);
+  try {
+    await commitBulkImportWrites(uid, writes, options.onProgress);
+  } finally {
+    // Some may be saved even when a later one failed.
+    noteWeightsChanged();
+  }
 
   return {
     workouts: archive.workouts.length,

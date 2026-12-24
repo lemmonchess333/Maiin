@@ -18,7 +18,16 @@ export const pendingWeights = (uid: string) =>
   readJson<WeightAction[]>(key(uid), []);
 const errors = new Set<string>();
 export const weightSyncFailed = (uid: string) => errors.has(uid);
-const notify = () => window.dispatchEvent(new Event("tropos:weight-changed"));
+let changes = 0;
+/** How many times this phone has changed the weigh-ins since the app opened.
+ *  A page behind another tab hears no event, so it compares this. */
+export const weightChanges = () => changes;
+/** Weigh-ins were saved, queued, undone or imported on this phone. */
+export const noteWeightsChanged = () => {
+  changes += 1;
+  if (typeof window !== "undefined")
+    window.dispatchEvent(new Event("tropos:weight-changed"));
+};
 const running = new Map<string, Promise<void>>();
 function persist(uid: string, actions: WeightAction[]) {
   if (!writeJson(key(uid), actions))
@@ -31,7 +40,7 @@ function append(uid: string, action: WeightAction) {
     throw new Error("Sign in again before logging weight.");
   persist(uid, [...pendingWeights(uid), action]);
   errors.delete(uid);
-  notify();
+  noteWeightsChanged();
   void flushQueuedWeights(uid);
 }
 
@@ -70,10 +79,10 @@ export function flushQueuedWeights(uid: string): Promise<void> {
           pendingWeights(uid).filter((item) => item.id !== action.id)
         );
         errors.delete(uid);
-        notify();
+        noteWeightsChanged();
       } catch (error) {
         errors.add(uid);
-        notify();
+        noteWeightsChanged();
         logger.warn("[WeightQueue] Retained weight for retry", error);
         break;
       }
