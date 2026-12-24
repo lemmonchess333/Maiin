@@ -366,7 +366,9 @@ describe("a progression run", () => {
       source: "goal",
     };
     expect(racePaceWork(template("progression_60"), race)).toBeNull();
-    expect(racePaceWork(template("cruise_3x10"), race)?.kind).toBe("tempo");
+    // B3: cruise intervals are threshold work, never the goal's.
+    expect(racePaceWork(template("cruise_3x10"), race)).toBeNull();
+    expect(racePaceWork(template("tempo_20"), race)?.kind).toBe("tempo");
     expect(racePaceWork(template("sharpener_marathon"), race)?.kind).toBe(
       "tempo"
     );

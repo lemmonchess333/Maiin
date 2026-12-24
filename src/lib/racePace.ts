@@ -165,7 +165,8 @@ export function resolveRaceEnrichment(
  * - `tempo`: a tempo run's blocks at the goal pace, in place of the pace
  *   the runner's fitness would set: every taper tempo (race rhythm is what
  *   the taper's sharpening is for), and in the build every other one
- *   (`buildTempoAtRacePace`), so threshold is trained too.
+ *   (`buildTempoAtRacePace`), so threshold is trained too. Cruise
+ *   intervals are never one of them (B3): they are threshold work.
  *
  * Without a typed goal time a marathon's race pace is its marathon band
  * (`RaceTarget.source`).
@@ -183,25 +184,39 @@ export type RacePaceWork =
  * both are trained. Tempos come every other week, or every week when the
  * plan holds two quality sessions or only tempos, so pairs of weeks
  * alternate: every other tempo in the first case, every other two in the
- * second. A Tropos heuristic.
+ * second.
+ *
+ * Cruise intervals are always at threshold, whatever the week (B3). Time
+ * trials and progression runs take some of the threshold weeks, so by the
+ * week alone an 18-week marathon ran every tempo and every cruise session
+ * at race pace, with 25 minutes of threshold in the whole plan. Which
+ * session takes which pace is a Tropos heuristic.
  */
-export function buildTempoAtRacePace(week: number): boolean {
-  return Math.floor(week / 2) % 2 === 0;
+export function buildTempoAtRacePace(
+  week: number,
+  templateId: string
+): boolean {
+  return !isCruise(templateId) && Math.floor(week / 2) % 2 === 0;
+}
+
+/** Cruise intervals: threshold work in blocks (`cruise_3x8`). */
+function isCruise(templateId: string): boolean {
+  return templateId.startsWith("cruise_");
 }
 
 /** The gate: a session's race-pace work, given the plan's enrichment. */
 export function racePaceWork(
-  tmpl: Pick<RunTemplate, "type" | "config">,
+  tmpl: Pick<RunTemplate, "id" | "type" | "config">,
   race: RaceEnrichment | null | undefined
 ): RacePaceWork | null {
   if (!race) return null;
   if (tmpl.type === "tempo") {
     // Run24 (5): a progression run's finish is threshold work, never a
-    // goal pace; the blocks of a tempo, cruise intervals or a sharpener are
-    // where race pace is run.
-    if (!tmpl.config.tempo) return null;
+    // goal pace, and so are cruise intervals (B3). The blocks of a tempo or
+    // a sharpener are where race pace is run.
+    if (!tmpl.config.tempo || isCruise(tmpl.id)) return null;
     return race.phase === "taper" ||
-      (race.phase === "build" && buildTempoAtRacePace(race.week))
+      (race.phase === "build" && buildTempoAtRacePace(race.week, tmpl.id))
       ? { kind: "tempo", goalPaceS: race.goalPaceS, source: race.source }
       : null;
   }
@@ -278,7 +293,7 @@ export function raceTargetFromProfile(
  * holds only the current week's runs.
  */
 export function racePaceWorkFor(
-  tmpl: Pick<RunTemplate, "type" | "config"> | null | undefined,
+  tmpl: Pick<RunTemplate, "id" | "type" | "config"> | null | undefined,
   profile: RaceTargetProfile | null | undefined,
   runPlan: RunPlan | null | undefined
 ): RacePaceWork | null {

@@ -742,11 +742,10 @@ function libraryDoseFor(
  * hold repeats by time and up hills. Every distance from the 10K up holds
  * cruise intervals and a progression run beside its tempo, the 5K a
  * progression run, under its 20-minute threshold ceiling. A half's or a
- * marathon's tempo and cruise intervals run at race pace in the weeks that
- * run race pace (`buildTempoAtRacePace`, Run24 (9)), so a marathon's
- * race-pace work is in blocks, at the marathon band when no goal time is
- * typed; a progression run's finish is always threshold. The order and the
- * turns are a Tropos heuristic.
+ * marathon's tempo runs at race pace in the weeks that run race pace
+ * (`buildTempoAtRacePace`, Run24 (9)), at the marathon band when no goal
+ * time is typed; cruise intervals (B3) and a progression run's finish are
+ * always threshold. The order and the turns are a Tropos heuristic.
  */
 const BUILD_FAMILIES: Record<
   RaceDistance,
