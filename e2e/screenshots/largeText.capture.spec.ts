@@ -541,10 +541,11 @@ test.describe("large text", () => {
         .fill(
           new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10)
         );
-      // The widest a recent race's time gets: a 10K in 1:45:59.
+      // The widest a recent race's time gets: a marathon in 4:45:59.
       const recentRace = page.getByRole("region", { name: "Recent race" });
-      await recentRace.getByRole("radio", { name: "10K" }).click();
-      await recentRace.getByRole("textbox", { name: "Minutes" }).fill("105");
+      await recentRace.getByRole("radio", { name: "Marathon" }).click();
+      await recentRace.getByRole("textbox", { name: "Hours" }).fill("4");
+      await recentRace.getByRole("textbox", { name: "Minutes" }).fill("45");
       await recentRace.getByRole("textbox", { name: "Seconds" }).fill("59");
       // R5: the running the plan starts from, which setup holds for.
       await page.getByRole("textbox", { name: SETUP.weekMinutes }).fill("180");

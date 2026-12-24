@@ -1354,7 +1354,7 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
     const zone = screen.getAllByText(/Zone 2/);
     expect(zone).toHaveLength(1);
     expect(zone[0].closest("details")).toHaveTextContent(
-      /Coaches also call this.*Zone 2, or aerobic running\./
+      /Coaches also call this.*Zone 2 to low Zone 3, or aerobic running\./
     );
   });
 
@@ -2564,10 +2564,10 @@ describe("ProgrammeRunSection — the selector is a CALENDAR week", () => {
 describe("ProgrammeRunSection — the run card's one short meta line", () => {
   /* The card's meta read "Base · week 1 of 10 · 30 min" over "Z2 · Easy ·
      112–130 bpm", clipped at 320 px. It is the dose, the pace when there
-     is one, and the zone with its range: "30 min · Z2 120–140 bpm". The
+     is one, and the heart rate: "30 min · 120–158 bpm". The
      effort's name ("Easy", Run21 (1)) is the feel line's first word just
-     above it, and the day's sheet keeps "Z2 · Easy · 120–140 bpm". */
-  it("gives the zone and its range, without its name or the type", () => {
+     above it, and the day's sheet keeps "Easy · 120–158 bpm". */
+  it("gives the heart rate, without the effort's name or the type", () => {
     const today = new Date();
     renderWith(
       <ProgrammeRunSection
@@ -2587,7 +2587,7 @@ describe("ProgrammeRunSection — the run card's one short meta line", () => {
     const meta = Array.from(document.querySelectorAll("p"))
       .map((el) => el.textContent ?? "")
       .find((text) => /^Due today · 30 min\b/.test(text));
-    expect(meta).toBe("Due today · 30 min · Z2 120–140 bpm");
+    expect(meta).toBe("Due today · 30 min · 120–158 bpm");
   });
 });
 

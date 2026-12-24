@@ -8,7 +8,8 @@
  * swapped the squat day's machine leg curl for a third deadlift (with a
  * barbell) or a third dumbbell RDL (without one), and the posterior day's leg
  * press for a third squat or goblet squat. An injury's swaps did the same in
- * a full gym: a sore knee's leg press became a third Bulgarian split squat.
+ * a full gym: a sore knee's leg press became a third Bulgarian split squat
+ * (a beginner's squat is one to a bench since December 2026, H1).
  *
  * The cap can't simply run again after the filters: its picker doesn't know
  * the person's kit or injuries, so it would hand back lifts they can't do.
@@ -195,10 +196,10 @@ describe("the swaps for a home gym keep every lift to two days a week", () => {
 });
 
 describe("the swaps for an injury keep every lift to two days a week", () => {
-  it("a sore knee: the leg press becomes a hip thrust, not a third Bulgarian split squat", () => {
+  it("a sore knee: the leg press becomes a hip thrust, not a third squat to a bench", () => {
     const workouts = workoutsFor({ injuries: ["knee"] });
     expect(pastTheCap(workouts)).toEqual([]);
-    expect(daysWith(workouts, "bulgarian-split")).toEqual([
+    expect(daysWith(workouts, "goblet-box-squat")).toEqual([
       SQUAT_DAY,
       DEADLIFT_DAY,
     ]);

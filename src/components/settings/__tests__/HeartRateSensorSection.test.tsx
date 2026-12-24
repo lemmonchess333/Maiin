@@ -95,7 +95,9 @@ describe("HeartRateSensorSection on web", () => {
     render(<HeartRateSensorSection />);
     expect(screen.getByText("Heart rate sensor")).toBeVisible();
     expect(screen.getByText("Pair a sensor in the iPhone app")).toBeVisible();
-    expect(screen.getByText(/stays above Zone 2 on an easy run/)).toBeVisible();
+    expect(
+      screen.getByText(/With a measured max, .* stays too high on an easy run/)
+    ).toBeVisible();
     expect(screen.getByText(/time in zones/)).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "Pair a sensor" })

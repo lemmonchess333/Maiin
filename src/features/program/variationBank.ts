@@ -368,14 +368,16 @@ export const exerciseBank: Record<MovementCategory, ExerciseOption[]> = {
     // the category is a barbell or a machine. So a machine leg curl stayed in
     // a plan for someone with no machine. Nordic curls are bodyweight,
     // hamstring-primary and load no spine, which is exactly the gap.
-    // `technical` because most beginners cannot do one unassisted — the
-    // equipment filter still falls back to it over prescribing a machine
-    // they do not own.
+    // Not a beginner's, by any route (`bodyweightFloor`; H1, December 2026):
+    // the equipment filter's fallback used to hand it over rather than leave
+    // a machine, and 48% of home beginners with a sore knee held one. Their
+    // slot takes the glute bridge, or goes (`dropUnavailableAccessories`).
     {
       id: "nordic-hamstring-curl",
       loadFactor: 0,
       primary: false,
       complexity: "technical",
+      bodyweightFloor: true,
     },
   ],
   arms_biceps: [

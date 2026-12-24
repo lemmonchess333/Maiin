@@ -55,7 +55,11 @@ afterEach(() => {
 });
 
 import { useAudioCues } from "../useAudioCues";
-import { EASY_HR_MARGIN_BPM, EASY_HR_SUSTAIN_S } from "@/lib/hrZones";
+import {
+  EASY_HR_MARGIN_BPM,
+  EASY_HR_SUSTAIN_S,
+  easyHeartRateCeiling,
+} from "@/lib/hrZones";
 
 /* The cue hook now speaks in the listener's unit, which resolves from the
    auth profile — and `useAuth` throws outside an AuthProvider, which this
@@ -355,10 +359,10 @@ describe("useAudioCues — the easy cue", () => {
 });
 
 /* Run24 (12) with live heart rate: the same calm cue when heart rate stays
-   over the top of Zone 2 by more than 3 bpm for a minute. The tests feed a
+   over the easy ceiling by more than 3 bpm for a minute. The tests feed a
    reading a second, as a strap does. */
 describe("useAudioCues — the easy cue on heart rate", () => {
-  const CEILING = 131; // Zone 2's top for a max of 187
+  const CEILING = easyHeartRateCeiling(190, true); // 150
   const OVER = CEILING + EASY_HR_MARGIN_BPM + 1;
   const AT_MARGIN = CEILING + EASY_HR_MARGIN_BPM;
 
@@ -398,6 +402,14 @@ describe("useAudioCues — the easy cue on heart rate", () => {
       beats(result.current, 120, start + 45, start + 119);
     }
     expect(spoken).toEqual([]);
+  });
+
+  it("says nothing at 77% of a measured max, and speaks once at 82% (F1)", () => {
+    const { result } = mountCues();
+    beats(result.current, 146, 0, 600);
+    expect(spoken).toEqual([]);
+    beats(result.current, 155, 601, 661);
+    expect(spoken).toHaveLength(1);
   });
 
   it("keeps the minute running through a short dip, and ends it after 15 seconds back at easy", () => {

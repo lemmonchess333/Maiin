@@ -127,7 +127,7 @@ function runWalkShape(
 }
 
 /** The physiology names coaches use, for "Coaches also call this…". */
-const ZONE_2 = "Zone 2, or aerobic running.";
+const ZONE_2 = "Zone 2 to low Zone 3, or aerobic running.";
 
 /** Medium-long and longer easy runs: an hour or more (RUN-EV-11's rungs). */
 const LONGER_EASY_MINUTES = 60;
@@ -141,7 +141,16 @@ export function runSessionAbout(
   template: Pick<RunTemplate, "id" | "type" | "estimatedDuration" | "config">,
   /** The run's work at the goal race pace (`racePaceWorkFor`): it changes
    *  what the run is, how it feels and what to do when it won't come. */
-  { racePace }: { racePace?: RacePaceWork | null } = {}
+  {
+    racePace,
+    timedForNow = false,
+  }: {
+    racePace?: RacePaceWork | null;
+    /** C1: a first long run by time only until the person's pace is known
+     *  (`ScheduledRunDay.trainingBasis`, "timed"), not one for a race run
+     *  by time on feet. */
+    timedForNow?: boolean;
+  } = {}
 ): RunSessionAbout {
   const { config } = template;
   if (template.type === "race" && (config.targetDistanceKm ?? 0) > 43) {
@@ -365,7 +374,7 @@ export function runSessionAbout(
         "Race pace won’t come today? Run the blocks easy. Finishing the distance matters more than the pace.",
     };
   }
-  if (template.type === "long" && config.timeOnFeet) {
+  if (template.type === "long" && config.timeOnFeet && !timedForNow) {
     // Run26 (2): an ultra's or a trail race's long run, by time on feet.
     return {
       what: "Your longest run of the week, measured in time, not distance. Run it on ground like your race’s where you can.",
@@ -377,7 +386,9 @@ export function runSessionAbout(
   }
   if (template.type === "long") {
     return {
-      what: "Your longest run of the week.",
+      what: timedForNow
+        ? "Your longest run of the week, by time. Go as far as the time takes you."
+        : "Your longest run of the week.",
       feel: "Easy, like your easy days. Walk breaks are fine.",
       ifWrong:
         "Struggling to talk? Slow down, or walk for a minute. Finishing comfortably matters more than the pace.",

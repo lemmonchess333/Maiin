@@ -18,13 +18,15 @@
  *   (lighter hinge), chest-supported rows (remove bent-over position).
  *   Confirmed via Physio Network / The Barbell Physio consensus.
  *
- *   Knee — unilateral > bilateral (Mike Boyle). Primary goal: reduce
- *   compressive load + shear at the joint. Key moves: hip thrust
- *   (off-loads knee), step-up (controlled unilateral), Bulgarian split
- *   squat (contrary to blanket "bad for knees" advice, BSS is
- *   clinically knee-friendlier than bilateral squat for most knee
- *   conditions), box squat (limits ROM). REP Fitness / NASM / T3
- *   consensus, confirmed via Legion + Nourish Move Love.
+ *   Knee — unilateral > bilateral (Mike Boyle). Key moves: hip thrust,
+ *   step-up, Bulgarian split squat, and a squat to a bench (a shorter
+ *   range). The two studies found on the split squat disagree: kneecap
+ *   force 4.7 times body weight against a full squat's 4.5, a 60-degree
+ *   squat's 2.5 and a low step-up's 1.7, unloaded (Song 2023, doi
+ *   10.1177/03635465231175160); less knee bend than a squat, loaded, in 20
+ *   trained men (Mackey and Riemann 2021, doi 10.70252/ciyt8956). So it
+ *   stays first for a lifter at its level, no copy says it spares a knee,
+ *   and a beginner gets the goblet squat to a bench (`isAtLevel` below).
  *
  *   Shoulder — angled pressing + neutral grip (Eric Cressey). Primary
  *   goal: avoid impingement arc in pressing. Key moves: landmine press
@@ -60,6 +62,8 @@
  *   contra: knee)`.
  */
 
+import type { Experience } from "./programTypes";
+
 export type InjuryCategory =
   "knee" | "shoulder" | "lower_back" | "wrist" | "elbow";
 
@@ -71,7 +75,9 @@ export interface SafeSubstitute {
   id: string;
   /** Which injury keywords this substitute is genuinely safe for. */
   safeFor: readonly InjuryCategory[];
-  /** Short rationale, shown to the user in the exercise notes. */
+  /** Why this lift is here, for whoever edits the table. Never shown: the
+   *  lift's note says what it stands in for and which area it's for, and
+   *  makes no claim about what a lift does to a joint. */
   rationale: string;
 }
 
@@ -100,8 +106,8 @@ function sub(
  *               the other a fast hinge.
  *   knee        "Adjusts squat and lunge variations": the barbell and
  *               machine squats, the lunges and the leg extension. The goblet
- *               squat, the Bulgarian split squat and the step-up are the
- *               adjusted variations, so they stay.
+ *               squat, on its own or to a bench, the Bulgarian split squat
+ *               and the step-up are the adjusted variations, so they stay.
  *   shoulder    "Adjusts pressing movements": overhead pressing, the
  *               barbell bench presses, dips, the upright row and pull-ups.
  *   elbow       "Swaps heavy curls and dips for cable work": the supinated
@@ -189,6 +195,59 @@ export function heldForInjury(
     contraindicatedFor(ex.swappedFrom.exerciseId, injuries).length > 0
   );
 }
+
+/** Each area as the app says it: "your knee", "your lower back". */
+const AREA_WORDS: Readonly<Record<InjuryCategory, string>> = {
+  lower_back: "lower back",
+  knee: "knee",
+  shoulder: "shoulder",
+  wrist: "wrist",
+  elbow: "elbow",
+};
+
+/** Why a lift is in the plan, when a sore area ruled its slot's own lift out:
+ *  "In place of Barbell Squat, for your knee." */
+export const injurySwapNote = (
+  originalName: string,
+  areas: readonly InjuryCategory[]
+): string => `In place of ${originalName}, for your ${areaList(areas)}.`;
+
+export const isInjurySwapNote = (note: string | undefined): boolean =>
+  /^In place of .+, for your .+\.$/.test(note ?? "");
+
+/** Areas in a sentence: "knee", "shoulder and wrist". */
+export function areaList(areas: readonly InjuryCategory[]): string {
+  const words = areas.map((area) => AREA_WORDS[area]);
+  return words.length < 2
+    ? (words[0] ?? "")
+    : `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+/**
+ * Whether a squat's substitute suits a lifter's level (H1). The Bulgarian
+ * split squat is first on the list, and it takes balance: every beginner
+ * with a sore knee opened leg day on one (10,800 plans of 10,800, December
+ * 2026). A beginner takes the goblet squat to a bench instead, and a lifter
+ * past that goes past it. Every other substitute suits everyone. The other
+ * one is never handed over, even with nothing else left on the day: a sore
+ * knee and back at home, whose second squat had the first one's place taken,
+ * got it, and more leg work than with no limits. That slot goes, or takes
+ * the nearest lift (`standInForMissingKit`).
+ */
+export function suitsLevel(
+  exerciseId: string,
+  experience: Experience
+): boolean {
+  if (exerciseId === "bulgarian-split") return experience !== "beginner";
+  if (exerciseId === "goblet-box-squat") return experience === "beginner";
+  return true;
+}
+
+/** The two squats a level chooses between (`suitsLevel`). */
+export const LEVEL_SQUATS: readonly string[] = [
+  "bulgarian-split",
+  "goblet-box-squat",
+];
 
 /** The injuries, of `injuries`, a lift is contraindicated for. */
 export function contraindicatedFor(
@@ -456,6 +515,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       "Unilateral loading, less compressive shear at the knee"
     ),
     sub(
+      "goblet-box-squat",
+      ["knee", "lower_back"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
+    ),
+    sub(
       "hip-thrust",
       ["knee", "lower_back"],
       "Glute-focused, off-loads the knee joint entirely"
@@ -483,6 +547,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       ["knee"],
       "Unilateral loading, less knee compression"
     ),
+    sub(
+      "goblet-box-squat",
+      ["knee"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
+    ),
     sub("hip-thrust", ["knee"], "Off-loads the knee joint entirely"),
     sub("barbell-step-ups", ["knee"], "Controlled unilateral alternative"),
     sub(
@@ -499,6 +568,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       "One leg at a time, easier on the knee than the leg press"
     ),
     sub(
+      "goblet-box-squat",
+      ["knee"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
+    ),
+    sub(
       "hip-thrust",
       ["knee", "lower_back"],
       "Glute-focused, off-loads the knee"
@@ -509,9 +583,9 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       "Unilateral, start low, minimal knee shear"
     ),
     sub(
-      "nordic-hamstring-curl",
+      "seated-leg-curl",
       ["knee"],
-      "Posterior-chain focus, eccentric hamstring work"
+      "Hamstring work sitting down, at a weight anyone can start from"
     ),
     sub(
       "glute-bridge",
@@ -523,6 +597,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   "smith-machine-squat": [
     sub("hip-thrust", ["knee"], "Off-loads the knee joint entirely"),
     sub("bulgarian-split", ["knee"], "Unilateral loading reduces knee shear"),
+    sub(
+      "goblet-box-squat",
+      ["knee"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
+    ),
   ],
 
   "pistol-squat": [
@@ -536,6 +615,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       ["knee"],
       "Unilateral, rear-foot-elevated, controllable depth"
     ),
+    sub(
+      "goblet-box-squat",
+      ["knee"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
+    ),
   ],
 
   "sissy-squat": [
@@ -545,6 +629,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       "Off-loads the knee, where the sissy squat loads it most"
     ),
     sub("bulgarian-split", ["knee"], "Unilateral knee-friendly pattern"),
+    sub(
+      "goblet-box-squat",
+      ["knee"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
+    ),
   ],
 
   "leg-extension": [
@@ -560,14 +649,24 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       "Unilateral, start low height, lower knee shear"
     ),
     sub(
+      "goblet-box-squat",
+      ["knee"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
+    ),
+    sub(
       "goblet-squat",
       ["knee"],
       "Closed-chain pattern with controllable depth"
     ),
     sub(
-      "nordic-hamstring-curl",
+      "seated-leg-curl",
       ["knee"],
-      "Posterior-chain alternative, spares the knee"
+      "Hamstring work sitting down, at a weight anyone can start from"
+    ),
+    sub(
+      "glute-bridge",
+      ["knee", "lower_back"],
+      "The hip thrust's pattern from the floor, with no load on the spine or the knee"
     ),
   ],
 
@@ -576,6 +675,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       "bulgarian-split",
       ["knee"],
       "Rear foot stable, with less knee shear than a forward lunge"
+    ),
+    sub(
+      "goblet-box-squat",
+      ["knee"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
     ),
     sub(
       "barbell-step-ups",
@@ -592,6 +696,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       "Static rear-foot position removes walking-lunge impact"
     ),
     sub(
+      "goblet-box-squat",
+      ["knee"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
+    ),
+    sub(
       "barbell-step-ups",
       ["knee"],
       "Controlled unilateral with lower knee shear"
@@ -604,6 +713,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       ["knee"],
       "Static rear-foot position removes forward-lunge knee shear"
     ),
+    sub(
+      "goblet-box-squat",
+      ["knee"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
+    ),
     sub("barbell-step-ups", ["knee"], "Lower-impact unilateral alternative"),
   ],
 
@@ -612,6 +726,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
   // safe, but we provide lighter alternatives for worst-case use.
   "zercher-squat": [
     sub("goblet-squat", ["knee"], "Lighter front-loaded alternative"),
+    sub(
+      "goblet-box-squat",
+      ["knee", "lower_back"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
+    ),
     sub(
       "bulgarian-split",
       ["knee", "lower_back"],
@@ -1034,6 +1153,11 @@ export const INJURY_SUBSTITUTIONS: Record<string, readonly SafeSubstitute[]> = {
       "goblet-squat",
       ["knee", "wrist"],
       "Held at the chest with no rack position, so lighter and easier on the wrist"
+    ),
+    sub(
+      "goblet-box-squat",
+      ["knee", "lower_back", "wrist"],
+      "A squat a beginner can do on the first day, to a depth the bench sets"
     ),
     sub(
       "bulgarian-split",

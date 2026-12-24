@@ -37,8 +37,12 @@ import { ChoiceSheet, type Choice } from "@/components/ui/ChoiceSheet";
 import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
 import type { ProgramState } from "@/features/program/programTypes";
 import { raceLongRunReach } from "@/features/program/raceWeeksAhead";
+import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
+import { returnWeekOf } from "@/features/program/returnWeek";
+import { hardRunsIn } from "@/lib/returnRunWhy";
 import { raceOutOfReach } from "@/features/program/runPlanTiming";
 import type { UserProfile } from "@/lib/auth";
+import { formatDuration } from "@/utils/formatters";
 import { resolveDistanceUnit, type DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel } from "@/lib/runLabels";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
@@ -142,8 +146,26 @@ export default function FellBehindSheet({
 }: FellBehindSheetProps) {
   // The week's ledger, when there is one to show and the gap is a missed
   // week rather than a return.
+  // A week the plan has already eased for the return: a rebuild would give
+  // the same week, and a score of the week away says nothing useful.
+  const returnWeek = raceReach
+    ? returnWeekOf(
+        raceReach.programState?.runPlan?.comingBack,
+        localWeekKey(parseLocalDate(raceReach.today))
+      )
+    : null;
+  const alreadyEased = !raceCheck && returnWeek !== null;
+  const holdsOneHarder =
+    !!raceReach &&
+    hardRunsIn(
+      raceReach.programState?.runDays,
+      localWeekKey(parseLocalDate(raceReach.today)),
+      raceReach.programState?.runPlan?.comingBack
+    ) === 1;
   const ledger =
-    raceCheck || recentLayoff === "detrained" ? null : (prompt ?? null);
+    raceCheck || alreadyEased || recentLayoff === "detrained"
+      ? null
+      : (prompt ?? null);
   const detrained = ledger === null && !raceCheck;
   /** A return's race the plan can't build up to in time, in the reader's
    *  unit. Only walked while the sheet is open in that register. */
@@ -155,7 +177,10 @@ export default function FellBehindSheet({
     const label = (km: number) =>
       distanceLabel(km * 1000, unit).replace(/\.0(?= )/, "");
     return {
-      longest: label(reach.longestKm),
+      // A long run by time (C1) is said in minutes: no pace is known.
+      longest: reach.longestMinutes
+        ? formatDuration(reach.longestMinutes * 60)
+        : label(reach.longestKm),
       raceName:
         RACE_NAME[raceReach.profile.raceGoal?.distance ?? ""] ?? "The race",
       race: label(reach.raceKm),
@@ -229,12 +254,20 @@ export default function FellBehindSheet({
     : [];
   // Moving the race first: it takes the sport colour, and the rebuild the
   // secondary one.
-  const ordered: Choice[] = moveFirst
-    ? [
-        { ...raceChoices[1], variant: "sport" as const },
-        { ...raceChoices[0], variant: "secondary" as const },
-      ]
-    : raceChoices;
+  const ordered: Choice[] = alreadyEased
+    ? raceModeActive
+      ? [
+          moveFirst
+            ? { ...raceChoices[1], variant: "sport" as const }
+            : raceChoices[1],
+        ]
+      : []
+    : moveFirst
+      ? [
+          { ...raceChoices[1], variant: "sport" as const },
+          { ...raceChoices[0], variant: "secondary" as const },
+        ]
+      : raceChoices;
   const choices: Choice[] = [
     ...ordered,
     {
@@ -282,7 +315,11 @@ export default function FellBehindSheet({
               ? `Your longest run in 30 days: ${checked.longest}`
               : ledger
                 ? `${ledger.realRunCount} of ${ledger.weeklyTarget} runs (${Math.round(ledger.completedRatio * 100)}%)`
-                : "It’s been a while between runs"}
+                : alreadyEased
+                  ? holdsOneHarder
+                    ? "This week has one harder session"
+                    : "This week is already easier"
+                  : "It’s been a while between runs"}
           </p>
         </div>
       </div>
@@ -291,14 +328,18 @@ export default function FellBehindSheet({
         {checked
           ? `Building on that a little each week, your long run gets to about ${checked.reach} before the taper. ${checked.raceName} is ${checked.race}. Moving the race gives your running time to build up to it, or realign the plan and keep the date.`
           : outOfReach
-            ? `By race day your long run gets to ${outOfReach.longest}. ${outOfReach.raceName} is ${outOfReach.race}. Moving the race gives your running time to build up to it, or rebuild the plan and keep the date.`
-            : detrained
-              ? raceModeActive
-                ? "Your plan eases you back in with easy running first. Your race goal stays."
-                : "Ease back in with a couple of short, easy runs this week."
-              : raceModeActive
-                ? "Want to adjust the plan to match where you are now?"
-                : "Your weekly target stays the same."}
+            ? `By race day your long run gets to ${outOfReach.longest}. ${outOfReach.raceName} is ${outOfReach.race}. ${alreadyEased ? "Moving the race gives your running time to build up to it." : "Moving the race gives your running time to build up to it, or rebuild the plan and keep the date."}`
+            : alreadyEased
+              ? returnWeek?.of === 1
+                ? `After a few days off, the week starts with an easy run${holdsOneHarder ? " and holds one harder session" : ""}. Then the plan carries on.`
+                : `Your plan eases you back in and builds again from here.${raceModeActive ? " Your race date stays unless you move it." : ""}`
+              : detrained
+                ? raceModeActive
+                  ? "Your plan eases you back in with easy running first. Your race goal stays."
+                  : "Ease back in with a couple of short, easy runs this week."
+                : raceModeActive
+                  ? "Want to adjust the plan to match where you are now?"
+                  : "Your weekly target stays the same."}
       </p>
     </ChoiceSheet>
   );

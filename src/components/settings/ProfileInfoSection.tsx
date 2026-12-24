@@ -547,10 +547,10 @@ export default function ProfileInfoSection({
 
       <div>
         <span className="text-xs text-muted-foreground">
-          Sex (used for calorie estimates)
+          Sex (used for calories and first weights)
         </span>
         <SegmentedControl
-          ariaLabel="Sex (used for calorie estimates)"
+          ariaLabel="Sex (used for calories and first weights)"
           layout="wrap"
           className="mt-1.5"
           value={sexShown}

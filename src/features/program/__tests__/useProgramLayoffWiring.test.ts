@@ -166,7 +166,7 @@ function persistedRunDays(uid: string) {
   for (let i = writes.length - 1; i >= 0; i--) {
     const days = (writes[i].data as { runDays?: unknown[] })?.runDays;
     if (Array.isArray(days) && days.length) {
-      return days as { templateId: string; type: string }[];
+      return days as { templateId: string; type: string; date?: string }[];
     }
   }
   return [];
@@ -285,6 +285,34 @@ describe("the layoff reaches the plan the runner is given", () => {
     const week = await weekAfterRollover(1);
     expect(hardCount(week)).toBeGreaterThan(0);
     expect(longestKm(week)).toBeGreaterThan(16);
+  });
+
+  it("builds this week's runs again when a break passes three weeks inside it (A1)", async () => {
+    // Monday: 18 days since the last run, and the week rolls over whole.
+    const week = await weekAfterRollover(18);
+    expect(longestKm(week)).toBeGreaterThan(12);
+    // Friday, still away: 22 days. The app opens on the week it has.
+    const friday = parseLocalDate(shift(TODAY, 4));
+    friday.setHours(12);
+    vi.setSystemTime(friday);
+    renderHook(() => useProgram());
+    await waitFor(() =>
+      expect(
+        (
+          readDoc("users/userA/programState/current") as {
+            runPlan?: { comingBack?: { back: string } };
+          }
+        ).runPlan?.comingBack?.back
+      ).toBe(shift(TODAY, 4))
+    );
+    // Saturday's 24 km is the one run left, so it is the first run back:
+    // an easy one, and the long run comes back next week (A2).
+    const saturday = (days: ReturnType<typeof persistedRunDays>) =>
+      days.find((day) => day.date === shift(TODAY, 5))?.type;
+    expect(saturday(week)).toBe("long");
+    const rebuilt = persistedRunDays("userA");
+    expect(saturday(rebuilt)).toBe("easy");
+    expect(longestKm(rebuilt)).toBe(0);
   });
 
   it("retains saved time limits when a real hook rolls into a build week", async () => {

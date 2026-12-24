@@ -1,4 +1,6 @@
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
+import { returnWeekOf } from "@/features/program/returnWeek";
+import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { weekDone } from "@/lib/trainingWeek";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
 import {
@@ -145,13 +147,13 @@ import { haptic } from "@/lib/haptic";
 import { unlockSpeech } from "@/lib/speechUnlock";
 import { resolveDayPagerDelta } from "@/lib/dayPagerSwipe";
 import {
-  planningEasyPaceSPerKm,
   prescriptivePaceTableFromFitness,
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
 import { runDoseLine } from "@/lib/runDose";
-import { targetZoneForRun, zoneShortLabel } from "@/lib/hrZones";
+import { longRunPaceSPerKm } from "@/lib/sizingPace";
+import { targetHeartRateItems } from "@/lib/hrZones";
 import { profileMaxHr } from "@/lib/maxHeartRate";
 import AdjustWeekSheet from "./AdjustWeekSheet";
 import EaseWeekNudgeCard from "./EaseWeekNudgeCard";
@@ -183,7 +185,11 @@ import RaceDayPlanCard from "./RaceDayPlanCard";
 import { recentRunningContext } from "@/lib/recentRunningContext";
 import RaceWeeksAhead from "./RaceWeeksAhead";
 import RollingPlanCard from "./RollingPlanCard";
-import type { DatedRun, LayoffClass } from "@/features/program/layoffDetection";
+import {
+  returnWeeks,
+  type DatedRun,
+  type LayoffClass,
+} from "@/features/program/layoffDetection";
 import {
   isRoadDistance,
   sizesLongRunsInTime,
@@ -750,6 +756,16 @@ export default function ProgrammeRunSection({
   // Race cockpit identity card data (null when no race goal — the card
   // simply doesn't render). todayKey is passed in so the helper stays
   // deterministic and unit-testable.
+  // A runner's first week back from a break: the card says so, not "Taper".
+  const comingBack = programState?.runPlan?.comingBack;
+  const returnWeek = returnWeekOf(
+    comingBack,
+    localWeekKey(parseLocalDate(todayKeyDerivation))
+  );
+  const firstWeekBack = returnWeek?.week === 1 && returnWeek.hard === 0;
+  // Their recent running is from before the break, for as long as the plan
+  // holds the return.
+  const easedBack = !!comingBack && returnWeeks(comingBack.daysOff) > 1;
   const raceCockpitVM = useMemo(
     () =>
       buildRaceCockpitViewModel({
@@ -1074,6 +1090,12 @@ export default function ProgrammeRunSection({
           rolling: selectedRun.runDay.weekKey
             ? rollingContexts?.get(selectedRun.runDay.weekKey)
             : null,
+          returning: returnRunWhy(
+            selectedRun.runDay,
+            runDays,
+            programState?.runPlan?.comingBack,
+            unit
+          ),
         })
       : { purpose: null, weekLabel: null };
   // Non-breaking spaces: on a narrow card the eyebrow breaks before the
@@ -1122,16 +1144,14 @@ export default function ProgrammeRunSection({
   const selectedHrItems: string[] = (() => {
     if (!selectedTemplate) return [];
     const { maxHr } = profileMaxHr(profile);
-    const band = targetZoneForRun(
-      selectedTemplate.type,
-      maxHr,
-      selectedTemplate.config.targetDistanceKm
-    );
-    return band ? [zoneShortLabel(band)] : [];
+    return targetHeartRateItems(selectedTemplate.type, maxHr, {
+      raceDistanceKm: selectedTemplate.config.targetDistanceKm,
+      short: true,
+    });
   })();
 
   // Meta line for the selected run: the dose, the pace when there is one,
-  // and the zone ("30 min · Z2 112–130 bpm"). The title names the session
+  // and the heart rate ("30 min · 112–147 bpm"). The title names the session
   // and the feel line above gives its effort in words, so neither the type
   // nor the zone's name is said again here; the day's sheet keeps them.
   const selectedRunMeta: string[] = (() => {
@@ -1141,7 +1161,7 @@ export default function ProgrammeRunSection({
     meta.push(
       runDoseLine(
         selectedTemplate,
-        planningEasyPaceSPerKm(profile.runFitness),
+        longRunPaceSPerKm(profile, programState?.runPlan),
         plannedIntervalPaceSPerKm(profile.runFitness)
       )
     );
@@ -1996,6 +2016,9 @@ export default function ProgrammeRunSection({
                             : selectedTemplate
                               ? runSessionAbout(selectedTemplate, {
                                   racePace: selectedRacePace,
+                                  timedForNow: isTimedLongRun(
+                                    selectedRun?.runDay
+                                  ),
                                 }).feel
                               : undefined
                         }
@@ -2271,6 +2294,7 @@ export default function ProgrammeRunSection({
               totalWeeks={raceCockpitVM.totalWeeks}
               phaseLabel={raceCockpitVM.phaseLabel}
               inTaper={raceCockpitVM.inTaper}
+              returning={firstWeekBack}
               compressed={raceCockpitVM.compressed}
               /* belowFloor implies compressed but must be surfaced
                    separately — the compressed copy describes interval work
@@ -2366,6 +2390,7 @@ export default function ProgrammeRunSection({
                 }
                 currentWeek={programState?.runPlan?.currentWeek ?? null}
                 totalWeeks={programState?.runPlan?.totalWeeks ?? null}
+                beforeBreak={easedBack}
               />
             )}
 
