@@ -158,7 +158,8 @@ export default function SavedRoutinesSection({
           <Button
             variant="ghost"
             size="md"
-            className="min-h-11 text-xs"
+            /* Its words end on the cards' own edge. */
+            className="-mr-[16px] min-h-11 text-xs"
             leftIcon={<Plus className="size-4" aria-hidden="true" />}
             onClick={() => {
               haptic("light");
