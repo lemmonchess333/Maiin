@@ -118,7 +118,8 @@ export function fillPage(
       (href) => `<link rel="stylesheet" crossorigin href="${href}" />`
     ),
     ...(files.js ?? []).map(
-      (href) => `<link rel="modulepreload" crossorigin href="${href}" />`
+      (href) =>
+        `<link rel="modulepreload" fetchpriority="low" crossorigin href="${href}" />`
     ),
     ...(files.data
       ? [
@@ -127,13 +128,28 @@ export function fillPage(
         ]
       : []),
   ].join("\n    ");
-  return (page.signsIn ? widenPolicy(template) : template)
+  return scriptsLast(page.signsIn ? widenPolicy(template) : template)
     .replace(PREVIEW_META, "")
     .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${title}</title>`)
     .replace("</head>", () => `    ${tags}\n  </head>`)
     .replace(
       ROOT,
       () => `<div id="root" data-page="${page.key}">${body}</div>`
+    );
+}
+
+/** Every script after the styles, the fonts and the first picture. The page
+ *  reads whole without a script, and on a phone's connection forty of them
+ *  at a stylesheet's priority held back the headline. */
+function scriptsLast(template: string): string {
+  return template
+    .replaceAll(
+      /<link rel="modulepreload"(?! fetchpriority)/g,
+      '<link rel="modulepreload" fetchpriority="low"'
+    )
+    .replaceAll(
+      /<script type="module"(?=[^>]*\ssrc=)(?! fetchpriority)/g,
+      '<script type="module" fetchpriority="low"'
     );
 }
 
@@ -151,7 +167,7 @@ export function fillNotFound(
   if (template.split(ROOT).length !== 2) {
     throw new Error(`the template has no single ${ROOT}`);
   }
-  return template
+  return scriptsLast(template)
     .replace(PREVIEW_META, "")
     .replace(/<title>[\s\S]*?<\/title>/, `<title>${escapeHtml(title)}</title>`)
     .replace(

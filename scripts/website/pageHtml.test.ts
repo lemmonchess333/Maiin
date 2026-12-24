@@ -133,10 +133,31 @@ describe("fillPage", () => {
       '<link rel="stylesheet" crossorigin href="/assets/Lifting.css" />'
     );
     expect(html).toContain(
-      '<link rel="modulepreload" crossorigin href="/assets/Lifting.js" />'
+      '<link rel="modulepreload" fetchpriority="low" crossorigin href="/assets/Lifting.js" />'
     );
     expect(html).toContain('property="og:locale" content="en_GB"');
     expect(html).toContain('property="og:image:alt" content="Tropos. Lifting:');
+  });
+
+  it("asks for every script after the styles and the fonts", () => {
+    const template = TEMPLATE.replace(
+      "</head>",
+      '<script type="module" crossorigin src="/assets/website.js"></script><link rel="modulepreload" crossorigin href="/assets/vendor.js"></head>'
+    );
+    const page = sitePage("lifting");
+    for (const html of [
+      fillPage(template, page, "", canonicalUrl(page), {
+        js: ["/assets/Lifting.js"],
+      }),
+      fillNotFound(template, "No page", ""),
+    ]) {
+      const scripts = html.match(
+        /<link rel="modulepreload"[^>]*>|<script type="module"[^>]*>/g
+      );
+      expect(scripts?.length).toBeGreaterThan(1);
+      for (const tag of scripts ?? [])
+        expect(tag.match(/fetchpriority="low"/g), tag).toHaveLength(1);
+    }
   });
 
   it("lets the two pages that sign a person in reach Google and Firebase, and no other page", () => {
