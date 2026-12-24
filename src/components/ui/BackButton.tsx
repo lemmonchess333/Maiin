@@ -24,6 +24,9 @@ export interface BackButtonProps {
   replace?: boolean;
   onClick?: MouseEventHandler<HTMLElement>;
   quiet?: boolean;
+  /** While something is being saved: seen, and not to be pressed. A button
+   *  only; a link has no such state. */
+  disabled?: boolean;
   className?: string;
 }
 
@@ -45,6 +48,7 @@ function BackButton({
   replace,
   onClick,
   quiet = false,
+  disabled = false,
   className,
 }: BackButtonProps) {
   /* The seen word is part of the spoken name, so Voice Control's "tap
@@ -81,8 +85,9 @@ function BackButton({
     <button
       type="button"
       onClick={onClick}
+      disabled={disabled}
       aria-label={name}
-      className={classes}
+      className={cn(classes, "disabled:opacity-50")}
     >
       {face}
     </button>

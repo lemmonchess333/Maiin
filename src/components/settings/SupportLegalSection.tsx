@@ -1,5 +1,13 @@
 import { Link } from "react-router-dom";
-import { Scale, Mail, Shield, ChevronRight, Flag } from "lucide-react";
+import {
+  ChevronRight,
+  CircleHelp,
+  Flag,
+  Mail,
+  Scale,
+  ScrollText,
+  Shield,
+} from "lucide-react";
 import AccordionSection from "@/components/AccordionSection";
 import { haptic } from "@/lib/haptic";
 
@@ -79,19 +87,34 @@ export default function SupportLegalSection({
       title="Support & legal"
       subtitle="Help, privacy policy, terms"
     >
+      <Link to="/support" onClick={() => haptic()} className={ROW}>
+        <div className="flex min-w-0 items-center gap-3">
+          <CircleHelp className={ICON} />
+          <div className="min-w-0">
+            <p className="text-sm text-foreground break-words hyphens-auto">
+              Help &amp; support
+            </p>
+            <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
+              Sign-in problems and what to send us
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+      </Link>
+
+      {/* A row that opens Mail has no chevron: that is a page of the app's. */}
       <a href={buildSupportMailto()} onClick={() => haptic()} className={ROW}>
         <div className="flex min-w-0 items-center gap-3">
           <Mail className={ICON} />
           <div className="min-w-0">
             <p className="text-sm text-foreground break-words hyphens-auto">
-              Help & support
+              Email support
             </p>
             <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
               support@troposfit.com
             </p>
           </div>
         </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
       </a>
 
       <a
@@ -106,11 +129,10 @@ export default function SupportLegalSection({
               Report objectionable content
             </p>
             <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-              support@troposfit.com
+              Opens an email to support
             </p>
           </div>
         </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
       </a>
 
       <Link to="/privacy" onClick={() => haptic()} className={ROW}>
@@ -123,7 +145,7 @@ export default function SupportLegalSection({
 
       <Link to="/terms" onClick={() => haptic()} className={ROW}>
         <div className="flex min-w-0 items-center gap-3">
-          <Shield className={ICON} />
+          <ScrollText className={ICON} />
           <span className="text-sm text-foreground">Terms of Service</span>
         </div>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" />

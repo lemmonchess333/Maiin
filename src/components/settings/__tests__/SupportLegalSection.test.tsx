@@ -12,7 +12,13 @@ describe("SupportLegalSection", () => {
     );
     expect(
       screen.getByRole("link", { name: /Help & support/ })
-    ).toHaveAttribute("href", expect.stringMatching(/^mailto:/));
+    ).toHaveAttribute("href", "/support");
+    // The address once: the two rows that open Mail said it twice.
+    expect(screen.getAllByText("support@troposfit.com")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: /Email support/ })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^mailto:/)
+    );
     expect(
       screen.getByRole("link", { name: /Report objectionable content/ })
     ).toBeInTheDocument();

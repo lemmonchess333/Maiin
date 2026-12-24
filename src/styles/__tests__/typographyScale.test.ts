@@ -163,9 +163,14 @@ describe("typography scale contracts", () => {
       "src/pages/Support.tsx",
     ]) {
       const src = readFileSync(resolve(repoRoot, page), "utf8");
-      expect(src, `${page} missing max-w-prose`).toContain("max-w-prose");
-      expect(src, `${page} missing text-body`).toContain("text-body");
+      expect(src, `${page} is not in LegalPage`).toContain("<LegalPage");
     }
+    const shell = readFileSync(
+      resolve(srcRoot, "components/legal/LegalPage.tsx"),
+      "utf8"
+    );
+    expect(shell).toContain("max-w-prose");
+    expect(shell).toContain("text-body");
   });
 
   it("caps UI extrabold at Barlow 700, disables faux-bold, and sets clocks and finishes in the UI face", () => {
