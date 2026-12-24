@@ -19,6 +19,8 @@ import { formatDayMonth } from "@/utils/formatters";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import {
   CHART_AXIS_TICK,
+  CHART_TOP_ROOM,
+  CHART_Y_AXIS_PROPS,
   CHART_BAR_MAX_WIDTH,
   CHART_GRID_PROPS,
   CHART_TOOLTIP_STYLE,
@@ -258,7 +260,7 @@ export default function HybridLoadCard({
             <ResponsiveContainer width="100%" height={152}>
               <ComposedChart
                 data={chartRows}
-                margin={{ top: 6, right: 4, bottom: 0, left: -16 }}
+                margin={{ top: CHART_TOP_ROOM, right: 4, bottom: 0, left: -16 }}
               >
                 <CartesianGrid {...CHART_GRID_PROPS} />
                 <XAxis
@@ -269,12 +271,7 @@ export default function HybridLoadCard({
                   axisLine={false}
                   tickLine={false}
                 />
-                <YAxis
-                  tick={CHART_AXIS_TICK}
-                  axisLine={false}
-                  tickLine={false}
-                  width={42}
-                />
+                <YAxis {...CHART_Y_AXIS_PROPS} width={42} />
                 <Tooltip content={<PmcTooltip />} />
                 {hasProjection && showProjection && (
                   <ReferenceLine

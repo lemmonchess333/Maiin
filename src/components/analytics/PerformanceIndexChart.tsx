@@ -19,6 +19,8 @@ import {
   CHART_TOOLTIP_SEPARATOR,
   CHART_GRID_PROPS,
   CHART_AXIS_TICK,
+  CHART_TOP_ROOM,
+  CHART_Y_AXIS_PROPS,
 } from "./chartStyles";
 import ChartAreaGradient from "./ChartAreaGradient";
 import { formatDayMonthYear } from "@/utils/formatters";
@@ -201,7 +203,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
              so, so the top gridline must render three digits. 28px of
              axis minus 10px of margin left 18, and "100" clipped to "00"
              — the chart could not draw the number it advertises. */
-            margin={{ top: 4, right: 4, bottom: 0, left: 0 }}
+            margin={{ top: CHART_TOP_ROOM, right: 4, bottom: 0, left: 0 }}
             /* Hist5f S1: tap-attempt telemetry on the PI chart.
              onClick on the AreaChart fires when a data-point's
              activeDot is tapped. activePayload[0].payload is the
@@ -294,9 +296,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
             <YAxis
               domain={[0, 100]}
               ticks={[0, 25, 50, 75, 100]}
-              tick={CHART_AXIS_TICK}
-              axisLine={false}
-              tickLine={false}
+              {...CHART_Y_AXIS_PROPS}
               /* 32, not the 28 of a chart labelling single digits: three
                digits need the room. */
               width={32}

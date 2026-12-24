@@ -2147,6 +2147,7 @@ export default function History() {
                             note: effectiveTargets.learnedMaintenance
                               ? `est. burn ${Math.round(effectiveTargets.learnedMaintenance).toLocaleString()} ${CALORIE_UNIT}/day`
                               : undefined,
+                            targetValue: macroTargets?.calories,
                             sparkline: nutrition.showSparklines
                               ? nutrition.caloriesSparkline
                               : undefined,

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Plus, RotateCcw, Share2, Trash2, X } from "lucide-react";
+import { Plus, RotateCcw, Trash2, X, Share } from "lucide-react";
 import BottomSheet from "@/components/ui/BottomSheet";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
@@ -171,7 +171,7 @@ export default function ProgressPhotoDaySheet({
     <div className="flex justify-center">
       {onShare && (
         <IconButton
-          icon={<Share2 className="size-4" />}
+          icon={<Share className="size-4" />}
           aria-label={`Share ${POSE_LABELS[photo.pose].toLowerCase()} photo`}
           loading={sharing === photo.id}
           disabled={busy || sharing !== null}

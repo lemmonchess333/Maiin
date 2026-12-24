@@ -11,6 +11,8 @@ export interface FoodAverage {
   delta?: { value: string; positive: boolean } | null;
   /** "target 2,350 kcal", "target 181g". */
   target?: string;
+  /** The same target as a figure: a dashed line across the lead's. */
+  targetValue?: number;
   /** Optional trailing context ("est. burn 2,480 kcal/day", "31% of kcal"). */
   note?: string;
   /** The range's days, for the line's shape; left out when too thin. */
@@ -51,7 +53,7 @@ export default function FoodAverages({
         {/* At larger text the unit wraps under the figure rather than
             squeezing it. */}
         <p className="flex flex-wrap items-baseline gap-x-1.5">
-          <span className="text-4xl font-extrabold font-figure tabular-nums leading-none text-foreground">
+          <span className="text-4xl font-extrabold font-figure text-foreground">
             {lead.value}
           </span>
           <span className="text-sm text-muted-foreground">{lead.unit}</span>
@@ -64,14 +66,13 @@ export default function FoodAverages({
             height={32}
             fluid
             endDot
+            target={lead.targetValue}
             entranceId={`food-average-lead-${lead.key}`}
             className="mt-3 block"
           />
         )}
         {leadAgainst && (
-          <p className="mt-2 text-sm text-muted-foreground font-mono tabular-nums">
-            {leadAgainst}
-          </p>
+          <p className="mt-2 text-sm text-muted-foreground">{leadAgainst}</p>
         )}
       </div>
       <ul className="divide-y divide-border border-t border-border">

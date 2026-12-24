@@ -41,6 +41,8 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
 import {
   CHART_AXIS_TICK,
+  CHART_TOP_ROOM,
+  CHART_Y_AXIS_PROPS,
   CHART_TOOLTIP_STYLE,
 } from "@/components/analytics/chartStyles";
 
@@ -245,7 +247,7 @@ export default function CalorieBalanceChart({
                 <BarChart
                   aria-label="Calorie balance: estimated maintenance minus logged food, by day"
                   data={data}
-                  margin={{ top: 5, right: 5, bottom: 5, left: 5 }}
+                  margin={{ top: CHART_TOP_ROOM, right: 5, bottom: 5, left: 5 }}
                 >
                   <XAxis
                     dataKey="day"
@@ -255,9 +257,7 @@ export default function CalorieBalanceChart({
                     interval={xAxisInterval}
                   />
                   <YAxis
-                    tick={CHART_AXIS_TICK}
-                    axisLine={false}
-                    tickLine={false}
+                    {...CHART_Y_AXIS_PROPS}
                     width={35}
                     tickFormatter={(value) =>
                       Math.abs(value) >= 1000

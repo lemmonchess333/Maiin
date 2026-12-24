@@ -30,7 +30,8 @@ import { scoreWindowLabel } from "@/lib/performanceLine";
 import { getCardColour } from "@/lib/performanceColour";
 import { formatSigned } from "@/utils/formatters";
 import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
-import { Footprints, Info, TrendingDown, TrendingUp } from "lucide-react";
+import { Info, TrendingDown, TrendingUp } from "lucide-react";
+import { RunIcon } from "@/components/icons/TroposIcons";
 
 /* The only explanation of the 0–100 number anywhere in the app. PI = 65%
  * load + 25% recovery + 10% adherence per `src/lib/performanceTypes.ts`;
@@ -406,7 +407,7 @@ function PerformanceDetailsBody({
       {runSuggestions.length > 0 && (
         <div className="p-4 rounded-2xl bg-running/8">
           <div className="flex items-center gap-2 mb-2">
-            <Footprints className="size-4 text-running" />
+            <RunIcon className="size-4 text-running" />
             <h3 className="text-base font-bold text-running-strong">
               Running suggestions
             </h3>

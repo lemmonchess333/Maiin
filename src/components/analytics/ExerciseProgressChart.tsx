@@ -7,7 +7,12 @@ import {
   Tooltip,
 } from "recharts";
 import { useMemo, useRef, useState, type PointerEvent } from "react";
-import { CHART_TOOLTIP_STYLE, CHART_AXIS_TICK } from "./chartStyles";
+import {
+  CHART_TOOLTIP_STYLE,
+  CHART_AXIS_TICK,
+  CHART_TOP_ROOM,
+  CHART_Y_AXIS_PROPS,
+} from "./chartStyles";
 import { formatDayMonth, formatDayMonthYear } from "@/utils/formatters";
 import { formatBinLabel } from "@/lib/chartGranularity";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
@@ -252,7 +257,7 @@ export default function ExerciseProgressChart({
         <LineChart
           accessibilityLayer={false}
           data={data}
-          margin={{ top: 10, right: 12, bottom: 5, left: 0 }}
+          margin={{ top: CHART_TOP_ROOM, right: 12, bottom: 5, left: 0 }}
         >
           <XAxis
             dataKey="date"
@@ -261,13 +266,7 @@ export default function ExerciseProgressChart({
             axisLine={false}
             tickLine={false}
           />
-          <YAxis
-            tick={CHART_AXIS_TICK}
-            axisLine={false}
-            tickLine={false}
-            width={40}
-            domain={["auto", "auto"]}
-          />
+          <YAxis {...CHART_Y_AXIS_PROPS} width={40} domain={["auto", "auto"]} />
           <Tooltip
             cursor={{ stroke: "hsl(var(--border))", strokeWidth: 1 }}
             content={(props) => {

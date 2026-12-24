@@ -107,7 +107,9 @@ export default function RacePredictionsCard({
   const sourceLabel = fitness?.source ? SOURCE_LABEL[fitness.source] : null;
   const goalDist = profile?.raceGoal?.distance;
   const strategyDistance: RaceDistanceKey =
-    goalDist && ROAD_KEYS.has(goalDist) ? (goalDist as RaceDistanceKey) : "half";
+    goalDist && ROAD_KEYS.has(goalDist)
+      ? (goalDist as RaceDistanceKey)
+      : "half";
 
   return (
     <div className="p-4 rounded-2xl bg-card surface-flat mt-2">
@@ -127,7 +129,7 @@ export default function RacePredictionsCard({
           }}
           className="min-h-[44px] -my-2 -mr-2 text-running-strong shrink-0"
         >
-          Splits &amp; fueling
+          Splits &amp; fuelling
         </Button>
       </div>
 
