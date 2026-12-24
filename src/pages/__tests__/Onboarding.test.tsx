@@ -563,6 +563,8 @@ describe("activity-relevant setup", () => {
       screen.queryByRole("radiogroup", { name: "Lift sessions per week" })
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Occasional runner/ }));
+    // Free running is a choice, no longer where a runner starts.
+    fireEvent.click(screen.getByRole("radio", { name: "Just log runs" }));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     // A runner is asked for the agreement before About you's numbers.
     expect(
@@ -1565,7 +1567,7 @@ describe("new runners", () => {
     expect(
       screen.getByRole("radio", { name: "Build to 30 min" })
     ).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Just log runs" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Ongoing plan" })).toBeChecked();
   });
 
   it("does not offer it to someone who lifts and already runs", () => {
@@ -1671,6 +1673,187 @@ describe("new runners", () => {
 /* Adaptive paces §10.2: an optional recent 5K or 10K at setup, typed in
    minutes and seconds because a phone's number pad has no colon. It is the
    person's own benchmark, so their paces come from it from the first run. */
+/* Someone who runs already starts on the ongoing plan, Keep fit (Run24 (3)):
+   on free running, Run + strength tapped through gave a week of lifts and
+   not one run. */
+describe("a runner's starting plan", () => {
+  const next = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  const level = (name: RegExp) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+  const plan = (name: string) => screen.getByRole("radio", { name });
+  /** Run + strength, or Running first, to the running question. */
+  const reach = (sport: "Run + strength" | "Running first") => {
+    open();
+    fireEvent.click(screen.getByRole("radio", { name: sport }));
+    next();
+    if (sport === "Running first") return;
+    fireEvent.click(screen.getByRole("radio", { name: "Build muscle" }));
+    next();
+    next();
+  };
+  const spyOnPlan = () => {
+    const builder = vi.spyOn(planning, "buildOnboardingPlan");
+    return () => builder.mock.results.at(-1)!.value;
+  };
+  const runDaysAWeek = (schedule: { type: string }[]) =>
+    schedule.filter((d) => d.type === "run" || d.type === "both").length;
+
+  it.each([
+    ["Run + strength", /Occasional runner/, 2],
+    ["Run + strength", /Regular runner/, 3],
+    ["Running first", /Occasional runner/, 2],
+    ["Running first", /Regular runner/, 3],
+  ] as const)(
+    "%s, %s: a week with runs in it, with nothing more to answer",
+    (sport, runner, runs) => {
+      const built = spyOnPlan();
+      reach(sport);
+      level(runner);
+      expect(plan("Ongoing plan")).toBeChecked();
+      expect(screen.getByRole("button", { name: /^Keep fit/ })).toHaveAttribute(
+        "aria-pressed",
+        "true"
+      );
+      // The usual week's, as this week keeps only the days left in it.
+      expect(runDaysAWeek(built().weekSchedule)).toBe(runs);
+      expect(built().programState.runPlan).toMatchObject({
+        mode: "rolling",
+        rollingGoal: "keep_fit",
+      });
+      expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+    }
+  );
+
+  it("leaves Just log runs a tap away, planning no runs, and keeps it", () => {
+    const built = spyOnPlan();
+    reach("Run + strength");
+    level(/Occasional runner/);
+    fireEvent.click(plan("Just log runs"));
+    expect(built().programState.runDays).toEqual([]);
+    // Their choice, so another level does not take it back.
+    level(/Regular runner/);
+    expect(plan("Just log runs")).toBeChecked();
+    // Nor does coming back to setup later.
+    cleanup();
+    open();
+    expect(plan("Just log runs")).toBeChecked();
+    level(/Occasional runner/);
+    expect(plan("Just log runs")).toBeChecked();
+  });
+
+  it("keeps a race plan chosen before the level changes", () => {
+    reach("Running first");
+    level(/Occasional runner/);
+    fireEvent.click(plan("Race plan"));
+    level(/Regular runner/);
+    expect(plan("Race plan")).toBeChecked();
+  });
+
+  it("moves with the level from New to running", () => {
+    reach("Running first");
+    level(/New to running/);
+    expect(plan("Build to 30 min")).toBeChecked();
+    level(/Regular runner/);
+    expect(plan("Ongoing plan")).toBeChecked();
+    level(/New to running/);
+    expect(plan("Build to 30 min")).toBeChecked();
+  });
+
+  it("starts from the running given, and holds on half an answer", () => {
+    const built = spyOnPlan();
+    reach("Running first");
+    level(/Regular runner/);
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    expect(screen.getByText(/^Optional\. The plan starts/)).toBeInTheDocument();
+    expect(built().profileUpdates.runningBaseline).toBeNull();
+    type(SETUP.weekMinutes, "150");
+    expect(
+      screen.getByText("Fill in both minutes boxes, or leave all three empty.")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    type(SETUP.longestRun, "60");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+    expect(built().profileUpdates.runningBaseline).toMatchObject({
+      weeklyMinutes: 150,
+      longestRunMinutes: 60,
+    });
+    type(SETUP.weekMinutes, "");
+    type(SETUP.longestRun, "");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+    expect(built().profileUpdates.runningBaseline).toBeNull();
+  });
+
+  it("holds on a longest run's distance typed alone, and never drops it", () => {
+    const built = spyOnPlan();
+    reach("Running first");
+    level(/Regular runner/);
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    type("Longest run, km", "14");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(
+      screen.getByText("Fill in both minutes boxes, or leave all three empty.")
+    ).toBeInTheDocument();
+    type(SETUP.weekMinutes, "150");
+    type(SETUP.longestRun, "85");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled();
+    expect(built().profileUpdates.runningBaseline).toMatchObject({
+      weeklyMinutes: 150,
+      longestRunMinutes: 85,
+      longestRunKm: 14,
+    });
+  });
+
+  it("still holds a race plan for the running it starts from", () => {
+    reach("Running first");
+    level(/Regular runner/);
+    fireEvent.click(plan("Race plan"));
+    fireEvent.click(
+      within(
+        screen.getByRole("radiogroup", { name: SETUP.raceEntry })
+      ).getByRole("radio", { name: SETUP.raceEntered })
+    );
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+  });
+
+  it("saves the plan tapped through to, with its runs", async () => {
+    reach("Running first");
+    level(/Occasional runner/);
+    next();
+    fireEvent.click(screen.getByRole("button", { name: SETUP.agreeHealth }));
+    fireEvent.change(screen.getByLabelText("Weight (kg)"), {
+      target: { value: "70" },
+    });
+    fireEvent.change(screen.getByLabelText("Height (cm)"), {
+      target: { value: "175" },
+    });
+    fireEvent.change(screen.getByLabelText(SETUP.birthYear), {
+      target: { value: "1995" },
+    });
+    next();
+    expect(
+      screen.getByRole("region", { name: "Your week shape" })
+    ).toHaveTextContent("2 runs");
+    fireEvent.change(screen.getByLabelText(SETUP.name), {
+      target: { value: "Test runner" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: SETUP.start }));
+    await waitFor(() => expect(complete).toHaveBeenCalledOnce());
+    const payload = complete.mock.calls[0][0];
+    expect(payload.profileData).toMatchObject({
+      runMode: "freeform",
+      weeklyRunDaysTarget: 2,
+    });
+    expect(runDaysAWeek(payload.weekSchedule)).toBe(2);
+    expect(payload.programState.runPlan).toMatchObject({
+      mode: "rolling",
+      rollingGoal: "keep_fit",
+    });
+  });
+});
+
 describe("a recent race at setup", () => {
   const recentRace = () =>
     screen.queryByRole("region", { name: "Recent race" });

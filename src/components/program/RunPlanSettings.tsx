@@ -1435,8 +1435,8 @@ export default function RunPlanSettings({
               haptic();
               setRunLevel(level);
               const start = runLevelStart(level);
-              // As setup: New to running starts on the 30-minute goal, and
-              // the other cards stay a tap away.
+              // New to running starts on the 30-minute goal, as at setup,
+              // and the other cards stay a tap away.
               if (start.runMode === "starter") setRunMode("starter");
               setWeeklyRunDays(start.weeklyRunDays);
             }}
