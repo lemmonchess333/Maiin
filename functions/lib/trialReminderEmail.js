@@ -19,6 +19,7 @@
  */
 
 const trialReminder = require("./trialReminder");
+const { WEB_ACCOUNT_URL } = require("./webPlanInformation");
 
 const STORES = Object.freeze({
   apple: {
@@ -36,25 +37,24 @@ const STORES = Object.freeze({
 });
 
 /** Who charges and where to cancel. A trial bought on the website
- *  (RevenueCat Billing) is charged by Tropos itself and cancelled from the
- *  web app's Settings, Account, Manage subscription, which opens the
- *  customer portal; every billing email RevenueCat sends links it too. */
-function storeFor(store, manageUrl) {
+ *  (RevenueCat Billing) is charged by Tropos itself and cancelled from
+ *  troposfit.com/account, which opens the customer portal; every billing
+ *  email RevenueCat sends links it too. troposfit.com serves no app, so
+ *  there is no Settings there to send anyone to (App1 Q52). */
+function storeFor(store) {
   if (store === "paddle") {
     // Paddle is the seller of record: it takes the payment for Tropos.
     return {
       charger: "Paddle, which sells Tropos Pro for us,",
-      steps:
-        "sign in to Tropos on the web, open Settings, then Account, then Manage subscription, or use the link in any billing email from Paddle",
-      url: manageUrl || "https://troposfit.com/settings/account",
+      cancel: `sign in at ${WEB_ACCOUNT_URL}, or use the link in any billing email from Paddle.`,
+      url: WEB_ACCOUNT_URL,
     };
   }
   if (store === "rc_billing") {
     return {
       charger: "Tropos",
-      steps:
-        "sign in to Tropos on the web, open Settings, then Account, then Manage subscription, or use the link in any billing email from Tropos",
-      url: manageUrl || "https://troposfit.com/settings/account",
+      cancel: `sign in at ${WEB_ACCOUNT_URL}, or use the link in any billing email from Tropos.`,
+      url: WEB_ACCOUNT_URL,
     };
   }
   return store === "play_store" ? STORES.google : STORES.apple;
@@ -141,21 +141,19 @@ function formatDateKey(dateKey, timeZone, referenceMs) {
  * @param {object} args.trial - a `subscriptionTrial` record
  * @param {string} [args.timeZone] - the profile's IANA zone
  * @param {string} [args.appName]
- * @param {string} [args.manageUrl] - for a web trial: where it is managed
  * @returns {{ subject: string, text: string, html: string }}
  */
 function buildTrialReminderEmail({
   trial,
   timeZone,
   appName = "Tropos",
-  manageUrl,
 }) {
   const zone = trialReminder.resolveTimeZone(timeZone);
   const endsAtMs = Date.parse(trial.endsAt);
   const cancelByMs = Date.parse(trial.cancelBy);
   const sentAtMs = Date.parse(trial.reminderAt);
   const reference = Number.isFinite(sentAtMs) ? sentAtMs : endsAtMs;
-  const store = storeFor(trial.store, manageUrl);
+  const store = storeFor(trial.store);
   const period = trialReminder.periodFor(trial.productId);
   const price =
     trial.price && typeof trial.price.display === "string"
@@ -185,7 +183,7 @@ function buildTrialReminderEmail({
   const paragraphs = [
     `Your free trial of ${product} ends on ${endDay} at ${formatTime(endsAtMs, zone)}.`,
     `Unless you cancel by ${cancelDeadline}, ${charge}`,
-    `To cancel, ${store.steps}. Or go to ${store.url}`,
+    `To cancel, ${store.cancel ?? `${store.steps}. Or go to ${store.url}`}`,
     "If you've already cancelled, there's nothing to do.",
   ];
   const footer = `You're getting this email because you started a free trial of ${product}. We send it once, two days before the last day to cancel.`;
@@ -232,4 +230,8 @@ function trialReminderHtml({ appName, heading, paragraphs, footer, url }) {
 </html>`;
 }
 
-module.exports = { buildTrialReminderEmail, escapeHtml };
+module.exports = {
+  buildTrialReminderEmail,
+  escapeHtml,
+  formatDay,
+};

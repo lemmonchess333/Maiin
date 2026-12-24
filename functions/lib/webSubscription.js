@@ -1,0 +1,386 @@
+/**
+ * Pro bought by card on troposfit.com (RevenueCat Billing, `rc_billing`):
+ * what the server keeps about it, which emails it owes and when, and what
+ * the website may know. The decisions without the I/O.
+ *
+ * Read from the same `GET /v1/subscribers/{uid}` response as the
+ * entitlement, but from every subscription in it, not only the one behind
+ * `pro`: someone who pays Apple and pays here has two, and only one of them
+ * is behind the entitlement.
+ *
+ * `users/{uid}.webSubscription`, written by the server alone beside the
+ * entitlement (revenueCat.js syncUser):
+ *   productId, period ("year")
+ *   price            { amount, currencyCode } of the last payment
+ *   startedAt        when this contract was made
+ *   periodStartedAt  when the year they have paid for began
+ *   endsAt           when it ends or renews
+ *   status           renewing | cancelled | billing | refunded | ended
+ *   cancelledAt, refundedAt, sandbox
+ *   sent             the instant each email went, by notice, or null
+ *   nextNoticeAt     the next instant an email is owed, or null; the hourly
+ *                    sweep's query (webSubscriptionEmails.js)
+ *
+ * The emails are the ones the UK's subscription rules ask for (DMCC Act
+ * 2024, Part 4 Chapter 2, from 1 January 2027):
+ *   confirmation  the full information, in writing, before Pro turns on
+ *   reminderEarly 30 days before a renewal
+ *   reminderLate  9 days before it, inside the "7 to 10 days" the page says
+ *   renewed       on the renewal day: 14 days to cancel for a refund
+ *   cancelled     within 24 hours of cancelling, with the end date
+ *   refunded      when the payment has been refunded and Pro has ended
+ *
+ * Only a yearly plan is sold here. A monthly one would owe a reminder every
+ * six months, which is not built: such a purchase grants Pro and is logged,
+ * and gets no emails of ours.
+ *
+ * Pinned by functions/__tests__/webSubscription.test.js.
+ */
+
+const trialReminder = require("./trialReminder");
+const { STORE_SOURCES, OPEN_SANDBOX_STORES } = require("./revenueCatEntitlement");
+const { WEB_REFUND_DAYS } = require("./webPlanInformation");
+
+const DAY_MS = 86_400_000;
+
+/** The store whose emails Tropos owes: Tropos is the seller there. Paddle
+ *  would be the seller of its own sales. */
+const WEB_BILLING_STORE = "rc_billing";
+/** Every store that is a card payment on the web, for the website's words. */
+const WEB_STORES = new Set(["rc_billing", "stripe", "paddle"]);
+const APPLE_STORES = new Set(["app_store", "mac_app_store"]);
+
+/** What the website sells, and what it costs, in pounds: RevenueCat's v1
+ *  subscriber documents no price, and a reminder has to name one. Held to
+ *  the site's own price by src/lib/__tests__/webPlanInformation.cross.test.ts. */
+const WEB_YEARLY_PRICE = Object.freeze({ amount: 39.99, currencyCode: "GBP" });
+
+const EARLY_REMINDER_DAYS = 30;
+const LATE_REMINDER_DAYS = 9;
+/** How long after its instant an email is still worth sending. */
+const NOTICE_WINDOW_MS = WEB_REFUND_DAYS * DAY_MS;
+/** RevenueCat retries a failed renewal for up to 30 days; a payment that
+ *  lands inside that carries the same contract on. */
+const BILLING_RECOVERY_MS = 31 * DAY_MS;
+
+const NOTICES = Object.freeze([
+  "confirmation",
+  "renewed",
+  "refunded",
+  "cancelled",
+  "reminderEarly",
+  "reminderLate",
+]);
+
+function dateMs(value) {
+  const ms = typeof value === "string" ? Date.parse(value) : NaN;
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function isoOrNull(ms) {
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+/** The last payment's price when RevenueCat gives one, else null. The field
+ *  is not in its documented v1 model, so it is read without trusting it. */
+function readPrice(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const { amount, currency } = raw;
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0)
+    return null;
+  if (typeof currency !== "string" || !/^[A-Z]{3}$/.test(currency)) return null;
+  return { amount, currencyCode: currency };
+}
+
+/**
+ * Every subscription in a subscriber response that counts for this person,
+ * newest end first. RevenueCat keys them by product, one record a product,
+ * which is why the website's product has its own identifier (WEB_PRODUCT_ID,
+ * trialReminder.js): under the App Store's, one of two would hide the other.
+ *
+ * A sandbox purchase counts as it does for the entitlement: the App Store's
+ * always, any other only for a uid on REVENUECAT_SANDBOX_UIDS. A record
+ * whose dates cannot be read is left out rather than guessed at.
+ */
+function readSubscriptions(response, { sandboxAllowed = false } = {}) {
+  const nowMs = Number(response && response.request_date_ms);
+  const all = response && response.subscriber && response.subscriber.subscriptions;
+  if (!Number.isFinite(nowMs) || !all || typeof all !== "object") return [];
+  const out = [];
+  for (const [productId, raw] of Object.entries(all)) {
+    if (!raw || typeof raw !== "object") continue;
+    if (STORE_SOURCES[raw.store] === undefined) continue;
+    const endsAtMs = dateMs(raw.expires_date);
+    const periodStartedAtMs = dateMs(raw.purchase_date);
+    if (endsAtMs === null) continue;
+    const sandbox = raw.is_sandbox !== false;
+    if (sandbox && !OPEN_SANDBOX_STORES.has(raw.store) && sandboxAllowed !== true)
+      continue;
+    const graceMs = dateMs(raw.grace_period_expires_date);
+    const active = Math.max(endsAtMs, graceMs ?? endsAtMs) > nowMs;
+    const refundedAtMs = dateMs(raw.refunded_at);
+    const cancelledAtMs = dateMs(raw.unsubscribe_detected_at);
+    const billingIssue = dateMs(raw.billing_issues_detected_at) !== null;
+    let status = active ? "renewing" : "ended";
+    if (!active && refundedAtMs !== null) status = "refunded";
+    // A failed renewal reads as unsubscribed too, and nobody cancelled.
+    else if (billingIssue) status = "billing";
+    else if (cancelledAtMs !== null) status = "cancelled";
+    out.push({
+      productId,
+      store: raw.store,
+      period: trialReminder.periodFor(productId),
+      periodType: String(raw.period_type || "").toLowerCase(),
+      periodStartedAtMs,
+      endsAtMs,
+      active,
+      willRenew: active && status === "renewing",
+      status,
+      cancelledAtMs,
+      refundedAtMs,
+      price: readPrice(raw.price),
+      sandbox,
+    });
+  }
+  return out.sort((a, b) => b.endsAtMs - a.endsAtMs);
+}
+
+/* ------------------------------ The record ----------------------------- */
+
+function emptySent() {
+  return Object.fromEntries(NOTICES.map((key) => [key, null]));
+}
+
+/** Whether `next`'s period carries on the contract in `stored`. A new
+ *  period after a cancelled, refunded or finished one is a new purchase. */
+function continues(stored, next) {
+  if (!stored || stored.productId !== next.productId) return false;
+  const before = dateMs(stored.periodStartedAt);
+  if (before === null) return false;
+  if (next.periodStartedAtMs <= before) return true;
+  if (stored.status === "renewing") return true;
+  if (stored.status !== "billing") return false;
+  return next.periodStartedAtMs - (dateMs(stored.endsAt) ?? 0) <= BILLING_RECOVERY_MS;
+}
+
+/**
+ * The `webSubscription` record for what RevenueCat reports now, or null when
+ * the person has no web subscription, which includes one that has moved to
+ * another account.
+ *
+ * Every key is written every time: the record goes out through a merging
+ * set, which would keep an old contract's `sent` marks otherwise.
+ *
+ * A free trial is not a contract to confirm (none is sold on the web, and
+ * the trial has its own reminder), so it keeps no record until it is paid.
+ */
+function planWebSubscription({ stored, subscriptions, nowMs, timeZone }) {
+  const web = subscriptions.find(
+    (s) =>
+      s.store === WEB_BILLING_STORE &&
+      s.periodType !== "trial" &&
+      s.periodStartedAtMs !== null
+  );
+  if (!web) return null;
+  const same = continues(stored, web);
+  const samePeriod =
+    same && dateMs(stored.periodStartedAt) === web.periodStartedAtMs;
+  const sent = emptySent();
+  if (same && stored.sent) {
+    sent.confirmation = stored.sent.confirmation ?? null;
+    if (samePeriod) {
+      for (const key of ["renewed", "refunded", "reminderEarly", "reminderLate"])
+        sent[key] = stored.sent[key] ?? null;
+      // Cancelled, turned back on and cancelled again is told again.
+      if (stored.cancelledAt === isoOrNull(web.cancelledAtMs))
+        sent.cancelled = stored.sent.cancelled ?? null;
+    }
+  }
+  const record = {
+    productId: web.productId,
+    period: web.period,
+    price: web.price ?? { ...WEB_YEARLY_PRICE },
+    startedAt: same ? stored.startedAt : isoOrNull(web.periodStartedAtMs),
+    periodStartedAt: isoOrNull(web.periodStartedAtMs),
+    endsAt: isoOrNull(web.endsAtMs),
+    status: web.status,
+    cancelledAt: isoOrNull(web.cancelledAtMs),
+    refundedAt: isoOrNull(web.refundedAtMs),
+    sandbox: web.sandbox,
+    sent,
+  };
+  return { ...record, nextNoticeAt: nextNoticeAt(record, { nowMs, timeZone }) };
+}
+
+/* ------------------------------ The emails ----------------------------- */
+
+/** 10:00 in the person's zone, `days` before the day the year ends. */
+function reminderInstant(endsAtMs, days, timeZone) {
+  const zone = trialReminder.resolveTimeZone(timeZone);
+  const day = trialReminder.addDays(
+    trialReminder.localDateKey(endsAtMs, zone),
+    -days
+  );
+  return trialReminder.instantAt(day, trialReminder.REMINDER_HOUR, zone);
+}
+
+/** Every email this record owes and has not sent, as `{ key, from, until }`
+ *  in the order they would go. */
+function owedNotices(record, timeZone) {
+  if (!record || record.period !== "year") return [];
+  const startedAt = dateMs(record.startedAt);
+  const periodStartedAt = dateMs(record.periodStartedAt);
+  const endsAt = dateMs(record.endsAt);
+  if (startedAt === null || periodStartedAt === null || endsAt === null)
+    return [];
+  const owed = [];
+  const add = (key, from, until = from + NOTICE_WINDOW_MS) => {
+    if (from !== null && !(record.sent && record.sent[key]))
+      owed.push({ key, from, until });
+  };
+  // Once it is refunded there is nothing left to confirm or remind about.
+  if (record.status === "refunded") {
+    add("refunded", dateMs(record.refundedAt));
+    return owed;
+  }
+  add("confirmation", startedAt);
+  if (periodStartedAt > startedAt) add("renewed", periodStartedAt);
+  if (record.status === "cancelled") add("cancelled", dateMs(record.cancelledAt));
+  if (record.status === "renewing") {
+    const late = reminderInstant(endsAt, LATE_REMINDER_DAYS, timeZone);
+    add("reminderEarly", reminderInstant(endsAt, EARLY_REMINDER_DAYS, timeZone), late);
+    add("reminderLate", late, endsAt);
+  }
+  return owed;
+}
+
+/** The first email to send now, or null. */
+function dueNotice(record, { nowMs, timeZone }) {
+  return (
+    owedNotices(record, timeZone).find(
+      ({ from, until }) => from <= nowMs && nowMs < until
+    ) ?? null
+  );
+}
+
+/** When the sweep should next look at this record: the earliest email still
+ *  worth sending. In the past when one is due now, null when none is left. */
+function nextNoticeAt(record, { nowMs, timeZone }) {
+  const open = owedNotices(record, timeZone).filter(({ until }) => nowMs < until);
+  if (!open.length) return null;
+  return new Date(Math.min(...open.map(({ from }) => from))).toISOString();
+}
+
+/** The record with `key` marked as sent, and its next instant worked out. */
+function markSent(record, key, { sentAtMs, timeZone }) {
+  const marked = {
+    ...record,
+    sent: { ...emptySent(), ...record.sent, [key]: new Date(sentAtMs).toISOString() },
+  };
+  return {
+    ...marked,
+    nextNoticeAt: nextNoticeAt(marked, { nowMs: sentAtMs, timeZone }),
+  };
+}
+
+/** Whether two records say the same thing. Firestore returns a map's keys
+ *  in its own order, so they are compared in one of ours. */
+function sameWebSubscription(a, b) {
+  const text = (value) =>
+    JSON.stringify(value ?? null, (_key, v) =>
+      v && typeof v === "object" && !Array.isArray(v)
+        ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1)))
+        : v
+    );
+  return text(a) === text(b);
+}
+
+/* ---------------------------- Paying twice ----------------------------- */
+
+/**
+ * `users/{uid}.billingConflict`: Pro paid for in two places at once, one of
+ * them the website, for the owner to refund. `alertAt` is when the owner is
+ * to be told, and null once they have been.
+ *
+ * Two live subscriptions are proof. `planConflict` (resolveSubscriptionUpdate:
+ * the stored Pro is another platform's) is kept as evidence too when the
+ * response does not show the other one having ended.
+ *
+ * The same pair is recorded once; a later sync leaves it as it is.
+ */
+function planBillingConflict({ stored, subscriptions, planConflict, storedSource, nowMs }) {
+  const live = subscriptions.filter((s) => s.active);
+  const web = live.find((s) => WEB_STORES.has(s.store));
+  if (!web) return undefined;
+  const others = live.filter((s) => s !== web);
+  let stores = null;
+  if (others.length) stores = [web, ...others].map((s) => s.store).sort();
+  else if (
+    planConflict &&
+    !subscriptions.some((s) => STORE_SOURCES[s.store] === storedSource)
+  )
+    stores = [web.store, String(storedSource)].sort();
+  if (!stores) return undefined;
+  const key = `${stores.join("+")}@${isoOrNull(web.periodStartedAtMs)}`;
+  if (stored && stored.key === key) return undefined;
+  const detectedAt = new Date(nowMs).toISOString();
+  return { key, stores, detectedAt, alertAt: detectedAt, alertedAt: null };
+}
+
+/* ------------------------ What the website reads ----------------------- */
+
+/**
+ * The website's answer about the signed-in person (build spec 11.3):
+ * `{ hasProfile, tier, source, period?, willRenew?, expiresAt?, second? }`.
+ *
+ * The subscription described is the one that will go on charging them, then
+ * the web's own, then the one that lasts longest. `source` is "none" beside
+ * `tier: "pro"` for Pro that is neither Apple's nor the web's (a gift, a
+ * lifetime purchase, Google Play): there is nothing here for it to manage,
+ * and still nothing to sell. `second` is true while two of them will renew.
+ */
+function webAccountAnswer({ hasProfile, tier, subscriptions = [] }) {
+  if (!hasProfile) return { hasProfile: false, tier: "free", source: "none" };
+  if (tier !== "pro") return { hasProfile: true, tier: "free", source: "none" };
+  const live = subscriptions.filter((s) => s.active);
+  const rank = (s) => (s.willRenew ? 2 : 0) + (WEB_STORES.has(s.store) ? 1 : 0);
+  const [main] = [...live].sort(
+    (a, b) => rank(b) - rank(a) || b.endsAtMs - a.endsAtMs
+  );
+  let source = "none";
+  if (main && WEB_STORES.has(main.store)) source = "web";
+  else if (main && APPLE_STORES.has(main.store)) source = "app_store";
+  if (source === "none") return { hasProfile: true, tier: "pro", source };
+  const renewing = live.filter((s) => s.willRenew);
+  const second =
+    renewing.length > 1 && renewing.some((s) => WEB_STORES.has(s.store));
+  return {
+    hasProfile: true,
+    tier: "pro",
+    source,
+    ...(main.period
+      ? { period: main.period === "year" ? "yearly" : "monthly" }
+      : {}),
+    willRenew: main.willRenew,
+    expiresAt: isoOrNull(main.endsAtMs),
+    ...(second ? { second: true } : {}),
+  };
+}
+
+module.exports = {
+  WEB_BILLING_STORE,
+  WEB_STORES,
+  WEB_YEARLY_PRICE,
+  EARLY_REMINDER_DAYS,
+  LATE_REMINDER_DAYS,
+  NOTICES,
+  readSubscriptions,
+  planWebSubscription,
+  owedNotices,
+  dueNotice,
+  nextNoticeAt,
+  markSent,
+  sameWebSubscription,
+  planBillingConflict,
+  webAccountAnswer,
+};

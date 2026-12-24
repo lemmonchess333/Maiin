@@ -140,9 +140,14 @@ const revenueCat = require("./revenueCat");
 exports.revenueCatWebhook = revenueCat.revenueCatWebhook;
 exports.syncRevenueCatEntitlement = revenueCat.syncRevenueCatEntitlement;
 exports.getSubscriptionManagementUrl = revenueCat.getSubscriptionManagementUrl;
+exports.getWebAccount = revenueCat.getWebAccount;
 
 // The reminder before a free trial is charged (Sub1, STATUS 2026-10-06).
 exports.trialReminderSweep = require("./trialReminders").trialReminderSweep;
+
+// The emails owed for Pro bought by card on troposfit.com.
+exports.webSubscriptionSweep =
+  require("./webSubscriptionEmails").webSubscriptionSweep;
 
 // The pre-run weather strip, from MET Norway through this server (currentWeather.js).
 exports.getCurrentWeather = require("./currentWeather").getCurrentWeather;
