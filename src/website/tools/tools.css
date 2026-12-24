@@ -1,0 +1,356 @@
+/* What the four calculators share: how a page opens, and the boxes a
+   visitor types in. */
+@layer components {
+  /* ─── The opening ──────────────────────────────────────────
+     The calculator is what the page is for, so its headline is a section's
+     size and the first box is in the first screen. */
+  .tool-opening {
+    padding-block: 12px 24px;
+  }
+  .tool-opening .site-lede {
+    margin-top: 14px;
+    max-width: 34em;
+    color: hsl(var(--muted-foreground));
+  }
+  @media (min-width: 768px) {
+    .tool-opening {
+      padding-block: 20px 36px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .tool-opening-words {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+      align-items: end;
+    }
+    .tool-opening .site-lede {
+      margin-top: 0;
+      padding-bottom: 6px;
+    }
+  }
+
+  /* ─── The card a calculator stands on ──────────────────────── */
+  .tool-card {
+    padding: 20px 16px 24px;
+  }
+  /* On a dark chapter the ground is the card. */
+  .tool-card--bare {
+    padding: 0;
+    margin-inline: 0;
+  }
+  .tool-card fieldset {
+    min-width: 0;
+  }
+  @media (max-width: 767px) {
+    .tool-card:not(.tool-card--bare) {
+      margin-inline: -4px;
+    }
+  }
+  @media (min-width: 768px) {
+    .tool-card:not(.tool-card--bare) {
+      padding: 32px 36px 36px;
+    }
+  }
+
+  /* ─── A figure to type ─────────────────────────────────────
+     The box is the figure: the number stands at the size of an answer,
+     between a minus and a plus. Pressing anywhere in it types. */
+  .tool-field {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) 52px;
+    align-items: center;
+    padding: 6px;
+    border-radius: 24px;
+    background: hsl(var(--track-fill));
+  }
+  .tool-field > button {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 18px;
+    background: hsl(var(--card));
+    color: hsl(var(--foreground));
+    box-shadow: var(--ds-shadow-flat);
+  }
+  .tool-field > button:active {
+    scale: 0.94;
+  }
+  .tool-field > button:disabled {
+    color: hsl(var(--muted-foreground));
+  }
+  .dark .tool-card,
+  .dark.tool-card fieldset {
+    --track-fill: var(--muted);
+  }
+  .dark .tool-field > button {
+    background: hsl(var(--foreground) / 0.14);
+    box-shadow: none;
+  }
+  .tool-figure {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: 0.14em;
+    min-width: 0;
+    min-height: 64px;
+    font-size: 48px;
+    line-height: 64px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+    cursor: text;
+  }
+  .tool-figure > span {
+    font-size: 0.42em;
+    line-height: 1;
+    letter-spacing: 0;
+    color: hsl(var(--muted-foreground));
+  }
+  .tool-field:focus-within:has(:focus-visible):not(:has(button:focus-visible)),
+  .tool-box:has(:focus-visible) {
+    outline: 2px solid hsl(var(--foreground));
+    outline-offset: 2px;
+  }
+  .tool-field:has([aria-invalid="true"]),
+  .tool-box:has([aria-invalid="true"]) {
+    box-shadow: inset 0 0 0 2px hsl(var(--destructive-strong));
+  }
+  .tool-label-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-bottom: 8px;
+  }
+  .tool-label-row .tool-label {
+    margin-bottom: 0;
+  }
+  .tool-label-row .site-segmented {
+    display: inline-flex;
+  }
+  .tool-label-row .site-segmented label {
+    padding-inline: 16px;
+  }
+  .tool-label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 17px;
+    line-height: 24px;
+    font-weight: 600;
+  }
+  .tool-problem {
+    margin-top: 8px;
+    font-size: 15px;
+    line-height: 22px;
+    font-weight: 600;
+    color: hsl(var(--destructive-strong));
+  }
+  @media (max-width: 359px) {
+    .tool-field {
+      grid-template-columns: 44px minmax(0, 1fr) 44px;
+    }
+    .tool-field > button {
+      width: 44px;
+    }
+  }
+  @media (min-width: 768px) {
+    .tool-field {
+      grid-template-columns: 64px minmax(0, 1fr) 64px;
+      padding: 8px;
+    }
+    .tool-field > button {
+      width: 64px;
+      height: 64px;
+    }
+    .tool-figure {
+      font-size: 72px;
+      line-height: 84px;
+    }
+  }
+
+  /* A smaller box, for the answers a sum needs that are not its subject. */
+  .tool-box {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    padding: 8px 16px;
+    border-radius: 16px;
+    background: hsl(var(--track-fill));
+    font-size: 28px;
+    line-height: 40px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    cursor: text;
+  }
+  .tool-box > span {
+    flex: none;
+    font-size: 17px;
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: hsl(var(--muted-foreground));
+  }
+
+  /* ─── Words under a calculator ─────────────────────────────── */
+  .tool-note {
+    font-size: 16px;
+    line-height: 24px;
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+  .tool-note b {
+    font-weight: 600;
+    color: hsl(var(--foreground));
+  }
+  /* The sum itself, a line to each step. */
+  .tool-sum {
+    display: grid;
+    gap: 0;
+  }
+  .tool-sum > div {
+    display: grid;
+    gap: 2px 24px;
+    padding-block: 18px;
+  }
+  .tool-sum > div + div {
+    box-shadow: 0 -1px 0 hsl(var(--foreground) / 0.12);
+  }
+  .tool-sum dt {
+    font-size: 19px;
+    line-height: 26px;
+    font-weight: 700;
+  }
+  .tool-sum dd {
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+  @media (min-width: 768px) {
+    .tool-sum > div {
+      grid-template-columns: 240px 1fr;
+      padding-block: 22px;
+    }
+  }
+
+  /* The last section is dark, a layer further in than the foot looks
+     (`chrome.css`). */
+  main:has(.site-dark:last-child) + .site-foot {
+    padding-top: 16px;
+  }
+
+  /* ─── The other calculators ────────────────────────────────── */
+  .tool-others {
+    display: grid;
+    gap: 8px;
+  }
+  .tool-other {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 76px;
+    padding: 16px 20px;
+    border-radius: 20px;
+  }
+  .tool-other b {
+    display: block;
+    font-size: 19px;
+    line-height: 26px;
+  }
+  .tool-other svg {
+    flex: none;
+    transition: translate var(--site-press) var(--site-ease);
+  }
+  @media (hover: hover) {
+    .tool-other:hover svg {
+      translate: 4px 0;
+    }
+  }
+  @media (min-width: 1024px) {
+    .tool-others {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .tool-other {
+      align-items: flex-end;
+      min-height: 148px;
+      padding: 24px;
+    }
+  }
+}
+
+/* Outside the layer, as the app's own fields are (`index.css`): the box
+   round the number takes the ring, the ground and the corner. */
+:is(.tool-figure, .tool-box) input {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  font-variant-numeric: inherit;
+  opacity: 1;
+}
+.tool-card :is(.tool-figure, .tool-box) input:focus {
+  outline: none;
+  /* The app's field ring names every kind of input, and so outranks this. */
+  box-shadow: none !important;
+}
+.tool-figure input {
+  width: var(--typed);
+  max-width: 100%;
+  text-align: center;
+}
+.tool-box input {
+  flex: 1 1 0;
+  width: 100%;
+}
+input.tool-range[type="range"] {
+  height: 48px;
+}
+input.tool-range[type="range"]:focus-visible {
+  border-radius: 16px;
+}
+input.tool-range[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    hsl(var(--tool-colour)) var(--at),
+    hsl(var(--track-fill)) var(--at)
+  );
+}
+input.tool-range[type="range"]::-moz-range-track {
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    hsl(var(--tool-colour)) var(--at),
+    hsl(var(--track-fill)) var(--at)
+  );
+}
+input.tool-range[type="range"]::-moz-range-progress {
+  background: none;
+}
+input.tool-range[type="range"]::-webkit-slider-thumb {
+  width: 34px;
+  height: 34px;
+  margin-top: -13px;
+  border: 0;
+  background: hsl(var(--foreground));
+  box-shadow: 0 0 0 4px hsl(var(--card));
+}
+input.tool-range[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: hsl(var(--foreground));
+  box-shadow: 0 0 0 4px hsl(var(--card));
+}
