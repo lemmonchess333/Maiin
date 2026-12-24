@@ -1,8 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import SectionLabel from "@/components/ui/SectionLabel";
 import { cn } from "@/lib/utils";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import {
   weeklyVolumeByJudgementMuscle,
   classifyVolume,
@@ -39,18 +38,12 @@ import { Collapse } from "@/components/ui/Collapse";
    traffic light across 14 rows on a lifting screen. */
 const STATUS_COLOR: Record<VolumeStatus, string> = {
   low: "hsl(var(--muted-foreground))",
-  optimal: THEME.lifting,
-  high: THEME.lifting,
+  optimal: dataColour("lifting"),
+  high: dataColour("lifting"),
 };
-/* The same statuses as TEXT — the row's status label is text-caption
-   (11px), where every identity above misses AA on the light card. Bar
-   fills keep the identities; the label takes the theme-aware -strong or
-   muted-foreground step (DS2). */
-const STATUS_TEXT: Record<VolumeStatus, string> = {
-  low: "hsl(var(--muted-foreground))",
-  optimal: "hsl(var(--lifting-strong))",
-  high: "hsl(var(--lifting-strong))",
-};
+/* Said to a screen reader on every row, and drawn on the two that differ:
+   "on target" stood in purple on up to fourteen rows, so the one that was
+   short had to be found among them. A short row says how many it wants. */
 const STATUS_LABEL: Record<VolumeStatus, string> = {
   low: "below target",
   optimal: "on target",
@@ -130,10 +123,12 @@ export default function WeeklyVolumeCard({
         onClick={() => setExpanded((v) => !v)}
         className="w-full min-h-[44px] -my-1 flex items-center justify-between gap-3 text-left"
       >
-        <div>
-          <SectionLabel>Weekly volume</SectionLabel>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {/* -strong step, not the identity: 12px text (DS2). */}
+        <span className="min-w-0">
+          <span className="block text-base font-semibold text-foreground">
+            Weekly volume
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            {/* -strong step, not the identity: 13px text (DS2). */}
             <span
               style={{
                 color: lowCount > 0 ? "hsl(var(--warning-strong))" : undefined,
@@ -142,8 +137,8 @@ export default function WeeklyVolumeCard({
               {summary}
             </span>{" "}
             · targets for your days and time
-          </p>
-        </div>
+          </span>
+        </span>
         <ChevronDown
           className={cn(
             "size-4 text-muted-foreground shrink-0 motion-safe:transition-transform",
@@ -153,12 +148,12 @@ export default function WeeklyVolumeCard({
         />
       </button>
       <Collapse open={expanded}>
-        <div className="space-y-2">
+        <ul className="space-y-3 pt-2">
           {rows.map(({ muscle, sets, landmark, status }) => {
             // Bar fills relative to the top of the band (high), capped at 100%.
             const pct = Math.min(100, (sets / landmark.high) * 100);
             return (
-              <div key={muscle} className="flex items-center gap-3">
+              <li key={muscle} className="flex items-center gap-3">
                 <span className="text-sm text-foreground w-24 shrink-0">
                   {JUDGEMENT_MUSCLE_LABEL[muscle]}
                 </span>
@@ -171,19 +166,19 @@ export default function WeeklyVolumeCard({
                     }}
                   />
                 </div>
-                <span className="text-sm font-mono tabular-nums text-foreground w-7 text-right">
-                  {sets}
+                <span className="min-w-16 text-right text-sm text-muted-foreground">
+                  <span className="font-semibold text-foreground">{sets}</span>
+                  {status === "low"
+                    ? ` of ${landmark.low}`
+                    : status === "high"
+                      ? " high"
+                      : " sets"}
+                  <span className="sr-only">, {STATUS_LABEL[status]}</span>
                 </span>
-                <span
-                  className="text-micro w-20 shrink-0 text-right"
-                  style={{ color: STATUS_TEXT[status] }}
-                >
-                  {STATUS_LABEL[status]}
-                </span>
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
       </Collapse>
     </Card>
   );
