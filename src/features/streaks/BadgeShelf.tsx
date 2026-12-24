@@ -151,7 +151,7 @@ export default function BadgeShelf({
                           size={56}
                           imageSrc={BADGE_ART[badge.id]}
                         />
-                        <span className="text-xs text-muted-foreground text-center leading-tight">
+                        <span className="text-xs text-muted-foreground text-center">
                           {badgeName(badge, distanceUnit)}
                         </span>
                       </Button>
@@ -164,7 +164,7 @@ export default function BadgeShelf({
                           size={56}
                           imageSrc={BADGE_ART[badge.id]}
                         />
-                        <span className="text-xs text-muted-foreground text-center leading-tight">
+                        <span className="text-xs text-muted-foreground text-center">
                           {badgeName(badge, distanceUnit)}
                         </span>
                       </div>

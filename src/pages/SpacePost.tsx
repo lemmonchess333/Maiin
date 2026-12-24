@@ -27,7 +27,7 @@ import {
   useSearchParams,
 } from "react-router-dom";
 import { doc, getDoc } from "firebase/firestore";
-import { ChevronLeft, ChevronRight, MessageCircleOff } from "lucide-react";
+import { ChevronRight, MessageCircleOff } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useUid } from "@/lib/auth";
 import { isPermissionDenied } from "@/lib/socialApi";
@@ -43,7 +43,7 @@ import SpacePostCard from "@/features/spaces/SpacePostCard";
 import SpaceCommentSheet from "@/features/spaces/SpaceCommentSheet";
 import { useSpacePostLikes } from "@/features/spaces/useSpacePostLikes";
 import { ActivityCardSkeleton } from "@/components/LoadingSkeleton";
-import { Button } from "@/components/ui/Button";
+import { BackButton } from "@/components/ui/BackButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { goBackOr } from "@/lib/backNavigation";
@@ -149,17 +149,12 @@ function SpacePostPage({
   }
 
   const back = (
-    <Button
+    <BackButton
       onClick={() => {
         haptic("light");
         goBackOr(navigate, spacePath);
       }}
-      variant="ghost"
-      leftIcon={<ChevronLeft className="size-4" />}
-      className="-ml-2 text-muted-foreground hover:text-foreground"
-    >
-      Back
-    </Button>
+    />
   );
 
   return (

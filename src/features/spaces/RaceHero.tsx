@@ -84,9 +84,7 @@ export default function RaceHero() {
         <p
           className={`text-sm font-medium ${photo ? "text-white/85" : "text-muted-foreground"}`}
         >
-          <span className="font-mono tabular-nums">
-            {formatRaceEventDate(race.event)}
-          </span>
+          {formatRaceEventDate(race.event)}
           {" · "}
           {race.event.city} {race.event.countryFlag}
         </p>

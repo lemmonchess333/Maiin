@@ -130,7 +130,7 @@ export default function ExerciseCompareSheet({
         {/* Their set */}
         <div className="rounded-xl bg-muted/50 px-3.5 py-3">
           <SectionLabel>Their set</SectionLabel>
-          <p className="text-sm font-mono tabular-nums text-foreground mt-1">
+          <p className="text-sm text-foreground mt-1">
             {authorSummary ||
               (isBodyweight
                 ? `${authorSetCount} × ${authorTargetReps} reps`
@@ -176,17 +176,17 @@ export default function ExerciseCompareSheet({
             <div className="rounded-xl bg-muted/50 px-3.5 py-3">
               <SectionLabel>Your best</SectionLabel>
               <div className="flex items-baseline justify-between mt-1">
-                <p className="text-sm font-mono tabular-nums text-foreground">
+                <p className="text-sm text-foreground">
                   {isBodyweight || yourPR.weight <= 0
                     ? `${yourPR.reps} reps`
                     : `${formatLoad(yourPR.weight, liftUnit)} × ${yourPR.reps}`}
                 </p>
-                <p className="text-xs text-muted-foreground font-mono tabular-nums">
+                <p className="text-xs text-muted-foreground">
                   {formatDate(yourPR.date)}
                 </p>
               </div>
               {yourE1rm !== null && (
-                <p className="text-xs text-muted-foreground font-mono tabular-nums mt-1">
+                <p className="text-xs text-muted-foreground mt-1">
                   Est. 1RM {formatLoad(Math.round(yourE1rm), liftUnit)}
                 </p>
               )}
@@ -206,7 +206,7 @@ export default function ExerciseCompareSheet({
               }}
             >
               <Icon className="size-4 shrink-0" aria-hidden="true" />
-              <p className="text-xs font-semibold font-mono tabular-nums">
+              <p className="text-xs font-semibold">
                 {Math.round(displayDelta * 10) === 0
                   ? "Matched"
                   : isBodyweight

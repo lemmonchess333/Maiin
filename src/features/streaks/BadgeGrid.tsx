@@ -80,9 +80,7 @@ function ProgressBar({
       {/* Tier metal stays on the BAR; the label is muted. A raw metal hex
           can never be light-mode text — gold #FFD700 measures 1.39:1 on
           the white card, silver 1.82:1 (2026-08-22 frame sweep). */}
-      <p className="text-caption font-mono tabular-nums text-muted-foreground">
-        {label}
-      </p>
+      <p className="text-caption text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -151,7 +149,7 @@ export function BadgeGrid() {
             {/* Muted, not the tier metal (silver eyebrow = 1.82:1 on
                 white); the hex tile beside carries the tier. */}
             <SectionLabel>Next badge</SectionLabel>
-            <p className="text-base font-bold text-foreground leading-tight">
+            <p className="text-base font-bold text-foreground">
               {badgeName(next.def, distanceUnit)}
             </p>
             <p className="text-xs text-muted-foreground mt-0.5">
@@ -173,19 +171,19 @@ export function BadgeGrid() {
             {/* Gold is for bests only (DS10 call 4): the longest streak is
                 the record, so it is gold, and the current one is the text
                 colour. */}
-            <p className="text-3xl font-extrabold font-figure tabular-nums text-foreground">
+            <p className="text-3xl font-extrabold font-figure text-foreground">
               {currentStreak}
             </p>
             <p className="text-xs text-muted-foreground mt-1">Current streak</p>
           </div>
           <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
-            <p className="text-3xl font-extrabold font-figure tabular-nums text-achievement-strong">
+            <p className="text-3xl font-extrabold font-figure text-achievement-strong">
               {Number.isFinite(longestStreak) ? longestStreak : 0}
             </p>
             <p className="text-xs text-muted-foreground mt-1">Longest streak</p>
           </div>
           <div className="p-3 rounded-xl bg-card border border-border/50 surface-flat dark:border-transparent">
-            <p className="text-3xl font-extrabold font-figure tabular-nums text-foreground">
+            <p className="text-3xl font-extrabold font-figure text-foreground">
               {earnedBadges.length}
             </p>
             <p className="text-xs text-muted-foreground mt-1">Badges earned</p>
@@ -230,7 +228,7 @@ export function BadgeGrid() {
 
                     <p
                       className={cn(
-                        "text-xs font-semibold leading-tight flex-1",
+                        "text-xs font-semibold flex-1",
                         earned ? "text-foreground" : "text-muted-foreground"
                       )}
                     >
@@ -239,7 +237,7 @@ export function BadgeGrid() {
                     {earned ? (
                       // Muted, not the tier metal — bronze was 3.14:1 as
                       // an 11px date on white; the badge art carries tier.
-                      <p className="text-caption font-mono tabular-nums mt-1 text-muted-foreground">
+                      <p className="text-caption mt-1 text-muted-foreground">
                         {formatDayMonthYear(new Date(badge.earnedAt!))}
                       </p>
                     ) : progress && progress.pct > 0 && progress.pct < 1 ? (

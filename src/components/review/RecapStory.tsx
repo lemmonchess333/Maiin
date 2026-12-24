@@ -127,13 +127,13 @@ export default function RecapStory({
         </nav>
         <div className="relative z-10 flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-baseline gap-2">
-            <p className="truncate text-sm font-medium text-muted-foreground font-mono tabular-nums">
+            <p className="truncate text-sm font-medium text-muted-foreground">
               {eyebrow}
             </p>
             {slides.length > 1 && (
               <span
                 aria-hidden="true"
-                className="shrink-0 text-xs text-muted-foreground font-mono tabular-nums"
+                className="shrink-0 text-xs text-muted-foreground"
               >
                 {index + 1}/{slides.length}
               </span>

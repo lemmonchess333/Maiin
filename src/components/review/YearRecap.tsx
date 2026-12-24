@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Share2 } from "lucide-react";
+import { Share } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { storedKmLabel } from "@/lib/runLabels";
@@ -47,13 +47,11 @@ function YourYear({
   return (
     <div className="flex flex-1 flex-col">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
-          Your year
-        </h2>
+        <h2 className="text-h1 font-extrabold text-foreground">Your year</h2>
         {onShare && (
           <IconButton
             aria-label="Share your year"
-            icon={<Share2 />}
+            icon={<Share />}
             variant="ghost"
             onClick={onShare}
           />
@@ -180,7 +178,7 @@ export default function YearRecap({
         label: "Couldn’t load",
         render: () => (
           <div className="flex flex-1 flex-col" role="alert">
-            <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
+            <h2 className="text-h1 font-extrabold text-foreground">
               Couldn&rsquo;t load your year
             </h2>
             <p className="mt-3 text-base text-muted-foreground">
@@ -224,7 +222,7 @@ export default function YearRecap({
         label: "Pro this year",
         render: () => (
           <div className="flex flex-1 flex-col">
-            <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
+            <h2 className="text-h1 font-extrabold text-foreground">
               Pro this year
             </h2>
             <div className="mt-6">

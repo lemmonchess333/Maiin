@@ -201,7 +201,7 @@ function WeekPlan({
       {planLine && <p className="text-sm text-muted-foreground">{planLine}</p>}
       {lifts !== null || runs !== null ? (
         <div>
-          <p className="text-display font-extrabold leading-none font-figure tabular-nums text-foreground">
+          <p className="text-display font-extrabold leading-none font-figure text-foreground">
             {(lifts ?? 0) + (runs ?? 0)}
           </p>
           <p className="mt-1.5 text-sm text-muted-foreground">
@@ -685,7 +685,7 @@ export default function WeekAheadEnding({
       {trainingWhy && !preview && (
         <div className="space-y-2">
           <SectionHeading size="compact">Why you train</SectionHeading>
-          <p className="text-lg font-semibold leading-snug text-foreground">
+          <p className="text-xl font-semibold text-foreground">
             &ldquo;{trainingWhy}&rdquo;
           </p>
           <p className="text-sm text-muted-foreground">
@@ -714,9 +714,7 @@ export default function WeekAheadEnding({
   return (
     <div className="flex flex-1 flex-col">
       {program.controller}
-      <h2 className="text-h1 font-extrabold leading-tight tracking-tight text-foreground">
-        The week ahead
-      </h2>
+      <h2 className="text-h1 font-extrabold text-foreground">The week ahead</h2>
       <WeekPlan view={view} loading={program.loading} className="mt-6" />
       <WeekAgreement
         program={program}

@@ -125,7 +125,8 @@ or coloured `rgba()` into components.
    (`.ds-display-figure`, `54–120 px`, `700`, upright).
    `--font-weight-extrabold` maps to real `700`.
 2. **Archivo**, wide, heavy and slanted — **words over a photograph** (Home's
-   and Train's session name, `.photo-hero__title`, an 11 KB static cut in
+   and Train's session name and a recap's month, `.photo-hero__title`, an
+   11 KB static cut in
    `src/styles/archivo-cover.css`), **share cards** and **3D medals**. Never a
    clock, a count or a control: on those it made one workout look like four
    apps (`docs/DESIGN_DECISIONS.md` §14af). `typographyScale.test.ts` lists

@@ -45,7 +45,7 @@ export default function TrainingForChip({ spaceId }: { spaceId: string }) {
         {weeksOut > 0 && (
           <>
             {" "}
-            <span className="whitespace-nowrap font-mono tabular-nums font-medium">
+            <span className="whitespace-nowrap font-medium">
               · {weeksOut} wk{weeksOut === 1 ? "" : "s"}
             </span>
           </>

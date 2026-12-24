@@ -51,6 +51,8 @@ import { BottomSheet } from "@/components/ui/BottomSheet";
 import { cardClasses } from "@/components/ui/cardClasses";
 import CircleRow from "./CircleRow";
 import ProfileLink from "./ProfileLink";
+import Avatar from "@/components/Avatar";
+import { PRESS_CARD } from "@/components/ui/buttonClasses";
 import type { DistanceUnit } from "@/lib/distanceUnits";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { Spinner } from "@/components/ui/Spinner";
@@ -197,6 +199,10 @@ function formatTargetDate(iso: string): string {
  *  is the person alone, and "1 member" only says the room is empty. */
 const CIRCLE_SIZE_MIN_VISIBLE = 2;
 
+/** A plain row of the sheet's upkeep plate. */
+const SHEET_ROW =
+  "flex min-h-[48px] w-full items-center text-left text-sm font-medium text-foreground transition-colors hover:text-foreground/80";
+
 /** A Circle row's line under its name: "4 members · until 12 Sep", the
  *  size only from a pair, the date when it has one, or nothing. Ended
  *  circles read "ended" rather than "until". */
@@ -206,11 +212,7 @@ function circleMeta(
   active = true
 ): ReactNode {
   const size =
-    memberCount >= CIRCLE_SIZE_MIN_VISIBLE ? (
-      <>
-        <span className="font-mono tabular-nums">{memberCount}</span> members
-      </>
-    ) : null;
+    memberCount >= CIRCLE_SIZE_MIN_VISIBLE ? <>{memberCount} members</> : null;
   const until = targetDate ? formatTargetDate(targetDate) : null;
   const preposition = active ? "until" : "ended";
   const lead = active ? "Until" : "Ended";
@@ -1259,20 +1261,11 @@ export default function CirclesSection({
                     : null;
                 const meta = nextMeetup ? (
                   <>
-                    {nextMeetup.title} ·{" "}
-                    <span className="font-mono tabular-nums">
-                      {meetupWhen(nextMeetup.startsAt)}
-                    </span>
+                    {nextMeetup.title} · {meetupWhen(nextMeetup.startsAt)}
                   </>
                 ) : pulse ? (
                   <>
-                    <span className="font-mono tabular-nums">
-                      {featuredFocusCount}
-                    </span>{" "}
-                    of{" "}
-                    <span className="font-mono tabular-nums">
-                      {featuredVisibleMembers.length}
-                    </span>{" "}
+                    {featuredFocusCount} of {featuredVisibleMembers.length}{" "}
                     focusing this week
                   </>
                 ) : (
@@ -1737,144 +1730,79 @@ export default function CirclesSection({
 
             {visibleMembers !== null && (
               <>
-                <div className="flex flex-wrap gap-2">
+                {/* Who is in it, as faces: a Circle is its people, and a
+                    row of name chips read as a row of filters. Someone
+                    blocked is already out of `visibleMembers`. */}
+                <ul
+                  aria-label="Members"
+                  className="flex flex-wrap gap-x-2 gap-y-3 pt-1"
+                >
                   {visibleMembers.map((m) => (
-                    <ProfileLink
-                      key={m.uid}
-                      uid={m.uid}
-                      onClick={() => setDetailOf(null)}
-                      className="inline-flex items-center min-h-11 px-3 py-2 rounded-xl bg-muted text-xs font-semibold text-foreground chip-edge hover:bg-muted/80 transition-colors"
-                    >
-                      {m.displayName}
-                      {m.role === "owner" && (
-                        <span className="font-normal text-muted-foreground">
-                          {" "}
-                          · owner
+                    <li key={m.uid} className="w-[76px]">
+                      <ProfileLink
+                        uid={m.uid}
+                        onClick={() => setDetailOf(null)}
+                        className={cn(
+                          "flex flex-col items-center gap-1.5 text-center",
+                          PRESS_CARD
+                        )}
+                      >
+                        <Avatar
+                          photoURL={m.photoURL}
+                          displayName={m.displayName}
+                          size="xl"
+                        />
+                        <span className="w-full">
+                          <span
+                            dir="auto"
+                            className="block truncate text-xs font-semibold text-foreground"
+                          >
+                            {m.displayName}
+                          </span>
+                          {m.role === "owner" && (
+                            <>
+                              {" "}
+                              <span className="block text-xs text-muted-foreground">
+                                Owner
+                              </span>
+                            </>
+                          )}
                         </span>
-                      )}
-                    </ProfileLink>
+                      </ProfileLink>
+                    </li>
                   ))}
-                </div>
+                </ul>
 
-                {/* A full circle cannot take another member — the server
-                    refuses the join with "circle full" — so the code is
-                    not worth sending. Pre-fix the button sat here at 8 of
-                    8 and the refusal landed on the INVITEE, who had done
-                    nothing wrong and could not see the cause. */}
-                {detailOf.inviteCode && isFull(detailOf.space) && (
-                  <p className="text-xs text-muted-foreground">
-                    Nobody else can join until someone leaves. Invite again when
-                    there is room.
-                  </p>
-                )}
-                {/* A code works for seven days. An expired one is not
-                    offered for copying, only replaced, and the sheet says
-                    so before it offers the new one: the state, then the
-                    action. A live one can be replaced at any time, which
-                    stops it working at once. A circle of one leads with
-                    Invite someone, which opens the hand-off to share it. */}
-                {detailOf.inviteCode && !isFull(detailOf.space) && (
-                  <div className="space-y-1">
-                    {detailCodeExpired ? (
-                      <>
-                        <p className="text-xs text-muted-foreground">
-                          {inviteCodeExpiryLine(
-                            detailCodeExpiresAt,
-                            detailSeenAt
-                          )}
-                        </p>
-                        <Button
-                          variant="secondary"
-                          size="md"
-                          className="w-full"
-                          loading={renewing}
-                          onClick={() => void renewCode(detailOf.space.id)}
-                        >
-                          Make a new code
-                        </Button>
-                      </>
-                    ) : leadsWithInvite(detailOf) ? (
-                      <Button
-                        className="w-full"
-                        leftIcon={<UserPlus className="size-4" aria-hidden />}
-                        onClick={() => openInvite(detailOf)}
-                      >
-                        Invite someone
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="secondary"
-                        size="md"
-                        className="w-full"
-                        onClick={() => {
-                          void navigator.clipboard
-                            ?.writeText(
-                              inviteString(
-                                detailOf.space.id,
-                                detailOf.inviteCode!
-                              )
-                            )
-                            .then(() => {
-                              toast.success("Invite code copied.");
-                              trackSocialEvent("circle_invite_sent", {
-                                inviteMethod: "copy",
-                              });
-                            })
-                            .catch(() =>
-                              toast.error(
-                                "Couldn’t copy. Long-press to select it."
-                              )
-                            );
-                        }}
-                      >
-                        <Copy className="size-4 mr-1.5" aria-hidden="true" />
-                        Copy invite code
-                      </Button>
-                    )}
-                    {!detailCodeExpired && (
-                      <div className="flex flex-wrap items-center justify-between gap-x-2">
-                        <p className="text-xs text-muted-foreground">
-                          {inviteCodeExpiryLine(
-                            detailCodeExpiresAt,
-                            detailSeenAt
-                          )}
-                        </p>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="min-h-11"
-                          loading={renewing}
-                          onClick={() => void renewCode(detailOf.space.id)}
-                        >
-                          New code
-                        </Button>
-                      </div>
-                    )}
-                  </div>
+                {/* A circle of one leads with Invite someone, which opens the
+                    hand-off to share its code. */}
+                {leadsWithInvite(detailOf) && !detailCodeExpired && (
+                  <Button
+                    fullWidth
+                    leftIcon={<UserPlus className="size-4" aria-hidden />}
+                    onClick={() => openInvite(detailOf)}
+                  >
+                    Invite someone
+                  </Button>
                 )}
 
-                {/* Three across while each label fits on one line, and
-                    wrapping when one does not: a button's floor is its
-                    one-line width (`min-w-fit`), so at large text "Need a
-                    nudge" takes a row of its own instead of running off
-                    the sheet. Not in a circle of one the owner can invite
+                {/* The week's focus is the sheet's one filled button; the two
+                    quick posts stand under it as a pair, and wrap when a
+                    label does not fit on one line (`min-w-fit`), so at
+                    large text "Need a nudge" takes a row of its own instead
+                    of running off the sheet. Not in a circle of one the owner can invite
                     to: a check-in there reaches nobody, so Invite someone
                     is the sheet's one action until someone joins. */}
                 {!leadsWithInvite(detailOf) && (
                   <div className="flex flex-wrap gap-2">
                     <Button
-                      size="md"
-                      className="min-w-fit flex-1"
+                      size="lg"
+                      className="min-w-fit basis-full"
                       onClick={() => {
                         haptic("light");
                         setFocusSource("detail");
                         setFocusSheetOpen(true);
                       }}
                     >
-                      {/* "Weekly focus" both ways: the longer verbs made
-                        this the only WRAPPING button in the three-up row
-                        (~115px per cell) — two lines beside single-line
-                        peers. The sheet it opens restates the verb. */}
                       Weekly focus
                     </Button>
                     <Button
@@ -1926,14 +1854,8 @@ export default function CirclesSection({
                   {/* Chosen-focus pulse — a count, never a ranking. */}
                   {focusSetCount > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      <span className="font-mono tabular-nums">
-                        {focusSetCount}
-                      </span>{" "}
-                      of{" "}
-                      <span className="font-mono tabular-nums">
-                        {visibleMembers.length}
-                      </span>{" "}
-                      focusing this week
+                      {focusSetCount} of {visibleMembers.length} focusing this
+                      week
                     </p>
                   )}
                   {visibleEvents.length === 0 && (
@@ -1943,166 +1865,247 @@ export default function CirclesSection({
                         : "Quiet so far. Setting a weekly focus gets things moving."}
                     </p>
                   )}
-                  {visibleEvents.map((e) => {
-                    const name =
-                      visibleMembers.find((m) => m.uid === e.uid)
-                        ?.displayName ?? "Someone";
-                    const copy =
-                      e.kind === "weekly_check_in"
-                        ? checkInTimelineCopy(e.weeklyFocus)
-                        : EVENT_COPY[e.kind];
-                    const backable =
-                      e.kind === "weekly_check_in" &&
-                      e.weeklyFocus !== null &&
-                      e.uid !== uid &&
-                      // Departed author → the server rejects the back;
-                      // don't render a button that can only error.
-                      memberUids.has(e.uid);
-                    const backed = backable && e.supporterIds.includes(uid);
-                    return (
-                      <div
-                        key={e.id}
-                        className="flex items-center justify-between gap-2"
-                      >
-                        <p className="min-w-0 text-sm text-foreground">
-                          <span className="font-semibold">{name}</span>{" "}
-                          <span className="text-muted-foreground">
-                            {copy}
-                            {e.text ? `: “${e.text}”` : ""} ·{" "}
-                            {getTimeAgo(new Date(e.createdAt))}
-                          </span>
-                        </p>
-                        {backable && (
-                          <Button
-                            variant={backed ? "ghost" : "secondary"}
-                            size="sm"
-                            className="min-h-[44px] shrink-0"
-                            disabled={backed || backingId === e.id}
-                            loading={backingId === e.id}
-                            onClick={() => void back(e.id)}
+                  {visibleEvents.length > 0 && (
+                    <div className="rounded-2xl bg-card px-4 surface-flat">
+                      {visibleEvents.map((e) => {
+                        const author = visibleMembers.find(
+                          (m) => m.uid === e.uid
+                        );
+                        const name = author?.displayName ?? "Someone";
+                        const copy =
+                          e.kind === "weekly_check_in"
+                            ? checkInTimelineCopy(e.weeklyFocus)
+                            : EVENT_COPY[e.kind];
+                        const backable =
+                          e.kind === "weekly_check_in" &&
+                          e.weeklyFocus !== null &&
+                          e.uid !== uid &&
+                          // Departed author → the server rejects the back;
+                          // don't render a button that can only error.
+                          memberUids.has(e.uid);
+                        const backed = backable && e.supporterIds.includes(uid);
+                        return (
+                          <div
+                            key={e.id}
+                            className="row-divider flex min-h-[60px] flex-wrap items-center gap-x-3 gap-y-1 py-2.5 [--row-start:48px] [--row-end:0px]"
                           >
-                            {backed ? "Backed" : "Back this focus"}
-                          </Button>
-                        )}
-                      </div>
-                    );
-                  })}
+                            <Avatar
+                              photoURL={author?.photoURL}
+                              displayName={name}
+                              size="md"
+                            />
+                            <p className="min-w-0 flex-1 basis-[9em] text-sm text-foreground">
+                              <span className="font-semibold">{name}</span>{" "}
+                              <span className="text-muted-foreground">
+                                {copy}
+                                {e.text ? `: “${e.text}”` : ""} ·{" "}
+                                {getTimeAgo(new Date(e.createdAt))}
+                              </span>
+                            </p>
+                            {backable && (
+                              <Button
+                                variant={backed ? "ghost" : "secondary"}
+                                size="sm"
+                                className="min-h-[44px] shrink-0"
+                                disabled={backed || backingId === e.id}
+                                loading={backingId === e.id}
+                                onClick={() => void back(e.id)}
+                              >
+                                {backed ? "Backed" : "Back this focus"}
+                              </Button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
-                {/* Run27 call 11: the owner renames a live Circle, in the
+                {/* The circle's own upkeep, as rows on one plate at the foot:
+                    five buttons of one size and width gave leaving the same
+                    call as setting the week's focus. */}
+                <div className="rounded-2xl bg-card px-4 surface-flat">
+                  {/* A full circle cannot take another member — the server
+                      refuses the join with "circle full" — so the code is
+                      not worth sending. The button used to sit here at 8 of
+                      8, and the refusal landed on the INVITEE, who had done
+                      nothing wrong and could not see the cause. */}
+                  {detailOf.inviteCode && isFull(detailOf.space) && (
+                    <p className="row-divider py-3 text-sm text-muted-foreground [--row-end:0px]">
+                      Nobody else can join until someone leaves. Invite again
+                      when there is room.
+                    </p>
+                  )}
+                  {/* A code works for seven days. An expired one is not
+                      offered for copying, only replaced. A live one can be
+                      replaced at any time, which stops it working at once. */}
+                  {detailOf.inviteCode && !isFull(detailOf.space) && (
+                    <div className="row-divider flex flex-wrap items-center gap-x-3 py-1 [--row-end:0px]">
+                      <span className="min-w-0 flex-1 basis-[9em]">
+                        {!detailCodeExpired && !leadsWithInvite(detailOf) && (
+                          <button
+                            type="button"
+                            className={cn(SHEET_ROW, "gap-2")}
+                            onClick={() => {
+                              void navigator.clipboard
+                                ?.writeText(
+                                  inviteString(
+                                    detailOf.space.id,
+                                    detailOf.inviteCode!
+                                  )
+                                )
+                                .then(() => {
+                                  toast.success("Invite code copied.");
+                                  trackSocialEvent("circle_invite_sent", {
+                                    inviteMethod: "copy",
+                                  });
+                                })
+                                .catch(() =>
+                                  toast.error(
+                                    "Couldn’t copy. Long-press to select it."
+                                  )
+                                );
+                            }}
+                          >
+                            <Copy className="size-4" aria-hidden="true" />
+                            Copy invite code
+                          </button>
+                        )}
+                        <span className="block pb-2 text-xs text-muted-foreground first:pt-2">
+                          {inviteCodeExpiryLine(
+                            detailCodeExpiresAt,
+                            detailSeenAt
+                          )}
+                        </span>
+                      </span>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        className="min-h-[44px]"
+                        loading={renewing}
+                        onClick={() => void renewCode(detailOf.space.id)}
+                      >
+                        {detailCodeExpired ? "Make a new code" : "New code"}
+                      </Button>
+                    </div>
+                  )}
+                  {/* Run27 call 11: the owner renames a live Circle, in the
                     sheet itself, as a meet-up is called off: a dialog over
                     the sheet would sit outside its focus trap. */}
-                {detailOf.space.ownerId === uid &&
-                  detailOf.space.active &&
-                  (renameDraft === null ? (
-                    <Button
-                      variant="ghost"
-                      size="md"
-                      className="w-full"
-                      onClick={() => {
-                        if (refused()) return;
-                        haptic("light");
-                        setRenameDraft(circleTitle(detailOf.space, wordFilter));
-                      }}
-                    >
-                      Rename circle
-                    </Button>
-                  ) : (
+                  {detailOf.space.ownerId === uid &&
+                    detailOf.space.active &&
+                    (renameDraft === null ? (
+                      <button
+                        type="button"
+                        className={cn(SHEET_ROW, "row-divider [--row-end:0px]")}
+                        onClick={() => {
+                          if (refused()) return;
+                          haptic("light");
+                          setRenameDraft(
+                            circleTitle(detailOf.space, wordFilter)
+                          );
+                        }}
+                      >
+                        Rename circle
+                      </button>
+                    ) : (
+                      <div
+                        className="row-divider space-y-2 py-3 [--row-end:0px]"
+                        role="group"
+                        aria-label="Rename circle"
+                      >
+                        <input
+                          type="text"
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          maxLength={CIRCLE_NAME_MAX}
+                          aria-label="Circle name"
+                          className="ds-input text-sm"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          Everyone in the circle sees the new name.
+                        </p>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="md"
+                            onClick={() => setRenameDraft(null)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            variant="neutral"
+                            size="md"
+                            loading={renaming}
+                            disabled={renameDraft.trim().length === 0}
+                            onClick={() => void saveRename()}
+                          >
+                            Save name
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+
+                  {/* The owner's Leave says what happens to the circle
+                    first: it passes to whoever joined earliest, which the
+                    server decides (leaveGoalSpace) and this reads the same
+                    way from the members loaded. In place, as rename is. */}
+                  {leaveLines ? (
                     <div
-                      className="space-y-2"
+                      className="space-y-2 py-3"
                       role="group"
-                      aria-label="Rename circle"
+                      aria-label="Leave circle"
                     >
-                      <input
-                        type="text"
-                        value={renameDraft}
-                        onChange={(e) => setRenameDraft(e.target.value)}
-                        maxLength={CIRCLE_NAME_MAX}
-                        aria-label="Circle name"
-                        className="ds-input text-sm"
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Everyone in the circle sees the new name.
+                      <p className="text-sm text-foreground">
+                        {leaveLines.lead}
                       </p>
+                      {leaveLines.detail && (
+                        <p className="text-xs text-muted-foreground">
+                          {leaveLines.detail}
+                        </p>
+                      )}
                       <div className="flex flex-wrap justify-end gap-2">
                         <Button
                           variant="ghost"
                           size="md"
-                          onClick={() => setRenameDraft(null)}
+                          onClick={() => setConfirmingLeave(false)}
                         >
                           Cancel
                         </Button>
                         <Button
-                          variant="neutral"
+                          variant="secondary"
                           size="md"
-                          loading={renaming}
-                          disabled={renameDraft.trim().length === 0}
-                          onClick={() => void saveRename()}
+                          loading={leaving}
+                          onClick={() => {
+                            haptic("warning");
+                            void leave(detailOf.space.id);
+                          }}
                         >
-                          Save name
+                          Leave circle
                         </Button>
                       </div>
                     </div>
-                  ))}
-
-                {/* The owner's Leave says what happens to the circle
-                    first: it passes to whoever joined earliest, which the
-                    server decides (leaveGoalSpace) and this reads the same
-                    way from the members loaded. In place, as rename is. */}
-                {leaveLines ? (
-                  <div
-                    className="space-y-2"
-                    role="group"
-                    aria-label="Leave circle"
-                  >
-                    <p className="text-sm text-foreground">{leaveLines.lead}</p>
-                    {leaveLines.detail && (
-                      <p className="text-xs text-muted-foreground">
-                        {leaveLines.detail}
-                      </p>
-                    )}
-                    <div className="flex flex-wrap justify-end gap-2">
-                      <Button
-                        variant="ghost"
-                        size="md"
-                        onClick={() => setConfirmingLeave(false)}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        size="md"
-                        loading={leaving}
-                        onClick={() => {
-                          haptic("warning");
-                          void leave(detailOf.space.id);
-                        }}
-                      >
-                        Leave circle
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <Button
-                    variant="ghost"
-                    size="md"
-                    className="w-full"
-                    onClick={() => {
-                      if (
-                        detailOf.space.ownerId === uid &&
-                        detailOf.space.active
-                      ) {
-                        haptic("light");
-                        setConfirmingLeave(true);
-                        return;
-                      }
-                      haptic("warning");
-                      void leave(detailOf.space.id);
-                    }}
-                  >
-                    Leave circle
-                  </Button>
-                )}
+                  ) : (
+                    <button
+                      type="button"
+                      className={SHEET_ROW}
+                      onClick={() => {
+                        if (
+                          detailOf.space.ownerId === uid &&
+                          detailOf.space.active
+                        ) {
+                          haptic("light");
+                          setConfirmingLeave(true);
+                          return;
+                        }
+                        haptic("warning");
+                        void leave(detailOf.space.id);
+                      }}
+                    >
+                      Leave circle
+                    </button>
+                  )}
+                </div>
               </>
             )}
           </div>

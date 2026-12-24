@@ -202,7 +202,7 @@ export default function ShareComposerSheet() {
             {state.preview.title}
           </p>
           {state.preview.meta.length > 0 && (
-            <p className="text-xs text-muted-foreground font-mono tabular-nums mt-0.5">
+            <p className="text-xs text-muted-foreground mt-0.5">
               {state.preview.meta.join(" · ")}
             </p>
           )}
@@ -232,7 +232,7 @@ export default function ShareComposerSheet() {
             className="ds-input resize-none text-sm"
           />
           {caption.length > 0 && (
-            <span className="absolute bottom-2 right-3 text-caption font-mono tabular-nums text-muted-foreground">
+            <span className="absolute bottom-2 right-3 text-caption text-muted-foreground">
               {caption.length}/{CAPTION_MAX}
             </span>
           )}

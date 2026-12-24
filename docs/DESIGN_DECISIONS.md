@@ -1158,3 +1158,12 @@ Benchmarked against Runna, Hevy, and Strava:
 - **One of each part.** One mark and one tile for an option in a list, one line between rows, one switch (48 × 28 with a 44 px target), one press per size of thing.
 - **A tab opened again is there at once.** What a screen reads stays open for five minutes after it is left and closes when the account changes, so Food's wheel no longer empties and fills on every visit.
 - **Dark did not change,** but for the switch's size, the text sizes, icon strokes and the parts above that say both themes. `darkUnchanged.test.ts` holds every one of its colours.
+
+### 14am. Social leads with what was done (owner's design pass, 24 December 2026)
+
+- **A run in the feed leads with its distance.** The figure stands large in coral with its unit on the same line, and the route is drawn beside it in its own proportions, as a lift's card leads with its weight beside the lift. The route used to run the card's whole width over the same distance in small. A run with no route leads with its distance alone; one posted with a map keeps the map.
+- **The share card lists the session.** A lift's card has the day's name, up to four lifts with their loads, its new bests first and in gold, then the total. A **Colour** background (violet for a lift, coral for a run) stands beside Dark, Clear and Photo. Dark is still the one it opens on; which should be is the owner's.
+- **A challenge opens on its medal and how far you are.** The medal the person is working toward, their own figure large, and what is left in words ("13.6 km to silver"). Before they join, the goal takes the figure's place and Join is the sheet's one filled button. The name is the sheet's title, so the page does not say it again.
+- **A Circle's sheet is its people.** Faces first, the week's focus as its one filled button, and the circle's upkeep (its code, its name, leaving) as rows on one plate at the foot. Seven buttons of one weight had set leaving beside checking in.
+- **Everyone has their month and their year.** "Your December", offered for the first week of January, and "Your 2026" with it: the sessions over a photograph with the days they fell on, the best moment with its drawing, every new best beside what it was, to scale, and Share. It is `TrainingRecapStory`; the recap of what Pro did (`YearRecap`) is still its own. A quieter month is not told it was one, and under four sessions it points at the next session.
+- **An award can be sent.** A badge and a league week that went up or held have Share, as a medal has. A week moved down has none.

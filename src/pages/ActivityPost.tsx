@@ -28,7 +28,7 @@ import {
   useParams,
   useSearchParams,
 } from "react-router-dom";
-import { Camera, ChevronLeft, MessageCircleOff } from "lucide-react";
+import { Camera, MessageCircleOff } from "lucide-react";
 import { useUid } from "@/lib/auth";
 import { batchGetKudos, fetchActivitiesByIds } from "@/lib/socialApi";
 import { activityToFeedItem } from "@/lib/activityFeedItem";
@@ -40,6 +40,7 @@ import ActivityCard from "@/components/social/ActivityCard";
 import ActivityPostComments from "@/components/social/ActivityPostComments";
 import { commentQuickChips } from "@/lib/commentChips";
 import { ActivityCardSkeleton } from "@/components/LoadingSkeleton";
+import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -166,17 +167,12 @@ function ActivityPostPage({
   }
 
   const back = (
-    <Button
+    <BackButton
       onClick={() => {
         haptic("light");
         goBackOr(navigate, "/social");
       }}
-      variant="ghost"
-      leftIcon={<ChevronLeft className="size-4" />}
-      className="-ml-2 text-muted-foreground hover:text-foreground"
-    >
-      Back
-    </Button>
+    />
   );
 
   return (

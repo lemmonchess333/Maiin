@@ -297,7 +297,7 @@ export default function Social() {
               }}
             />
             {notifications.unreadCount > 0 && (
-              <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-caption font-bold font-mono tabular-nums text-primary-foreground pointer-events-none bg-primary-strong">
+              <span className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center text-caption font-bold text-primary-foreground pointer-events-none bg-primary-strong">
                 {notifications.unreadCount > 9
                   ? "9+"
                   : notifications.unreadCount}

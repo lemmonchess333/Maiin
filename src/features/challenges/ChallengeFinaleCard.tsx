@@ -104,26 +104,22 @@ export function ChallengeFinaleCard({
                   {TIER_LABELS[tier]}
                 </span>
                 ,{" "}
-                <span className="font-mono tabular-nums">
-                  {formatValue(
-                    challenge.metric,
-                    myProgress.currentValue,
-                    liftUnit,
-                    distanceUnit
-                  )}
-                </span>
+                {formatValue(
+                  challenge.metric,
+                  myProgress.currentValue,
+                  liftUnit,
+                  distanceUnit
+                )}
               </>
             ) : (
               <>
                 You logged{" "}
-                <span className="font-mono tabular-nums">
-                  {formatValue(
-                    challenge.metric,
-                    myProgress.currentValue,
-                    liftUnit,
-                    distanceUnit
-                  )}
-                </span>
+                {formatValue(
+                  challenge.metric,
+                  myProgress.currentValue,
+                  liftUnit,
+                  distanceUnit
+                )}
               </>
             )}
             {/* A place among three or more, as the live card's count waits

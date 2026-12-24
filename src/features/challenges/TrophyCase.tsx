@@ -99,11 +99,11 @@ export default function TrophyCase({
               />
               <span
                 dir="auto"
-                className="w-full text-xs font-semibold text-foreground text-center leading-tight break-words line-clamp-2"
+                className="w-full text-xs font-semibold text-foreground text-center break-words line-clamp-2"
               >
                 {medal.name}
               </span>
-              <span className="w-full text-micro text-muted-foreground text-center leading-tight break-words">
+              <span className="w-full text-micro text-muted-foreground text-center break-words">
                 {MEDAL_TIER_LABEL[medal.tier]} · {medalEdition(medal)}
               </span>
             </Button>

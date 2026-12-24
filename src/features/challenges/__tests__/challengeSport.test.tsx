@@ -201,16 +201,15 @@ describe("the challenge card's bar", () => {
     expect(line).not.toMatch(/110 km \/ /);
   });
 
-  it("rings the tier badge in the metal, round a trophy in the text colour", () => {
-    renderJoined(challenge("total_km"), participant("me", 12, "bronze"));
-    const badge = screen.getByRole("img", { name: "Bronze achieved" });
-    expect(badge.className).toContain("text-foreground");
-    expect(badge.style.backgroundColor).toBe("");
-    expect(badge.style.boxShadow).toContain("inset");
-    expect(badge.getAttribute("style")).toMatch(/box-shadow:[^;]*2px/);
-    expect(badge.querySelector("svg")?.getAttribute("class")).not.toMatch(
-      /text-white/
+  it("draws the reached tier's medal and says it is won", () => {
+    const { container } = renderJoined(
+      challenge("total_km"),
+      participant("me", 12, "bronze")
     );
+    expect(container.querySelector("[data-medal-tier]")).not.toBeNull();
+    expect(screen.getByText(/^Bronze won/)).toBeTruthy();
+    // What is left is said, so nobody subtracts it from the scale.
+    expect(screen.getByText("8 km to silver")).toBeTruthy();
   });
 
   it("keeps the metal on the reached tier's marker", () => {

@@ -198,7 +198,7 @@ export default function CircleShareSheet({
                       </span>
                     )}
                   </p>
-                  <p className="text-xs text-muted-foreground font-mono tabular-nums">
+                  <p className="text-xs text-muted-foreground">
                     {c.space.memberCount}{" "}
                     <span className="font-sans">
                       {c.space.memberCount === 1 ? "member" : "members"}

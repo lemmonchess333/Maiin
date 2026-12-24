@@ -487,12 +487,16 @@ describe("the circle's own actions", () => {
     });
     const row = nudge.parentElement!;
     expect(row).toHaveClass("flex-wrap");
-    for (const name of ["Weekly focus", "Milestone", "Need a nudge"]) {
+    for (const name of ["Milestone", "Need a nudge"]) {
       expect(within(row).getByRole("button", { name })).toHaveClass(
         "min-w-fit",
         "flex-1"
       );
     }
+    // The week's focus is the sheet's lead, on a row of its own.
+    expect(
+      within(row).getByRole("button", { name: "Weekly focus" })
+    ).toHaveClass("basis-full");
   });
 });
 

@@ -117,9 +117,7 @@ export default function ActivityCommentRows({
                         >
                           {REACTION_EMOJI[k]}
                           {uids.length > 0 && (
-                            <span className="font-mono tabular-nums font-medium">
-                              {uids.length}
-                            </span>
+                            <span className="font-medium">{uids.length}</span>
                           )}
                         </span>
                       </button>

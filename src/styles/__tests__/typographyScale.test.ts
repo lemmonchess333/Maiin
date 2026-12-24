@@ -197,6 +197,7 @@ describe("typography scale contracts", () => {
   it("keeps Archivo to words over a photograph, medals and share cards", () => {
     const ALLOWED = new Set([
       "components/home/SessionHero.tsx",
+      "components/review/TrainingRecapStory.tsx",
       "components/share/ShareCardRenderer.tsx",
       "features/challenges/MedalArt.tsx",
       "features/challenges/MedalShareCard.tsx",
@@ -220,7 +221,8 @@ describe("typography scale contracts", () => {
     };
     visit(srcRoot);
     expect(found.sort()).toEqual([...ALLOWED].sort());
-    // The stylesheet's one use is the title over Home's and Train's photo.
+    // The stylesheet's one use is the title over a photograph: Home's,
+    // Train's and a month's recap.
     const uses = readFileSync(
       resolve(srcRoot, "styles/components.css"),
       "utf8"
