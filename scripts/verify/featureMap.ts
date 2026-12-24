@@ -532,7 +532,8 @@ export const FEATURES: Feature[] = [
           exact: true,
         },
       },
-      { see: { text: /^30 min · / } },
+      /* The space before the dot is a non-breaking one (`joinFacts`). */
+      { see: { text: /^30\smin\s·\s/ } },
     ],
     expected:
       "The run start with Easy half hour on the Guided run row, Easy " +
