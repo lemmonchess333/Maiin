@@ -1,6 +1,6 @@
 {
   "about": [
-    "On hold until the owner says start. The drawings were fixed on 24 December 2026 and every pair here was looked at again on the new ones.",
+    "Made a batch at a time since 24 December 2026: the owner looks at one batch moving before the next is paid for (README.md has the batches). Every pair here was looked at again that day, on the new drawings.",
     "The exercises whose form guide still steps through drawings, ordered by how likely a clip is to come out right.",
     "tier: 1 one simple path, 2 a big change of position or floor work, 3 several positions or a walk, \"still\" stays drawings.",
     "down goes from first to last and up comes back. With via, down is a list, one prompt for each hop first, via…, last, and up closes the loop (null: it does not come back).",
@@ -90,16 +90,6 @@
       "note": ""
     },
     {
-      "id": "reverse-grip-cable-pushdown",
-      "tier": 1,
-      "first": "form-frames/reverse-grip-cable-pushdown/4.webp",
-      "last": "form-frames/reverse-grip-cable-pushdown/1.webp",
-      "aspect": "9:16",
-      "down": "A person standing at a high cable with a short bar held palms up lets the bar rise until the forearms are level with the floor, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
-      "up": "A person standing at a high cable with a short bar held palms up pushes the bar down until the arms are straight, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
-      "note": "The card's drawing (3) is not the end of the rep; 4 is."
-    },
-    {
       "id": "cable-lateral-raise",
       "tier": 1,
       "first": "form-frames/cable-lateral-raise/4.webp",
@@ -155,8 +145,8 @@
       "first": "form-frames/decline-db-press/1.webp",
       "last": "form-frames/decline-db-press/3.webp",
       "aspect": "16:9",
-      "down": "A person lying on a decline bench with a dumbbell in each hand presses both dumbbells up until the arms are straight, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
-      "up": "A person lying on a decline bench with a dumbbell in each hand lowers both dumbbells to the sides of the chest, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "down": "A person lying on a decline bench with a dumbbell in each hand presses both dumbbells up until the arms are straight, stops exactly there as in the last picture and goes no further. The palms face each other the whole time and the wrists stay straight. The bench, head, hips and feet do not move.",
+      "up": "A person lying on a decline bench with a dumbbell in each hand lowers both dumbbells to the sides of the chest, stops exactly there as in the last picture and goes no further. The palms face each other the whole time and the wrists stay straight. The bench, head, hips and feet do not move.",
       "note": ""
     },
     {
@@ -185,8 +175,8 @@
       "first": "form-frames/db-flyes/3.webp",
       "last": "form-frames/db-flyes/1.webp",
       "aspect": "16:9",
-      "down": "A person lying on a bench with a dumbbell in each hand brings both dumbbells up and together over the chest, elbows softly bent, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
-      "up": "A person lying on a bench with a dumbbell in each hand opens both arms wide until the dumbbells are level with the chest, stops exactly there as in the last picture and goes no further. The bench, head, hips and feet do not move.",
+      "down": "A person lying on a bench with a dumbbell in each hand brings both dumbbells up in a wide arc and together over the chest, elbows softly bent, stops exactly there as in the last picture and goes no further. The palms face up at the start and face each other at the end; the wrists stay straight. The bench, head, hips and feet do not move.",
+      "up": "A person lying on a bench with a dumbbell in each hand opens both arms wide in an arc until the dumbbells are level with the chest, stops exactly there as in the last picture and goes no further. The palms face each other at the start and face up at the end; the wrists stay straight. The bench, head, hips and feet do not move.",
       "note": ""
     },
     {
@@ -217,7 +207,7 @@
       "aspect": "16:9",
       "down": "A person sitting in a pec deck with the forearms on the pads squeezes both pads together in front of the chest, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
       "up": "A person sitting in a pec deck with the forearms on the pads lets both pads open out to the sides, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and legs do not move.",
-      "note": "The machine looks narrower with the pads together, and the pads cover part of the face plate."
+      "note": "Not made yet: the machine itself is drawn narrower with the pads together, so it needs a redraw first."
     },
     {
       "id": "spider-db-curl",
@@ -335,8 +325,8 @@
       "first": "form-frames/donkey-calf-raise/3.webp",
       "last": "form-frames/donkey-calf-raise/1.webp",
       "aspect": "16:9",
-      "down": "A person bent forward on a donkey calf machine lowers the heels below the step, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The knees stay straight. The machine's frame and seat do not move.",
-      "up": "A person bent forward on a donkey calf machine rises onto the toes as high as they go, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles. The knees stay straight. The machine's frame and seat do not move.",
+      "down": "A person bent forward on a donkey calf machine, forearms on the padded shelf and the lever's pad on the hips, lowers the heels below the step, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles: the hips, the pad, the lever and the upper weight plates sink a little together. The knees stay straight. The shelf, the step, the frame and the lower plates do not move.",
+      "up": "A person bent forward on a donkey calf machine, forearms on the padded shelf and the lever's pad on the hips, rises onto the toes as high as they go, stops exactly there as in the last picture and goes no further. It is a small movement at the ankles: the hips, the pad, the lever and the upper weight plates rise a little together. The knees stay straight. The shelf, the step, the frame and the lower plates do not move.",
       "note": "A small movement: the model may overdo it."
     },
     {
@@ -941,7 +931,7 @@
       "tier": 1,
       "first": "form-frames/pallof-press/3.webp",
       "last": "form-frames/pallof-press/1.webp",
-      "aspect": "16:9",
+      "aspect": "9:16",
       "down": "A person standing side on to a cable with both hands on the handle, arms straight in front, brings the handle back to the chest, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The torso does not turn; feet and tower do not move.",
       "up": "A person standing side on to a cable with both hands on the handle at the chest presses the handle straight out from the chest, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The torso does not turn; feet and tower do not move.",
       "note": ""
@@ -951,7 +941,7 @@
       "tier": 1,
       "first": "form-frames/seated-row/4.webp",
       "last": "form-frames/seated-row/1.webp",
-      "aspect": "9:16",
+      "aspect": "16:9",
       "down": "A person sitting at a low cable row with the handle at the ribs lets the handle go forward until the arms are straight, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The seat, legs and feet do not move.",
       "up": "A person sitting at a low cable row with straight arms on the handle rows the handle to the ribs, elbows close to the body, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The seat, legs and feet do not move.",
       "note": ""
@@ -971,7 +961,7 @@
       "tier": 1,
       "first": "form-frames/smith-bench-press/1.webp",
       "last": "form-frames/smith-bench-press/3.webp",
-      "aspect": "9:16",
+      "aspect": "16:9",
       "down": "A person lying on a bench in a Smith machine lowers the bar straight down to the chest, stops exactly there as in the last picture and goes no further. The bar moves only up and down its rails. The bench, head, hips and feet do not move.",
       "up": "A person lying on a bench in a Smith machine presses the bar straight up until the arms are straight, stops exactly there as in the last picture and goes no further. The bar moves only up and down its rails. The bench, head, hips and feet do not move.",
       "note": ""
@@ -1011,7 +1001,7 @@
       "tier": 1,
       "first": "form-frames/incline-db-curl/4.webp",
       "last": "form-frames/incline-db-curl/1.webp",
-      "aspect": "16:9",
+      "aspect": "9:16",
       "down": "A person lying back on an incline bench with a dumbbell in each hand lowers both dumbbells until the arms hang straight, stops exactly there as in the last picture and goes no further. The upper arms hang still. The bench, head, hips and feet do not move.",
       "up": "A person lying back on an incline bench with a dumbbell in each hand curls both dumbbells up to the shoulders, stops exactly there as in the last picture and goes no further. The upper arms hang still. The bench, head, hips and feet do not move.",
       "note": ""
@@ -1021,7 +1011,7 @@
       "tier": 1,
       "first": "form-frames/t-bar-row/4.webp",
       "last": "form-frames/t-bar-row/1.webp",
-      "aspect": "9:16",
+      "aspect": "16:9",
       "down": "A person bent over a T-bar with the handle at the chest lowers the bar until the arms are straight, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
       "up": "A person bent over a T-bar with straight arms rows the handle up to the chest, stops exactly there as in the last picture and goes no further. The bar turns about its anchor on the floor, which does not move. The torso, legs and feet do not move.",
       "note": ""
@@ -1051,7 +1041,7 @@
       "tier": 1,
       "first": "form-frames/hack-squat/3.webp",
       "last": "form-frames/hack-squat/1.webp",
-      "aspect": "9:16",
+      "aspect": "16:9",
       "down": "A person deep in a hack squat machine, back on the pad, drives the sled up along the rails until the legs are straight, stops exactly there as in the last picture and goes no further. The frame and rails do not move; the feet stay on the plate.",
       "up": "A person standing in a hack squat machine with straight legs, back on the pad, lowers the sled along the rails into the deep squat, stops exactly there as in the last picture and goes no further. The frame and rails do not move; the feet stay on the plate.",
       "note": ""
@@ -1071,7 +1061,7 @@
       "tier": 1,
       "first": "form-frames/hip-abduction-machine/3.webp",
       "last": "form-frames/hip-abduction-machine/1.webp",
-      "aspect": "9:16",
+      "aspect": "16:9",
       "down": "A person sitting in a hip abduction machine with the pads outside the knees brings the knees together under control, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and hands do not move.",
       "up": "A person sitting in a hip abduction machine with the pads outside the knees pushes the knees apart against the pads, stops exactly there as in the last picture and goes no further. The machine's frame and seat do not move. The torso and hands do not move.",
       "note": "The safety filter may refuse the open legs."
@@ -1111,7 +1101,7 @@
       "tier": 1,
       "first": "form-frames/face-pulls/4.webp",
       "last": "form-frames/face-pulls/1.webp",
-      "aspect": "9:16",
+      "aspect": "16:9",
       "down": "A person standing at a high cable, seen from behind, a rope in both hands, lets the rope go forward until the arms are straight, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The feet and tower do not move.",
       "up": "A person standing at a high cable, seen from behind, a rope in both hands, pulls the rope to the face, elbows high and wide, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The feet and tower do not move.",
       "note": "Seen from behind: the safety filter may refuse it, as it did the straight-arm pulldown."
@@ -1348,6 +1338,17 @@
       ],
       "up": "A person swimming front crawl, seen from the side, stretches the far arm out in front as the near arm pulls down under the shoulder, stops exactly there as in the last picture and goes no further. The person stays in the same place in the picture, legs long, and the water line does not move. Exactly two arms and two legs.",
       "note": ""
+    },
+    {
+      "id": "reverse-grip-cable-pushdown",
+      "tier": 1,
+      "blocked": "redraw: the weight stack is at one height in all six drawings, so the bar goes down and nothing comes up",
+      "first": "form-frames/reverse-grip-cable-pushdown/4.webp",
+      "last": "form-frames/reverse-grip-cable-pushdown/1.webp",
+      "aspect": "9:16",
+      "down": "A person standing at a high cable with a short bar held palms up lets the bar rise until the forearms are level with the floor, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "up": "A person standing at a high cable with a short bar held palms up pushes the bar down until the arms are straight, stops exactly there as in the last picture and goes no further. The cable stays taut and straight, and the weight stack moves with it. The upper arms stay by the sides; feet, legs and torso do not move.",
+      "note": "The card's drawing (3) is not the end of the rep; 4 is."
     },
     {
       "id": "plank",

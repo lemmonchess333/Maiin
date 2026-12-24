@@ -1814,7 +1814,7 @@ export const EXERCISES: Exercise[] = [
     equipment: "Machine",
     caloriesPerMinute: 4.5,
     instructions: [
-      "Set the pad on your lower back and hinge forward to about 90°.",
+      "Lean on the forearm rest, back flat, with the pad across your hips.",
       "Place the balls of your feet on the platform, heels hanging.",
       "Rise up onto your toes, squeezing calves hard at the top.",
       "Lower slowly to a deep stretch below the platform.",

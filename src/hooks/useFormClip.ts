@@ -1,29 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  FORM_MOTION_FPS,
-  beatOf,
-  frameAt,
-  placeOf,
-  type FormMotion,
-} from "@/lib/formMotion";
+import { beatOf, frameAt, placeOf, type FormMotion } from "@/lib/formMotion";
 import { sheetPosition } from "@/lib/heroMotion";
+import { useClipVideo } from "@/hooks/useClipVideo";
 import { useOnScreen } from "@/hooks/useOnScreen";
 import { useSheetLoad } from "@/hooks/useSheetLoad";
 
-/** Previous and Next play the few frames between two steps at the clip's
- *  own speed, so a step shows the movement that leads to it. */
-const STEP_FPS = 24;
+/** Previous and Next play the few frames between two steps, so a step
+ *  shows the movement that leads to it: at this pace a whole rep would
+ *  take 1.4 seconds. */
+const STEP_REP_MS = 1400;
 
 interface Options {
   /** Null for a lift that steps through its drawings. */
   motion: FormMotion | null;
-  url: string | null;
+  /** Where a flipbook's image is, for a lift whose rep is one. */
+  sheetUrl: string | null;
   /** Load it: the guide is open. */
   open: boolean;
   /** The rep is playing. */
   playing: boolean;
   slow: boolean;
-  initialBeat: number;
+  /** The position the guide is on. */
+  beat: number;
   /** The position now nearest changed while the rep played by itself. */
   onBeat: (beat: number) => void;
 }
@@ -36,17 +34,25 @@ interface Options {
  */
 export function useFormClip({
   motion,
-  url,
+  sheetUrl,
   open,
   playing,
   slow,
-  initialBeat,
+  beat,
   onBeat,
 }: Options) {
   const ref = useRef<HTMLDivElement>(null);
-  const load = useSheetLoad(url, open && motion !== null);
-  const ready = motion !== null && load === "ready";
+  const sheet = motion?.picture.kind === "sheet" ? motion.picture.sheet : null;
+  const load = useSheetLoad(sheetUrl, open && sheet !== null);
+  const frame = useRef(motion ? motion.beats[beat] : 0);
+  const video = useClipVideo(motion, open, frame);
+  const ready = sheet ? load === "ready" : video.ready;
   const seen = useOnScreen(ref, ready);
+  // While the guide steps through its drawings the clip keeps up with it, so
+  // one that comes late joins at the step on screen.
+  useEffect(() => {
+    if (motion && !ready) frame.current = motion.beats[beat];
+  }, [motion, ready, beat]);
   // Which rest on a position this is, counted from 1, and below 0 between
   // two: each rest draws its picture afresh and waits for it to load, with
   // the clip still showing.
@@ -60,41 +66,69 @@ export function useFormClip({
     []
   );
   const [step, setStep] = useState<{ frames: number } | null>(null);
-  const frame = useRef(motion ? motion.beats[initialBeat] : 0);
   const report = useRef(onBeat);
   useEffect(() => {
     report.current = onBeat;
   }, [onBeat]);
 
+  const { show: showVideo, play: playVideo, frame: videoFrame } = video;
   const show = useCallback(
     (next: number) => {
       if (!motion) return;
-      const { frames } = motion.sheet;
+      const { frames } = motion;
       frame.current = ((next % frames) + frames) % frames;
-      if (ref.current)
+      if (!sheet) showVideo();
+      else if (ref.current)
         ref.current.style.backgroundPosition = sheetPosition(
-          motion.sheet,
+          sheet,
           frame.current
         );
     },
-    [motion]
+    [motion, sheet, showVideo]
   );
 
-  // The layer mounts with the clip, on whatever frame it was left.
+  // A flipbook's layer mounts once it has loaded, on whatever frame it was
+  // left. A video is ready only when it is already on its frame.
   useEffect(() => {
-    if (ready) show(frame.current);
-  }, [ready, show]);
+    if (ready && sheet) show(frame.current);
+  }, [ready, sheet, show]);
 
   const moving = ready && playing && seen;
+  // A video plays itself: this follows it, to say which step it is on.
   useEffect(() => {
-    if (!motion || !ready || (!moving && !step)) return;
+    if (!motion || sheet || !moving || step) return;
+    let request = 0;
+    const from = frame.current;
+    const stop = playVideo(slow ? 0.5 : 1);
+    const tick = () => {
+      const now = videoFrame();
+      if (now !== frame.current) {
+        const before = beatOf(motion, frame.current);
+        frame.current = now;
+        if (now !== from) endRest();
+        const beat = beatOf(motion, now);
+        if (beat !== before) report.current(beat);
+      }
+      request = window.requestAnimationFrame(tick);
+    };
+    request = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(request);
+      stop();
+    };
+  }, [motion, sheet, moving, step, slow, playVideo, videoFrame, endRest]);
+
+  // A flipbook is moved frame by frame, and so is a step in either.
+  useEffect(() => {
+    if (!motion || !ready || !(step || (moving && sheet))) return;
     let request = 0;
     let last: number | null = null;
     let carry = 0;
     let left = step ? Math.abs(step.frames) : Infinity;
     const direction = step && step.frames < 0 ? -1 : 1;
-    const wait =
-      1000 / (step ? STEP_FPS : slow ? FORM_MOTION_FPS / 2 : FORM_MOTION_FPS);
+    const wait = step
+      ? STEP_REP_MS / motion.frames
+      : 1000 / (slow ? motion.fps / 2 : motion.fps);
     const tick = (now: number) => {
       if (last !== null) carry += now - last;
       last = now;
@@ -120,7 +154,7 @@ export function useFormClip({
     };
     request = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(request);
-  }, [motion, ready, moving, step, slow, show, beginRest, endRest]);
+  }, [motion, sheet, ready, moving, step, slow, show, beginRest, endRest]);
 
   /** Rest on a position at once. */
   const restOn = (beat: number) => {
@@ -134,7 +168,7 @@ export function useFormClip({
   const stepTo = (beat: number, direction: 1 | -1) => {
     if (!motion) return;
     if (!ready || !seen) return restOn(beat);
-    const { frames } = motion.sheet;
+    const { frames } = motion;
     const gap = (motion.beats[beat] - frame.current) * direction;
     const between = ((gap % frames) + frames) % frames;
     if (between === 0) return restOn(beat);
@@ -153,8 +187,11 @@ export function useFormClip({
 
   return {
     ref,
-    /** The clip did not load, so the guide steps through its drawings. */
-    failed: load === "failed",
+    /** The video to draw, for a lift whose rep is one. */
+    video: { ref: video.ref, src: video.src },
+    /** The clip did not load or will not play, so the guide steps through
+     *  its drawings. */
+    failed: sheet ? load === "failed" : video.failed,
     ready,
     moving,
     /** This rest on a position, or null between two of them. */

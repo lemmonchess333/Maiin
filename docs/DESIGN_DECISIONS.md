@@ -1142,6 +1142,7 @@ Benchmarked against Runna, Hevy, and Strava:
 - **No cue is shown for half a second.** In the picker, where the step's cue sits under the figure, a moving rep says "Pause or drag to read each step." and a paused one shows the cue.
 - **Only frames somebody has looked at.** The old rule in the code was "never interpolate anatomy". It stands: nothing is drawn between frames in the app, and a flipbook from another angle than its drawings is not used. The deadlift keeps its drawings for that reason.
 - **Reduce Motion** shows the drawings and moves nothing, as before.
+- **STATUS 2026-12-24: smoother.** The owner looked at the first five new lifts beside a smoother version and chose it. A lift made since then is a small video: twice the pictures, 20 a second, in about a third of the size. The lifts from November keep their flipbooks. On an iPhone in Low Power Mode, which refuses a video nobody tapped, the guide steps through its drawings until the first tap.
 
 ### 14al. Light mode is its own theme, and one of each part (owner, 24 December 2026)
 

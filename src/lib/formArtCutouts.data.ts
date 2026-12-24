@@ -492,13 +492,13 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
   "db-flyes": {
     src: "form-art/db-flyes.webp",
     width: 480,
-    height: 312,
+    height: 311,
     keyed: true,
     source: "form-frames/db-flyes/3.webp",
     sourceSha256:
-      "23c05f8cf90a0033a79c196360b6c270b68d1b059751cf7f27062d810c603f52",
-    sha256: "573628bc8281daf307abe63287e5a9887716b9860d02d384fdc4aa03d466b388",
-    floorX: 0.53,
+      "e93d32951601d65bd165f3d7283a17ffe0f24723e7ebde7b23b0a2a345fabe40",
+    sha256: "e9c005314fc21d1c62067c2e727804d7b8814e6d97d2a8b69c18eec5791f6689",
+    floorX: 0.54,
     floorW: 0.86,
   },
   "db-rdl": {
@@ -576,12 +576,12 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
   "decline-db-press": {
     src: "form-art/decline-db-press.webp",
     width: 480,
-    height: 324,
+    height: 323,
     keyed: true,
     source: "form-frames/decline-db-press/1.webp",
     sourceSha256:
-      "4d02cdbe943c6cbd3a7fea9ce5de280a2a2a237bec887f42a99eda80f47eaa0a",
-    sha256: "dd94c60516988747381d4aa021a1a9d1e425870a703b3f03b99b8c687af38af3",
+      "d9c7a0809bc58a86927893d3db23c2d3074a8f70b4b8a69c724dab41730e5af0",
+    sha256: "9accae5df8ddac860252ea74e76933c5e4efe541c73a2bdb6e284c5bc3373e35",
     floorX: 0.14,
     floorW: 0.18,
   },
@@ -624,14 +624,14 @@ export const FORM_ART_CUTOUTS: Record<string, FormArtCutout> = {
   "donkey-calf-raise": {
     src: "form-art/donkey-calf-raise.webp",
     width: 480,
-    height: 342,
+    height: 365,
     keyed: true,
     source: "form-frames/donkey-calf-raise/3.webp",
     sourceSha256:
-      "17b87fc096a43b33912e646aeaceb911d35e502e5f1b384ee96dd4462555b1d6",
-    sha256: "32b3dfd75fc792841aebf3620dd2de584b73febedddf063525935929cc6e1806",
+      "553f586e1048eb32ad952ba56399e283a0b1a9a2d5e17d3107b8fd43dc3c4abd",
+    sha256: "9339db0a5d021db2414205d715831e4dd68ebb3a071710c2e9447c42eaeeebaa",
     floorX: 0.5,
-    floorW: 0.93,
+    floorW: 0.94,
   },
   "dragon-flag": {
     src: "form-art/dragon-flag.webp",
