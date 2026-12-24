@@ -31,10 +31,10 @@ describe("RunStatGrid", () => {
     );
   });
 
-  it("gives a run with no climb three figures, the last across the card", () => {
+  it("stands a run with no climb's three figures in a row, the last across the card where they will not fit", () => {
     render(<RunStatGrid stats={[stats[0], stats[1], stats[3]]} />);
     const calories = screen.getByText("Calories").parentElement!;
-    expect(calories).toHaveClass("col-span-2");
+    expect(calories).toHaveClass("@max-[20em]:col-span-2");
     expect(calories).not.toHaveClass("border-r");
     expect(screen.getByText("Time").parentElement).toHaveClass("border-r");
     expect(screen.queryByText("Elevation gain")).toBeNull();

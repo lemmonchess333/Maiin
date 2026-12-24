@@ -11,6 +11,14 @@ export interface RunStat {
   detail?: { label: string; value: string };
 }
 
+/** The rules between three figures: down their sides in a row, then under
+ *  the first two with the last across the card, then one under another. */
+const THREE_ACROSS = [
+  "border-r @max-[14em]:border-r-0",
+  "border-r @max-[20em]:border-r-0 @max-[14em]:border-t",
+  "@max-[20em]:col-span-2 @max-[20em]:border-t @max-[14em]:col-span-1",
+];
+
 /**
  * A run's numbers as one card of four: a label over each figure, the unit
  * small beside it (DS3). The run detail and the run finish screen both
@@ -34,8 +42,8 @@ export default function RunStatGrid({ stats }: { stats: RunStat[] }) {
           into. Wide-first. A row of three needs 20em. */}
       <div
         className={cn(
-          "grid grid-cols-2 @max-[14em]:grid-cols-1",
-          three && "@min-[20em]:grid-cols-3"
+          "grid @max-[14em]:grid-cols-1",
+          three ? "grid-cols-3 @max-[20em]:grid-cols-2" : "grid-cols-2"
         )}
       >
         {stats.map((stat, i) => {
@@ -44,27 +52,24 @@ export default function RunStatGrid({ stats }: { stats: RunStat[] }) {
             <div
               key={stat.label}
               className={cn(
-                "p-4 @max-[14em]:px-[16px]",
-                three && "@min-[20em]:px-[14px]",
-                lone &&
-                  "col-span-2 @max-[14em]:col-span-1 @min-[20em]:col-span-1",
-                i % 2 === 0 &&
+                "border-border p-4 @max-[14em]:px-[16px]",
+                three && "px-[14px] @max-[20em]:px-4",
+                three && THREE_ACROSS[i],
+                !three && lone && "col-span-2 @max-[14em]:col-span-1",
+                !three &&
+                  i % 2 === 0 &&
                   !lone &&
-                  "border-r border-border @max-[14em]:border-r-0",
-                i >= 2 && "border-t border-border",
-                three &&
-                  i === 1 &&
-                  "@min-[20em]:border-r @min-[20em]:border-border",
-                three && i === 2 && "@min-[20em]:border-t-0",
-                i === 1 && "@max-[14em]:border-t @max-[14em]:border-border"
+                  "border-r @max-[14em]:border-r-0",
+                !three && i >= 2 && "border-t",
+                !three && i === 1 && "@max-[14em]:border-t"
               )}
             >
               <p
                 className={cn(
-                  "text-sm text-muted-foreground",
+                  "text-muted-foreground",
                   // A third of a phone holds "Elevation gain" on one line
                   // at 13px and not at 15.
-                  three && "@min-[20em]:text-xs"
+                  three ? "text-xs @max-[20em]:text-sm" : "text-sm"
                 )}
               >
                 {stat.label}
