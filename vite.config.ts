@@ -7,8 +7,13 @@ import {
   shrinkHeroMotionSheets,
 } from "./scripts/art/shrink-form-frames.ts";
 import { universalLinksPlugin } from "./scripts/ios/universal-links.ts";
-import { firstPaintFontPreloads } from "./scripts/first-paint-fonts.ts";
+import {
+  FIRST_PAINT_FONTS,
+  WEBSITE_FIRST_PAINT_FONTS,
+  firstPaintFontPreloads,
+} from "./scripts/first-paint-fonts.ts";
 import { websiteEntryPlugin } from "./scripts/website/websiteEntry.ts";
+import { websiteStylesPlugin } from "./scripts/website/websiteStyles.ts";
 
 const isCapacitor = process.env.CAPACITOR_BUILD === "true";
 // Firebase Hosting serves troposfit.com from the domain root. Since App1 Q52
@@ -107,7 +112,11 @@ function firstPaintFontsPlugin(): Plugin {
     transformIndexHtml: {
       order: "post",
       handler(_html, ctx) {
-        return firstPaintFontPreloads(Object.keys(ctx.bundle ?? {}), base);
+        return firstPaintFontPreloads(
+          Object.keys(ctx.bundle ?? {}),
+          base,
+          isFirebaseHosting ? WEBSITE_FIRST_PAINT_FONTS : FIRST_PAINT_FONTS
+        );
       },
     },
   };
@@ -207,6 +216,7 @@ export default defineConfig(({ mode }) => ({
     // build's index.html is website.html. Pages and the iPhone app keep
     // the app's index.html.
     websiteEntryPlugin(import.meta.dirname, isFirebaseHosting && !isCapacitor),
+    websiteStylesPlugin(import.meta.dirname, isFirebaseHosting && !isCapacitor),
     shrinkFormFramesPlugin(),
     firstPaintFontsPlugin(),
     react(),
@@ -311,6 +321,10 @@ function chunkFor(id: string) {
   // framer-motion / motion-dom / motion-utils are left unpinned so Rolldown
   // naturally splits `domAnimation` (loaded by MotionRoot) from `domMax`
   // drag/layout projection (loaded only by MotionMaxRoot on Food/Comments).
+  // The native bridge is a chunk of its own: `platform.ts` reaches it from
+  // shared code, and folded into one of those chunks it goes wherever they
+  // go, the website's marketing pages included.
+  if (id.includes("node_modules/@capacitor/core/")) return "capacitor";
   if (id.includes("node_modules/date-fns/")) return "date-fns";
   if (id.includes("node_modules/@zxing/")) return "barcode";
   if (id.includes("node_modules/react-body-highlighter/"))

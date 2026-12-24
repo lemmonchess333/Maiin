@@ -1,0 +1,51 @@
+import type { ReactNode } from "react";
+import { Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export interface Question {
+  /** The address that opens it: `/help#cancel`. */
+  id?: string;
+  q: string;
+  a: ReactNode;
+}
+
+/**
+ * Questions and their answers, the first one open. Each is a <details>,
+ * so it works without a script and the browser's own search finds a word
+ * inside a closed one. One column 760 px wide, which keeps the cross
+ * beside its question.
+ */
+export default function Questions({
+  title,
+  items,
+  children,
+  className,
+}: {
+  title: string;
+  items: readonly Question[];
+  /** Under the last answer: a way to more. */
+  children?: ReactNode;
+  className?: string;
+}) {
+  return (
+    <section className={cn("site-section", className)}>
+      <div className="site-container">
+        <div className="mx-auto max-w-[760px]">
+          <h2 className="site-h2 mb-6 md:mb-8">{title}</h2>
+          <div className="site-questions">
+            {items.map((item, i) => (
+              <details key={item.q} id={item.id} open={i === 0}>
+                <summary>
+                  {item.q}
+                  <Plus className="size-[22px]" aria-hidden="true" />
+                </summary>
+                <div>{item.a}</div>
+              </details>
+            ))}
+          </div>
+          {children && <div className="mt-6">{children}</div>}
+        </div>
+      </div>
+    </section>
+  );
+}

@@ -1,7 +1,7 @@
 import { Camera } from "lucide-react";
 import { PRO_INCLUDES } from "@/components/paywall/proIncludesCopy";
 import AppScreen from "@/website/blocks/AppScreen";
-import ArtHero from "@/website/blocks/ArtHero";
+import PageOpening from "@/website/blocks/PageOpening";
 import Feature from "@/website/blocks/Feature";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
@@ -11,17 +11,6 @@ import { sitePageHead, usePageHead } from "@/website/usePageHead";
 
 /** The food drawings the diary uses, from public/food-art/ (192 px, so
  *  shown at 96 px or less). */
-const FOODS = [
-  "bowl",
-  "eggs",
-  "salad",
-  "protein",
-  "fruit",
-  "bread",
-  "plate",
-  "drink",
-  "grains",
-] as const;
 
 /**
  * troposfit.com/food: the target, logging, Pro's photo logging and what
@@ -32,21 +21,11 @@ export default function Food() {
   usePageHead(sitePageHead(sitePage("food")));
   return (
     <SiteLayout>
-      <ArtHero
-        kicker="Food"
-        kickerClass="text-nutrition-strong"
+      <PageOpening
+        word="Food"
+        tone="food"
         title="Eat for the plan you’re on"
-        lede="Tropos works out a daily calorie target from your weight, height, age and goal, with protein, carbs and fat."
-        light="nutrition"
-        picture={
-          <AppScreen
-            src={foodDay}
-            alt="Tropos’s Food page: 410 calories left of 2,200, protein, carbs and fat left, and the day’s food log."
-            width={786}
-            height={1520}
-            priority
-          />
-        }
+        lede="A daily target with protein, carbs and fat, worked out from your goal and your training week."
       />
 
       <Feature
@@ -58,23 +37,12 @@ export default function Food() {
           "Your usual breakfast in one tap",
         ]}
         picture={
-          <ul
-            className="grid grid-cols-3 gap-4 max-w-[20rem] mx-auto"
-            aria-hidden="true"
-          >
-            {FOODS.map((food) => (
-              <li key={food} className="grid place-items-center aspect-square">
-                <img
-                  src={`/food-art/${food}.webp`}
-                  alt=""
-                  width={80}
-                  height={80}
-                  loading="lazy"
-                  decoding="async"
-                />
-              </li>
-            ))}
-          </ul>
+          <AppScreen
+            src={foodDay}
+            alt="Tropos’s Food page: 410 calories left of 2,200, protein, carbs and fat left, and the day’s food log."
+            width={786}
+            height={1520}
+          />
         }
       >
         <p>Type “two eggs and toast” and Tropos finds the foods.</p>
@@ -119,7 +87,7 @@ export default function Food() {
         </p>
       </Feature>
 
-      <GetTheApp next={{ to: "/social", label: "Next: social" }} />
+      <GetTheApp next={{ to: "/pro", label: "What Pro adds" }} badge />
     </SiteLayout>
   );
 }

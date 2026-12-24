@@ -14,8 +14,8 @@
  * The last block reads the code for every troposfit.com address it builds
  * or names, so an address added later fails here until it is kept.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -88,6 +88,7 @@ vi.mock("@/website/inviterName", () => ({
 }));
 
 import WebsiteRoutes from "@/website/WebsiteRoutes";
+import { WEBSITE_PAGE_MODULES } from "@/website/pageModules";
 import {
   APP_STORE_URL,
   PUBLIC_APP_ORIGIN,
@@ -186,7 +187,7 @@ const KEPT: Kept[] = [
     address: "/support",
     from: "the App Store's Support URL",
     hosting: { kind: "file", file: "support/index.html" },
-    shows: { page: "legal", heading: "Support" },
+    shows: { page: "legal", heading: "What do you need help with?" },
   },
   {
     address: "/privacy/",
@@ -199,14 +200,17 @@ const KEPT: Kept[] = [
     hosting: { kind: "file", file: "lifting/index.html" },
     shows: {
       page: "site",
-      heading: "Strength sessions built around your week",
+      heading: "A lifting plan that remembers your last set",
     },
   },
   {
     address: "/running",
     from: "the website's own pages",
     hosting: { kind: "file", file: "running/index.html" },
-    shows: { page: "site", heading: "From your first 5K to a marathon" },
+    shows: {
+      page: "site",
+      heading: "From your first 5K to your next marathon",
+    },
   },
   {
     address: "/social",
@@ -218,13 +222,19 @@ const KEPT: Kept[] = [
     address: "/pro",
     from: "the website's own pages",
     hosting: { kind: "file", file: "pro/index.html" },
-    shows: { page: "site", heading: "What Pro adds" },
+    shows: {
+      page: "site",
+      heading: "Your plan is free. Pro fits it closer to you.",
+    },
   },
   {
     address: "/about",
     from: "the website's own pages",
     hosting: { kind: "file", file: "about/index.html" },
-    shows: { page: "site", heading: "One plan for lifting, running and food" },
+    shows: {
+      page: "site",
+      heading: "Why lifting, running and food share one plan",
+    },
   },
   {
     address: "/press",
@@ -232,6 +242,136 @@ const KEPT: Kept[] = [
     hosting: { kind: "file", file: "press/index.html" },
     shows: { page: "site", heading: "Writing about Tropos" },
   },
+  {
+    address: "/race-plans",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "race-plans/index.html" },
+    shows: {
+      page: "site",
+      heading: "See the whole plan before you start",
+    },
+  },
+  {
+    address: "/race-plans/first-5k",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "race-plans/first-5k/index.html" },
+    shows: {
+      page: "site",
+      heading: "From a one-minute run to 30 minutes",
+    },
+  },
+  {
+    address: "/race-plans/5k",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "race-plans/5k/index.html" },
+    shows: {
+      page: "site",
+      heading: "An 8-week 5K plan, free from start to finish",
+    },
+  },
+  {
+    address: "/race-plans/10k",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "race-plans/10k/index.html" },
+    shows: {
+      page: "site",
+      heading: "A 10-week 10K plan with two lifts a week",
+    },
+  },
+  {
+    address: "/race-plans/half-marathon",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "race-plans/half-marathon/index.html" },
+    shows: {
+      page: "site",
+      heading: "A 12-week half marathon plan that keeps your lifting",
+    },
+  },
+  {
+    address: "/race-plans/marathon",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "race-plans/marathon/index.html" },
+    shows: {
+      page: "site",
+      heading: "A 16-week marathon plan with two lifts a week",
+    },
+  },
+  {
+    address: "/hybrid",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "hybrid/index.html" },
+    shows: {
+      page: "site",
+      heading: "Lift and run on the same week",
+    },
+  },
+  {
+    address: "/bring-your-history",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "bring-your-history/index.html" },
+    shows: {
+      page: "site",
+      heading: "Bring what you’ve already logged",
+    },
+  },
+  {
+    address: "/tools",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "tools/index.html" },
+    shows: {
+      page: "site",
+      heading: "The sums Tropos does, free to use",
+    },
+  },
+  {
+    address: "/tools/pace-calculator",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "tools/pace-calculator/index.html" },
+    shows: {
+      page: "site",
+      heading: "Your paces from one race",
+    },
+  },
+  {
+    address: "/tools/one-rep-max",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "tools/one-rep-max/index.html" },
+    shows: {
+      page: "site",
+      heading: "Your one-rep max, as a range",
+    },
+  },
+  {
+    address: "/tools/calorie-calculator",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "tools/calorie-calculator/index.html" },
+    shows: {
+      page: "site",
+      heading: "What to eat, before you count anything",
+    },
+  },
+  {
+    address: "/tools/plate-calculator",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "tools/plate-calculator/index.html" },
+    shows: {
+      page: "site",
+      heading: "What goes on the bar",
+    },
+  },
+  {
+    address: "/help",
+    from: "the website's own pages",
+    hosting: { kind: "file", file: "help/index.html" },
+    shows: { page: "legal", heading: "What do you need help with?" },
+  },
+  // The three pages behind the owner's switch, which is off.
+  ...["/pro/buy", "/pro/information", "/account"].map((address): Kept => ({
+    address,
+    from: "nowhere while VITE_WEB_ACCOUNT is off",
+    hosting: { kind: "404" },
+    shows: { page: "notFound" },
+  })),
   {
     address: "/sitemap.xml",
     from: "robots.txt, for search engines",
@@ -299,13 +439,20 @@ const KEPT: Kept[] = [
     address: "/upgrade?checkout=success",
     from: "RevenueCat's Purchase Link return (revenuecat-setup.md Part W)",
     hosting: { kind: "file", file: "pro/index.html" },
-    shows: { page: "site", heading: "What Pro adds", note: /If you just paid/ },
+    shows: {
+      page: "site",
+      heading: "Your plan is free. Pro fits it closer to you.",
+      note: /If you just paid/,
+    },
   },
   {
     address: "/upgrade",
     from: "the web paywall's address",
     hosting: { kind: "file", file: "pro/index.html" },
-    shows: { page: "site", heading: "What Pro adds" },
+    shows: {
+      page: "site",
+      heading: "Your plan is free. Pro fits it closer to you.",
+    },
   },
   {
     address: "/upgrade/",
@@ -618,6 +765,14 @@ describe("the app's account addresses stay out of search", () => {
 });
 
 describe("the website's page at each address", () => {
+  // Each page is a file of its own: fetched here, so no test's wait for a
+  // headline is a wait for a file.
+  beforeAll(async () => {
+    await Promise.all(
+      Object.values(WEBSITE_PAGE_MODULES).map((load) => load())
+    );
+  }, 60_000);
+
   const shown = KEPT.filter((k) => k.shows);
 
   it.each(shown)("$address", async ({ address, shows }) => {
@@ -647,7 +802,7 @@ describe("the website's page at each address", () => {
       expect(
         await screen.findByRole("heading", {
           level: 1,
-          name: "There’s no page at this address",
+          name: "That page isn’t here",
         })
       ).toBeInTheDocument();
       expect(
@@ -712,7 +867,7 @@ describe("the website's page at each address", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Your training and food, planned together",
+        name: "Lifting, running and food, planned as one week",
       })
     ).toBeInTheDocument();
     const badge = screen.getByRole("link", {
@@ -738,15 +893,16 @@ describe("the website's page at each address", () => {
     }
   });
 
-  it("links the legal and support pages from the App Store page", async () => {
+  it("links the legal pages and Help from the App Store page", async () => {
     renderAt("/");
     await screen.findByRole("heading", { level: 1 });
     for (const [name, href] of [
       ["Privacy Policy", "/privacy"],
       ["Terms of Service", "/terms"],
-      ["Support", "/support"],
+      ["Help", "/help"],
     ]) {
-      expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
+      const foot = within(screen.getByRole("contentinfo"));
+      expect(foot.getByRole("link", { name })).toHaveAttribute("href", href);
     }
     // Apple's credit, which its badge rules ask for, iPhone among the marks.
     expect(screen.getByText(/App Store is a service mark of Apple Inc/)).toBe(
@@ -786,14 +942,20 @@ describe("the website's page at each address", () => {
 
     // The app's Pro address opens Pro, which names /pro as itself.
     renderAt("/upgrade?checkout=success");
-    await screen.findByRole("heading", { level: 1, name: "What Pro adds" });
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Your plan is free. Pro fits it closer to you.",
+    });
     expect(head()).toEqual({
       canonical: "https://troposfit.com/pro",
       robots: "noindex",
     });
     cleanup();
     renderAt("/pro");
-    await screen.findByRole("heading", { level: 1, name: "What Pro adds" });
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Your plan is free. Pro fits it closer to you.",
+    });
     expect(head()).toEqual({
       canonical: "https://troposfit.com/pro",
       robots: undefined,

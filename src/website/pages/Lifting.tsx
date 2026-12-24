@@ -1,5 +1,6 @@
 import AppScreen from "@/website/blocks/AppScreen";
-import ArtHero from "@/website/blocks/ArtHero";
+import PageOpening from "@/website/blocks/PageOpening";
+import SportPhoto from "@/website/parts/SportPhoto";
 import Feature from "@/website/blocks/Feature";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
@@ -27,13 +28,21 @@ export default function Lifting() {
   usePageHead(sitePageHead(sitePage("lifting")));
   return (
     <SiteLayout>
-      <ArtHero
-        kicker="Lifting"
-        kickerClass="text-lifting-strong"
-        title="Strength sessions built around your week"
-        lede="2 to 6 sessions a week, split to suit your days: full body, upper and lower, or push, pull and legs. Starting weights come from your bodyweight and experience, in kg or lb."
-        art="/form-art/overhead-press.webp"
-        light="lifting"
+      <PageOpening
+        word="Lifting"
+        tone="lift"
+        title="A lifting plan that remembers your last set"
+        lede="Two to six days a week, over 150 drawn exercises, and your next weights worked out from what you did last time."
+        picture={
+          <SportPhoto
+            name="home-legs-back-squat"
+            alt="A woman under a loaded barbell."
+            sizes="(min-width: 1560px) 1512px, 100vw"
+            focus="50% 30%"
+            priority
+            className="aspect-[4/5] md:aspect-[2/1] xl:aspect-[12/5]"
+          />
+        }
       />
 
       <Feature
@@ -119,7 +128,7 @@ export default function Lifting() {
         </p>
       </Feature>
 
-      <GetTheApp next={{ to: "/running", label: "Next: running" }} />
+      <GetTheApp next={{ to: "/running", label: "Next: running" }} badge />
     </SiteLayout>
   );
 }

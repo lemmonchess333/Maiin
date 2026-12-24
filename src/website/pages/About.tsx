@@ -1,9 +1,8 @@
-import pullUp from "@/assets/welcome/welcome-4-pull-up.webp";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
-import SiteHeadline from "@/website/blocks/SiteHeadline";
+import PageOpening from "@/website/blocks/PageOpening";
 
 /** How Tropos treats the people who use it, each true of the app on main
  *  and said in its own terms (the Privacy Policy, Food9, the league's
@@ -35,35 +34,18 @@ export default function About() {
   usePageHead(sitePageHead(sitePage("about")));
   return (
     <SiteLayout>
-      <section className="site-container grid gap-10 pt-6 pb-14 md:grid-cols-[1.3fr_1fr] md:items-center md:pt-12 lg:pb-20">
-        <div>
-          <p className="site-kicker text-lifting-strong">About</p>
-          <SiteHeadline className="mt-2">
-            One plan for lifting, running and food
-          </SiteHeadline>
-          <div className="site-lede mt-4 space-y-4 text-muted-foreground max-w-[36rem]">
-            <p>
-              A lifting app plans your lifts, a running app plans your runs and
-              a food app counts your calories, and none of them knows about the
-              others.
-            </p>
-            <p>
-              Tropos is one plan for all three: your lifts on the days you
-              choose, your runs fitted around them, and a calorie target for
-              your goal. It is an iPhone app.
-            </p>
-          </div>
-        </div>
-        <img
-          src={pullUp}
-          alt="A woman holding the top of a pull-up."
-          width={1080}
-          height={2340}
-          decoding="async"
-          className="w-full max-w-[18rem] mx-auto aspect-[3/4] object-cover rounded-[28px]"
-          style={{ objectPosition: "50% 30%" }}
-        />
-      </section>
+      <PageOpening
+        title="Why lifting, running and food share one plan"
+        lede={
+          <>
+            A lifting app plans your lifts, a running app plans your runs and a
+            food app counts your calories, and none of them knows about the
+            others. Tropos is one plan for all three: your lifts on the days you
+            choose, your runs fitted around them, and a calorie target for your
+            goal. It is an iPhone app.
+          </>
+        }
+      />
 
       <section className="site-section" aria-labelledby="about-promises">
         <div className="site-container grid gap-8 md:grid-cols-[1fr_1.6fr] md:gap-12">

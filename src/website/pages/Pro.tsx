@@ -1,23 +1,16 @@
 import { useLocation } from "react-router-dom";
 import { CircleCheck } from "lucide-react";
 import { FREE_KEEPS, PRO_INCLUDES } from "@/components/paywall/proIncludesCopy";
-import {
-  PRO_PLANS,
-  TRIAL_DAYS,
-  findPlan,
-  getBilledPriceLine,
-  getRenewalTerms,
-} from "@/lib/proPlans";
-import AppStoreBadge from "@/website/AppStoreBadge";
+import { TRIAL_DAYS } from "@/lib/proPlans";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
 import { normalisePath, sitePage } from "@/website/sitePages";
 import { useLandingContext } from "@/website/useLandingContext";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
 import SiteHeadline from "@/website/blocks/SiteHeadline";
-
-const YEARLY = findPlan(PRO_PLANS, "yearly");
-const MONTHLY = findPlan(PRO_PLANS, "monthly");
+import PriceCard from "@/website/parts/PriceCard";
+import Questions from "@/website/parts/Questions";
+import { WEB_ACCOUNT, WEB_SELLING } from "@/website/switches";
 
 /** Questions a visitor asks before subscribing, answered from the app's
  *  own terms (`proPlans.ts`, `proIncludesCopy.ts`). */
@@ -34,18 +27,23 @@ const QUESTIONS = [
     q: "How do I cancel?",
     a: "In your Apple Account’s subscriptions on your iPhone, at least 24 hours before the current period ends.",
   },
-  {
-    q: "Can I buy Pro on this website?",
-    a: "Not yet. Pro is sold in the Tropos app, through the App Store.",
-  },
-] as const;
+  // Off, the page says nothing about cards; on, the price card does.
+  ...(WEB_ACCOUNT
+    ? []
+    : [
+        {
+          q: "Can I buy Pro on this website?",
+          a: "Not yet. Pro is sold in the Tropos app, through the App Store.",
+        },
+      ]),
+];
 
 /**
  * troposfit.com/pro: what Pro adds, in the Pro page's own list
  * (`PRO_INCLUDES`), what stays free (`FREE_KEEPS`), and the price as the
  * app states it (`PRO_PLANS`, the pound prices the paywall shows until the
- * App Store's arrive). Nothing here sells: the website does not take
- * payment (App1 Q77, option 4).
+ * App Store's arrive). Buying by card is one line on the price card, and
+ * only with the owner's switch (`switches.ts`).
  */
 export default function Pro() {
   const { pathname } = useLocation();
@@ -58,15 +56,15 @@ export default function Pro() {
   const { note } = useLandingContext();
   return (
     <SiteLayout>
-      <section className="site-container grid gap-10 pt-6 pb-14 md:grid-cols-[1.1fr_1fr] md:items-start md:pt-12 lg:pb-24">
+      <section className="site-container grid gap-10 pt-8 pb-14 lg:grid-cols-[1.25fr_1fr] lg:items-start lg:gap-16 lg:pt-14 lg:pb-24">
         <div>
           {note === "checkoutDone" && (
             <div
               role="status"
-              className="mb-4 flex items-start gap-2.5 p-3 rounded-xl bg-card card-shadow text-sm font-medium"
+              className="site-card mb-6 flex items-start gap-3 p-4 text-base"
             >
               <CircleCheck
-                className="size-4 shrink-0 mt-0.5 text-success-strong"
+                className="size-5 shrink-0 mt-0.5 text-success-strong"
                 aria-hidden="true"
               />
               <span>
@@ -74,65 +72,40 @@ export default function Pro() {
               </span>
             </div>
           )}
-          <p className="site-kicker text-lifting-strong">Tropos Pro</p>
-          <SiteHeadline className="mt-2">What Pro adds</SiteHeadline>
-          <p className="site-lede mt-4 text-muted-foreground max-w-[34rem]">
-            Pro reads your meal photos, adapts your calorie target to what you
-            log and weigh, and plans a half marathon or longer. Lifting plans,
-            5K and 10K plans and tracking stay free.
+          <SiteHeadline>
+            Your plan is free. Pro fits it closer to you.
+          </SiteHeadline>
+          <p className="site-lede mt-6 max-w-[32em] text-muted-foreground">
+            Training costs nothing in Tropos. Pro moves your calorie target with
+            your weight, takes race plans past 10K and keeps every chart.
           </p>
-          <div className="mt-5">
-            <AppStoreBadge />
-          </div>
-          <div className="mt-6 border-t border-border/60 pt-5 max-w-[34rem]">
-            <p className="text-lg font-bold">
-              {getBilledPriceLine(YEARLY, true)}
-            </p>
-            <p className="mt-1 text-base text-muted-foreground">
-              Or {MONTHLY.price} {MONTHLY.periodPhrase}. The App Store shows the
-              price in your own currency.
-            </p>
-            <p className="mt-3 text-sm text-muted-foreground">
-              {`The ${TRIAL_DAYS}-day free trial is for new subscribers. ${getRenewalTerms("ios")}`}
-            </p>
-          </div>
         </div>
-        <ul className="border-t border-border/60 divide-y divide-border/60">
-          {PRO_INCLUDES.map((line) => (
-            <li key={line} className="flex gap-3 py-4 text-base">
-              <CircleCheck
-                className="size-5 shrink-0 mt-0.5 text-lifting-strong"
-                aria-hidden="true"
-              />
-              <span>{line}</span>
-            </li>
-          ))}
-        </ul>
+        <PriceCard web={WEB_SELLING} className="w-full max-w-[520px]" />
       </section>
 
-      <section className="site-section" aria-labelledby="pro-questions">
-        <div className="site-container max-w-[48rem]">
-          <h2 id="pro-questions" className="site-h2">
-            Questions
+      <section className="site-white site-section" aria-labelledby="pro-adds">
+        <div className="site-container grid gap-10 lg:grid-cols-[1fr_1.25fr] lg:gap-16">
+          <h2 id="pro-adds" className="site-h2">
+            What Pro adds
           </h2>
-          <div className="mt-6 divide-y divide-border/70 border-y border-border/70">
-            {QUESTIONS.map(({ q, a }) => (
-              <details key={q} className="group">
-                <summary className="flex items-center justify-between gap-4 min-h-[56px] py-3 cursor-pointer list-none text-base font-semibold">
-                  {q}
-                  <span
-                    aria-hidden="true"
-                    className="text-xl leading-none text-muted-foreground transition-transform group-open:rotate-45"
-                  >
-                    +
-                  </span>
-                </summary>
-                <p className="pb-4 text-base text-muted-foreground">{a}</p>
-              </details>
+          <ul>
+            {PRO_INCLUDES.map((line) => (
+              <li
+                key={line}
+                className="flex gap-3 border-t border-border py-4 first:border-0 first:pt-0"
+              >
+                <CircleCheck
+                  className="size-5 shrink-0 mt-0.5"
+                  aria-hidden="true"
+                />
+                <span>{line}</span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       </section>
+
+      <Questions title="Before you pay" items={QUESTIONS} />
 
       <GetTheApp
         title="Try Pro in the app"

@@ -1,0 +1,335 @@
+/* The shared parts (parts/, blocks/). See site.css. */
+
+@layer components {
+  /* ─── CoverWord ────────────────────────────────────────────
+     An outline used as a mask over the tone's colour: no font to wait
+     for, nothing to jump, one file a word. */
+  .site-word {
+    display: block;
+    width: var(--share, 100%);
+    background: currentColor;
+    -webkit-mask: var(--word) 0 0 / 100% 100% no-repeat;
+    mask: var(--word) 0 0 / 100% 100% no-repeat;
+    forced-color-adjust: none;
+  }
+  .site-word[data-tone="lift"] {
+    color: hsl(var(--site-word-lift));
+  }
+  .site-word[data-tone="run"] {
+    color: hsl(var(--site-word-run));
+  }
+  .site-word[data-tone="food"] {
+    color: hsl(var(--site-word-food));
+  }
+  .site-word[data-tone="rest"] {
+    color: hsl(var(--site-word-rest));
+  }
+  .site-word[data-tone="ink"] {
+    color: hsl(var(--foreground));
+  }
+  .site-word[data-tone="white"] {
+    color: #fff;
+  }
+
+  /* ─── TwoTone ──────────────────────────────────────────────── */
+  .site-two-tone {
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+  .site-two-tone b {
+    font-weight: 600;
+    color: hsl(var(--foreground));
+  }
+  .site-two-tone--big {
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  @media (min-width: 1200px) {
+    .site-two-tone--big {
+      font-size: 32px;
+      line-height: 42px;
+    }
+  }
+
+  /* ─── Segmented ────────────────────────────────────────────
+     Native radios under a pill, so the arrow keys, a form and a screen
+     reader all work as they do anywhere. */
+  .site-segmented {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 14px;
+    background: hsl(var(--track-fill));
+  }
+  .site-segmented label {
+    position: relative;
+    display: grid;
+    flex: 1 1 auto;
+    place-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 4px 8px;
+    border-radius: 11px;
+    font-size: 15px;
+    line-height: 20px;
+    text-align: center;
+    color: hsl(var(--foreground));
+    cursor: pointer;
+    transition: background-color var(--site-press) var(--site-ease);
+  }
+  .site-segmented input,
+  .site-choice input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .site-segmented label:has(:checked) {
+    background: hsl(var(--segment-thumb));
+    color: hsl(var(--segment-thumb-foreground));
+    font-weight: 700;
+    box-shadow: var(--ds-shadow-thumb);
+  }
+  :is(.site-segmented label, .site-choice, .site-price-option):has(
+    :focus-visible
+  ) {
+    outline: 2px solid hsl(var(--foreground));
+    outline-offset: 2px;
+  }
+  @media (min-width: 768px) {
+    .site-segmented {
+      display: inline-flex;
+    }
+    .site-segmented label {
+      padding-inline: 18px;
+      font-size: 16px;
+    }
+  }
+
+  /* ─── Choice ───────────────────────────────────────────────
+     Large rows, one picked: a white plate with an ink line round it. */
+  .site-choice {
+    position: relative;
+    display: grid;
+    grid-template-columns: 22px 1fr;
+    gap: 2px 14px;
+    padding: 16px 18px;
+    border-radius: 18px;
+    cursor: pointer;
+    transition: background-color var(--site-press) var(--site-ease);
+  }
+  .site-choice:has(:checked) {
+    background: hsl(var(--card));
+    box-shadow: inset 0 0 0 2px hsl(var(--foreground));
+  }
+  @media (hover: hover) {
+    .site-choice:hover:not(:has(:checked)) {
+      background: hsl(var(--foreground) / 0.05);
+    }
+  }
+  .site-radio {
+    width: 22px;
+    height: 22px;
+    margin-top: 2px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1.5px hsl(var(--control-edge));
+  }
+  .dark .site-radio {
+    box-shadow: inset 0 0 0 1.5px hsl(var(--muted-foreground));
+  }
+  :has(> :checked) > .site-radio {
+    box-shadow: inset 0 0 0 7px hsl(var(--foreground));
+  }
+  @media (forced-colors: active) {
+    .site-radio {
+      border: 1.5px solid;
+    }
+    :has(> :checked) > .site-radio {
+      border-width: 7px;
+    }
+  }
+  .site-tag {
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding-inline: 8px;
+    border-radius: 8px;
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+    font-size: 13px;
+    line-height: 1;
+    font-weight: 700;
+  }
+
+  /* ─── SportPhoto ───────────────────────────────────────────── */
+  .site-photo {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    background: hsl(var(--stage));
+  }
+  .site-photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .site-photo[data-tint]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      var(--tint-from, to left),
+      transparent 35%,
+      hsl(var(--tint) / 0.18) 100%
+    );
+    pointer-events: none;
+  }
+  .site-photo[data-tint="lift"] {
+    --tint: var(--lifting);
+  }
+  .site-photo[data-tint="run"] {
+    --tint: var(--running);
+  }
+  .site-photo[data-tint="food"] {
+    --tint: var(--nutrition);
+  }
+
+  /* ─── Play again ───────────────────────────────────────────── */
+  .site-again {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+    color: hsl(var(--foreground));
+  }
+
+  /* ─── PriceCard ────────────────────────────────────────────── */
+  .site-price {
+    padding: 12px;
+  }
+  .site-price-option {
+    position: relative;
+    display: grid;
+    grid-template-columns: 22px 1fr auto;
+    align-items: baseline;
+    gap: 2px 12px;
+    padding: 16px;
+    border-radius: 18px;
+    box-shadow: inset 0 0 0 1px hsl(var(--border));
+    cursor: pointer;
+  }
+  .site-price-option input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+  .site-price-option > .site-radio {
+    align-self: start;
+  }
+  .site-price-option:has(:checked) {
+    box-shadow: inset 0 0 0 2px hsl(var(--foreground));
+  }
+  .site-price-option + .site-price-option {
+    margin-top: 8px;
+  }
+  /* Both plans' terms are in the page, one drawn, so choosing the other
+     needs no script and moves nothing. */
+  .site-price-terms {
+    display: grid;
+  }
+  .site-price-terms > * {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+  .site-price:has([value="yearly"]:checked) [data-plan="yearly"],
+  .site-price:has([value="monthly"]:checked) [data-plan="monthly"] {
+    visibility: visible;
+  }
+  @media (min-width: 768px) {
+    .site-price {
+      padding: 16px;
+    }
+    .site-price-option {
+      padding: 18px;
+    }
+  }
+
+  /* ─── Questions ────────────────────────────────────────────
+     One column, so the cross sits beside its question. */
+  .site-questions details + details {
+    box-shadow: 0 -1px 0 hsl(var(--foreground) / 0.12);
+  }
+  .site-questions summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    min-height: 68px;
+    padding-block: 14px;
+    font-size: 19px;
+    line-height: 26px;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+  }
+  .site-questions summary::-webkit-details-marker {
+    display: none;
+  }
+  .site-questions summary svg {
+    flex: none;
+    color: hsl(var(--muted-foreground));
+    transition: rotate var(--site-press) var(--site-ease);
+  }
+  .site-questions details[open] summary svg {
+    rotate: 45deg;
+  }
+  .site-questions details > div {
+    padding-bottom: 24px;
+    padding-right: 48px;
+    color: hsl(var(--muted-foreground));
+    text-wrap: pretty;
+  }
+  @media (min-width: 768px) {
+    .site-questions summary {
+      min-height: 76px;
+      font-size: 21px;
+      line-height: 28px;
+    }
+    .site-questions details > div {
+      font-size: 18px;
+      line-height: 28px;
+    }
+  }
+
+  /* ─── GetTheApp ────────────────────────────────────────────── */
+  .site-qr {
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    .site-qr {
+      display: grid;
+      justify-items: center;
+      gap: 14px;
+      width: 208px;
+    }
+    .site-qr img {
+      width: 208px;
+      height: 208px;
+      padding: 20px;
+      border-radius: 28px;
+      background: #fff;
+    }
+  }
+}

@@ -1,0 +1,30 @@
+/* The blocks the product pages were first built from (Feature, AppScreen),
+   kept until each page is rebuilt on the shared parts: a page that no
+   longer uses them no longer loads this. */
+
+/* ─── An app screen ───────────────────────────────────────────
+   A capture of the app as it runs, with its corners rounded as a phone's
+   screen is and a lit edge, and no drawn phone around it: Apple allows
+   its own device images only as it supplies them. */
+.app-screen {
+  display: block;
+  width: 100%;
+  max-width: 20rem;
+  margin-inline: auto;
+  border-radius: 32px;
+  overflow: hidden;
+  background: hsl(var(--card));
+  box-shadow:
+    0 0 0 1px hsl(var(--lift-ink) / 0.12),
+    0 30px 60px -24px hsl(var(--lift-ink) / 0.45);
+}
+@media (min-width: 1024px) {
+  .app-screen {
+    max-width: 24rem;
+  }
+}
+.app-screen img {
+  display: block;
+  width: 100%;
+  height: auto;
+}

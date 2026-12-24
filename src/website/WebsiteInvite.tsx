@@ -9,8 +9,7 @@ import { lookupInviterName } from "@/website/inviterName";
  * says, and the code to copy before installing, because an iPhone does
  * not carry it from the browser into the app (docs/ios-invite-links.md).
  * The words are the signed-out welcome's (`InviteNote`), less its sign-up,
- * on an opaque card (`--stage-raised`) rather than the note's tint, since
- * here it sits over the photographs.
+ * on a card of its own.
  */
 export default function WebsiteInvite({ code }: { code: string }) {
   const [inviter, setInviter] = useState<{
@@ -50,7 +49,7 @@ export default function WebsiteInvite({ code }: { code: string }) {
   };
 
   return (
-    <div className="p-[12px] rounded-xl bg-stage-raised border border-lifting/20 text-sm">
+    <div className="p-[12px] rounded-xl bg-card text-card-foreground card-shadow text-base">
       <div className="flex items-start gap-2.5">
         <UserPlus
           className="size-4 shrink-0 mt-0.5 text-lifting-strong"

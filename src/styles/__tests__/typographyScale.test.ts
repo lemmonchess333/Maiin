@@ -208,6 +208,8 @@ describe("typography scale contracts", () => {
       "features/streaks/medalTextures.ts",
       "styles/archivo-cover.css",
       "styles/components.css",
+      // The website's name for a session, in the app's own cover face.
+      "website/styles/site.css",
     ]);
     const SETS_IT =
       /["']@fontsource-variable\/archivo|["']@\/styles\/archivo-cover|["']Archivo (?:Variable|Cover)["']|--font-arena/;

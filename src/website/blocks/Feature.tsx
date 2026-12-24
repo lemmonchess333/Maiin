@@ -1,3 +1,4 @@
+import "@/website/blocks/blocks.css";
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 
@@ -25,7 +26,7 @@ export default function Feature({
   checkClass?: string;
 }) {
   return (
-    <section className="site-section">
+    <section className="site-section site-section--join">
       <div
         className={
           picture

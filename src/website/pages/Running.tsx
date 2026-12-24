@@ -1,5 +1,6 @@
 import AppScreen from "@/website/blocks/AppScreen";
-import ArtHero from "@/website/blocks/ArtHero";
+import PageOpening from "@/website/blocks/PageOpening";
+import SportPhoto from "@/website/parts/SportPhoto";
 import Feature from "@/website/blocks/Feature";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
@@ -20,13 +21,21 @@ export default function Running() {
   usePageHead(sitePageHead(sitePage("running")));
   return (
     <SiteLayout>
-      <ArtHero
-        kicker="Running"
-        kickerClass="text-running-strong"
-        title="From your first 5K to a marathon"
-        lede="Race plans built back from race day through base, build and taper, around the days you lift. Or runs with no race at all."
-        art="/form-art/run-fast.webp"
-        light="running"
+      <PageOpening
+        word="Running"
+        tone="run"
+        title="From your first 5K to your next marathon"
+        lede="Pick a distance and a date. Tropos builds the weeks back from it, sets your paces from a run you’ve already done, and fits your lifting around them."
+        picture={
+          <SportPhoto
+            name="home-run-city-night"
+            alt="Two women running at night, the city’s lights behind them."
+            sizes="(min-width: 1560px) 1512px, 100vw"
+            focus="50% 30%"
+            priority
+            className="aspect-[4/5] md:aspect-[2/1] xl:aspect-[12/5]"
+          />
+        }
       />
 
       <Feature
@@ -106,7 +115,10 @@ export default function Running() {
         </p>
       </Feature>
 
-      <GetTheApp next={{ to: "/food", label: "Next: food" }} />
+      <GetTheApp
+        next={{ to: "/race-plans", label: "See the race plans" }}
+        badge
+      />
     </SiteLayout>
   );
 }

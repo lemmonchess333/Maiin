@@ -15,14 +15,14 @@ import liftDay from "@/website/screens/lift-day.webp";
 import trainRun from "@/website/screens/train-run.webp";
 import { sitePage } from "@/website/sitePages";
 import { sitePageHead, usePageHead } from "@/website/usePageHead";
-import SiteHeadline from "@/website/blocks/SiteHeadline";
+import PageOpening from "@/website/blocks/PageOpening";
 
 /** The paragraph to quote, short and long, in the App Store listing's
  *  words (docs/app-store/listing.md). */
 const SHORT =
   "Tropos is an iPhone app that plans lifting, running and food together. It builds a weekly plan of lift sessions and runs around the days you can train, and works out a daily calorie target from your numbers.";
 const LONG = [
-  "Tell Tropos your goal, the days you can train, your equipment and your experience. It plans lift sessions for those days, fits your runs around them, and suggests the next step from what you log: each lift starts from what you did last time, and race plans for 5K to marathon are built back from race day through base, build and taper.",
+  "Tell Tropos your goal, the days you can train, your equipment and your experience. It plans lift sessions for those days, fits your runs around them, and suggests the next step from what you log: each lift starts from what you did last time, and race plans for 5K to marathon are built back from race day.",
   "Food is logged by typing a meal, searching or scanning a barcode, against a daily calorie target with protein, carbs and fat. People share sessions with their followers, train together in Circles of up to 8, and join challenges, Spaces for races and a weekly league scored against their own plan. Tropos Pro adds photo food logging, a calorie target that adapts to what you log and weigh, and plans for a half marathon or longer.",
 ];
 
@@ -126,16 +126,10 @@ export default function Press() {
   usePageHead(sitePageHead(sitePage("press")));
   return (
     <SiteLayout>
-      <section className="site-container pt-6 pb-10 md:pt-12">
-        <p className="site-kicker text-lifting-strong">Press kit</p>
-        <SiteHeadline className="mt-2 max-w-[40rem]">
-          Writing about Tropos
-        </SiteHeadline>
-        <p className="site-lede mt-4 text-muted-foreground max-w-[40rem]">
-          The facts, a paragraph to quote, the logo and the app’s screens. Use
-          them as they are; ask if you need something else.
-        </p>
-      </section>
+      <PageOpening
+        title="Writing about Tropos"
+        lede="The facts, a paragraph to quote, the logo and the app’s screens. Use them as they are; ask if you need something else."
+      />
 
       <section className="site-section" aria-labelledby="press-facts">
         <div className="site-container grid gap-10 md:grid-cols-2">

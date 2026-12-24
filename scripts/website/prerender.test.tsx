@@ -23,18 +23,36 @@ function textOf(html: string): string {
 }
 
 const HEADINGS: Record<string, string> = {
-  home: "Your training and food, planned together",
-  lifting: "Strength sessions built around your week",
-  running: "From your first 5K to a marathon",
+  home: "Lifting, running and food, planned as one week",
+  lifting: "A lifting plan that remembers your last set",
+  running: "From your first 5K to your next marathon",
   food: "Eat for the plan you’re on",
   social: "Train with the people you know",
-  pro: "What Pro adds",
-  about: "One plan for lifting, running and food",
+  pro: "Your plan is free. Pro fits it closer to you.",
+  racePlans: "See the whole plan before you start",
+  first5k: "From a one-minute run to 30 minutes",
+  plan5k: "An 8-week 5K plan, free from start to finish",
+  plan10k: "A 10-week 10K plan with two lifts a week",
+  planHalf: "A 12-week half marathon plan that keeps your lifting",
+  planMarathon: "A 16-week marathon plan with two lifts a week",
+  hybrid: "Lift and run on the same week",
+  history: "Bring what you’ve already logged",
+  tools: "The sums Tropos does, free to use",
+  toolPace: "Your paces from one race",
+  toolMax: "Your one-rep max, as a range",
+  toolCalories: "What to eat, before you count anything",
+  toolPlates: "What goes on the bar",
+  help: "What do you need help with?",
+  about: "Why lifting, running and food share one plan",
   press: "Writing about Tropos",
-  support: "Support",
+  support: "What do you need help with?",
   privacy: "Privacy Policy",
   terms: "Terms of Service",
 };
+
+/** Pages people come to for an answer rather than the app: Apple's badge
+ *  is not on them, and the header's button still leads there. */
+const NO_BADGE = new Set(["help", "support", "privacy", "terms"]);
 
 describe("each page drawn at build time", () => {
   it.each(SITE_PAGES)("$path", async (page) => {
@@ -47,10 +65,9 @@ describe("each page drawn at build time", () => {
     expect(html).toContain('aria-label="Main"');
     expect(html).toContain("App Store is a service mark of Apple Inc.");
     // Every website page leads to the App Store, with Apple's badge once
-    // (its rules: one badge per layout). The app's legal pages carry none.
+    // (its rules: one badge per layout), but for the pages of answers.
     const badges = html.match(/alt="Download on the App Store"/g) ?? [];
-    const legal = ["support", "privacy", "terms"].includes(page.key);
-    expect(badges).toHaveLength(legal ? 0 : 1);
+    expect(badges).toHaveLength(NO_BADGE.has(page.key) ? 0 : 1);
     expect(html).toContain(`href="${APP_STORE_URL}"`);
     // Every picture it names from public/ ships with the website, which
     // carries only the files it uses (`WEBSITE_PUBLIC_ART`).
@@ -65,20 +82,36 @@ describe("each page drawn at build time", () => {
 
   it("draws the 404 for an address that is not a page", async () => {
     const html = await renderPage("/404");
-    expect(textOf(html)).toContain("There’s no page at this address");
-    expect(html.match(/alt="Download on the App Store"/g)).toHaveLength(1);
+    expect(textOf(html)).toContain("That page isn’t here");
+    expect(html).toContain(`href="${APP_STORE_URL}"`);
+    expect(html.match(/<h1[^>]*>/g)).toHaveLength(1);
   });
 
-  it.each(
-    SITE_PAGES.filter((p) => !["privacy", "terms", "support"].includes(p.key))
-  )("$path speaks in the house voice", async (page) => {
-    const text = textOf(await renderPage(page.path));
-    // No exclamation marks in everyday text, no em dash rhythm, the
-    // app's apostrophe (CODING_STANDARDS, house voice).
-    expect(text).not.toMatch(/!/);
-    expect(text).not.toMatch(/—/);
-    expect(text).not.toMatch(/[A-Za-z]'[A-Za-z]/);
-    // None of the words the house voice rules out.
-    expect(text).not.toMatch(/\b(unlock|elevate|seamless|journey)\b/i);
-  });
+  it.each(SITE_PAGES.filter((p) => !["privacy", "terms"].includes(p.key)))(
+    "$path speaks in the house voice",
+    async (page) => {
+      // A product's name keeps its mark: "Lose It!".
+      const text = textOf(await renderPage(page.path)).replaceAll(
+        "Lose It!",
+        "Lose It"
+      );
+      // No exclamation marks in everyday text, no em dash rhythm, the
+      // app's apostrophe (CODING_STANDARDS, house voice).
+      expect(text).not.toMatch(/!/);
+      expect(text).not.toMatch(/—/);
+      expect(text).not.toMatch(/[A-Za-z]'[A-Za-z]/);
+      // None of the words the house voice rules out.
+      expect(text).not.toMatch(/\b(unlock|elevate|seamless|journey)\b/i);
+      // Nor what the site never says (its design, "Never on the site"): the
+      // weeks before a race, voices as if a person had recorded them, the
+      // example runner as a woman or a man, and three claims the app does
+      // not make. "As the paces ease" is the race day card's own line.
+      const said = text.replaceAll("the paces ease", "");
+      expect(said).not.toMatch(/\btaper|\beas(e|es|ing)\b (off|down|back)/i);
+      expect(said).not.toMatch(/recorded coach|recorded voices/i);
+      expect(said).not.toMatch(/\b(she|her|hers|he|him|his)\b/i);
+      expect(said).not.toMatch(/\b(sync|syncs|synced|unlimited)\b/i);
+      expect(said).not.toMatch(/couch to 5k|prevents? injur/i);
+    }
+  );
 });

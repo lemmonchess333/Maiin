@@ -15,7 +15,12 @@ import { prerenderToNodeStream } from "react-dom/static";
 import { StaticRouter } from "react-router-dom";
 import WebsiteRoutes from "@/website/WebsiteRoutes";
 
-export { NOT_FOUND_TITLE, SITE_PAGES, canonicalUrl } from "@/website/sitePages";
+export {
+  NOT_FOUND_TITLE,
+  PAGE_ALIASES,
+  SITE_PAGES,
+  canonicalUrl,
+} from "@/website/sitePages";
 
 /**
  * The HTML inside `#root` for the page at `path`. A page that throws while
