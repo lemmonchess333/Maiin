@@ -163,6 +163,87 @@ export async function cutOut(file: string): Promise<{
   return { rgba: data, width: w, height: h, keyed: true };
 }
 
+/** Black this deep is the backdrop showing through: the drawings' own
+ *  darkest kit, a rubber foot or a pad in shade, is lighter. */
+const HOLE_MAX = 6;
+/** The smallest hole worth clearing, in pixels of the 480 px cut-out. */
+const HOLE_MIN = 60;
+const HOLE_GROW = 2;
+
+/**
+ * Clears, in place, the backdrop still showing through small gaps in a
+ * drawing: between an arm and the ribs, inside a trap bar, behind a cable
+ * stack. `cutOut` leaves them, because the 3 px erosion that spares a dark
+ * line inside the figure also spares a gap narrower than its 1,200 px
+ * region. On the dark stage they were invisible; on a white card each was
+ * a black hole. Pure black in one piece is asked for instead of an
+ * erosion, so lines and shadows stay.
+ *
+ * `scale` is the cut-out's size over this image's, as the smallest hole is
+ * counted in the cut-out's pixels. Returns how many pixels were cleared.
+ */
+export function clearEnclosedBlack(
+  rgba: Uint8Array,
+  w: number,
+  h: number,
+  scale: number
+): number {
+  const n = w * h;
+  const black = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = i * 4;
+    black[i] =
+      rgba[p + 3] > 200 &&
+      Math.max(rgba[p], rgba[p + 1], rgba[p + 2]) <= HOLE_MAX
+        ? 1
+        : 0;
+  }
+  const holes = bigRegions(black, w, h, HOLE_MIN / (scale * scale));
+  // The same soft edge the backdrop's own cut leaves.
+  const near = squareFilter(holes, w, h, HOLE_GROW, "max");
+  let cleared = 0;
+  for (let i = 0; i < n; i++) {
+    if (!near[i]) continue;
+    const p = i * 4;
+    const lum = Math.max(rgba[p], rgba[p + 1], rgba[p + 2]);
+    const alpha = Math.min(
+      255,
+      Math.max(0, Math.round(((lum - HOLE_MAX) * 255) / (EDGE_RAMP - HOLE_MAX)))
+    );
+    if (alpha < rgba[p + 3]) rgba[p + 3] = alpha;
+    if (holes[i]) cleared++;
+  }
+  return cleared;
+}
+
+/** Where a cut-out meets the ground, as shares of its width: the middle of
+ *  its lowest twentieth, and how wide that is. */
+export function floorOf(
+  rgba: Uint8Array,
+  w: number,
+  h: number
+): { floorX: number; floorW: number } {
+  const solid = (x: number, y: number) => rgba[(y * w + x) * 4 + 3] > 128;
+  let bottom = h - 1;
+  const rowIsEmpty = (y: number) => {
+    for (let x = 0; x < w; x++) if (solid(x, y)) return false;
+    return true;
+  };
+  while (bottom > 0 && rowIsEmpty(bottom)) bottom--;
+  let x0 = w;
+  let x1 = 0;
+  for (let y = Math.max(0, bottom - Math.round(h / 20)); y <= bottom; y++)
+    for (let x = 0; x < w; x++)
+      if (solid(x, y)) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+      }
+  const share = (value: number) => Math.round((value / w) * 100) / 100;
+  return x1 < x0
+    ? { floorX: 0.5, floorW: 0.5 }
+    : { floorX: share((x0 + x1 + 1) / 2), floorW: share(x1 - x0 + 1) };
+}
+
 /** Bounding box of pixels with visible alpha, padded and clamped. */
 export function contentBox(rgba: Buffer, w: number, h: number) {
   let x0 = w;
@@ -194,25 +275,47 @@ export function contentBox(rgba: Buffer, w: number, h: number) {
 /** The card cut-out of one drawing, as a transparent WebP. */
 export async function cutoutWebp(
   file: string,
-  /** Run over the keyed RGBA before it is cropped and encoded: the run
-   *  poses' recolour (recolour.ts). */
-  transform?: (rgba: Buffer) => void
+  /** Run over the keyed RGBA before it is cropped and encoded: a recolour
+   *  (recolour.ts), and the clearing of what the key left behind.
+   *  `scale` is the cut-out's size over this image's. */
+  transform?: (
+    rgba: Buffer,
+    size: { width: number; height: number; scale: number }
+  ) => void
 ): Promise<{
   webp: Buffer;
   width: number;
   height: number;
   keyed: boolean;
+  floorX: number;
+  floorW: number;
 }> {
   const { rgba, width, height, keyed } = await cutOut(file);
-  transform?.(rgba);
+  const first = contentBox(rgba, width, height);
+  transform?.(rgba, {
+    width,
+    height,
+    scale: Math.min(1, LONG_SIDE / Math.max(first.width, first.height)),
+  });
   const box = contentBox(rgba, width, height);
   const scale = Math.min(1, LONG_SIDE / Math.max(box.width, box.height));
   const outW = Math.round(box.width * scale);
   const outH = Math.round(box.height * scale);
-  const webp = await sharp(rgba, { raw: { width, height, channels: 4 } })
+  const small = await sharp(rgba, { raw: { width, height, channels: 4 } })
     .extract(box)
     .resize(outW, outH, { kernel: "lanczos3" })
+    .raw()
+    .toBuffer();
+  const webp = await sharp(small, {
+    raw: { width: outW, height: outH, channels: 4 },
+  })
     .webp({ quality: 82, alphaQuality: 90, effort: 6 })
     .toBuffer();
-  return { webp, width: outW, height: outH, keyed };
+  return {
+    webp,
+    width: outW,
+    height: outH,
+    keyed,
+    ...floorOf(small, outW, outH),
+  };
 }
