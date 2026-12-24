@@ -1,3 +1,4 @@
+import { LockOpen } from "lucide-react";
 import { localDateString } from "@/lib/dateHelpers";
 import {
   isRecoveryRunDay,
@@ -58,12 +59,16 @@ import {
   ACTIVITY_TYPES,
   buildLaunchConfig,
   buildTileConfig,
+  configForCoachedRun,
   heatLongSwapConfig,
   heatSwapConfig,
   withoutPaceTargets,
 } from "../components/run/runConfigDefaults";
 import RunSetupSkeleton from "../components/run/RunSetupSkeleton";
-import { HUD_DESTRUCTIVE } from "../components/run/runHudTypography";
+import {
+  HUD_DESTRUCTIVE,
+  heroFontSize,
+} from "../components/run/runHudTypography";
 import RunResumePrompt from "../components/run/RunResumePrompt";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -134,6 +139,7 @@ import {
   coachVoiceOf,
   type CoachVoice,
 } from "@/lib/coachVoice";
+import { coachedRunOf, type CoachedRun } from "@/lib/coachedRun";
 import { PHONE_VOICE_RATE } from "@/lib/phoneVoice";
 import { isWatchRunLocallyDisabled } from "@/lib/connectedTrainingPrefs";
 import {
@@ -429,6 +435,8 @@ export default function Run() {
   const [locked, setLocked] = useState(false);
   /** Bumped by a tap on the map: RunBottomSheet rises to full. */
   const [panelExpandRequest, setPanelExpandRequest] = useState(0);
+  /** How much of the map the run panel covers, in px. */
+  const [panelCover, setPanelCover] = useState(0);
   const unlockButtonRef = useRef<HTMLButtonElement>(null);
   const lastLockTapRef = useRef(0);
   useEffect(() => {
@@ -548,6 +556,7 @@ export default function Run() {
   const [launchPlace, setLaunchPlace] = useState<"outdoor" | "treadmill">(
     "outdoor"
   );
+  const [launchCoached, setLaunchCoached] = useState<CoachedRun | null>(null);
   // Run32 steps 2 & 3: discover raceable routes before Start (at the start of
   // a repeated route, from "Run this route again", or past editions of today's
   // catalogue race compared by distance splits), then track live ahead/behind
@@ -814,6 +823,8 @@ export default function Run() {
   const [coachPicked, setCoachPicked] = useState<CoachVoice | null>(null);
   const [coachAsk, setCoachAsk] = useState<RunConfig | null>(null);
   const coachVoice = coachPicked ?? chosenCoachVoice(profile?.coachVoice);
+  // A guided run: the coach talks the whole run through.
+  const coachedRun = coachedRunOf(runConfig?.coachedRun);
   const audioCues = useAudioCues(
     runConfig?.audioCues ?? true,
     runConfig?.audioCueFrequency ?? "every_km",
@@ -822,6 +833,7 @@ export default function Run() {
       voiceRate: runConfig?.voiceRate ?? PHONE_VOICE_RATE,
       voice: coachVoiceOf(coachVoice),
       variantSeed: cueSeed,
+      coached: coachedRun !== null,
     }
   );
   // STRUCT-SESS-02: ONE structure source for the in-run player — the
@@ -2228,6 +2240,13 @@ export default function Run() {
     activeGhost,
   ]);
 
+  // A guided run's lines, on the run's clock: after the cues above, which
+  // they give way to, and still while the run is paused.
+  useEffect(() => {
+    if (phase !== "active" || !coachedRun) return;
+    audioCues.checkCoachedRun(coachedRun, clockSeconds(), gps.distance);
+  }, [phase, coachedRun, audioCues, clockSeconds, timer.elapsed, gps.distance]);
+
   // Live Activity (lock screen / Dynamic Island) — mirrors the HUD stats
   // for outdoor GPS runs. Same rolling-pace source as RunBottomSheet, so
   // the lock screen can never disagree with the in-app display. The seam
@@ -2239,13 +2258,15 @@ export default function Run() {
     if (phase !== "active" && phase !== "paused") return;
     const paceS = currentRollingPaceSec;
     // The card names the session the run was started as, or its type.
-    const name = runInProgressName({
-      metadata: runConfig?.planMetadata,
-      launch: { templateId: launchWorkout?.id, racePace: launchRacePace },
-      unit,
-      typeName: ACTIVITY_TYPES.find((a) => a.type === runConfig?.activityType)
-        ?.name,
-    });
+    const name =
+      coachedRun?.name ??
+      runInProgressName({
+        metadata: runConfig?.planMetadata,
+        launch: { templateId: launchWorkout?.id, racePace: launchRacePace },
+        unit,
+        typeName: ACTIVITY_TYPES.find((a) => a.type === runConfig?.activityType)
+          ?.name,
+      });
     const isPaused = phase === "paused" || autoPaused;
     const data = {
       distance: distanceLabel(gps.distance, unit),
@@ -2266,6 +2287,7 @@ export default function Run() {
     currentRollingPaceSec,
     unit,
     runConfig,
+    coachedRun,
     launchWorkout,
     launchRacePace,
   ]);
@@ -2973,7 +2995,7 @@ export default function Run() {
     return (
       // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- keyboard and assistive technology unlock through the focused Unlock run controls button inside
       <div
-        className="fixed inset-0 z-50 flex flex-col items-center justify-center touch-manipulation select-none pl-[var(--safe-left)] pr-[var(--safe-right)]"
+        className="fixed inset-0 z-50 flex flex-col items-center touch-manipulation select-none pl-[var(--safe-left)] pr-[var(--safe-right)]"
         style={{ backgroundColor: THEME.bg }}
         onClick={handleLockSurfaceClick}
         onDoubleClick={unlockScreen}
@@ -2983,43 +3005,41 @@ export default function Run() {
             {recoveryNotice}
           </div>
         )}
-        <div className="size-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-8">
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="rgba(255,255,255,0.3)"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        {/* The run's own figures, dimmed, where they were: the time big, the
+            distance under it. The way out is where Pause was. */}
+        <div className="flex flex-1 flex-col items-center justify-center">
+          <p
+            className="font-figure font-bold tabular-nums tracking-tight text-white/75"
+            style={{
+              fontSize: heroFontSize(timer.formatTime(timer.elapsed)),
+              lineHeight: 0.9,
+            }}
           >
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-          </svg>
-        </div>
-        <p className="text-5xl font-figure tabular-nums text-white/75 font-bold">
-          {timer.formatTime(timer.elapsed)}
-        </p>
-        <p className="text-2xl font-figure tabular-nums text-white/65 mt-3">
-          {/* In the reader's unit, as the sheet under it reads: this said
+            {timer.formatTime(timer.elapsed)}
+          </p>
+          <p
+            className="mt-4 font-figure font-bold tabular-nums text-white/65"
+            style={{ fontSize: "clamp(24px, 7.6vw, 32px)" }}
+          >
+            {/* In the reader's unit, as the sheet under it reads: this said
               "km" over a kilometre figure to a runner who reads miles. */}
-          {distanceValue(
-            requiresManualDistance(runConfig)
-              ? treadmillDistance
-              : gps.distance,
-            unit,
-            2
-          )}{" "}
-          <span className="font-sans text-sm font-medium">
-            {distanceUnitLabel(unit)}
-          </span>
-        </p>
-        <div className="mt-12 flex flex-col items-center gap-2">
+            {distanceValue(
+              requiresManualDistance(runConfig)
+                ? treadmillDistance
+                : gps.distance,
+              unit,
+              2
+            )}{" "}
+            <span className="font-sans text-sm font-medium">
+              {distanceUnitLabel(unit)}
+            </span>
+          </p>
+        </div>
+        <div className="w-full px-[20px] pb-[calc(16px+var(--safe-bottom))]">
           <RunControlButton
             ref={unlockButtonRef}
-            size="sm"
-            aria-label="Unlock run controls"
+            aria-label="Double-tap to unlock run controls"
+            label="Double-tap to unlock"
             onClick={(event) => {
               // Keyboard and assistive technology activate a button with
               // detail zero. Pointer taps bubble to the surface double-tap
@@ -3028,26 +3048,8 @@ export default function Run() {
                 unlockScreen();
               }
             }}
-            icon={
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="text-white"
-              >
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                <path d="M7 11V7a5 5 0 0 1 9.9-1" />
-              </svg>
-            }
+            icon={<LockOpen className="size-5" />}
           />
-          {/* Still: a hint that pulsed for as long as the screen stayed
-              locked, a whole run, was motion with nothing to say. */}
-          <p className="text-white/60 text-xs">Double-tap to unlock</p>
         </div>
       </div>
     );
@@ -3228,9 +3230,12 @@ export default function Run() {
                    flag re-renders whichever fast surface opened this one;
                    `launchShoeId` lives on this page rather than in the
                    modal, so a shoe picked before the detour survives it. */
-                  onCancel={() =>
-                    forceModal ? setForceModal(false) : leaveSetup()
-                  }
+                  coached={launchCoached}
+                  onCancel={(coached) => {
+                    setLaunchCoached(coached);
+                    if (forceModal) setForceModal(false);
+                    else leaveSetup();
+                  }}
                   programContext={planDecision.strip}
                   sessionName={
                     launchWorkout
@@ -3239,7 +3244,7 @@ export default function Run() {
                   }
                   heat={setupHeat}
                   onShoeChange={setLaunchShoeId}
-                  phoneVoice={coachVoice === "phone"}
+                  coachVoice={coachVoice}
                   savedPreferences={{
                     autoPause: true,
                     audioCues: profile?.audioCues !== false,
@@ -3274,14 +3279,20 @@ export default function Run() {
                 gpsPermission={gps.permissionState}
                 targetRoute={previewRoute}
                 ghostOffer={ghostOfferCard}
+                coached={launchCoached}
+                onCoachedChange={setLaunchCoached}
+                coachVoice={coachVoice}
                 onPickType={(type, pickedPlace) => {
-                  const base = buildTileConfig(
+                  const tile = buildTileConfig(
                     type,
                     paceTable,
                     planDecision.metadata,
                     profile?.audioCues !== false,
                     launchShoeId
                   );
+                  const base = launchCoached
+                    ? configForCoachedRun(tile, launchCoached)
+                    : tile;
                   const place =
                     pickedPlace ??
                     (launchPlace === "treadmill" ? "treadmill" : undefined);
@@ -3525,6 +3536,7 @@ export default function Run() {
               )}
               <TreadmillMode
                 mode={isTreadmillRun(runConfig) ? "treadmill" : "manual"}
+                name={coachedRun?.name}
                 elapsed={timer.elapsed}
                 formatTime={timer.formatTime}
                 isPaused={phase === "paused"}
@@ -3604,6 +3616,7 @@ export default function Run() {
                 onMapTap={() => setPanelExpandRequest((n) => n + 1)}
                 interactive={true}
                 liveControls={true}
+                coveredBottom={panelCover}
                 distanceMarkers={true}
                 markerUnit={unit}
                 targetRoute={targetRoute ?? undefined}
@@ -3754,6 +3767,7 @@ export default function Run() {
               </div>
 
               <RunBottomSheet
+                onCoverChange={setPanelCover}
                 expandRequest={panelExpandRequest}
                 elapsed={timer.elapsed}
                 distance={currentDistance}
@@ -3805,6 +3819,7 @@ export default function Run() {
                     />
                   ) : undefined
                 }
+                name={coachedRun?.name}
                 weightKg={profile?.weightKg || 70}
                 uid={user?.uid}
                 bpm={hr.bpm}

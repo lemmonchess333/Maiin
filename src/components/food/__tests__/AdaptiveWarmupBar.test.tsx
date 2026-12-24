@@ -27,4 +27,44 @@ describe("AdaptiveWarmupBar", () => {
     rerender(<AdaptiveWarmupBar fraction={1.5} stalled={false} />);
     expect(screen.getByText("100%")).toBeTruthy();
   });
+
+  it("says the one thing it is waiting for, and never a count of it", () => {
+    const { rerender } = render(
+      <AdaptiveWarmupBar fraction={0} stalled={false} need="firstWeighIn" />
+    );
+    const lines = {
+      firstWeighIn: "It starts with a weigh-in.",
+      weighIns: "It needs more weigh-ins, a few a week.",
+      food: "It needs food logged on more days.",
+      time: "Keep logging. It takes about two weeks.",
+    } as const;
+    for (const [need, line] of Object.entries(lines)) {
+      rerender(
+        <AdaptiveWarmupBar
+          fraction={0.4}
+          stalled={false}
+          need={need as keyof typeof lines}
+        />
+      );
+      expect(screen.getByText(line)).toBeTruthy();
+      // The window slides, so a count would go down by itself (Nutr2 Q2).
+      expect(line).not.toMatch(/\d/);
+    }
+  });
+
+  it("keeps the stalled words, with the action still beside them", () => {
+    render(
+      <AdaptiveWarmupBar
+        fraction={0.6}
+        stalled
+        need="weighIns"
+        action={<button type="button">Weigh in</button>}
+      />
+    );
+    expect(
+      screen.getByText("Keep logging meals and weigh-ins to keep learning.")
+    ).toBeTruthy();
+    expect(screen.queryByText(/more weigh-ins/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Weigh in" })).toBeTruthy();
+  });
 });

@@ -10,7 +10,14 @@
  * See spec `spec-run-fast-launch.md` §12.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import {
+  act,
+  render,
+  screen,
+  cleanup,
+  fireEvent,
+  within,
+} from "@testing-library/react";
 import HoldToFinishButton from "../HoldToFinishButton";
 
 vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
@@ -161,22 +168,16 @@ describe("Label in Name (WCAG 2.5.3)", () => {
   });
 });
 
-describe("the paused screen's Stop, at the large size", () => {
-  it("takes its own words and draws the ring inside the larger button", () => {
-    render(
-      <HoldToFinishButton
-        onFinish={vi.fn()}
-        onRequestConfirm={vi.fn()}
-        label="Stop"
-        ariaLabel="Hold to stop run"
-        size="lg"
-      />
-    );
-    const btn = screen.getByRole("button", { name: "Hold to stop run" });
-    expect(screen.getByText("Stop")).toBeInTheDocument();
-    expect(btn.className).toContain("size-[76px]");
-    const ring = btn.querySelector("svg");
-    expect(ring?.getAttribute("width")).toBe("76");
-    expect(ring?.querySelector("circle")?.getAttribute("r")).toBe("34");
+describe("the fill", () => {
+  it("runs across the button as it is held, and back when let go", () => {
+    const { btn } = setup();
+    const fill = within(btn).getByTestId("hold-fill");
+    expect(fill.style.transform).toBe("scaleX(0)");
+    fireEvent.pointerDown(btn);
+    now = 750; // half of the 1.5 s hold
+    act(() => flush());
+    expect(fill.style.transform).toBe("scaleX(0.5)");
+    fireEvent.pointerUp(btn);
+    expect(fill.style.transform).toBe("scaleX(0)");
   });
 });

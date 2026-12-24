@@ -439,7 +439,8 @@ describe("DS ratchets — surface-level drift", () => {
   // and the recap row; its ✕ is an IconButton.
   // 219: the workout's exercise drawing, a picture that opens how to do it
   // (December 2026); it took the place of an IconButton, so the count rose.
-  const RAW_BUTTON_BASELINE = 219;
+  // 218: the lowered run panel's Pause is a RunControlButton (December 2026).
+  const RAW_BUTTON_BASELINE = 218;
   it("raw <button> elements do not increase (CTAs use the Button primitive)", () => {
     const { total, byFile } = scan(
       (src) => (src.match(/<button\b/g) ?? []).length
@@ -1164,7 +1165,6 @@ describe("DS ratchets — surface-level drift", () => {
     "components/run/RunBottomSheet.tsx", // dark map stage sheet elevation & bar tips
     "components/share/ShareCardRenderer.tsx", // rasterised share-card canvas layout
     "components/social/LeaderboardRow.tsx", // podium rank inset ring
-    "components/ui/RunControlButton.tsx", // dark map stage floating control shadow
     "components/workout/AnniversaryReveal.tsx", // medal aura glow
     "features/challenges/ChallengeCard.tsx", // challenge tier inset ring
     "features/challenges/ChallengeFinaleCard.tsx", // challenge tier inset ring

@@ -93,6 +93,7 @@ describe("resolveAdaptiveTarget — precedence ladder", () => {
       showWarmup: false,
       warmupFraction: 0,
       stalled: false,
+      warmupNeed: null,
       maintenance: null,
       personalTarget: null,
     });
@@ -224,6 +225,26 @@ describe("resolveAdaptiveTarget — latch-derived display", () => {
   it("stalled when live progress has slipped behind the latch", () => {
     const { view } = resolveAdaptiveTarget({ ...baseInput, latched: 0.5 }); // live 0, loaded, not ready
     expect(view.stalled).toBe(true);
+  });
+
+  it("says what the bar waits for while it shows, for Pro and free alike", () => {
+    for (const isPro of [true, false]) {
+      const learning = resolveAdaptiveTarget({ ...baseInput, isPro }).view;
+      expect(learning.showWarmup).toBe(true);
+      expect(learning.warmupNeed).toBe("firstWeighIn");
+      const loading = resolveAdaptiveTarget({
+        ...baseInput,
+        isPro,
+        loaded: false,
+      }).view;
+      expect(loading.warmupNeed).toBeNull();
+      const learned = resolveAdaptiveTarget({
+        ...baseInput,
+        ...fullWindow(),
+        isPro,
+      }).view;
+      expect(learned.warmupNeed).toBeNull();
+    }
   });
 
   it("not stalled once the gate is ready", () => {

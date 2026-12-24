@@ -1,5 +1,4 @@
 import { useId, useState, type ReactNode } from "react";
-import { useIsDarkTheme } from "@/hooks/useIsDarkTheme";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -11,13 +10,7 @@ import MuscleMapLegend, {
 } from "@/components/muscles/MuscleMapLegend";
 import MuscleRangeBar from "@/components/muscles/MuscleRangeBar";
 import MuscleRecoveryChip from "@/components/muscles/MuscleRecoveryChip";
-import {
-  ANATOMY_BODY_DARK,
-  ANATOMY_BODY_LIGHT,
-  ANATOMY_FAINT_OPACITY,
-  ANATOMY_TIERS_DARK,
-  ANATOMY_TIERS_LIGHT,
-} from "@/lib/anatomyPaths";
+import { ANATOMY_BODY, ANATOMY_TIERS } from "@/lib/anatomyPaths";
 import {
   JUDGEMENT_MUSCLE_LABEL,
   type JudgementMuscle,
@@ -56,10 +49,10 @@ export interface MuscleWeekCardProps {
  * Progress › Lifting's muscles (Hist7 call 3): Sets per muscle and the
  * muscle map, one card, so the page says the week once, in one count.
  *
- * The body is coloured by each muscle's sets against its own range: on
- * target in the lifting purple, below it the same purple faint, above it
- * the step furthest from the body, and a muscle with no sets the body's
- * grey. The line says how many are on target and names the ones below;
+ * The body is coloured by each muscle's sets against its own range, darker
+ * the more it had: light purple below the range, the main purple on target,
+ * the deepest above it, and a muscle with no sets the body's own colour.
+ * The line says how many are on target and names the ones below;
  * each one below gets a row (its sets a week, its range, a bar, how far
  * short), and "All N muscles" opens the rest.
  *
@@ -79,11 +72,8 @@ export default function MuscleWeekCard({
   focus,
   recovery,
 }: MuscleWeekCardProps) {
-  const isDark = useIsDarkTheme();
   const headingId = useId();
   const [expanded, setExpanded] = useState(false);
-  const tiers = isDark ? ANATOMY_TIERS_DARK : ANATOMY_TIERS_LIGHT;
-  const body = isDark ? ANATOMY_BODY_DARK : ANATOMY_BODY_LIGHT;
 
   const view = muscleWeekView({ rows, weeks, firstWeek, soFar });
   const regions = muscleWeekRegions(view);
@@ -113,32 +103,40 @@ export default function MuscleWeekCard({
   const judged = view.state === "judged";
   const trainedLegend: MuscleLegendItem = {
     label: "Trained",
-    style: { backgroundColor: tiers.mid },
+    style: { backgroundColor: ANATOMY_TIERS.mid },
   };
   const legend: MuscleLegendItem[] = judged
     ? [
         ...(view.rows.some((r) => r.status === "optimal")
-          ? [{ label: "On target", style: { backgroundColor: tiers.mid } }]
+          ? [
+              {
+                label: "On target",
+                style: { backgroundColor: ANATOMY_TIERS.mid },
+              },
+            ]
           : []),
         ...(view.below.some((r) => r.setsPerWeek > 0)
           ? [
               {
                 label: "Below",
-                style: {
-                  backgroundColor: tiers.mid,
-                  opacity: ANATOMY_FAINT_OPACITY,
-                },
+                style: { backgroundColor: ANATOMY_TIERS.low },
               },
             ]
           : []),
         ...(view.rows.some((r) => r.status === "high")
-          ? [{ label: "Above", style: { backgroundColor: tiers.high } }]
+          ? [
+              {
+                label: "Above",
+                style: { backgroundColor: ANATOMY_TIERS.high },
+                edged: true,
+              },
+            ]
           : []),
       ]
     : [trainedLegend];
   legend.push({
     label: "Not trained",
-    style: { backgroundColor: body },
+    style: { backgroundColor: ANATOMY_BODY },
     edged: true,
   });
 

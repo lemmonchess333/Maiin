@@ -163,7 +163,77 @@ describe("buildWeekRhythm", () => {
     expect(model.days[1].isDouble).toBe(true);
     expect(model.days[2].isRest).toBe(true);
     expect(model.spacingInsight?.tone).toBe("hybrid");
-    expect(model.spacingInsight?.text).toMatch(/pairs a demanding run and a lift/i);
+    expect(model.spacingInsight?.text).toMatch(
+      /pairs a demanding run and a lift/i
+    );
+  });
+
+  /* The audit of 23 December 2026: Tuesday held a lift not done and a tempo
+     run, and the line under the strip said lifts and runs were on separate
+     days. */
+  it("never says separate days when a lift not done shares one with a run", () => {
+    const lift = (id: string, notDone: boolean) => ({
+      id,
+      kind: "lift" as const,
+      title: "Lift day",
+      meta: "",
+      href: "/program?tab=lift",
+      completed: false,
+      canMove: false,
+      notDone,
+    });
+    const easyRun = {
+      id: "r1",
+      kind: "run" as const,
+      title: "Easy 5 km",
+      meta: "Completed",
+      href: "/run/r1",
+      completed: true,
+      canMove: false,
+      runDay: {
+        id: "r1",
+        dayIndex: 2,
+        type: "easy",
+        completed: true,
+      } as ScheduledRunDay,
+    };
+    const week = (monday: WorkspaceDay["activities"]) =>
+      buildWeekRhythm([
+        makeDay("2026-07-13", 1, { activities: monday }),
+        makeDay("2026-07-14", 2, { activities: [lift("l1", true), easyRun] }),
+        makeDay("2026-07-15", 3),
+        makeDay("2026-07-16", 4, { activities: [lift("l2", false)] }),
+      ]).spacingInsight;
+
+    expect(week([])?.text).toBe("2 recovery days built in this week.");
+    // A day whose lift was not done was a lift day, not recovery.
+    expect(week([lift("l0", true)])?.text).toBe(
+      "1 recovery day built in this week."
+    );
+  });
+
+  it("still says separate days when none held both", () => {
+    const only = (kind: "lift" | "run", notDone = false) =>
+      [
+        {
+          id: kind,
+          kind,
+          title: kind,
+          meta: "",
+          href: "/program",
+          completed: false,
+          canMove: false,
+          notDone,
+        },
+      ] as WorkspaceDay["activities"];
+    expect(
+      buildWeekRhythm([
+        makeDay("2026-07-13", 1, { activities: only("lift", true) }),
+        makeDay("2026-07-14", 2, { activities: only("run") }),
+        makeDay("2026-07-15", 3),
+        makeDay("2026-07-16", 4, { activities: only("lift") }),
+      ]).spacingInsight?.text
+    ).toBe("Lifts and runs sit on separate days with 1 recovery day built in.");
   });
 
   it("warns when demanding runs land on back-to-back days", () => {
@@ -179,7 +249,12 @@ describe("buildWeekRhythm", () => {
             href: "/program?tab=run",
             completed: false,
             canMove: true,
-            runDay: { id: "r-sat", dayIndex: 6, type: "tempo", completed: false } as ScheduledRunDay,
+            runDay: {
+              id: "r-sat",
+              dayIndex: 6,
+              type: "tempo",
+              completed: false,
+            } as ScheduledRunDay,
           },
         ],
       }),
@@ -194,7 +269,12 @@ describe("buildWeekRhythm", () => {
             href: "/program?tab=run",
             completed: false,
             canMove: true,
-            runDay: { id: "r-sun", dayIndex: 0, type: "long", completed: false } as ScheduledRunDay,
+            runDay: {
+              id: "r-sun",
+              dayIndex: 0,
+              type: "long",
+              completed: false,
+            } as ScheduledRunDay,
           },
         ],
       }),

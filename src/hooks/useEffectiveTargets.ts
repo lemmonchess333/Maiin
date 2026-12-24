@@ -35,6 +35,7 @@ import {
 import { useLocalDateKey } from "./useLocalDateKey";
 import { useAdaptiveTdee } from "@/hooks/useAdaptiveTdee";
 import type { TargetSource } from "@/lib/adaptiveTarget";
+import type { WarmupNeed } from "@/lib/adaptiveTdee";
 import type { UserProfile } from "@/lib/auth";
 import type { DayType } from "@/lib/types";
 import type { ProgramState } from "@/features/program/programTypes";
@@ -121,6 +122,8 @@ export interface EffectiveTargets {
   warmupFraction: number;
   /** Warmup has slipped behind the rolling window → show the keep-logging nudge. */
   adaptiveStalled: boolean;
+  /** What the warmup is furthest from having; null while no bar shows. */
+  warmupNeed: WarmupNeed | null;
   /** The personal target a FREE account is told once its estimate is
    *  ready (whole-app grill Q49, Q87). Null before the gate clears, with a
    *  manual target, and for Pro/trial, whose `finalTarget` already moves
@@ -272,6 +275,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     showWarmup,
     warmupFraction,
     stalled: adaptiveStalled,
+    warmupNeed,
     maintenance: learnedMaintenance,
     personalTarget: estimatePersonalTarget,
   } = useAdaptiveTdee();
@@ -547,6 +551,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       showWarmup,
       warmupFraction,
       adaptiveStalled,
+      warmupNeed,
       personalTarget: calorieMove ? null : personalTarget,
       protein,
       carbs,
@@ -577,6 +582,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
     showWarmup,
     warmupFraction,
     adaptiveStalled,
+    warmupNeed,
     personalTarget,
     program,
     isPro,

@@ -33,6 +33,7 @@ import {
   rollLiftWeeks,
   rollRunWeeks,
 } from "@/features/program/weekRollover";
+import { trainingWeek } from "@/lib/trainingWeek";
 import { restoreRealTimers } from "@/test/fakeTimers";
 
 /** A Monday, from which every plan here is made. */
@@ -210,6 +211,59 @@ describe("planShape", () => {
     expect(week(13).liftMinutes).toBeLessThan(week(1).liftMinutes);
     // The long run climbs to the peak and the race is the last week's.
     expect(week(13).longKm).toBeGreaterThan(week(1).longKm!);
+  });
+
+  /* A plan begun midweek has its whole plan from that day (TrainWk1), but
+     the week has only the days left, and the lifts they cannot hold wait.
+     The chart said "3 sessions" over a list saying "Lifts 0 of 2". */
+  describe("the week the account began", () => {
+    const LIFTER = { experience: "intermediate" as const };
+    const firstWeek = (start: string) => {
+      const plan = setUp(LIFTER, { start });
+      const [first, second] = shapeOf(plan)!.weeks;
+      const count = trainingWeek({
+        weekKey: START,
+        profile: plan.profile,
+        programState: plan.state,
+        workouts: [],
+        runs: [],
+        now: new Date(`${start}T12:00:00`),
+      });
+      return { plan, first, second, planned: count.lifts.planned ?? 0 };
+    };
+
+    it("counts the lifts its days hold, as the week's own count does", () => {
+      const whole = firstWeek(START);
+      expect(whole.first.liftSessions).toBe(3);
+      for (const n of [1, 2]) {
+        const { first, second, planned } = firstWeek(day(START, n));
+        expect(planned).toBe(2);
+        expect(first).toMatchObject({ weekKey: START, liftSessions: 2 });
+        expect(first.liftMinutes).toBeLessThan(whole.first.liftMinutes);
+        // The weeks after it are whole.
+        expect(second.liftSessions).toBe(3);
+      }
+    });
+
+    it("is whole for a start late in the week, whose first week is the next", () => {
+      for (const n of [3, 4, 5, 6])
+        expect(firstWeek(day(START, n)).first).toMatchObject({
+          weekKey: day(START, 7),
+          liftSessions: 3,
+        });
+    });
+
+    it("keeps every lift done, beyond the days left or not", () => {
+      const { plan } = firstWeek(day(START, 2));
+      const done = {
+        ...plan,
+        state: {
+          ...plan.state,
+          workouts: plan.state.workouts.map((d) => ({ ...d, completed: true })),
+        },
+      };
+      expect(shapeOf(done)!.weeks[0].liftSessions).toBe(3);
+    });
   });
 
   it("this week moves along the block, and the weeks before it are drawn too", () => {

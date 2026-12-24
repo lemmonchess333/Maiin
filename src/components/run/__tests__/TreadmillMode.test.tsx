@@ -108,11 +108,25 @@ it("keeps one coral-filled action on screen at a time when paused (§14x)", () =
 
   // Before a distance is typed, Save is disabled and Resume carries the coral fill.
   expect(save).toBeDisabled();
-  expect(resume.style.border).toBe("");
+  expect(resume.style.background).toBe("rgb(212, 99, 122)");
 
   // Once a valid distance is entered, Save takes the coral fill and Resume
-  // steps back to the neutral translucent puck so two filled buttons never compete.
+  // steps back to the quiet grey so two filled buttons never compete.
   fireEvent.change(input, { target: { value: "5.0" } });
   expect(save).toBeEnabled();
-  expect(resume.style.border).toContain("solid");
+  expect(resume.style.background).toMatch(/^rgba\(255/);
+});
+
+it("goes by the guided run's name while one is on", () => {
+  render(
+    <Entry
+      name="Easy half hour"
+      formatTime={formatClock}
+      elapsed={60}
+      onSave={vi.fn()}
+      onDiscard={vi.fn()}
+    />
+  );
+  expect(screen.getByText("Easy half hour")).toBeVisible();
+  expect(screen.queryByText("Treadmill run")).toBeNull();
 });

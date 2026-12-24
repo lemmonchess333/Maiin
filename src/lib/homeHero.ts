@@ -164,23 +164,41 @@ export function aboutMinutes(minutes: number): string {
   return `about ${minutes} min`;
 }
 
-/** The step a lift with no last time takes: the weight is the person's to
- *  pick, with reps in reserve (the plan starts at RIR 3). */
+/** What the plan's own weight is on a lift with no last time: an estimate
+ *  (Lift4 (5)), and the person's to change. */
+export const FIRST_WEIGHT_NOTE =
+  "A starting weight. Change it if it feels off.";
+
+/** The step a lift with no last time and no weight from the plan takes:
+ *  the weight is the person's to pick, with reps in reserve (the plan
+ *  starts at RIR 3). */
 export const FIRST_LIFT_STEP =
   "Pick a weight you could lift 3 more times than the reps ask.";
 
-/** The same step where no lift in the session takes a weight (a
- *  no-equipment day): the reps in reserve, with nothing to pick. */
+/** The same step where no lift in the session has a weight to pick (a
+ *  no-equipment day, or a bodyweight lift ahead of lifts the plan has
+ *  loaded): the reps in reserve. */
 export const FIRST_BODYWEIGHT_STEP =
   "Stop each set when you could do 3 more reps.";
 
-/** Whether a session has no weight to pick: every lift is the body's own,
+/** Whether a session has no weight to load: every lift is the body's own,
  *  with no load added. */
 export function nothingToLoad(exercises: readonly HeroExercise[]): boolean {
   return (
     exercises.length > 0 &&
     exercises.every(
       (ex) => isBodyweightExerciseId(ex.exerciseId) && !(ex.weight ?? 0)
+    )
+  );
+}
+
+/** Whether a session has no weight to pick: every lift is the body's own,
+ *  or carries a weight the plan has set. */
+export function nothingToPick(exercises: readonly HeroExercise[]): boolean {
+  return (
+    exercises.length > 0 &&
+    exercises.every(
+      (ex) => isBodyweightExerciseId(ex.exerciseId) || (ex.weight ?? 0) > 0
     )
   );
 }
@@ -216,10 +234,13 @@ function repsAgainst(
 /**
  * The lift hero's line: the lead lift as the plan asks for it today, and
  * what that is against the last time it was done ("Barbell row 35 kg × 8",
- * "2.5 kg more than last time"). With no last time it is the day's size
- * and the step a first session takes ("4 exercises · 12 sets", "Pick a
- * weight you could lift 3 more times than the reps ask."). Null with no
- * exercises.
+ * "2.5 kg more than last time"). With no last time it is the plan's own
+ * starting weight, said to be one ("Barbell Squat 90 kg × 6", "A starting
+ * weight. Change it if it feels off."). A lift the plan has not weighted
+ * gets the day's size and the step a first session takes ("4 exercises ·
+ * 12 sets", "Pick a weight you could lift 3 more times than the reps
+ * ask."), which the row beneath must never contradict with a weight. Null
+ * with no exercises.
  *
  * Last time is the saved session Train's row lists under the lift
  * (`lastSetsOf`, read in one figure by `lastTimeOf`), so Home's hero,
@@ -244,7 +265,15 @@ export function liftHeroLine(
     : null;
   const timed = lead.repUnit === "seconds";
   const reps = finite(lead.reps) && lead.reps > 0 ? lead.reps : null;
+  const weight = finite(lead.weight) && lead.weight > 0 ? lead.weight : 0;
+  const dose = timed ? `${reps} s` : `× ${reps}`;
+  const title =
+    weight > 0
+      ? `${lead.name} ${formatLoad(weight, unit)} ${dose}`
+      : `${lead.name} ${dose}`;
   if (!last || !finite(last.reps) || !(last.reps > 0) || reps === null) {
+    if (weight > 0 && reps !== null)
+      return { title, detail: FIRST_WEIGHT_NOTE, mark: "lift" };
     const sets = exercises.reduce(
       (n, ex) => n + (finite(ex.sets) && ex.sets > 0 ? ex.sets : 0),
       0
@@ -254,18 +283,12 @@ export function liftHeroLine(
         plural(exercises.length, "exercise", "exercises"),
         ...(sets > 0 ? [plural(sets, "set", "sets")] : []),
       ].join(" · "),
-      detail: nothingToLoad(exercises)
+      detail: nothingToPick(exercises)
         ? FIRST_BODYWEIGHT_STEP
         : FIRST_LIFT_STEP,
       mark: "lift",
     };
   }
-  const weight = finite(lead.weight) && lead.weight > 0 ? lead.weight : 0;
-  const dose = timed ? `${reps} s` : `× ${reps}`;
-  const title =
-    weight > 0
-      ? `${lead.name} ${formatLoad(weight, unit)} ${dose}`
-      : `${lead.name} ${dose}`;
   const lastWeight =
     finite(last.weightKg) && last.weightKg > 0 ? last.weightKg : 0;
   const diff = Math.round((weight - lastWeight) * 100) / 100;
@@ -439,31 +462,47 @@ export function focusPhrase(groups: string): string {
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
+/** Sessions done beyond the week's plan, by sport. */
+export interface WeekExtras {
+  lifts: number;
+  runs: number;
+}
+
 /** The week's sessions: how many planned sessions are done out of how many
  *  the plan holds (null when it plans none, as a free runner's week), plus
- *  any extra/unplanned sessions done beyond the plan (e.g. a free run beside
- *  a 3-day lifting plan stays "1 of 3 · +1 extra" instead of inflating the
- *  plan total to "2 of 4"). */
+ *  the sessions done beyond the plan, by sport (a run beside a 3-day lifting
+ *  plan stays "1 of 3 · +1 run" instead of inflating the plan total to "2 of
+ *  4"). A free runner's runs are not among them: `WeekSummary`, under this
+ *  line, always lists those (Home4). */
 export function weekSessions(
-  counts: Pick<WeekSummaryCounts, "lifts" | "runs">
+  counts: Pick<WeekSummaryCounts, "lifts" | "runs">,
+  runner = false
 ): {
   done: number;
   of: number | null;
-  extra: number;
+  extra: WeekExtras;
 } {
   const { lifts, runs } = counts;
   if (lifts.planned === null && runs.planned === null)
-    return { done: lifts.done + runs.done, of: null, extra: 0 };
+    return {
+      done: lifts.done + runs.done,
+      of: null,
+      extra: { lifts: 0, runs: 0 },
+    };
   const of = (lifts.planned ?? 0) + (runs.planned ?? 0);
   const plannedDone =
     (lifts.planned !== null ? Math.min(lifts.done, lifts.planned) : 0) +
     (runs.planned !== null ? Math.min(runs.done, runs.planned) : 0);
-  const extra =
-    (lifts.planned === null
-      ? lifts.done
-      : Math.max(0, lifts.done - lifts.planned)) +
-    (runs.planned === null ? runs.done : Math.max(0, runs.done - runs.planned));
-  return { done: plannedDone, of, extra };
+  const beyond = (part: { done: number; planned: number | null }) =>
+    Math.max(0, part.done - (part.planned ?? 0));
+  return {
+    done: plannedDone,
+    of,
+    extra: {
+      lifts: beyond(lifts),
+      runs: runner && runs.planned === null ? 0 : beyond(runs),
+    },
+  };
 }
 
 /** "Long run tomorrow", "Lower A on Monday". */

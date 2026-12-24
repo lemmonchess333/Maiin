@@ -74,9 +74,10 @@ export default function SettingsPrivacy() {
       </SettingsGroup>
       {/* Priv1 call 1: when the person agreed to Tropos storing their
           health details, and that withdrawing is deleting the account,
-          which the row opens. */}
+          which the row opens. Its own heading: without one it read as
+          part of "Your feed". */}
       {healthConsentLine && (
-        <SettingsGroup>
+        <SettingsGroup title="Health">
           <SettingsRow
             icon={HeartPulse}
             label={HEALTH_CONSENT_SETTINGS_COPY.label}

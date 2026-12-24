@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   FIRST_BODYWEIGHT_STEP,
   FIRST_LIFT_STEP,
+  FIRST_WEIGHT_NOTE,
   focusPhrase,
   freeRunHeroLine,
   heroIsFreeRun,
@@ -303,8 +304,8 @@ describe("the lift line: today's lead lift against last time", () => {
     });
     // With no saved session it has no last time, whatever the plan holds.
     expect(liftHeroLine([pullA], "kg", never)).toMatchObject({
-      title: "1 exercise · 3 sets",
-      detail: FIRST_LIFT_STEP,
+      title: "Barbell row 35 kg × 8",
+      detail: FIRST_WEIGHT_NOTE,
     });
   });
 
@@ -385,11 +386,30 @@ describe("the lift line: today's lead lift against last time", () => {
     });
   });
 
-  it("with no last time, the day's size and the first session's step", () => {
+  it("with no last time, the plan's own weight, said to be a start", () => {
+    /* A new account's Home told it to "Pick a weight" over a row that read
+       "Barbell Squat · 90 kg" (audit, 23 December 2026). */
+    const squat = row({
+      name: "Barbell Squat",
+      exerciseId: "squat",
+      weight: 90,
+      reps: 6,
+    });
+    expect(liftHeroLine([squat], "kg", never)).toEqual({
+      title: "Barbell Squat 90 kg × 6",
+      detail: FIRST_WEIGHT_NOTE,
+      mark: "lift",
+    });
+    expect(FIRST_WEIGHT_NOTE).toBe(
+      "A starting weight. Change it if it feels off."
+    );
+  });
+
+  it("with no last time and no weight, the day's size and what to do", () => {
     expect(
       liftHeroLine(
         [
-          row(),
+          row({ weight: 0 }),
           row({ name: "Lat pulldown", sets: 3 }),
           row({ name: "Curl", sets: 2 }),
         ],
@@ -421,9 +441,14 @@ describe("the lift line: today's lead lift against last time", () => {
       "Stop each set when you could do 3 more reps."
     );
     // One lift with a weight to pick, and the step is the weight's.
-    expect(liftHeroLine([...day, row()], "kg", never)?.detail).toBe(
+    const curl = row({ name: "Curl", exerciseId: "barbell-curl", weight: 0 });
+    expect(liftHeroLine([...day, curl], "kg", never)?.detail).toBe(
       FIRST_LIFT_STEP
     );
+    // The plan has set it: nothing to pick, whichever lift leads.
+    expect(
+      liftHeroLine([...day, { ...curl, weight: 20 }], "kg", never)?.detail
+    ).toBe(FIRST_BODYWEIGHT_STEP);
   });
 
   it("is about the lift the picture shows", () => {
@@ -654,25 +679,37 @@ describe("the week's sessions", () => {
         lifts: { done: 2, planned: 3 },
         runs: { done: 2, planned: 3 },
       })
-    ).toEqual({ done: 4, of: 6, extra: 0 });
+    ).toEqual({ done: 4, of: 6, extra: { lifts: 0, runs: 0 } });
   });
 
   it("keeps the planned total fixed and reports unplanned work as extra", () => {
-    // A lifting plan, with a free run done beside it: 1 of 3 · +1 extra,
+    // A lifting plan, with a free run done beside it: 1 of 3 · +1 run,
     // instead of raising the plan total to 2 of 4.
     expect(
       weekSessions({
         lifts: { done: 1, planned: 3 },
         runs: { done: 1, planned: null },
       })
-    ).toEqual({ done: 1, of: 3, extra: 1 });
+    ).toEqual({ done: 1, of: 3, extra: { lifts: 0, runs: 1 } });
     // Completing more planned lifts than scheduled also counts the surplus as extra.
     expect(
       weekSessions({
         lifts: { done: 4, planned: 3 },
         runs: { done: 0, planned: null },
       })
-    ).toEqual({ done: 3, of: 3, extra: 1 });
+    ).toEqual({ done: 3, of: 3, extra: { lifts: 1, runs: 0 } });
+  });
+
+  it("leaves a free runner's runs to the line that always lists them", () => {
+    const counts = {
+      lifts: { done: 1, planned: 3 },
+      runs: { done: 2, planned: null },
+    };
+    expect(weekSessions(counts, true).extra).toEqual({ lifts: 0, runs: 0 });
+    // With run days planned, what is past them is still an extra.
+    expect(
+      weekSessions({ ...counts, runs: { done: 4, planned: 3 } }, true).extra
+    ).toEqual({ lifts: 0, runs: 1 });
   });
 
   it("is a count alone for a week that plans nothing", () => {
@@ -681,7 +718,7 @@ describe("the week's sessions", () => {
         lifts: { done: 0, planned: null },
         runs: { done: 2, planned: null },
       })
-    ).toEqual({ done: 2, of: null, extra: 0 });
+    ).toEqual({ done: 2, of: null, extra: { lifts: 0, runs: 0 } });
   });
 });
 

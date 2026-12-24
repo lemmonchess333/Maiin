@@ -9,7 +9,7 @@ import { THEME } from "../../lib/theme";
 import { IconButton } from "@/components/ui/IconButton";
 import { routePaceColor, routePaceRatios } from "./routePace";
 import { lapMetresFor, type DistanceUnit } from "@/lib/distanceUnits";
-import { addBasemapCredit, basemapStyle } from "@/lib/basemap";
+import { addBasemapCredit, basemapStyle, dressBasemap } from "@/lib/basemap";
 import { haptic } from "@/lib/haptic";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import {
@@ -85,6 +85,12 @@ interface RunMapProps {
    */
   liveControls?: boolean;
   /**
+   * How much of the map's foot something covers, in px: the live run's
+   * panel. The runner is kept in the middle of what still shows, and the
+   * on-map buttons stand there too.
+   */
+  coveredBottom?: number;
+  /**
    * Numbered waypoints at each whole lap along the route: each kilometre,
    * or each mile for a runner who reads miles (`markerUnit`), so the
    * numbers match the splits listed under the map. Append-only: new
@@ -156,6 +162,7 @@ export default function RunMap({
   darkMode = true,
   replayIndex,
   liveControls = false,
+  coveredBottom = 0,
   distanceMarkers = false,
   onMapTap,
   pointsVersion,
@@ -198,6 +205,8 @@ export default function RunMap({
   // Recenter button flips it back on. A ref (not state) so the per-fix route
   // effect reads the live value without re-subscribing.
   const followingRef = useRef(true);
+  // Read through a ref by the per-fix camera move, as `followingRef` is.
+  const coveredRef = useRef(coveredBottom);
   const [showRecenter, setShowRecenter] = useState(false);
   // Map orientation. headingUp rotates the map so the travel direction is up
   // (Garmin/NRC staple); off = north-up. headingRef holds the latest travel
@@ -247,6 +256,7 @@ export default function RunMap({
       dragRotate: false,
       pitchWithRotate: false,
     });
+    dressBasemap(map, darkMode);
     /* The basemap's credit, in a corner none of the map's users cover.
        The live run's sheet covers the bottom of its map in every snap, and
        the top-left holds the GPS indicator; its top-right is clear, the
@@ -689,6 +699,7 @@ export default function RunMap({
             center: [currentPoint.lon, currentPoint.lat],
             // heading-up rotates to travel bearing; north-up pins to 0.
             bearing: headingUpRef.current ? headingRef.current : 0,
+            padding: cameraPadding(coveredRef.current),
             duration: 500,
           });
         }
@@ -1053,6 +1064,18 @@ export default function RunMap({
       .addTo(map);
   }, [ghostLat, ghostLon, interactive, paceColored, darkMode, liveControls]);
 
+  // The panel moved: the runner moves with the part still showing, unless
+  // the map was panned away by hand, when it is left where it was put.
+  useEffect(() => {
+    if (coveredRef.current === coveredBottom) return;
+    coveredRef.current = coveredBottom;
+    if (!liveControls || !followingRef.current) return;
+    mapRef.current?.easeTo({
+      padding: cameraPadding(coveredBottom),
+      duration: reduceMotionRef.current ? 0 : 300,
+    });
+  }, [coveredBottom, liveControls]);
+
   const recenter = () => {
     haptic("light");
     followingRef.current = true;
@@ -1062,6 +1085,7 @@ export default function RunMap({
       map.easeTo({
         center: [currentPoint.lon, currentPoint.lat],
         bearing: headingUpRef.current ? headingRef.current : 0,
+        padding: cameraPadding(coveredRef.current),
         duration: 400,
       });
     }
@@ -1074,12 +1098,16 @@ export default function RunMap({
     setHeadingUp(next);
     mapRef.current?.easeTo({
       bearing: next ? headingRef.current : 0,
+      padding: cameraPadding(coveredRef.current),
       ...(currentPoint
         ? { center: [currentPoint.lon, currentPoint.lat] as [number, number] }
         : {}),
       duration: 400,
     });
   };
+
+  const panelIsTall =
+    typeof window !== "undefined" && coveredBottom > window.innerHeight / 2;
 
   return (
     <div
@@ -1167,46 +1195,57 @@ export default function RunMap({
       {liveControls && (
         // On-map control stack (right edge, clear of the top GPS pills and the
         // bottom stats sheet). Glass zoom +/- always; Recenter appears only
-        // once follow has been suspended by a hand gesture. Coral = running.
+        // once follow has been suspended by a hand gesture. The run is dark in
+        // both themes, so these are too; white is the one that is on.
         // Clear of the iPhone Duo's side column on the live run, whose
         // map runs under it (`--map-overlay-right`, which Run.tsx sets).
-        <div className="absolute right-[calc(var(--map-overlay-right,0px)+0.75rem)] top-1/2 z-10 flex -translate-y-1/2 flex-col gap-2">
-          <IconButton
-            aria-label="Zoom in"
-            icon={<Plus />}
-            onClick={() => {
-              haptic("light");
-              mapRef.current?.zoomIn();
-            }}
-            className="border border-border bg-card/85 text-foreground elevated-shadow backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
-          />
-          <IconButton
-            aria-label="Zoom out"
-            icon={<Minus />}
-            onClick={() => {
-              haptic("light");
-              mapRef.current?.zoomOut();
-            }}
-            className="border border-border bg-card/85 text-foreground elevated-shadow backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
-          />
-          <IconButton
-            aria-label={
-              headingUp ? "Switch map to north-up" : "Switch map to heading-up"
-            }
-            icon={<Compass />}
-            onClick={toggleHeadingUp}
-            className={
-              headingUp
-                ? "bg-primary text-primary-foreground elevated-shadow"
-                : "border border-border bg-card/85 text-foreground elevated-shadow backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-card"
-            }
-          />
+        // Under a tall panel there is room for Recenter alone.
+        <div
+          className="absolute right-[calc(var(--map-overlay-right,0px)+0.75rem)] z-10 flex -translate-y-1/2 flex-col gap-2"
+          style={{ top: `calc(50% - ${coveredBottom / 2}px)` }}
+        >
+          {!panelIsTall && (
+            <>
+              <IconButton
+                aria-label="Zoom in"
+                icon={<Plus />}
+                onClick={() => {
+                  haptic("light");
+                  mapRef.current?.zoomIn();
+                }}
+                className="border border-stage-foreground/15 bg-stage/85 text-stage-foreground elevated-shadow backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage"
+              />
+              <IconButton
+                aria-label="Zoom out"
+                icon={<Minus />}
+                onClick={() => {
+                  haptic("light");
+                  mapRef.current?.zoomOut();
+                }}
+                className="border border-stage-foreground/15 bg-stage/85 text-stage-foreground elevated-shadow backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage"
+              />
+              <IconButton
+                aria-label={
+                  headingUp
+                    ? "Switch map to north-up"
+                    : "Switch map to heading-up"
+                }
+                icon={<Compass />}
+                onClick={toggleHeadingUp}
+                className={
+                  headingUp
+                    ? "bg-stage-foreground text-stage elevated-shadow"
+                    : "border border-stage-foreground/15 bg-stage/85 text-stage-foreground elevated-shadow backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-stage"
+                }
+              />
+            </>
+          )}
           {showRecenter && (
             <IconButton
               aria-label="Recenter map on your location"
               icon={<LocateFixed />}
               onClick={recenter}
-              className="bg-primary text-primary-foreground elevated-shadow"
+              className="bg-stage-foreground text-stage elevated-shadow"
             />
           )}
         </div>
@@ -1227,20 +1266,25 @@ export default function RunMap({
         // map's own size (1em: MapLibre sets this element to 12px, and its
         // credit uses the same) with px padding, at the top right: clear of
         // the top-left back button and GPS chip at any text size, and no
-        // consumer puts a control top right. The chip beside it is the GPS
-        // status the long copy points to. Wide-first. The query is in rem,
+        // consumer puts a control top right. The long copy names the map
+        // alone: a live run has its own GPS chip, and a finished run opened
+        // from history has no GPS to report. Wide-first. The query is in rem,
         // not em: a container query's em is the container's own 12px, so
         // 20em never matched.
         <div className="absolute top-[var(--map-overlay-top,0.5rem)] left-1/2 -translate-x-1/2 z-10 w-max max-w-[calc(100%-8rem)] @max-[20rem]:left-auto @max-[20rem]:right-2 @max-[20rem]:translate-x-0 @max-[20rem]:max-w-none @max-[20rem]:whitespace-nowrap @max-[20rem]:px-[12px] @max-[20rem]:py-[8px] @max-[20rem]:text-[1em] rounded-lg bg-black/70 px-3 py-2 text-center text-xs text-white/90 backdrop-blur transparency-reduce:backdrop-blur-none transparency-reduce:bg-black">
           <span className="@max-[20rem]:hidden">
-            Map tiles unavailable. Check your connection. GPS status is shown
-            separately.
+            Map tiles unavailable. Check your connection.
           </span>
           <span className="hidden @max-[20rem]:inline">Map unavailable</span>
         </div>
       )}
     </div>
   );
+}
+
+/** Room kept clear at the map's foot, so its middle is the visible middle. */
+function cameraPadding(bottom: number) {
+  return { top: 0, right: 0, bottom, left: 0 };
 }
 
 function haversineQuick(

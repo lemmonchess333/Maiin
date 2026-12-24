@@ -1,4 +1,3 @@
-// The display register's wide italic cut, as FinishHero loads it.
 import { useState, type ReactNode } from "react";
 import { Pause, Play } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -12,6 +11,7 @@ import {
 } from "@/lib/manualDistanceDraft";
 import { THEME } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
+import { cn } from "@/lib/utils";
 
 interface TreadmillModeProps {
   elapsed: number;
@@ -31,6 +31,8 @@ interface TreadmillModeProps {
      Branch only the user-visible copy — the input id stays
      `treadmill-distance` to keep accessibility selectors stable. */
   mode?: "treadmill" | "manual";
+  /** The guided run's name, in place of the mode's over the time. */
+  name?: string;
 }
 
 export default function TreadmillMode({
@@ -45,6 +47,7 @@ export default function TreadmillMode({
   onPause,
   onResume,
   mode = "treadmill",
+  name,
 }: TreadmillModeProps) {
   const [showDiscardConfirm, setShowDiscardConfirm] = useState(false);
   const preferredUnit = useDistanceUnit();
@@ -67,7 +70,7 @@ export default function TreadmillMode({
      underlying input is identical. The helper text below the
      input nudges the user toward the right action without making
      it feel like a tutorial. */
-  const title = mode === "manual" ? "Manual run" : "Treadmill run";
+  const title = name ?? (mode === "manual" ? "Manual run" : "Treadmill run");
   const saveLabel =
     mode === "manual" ? "Save manual run" : "Save treadmill run";
   const distanceLabel =
@@ -86,7 +89,7 @@ export default function TreadmillMode({
   const saveDisabled = !distanceValid;
   // DESIGN_GUIDE §14x: one filled button on a mid-session screen. Once a
   // valid distance is entered, Save takes the coral fill and Resume steps
-  // back to the translucent puck so two filled actions never compete.
+  // back to the quiet grey so two filled actions never compete.
   const resumeLeads = isPaused && !distanceValid;
   const handleDiscardClick = () => {
     if (hasDataAtStake) {
@@ -99,20 +102,20 @@ export default function TreadmillMode({
   };
 
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-3rem)] w-full max-w-lg flex-col justify-between gap-6 px-4 py-6 pb-[calc(1.5rem+var(--safe-bottom))]">
+    <div className="mx-auto flex min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-3rem)] w-full max-w-lg flex-col justify-between gap-6 px-5 pb-[calc(1rem+var(--safe-bottom))] pt-6">
       <div className="flex flex-1 flex-col items-center justify-center gap-5 py-4 text-center">
         <div className="space-y-2">
           <div className="flex items-center justify-center gap-2">
-            <p className="text-xs font-medium text-white/60">{title}</p>
-            {isPaused ? (
-              <span className="rounded-full bg-white/12 px-2.5 py-0.5 text-micro font-semibold text-white/90">
-                Paused
-              </span>
-            ) : null}
+            <p className="text-sm text-white/60">
+              {isPaused ? `${title} · Paused` : title}
+            </p>
           </div>
           <p
             data-mid-session-figure
-            className="ds-display-figure text-white"
+            className={cn(
+              "ds-display-figure",
+              isPaused ? "text-white/55" : "text-running"
+            )}
             role="timer"
             aria-label="Elapsed time"
           >
@@ -123,28 +126,9 @@ export default function TreadmillMode({
         {sessionGuidance ? (
           <div className="w-full">{sessionGuidance}</div>
         ) : null}
-
-        {onPause && onResume && (
-          <div className="flex justify-center pt-1">
-            <RunControlButton
-              size="lg"
-              variant={resumeLeads ? "primary" : "neutral"}
-              aria-label={isPaused ? "Resume run" : "Pause run"}
-              label={isPaused ? "Resume" : "Pause"}
-              icon={
-                isPaused ? (
-                  <Play className="size-7 text-white" aria-hidden="true" />
-                ) : (
-                  <Pause className="size-7 text-white" aria-hidden="true" />
-                )
-              }
-              onClick={isPaused ? onResume : onPause}
-            />
-          </div>
-        )}
       </div>
 
-      <div className="space-y-4 rounded-2xl border border-white/10 bg-white/[0.06] p-4">
+      <div className="space-y-5">
         <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-2">
             <label
@@ -155,7 +139,7 @@ export default function TreadmillMode({
             </label>
             <span
               id="treadmill-distance-unit"
-              className="text-xs font-semibold text-white/60"
+              className="text-sm text-white/60"
             >
               {unitLabel}
             </span>
@@ -178,18 +162,35 @@ export default function TreadmillMode({
               (so the user knows what to do); below-floor input shows
               the validation copy (so they know what to fix). */}
           {distance && !distanceValid ? (
-            <p id="treadmill-distance-help" className="text-xs text-white/70">
+            <p id="treadmill-distance-help" className="text-sm text-white/70">
               Distance must be between {minimum} {unitLabel} and {maximum}{" "}
               {unitLabel}.
             </p>
           ) : (
-            <p id="treadmill-distance-help" className="text-xs text-white/65">
+            <p id="treadmill-distance-help" className="text-sm text-white/65">
               {helperCopy}
             </p>
           )}
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-3">
+          {onPause && onResume && (
+            <RunControlButton
+              variant={
+                resumeLeads ? "primary" : isPaused ? "neutral" : "filled"
+              }
+              aria-label={isPaused ? "Resume run" : "Pause run"}
+              label={isPaused ? "Resume" : "Pause"}
+              icon={
+                isPaused ? (
+                  <Play className="size-[22px] fill-current" />
+                ) : (
+                  <Pause className="size-[22px] fill-current" />
+                )
+              }
+              onClick={isPaused ? onResume : onPause}
+            />
+          )}
           <Button
             variant="sport"
             size="lg"

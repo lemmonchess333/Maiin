@@ -25,7 +25,7 @@ import {
   recentWeeklyRunKm,
   runningPageInsight,
 } from "@/lib/runInsights";
-import { TRAINING_LOAD_DAYS } from "@/lib/trainingLoadWindow";
+import { hasTrainingLoad, TRAINING_LOAD_DAYS } from "@/lib/trainingLoadWindow";
 import { focusLabel } from "@/features/program/trainingBlock";
 import type { PrimaryGoal } from "@/features/program/programTypes";
 import { useLifetimeRunStats } from "@/hooks/useLifetimeRunStats";
@@ -60,8 +60,11 @@ import PeriodSummaryCard, {
   type SummaryFigure,
 } from "@/components/analytics/PeriodSummaryCard";
 import PerformanceSection from "@/components/analytics/PerformanceSection";
-import AnalyticsTrends from "@/components/analytics/AnalyticsTrends";
-import AnalyticsMuscles from "@/components/analytics/AnalyticsMuscles";
+import ProgressStory from "@/components/analytics/ProgressStory";
+import TrainingLoadFold from "@/components/analytics/TrainingLoadFold";
+import { progressStory, STORY_DAYS } from "@/lib/progressStory";
+import { sessionWeek } from "@/lib/sessionWeek";
+import type { FirstWeekRead } from "@/hooks/useFirstWeek";
 const TrainingWeeksCard = lazyRetry(
   () => import("@/components/analytics/TrainingWeeksCard")
 );
@@ -96,6 +99,7 @@ import {
   bodyLine,
   foodLine,
   goDeeperLines,
+  goDeeperRows,
   liftingLine,
   runningLine,
 } from "@/components/analytics/goDeeperLines";
@@ -150,6 +154,7 @@ import {
   Skeleton,
   ChartSkeleton,
   PeriodSummarySkeleton,
+  ProgressStorySkeleton,
   ProgressDayOneSkeleton,
 } from "@/components/LoadingSkeleton";
 import ArrivalFade from "@/components/ui/ArrivalFade";
@@ -188,7 +193,9 @@ import type { SummaryChange } from "@/lib/periodSummary";
 import {
   addLocalDays,
   localDateString,
+  localWeekKey,
   parseLocalDate,
+  rollingWindowStart,
 } from "@/lib/dateHelpers";
 import { useDayMoment } from "@/hooks/useDayMoment";
 import {
@@ -466,8 +473,12 @@ export default function History() {
      training read form -1.9 on 3M and -10.1 on 1W (the 28 November
      audit, Appendix F). The marathon range's usual week is read from
      them too. */
-  const { runs: trainingRuns, refresh: refreshTrainingRuns } =
-    useRunningStats(TRAINING_LOAD_DAYS);
+  const {
+    runs: trainingRuns,
+    loading: trainingRunsLoading,
+    failed: trainingRunsFailed,
+    refresh: refreshTrainingRuns,
+  } = useRunningStats(TRAINING_LOAD_DAYS);
   const lifetimeRuns = useLifetimeRunStats();
   const refreshRuns = useCallback(() => {
     refreshRangeRuns();
@@ -1096,6 +1107,125 @@ export default function History() {
     targetProtein,
   ]);
 
+  /* The overview's four rows (`goDeeperRows`): each page once, with its
+     line, its figure and its shape. */
+  const judgedMuscles =
+    liftingInsight.muscleWeeks > 0 && !liftingInsight.muscleFirstWeek
+      ? liftingInsight.muscles
+      : [];
+  const musclesOnTarget = judgedMuscles.some((m) => m.setsPerWeek > 0)
+    ? `${judgedMuscles.filter((m) => m.status === "optimal").length} of ${judgedMuscles.length} muscles on target`
+    : null;
+  const deeperRows = useMemo(
+    () => goDeeperRows({ lines: goDeeper, trends: trendRows, musclesOnTarget }),
+    [goDeeper, trendRows, musclesOnTarget]
+  );
+
+  /* The story the overview opens with (`progressStory`): the last four
+     weeks against the four before, whatever range the pill shows, so
+     choosing a range never changes what the page says about the person.
+     It waits for the read of every run, once: opening on "12 weeks in a
+     row" and turning into "Your fastest 5K yet" a second later would be
+     two stories. A read that failed tells none: a list that did not load
+     is not a quiet month. */
+  const storyLoading =
+    !readsAnswered ||
+    lifetimeRuns.loading ||
+    trainingRunsLoading ||
+    (profile?.primaryGoal === "fat_loss" && bodyweight.loading);
+  const [storyAnswered, setStoryAnswered] = useState(!storyLoading);
+  if (!storyLoading && !storyAnswered) setStoryAnswered(true);
+  const storyPending = !storyAnswered && storyLoading;
+  const storyArrival = useArrivedAfterLoading(storyPending);
+  const storyFailed = workoutsFailed || runsError || trainingRunsFailed;
+  const weightDown = useMemo(() => {
+    // Said only to someone who set out to lose weight and sees their own
+    // number: to anyone else it is not good news, or not wanted.
+    if (profile?.primaryGoal !== "fat_loss" || profile.hideWeightNumber)
+      return null;
+    const since = localDateString(
+      rollingWindowStart(STORY_DAYS, parseLocalDate(range.todayKey))
+    );
+    const points = bodyweight.points.filter((p) => p.date >= since);
+    if (points.length < 4) return null;
+    const first = points[0];
+    const kg = first.trend - points[points.length - 1].trend;
+    return kg >= 0.5 ? { kg, sinceKey: first.date } : null;
+  }, [
+    profile?.primaryGoal,
+    profile?.hideWeightNumber,
+    bodyweight.points,
+    range.todayKey,
+  ]);
+  const story = useMemo(() => {
+    if (storyPending || storyFailed) return null;
+    const live = localDateString(
+      rollingWindowStart(TRAINING_LOAD_DAYS, parseLocalDate(range.todayKey))
+    );
+    return progressStory({
+      workouts,
+      // The live window is the current list for its days (a run deleted a
+      // moment ago stays deleted); the older ones come from the one read.
+      runs: [...lifetimeRuns.runs.filter((r) => r.day < live), ...trainingRuns],
+      allRunsKnown: !lifetimeRuns.failed,
+      todayKey: range.todayKey,
+      weightDown,
+    });
+  }, [
+    storyPending,
+    storyFailed,
+    workouts,
+    trainingRuns,
+    lifetimeRuns.runs,
+    lifetimeRuns.failed,
+    range.todayKey,
+    weightDown,
+  ]);
+  const storyUnits = useMemo(
+    () => ({
+      lift: liftUnit,
+      distance: unit,
+      bodyWeight: resolveBodyWeightUnit(profile?.preferredWeightUnit),
+      todayKey: range.todayKey,
+    }),
+    [liftUnit, unit, profile?.preferredWeightUnit, range.todayKey]
+  );
+  /* A runner's first weeks are drawn as the week itself, filling in: day
+     one's picture (`ProgressDayOne`) with what was done done. */
+  const storyWeek = useMemo<FirstWeekRead>(() => {
+    if (story?.picture.kind !== "thisWeek") return { status: "loading" };
+    return {
+      status: "ready",
+      which: "this",
+      programState: trainingFuel.program,
+      week: sessionWeek({
+        weekKey: localWeekKey(parseLocalDate(range.todayKey)),
+        today: range.todayKey,
+        profile: profile ?? null,
+        programState: trainingFuel.program,
+        workouts,
+        runs: trainingRuns,
+      }),
+    };
+  }, [
+    story?.picture.kind,
+    trainingFuel.program,
+    range.todayKey,
+    profile,
+    workouts,
+    trainingRuns,
+  ]);
+
+  const [loadOpen, setLoadOpen] = useState(false);
+  const loadReady = useMemo(
+    () =>
+      hasTrainingLoad(
+        [...workouts.map((w) => w.date), ...trainingRuns.map((r) => r.day)],
+        range.todayKey
+      ),
+    [workouts, trainingRuns, range.todayKey]
+  );
+
   /* Hist5d cross-cut + Hist5 grill Q2 Stress 6 — section auto-hide
      two-tier rule. Only applies on the "all" filter; per-sport
      filtered tabs always render their section (the user explicitly
@@ -1284,10 +1414,36 @@ export default function History() {
               </div>
             )}
 
-            {/* Hist6: Performance pinned to the top, range-independent
+            {/* What the page opens with: one true sentence about the
+                person, its picture and its numbers. Everything under it
+                is the evidence in more detail, and quieter. */}
+            {filter === "analytics" &&
+              view === "overview" &&
+              !keepsDayOneShape &&
+              (storyPending ? (
+                <ProgressStorySkeleton />
+              ) : (
+                story && (
+                  <SectionErrorBoundary sectionName="progress-story">
+                    <ArrivalFade {...storyArrival}>
+                      <ProgressStory
+                        story={story}
+                        units={storyUnits}
+                        week={storyWeek}
+                        sessionsLink={{
+                          to: periodHistoryHref,
+                          returnTo: historyReturnTo,
+                        }}
+                      />
+                    </ArrivalFade>
+                  </SectionErrorBoundary>
+                )
+              ))}
+
+            {/* Performance, under the story and range-independent as it is
                 (the last 7 days). The range below scopes only the
                 history under it, so changing it never moves the lead.
-                App1 Q10: the lead is the verdict and the last 7 days
+                App1 Q10: it is the verdict and the last 7 days
                 against the usual week, with the 0–100 number small
                 beside the window, free (the owner, 18 November 2026).
                 Its details, opened in place under "Score details", are
@@ -1298,29 +1454,46 @@ export default function History() {
             {filter === "analytics" &&
               view === "overview" &&
               !keepsDayOneShape && (
-                <SectionErrorBoundary sectionName="performance-section">
-                  <PerformanceSection
-                    /* A meal alone clears the cold-start gate, so this can
+                <div className="pt-4">
+                  <SectionErrorBoundary sectionName="performance-section">
+                    <PerformanceSection
+                      /* A meal alone clears the cold-start gate, so this can
                        render for someone with no session at all, and the
                        score is server-written, so someone who has just
                        logged their first workout reaches it too. */
-                    hasLoggedSession={
-                      workouts.length > 0 || lifetimeRuns.runCount > 0
-                    }
-                    /* Until the page's reads answer it cannot say what
+                      hasLoggedSession={
+                        workouts.length > 0 || lifetimeRuns.runCount > 0
+                      }
+                      /* Until the page's reads answer it cannot say what
                        is logged, or that this is not day one, when the
                        section is not drawn at all. */
-                    sessionsKnown={readsAnswered}
-                    distanceUnit={unit}
-                    detailsOpen={scoreOpen}
-                    onToggleDetails={setScoreOpen}
-                    detailsLocked={!isPro}
-                    /* The plan the score's adherence counted against
+                      sessionsKnown={readsAnswered}
+                      distanceUnit={unit}
+                      detailsOpen={scoreOpen}
+                      onToggleDetails={setScoreOpen}
+                      detailsLocked={!isPro}
+                      /* The plan the score's adherence counted against
                        and this week's own count, so the lead says "3 of
                        5 planned sessions" only when the two agree. */
-                    plan={leadPlan(profile, weekPulse)}
-                  />
-                </SectionErrorBoundary>
+                      plan={leadPlan(profile, weekPulse)}
+                    />
+                  </SectionErrorBoundary>
+                  {/* Fitness and form, folded: a chart of the same
+                      training over six weeks, for whoever reads one. */}
+                  {!dataLoading && loadReady && (
+                    <TrainingLoadFold open={loadOpen} onToggle={setLoadOpen}>
+                      <Suspense fallback={null}>
+                        <HybridLoadCard
+                          workouts={workouts}
+                          runs={trainingRuns}
+                          todayKey={range.todayKey}
+                          programState={trainingFuel.program}
+                          weekSchedule={profile?.weekSchedule}
+                        />
+                      </Suspense>
+                    </TrainingLoadFold>
+                  )}
+                </div>
               )}
 
             {/* "This period" (owner, 28 November 2026: fewer, clearer
@@ -1382,18 +1555,6 @@ export default function History() {
                           plannedThisWeek={plannedThisWeek}
                           distanceUnit={unit}
                         />
-                      </SectionErrorBoundary>
-                      <SectionErrorBoundary sectionName="consistency-calendar">
-                        <Suspense fallback={null}>
-                          <ConsistencyCalendarCard
-                            workouts={workouts}
-                            runs={trainingRuns}
-                            todayKey={range.todayKey}
-                            distanceUnit={unit}
-                            liftUnit={liftUnit}
-                            returnTo={historyReturnTo}
-                          />
-                        </Suspense>
                       </SectionErrorBoundary>
                     </ArrivalFade>
                   )}
@@ -1511,58 +1672,11 @@ export default function History() {
               view === "overview" &&
               dayOneExpected && <ProgressDayOneSkeleton />}
 
-            {filter === "analytics" &&
-              view === "overview" &&
-              !dataLoading &&
-              !isAnalyticsColdStart && (
-                <ArrivalFade {...overviewArrival} className="space-y-4 pt-4">
-                  <SectionErrorBoundary sectionName="trends">
-                    <AnalyticsTrends rows={trendRows} onOpen={setView} />
-                  </SectionErrorBoundary>
-                  {/* "Muscles and form": what the training is doing to
-                      you, the muscles the range's sets went to, Fitness
-                      and form, and the load pattern, under one heading on
-                      the page (owner, 28 November 2026). Each card can be
-                      empty for a while (no lifting in the range, under 5
-                      active days in 6 weeks, under 4 in the last 7), so
-                      the heading hides when none of them draws anything:
-                      `:has()` sees the cards as they arrive, the lazy
-                      Fitness and form included, where a count made here
-                      would have to load its model to know. */}
-                  <section
-                    aria-label="Muscles and form"
-                    className="space-y-3 pt-4 [&:not(:has(>[data-section-cards]>*))]:hidden"
-                  >
-                    <SectionHeading>Muscles and form</SectionHeading>
-                    <div data-section-cards="" className="space-y-3">
-                      <SectionErrorBoundary sectionName="muscles">
-                        <AnalyticsMuscles
-                          rows={liftingInsight.muscles}
-                          weeks={liftingInsight.muscleWeeks}
-                          firstWeek={liftingInsight.muscleFirstWeek}
-                          soFar={liftingInsight.musclesSoFar}
-                          onOpen={() => setView("lifting")}
-                        />
-                      </SectionErrorBoundary>
-                      <Suspense fallback={null}>
-                        <HybridLoadCard
-                          workouts={workouts}
-                          runs={trainingRuns}
-                          todayKey={range.todayKey}
-                          programState={trainingFuel.program}
-                          weekSchedule={profile?.weekSchedule}
-                        />
-                      </Suspense>
-                    </div>
-                  </section>
-                </ArrivalFade>
-              )}
-
             {/* The way into the four pages. Shown in cold start too: the
                 Body page holds a weight chart that needs no session. */}
             {filter === "analytics" && view === "overview" && !dataLoading && (
               <ArrivalFade {...overviewArrival} className="pt-4 space-y-3">
-                <AnalyticsGoDeeper onOpen={setView} lines={goDeeper} />
+                <AnalyticsGoDeeper onOpen={setView} rows={deeperRows} />
                 {!scoreOpen && <WeeklyReviewRow />}
               </ArrivalFade>
             )}
@@ -2129,6 +2243,29 @@ export default function History() {
                 )}
               </section>
             )}
+
+            {/* The long view closes the page: twelve weeks a day at a
+                time, then everything so far. The calendar stood under the
+                range's own bars, two charts of one thing. */}
+            {filter === "analytics" &&
+              view === "overview" &&
+              !dataLoading &&
+              !isAnalyticsColdStart && (
+                <ArrivalFade {...overviewArrival} className="pt-4">
+                  <SectionErrorBoundary sectionName="consistency-calendar">
+                    <Suspense fallback={null}>
+                      <ConsistencyCalendarCard
+                        workouts={workouts}
+                        runs={trainingRuns}
+                        todayKey={range.todayKey}
+                        distanceUnit={unit}
+                        liftUnit={liftUnit}
+                        returnTo={historyReturnTo}
+                      />
+                    </Suspense>
+                  </SectionErrorBoundary>
+                </ArrivalFade>
+              )}
 
             {filter === "analytics" &&
               view === "overview" &&

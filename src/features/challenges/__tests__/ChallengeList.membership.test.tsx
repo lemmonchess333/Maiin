@@ -110,7 +110,7 @@ describe("weekly challenge membership", () => {
       "You’re in for this week. Next week’s opens on Monday."
     );
     expect(
-      screen.getByRole("button", { name: /Start today’s session/ })
+      screen.getByRole("button", { name: /Start your next lift/ })
     ).toBeInTheDocument();
     fireEvent.click(leave);
     await screen.findByRole("button", { name: "Join challenge" });

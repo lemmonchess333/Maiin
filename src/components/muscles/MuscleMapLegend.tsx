@@ -6,7 +6,7 @@ export interface MuscleLegendItem {
   /** The dot as the figure draws the state: its colour, and its opacity
    *  when the figure draws it faint. */
   style: CSSProperties;
-  /** The body's own grey, which needs an edge to show on the card. */
+  /** A colour close to the card in one theme or the other: it takes an edge. */
   edged?: boolean;
 }
 

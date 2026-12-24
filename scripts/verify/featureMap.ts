@@ -51,11 +51,13 @@ export type Target =
         | "dialog"
         | "group"
         | "heading"
+        | "img"
         | "link"
         | "list"
         | "navigation"
         | "radio"
         | "region"
+        | "slider"
         | "tablist";
       name?: Name;
       exact?: boolean;
@@ -503,6 +505,39 @@ export const FEATURES: Feature[] = [
       "The full-screen run start, with no tab bar: the map or its " +
       "placeholder, the run's type and a Start; nothing recorded.",
   },
+  {
+    id: "run-guided",
+    title: "Run: a guided run picked on the start screen",
+    needs: "signed-in",
+    sources: [
+      "src/components/run/CoachedRunRow.tsx",
+      "src/components/run/RunTilePicker.tsx",
+      "src/lib/coachedRun.ts",
+      "src/lib/coachPlayer.ts",
+    ],
+    route: "/run",
+    steps: [
+      { goto: "run" },
+      {
+        see: { role: "button", name: "Guided run: Off", exact: true },
+        timeoutMs: 20_000,
+      },
+      { click: { role: "button", name: "Guided run: Off", exact: true } },
+      { see: { role: "dialog", name: "Guided run" } },
+      { click: { role: "button", name: /^Easy half hour/ } },
+      {
+        see: {
+          role: "button",
+          name: "Guided run: Easy half hour",
+          exact: true,
+        },
+      },
+      { see: { text: "30 min", exact: true } },
+    ],
+    expected:
+      "The run start with Easy half hour on the Guided run row, Easy " +
+      "picked and 30 min over the types; nothing recorded.",
+  },
 
   /* ── Progress ───────────────────────────────────────────────── */
   {
@@ -513,6 +548,8 @@ export const FEATURES: Feature[] = [
       "src/pages/History.tsx",
       "src/components/analytics/**",
       "src/components/progress/**",
+      "src/lib/progressStory.ts",
+      "src/lib/progressStoryWords.ts",
       "src/lib/historyFigures.ts",
       "src/lib/analytics.ts",
       "src/components/muscles/**",
@@ -523,14 +560,21 @@ export const FEATURES: Feature[] = [
     steps: [
       { goto: "history" },
       { see: { role: "heading", name: "Progress", level: 1 } },
+      { see: { css: "[data-story]" }, timeoutMs: 30_000 },
+      { see: { role: "heading", name: "Performance" } },
+      { see: { role: "heading", name: "Go deeper" } },
+      { click: { role: "button", name: "Fitness and form" } },
       {
-        see: { role: "region", name: "Muscles each week" },
-        timeoutMs: 30_000,
+        see: {
+          css: 'button[aria-expanded="true"]:has-text("Fitness and form")',
+        },
       },
     ],
     expected:
-      "Progress's overview with the range pills, the week's figures and " +
-      "the muscles each week against their ranges, past their skeletons.",
+      "Progress's overview opening on one sentence about the person that " +
+      "the rows under it back up, with a picture of their own sessions, " +
+      "then the last 7 days, the range pills and its figures, past their " +
+      "skeletons; and Fitness and form opening in place under Performance.",
   },
   {
     id: "progress-pages",
@@ -606,7 +650,9 @@ export const FEATURES: Feature[] = [
     /* The h1 is the URL's own name, so it draws on any name; the two
        cards below draw only from saved sessions (ExerciseHistory.tsx:
        "No sessions logged yet" otherwise). seed-rich-user.ts saves Bench
-       Press twice a week for nine weeks, 4×8 climbing 2.5 kg a week. */
+       Press twice a week for nine weeks, 4×8 climbing 2.5 kg a week, so
+       each session is one line of four equal sets, and with 8 reps alone
+       there are no bests by reps to compare. */
     steps: [
       { goto: "history/exercise/Bench%20Press" },
       { see: { role: "heading", name: /Bench Press/, level: 1 } },
@@ -614,11 +660,44 @@ export const FEATURES: Feature[] = [
         see: { role: "heading", name: "Recent sessions", exact: true },
         timeoutMs: 30_000,
       },
-      { see: { role: "heading", name: "Bests by reps", exact: true } },
+      { see: { text: /^4 × [\d.]+ kg × 8$/ } },
     ],
     expected:
-      "Bench Press's progression chart, its bests by reps (8 reps, the " +
-      "seeded sets) and its recent sessions.",
+      "Bench Press's progression chart and its recent sessions, one line " +
+      "each (4 × 60 kg × 8), with a gold Best on the ones that were.",
+  },
+  {
+    id: "form-guide",
+    title: "A lift's form guide, moving (Barbell Squat)",
+    needs: "signed-in",
+    sources: [
+      "src/components/ExerciseFormContent.tsx",
+      "src/components/ExerciseFormFrames.tsx",
+      "src/components/ExerciseRigDemo.tsx",
+      "src/hooks/useFormClip.ts",
+      "src/hooks/useOnScreen.ts",
+      "src/hooks/useSheetLoad.ts",
+      "src/lib/formMotion*.ts",
+      "src/lib/formGuides*.ts",
+      "public/form-art/motion/**",
+    ],
+    route: "/history/exercise/:name",
+    /* Drives run under Reduce Motion, where the guide rests on its
+       drawings and has no Pause: `--motion` plays the flipbook. These
+       steps hold either way. */
+    steps: [
+      { goto: "history/exercise/Barbell%20Squat" },
+      { click: { role: "radio", name: "Form", exact: true } },
+      { see: { role: "region", name: "Barbell Squat form guide" } },
+      { see: { role: "img", name: /^Barbell Squat, / } },
+      { click: { role: "button", name: "Next frame", exact: true } },
+      { see: { role: "slider", name: "Barbell Squat rep position" } },
+      { see: { role: "img", name: /^Barbell Squat, / } },
+    ],
+    expected:
+      "The squat on the dark stage, resting on a step, with the bars, the " +
+      "step's name and Previous and Next under it (Play and Normal too with " +
+      "--motion), then the written cues.",
   },
   {
     id: "workout-detail",
@@ -642,6 +721,8 @@ export const FEATURES: Feature[] = [
       { see: { role: "heading", level: 1 } },
       /* The muscles it worked, main work and helping (Hist7 call 2). */
       { see: { role: "heading", name: "Muscles worked", exact: true } },
+      // Equal sets in a row, said once.
+      { see: { text: /^\d × [\d.]+ kg × \d+$/ } },
     ],
     expected:
       "A saved lift: its name, date, exercises and sets, with the delete " +
@@ -656,10 +737,15 @@ export const FEATURES: Feature[] = [
     steps: [
       { goto: "run/rich-r0" },
       { see: { role: "button", name: "Share", exact: true } },
+      { see: { role: "button", name: "Run this route again" } },
+      { click: { role: "button", name: "Export run", exact: true } },
+      { see: { role: "button", name: /^GPX file/ } },
     ],
     expected:
       "A saved run: the route on its map (with the map's credit), the " +
-      "distance, time and pace, the splits, and Share.",
+      "distance, time and pace, the splits, and Share; then one button to " +
+      "run it again over a list of the rest, and the sheet its Export row " +
+      "opens, with a GPX and a TCX file.",
   },
 
   /* ── Social ─────────────────────────────────────────────────── */

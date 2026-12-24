@@ -42,10 +42,10 @@ const step = (
 });
 
 function headingAt(segments: SessionSegment[], index: number) {
-  render(
+  const { container } = render(
     <IntervalStepShell player={playerAt(segments, index)} onSkip={vi.fn()} />
   );
-  const text = screen.getByText(/^[A-Z][A-Z ·/0-9]+$/).textContent;
+  const text = container.querySelector("[data-step-eyebrow]")?.textContent;
   cleanup();
   return text;
 }
@@ -54,7 +54,7 @@ describe("IntervalStepShell — step headings", () => {
   it("shows the heading a step carries", () => {
     expect(
       headingAt([step("hard", { eyebrow: "QUICK AND RELAXED · REP 1/8" })], 0)
-    ).toBe("QUICK AND RELAXED · REP 1/8");
+    ).toBe("Quick and relaxed · Rep 1 of 8");
   });
 
   it("gives a step saved without one its effort, never its type key", () => {
@@ -68,13 +68,13 @@ describe("IntervalStepShell — step headings", () => {
       step("cooldown"),
     ];
     expect(legacy.map((_, i) => headingAt(legacy, i))).toEqual([
-      "EASY",
-      "COMFORTABLY HARD",
-      "COMFORTABLY HARD · BLOCK 2/2",
-      "HARD · REP 3/5",
-      "EASY · AFTER REP 3/5",
-      "EASY",
-      "EASY",
+      "Easy",
+      "Comfortably hard",
+      "Comfortably hard · Block 2 of 2",
+      "Hard · Rep 3 of 5",
+      "Easy · After rep 3 of 5",
+      "Easy",
+      "Easy",
     ]);
   });
 });

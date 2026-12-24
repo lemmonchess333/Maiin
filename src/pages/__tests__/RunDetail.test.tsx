@@ -68,6 +68,10 @@ vi.mock("@/hooks/useShoes", () => ({
   }),
 }));
 vi.mock("@/hooks/useShareRoute", () => ({ useShareRoute: () => vi.fn() }));
+const exportRunTcx = vi.hoisted(() =>
+  vi.fn(async (_run: Record<string, unknown>) => {})
+);
+vi.mock("@/lib/exportRunTcx", () => ({ exportRunTcx }));
 vi.mock("@/lib/savedRoutes", () => ({
   saveRoute: vi.fn(async () => "route-1"),
 }));
@@ -916,18 +920,53 @@ describe("RunDetail — segments (Run26 call 3)", () => {
   });
 });
 
-describe("RunDetail — TCX export", () => {
-  it("offers Export TCX for both outdoor GPS runs and indoor treadmill runs without GPS", () => {
-    h.run = savedRun({});
-    const { unmount } = renderDetail();
-    expect(screen.getByRole("button", { name: "Export GPX" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Export TCX" })).toBeVisible();
-    unmount();
+/* Up to eight buttons in four styles stood under a run (audit, 23 December
+   2026): one button now, and a row each for the rest. */
+describe("RunDetail — what to do with the run", () => {
+  beforeEach(() => exportRunTcx.mockClear());
 
+  it("has one button to run it again, and the rest as rows", () => {
+    h.run = savedRun({});
+    renderDetail();
+    expect(
+      screen.getByRole("button", { name: "Run this route again" })
+    ).toBeVisible();
+    const rows = within(
+      screen.getByRole("button", { name: "Export run" }).closest("ul")!
+    ).getAllByRole("button");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Add notes or effort",
+      "Save route",
+      "Make a segment",
+      "Crop route",
+      "Export run",
+    ]);
+  });
+
+  it("asks which file for a run with a route", async () => {
+    h.run = savedRun({});
+    renderDetail();
+    fireEvent.click(screen.getByRole("button", { name: "Export run" }));
+    expect(
+      await screen.findByRole("button", { name: /GPX file/ })
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: /TCX file/ })).toBeTruthy();
+    expect(exportRunTcx).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /TCX file/ }));
+    await waitFor(() => expect(exportRunTcx).toHaveBeenCalledTimes(1));
+  });
+
+  it("makes the one file a treadmill run has, with nothing to choose", async () => {
     h.run = savedRun({ place: "treadmill", points: [] });
     renderDetail();
-    expect(screen.queryByRole("button", { name: "Export GPX" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Export TCX" })).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Run this route again" })
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save route" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Export run" }));
+    await waitFor(() => expect(exportRunTcx).toHaveBeenCalledTimes(1));
+    expect(exportRunTcx.mock.calls[0][0]).toMatchObject({ hasGpsTrace: false });
+    expect(screen.queryByRole("button", { name: /GPX file/ })).toBeNull();
   });
 });
 

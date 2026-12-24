@@ -699,8 +699,8 @@ function ProgramInner() {
         ? perfWeeks.at(-3)
         : null,
     plan: {
-      lifts: (programState?.workouts?.length ?? 0) > 0,
-      runs: (programState?.runDays?.length ?? 0) > 0,
+      lifts: programState?.workouts?.length ?? 0,
+      runs: programState?.runDays?.length ?? 0,
     },
     ...offerPlan,
   });
@@ -1378,6 +1378,7 @@ function ProgramInner() {
             (hasLiftOnView || isRestDay) && !explicitRunDeepLink
           }
           lighterWeekNotice={!hasLiftOnView ? deloadBannerNode : null}
+          lighterWeekOffered={deloadAdvice}
         />
       )}
 

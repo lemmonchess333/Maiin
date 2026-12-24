@@ -14,57 +14,40 @@ const drawn = new Set([
 ]);
 
 describe("JUDGEMENT_REGIONS", () => {
-  it("puts every muscle the plan judges on a region the drawing has", () => {
-    for (const muscle of JUDGEMENT_MUSCLE_ORDER) {
-      expect(JUDGEMENT_REGIONS[muscle].length, muscle).toBeGreaterThan(0);
-      for (const region of JUDGEMENT_REGIONS[muscle]) {
-        expect(drawn.has(region), `${muscle} → ${region}`).toBe(true);
-      }
-    }
-  });
-
-  it("shares the upper back with the lats and the delts with the side delts, with no new art", () => {
-    expect(JUDGEMENT_REGIONS.Lats).toEqual(["upper-back"]);
-    expect(JUDGEMENT_REGIONS.UpperBack).toContain("upper-back");
-    expect(JUDGEMENT_REGIONS.SideDelts).toEqual([
-      "front-deltoids",
-      "back-deltoids",
-    ]);
-    // Nothing the plan judges lights the forearms or the adductors.
-    const lit = new Set(Object.values(JUDGEMENT_REGIONS).flat());
-    expect(lit.has("forearm")).toBe(false);
-    expect(lit.has("adductor")).toBe(false);
+  it("gives every muscle the plan judges a shape of its own", () => {
+    const shapes = JUDGEMENT_MUSCLE_ORDER.map((m) => JUDGEMENT_REGIONS[m]);
+    expect(new Set(shapes).size).toBe(shapes.length);
+    expect([...drawn].sort()).toEqual([...shapes].sort());
   });
 });
 
 describe("sessionLooks", () => {
-  it("draws the main work bright and the helpers in the darker step", () => {
+  it("draws the main work dark and the helpers light", () => {
     const regions = regionStates(
       sessionLooks([
         { muscle: "Hamstrings", main: 4, helping: 0 },
         { muscle: "Glutes", main: 0, helping: 4 },
       ])
     );
-    expect(regions.get("hamstring")).toEqual({ tier: "high" });
-    expect(regions.get("gluteal")).toEqual({ tier: "low" });
-    expect(regions.has("quadriceps")).toBe(false);
+    expect(regions.get("hamstrings")).toEqual({ tier: "mid" });
+    expect(regions.get("glutes")).toEqual({ tier: "low" });
+    expect(regions.has("quads")).toBe(false);
   });
 
-  it("lights a shared region as main work when either muscle did it", () => {
+  it("tells the lats from the upper back", () => {
     const regions = regionStates(
       sessionLooks([
         { muscle: "UpperBack", main: 0, helping: 3 },
         { muscle: "Lats", main: 3, helping: 0 },
       ])
     );
-    expect(regions.get("upper-back")).toEqual({ tier: "high" });
-    // The trapezius is the upper back's alone.
-    expect(regions.get("trapezius")).toEqual({ tier: "low" });
+    expect(regions.get("lats")).toEqual({ tier: "mid" });
+    expect(regions.get("upper-back")).toEqual({ tier: "low" });
   });
 });
 
 describe("weekLooks", () => {
-  it("draws on target, above and below apart, and a muscle with no sets in the body's grey", () => {
+  it("draws on target, above and below apart, and a muscle with no sets in the body's own colour", () => {
     const regions = regionStates(
       weekLooks(
         [
@@ -77,8 +60,8 @@ describe("weekLooks", () => {
       )
     );
     expect(regions.get("chest")).toEqual({ tier: "mid" });
-    expect(regions.get("quadriceps")).toEqual({ tier: "high" });
-    expect(regions.get("calves")).toEqual({ tier: "mid", faint: true });
+    expect(regions.get("quads")).toEqual({ tier: "high" });
+    expect(regions.get("calves")).toEqual({ tier: "low" });
     expect(regions.has("abs")).toBe(false);
   });
 
@@ -92,7 +75,7 @@ describe("weekLooks", () => {
         { judged: false }
       )
     );
-    expect(regions.get("quadriceps")).toEqual({ tier: "mid" });
+    expect(regions.get("quads")).toEqual({ tier: "mid" });
     expect(regions.get("calves")).toEqual({ tier: "mid" });
   });
 });

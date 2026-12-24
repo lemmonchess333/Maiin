@@ -168,6 +168,31 @@ onwards.
       the phone as a split is read, hang up, and cover another kilometre.
       Passing: the next split is spoken.
 
+## Guided runs (23 December 2026)
+
+The coach talks a whole run through, off the run's clock, from small files of
+their own (`bright-runs.mp3`, `warm-runs.mp3`). Unit tests cover the timing,
+the giving way and the choice, and the rig plays them on the web; only an
+iPhone plays them locked. Needs a TestFlight build from this change onwards.
+
+- [ ] **Locked, over music, for the whole run.** Start music, pick Easy half
+      hour on Start a run, start it, lock the phone and run it. Passing: a
+      line within 20 seconds of the start and one every two or three minutes
+      after, in the coach's voice, at the level of the splits; music lowers
+      under each and comes back; no line is on top of a split.
+- [ ] **It waits with the run.** Pause for two minutes between lines, then
+      stand still until auto-pause stops the clock. Passing: nothing is said
+      while the clock is stopped, and the next line comes when the clock
+      reaches it.
+- [ ] **No signal.** Flight mode on, Wi-Fi off, start the same run. Passing:
+      the lines are the coach's voice, not the phone's.
+- [ ] **The other two.** Gentle start, and Steady with a push, each to the
+      end. Passing: the coach's voice throughout, and the push called at 16
+      minutes and over at 20.
+- [ ] **On a treadmill.** Start it on the treadmill and leave the screen on.
+      Passing: the lines come as outdoors. With the screen locked, note
+      whether they stop: a treadmill run has no GPS to keep the app awake.
+
 ## iPhone background run audio, keyboard inset, and left-edge swipe-back (16 December 2026)
 
 `TroposRunAudioPlugin.swift` speaks run cues via `AVSpeechSynthesizer` with
@@ -6617,7 +6642,8 @@ has drawn it.
       for about five seconds (floor, lockout, back to the floor), and stops
       on the card with no jump.
 - [ ] **The form guide is unchanged.** Open the deadlift's form guide in a
-      workout. Passing: the six frames from behind, as before.
+      workout. Passing: the six frames from behind, as before. (Other lifts'
+      guides move since 23 December 2026; the deadlift's does not.)
 - [ ] **Reduce Motion.** With Reduce Motion on, open Home on a deadlift
       day. Passing: the front-view card shows and nothing moves.
 
@@ -9213,3 +9239,68 @@ themes, to double text.
 - [ ] **The flight's video.** Finish a run of 1 km or more and share the
       video. Passing: the distance in the video is the same upright figure
       as on the screen.
+
+## The run as the same product (2026-12-23)
+
+Affects: the live run (`RunBottomSheet`, `RunControlButton`,
+`HoldToFinishButton`, `PaceZoneBar`, `IntervalStepShell`), its map
+(`RunMap`, `dressBasemap`), the locked screen and the treadmill. Captured in
+Chromium at 393 and 320 px with a moving location.
+
+- [ ] **Pause without looking.** Run with the phone in a hand or an armband
+      and pause it at a crossing. Passing: the wide button is hit first
+      time, and Resume is under the same thumb.
+- [ ] **Hold Finish.** Hold it for a second and a half. Passing: the button
+      fills from the left as the phone buzzes, and the run ends. Let go
+      early: it runs back and nothing ends.
+- [ ] **The map while running.** Run a few streets. Passing: the dot stays in
+      the middle of the map showing above the panel, streets can be told
+      apart in daylight, and dragging the panel down moves the dot with it.
+- [ ] **Lock, then a pocket.** Lock the screen and put the phone away for a
+      minute. Passing: it is still locked, and two quick taps unlock it.
+
+## Progress opens with one story (2026-12-23)
+
+Affects: Progress's overview (`ProgressStory`, `progressStory.ts`).
+
+- [ ] **The story is true of your own training.** Open Progress on an
+      account with two months of sessions. Passing: the sentence, and each
+      row's "was → is", match what those lifts and runs show when you tap
+      them.
+- [ ] **It arrives once.** Close the app, open it on Progress. Passing: a
+      grey placeholder, then one story; it does not change to another a
+      second later, and what is under it does not jump.
+- [ ] **VoiceOver.** Swipe through the story. Passing: the sentence is a
+      heading, the picture is one item that says what it shows, and a row
+      reads "80 to 82.5 kg".
+
+## The form guide's moving reps (2026-12-23)
+
+Affects: the form guide (`ExerciseFormFrames`, `useFormClip`) in a workout,
+the exercise picker and an exercise's Form tab, for 23 lifts with a
+flipbook. Captured in Chromium at 393 and 320 px; no phone has played one.
+
+- [ ] **It moves smoothly.** In a workout, open the squat's guide. Passing:
+      one rep plays round and round with no flash, no jump where it starts
+      again and no black box round the figure; the step's name under it
+      keeps up.
+- [ ] **A finger moves the lift.** Drag slowly across the figure, then along
+      the bars under it. Passing: the lift follows the finger both ways, and
+      the page does not scroll sideways or close the sheet.
+- [ ] **It rests sharp.** Tap Pause, then Next. Passing: the lift moves on to
+      the next step, stops, and the picture sharpens with no jump in size or
+      place.
+- [ ] **No blink between drawings.** Open the leg press's guide, which steps
+      through its drawings. Passing: the stage is never empty as the step
+      changes (in Chromium it was, for up to 0.1 s, until this change).
+- [ ] **Memory.** Open ten lifts' guides one after another in the picker.
+      Passing: the app does not reload, and the last one still moves.
+- [ ] **Reduce Motion.** Turn it on and open the squat's guide. Passing: the
+      first drawing, still; Next steps through the six.
+
+## The muscle map's man (23 December 2026)
+
+- [ ] **Both cards on a real iPhone.** Open a saved workout, then Progress ›
+      Lifting. Passing: the man is sharp, his lines sit on the coloured
+      muscles with no gap or fringe, and the light and dark purples can be
+      told apart in both themes.

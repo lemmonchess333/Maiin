@@ -37,6 +37,7 @@ import {
 } from "@/lib/runSegments";
 import { sessionPlayerSignature } from "@/lib/sessionPlayerCheckpoint";
 import { requiresManualDistance } from "@/lib/runGuards";
+import { coachedRunOf } from "@/lib/coachedRun";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 import { totalDistance, type GPSPoint } from "@/lib/gps";
 
@@ -64,6 +65,7 @@ const h = vi.hoisted(() => ({
   motionSessions: [] as (string | null)[],
   distanceCue: vi.fn(),
   timeCue: vi.fn(),
+  coachedRun: vi.fn(),
   speak: vi.fn(),
   hr: { bpm: null as number | null, maxHr: 0 },
   /** The runner's benchmark, which gives a session its pace band. */
@@ -172,6 +174,7 @@ vi.mock("@/hooks/useAudioCues", () => ({
     speak: h.speak,
     checkDistanceCue: h.distanceCue,
     checkTimeCue: h.timeCue,
+    checkCoachedRun: h.coachedRun,
     checkPaceAlert: () => {},
     checkEasyCeiling: h.easyCeiling,
     checkEasyHeartRate: h.easyHeartRate,
@@ -390,6 +393,7 @@ beforeEach(() => {
   });
   h.distanceCue.mockReset();
   h.timeCue.mockReset();
+  h.coachedRun.mockReset();
   h.speak.mockReset();
   h.hr = { bpm: null, maxHr: 0 };
   h.runFitness = undefined;
@@ -682,7 +686,9 @@ describe("recovering coaching and checkpoint durability", () => {
         expect(notice.closest('[role="status"]')).not.toBeNull();
         if (locked)
           expect(
-            screen.getByRole("button", { name: "Unlock run controls" })
+            screen.getByRole("button", {
+              name: "Double-tap to unlock run controls",
+            })
           ).toBeInTheDocument();
         expect(readStoredRun("recording-test")?.accumulatedSeconds).toBe(
           before.accumulatedSeconds
@@ -699,7 +705,9 @@ describe("recovering coaching and checkpoint durability", () => {
         expect(readStoredRun("recording-test")?.accumulatedSeconds).toBe(901);
         if (locked) {
           fireEvent.click(
-            screen.getByRole("button", { name: "Unlock run controls" }),
+            screen.getByRole("button", {
+              name: "Double-tap to unlock run controls",
+            }),
             { detail: 0 }
           );
           expect(
@@ -901,6 +909,28 @@ describe("GPS acquisition recovery", () => {
       screen.getByTestId("finish-payload").textContent ?? "null"
     );
     expect(finish.recordingStartedAt).toBe(T0 + 10_000);
+  });
+});
+
+describe("a guided run", () => {
+  it("is asked for its line on the clock's time, after the app's own cues", async () => {
+    await resumeFromSnapshot("active", { coachedRun: "easy-half-hour" });
+    expect(h.coachedRun).toHaveBeenLastCalledWith(
+      coachedRunOf("easy-half-hour"),
+      600,
+      0
+    );
+    const [first] = h.coachedRun.mock.invocationCallOrder;
+    expect(h.distanceCue.mock.invocationCallOrder[0]).toBeLessThan(first);
+    expect(h.timeCue.mock.invocationCallOrder[0]).toBeLessThan(first);
+  });
+
+  it("says nothing on a paused run, or on one without it", async () => {
+    await resumeFromSnapshot("paused", { coachedRun: "easy-half-hour" });
+    expect(h.coachedRun).not.toHaveBeenCalled();
+    cleanup();
+    await resumeFromSnapshot("active");
+    expect(h.coachedRun).not.toHaveBeenCalled();
   });
 });
 
@@ -1518,7 +1548,9 @@ describe("the lock screen", () => {
   it("offers a focused keyboard unlock without accepting a single pointer tap", async () => {
     await resumeFromSnapshot("active");
     fireEvent.click(screen.getByRole("button", { name: "Lock" }));
-    const unlock = screen.getByRole("button", { name: "Unlock run controls" });
+    const unlock = screen.getByRole("button", {
+      name: "Double-tap to unlock run controls",
+    });
     expect(unlock).toHaveFocus();
     fireEvent.click(unlock, { detail: 1 });
     expect(screen.getByText("Double-tap to unlock")).toBeInTheDocument();
@@ -1883,13 +1915,13 @@ describe("manual structured coaching through the real player", () => {
   it("runs the displayed treadmill repeats, holds distance steps for explicit completion, and times recovery", async () => {
     h.unit = "km";
     const view = await startIntervals(true);
-    expect(screen.getByText("HARD · REP 1/5")).toBeInTheDocument();
+    expect(screen.getByText("Hard · Rep 1 of 5")).toBeInTheDocument();
     expect(screen.getByText(figureLine("1.00 km target"))).toBeInTheDocument();
     expect(h.gpsCalls).not.toContain("start");
     // Time passing cannot invent metres on the machine.
     h.timer.elapsed = 240;
     view.rerender(tree());
-    expect(screen.getByText("HARD · REP 1/5")).toBeInTheDocument();
+    expect(screen.getByText("Hard · Rep 1 of 5")).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Mark distance step complete" })
     );
@@ -1937,7 +1969,7 @@ describe("manual structured coaching through the real player", () => {
     h.gps.permissionState = "denied";
     await startIntervals(false);
     fireEvent.click(screen.getByRole("button", { name: "Track without GPS" }));
-    expect(screen.getByText("HARD · REP 1/5")).toBeInTheDocument();
+    expect(screen.getByText("Hard · Rep 1 of 5")).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Mark distance step complete" })
     );

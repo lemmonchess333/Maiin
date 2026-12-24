@@ -8,6 +8,7 @@ import FoodSuggestionsDropdown, {
   type OFFResult,
   type PantrySuggestion,
   type QuickAddSection,
+  type OffFailure,
 } from "./FoodSuggestionsDropdown";
 import ScanQuotaIndicator from "./ScanQuotaIndicator";
 
@@ -66,6 +67,8 @@ interface FoodComposerCardProps {
    *  input is focused + empty; forwarded straight to the dropdown. */
   quickAdd?: QuickAddSection | null;
   offEmpty: boolean;
+  offFailure?: OffFailure | null;
+  onRetryOff?: () => void;
   offSearchQuery: string | null;
   onSelectSuggestion: (s: FoodSuggestion) => void;
   onSelectOff: (food: OFFResult) => void;
@@ -131,6 +134,8 @@ function FoodComposerCard({
   pantryResults,
   quickAdd = null,
   offEmpty,
+  offFailure = null,
+  onRetryOff,
   offSearchQuery,
   onSelectSuggestion,
   onSelectOff,
@@ -388,6 +393,8 @@ function FoodComposerCard({
             pantryResults={pantryResults}
             quickAdd={quickAdd}
             offEmpty={offEmpty}
+            offFailure={offFailure}
+            onRetryOff={onRetryOff}
             offSearchQuery={offSearchQuery}
             onSelectSuggestion={onSelectSuggestion}
             onSelectOff={onSelectOff}

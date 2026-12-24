@@ -162,6 +162,7 @@ import { FoodSkeleton } from "@/components/LoadingSkeleton";
 import type {
   PantrySuggestion,
   QuickAddSection,
+  OffFailure,
 } from "@/components/food/FoodSuggestionsDropdown";
 import {
   MEAL_LABELS,
@@ -469,12 +470,17 @@ export default function Food() {
   /* OFF API outcome for the most recent query — surfaces inline
      fallback states in the suggestions dropdown so the user
      understands "we searched and there's nothing" vs "you haven't
-     typed enough yet". offError fires the toast separately. */
+     typed enough yet". */
   const [offEmpty, setOffEmpty] = useState(false);
+  /* The online search failed for the query as it stands, or is being
+     tried again. With foods found on the phone it is one line under
+     them; with none it is a toast (below). */
+  const [offFailure, setOffFailure] = useState<OffFailure | null>(null);
   const offDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /* Bumped by the "Retry" action on the search-failure toast. Included in the
-     OFF search effect deps so a retry re-runs the fetch against whatever the
-     CURRENT query is (the user may have kept typing after the failure). */
+  /* Bumped by Retry, on the search-failure toast or its line under the foods
+     found (`retryOffSearch`). Included in the OFF search effect deps so a
+     retry re-runs the fetch against whatever the CURRENT query is (the user
+     may have kept typing after the failure). */
   const [offRetryNonce, setOffRetryNonce] = useState(0);
   const [manualOpen, setManualOpen] = useState(false);
   const [offDrawerFood, setOffDrawerFood] = useState<OFFResult | null>(null);
@@ -978,16 +984,19 @@ export default function Food() {
      with zero matches and we have no local suggestions to show.
      Without that fallback the dropdown silently disappeared and
      the user had no signal that the search returned nothing. */
+  const hasLocalMatches =
+    pantrySuggestions.length > 0 || suggestions.length > 0;
   const showSuggestions =
     suggestionsActive &&
-    (pantrySuggestions.length > 0 ||
-      suggestions.length > 0 ||
+    (hasLocalMatches ||
       offResults.length > 0 ||
       (offEmpty && offSearchQuery !== null));
 
   const [prevOffQuery, setPrevOffQuery] = useState(offSearchQuery);
   if (offSearchQuery !== prevOffQuery) {
     setPrevOffQuery(offSearchQuery);
+    // A failure belongs to the query it was for.
+    setOffFailure(null);
     if (offSearchQuery === null) {
       setOffResults([]);
       setOffLoading(false);
@@ -1053,6 +1062,7 @@ export default function Food() {
         if (cancelled) return; // a newer query/retry superseded this run
         setOffResults(products);
         setOffEmpty(products.length === 0);
+        setOffFailure(null);
       } catch {
         // A superseded run's fetch is aborted in cleanup; that rejection is
         // not a user-facing failure, so drop it before touching state/toast.
@@ -1060,24 +1070,10 @@ export default function Food() {
         /* Pre-F1 this caught silently with no user feedback. The
            catch fires for OFF API timeouts / network errors /
            5xx — distinct from a successful query that returned
-           zero matches. Surface the failure with a manual
-           fallback action so the user has somewhere to go. */
+           zero matches. */
         setOffResults([]);
         setOffEmpty(false);
-        toast.error("Couldn’t search foods.", {
-          id: "food-off-error",
-          // Retry re-runs the fetch (bumps the nonce in the effect deps);
-          // Log manually is the fallback. sonner allows one action + one
-          // cancel, so both recovery paths stay on the same toast.
-          action: {
-            label: "Retry",
-            onClick: () => setOffRetryNonce((n) => n + 1),
-          },
-          cancel: {
-            label: "Log manually",
-            onClick: () => setManualOpen(true),
-          },
-        });
+        setOffFailure("failed");
       }
       if (!cancelled) setOffLoading(false);
     }, 400);
@@ -1087,6 +1083,32 @@ export default function Food() {
       if (offDebounceRef.current) clearTimeout(offDebounceRef.current);
     };
   }, [offSearchQuery, offRetryNonce]);
+
+  // Re-runs the fetch: the nonce is in the effect's deps.
+  const retryOffSearch = useCallback(() => {
+    setOffFailure("retrying");
+    setOffRetryNonce((n) => n + 1);
+  }, []);
+
+  /* A failed search is a toast only when it left nothing to pick. Over
+     foods the phone did find, the toast said "Couldn’t search foods"
+     across the foods it had just listed, and hid the top ones; there the
+     dropdown says it in a line under them. The toast goes with the query
+     it was for. */
+  const offFailedEmpty = offFailure === "failed" && !hasLocalMatches;
+  useEffect(() => {
+    if (!offFailedEmpty) return;
+    toast.error("Couldn’t search foods.", {
+      id: "food-off-error",
+      // sonner allows one action + one cancel, so both ways on stay on
+      // the same toast.
+      action: { label: "Retry", onClick: retryOffSearch },
+      cancel: { label: "Log manually", onClick: () => setManualOpen(true) },
+    });
+    return () => {
+      toast.dismiss("food-off-error");
+    };
+  }, [offFailedEmpty, retryOffSearch]);
 
   const handleSuggestionSelect = (suggestion: FoodSuggestion) => {
     setNlInput(applyFoodSuggestionToInput(nlInput, suggestion.name));
@@ -2739,6 +2761,8 @@ export default function Food() {
           pantryResults={pantrySuggestions}
           quickAdd={quickAddSection}
           offEmpty={offEmpty}
+          offFailure={offFailure}
+          onRetryOff={retryOffSearch}
           offSearchQuery={offSearchQuery}
           onSelectSuggestion={handleSuggestionSelect}
           onSelectOff={handleOFFSelect}

@@ -101,18 +101,19 @@ function Heading() {
 }
 
 /**
- * The top of the Progress overview (App1 Q10, 13 November 2026): "the
- * page leads with load against your usual and whether you can take more".
+ * The last seven days on the Progress overview (App1 Q10, 13 November
+ * 2026): load against your usual, and whether you can take more. It was
+ * the page's lead until the page opened with the person's story
+ * (`ProgressStory`), which is a month long; this is the week inside it.
  *
  * The lead is the engine's verdict in words, the verb and its line (PI1),
  * over the last seven days' lifting and running against the usual week,
- * each figure from the score's own document. It is the screen's hero:
- * the verb is its largest text (§14m), in the band's colour, so the word,
- * its colour and the bars say one thing.
+ * each figure from the score's own document. The verb is the card's
+ * largest text, in the band's colour, so the word, its colour and the
+ * bars say one thing; the screen's largest is the story's headline.
  *
  * The 0–100 number is free and small (the owner, 18 November 2026): it
- * sits beside the window, under the verdict in rank, so the screen keeps
- * one hero. Its history, its 12-week chart and average, and what it is
+ * sits beside the window, under the verdict in rank. Its history, its 12-week chart and average, and what it is
  * made of are the details under "Score details" (`PerformanceDetails`),
  * which are Pro (Q84). Progress is the one surface that shows it: the
  * weekly review keeps its verdict in words and drops the number (Q12).
@@ -257,7 +258,7 @@ export default function PerformanceSection({
                 are missing (iOS 15) it keeps its size and may break
                 inside the word, never past the card. */}
             <p
-              className="text-hero supports-[container-type:inline-size]:text-[length:min(var(--text-hero),17cqi)] font-extrabold leading-[1.05] tracking-tight break-words hyphens-auto"
+              className="text-h2 supports-[container-type:inline-size]:text-[length:min(var(--text-h2),17cqi)] font-extrabold leading-[1.05] tracking-tight break-words hyphens-auto"
               style={{ color: textHue }}
             >
               {label}

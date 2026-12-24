@@ -37,6 +37,7 @@ const history = stripComments(
 const PAGE_BLOCKS: Record<string, string> = {
   title: 'title="Progress"',
   tabs: "<FilterPills",
+  story: "<ProgressStory\n",
   performance: "<PerformanceSection",
   /* The overview's range heads its "This period" section, under
      Performance (owner, 28 November 2026). A page draws its own pill,

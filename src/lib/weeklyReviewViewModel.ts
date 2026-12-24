@@ -100,6 +100,9 @@ export interface ReviewPerfWeek {
   /** The week's own figures held more training than the usual week
    *  (`trainedMoreThanUsual`). Absent reads as not shown to. */
   trainedMore?: boolean;
+  /** Half its planned sessions or more were missed, so "ease off" does
+   *  not fit it (`easeOffFits`). Absent reads as not. */
+  planMissed?: boolean;
 }
 
 /** One new lifting best: the set, and the best it beat. */
@@ -348,8 +351,25 @@ export function verdictFor(args: {
    *  band and the flag are the whole score, and a week at or under the
    *  usual one reaches either. Absent reads as not shown to. */
   trainedMore?: boolean;
+  /** The week missed too much of its plan to be told to ease off
+   *  (`easeOffFits`, false). Absent reads as not. */
+  planMissed?: boolean;
 }): string {
-  const { delta, loadBand, deloadRecommended, trainedMore = false } = args;
+  const {
+    delta,
+    loadBand,
+    deloadRecommended,
+    trainedMore = false,
+    planMissed = false,
+  } = args;
+  /* "2 of 6 lifts" over "a good week to ease off" said two things about
+     one week (audit, 23 December 2026). More than the usual week is still
+     said, since it is true and it is theirs. */
+  if (planMissed && (deloadRecommended || loadBand === "overreach")) {
+    return trainedMore
+      ? "You trained more than your usual week. The plan picks up from here."
+      : "The plan picks up from here.";
+  }
   /* These two flags mean DIFFERENT things. One sentence covered both —
      "A lighter week by design — recovery is part of the plan." — and it
      was wrong for each of them, in opposite directions.
@@ -467,6 +487,7 @@ export function buildWeeklyReview(data: WeeklyReviewData): WeeklyReview | null {
             loadBand: data.perf.loadBand,
             deloadRecommended: data.perf.deloadRecommended,
             trainedMore: data.perf.trainedMore === true,
+            planMissed: data.perf.planMissed === true,
           }),
     };
   }

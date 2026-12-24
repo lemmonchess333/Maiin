@@ -61,6 +61,7 @@ import {
 import { isSetEligibleForStrengthPr } from "@/features/program/sessionSetPolicy";
 import { fetchBodyweightLogs } from "@/lib/api";
 import { isActiveMealDoc } from "@/lib/mealTotals";
+import { easeOffFits, type LighterWeekDoc } from "@/lib/lighterWeekOffer";
 import { trainedMoreThanUsual } from "@/lib/performanceWeekBreakdown";
 import { logger } from "@/lib/logger";
 import { startDayKey } from "@/lib/startDay";
@@ -659,7 +660,10 @@ export function useWeeklyReview(): UseWeeklyReviewResult {
             }
             return { prsHit: totalCount || null, bestMoment };
           })(),
-          perf,
+          perf: perf && {
+            ...perf,
+            planMissed: !easeOffFits(perfData as LighterWeekDoc, reviewed),
+          },
           prevPi,
           week: { lifts: reviewed.lifts, runs: reviewed.runs },
           days,

@@ -103,17 +103,17 @@ describe("sessionMusclesInWeek", () => {
     });
     const hamstrings = rows.find((r) => r.muscle === "Hamstrings");
     expect(hamstrings).toMatchObject({ main: 4, weekSets: 8 });
-    // Under the floor while the week is going: sets to go, not short.
+    // Under the floor while the week is going: a number to aim for, not short.
     expect(hamstrings?.verdict).toEqual({
       status: "low",
       short: 2,
-      text: "2 to go",
+      text: "aim for 10",
     });
     expect(rows.find((r) => r.muscle === "Glutes")?.verdict.text).toBe(
       "on target"
     );
-    expect(rows.find((r) => r.muscle === "LowerBack")?.verdict.text).toBe(
-      "above range"
+    expect(rows.find((r) => r.muscle === "LowerBack")?.verdict.text).toMatch(
+      /^over \d+$/
     );
   });
 
@@ -202,7 +202,7 @@ describe("sessionWeekState", () => {
     if (sunday.status !== "ready" || monday.status !== "ready") return;
     const ham = (s: typeof sunday) =>
       s.rows.find((r) => r.muscle === "Hamstrings")?.verdict.text ?? "";
-    expect(ham(sunday)).toMatch(/to go$/);
+    expect(ham(sunday)).toBe("aim for 12");
     expect(ham(monday)).toMatch(/short$/);
   });
 });

@@ -57,6 +57,7 @@ vi.mock("@/hooks/useAdaptiveTdee", () => ({
     showWarmup: false,
     warmupFraction: 0,
     stalled: false,
+    warmupNeed: null,
     maintenance: null,
     personalTarget: null,
   }),

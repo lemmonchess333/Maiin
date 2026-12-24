@@ -22,7 +22,6 @@ describe("THEME", () => {
       "textMuted",
       "chartGrid",
       "chartTooltipBg",
-      "pace",
       "hrZoneMax",
     ];
     for (const key of requiredKeys) {
