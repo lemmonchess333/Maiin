@@ -141,33 +141,42 @@ function TargetLead({
       kicker={sample ? "A target that moved" : "Your target, week by week"}
       sample={sample}
     >
-      <ol className="flex items-end gap-2">
-        {steps.map((value, i) => (
-          <li key={i} className="min-w-0 flex-1 space-y-1 text-center">
-            <p
+      <div className="@container">
+        <ol className="flex items-end gap-2">
+          {steps.map((value, i) => (
+            <li
+              key={i}
               className={cn(
-                "text-sm font-bold font-mono tabular-nums",
-                i === 0 ? "text-muted-foreground" : "text-foreground"
+                "min-w-0 flex-1 space-y-1 text-center",
+                // In em, so large text leaves the two ends their figures.
+                i > 0 && i < steps.length - 1 && "@max-[15.5em]:hidden"
               )}
             >
-              {formatCalories(value)}
-            </p>
-            <span
-              aria-hidden="true"
-              className={cn(
-                "block rounded-lg",
-                i === 0 ? "bg-muted-foreground/30" : "bg-nutrition"
-              )}
-              // A figure's whole height would hide a 5% change, so the
-              // columns show the difference and the figures say the size.
-              style={{ height: 36 + ((value - lo) / span) * 36 }}
-            />
-            <p className="text-xs text-muted-foreground">
-              {i === 0 ? "Now" : `Week ${i}`}
-            </p>
-          </li>
-        ))}
-      </ol>
+              <p
+                className={cn(
+                  "text-sm font-bold font-mono tabular-nums",
+                  i === 0 ? "text-muted-foreground" : "text-foreground"
+                )}
+              >
+                {formatCalories(value)}
+              </p>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "block rounded-lg",
+                  i === 0 ? "bg-muted-foreground/30" : "bg-nutrition"
+                )}
+                // A figure's whole height would hide a 5% change, so the
+                // columns show the difference and the figures say the size.
+                style={{ height: 36 + ((value - lo) / span) * 36 }}
+              />
+              <p className="text-xs text-muted-foreground">
+                {i === 0 ? "Now" : `Week ${i}`}
+              </p>
+            </li>
+          ))}
+        </ol>
+      </div>
       <Reading>
         {sample
           ? `Weight steady for two weeks at ${formatCalories(target.now)} ${CALORIE_UNIT}, so the target moved to match.`

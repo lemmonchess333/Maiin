@@ -747,7 +747,7 @@ export default function RunSummary() {
   >(null);
 
   // Fetch past runs ONCE per account — feeds both the pace-trend badge and
-  // the Pro pace-insight card, one query for two consumers. Hardened with a
+  // the pace-insight card, one query for two consumers. Hardened with a
   // cancelled flag + try/catch so an unmount mid-flight or a failed read
   // can't setState on a dead component or leave the insight loading
   // forever. The run on this screen is handed to both separately (and

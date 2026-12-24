@@ -361,15 +361,18 @@ no Android, no chat coach, and no ratings yet.
 
 ## 3. Pricing and packaging for Pro
 
-> **Note, 23 December 2026.** The UK monthly price is now £8.99, and the
+> **Note, 24 December 2026.** The UK monthly price is now £8.99, and the
 > yearly price stays £39.99, "Save 63%"
 > ([proPlans.ts](../../src/lib/proPlans.ts)). £8.99 is Strava's UK monthly
 > price and about the UK Health & Fitness median. It earns more than £6.99
 > unless about 24 in 100 monthly buyers leave, and it makes the year the
 > plain choice. The trial stays at 7 days. Pro's AI limit is now one
 > allowance of 15 reads a day, photos and typed meals together, in place of
-> 15 of each. Every £6.99 below, and every 15 + 15, is the November
-> recommendation, kept for the argument behind it.
+> 15 of each. Faster paces after a run, race-week food, the refuel after
+> a long run and the activity level offer from a week of steps are free on
+> every account, and Tropos has no adverts on any plan. Every £6.99 below,
+> and every 15 + 15, is the November recommendation, kept for the argument
+> behind it.
 
 ### 3.1 What Pro is today
 
@@ -399,7 +402,7 @@ no Android, no chat coach, and no ratings yet.
 - **The AI scan** allowed 100 photo scans and 100 typed meals a day on Pro
   and none on free when this was written. The owner took this document's
   15 of each (Biz1 call 7), on main from 21 November (#3431). Since
-  23 December it is 10 a day, photos and typed meals counted together
+  24 December it is 15 a day, photos and typed meals counted together
   ([aiScanQuota.js](../../functions/lib/aiScanQuota.js)).
 - **Apple's cut** is 15%: Tropos was accepted into the Small Business
   Program on 18 August 2026
@@ -1194,9 +1197,10 @@ A paying subscriber brings £3.22 a month on this mix: two thirds at £28.33
    $0.0061) = **$46 a month**, about fifteen times what a yearly
    subscriber pays. At 15 of each a day the worst case is 30 × 15 ×
    $0.0154 = $6.93, still generous for someone eating five times a day.
-   Lower the cap (done: 15 of each from 21 November, #3431, and 10 a day
-   between them since 23 December), and test
-   medium image resolution, which halves the image's tokens.
+   Lower the cap (done: 15 of each from 21 November, #3431, and 15 a day
+   between them since 24 December, so $4.19 at worst, every read a
+   photo), and test medium image resolution, which halves the image's
+   tokens.
 4. **Apple still takes about as much as all the infrastructure together**
    at 10,000 users (£284 against £299).
 5. **This is a small business at 10,000 users.** Proceeds of £1,612 a

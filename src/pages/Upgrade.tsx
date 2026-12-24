@@ -611,7 +611,10 @@ export default function Upgrade() {
               ? "Keep your Pro tools"
               : jobHeading;
           return (
-            <section className="space-y-4" aria-labelledby="pro-offer-heading">
+            <section
+              className="@container space-y-4"
+              aria-labelledby="pro-offer-heading"
+            >
               <div className="text-center space-y-2 pt-2">
                 <h1
                   ref={beatHeadingRef}
@@ -654,8 +657,10 @@ export default function Upgrade() {
               CTA stay reachable without scrolling past the full list. Its
               edge-to-edge margin is Layout's gutter, 16 px, not 1rem: in
               rem it grew with large text past the gutter it cancels, and
-              the page scrolled sideways. */}
-              <div className="sticky bottom-0 z-10 -mx-[16px] space-y-3 border-t border-border bg-background px-[16px] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:static md:mx-0 md:border-t-0 md:bg-transparent md:px-0 md:pt-0 md:pb-0">
+              the page scrolled sideways. On a small phone with large text
+              it would cover the offer it sells, so there (in em, which
+              follows the text) it takes its place at the page's foot. */}
+              <div className="sticky bottom-0 z-10 -mx-[16px] space-y-3 border-t border-border bg-background px-[16px] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] @max-[14em]:static md:static md:mx-0 md:border-t-0 md:bg-transparent md:px-0 md:pt-0 md:pb-0">
                 {!onSale ? (
                   <ProNotOnSale />
                 ) : !plans || !selected ? (

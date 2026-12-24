@@ -33,7 +33,7 @@ const FACTS: readonly [string, string][] = [
   ["Category", "Health & Fitness"],
   [
     "Price",
-    `Free to download. Tropos Pro is ${getInlinePriceSummary(PRO_PLANS)} in the UK, with a ${TRIAL_DAYS}-day free trial for new subscribers.`,
+    `Free to download. Tropos Pro is ${getInlinePriceSummary(PRO_PLANS)} in the UK, with a ${TRIAL_DAYS}-day free trial for new subscribers. There are no adverts on any plan.`,
   ],
   ["Website", "troposfit.com"],
   ["Press contact", "support@troposfit.com, with “Press” in the subject"],

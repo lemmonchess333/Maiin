@@ -119,7 +119,7 @@ Tropos Pro
 • Charts beyond 3 months, plus your score's 12-week trend and breakdown.
 • Readiness from your sleep and heart rate in Apple Health.
 
-Pro is a monthly or yearly subscription, with a 7-day free trial for new subscribers. Payment is taken from your Apple Account when the trial ends, or when you subscribe if there is no trial. It renews automatically unless you cancel at least 24 hours before the end of the current period. Manage or cancel it in your Apple Account settings.
+Tropos has no adverts on any plan. Pro is a monthly or yearly subscription, with a 7-day free trial for new subscribers. Payment is taken from your Apple Account when the trial ends, or when you subscribe if there is no trial. It renews automatically unless you cancel at least 24 hours before the end of the current period. Manage or cancel it in your Apple Account settings.
 
 Terms of Use: https://troposfit.com/terms
 Privacy Policy: https://troposfit.com/privacy
@@ -304,7 +304,7 @@ Where to find things
 - Privacy Policy, Terms and support: Settings > Support & legal.
 
 Pro and In-App Purchase
-Monthly and yearly auto-renewable subscriptions, with a 7-day free trial for new subscribers. Pro adds meal logging from a photo, AI reading of typed meals, an adaptive calorie target, macros that follow the day's training, readiness from Apple Health, charts older than 3 months, the score's 12-week chart and details, and plans for a half marathon or longer after their first week. Everything else is free.
+Monthly and yearly auto-renewable subscriptions, with a 7-day free trial for new subscribers. Pro adds meal logging from a photo, AI reading of typed meals, an adaptive calorie target, macros that follow the day's training, readiness from Apple Health, charts older than 3 months, the score's 12-week chart and details, and plans for a half marathon or longer after their first week. Everything else is free, and there are no adverts.
 
 AI food analysis
 A meal or label photo, or a typed meal (Pro), goes to Google's Gemini on Vertex AI only after the user allows it on a sheet that names Google. Results are checked before they are logged. Photos are kept on the phone for 90 days for the diary, never on our servers. It can be switched off in Settings > Social & privacy.
