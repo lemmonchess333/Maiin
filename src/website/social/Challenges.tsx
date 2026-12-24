@@ -1,7 +1,7 @@
 import { useId, useState, type CSSProperties } from "react";
 import { rangeFillPct } from "@/lib/rangeFill";
 import { capital } from "@/website/home/facts";
-import { ACTIVE_DAYS, OTHERS } from "@/website/social/challenges";
+import { ACTIVE_DAYS, OTHERS } from "@/website/social/challengeFigures";
 
 const TIERS = ["bronze", "silver", "gold"] as const;
 const MONTH = 31;

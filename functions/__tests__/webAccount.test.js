@@ -12,7 +12,7 @@
  *   - A sandbox purchase is not Pro for anyone who is not on the list.
  *   - RevenueCat down is "try again", never "you have nothing".
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);

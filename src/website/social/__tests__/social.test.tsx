@@ -17,7 +17,7 @@ import {
 import { raceSpaceDefs } from "@/features/spaces/spaceDefs";
 import { DEFAULT_CLIP_METERS } from "@/lib/shareCard/polyline";
 import { MIN_SEGMENT_METRES, STRETCH_REFUSALS } from "@/lib/segments";
-import { ACTIVE_DAYS, OTHERS } from "@/website/social/challenges";
+import { ACTIVE_DAYS, OTHERS } from "@/website/social/challengeFigures";
 import Challenges from "@/website/social/Challenges";
 import CircleOfEight from "@/website/social/CircleOfEight";
 import League from "@/website/social/League";
