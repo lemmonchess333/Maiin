@@ -213,14 +213,14 @@ describe("when a plan asks for another level", () => {
 describe("the words", () => {
   it("name the training a level was set for", () => {
     expect(plannedTrainingPhrase(plan({ runKm: 45.4 }), "km")).toBe(
-      "5 runs a week, about 45 km"
+      "5 runs a week, about 45\u00a0km"
     );
     expect(plannedTrainingPhrase(plan({ runKm: 45.4 }), "mi")).toBe(
-      "5 runs a week, about 28 mi"
+      "5 runs a week, about 28\u00a0mi"
     );
     expect(
       plannedTrainingPhrase(plan({ runs: 1, liftDays: 3, runKm: 8 }), "km")
-    ).toBe("3 lifts and 1 run a week, about 8 km");
+    ).toBe("3 lifts and 1 run a week, about 8\u00a0km");
     expect(
       plannedTrainingPhrase(plan({ runs: 0, runKm: 0, liftDays: 4 }), "km")
     ).toBe("4 lifts a week");
@@ -231,7 +231,7 @@ describe("the words", () => {
     expect(
       planLevelOfferWords(plan({ runKm: 65 }), { now: 2054, next: 2286 }, "km")
     ).toMatchObject({
-      heading: "Your plan now has about 65 km a week.",
+      heading: "Your plan now has about 65\u00a0km a week.",
       line: `Eat ${groupText(2286)} kcal a day?`,
       accept: `Use ${groupText(2286)}`,
       keep: `Keep ${groupText(2054)}`,
@@ -242,7 +242,7 @@ describe("the words", () => {
         { now: 1822, next: 2054 },
         "km"
       ).heading
-    ).toBe("Your plan now has about 25 km and 3 lifts a week.");
+    ).toBe("Your plan now has about 25\u00a0km and 3 lifts a week.");
   });
 });
 

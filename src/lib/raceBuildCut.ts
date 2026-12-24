@@ -165,13 +165,17 @@ export function slowCutOffer(
  * cut had, a week after it (`POST_RACE_EXCLUDE_DAYS`, the week the food
  * maths already leaves alone), or at once where the race has gone from the
  * plan. With another race ahead the cut stays slowed until that one, and a
- * pace changed since in Settings is the person's own.
+ * pace changed since in Settings is the person's own. The race that counts is
+ * the plan's own once it has been run: one moved or added since the cut was
+ * slowed was asked about the morning after it.
  */
 export function resumeCutOffer(
   input: RaceCutInput & { answers: RaceCutAnswers }
 ): RaceCutOffer | null {
   const { profile, target, learned, today, answers } = input;
-  const { slowedFrom: to, race } = answers;
+  const { slowedFrom: to } = answers;
+  const run = profile.raceGoal?.targetDate;
+  const race = run && run < today ? run : answers.race;
   if (typeof to !== "number" || typeof race !== "string") return null;
   if (to <= SLOWED_RATE_KG || cutRateKg(profile) !== SLOWED_RATE_KG)
     return null;
@@ -202,15 +206,15 @@ export function raceCutWords(
   const next = lossPerWeek(offer.to, unit);
   return offer.kind === "slow"
     ? {
-        heading: "Next week’s running leaves little for the rest of you.",
-        line: "Slow the cut until the race?",
+        heading: "Your daily target is low for next week’s running.",
+        line: "Lose weight more slowly until the race?",
         target: `You would eat ${kcal} and lose ${next} a week in place of ${now}.`,
         caveat: null,
-        accept: "Slow the cut",
+        accept: "Slow it down",
         keep: "Keep it",
       }
     : {
-        heading: "You slowed your cut for the race.",
+        heading: "You slowed your weight loss for the race.",
         line: `Go back to losing ${next} a week?`,
         target: `You would eat ${kcal}.`,
         caveat: null,

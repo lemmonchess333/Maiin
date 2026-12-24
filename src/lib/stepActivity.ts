@@ -88,7 +88,7 @@ export const STEP_OFFER_DISMISS_DAYS = 30;
 const DAY_MS = 86_400_000;
 
 /** The words the offer uses for each level. Settings' longer labels
- *  (`ACTIVITY_LABELS`) describe training days, not steps. */
+ *  (`ACTIVITY_LABELS`) describe training, not steps. */
 export const ACTIVITY_SHORT_NAMES: Readonly<Record<ActivityLevel, string>> = {
   sedentary: "Sedentary",
   light: "Light",

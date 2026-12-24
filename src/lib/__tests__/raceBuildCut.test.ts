@@ -190,6 +190,21 @@ describe("the offer to go back", () => {
     ).toBeNull();
   });
 
+  it("counts from the race that was run, not the one it was slowed for", () => {
+    const ran = (targetDate: string) =>
+      ({
+        ...slowed,
+        raceGoal: { distance: "marathon", targetDate },
+      }) as UserProfile;
+    // Moved a month later, or a second race booked after the first.
+    expect(back("2027-03-22", ran("2027-03-21"))).toBeNull();
+    expect(back("2027-03-28", ran("2027-03-21"))).toBeNull();
+    expect(back("2027-03-29", ran("2027-03-21"))).not.toBeNull();
+    // Moved a month earlier.
+    expect(back("2027-01-25", ran("2027-01-24"))).toBeNull();
+    expect(back("2027-02-01", ran("2027-01-24"))).not.toBeNull();
+  });
+
   it("asks nothing of a pace changed since, or one answered", () => {
     expect(back("2027-03-05", runner({ runKm: 65, rate: 0.5 }))).toBeNull();
     expect(
@@ -205,13 +220,13 @@ describe("the words", () => {
   it("name the running, the food and the pace, and no health", () => {
     const words = raceCutWords(offer, "kg");
     expect(words.heading).toBe(
-      "Next week’s running leaves little for the rest of you."
+      "Your daily target is low for next week’s running."
     );
-    expect(words.line).toBe("Slow the cut until the race?");
+    expect(words.line).toBe("Lose weight more slowly until the race?");
     expect(words.target).toBe(
       `You would eat ${groupText(offer.nextTarget)} kcal a day and lose 0.25 kg a week in place of 0.5 kg.`
     );
-    expect([words.accept, words.keep]).toEqual(["Slow the cut", "Keep it"]);
+    expect([words.accept, words.keep]).toEqual(["Slow it down", "Keep it"]);
   });
 
   it("give the pace in pounds to a reader in pounds or stone", () => {

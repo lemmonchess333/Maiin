@@ -1,7 +1,7 @@
 import type { UpdateProfileResult, UserProfile } from "@/lib/auth";
-import { ACTIVITY_SHORT_NAMES } from "@/lib/stepActivity";
 import type { ActivityLevel } from "@/lib/tdee";
 import { toast } from "@/lib/toast";
+import { CALORIE_UNIT, formatCalories } from "@/utils/formatNutrition";
 
 /** What a goal-weight save (`buildGoalWeightPersistPayload`) overwrote, for
  *  Undo: the fields as they were stored, rather than worked out again, so
@@ -44,28 +44,33 @@ function restorePatch(
 
 /**
  * Save an activity level an offer named, with an Undo on the toast: the
- * one save behind the steps' offer and the plan's. False when it did not
- * save, which `updateProfile` says itself.
+ * one save behind the steps' offer and the plan's. The toast names the
+ * target, which is what the offer asked about. False when it did not save,
+ * which `updateProfile` says itself.
  */
 export async function saveActivityLevel(change: {
   before: UserProfile;
   from: ActivityLevel;
-  to: ActivityLevel;
-  payload: Partial<UserProfile>;
+  payload: Partial<UserProfile> & { targetCalories: number };
   updateProfile: (data: Partial<UserProfile>) => Promise<UpdateProfileResult>;
   /** Undo is a "Keep" of the level put back. */
   onUndone: () => Promise<unknown>;
 }): Promise<boolean> {
-  const { before, from, to, payload, updateProfile, onUndone } = change;
+  const { before, from, payload, updateProfile, onUndone } = change;
+  const kcal = (n: number) => `${formatCalories(n)} ${CALORIE_UNIT}`;
   const saved = await updateProfile(payload);
   if (!saved.ok) return false;
   const undo = async () => {
     const back = await updateProfile(restorePatch(before, from, payload));
     if (!back.ok) return;
     await onUndone();
-    toast.success(`Activity level back to ${ACTIVITY_SHORT_NAMES[from]}`);
+    toast.success(
+      before.targetCalories
+        ? `Daily target back to ${kcal(before.targetCalories)}`
+        : "Daily target put back"
+    );
   };
-  toast.success(`Activity level set to ${ACTIVITY_SHORT_NAMES[to]}`, {
+  toast.success(`Daily target set to ${kcal(payload.targetCalories)}`, {
     action: { label: "Undo", onClick: () => void undo() },
   });
   return true;

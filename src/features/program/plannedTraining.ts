@@ -15,6 +15,7 @@
  */
 import type { PlannedTraining } from "@/lib/trainingActivityLevel";
 import { planEasyPace, planShape, runKmAtPace } from "./planShape";
+import { runModeWithPlan } from "./programMaintenance";
 import type { PlanShapeInput } from "./planShapeLayout";
 
 /** The middle of the values, the lower one of an even count. */
@@ -39,8 +40,12 @@ export function plannedTraining(
     liftDays: profile.weeklyWorkoutsTarget ?? state.workouts.length,
     sessionMinutes: state.sessionMinutes ?? null,
   };
-  if (state.runPlan?.phase === "recovery") return null;
-  if (!state.runPlan) return { runs: 0, runKm: 0, ...lifts };
+  // Free running counts no runs, whatever is left on the plan: the server ends
+  // a race's recovery, and a race not run, by its goal and mode alone, and
+  // the old race's run days stay behind (`raceReconciliation.js`).
+  if (!state.runPlan || runModeWithPlan(profile, state) === "freeform")
+    return { runs: 0, runKm: 0, ...lifts };
+  if (state.runPlan.phase === "recovery") return null;
 
   // The plan as it is laid out, not as the last month's runs have shaped
   // it: a missed fortnight is not a smaller plan.

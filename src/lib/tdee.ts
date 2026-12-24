@@ -28,12 +28,15 @@ export const ACTIVITY_MULTIPLIERS: Readonly<Record<ActivityLevel, number>> = {
   very_active: 1.9,
 };
 
+/** By amount of training, not days: three long runs are more than five short
+ *  ones, and a plan's own level goes by its distance and minutes
+ *  (`trainingActivityLevel.ts`). */
 export const ACTIVITY_LABELS: Record<ActivityLevel, string> = {
-  sedentary: "Sedentary (desk job)",
-  light: "Light (1-3 days/week)",
-  moderate: "Moderate (3-5 days/week)",
-  active: "Active (6-7 days/week)",
-  very_active: "Very Active (athlete)",
+  sedentary: "Sedentary (little or no training)",
+  light: "Light (some training)",
+  moderate: "Moderate (regular training)",
+  active: "Active (a lot of training)",
+  very_active: "Very active (long training most days)",
 };
 
 export interface TDEEResult {

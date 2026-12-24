@@ -60,6 +60,7 @@ export function useRaceCutOffer(
     race !== null &&
     !targets.taperActive;
   const slowed = rate === SLOWED_RATE_KG && race === null;
+  const slowedUntil = rate === SLOWED_RATE_KG ? race : null;
 
   const { program, runs, runsLoaded } = useTrainingFuelData(
     building ? uid : null,
@@ -94,7 +95,7 @@ export function useRaceCutOffer(
     uid: string;
     answers: RaceCutAnswers;
   } | null>(null);
-  const reads = slow !== null || slowed;
+  const reads = slow !== null || slowed || slowedUntil !== null;
   useEffect(() => {
     if (!reads || !uid) return;
     let alive = true;
@@ -156,6 +157,15 @@ export function useRaceCutOffer(
     []
   );
 
+  // A race moved, or another added, while the cut is slowed: the way back
+  // waits for the one ahead now. The plan forgets a race when its recovery
+  // ends, so the date is kept here.
+  useEffect(() => {
+    if (!uid || !slowedUntil || !answers) return;
+    if (typeof answers.slowedFrom !== "number") return;
+    if (answers.race !== slowedUntil) void save(uid, { race: slowedUntil });
+  }, [uid, slowedUntil, answers, save]);
+
   const keep = useCallback(async () => {
     if (!offer || !uid || !key) return;
     setAnswered(key);
@@ -179,7 +189,7 @@ export function useRaceCutOffer(
       !(await save(uid, { slowedFrom: offer.from, race: offer.race }))
     ) {
       setAnswered(null);
-      toast.error("Couldn’t slow your cut. Try again.");
+      toast.error("Couldn’t save your choice. Try again.");
       return;
     }
     const saved = await updateProfile(offer.payload);

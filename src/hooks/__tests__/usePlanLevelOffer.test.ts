@@ -137,6 +137,10 @@ describe("usePlanLevelOffer", () => {
         .payload
     );
     expect(result.current.offer).toBeNull();
+    // The toast names what was asked: the target, not the level.
+    expect(toastSuccess.mock.calls[0][0]).toMatch(
+      /^Daily target set to 2\D?2\d\d kcal$/
+    );
 
     const undo = (
       toastSuccess.mock.calls[0][1] as { action: { onClick: () => void } }
@@ -155,16 +159,18 @@ describe("usePlanLevelOffer", () => {
     await waitFor(() => expect(setDocGuarded).toHaveBeenCalledTimes(1));
   });
 
-  it("Keep is kept for that level, and a plan that asks for another asks again", async () => {
+  it("Keep is kept for that ask, and another level asks again", async () => {
     const { result, unmount } = renderHook(() => usePlanLevelOffer(2054));
     await waitFor(() => expect(result.current.offer).not.toBeNull());
     await act(async () => void (await result.current.keep()));
     expect(result.current.offer).toBeNull();
-    expect(setDocGuarded.mock.calls[0][1]).toEqual({ declined: "active" });
+    expect(setDocGuarded.mock.calls[0][1]).toEqual({
+      declined: "moderate>active@none",
+    });
     expect(h.updateProfile).not.toHaveBeenCalled();
     unmount();
 
-    seedFirestore({ [SETTINGS_DOC]: { declined: "active" } });
+    seedFirestore({ [SETTINGS_DOC]: { declined: "moderate>active@none" } });
     const again = renderHook(() => usePlanLevelOffer(2054));
     await settle();
     await settle();
@@ -173,6 +179,30 @@ describe("usePlanLevelOffer", () => {
     again.rerender();
     await waitFor(() =>
       expect(again.result.current.offer).toMatchObject({ to: "very_active" })
+    );
+  });
+
+  it("a Keep is not an answer for the next plan, or from another level", async () => {
+    seedFirestore({ [SETTINGS_DOC]: { declined: "moderate>active@none" } });
+    // The same distance for a new race.
+    h.profile = {
+      ...RUNNER,
+      raceGoal: { distance: "marathon", targetDate: "2027-04-18" },
+    };
+    const race = renderHook(() => usePlanLevelOffer(2054));
+    await waitFor(() =>
+      expect(race.result.current.offer).toMatchObject({ to: "active" })
+    );
+    race.unmount();
+    // Moved down to light by a lighter plan since, then 65 km again: kept by
+    // the level alone, this never asked and left 1,822 kcal for it.
+    h.profile = { ...RUNNER, activityLevel: "light", targetCalories: 1822 };
+    const down = renderHook(() => usePlanLevelOffer(1822));
+    await waitFor(() =>
+      expect(down.result.current.offer).toMatchObject({
+        from: "light",
+        to: "active",
+      })
     );
   });
 

@@ -60,7 +60,7 @@ describe("the slower cut's card", () => {
     draw();
     expect(
       screen.getByRole("heading", {
-        name: "Next week’s running leaves little for the rest of you.",
+        name: "Your daily target is low for next week’s running.",
       })
     ).toBeInTheDocument();
     expect(
@@ -69,7 +69,7 @@ describe("the slower cut's card", () => {
       )
     ).toBeInTheDocument();
     expect(screen.queryByText("the steps’ offer")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Slow the cut" }));
+    fireEvent.click(screen.getByRole("button", { name: "Slow it down" }));
     await waitFor(() => expect(h.accept).toHaveBeenCalledTimes(1));
     fireEvent.click(await screen.findByRole("button", { name: "Keep it" }));
     await waitFor(() => expect(h.keep).toHaveBeenCalledTimes(1));

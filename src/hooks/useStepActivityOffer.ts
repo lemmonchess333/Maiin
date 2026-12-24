@@ -192,7 +192,6 @@ export function useStepActivityOffer(): UseStepActivityOffer {
     const saved = await saveActivityLevel({
       before,
       from: offer.from,
-      to: offer.to,
       payload: next.payload,
       updateProfile,
       // Undo is a "Keep": the offer stays away for its 30 days.

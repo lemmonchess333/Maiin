@@ -112,34 +112,39 @@ const POTASSIUM_GOAL_MG: Readonly<Record<Sex, number>> = {
  *  first. With no age it is the youngest adult's. */
 type GoalByAge = readonly {
   from: number;
-  mg: Readonly<Record<Sex, number>>;
+  amount: Readonly<Record<Sex, number>>;
 }[];
 
 /* The US and Canadian recommended daily amounts, read row by row in Health
    Canada's reference table for elements (24 December 2026), which prints
    the same Institute of Medicine figures as the NIH fact sheets:
    canada.ca, "Dietary reference intakes tables: Reference values for
-   elements". The app is for people of 18 and over, and 18 takes the 19 to
+   elements", and "for vitamins" for vitamin D. The app is for people of 18 and over, and 18 takes the 19 to
    30 row. */
 const CALCIUM_GOAL_MG: GoalByAge = [
-  { from: 19, mg: { male: 1000, female: 1000 } },
-  { from: 51, mg: { male: 1000, female: 1200 } },
-  { from: 71, mg: { male: 1200, female: 1200 } },
+  { from: 19, amount: { male: 1000, female: 1000 } },
+  { from: 51, amount: { male: 1000, female: 1200 } },
+  { from: 71, amount: { male: 1200, female: 1200 } },
 ];
 const IRON_GOAL_MG: GoalByAge = [
-  { from: 19, mg: { male: 8, female: 18 } },
-  { from: 51, mg: { male: 8, female: 8 } },
+  { from: 19, amount: { male: 8, female: 18 } },
+  { from: 51, amount: { male: 8, female: 8 } },
 ];
 const MAGNESIUM_GOAL_MG: GoalByAge = [
-  { from: 19, mg: { male: 400, female: 310 } },
-  { from: 31, mg: { male: 420, female: 320 } },
+  { from: 19, amount: { male: 400, female: 310 } },
+  { from: 31, amount: { male: 420, female: 320 } },
+];
+
+const VITAMIN_D_GOAL_MCG: GoalByAge = [
+  { from: 19, amount: { male: 15, female: 15 } },
+  { from: 71, amount: { male: 20, female: 20 } },
 ];
 
 function goalForAge(goal: GoalByAge, sex?: Sex, age?: number): number {
   const row = goal.reduce((held, next) =>
     age !== undefined && age >= next.from ? next : held
   );
-  return Math.round(figureForSex(row.mg, sex));
+  return Math.round(figureForSex(row.amount, sex));
 }
 const VITAMIN_C_GOAL_MG: Readonly<Record<Sex, number>> = {
   male: 90,
@@ -209,7 +214,7 @@ export function resolveAthleteMicroTargets(
     {
       key: "vitaminD",
       label: "Vitamin D",
-      target: 15,
+      target: goalForAge(VITAMIN_D_GOAL_MCG, sex, age),
       unit: "mcg",
       kind: "goal",
       group: "vitamins",

@@ -208,9 +208,10 @@ export function levelCoversPlan(
 
 const count = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
-/** "about 45 km", in the reader's unit, to the whole one. */
+/** "about 45 km", in the reader's unit, to the whole one. The two stay on
+ *  one line. */
 function aboutDistance(km: number, unit: DistanceUnit): string {
-  return `about ${Math.round(distanceIn(km * 1000, unit))} ${distanceUnitLabel(unit)}`;
+  return `about ${Math.round(distanceIn(km * 1000, unit))}\u00a0${distanceUnitLabel(unit)}`;
 }
 
 /** The training a level was set for: "5 runs a week, about 45 km",

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { useAuth } from "@/lib/auth";
+import { useAuth, type UserProfile } from "@/lib/auth";
 import { setDocGuarded } from "@/lib/firestoreWrite";
 import { settleWrite } from "@/lib/settleWrite";
 import { logger } from "@/lib/logger";
@@ -17,10 +17,24 @@ import { useLocalDateKey } from "./useLocalDateKey";
 import { usePlannedTraining } from "./usePlannedTraining";
 import { useTrainingFuelData } from "./useTrainingFuelData";
 
-/** `users/{uid}/settings/{this}` = `{ declined }`, the level the plan asked
- *  for when "Keep" was tapped. The same ask is not made again; a plan that
- *  changes enough to ask for another level is a new one. */
+/** `users/{uid}/settings/{this}` = `{ declined }`, the ask "Keep" was tapped
+ *  on (`askKey`). */
 export const PLAN_LEVEL_OFFER_SETTINGS_DOC = "planLevelOffer";
+
+/** One ask: the move, and the goal the plan is for. The same ask is not made
+ *  again; from another level, or for another race or running goal, it is a new
+ *  one. Kept by the level alone, one "Keep" silenced it for good. */
+function askKey(
+  profile: UserProfile,
+  from: ActivityLevel,
+  to: ActivityLevel
+): string {
+  const goal = profile.nonRaceGoal;
+  const plan =
+    profile.raceGoal?.targetDate ??
+    (goal ? `${goal.kind}-${goal.target}` : "none");
+  return `${from}>${to}@${plan}`;
+}
 
 export interface PlanLevelOffer {
   planned: PlannedTraining;
@@ -62,13 +76,20 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
     // As the steps' offer: not one that would also move the goal phase, or
     // one the calorie floor swallows.
     if (!next.keepsPhase || next.targetCalories === currentTarget) return null;
-    return { from, to, next, planned, before: profile };
+    return {
+      from,
+      to,
+      ask: askKey(profile, from, to),
+      next,
+      planned,
+      before: profile,
+    };
   }, [asks, profile, planned, currentTarget]);
 
-  /** The level "Keep" was last tapped on. Read only with something to ask. */
+  /** The ask "Keep" was last tapped on. Read only with something to ask. */
   const [kept, setKept] = useState<{
     uid: string;
-    level: unknown;
+    ask: unknown;
   } | null>(null);
   const asking = found !== null;
   useEffect(() => {
@@ -80,7 +101,7 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
         const data = snap.exists()
           ? (snap.data() as { declined?: unknown })
           : {};
-        setKept({ uid, level: data.declined ?? null });
+        setKept({ uid, ask: data.declined ?? null });
       })
       .catch((err) => {
         // Unknown whether it was answered: say nothing.
@@ -91,16 +112,16 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
     };
   }, [asking, uid]);
 
-  /** The level answered on this screen, so the card goes at once. */
+  /** The ask answered on this screen, so the card goes at once. */
   const [answered, setAnswered] = useState<string | null>(null);
 
   const saveKeep = useCallback(
-    async (forUid: string, level: ActivityLevel): Promise<boolean> => {
+    async (forUid: string, ask: string): Promise<boolean> => {
       try {
         await settleWrite(
           setDocGuarded(
             doc(db, "users", forUid, "settings", PLAN_LEVEL_OFFER_SETTINGS_DOC),
-            { declined: level },
+            { declined: ask },
             { merge: true }
           ),
           { label: "planLevelOffer.keep" }
@@ -116,9 +137,9 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
 
   const keep = useCallback(async () => {
     if (!found || !uid) return;
-    const key = `${uid}:${found.to}`;
+    const key = `${uid}:${found.ask}`;
     setAnswered(key);
-    if (!(await saveKeep(uid, found.to))) {
+    if (!(await saveKeep(uid, found.ask))) {
       setAnswered((current) => (current === key ? null : current));
       toast.error("Couldn’t save your choice. Try again.");
     }
@@ -126,15 +147,14 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
 
   const accept = useCallback(async () => {
     if (!found || !uid) return;
-    const key = `${uid}:${found.to}`;
+    const key = `${uid}:${found.ask}`;
     setAnswered(key);
     const saved = await saveActivityLevel({
       before: found.before,
       from: found.from,
-      to: found.to,
       payload: found.next.payload,
       updateProfile,
-      onUndone: () => saveKeep(uid, found.to),
+      onUndone: () => saveKeep(uid, found.ask),
     });
     if (!saved) setAnswered((current) => (current === key ? null : current));
   }, [found, uid, updateProfile, saveKeep]);
@@ -142,8 +162,8 @@ export function usePlanLevelOffer(currentTarget: number): UsePlanLevelOffer {
   const open =
     found !== null &&
     kept?.uid === uid &&
-    kept.level !== found.to &&
-    answered !== `${uid}:${found.to}`;
+    kept.ask !== found.ask &&
+    answered !== `${uid}:${found.ask}`;
   return {
     offer:
       open && found

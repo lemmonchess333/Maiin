@@ -114,6 +114,9 @@ export default function NutritionSection({
 
   const prefersReducedMotion = useReducedMotion();
   const latestActivityRef = useRef(0);
+  /** A level on its way to the profile: the stored target is the old one's
+   *  until then, which is not the body having changed. */
+  const [savingLevel, setSavingLevel] = useState(false);
   const saveLevel = async (
     level: ActivityLevel,
     activityLevelSource: ActivityLevelSource
@@ -122,13 +125,23 @@ export default function NutritionSection({
     const mine = ++latestActivityRef.current;
     const prev = activityLevel;
     setActivityLevel(level);
+    setSavingLevel(true);
+    // The level and the target it gives in one save. Saved apart, the drift
+    // notice below stood in between and said the body had changed.
+    const { payload } = buildGoalWeightPersistPayload({
+      profile: { ...profile, age, activityLevel: level },
+      currentKg,
+      targetKg: goalWeightKg,
+      rateKgPerWeek: weeklyRateKg,
+    });
     const result = await updateProfile({
+      ...payload,
       activityLevel: level,
       activityLevelSource,
     });
-    if (!result.ok && latestActivityRef.current === mine) {
-      setActivityLevel(prev);
-    }
+    if (latestActivityRef.current !== mine) return;
+    setSavingLevel(false);
+    if (!result.ok) setActivityLevel(prev);
   };
 
   const today = useLocalDateKey();
@@ -198,6 +211,7 @@ export default function NutritionSection({
   );
   const showDrift =
     !!onRecalculate &&
+    !savingLevel &&
     shouldShowTargetDrift({
       drift,
       isManualOverride: adaptiveStatus.kind === "manual",

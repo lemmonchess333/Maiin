@@ -20,7 +20,10 @@ import {
 import NutritionSection from "../NutritionSection";
 import type { UserProfile, UpdateProfileResult } from "@/lib/auth";
 import type { ActivityLevel } from "@/lib/tdee";
-import type { GoalWeightPlan } from "@/lib/goalWeightPlan";
+import {
+  buildActivityLevelPersistPayload,
+  type GoalWeightPlan,
+} from "@/lib/goalWeightPlan";
 import { calculateTDEE } from "@/lib/tdee";
 import {
   offsetFromWeeklyRate,
@@ -327,10 +330,13 @@ describe("NutritionSection — whose activity level it is (G1)", () => {
         screen.getByRole("button", { name: "Use my plan’s level" })
       )
     );
-    expect(updateProfile).toHaveBeenCalledWith({
-      activityLevel: "moderate",
-      activityLevelSource: "plan",
-    });
+    // The target goes with it in one save, so nothing stands between the two
+    // for the drift notice to read as a change of body.
+    expect(updateProfile).toHaveBeenCalledTimes(1);
+    expect(updateProfile).toHaveBeenCalledWith(
+      buildActivityLevelPersistPayload(RUNNER as never, "moderate", "plan")
+        .payload
+    );
   });
 
   it("a level picked here is the person's from then on", async () => {
@@ -341,10 +347,12 @@ describe("NutritionSection — whose activity level it is (G1)", () => {
     await act(async () =>
       fireEvent.click(screen.getByRole("radio", { name: /^Active/ }))
     );
-    expect(updateProfile).toHaveBeenCalledWith({
-      activityLevel: "active",
-      activityLevelSource: "chosen",
-    });
+    expect(updateProfile).toHaveBeenCalledWith(
+      expect.objectContaining({
+        activityLevel: "active",
+        activityLevelSource: "chosen",
+      })
+    );
   });
 });
 

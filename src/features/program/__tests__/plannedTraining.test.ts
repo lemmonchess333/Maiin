@@ -3,6 +3,7 @@
  * same all the way through it, and the level setup saves is the level the
  * plan is read at afterwards.
  */
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import type { UserProfile } from "@/lib/auth";
 import {
@@ -18,9 +19,22 @@ import {
   planLevelMove,
 } from "@/lib/trainingActivityLevel";
 import { plannedTraining } from "../plannedTraining";
+import type { ProgramState } from "../programTypes";
 import { nextRunWeek, planShape } from "../planShape";
 import { setupActivityLevel } from "../setupActivityLevel";
 import { rollRunWeek } from "../weekRollover";
+
+const { decideReconciliationActions, recoveryEndDateForRace } = createRequire(
+  import.meta.url
+)("../../../../functions/lib/raceReconciliation.js") as {
+  decideReconciliationActions: (
+    profile: unknown,
+    programState: unknown,
+    savedRunsForRaceDate: unknown[],
+    nowMs: number
+  ) => { payload: Partial<ProgramState>; profilePayload: object | null };
+  recoveryEndDateForRace: (race: unknown) => string | null;
+};
 
 const TODAY = "2026-11-16"; // a Monday
 const inWeeks = (n: number) =>
@@ -155,6 +169,48 @@ describe("the plan's ordinary week", () => {
     expect(planned.runKm).toBeLessThan(20);
   });
 
+  it("counts none of a race's runs once the server has ended it", () => {
+    // The race's run days stay on the plan when the server ends a recovery
+    // or a race not run; Food went on counting them as next week's training.
+    const { profile, state } = setUp({ daysPerWeek: 2 });
+    const race = state.runPlan!.raceGoal!.targetDate;
+    const recovering: ProgramState = {
+      ...state,
+      runPlan: {
+        ...state.runPlan!,
+        phase: "recovery",
+        recoveryEndDate: recoveryEndDateForRace(state.runPlan!.raceGoal!)!,
+      },
+    };
+    const notRun: ProgramState = {
+      ...state,
+      runDays: [
+        { ...state.runDays![0], date: race, type: "race", status: "planned" },
+      ],
+    };
+    for (const [before, days] of [
+      [recovering, 60],
+      [notRun, 16],
+    ] as const) {
+      const { payload, profilePayload } = decideReconciliationActions(
+        profile,
+        before,
+        [],
+        addLocalDays(parseLocalDate(race), days).getTime()
+      );
+      expect(profilePayload).toEqual({ runMode: "freeform", raceGoal: null });
+      const after = {
+        ...profile,
+        ...profilePayload,
+      } as unknown as UserProfile;
+      const left = { ...before, ...payload } as ProgramState;
+      expect(left.runDays!.length).toBeGreaterThan(0);
+      expect(
+        plannedTraining({ profile: after, programState: left, today: TODAY })
+      ).toMatchObject({ runs: 0, runKm: 0, liftDays: 2 });
+    }
+  });
+
   it("says nothing in a race's recovery, nor with no plan", () => {
     const { profile, state } = setUp({});
     expect(
@@ -239,7 +295,7 @@ describe("setup's activity level", () => {
       360
     );
     expect(setup.activityLevel).not.toBe("light");
-    expect(setup.line).toMatch(/^Set for 6 runs a week, about \d+ km\.$/);
+    expect(setup.line).toMatch(/^Set for 6 runs a week, about \d+\u00a0km\.$/);
   });
 
   it("is the level the stored plan is read at, so Food asks nothing on day one", () => {

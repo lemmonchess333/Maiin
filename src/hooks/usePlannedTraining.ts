@@ -1,5 +1,6 @@
-import { useEffect, useReducer } from "react";
+import { useEffect, useReducer, useState } from "react";
 import type { UserProfile } from "@/lib/auth";
+import { logger } from "@/lib/logger";
 import type { ProgramState } from "@/features/program/programTypes";
 import type { PlannedTraining } from "@/lib/trainingActivityLevel";
 
@@ -49,16 +50,19 @@ export function usePlannedTraining(
   today: string
 ): PlannedTrainingView {
   const [, worked] = useReducer((n: number) => n + 1, 0);
+  /** The plan whose week could not be worked out on this screen. */
+  const [failedOn, failed] = useState<ProgramState | null>(null);
   const value =
     profile && program ? remembered(program, profile, today) : undefined;
-  const waiting = !!profile && !!program && value === undefined;
+  const waiting =
+    !!profile && !!program && value === undefined && failedOn !== program;
 
   useEffect(() => {
     if (!waiting || !profile || !program) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      void import("@/features/program/plannedTraining").then(
-        ({ plannedTraining }) => {
+      void import("@/features/program/plannedTraining")
+        .then(({ plannedTraining }) => {
           if (cancelled) return;
           if (remembered(program, profile, today) === undefined)
             remember(
@@ -68,8 +72,14 @@ export function usePlannedTraining(
               plannedTraining({ profile, programState: program, today })
             );
           worked();
-        }
-      );
+        })
+        .catch((err) => {
+          // The chunk did not load, or the walk failed: no plan is read, and
+          // the screens say only what is true without one. Asked again on
+          // the next visit, as nothing is remembered.
+          logger.error("[plannedTraining] read failed", err);
+          if (!cancelled) failed(program);
+        });
     }, 0);
     return () => {
       cancelled = true;

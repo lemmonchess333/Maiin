@@ -110,7 +110,7 @@ describe("useRaceCutOffer", () => {
     expect(setDocGuarded).not.toHaveBeenCalled();
   });
 
-  it("Slow the cut stores the way back, then the pace; Undo puts it back and stays quiet", async () => {
+  it("Slow it down stores the way back, then the pace; Undo puts it back and stays quiet", async () => {
     const { result } = renderHook(() => useRaceCutOffer(TARGETS));
     await waitFor(() => expect(result.current.offer).not.toBeNull());
     await act(async () => void (await result.current.accept()));
@@ -166,6 +166,25 @@ describe("useRaceCutOffer", () => {
     }
     expect(toastError).toHaveBeenCalledTimes(2);
     expect(h.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it("keeps the way back for the race ahead now, when that has moved", async () => {
+    // Slowed for the marathon, then a second race booked after it: the plan
+    // forgets a race when its recovery ends, so the date is kept.
+    seedFirestore({ [DOC]: { slowedFrom: 0.5, race: RACE } });
+    h.profile = {
+      ...RUNNER,
+      weeklyRateKg: -0.25,
+      targetCalories: 2004,
+      raceGoal: { distance: "10k", targetDate: "2027-05-09" },
+    };
+    const targets = { ...TARGETS, everydayTarget: 2004 };
+    const { result } = renderHook(() => useRaceCutOffer(targets));
+    await waitFor(() => expect(setDocGuarded).toHaveBeenCalledTimes(1));
+    expect(setDocGuarded.mock.calls[0][1]).toEqual({ race: "2027-05-09" });
+    await settle();
+    expect(setDocGuarded).toHaveBeenCalledTimes(1);
+    expect(result.current.offer).toBeNull();
   });
 
   it("offers the old pace back a week after the race, once", async () => {
