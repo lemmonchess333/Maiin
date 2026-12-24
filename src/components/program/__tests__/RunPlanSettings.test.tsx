@@ -1128,6 +1128,27 @@ describe("RunPlanSettings", () => {
     );
   });
 
+  it("D3: ?runDays=3 opens on three run days, and saves nothing by itself", () => {
+    const five = {
+      ...baseProfile,
+      runMode: "race_prep",
+      raceGoal: {
+        distance: "half",
+        targetDate: localDateString(addLocalDays(new Date(), 90)),
+      },
+      weeklyRunDaysTarget: 5,
+      weeklyRunsTarget: 5,
+    } as typeof baseProfile;
+    const { unmount } = renderPage(five, "/settings/run-plan");
+    const days = () =>
+      screen.getByRole("button", { name: "Decrease run days" })
+        .nextElementSibling?.textContent;
+    expect(days()).toBe("5");
+    unmount();
+    renderPage(five, "/settings/run-plan?runDays=3");
+    expect(days()).toBe("3");
+  });
+
   it("A2: a goal time rides the raceGoal and shows the feasibility register", async () => {
     // Confirmed benchmark → the verdict line renders as the user types.
     const profile = {

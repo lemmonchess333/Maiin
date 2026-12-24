@@ -1351,7 +1351,8 @@ export function rebuiltOnReturn(
     : rebuilt;
 }
 
-const sameRuns = (
+/** Whether two weeks hold the same runs on the same days. */
+export const sameRuns = (
   a: readonly ScheduledRunDay[] = [],
   b: readonly ScheduledRunDay[] = []
 ) =>

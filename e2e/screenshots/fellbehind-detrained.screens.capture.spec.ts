@@ -73,8 +73,11 @@ test.describe("fell-behind detrained screenshots", () => {
     await expect(page.getByText(/It’s been a while between runs/i)).toBeVisible(
       { timeout: 25_000 }
     );
+    // A marathon in six weeks from an 8 km long run is past what the plan can
+    // build to, so moving the race leads. The seeded plan was built today, so
+    // a rebuild would give the same week and is not offered (D3).
     await expect(
-      page.getByRole("button", { name: /rebuild my plan/i })
+      page.getByRole("button", { name: /move my race/i })
     ).toBeVisible({ timeout: 10_000 });
     // The scoreboard must NOT be present in this register.
     await expect(page.getByText(/0 of 3 runs/i)).not.toBeVisible();

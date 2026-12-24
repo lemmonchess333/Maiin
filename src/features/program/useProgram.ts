@@ -3872,6 +3872,34 @@ export function useProgram() {
     [programState, profile, saveProgram, resolveLayoff]
   );
 
+  /**
+   * D3: say the race ahead will be run easy, or take that back
+   * (`easyRace.ts`). Choosing it answers the weekly check's prompt too, so
+   * both land in one save. Held to the race on the profile: with none, there
+   * is nothing to run easy.
+   */
+  const setRaceEasy = useCallback(
+    async (easy: boolean): Promise<ProgramOutcome> => {
+      const raceDate =
+        profile?.runMode === "race_prep" ? profile.raceGoal?.targetDate : null;
+      if (!programState || !raceDate) return FAILED;
+      try {
+        const saved = await saveProgram((base) => {
+          const next = { ...base };
+          delete next.easyRaceOn;
+          if (!easy) return next;
+          delete next.pendingFellBehindPrompt;
+          return { ...next, easyRaceOn: raceDate };
+        });
+        return saved ? APPLIED : FAILED;
+      } catch {
+        // saveProgram has already said what went wrong.
+        return FAILED;
+      }
+    },
+    [programState, profile, saveProgram]
+  );
+
   // Week navigation
   const viewWeek = useCallback((historyIndex: number | null) => {
     setViewingHistoryIndex(historyIndex);
@@ -3944,6 +3972,7 @@ export function useProgram() {
     applyCrowdedWeek,
     revertCrowdedWeek,
     changeRunPause,
+    setRaceEasy,
     realignRacePlan,
     /** Run15 packet — exposed so the FellBehindSheet copy can match the
      *  plan realign will actually produce (the answer to the same read

@@ -32,6 +32,8 @@ import {
   isFirstWeekWorkoutEligible,
   type FirstWeekItemKey,
 } from "@/lib/firstWeek";
+import { EASY_RACE_SAVED } from "@/lib/easyRace";
+import { currentFellBehindPrompt } from "@/lib/fellBehindPrompt";
 import { firstWeekAction, firstWeekPriorityTask } from "@/lib/firstWeekAction";
 import { unlockSpeech } from "@/lib/speechUnlock";
 import FirstWeekCard from "@/components/home/FirstWeekCard";
@@ -228,6 +230,7 @@ export default function Home() {
     moveRunDay,
     dismissFellBehindPrompt,
     realignRacePlan,
+    setRaceEasy,
     easeBackIn,
     recentLayoff,
     recentRuns,
@@ -849,7 +852,7 @@ export default function Home() {
   const [fellBehindDismissedFor, setFellBehindDismissedFor] = useState<
     string | null
   >(null);
-  const fellBehindPrompt = programState?.pendingFellBehindPrompt;
+  const fellBehindPrompt = currentFellBehindPrompt(programState, todayKey);
   const fellBehindOpen =
     !!fellBehindPrompt && fellBehindDismissedFor !== fellBehindPrompt.weekKey;
 
@@ -982,6 +985,12 @@ export default function Home() {
       profile ? { profile, programState, recentRuns, today: todayKey } : null,
     [profile, programState, recentRuns, todayKey]
   );
+  /** D3: the race ahead run easy, saved and said. */
+  const runRaceEasy = async () => {
+    if ((await setRaceEasy(true)).status !== "applied")
+      throw new Error("The race wasn’t set to easy");
+    toast.success(EASY_RACE_SAVED);
+  };
   /** Re-plan the race from today, and say what was built. A refusal or a
    *  failed save has already been said by the writer. Whether it landed. */
   const realignAndSay = async (): Promise<boolean> => {
@@ -1888,17 +1897,19 @@ export default function Home() {
               if (!(await realignAndSay()))
                 throw new Error("The plan wasn’t realigned");
             }}
-            onRaceMoved={() => {
+            onRaceMoved={(path) => {
               // "My race moved" — clear the flag and route to the dedicated
               // run-plan editor (Run-Split); retired the +7d auto-shift guess.
-              void dismissFellBehindPrompt();
-              navigate("/settings/run-plan");
+              // Left before the engine loaded, the flag stands until Monday.
+              void dismissFellBehindPrompt().catch(() => {});
+              navigate(path);
             }}
             raceModeActive={
               profile?.runMode === "race_prep" && !!profile.raceGoal
             }
             recentLayoff={recentLayoff}
             raceReach={raceReach}
+            onRunEasy={runRaceEasy}
           />
         )}
       </Suspense>
@@ -1940,15 +1951,16 @@ export default function Home() {
               if (!(await realignAndSay()))
                 throw new Error("The plan wasn’t rebuilt");
             }}
-            onRaceMoved={() => {
+            onRaceMoved={(path) => {
               closeRunReturn();
-              navigate("/settings/run-plan");
+              navigate(path);
             }}
             raceModeActive
             // The offer is made from the detrained line, so this is the
             // layoff a rebuild plans from.
             recentLayoff="detrained"
             raceReach={raceReach}
+            onRunEasy={runRaceEasy}
           />
         )}
         {raceCheck && profile?.raceGoal && (
@@ -1962,12 +1974,13 @@ export default function Home() {
               if (!(await realignAndSay()))
                 throw new Error("The plan wasn’t realigned");
             }}
-            onRaceMoved={() => {
+            onRaceMoved={(path) => {
               closeRaceCheck();
-              navigate("/settings/run-plan");
+              navigate(path);
             }}
             raceModeActive
             recentLayoff="none"
+            raceReach={raceReach}
             raceCheck={{
               ...raceCheck,
               distance: profile.raceGoal.distance,

@@ -22,6 +22,8 @@ import {
   raceCheckDismissKey,
   raceLongRunCheck,
 } from "@/features/program/raceLongRunCheck";
+import { nearRaceAfterBreak } from "@/features/program/nearRace";
+import { useRebuildChanges } from "@/features/program/useRebuildChanges";
 import { lighterWeekAllowed } from "@/features/program/weekPrescription";
 import { usePerformanceWeeks } from "@/hooks/usePerformance";
 import { useDismissOnce } from "@/hooks/useDismissOnce";
@@ -35,6 +37,7 @@ import {
   rollingWindowStart,
 } from "@/lib/dateHelpers";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import { currentFellBehindPrompt } from "@/lib/fellBehindPrompt";
 import { haptic } from "@/lib/haptic";
 import { lighterWeekOffer } from "@/lib/lighterWeekOffer";
 import { planDeloadWeek } from "@/lib/planDeloadWeek";
@@ -256,7 +259,7 @@ function OfferCard({
      both sports. */
   const lead = offer.sport === "run" ? "sport-tinted" : "secondary";
   const taken = status === "done" || status === "undoing";
-  const accept = (
+  const accept = offer.acceptLabel && (
     <Button
       key="accept"
       variant={offer.routeFirst ? "ghost" : lead}
@@ -270,7 +273,7 @@ function OfferCard({
   const route = offer.route && (
     <Button
       key="route"
-      variant={offer.routeFirst ? lead : "ghost"}
+      variant={offer.routeFirst || !offer.acceptLabel ? lead : "ghost"}
       loading={status === "busy" && busyAction === "route"}
       disabled={locked || status === "busy"}
       onClick={onRoute}
@@ -403,7 +406,35 @@ function WeekAgreement({
     raceCheckDismissKey(raceCheck?.weekKey ?? null)
   );
   const raceModeActive = profile?.runMode === "race_prep" && !!profile.raceGoal;
-  const prompt = programState?.pendingFellBehindPrompt;
+  const prompt = currentFellBehindPrompt(programState, todayKey);
+  /* D3: a race with no week left to build in is asked about on Home and
+     Train, where the person is first asked whether they have been ill. A
+     realign changes nothing there, so the review offers none. */
+  const raceIsNext = useMemo(
+    () =>
+      nearRaceAfterBreak({
+        profile,
+        programState,
+        recentRuns: program.recentRuns,
+        today: todayKey,
+      }) !== null,
+    [profile, programState, program.recentRuns, todayKey]
+  );
+  const realignAsked =
+    raceModeActive &&
+    !raceIsNext &&
+    (prompt !== null || (raceCheck !== null && !raceCheckNotice.dismissed));
+  const realignChanges = useRebuildChanges(
+    realignAsked
+      ? {
+          profile,
+          programState,
+          recentLayoff: program.recentLayoff,
+          recentRuns: program.recentRuns,
+          today: todayKey,
+        }
+      : null
+  );
 
   /* New paces, as the run summary offers them to every account (Run24
      (4)). Read only for someone with paces to change. */
@@ -432,15 +463,19 @@ function WeekAgreement({
 
   const offers = reviewWeekOffers({
     fellBehind:
-      raceModeActive && prompt
+      raceModeActive && prompt && !raceIsNext && realignChanges !== null
         ? {
             realRunCount: prompt.realRunCount,
             weeklyTarget: prompt.weeklyTarget,
           }
         : null,
+    realignChanges: realignChanges !== false,
     recentLayoff: program.recentLayoff,
     raceCheck:
-      raceCheck && !raceCheckNotice.dismissed && profile?.raceGoal
+      raceCheck &&
+      !raceCheckNotice.dismissed &&
+      profile?.raceGoal &&
+      realignChanges !== null
         ? { ...raceCheck, distance: profile.raceGoal.distance }
         : null,
     lighterWeek:

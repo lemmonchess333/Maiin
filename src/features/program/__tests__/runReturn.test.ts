@@ -410,3 +410,56 @@ describe("returnRunTemplateId", () => {
     expect(returnRunTemplateId(undefined, TODAY)).toBe(RETURN_RUN_TEMPLATE_ID);
   });
 });
+
+/* D3: a race with no week left to build in is asked about from two weeks,
+   and someone whose runs are off is greeted for nothing else. */
+describe("a race with no build week left", () => {
+  const racing = (inDays: number, state: Record<string, unknown> = {}) =>
+    runningPlan(
+      profile({ runMode: "race_prep", raceGoal: raceGoal(daysAfter(inDays)) }),
+      state as unknown as ProgramState,
+      TODAY
+    );
+
+  it("opens the race's sheet from two weeks away", () => {
+    // The fixture's race is a marathon or shorter: ten days is taper for all.
+    expect(racing(10)).toBe("race-near");
+    expect(assess("race-near", [ran(daysBefore(14))]).offer).toBe("rebuild");
+    expect(assess("race-near", [ran(daysBefore(13))]).offer).toBeNull();
+    // With weeks left to build in, two weeks away is the weekly check's.
+    expect(assess("race", [ran(daysBefore(14))]).offer).toBeNull();
+  });
+
+  it("is its own question about an absence already answered", () => {
+    const runs = [ran(daysBefore(25))];
+    expect(assess("race-near", runs).dismissKey).not.toBe(
+      assess("race", runs).dismissKey
+    );
+  });
+
+  it("is not asked once the race is to be run easy", () => {
+    expect(racing(10, { easyRaceOn: daysAfter(10) })).toBe("none");
+    expect(racing(10, { easyRaceOn: daysAfter(3) })).toBe("race-near");
+  });
+
+  it("offers no rebuild or easy run to someone whose runs are off", () => {
+    const off = {
+      runPlan: {
+        pause: {
+          kind: "stopped",
+          since: daysBefore(22),
+          askedWeek: daysBefore(7),
+        },
+      },
+    };
+    expect(racing(80, off)).toBe("none");
+    expect(racing(10, off)).toBe("race-near");
+    expect(
+      runningPlan(
+        profile({ runMode: "freeform", runFrequency: "regular" }),
+        off as unknown as ProgramState,
+        TODAY
+      )
+    ).toBe("none");
+  });
+});

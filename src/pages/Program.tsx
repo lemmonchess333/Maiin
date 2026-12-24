@@ -159,6 +159,7 @@ function ProgramInner() {
     skipRecoveryEarly,
     realignRacePlan,
     dismissFellBehindPrompt,
+    setRaceEasy,
     recentLayoff,
     recentRuns,
     applyDeloadWeek,
@@ -1245,6 +1246,7 @@ function ProgramInner() {
           skipRecoveryEarly={skipRecoveryEarly}
           realignRacePlan={realignRacePlan}
           dismissFellBehindPrompt={dismissFellBehindPrompt}
+          setRaceEasy={setRaceEasy}
           recentLayoff={recentLayoff}
           recentRuns={recentRuns}
           refreshRef={runSectionRefreshRef}
@@ -1382,6 +1384,7 @@ function ProgramInner() {
           skipRecoveryEarly={skipRecoveryEarly}
           realignRacePlan={realignRacePlan}
           dismissFellBehindPrompt={dismissFellBehindPrompt}
+          setRaceEasy={setRaceEasy}
           recentLayoff={recentLayoff}
           recentRuns={recentRuns}
           refreshRef={runSectionRefreshRef}

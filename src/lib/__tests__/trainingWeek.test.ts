@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  missedOnlySkippedRuns,
   trainingWeek,
   weekDays,
   weekDaysTrained,
@@ -218,6 +219,40 @@ describe("a crowded week (D1)", () => {
     expect(
       week({ programState: { runDays }, runs: [run(TUE)] }).runs.done
     ).toBe(1);
+  });
+});
+
+/* D3: the runs a week missed were all skipped by hand. */
+describe("missedOnlySkippedRuns", () => {
+  const skipped = { status: "skipped" } as const;
+  const ask = (
+    runDays: ReturnType<typeof runDay>[],
+    ran: string[],
+    kept = false
+  ) =>
+    missedOnlySkippedRuns({
+      weekKey: WEEK,
+      profile: null,
+      programState: kept
+        ? { runDays: [], runWeekHistory: [{ weekKey: WEEK, runDays }] }
+        : { runDays },
+      workouts: [],
+      runs: ran.map((day) => run(day)),
+      now: new Date(2026, 8, 20, 21, 0),
+    });
+
+  it("is true once the runs kept are done, or every one was skipped", () => {
+    const week = [runDay(TUE, skipped), runDay(THU), runDay(SAT)];
+    expect(ask(week, [THU, SAT])).toBe(true);
+    expect(ask(week, [THU, SAT], true)).toBe(true);
+    expect(ask([runDay(TUE, skipped), runDay(THU, skipped)], [])).toBe(true);
+  });
+
+  it("is false with a run missed besides, none skipped, or all made up", () => {
+    const week = [runDay(TUE, skipped), runDay(THU), runDay(SAT)];
+    expect(ask(week, [THU])).toBe(false);
+    expect(ask(week, [TUE, THU, SAT])).toBe(false);
+    expect(ask([runDay(TUE), runDay(THU)], [TUE])).toBe(false);
   });
 });
 

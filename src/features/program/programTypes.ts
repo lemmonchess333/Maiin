@@ -398,8 +398,9 @@ export interface RunWeekSnapshot {
 }
 
 /** How many run weeks the plan keeps: the review's week and the one before
- *  it, which it counts beside it. */
-export const RUN_WEEKS_KEPT = 2;
+ *  it, which it counts beside it, and the four that "Plan for three?" reads
+ *  (D3, `plannedDaysOffer.ts`). */
+export const RUN_WEEKS_KEPT = 4;
 
 /**
  * PROGRAM-DELOAD-01: pre-deload stash written by the server
@@ -1107,6 +1108,13 @@ export interface ProgramState {
     realRunCount: number;
     weeklyTarget: number;
   };
+
+  /**
+   * The race the person said they will run easy (D3, `easyRace.ts`), by its
+   * date. It says nothing once the race moves or another one is set, so
+   * nothing has to clear it. The owner's app alone writes it.
+   */
+  easyRaceOn?: string;
   /**
    * Lifting goal declared at onboarding. Added in W1a so the procedural
    * engine can scale rep ranges to the user's actual request on regen,

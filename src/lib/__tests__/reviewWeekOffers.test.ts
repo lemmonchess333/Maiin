@@ -7,6 +7,7 @@ import { reviewWeekOffers, type WeekOffersInput } from "../reviewWeekOffers";
 
 const NOTHING: WeekOffersInput = {
   fellBehind: null,
+  realignChanges: true,
   recentLayoff: "none",
   raceCheck: null,
   lighterWeek: null,
@@ -39,6 +40,24 @@ describe("reviewWeekOffers", () => {
     expect(offer.reason).toBe(
       "You ran 1 of 4 planned runs. Realigning keeps your race date and plans from today."
     );
+  });
+
+  it("D3: a realign that would change nothing is not offered, and says why", () => {
+    const starts = "Your plan already starts from where you are.";
+    const [missed] = offers({
+      fellBehind: { realRunCount: 1, weeklyTarget: 4 },
+      realignChanges: false,
+    });
+    expect(missed.acceptLabel).toBeNull();
+    expect(missed.reason).toBe(`You ran 1 of 4 planned runs. ${starts}`);
+    expect(missed.route?.label).toBe("My race moved");
+    const [away] = offers({
+      fellBehind: { realRunCount: 0, weeklyTarget: 3 },
+      recentLayoff: "detrained",
+      realignChanges: false,
+    });
+    expect(away.acceptLabel).toBeNull();
+    expect(away.reason).toContain(starts);
   });
 
   it("after a long break the same prompt is a rebuild, without the count", () => {
@@ -216,7 +235,7 @@ describe("reviewWeekOffers", () => {
         .filter(Boolean)
         .join(" ");
       expect(words).not.toMatch(/[—!']/);
-      expect(offer.acceptLabel.length).toBeLessThanOrEqual(20);
+      expect(offer.acceptLabel?.length).toBeLessThanOrEqual(20);
     }
   });
 });

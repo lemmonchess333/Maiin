@@ -76,6 +76,7 @@ import { rollingStartLine } from "@/features/program/rollingAfterRecovery";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { formatClock } from "@/utils/formatters";
 import { useSearchParams } from "react-router-dom";
+import { RUN_DAYS_PARAM } from "@/lib/plannedDaysOffer";
 import { Check, Minus, Plus } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -437,6 +438,14 @@ function parseGoalDeepLink(
     : null;
 }
 
+/** `?runDays=3` (`runDaysPath`): the number of run days to open on, or null. */
+function parseRunDaysLink(params: URLSearchParams): number | null {
+  const days = Number(params.get(RUN_DAYS_PARAM));
+  return Number.isInteger(days) && days >= MIN_RACE_RUN_DAYS && days <= 7
+    ? days
+    : null;
+}
+
 /** A weekly running goal as `?goal=weekly` first offers it: runs, three a
  *  week, the control's own first count for runs. */
 const WEEKLY_RUNS_GOAL: NonRaceGoal = { kind: "runs", target: 3 };
@@ -547,8 +556,14 @@ export default function RunPlanSettings({
     saved.runMode === "race_prep" || saved.runMode === "rolling"
       ? Math.min(MIN_RACE_RUN_DAYS, saved.weeklyRunDays)
       : MIN_RACE_RUN_DAYS;
+  /* D3: "Plan for three?" opens on that many run days, over an older
+     draft, as the goal links do. Nothing changes until it is saved. */
+  const [daysLink] = useState(() => parseRunDaysLink(searchParams));
   const [weeklyRunDays, setWeeklyRunDays] = useState<number>(() =>
-    Math.max(minRunDays, storedDraft?.weeklyRunDays ?? saved.weeklyRunDays)
+    Math.max(
+      minRunDays,
+      daysLink ?? storedDraft?.weeklyRunDays ?? saved.weeklyRunDays
+    )
   );
   /* A plan with no race date is the programme's alone (`rollingGoalOf`):
      the profile says free running. `useProgram` can hand the programme
@@ -579,7 +594,7 @@ export default function RunPlanSettings({
       ? {
           runMode: saved.runMode,
           rollingGoal: savedRollingGoal ?? rollingGoal,
-          weeklyRunDays: Math.max(minRunDays, saved.weeklyRunDays),
+          weeklyRunDays: Math.max(minRunDays, daysLink ?? saved.weeklyRunDays),
         }
       : { runMode, rollingGoal, weeklyRunDays };
     setOpened({

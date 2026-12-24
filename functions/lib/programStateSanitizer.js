@@ -46,6 +46,9 @@ const PROGRAM_STATE_KEYS = new Set([
   "nextWorkoutOverride",
   "manualCompletions",
   "pendingFellBehindPrompt",
+  // D3: the race the person said they will run easy, by its date. The app
+  // alone writes it, and no function reads it.
+  "easyRaceOn",
   "primaryGoal",
   // Lift4 (5): the session length the plan was fitted to. Listed before
   // the client writes it, for the reason trainingBlock's entry gives.

@@ -224,7 +224,7 @@ const injured = (all: Season[]) =>
  * any three. Over the seeds, the race is no slower for having said so (a
  * median 1:46:29 against 1:47:07 when this was written), no more seasons
  * hold an injury, and the Monday check says nothing about a week whose two
- * runs were done, where it flags the same week skipped at random.
+ * runs were done, told or skipped (D3: a run skipped by hand is not missed).
  */
 describe("a crowded week, told to the app or skipped at random", () => {
   const SEEDS = Array.from({ length: 7 }, (_, i) => i + 1);
@@ -255,7 +255,7 @@ describe("a crowded week, told to the app or skipped at random", () => {
       expect(finish(told)).toBeLessThanOrEqual(finish(random));
       expect(injured(told)).toBeLessThanOrEqual(injured(random));
       expect(flagged(told)).toBe(0);
-      expect(flagged(random)).toBeGreaterThan(0);
+      expect(flagged(random)).toBe(0);
     },
     TIMEOUT * 2
   );

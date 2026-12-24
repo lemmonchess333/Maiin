@@ -602,25 +602,53 @@ describe("_decideFellBehindFlag — idempotency + clear path", () => {
     expect(result.action).toBe("clear");
   });
 
-  it("existing flag for an OLDER week is left untouched (client owns dismissal)", () => {
-    // User has a fell-behind flag from 2 weeks ago they haven't
-    // dismissed. This week (the one being evaluated) doesn't qualify
-    // — but we DON'T overwrite the older flag.
-    const programWithOldFlag = programState({
-      pendingFellBehindPrompt: {
-        weekKey: "2026-05-17",
-        completedRatio: 0.25,
-        realRunCount: 1,
-        weeklyTarget: 4,
-      },
-    });
+  /* D3 (a deliberate change): the flag for a week two weeks gone used to be
+     left for the app to clear, and it showed until someone chose. */
+  const oldFlag = {
+    weekKey: "2026-05-11",
+    completedRatio: 0.25,
+    realRunCount: 1,
+    weeklyTarget: 4,
+  };
+
+  it("a flag for an older week is cleared once the week after it is done", () => {
     const result = _decideFellBehindFlag(
       profile({ weeklyRunDaysTarget: 4 }),
-      programWithOldFlag,
-      [realRun(), realRun(), realRun()], // 3/4 = 75% — no fell-behind
+      programState({ pendingFellBehindPrompt: oldFlag }),
+      [realRun(), realRun(), realRun()], // 3 of 4: not behind
       WEEK_KEY
     );
-    expect(result.action).toBe("noop");
+    expect(result.action).toBe("clear");
+  });
+
+  it("a flag for an older week is cleared when there is nothing to grade", () => {
+    const state = programState({
+      pendingFellBehindPrompt: oldFlag,
+      runPlan: { mode: "race_prep", phase: "recovery" },
+    });
+    expect(
+      _decideFellBehindFlag(
+        profile({ weeklyRunDaysTarget: 4 }),
+        state,
+        [],
+        WEEK_KEY
+      ).action
+    ).toBe("clear");
+  });
+
+  it("a flag for a later week than the one graded stands", () => {
+    // A timezone changed between two checks.
+    const state = programState({
+      pendingFellBehindPrompt: { ...oldFlag, weekKey: "2026-12-28" },
+    });
+    expect(
+      _decideFellBehindFlag(
+        profile({ weeklyRunDaysTarget: 4 }),
+        state,
+        [realRun(), realRun(), realRun()],
+        WEEK_KEY
+      ).action
+    ).toBe("noop");
   });
 });
 
@@ -673,7 +701,25 @@ describe("_fellBehindRatio: a crowded week", () => {
     expect(ratio({ runDays: cut("crowded") }, []).fellBehind).toBe(true);
   });
 
-  it("a run skipped on the day still counts, until the check learns to read it", () => {
-    expect(ratio({ runDays: cut(null) }, done(3, 4)).weeklyTarget).toBe(5);
+  /* D3 (a deliberate change): it counted as planned, and missed, before. */
+  it("a run skipped on the day is not one missed", () => {
+    expect(ratio({ runDays: cut(null) }, done(3, 4))).toMatchObject({
+      weeklyTarget: 2,
+      fellBehind: false,
+    });
+  });
+
+  it("a week whose every run was skipped is not graded", () => {
+    const runDays = DATES.map((date, i) => ({
+      id: `run-${i}`,
+      date,
+      status: "skipped",
+      skipReason: null,
+    }));
+    expect(ratio({ runDays }, [])).toBeNull();
+    // Read from the week as the rollover kept it, too.
+    expect(
+      ratio({ runDays: [], runWeekHistory: [{ weekKey: MONDAY, runDays }] }, [])
+    ).toBeNull();
   });
 });

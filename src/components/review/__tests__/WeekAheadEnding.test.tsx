@@ -41,6 +41,12 @@ const state = vi.hoisted(() => ({
   insight: null as unknown,
   paceLocked: undefined as boolean | undefined,
   dismissed: new Set<string>(),
+  rebuildChanges: true,
+}));
+
+/* The engine's answer; what it works out is rebuildPreview.test.ts's. */
+vi.mock("@/features/program/rebuildPreview", () => ({
+  rebuildChangesWeek: () => state.rebuildChanges,
 }));
 
 const program = vi.hoisted(() => ({
@@ -185,6 +191,7 @@ beforeEach(() => {
   state.programState = programme();
   state.loading = false;
   state.recentLayoff = "none";
+  state.rebuildChanges = true;
   state.perfWeek = null;
   state.insight = null;
   state.paceLocked = undefined;
@@ -326,7 +333,8 @@ describe("WeekAheadEnding — a race plan behind", () => {
     state.profile = RACE;
     state.programState = programme({
       pendingFellBehindPrompt: {
-        weekKey: WEEK,
+        // The week the check graded: the one just ended (D3).
+        weekKey: localWeekKey(addLocalDays(new Date(), -7)),
         completedRatio: 0.25,
         realRunCount: 1,
         weeklyTarget: 4,
@@ -342,8 +350,9 @@ describe("WeekAheadEnding — a race plan behind", () => {
       weeksLeft: 10,
     });
     renderEnding();
+    // The offer waits for the engine to say a realign changes something.
     expect(
-      screen.getByRole("region", { name: "Last week didn’t go to plan" })
+      await screen.findByRole("region", { name: "Last week didn’t go to plan" })
     ).toHaveTextContent("You ran 1 of 4 planned runs.");
     fireEvent.click(screen.getByRole("button", { name: "Realign my plan" }));
     await screen.findByRole("status");
@@ -359,7 +368,9 @@ describe("WeekAheadEnding — a race plan behind", () => {
       reason: "x",
     });
     renderEnding();
-    fireEvent.click(screen.getByRole("button", { name: "Realign my plan" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Realign my plan" })
+    );
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: "Realign my plan" })
@@ -371,7 +382,9 @@ describe("WeekAheadEnding — a race plan behind", () => {
   it("My race moved answers the prompt and opens the race's date", async () => {
     program.dismissFellBehindPrompt.mockResolvedValue({ status: "applied" });
     renderEnding();
-    fireEvent.click(screen.getByRole("button", { name: "My race moved" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "My race moved" })
+    );
     await screen.findByText("Run plan page");
     expect(program.dismissFellBehindPrompt).toHaveBeenCalledTimes(1);
   });
@@ -379,9 +392,25 @@ describe("WeekAheadEnding — a race plan behind", () => {
   it("Keep my plan answers the prompt as its Not now does, then closes", async () => {
     program.dismissFellBehindPrompt.mockResolvedValue({ status: "applied" });
     renderEnding();
-    fireEvent.click(screen.getByRole("button", { name: "Keep my plan" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Keep my plan" })
+    );
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(program.dismissFellBehindPrompt).toHaveBeenCalledTimes(1);
+  });
+
+  it("D3: offers no realign that would give the same week back", async () => {
+    state.rebuildChanges = false;
+    renderEnding();
+    expect(
+      await screen.findByRole("region", { name: "Last week didn’t go to plan" })
+    ).toHaveTextContent("Your plan already starts from where you are.");
+    expect(
+      screen.queryByRole("button", { name: "Realign my plan" })
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "My race moved" })
+    ).toBeInTheDocument();
   });
 
   it("is not offered to a plan with no race", () => {

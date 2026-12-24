@@ -231,6 +231,24 @@ import {
 } from "@/lib/runProgrammeViewModel";
 import { withStartOnArrival } from "@/features/run/startOnArrival";
 import { runSessionPath } from "@/lib/sessionPages";
+import {
+  EASY_RACE_SAVED,
+  EASY_RACE_UNDONE,
+  easyRaceChosen,
+} from "@/lib/easyRace";
+import {
+  PLAN_STARTS_HERE,
+  currentFellBehindPrompt,
+} from "@/lib/fellBehindPrompt";
+import {
+  plannedDaysCopy,
+  plannedDaysOffer,
+  runDaysPath,
+} from "@/lib/plannedDaysOffer";
+import { nearRaceAfterBreak, raceIsInLine } from "@/features/program/nearRace";
+import { rebuildChangesWeek } from "@/features/program/rebuildPreview";
+import EasyRaceCard from "./EasyRaceCard";
+import NearRaceSheet from "./NearRaceSheet";
 import { resolveTrainingWindow } from "@/lib/trainingResolver";
 import { Banner } from "@/components/ui/Banner";
 import { IconButton } from "@/components/ui/IconButton";
@@ -295,6 +313,8 @@ interface ProgrammeRunSectionProps {
    *  toast the finish-safely / compressed / healthy copy; a refusal is
    *  said by the writer. */
   realignRacePlan: () => Promise<RealignOutcome>;
+  /** D3: say the race ahead will be run easy, or take that back. */
+  setRaceEasy: (easy: boolean) => Promise<ProgramOutcome>;
   /** Clears `pendingFellBehindPrompt` without a plan change — used by the
    *  in-tab "My race moved →" path before routing to the date editor. */
   dismissFellBehindPrompt: () => Promise<ProgramOutcome>;
@@ -355,6 +375,7 @@ export default function ProgrammeRunSection({
   skipRecoveryEarly,
   realignRacePlan,
   dismissFellBehindPrompt,
+  setRaceEasy,
   recentLayoff,
   recentRuns,
   lighterWeekNotice = null,
@@ -413,6 +434,7 @@ export default function ProgrammeRunSection({
   const unit = useDistanceUnit();
   const [showCrossTraining, setShowCrossTraining] = useState(false);
   const [showRaceStrategy, setShowRaceStrategy] = useState(false);
+  const [nearRaceOpen, setNearRaceOpen] = useState(false);
   const { sessions: crossTrainingSessions } =
     useCrossTrainingSessions(storageUid);
   const weekCrossTraining = useMemo(() => {
@@ -673,15 +695,70 @@ export default function ProgrammeRunSection({
   // or has taken them off, so nothing here asks for the missed ones or
   // offers to ease the week again.
   const pause = programState?.runPlan?.pause ?? null;
-  const pendingFellBehind = !pause && !!programState?.pendingFellBehindPrompt;
+  // D3: only while the flag is about the week just ended.
+  const pendingFellBehind = !!currentFellBehindPrompt(
+    programState,
+    todayKeyDerivation
+  );
+  /** D3: back from a break with no build week left. */
+  const nearRace = useMemo(
+    () =>
+      nearRaceAfterBreak({
+        profile,
+        programState,
+        recentRuns,
+        today: todayKeyDerivation,
+      }),
+    [profile, programState, recentRuns, todayKeyDerivation]
+  );
+  /** D3: "Plan for three?", once a block, for any plan with run days. */
+  const daysOffer = useMemo(
+    () =>
+      plannedDaysOffer({
+        profile,
+        programState,
+        recentRuns,
+        today: todayKeyDerivation,
+      }),
+    [profile, programState, recentRuns, todayKeyDerivation]
+  );
+  const { dismissed: daysAnswered, dismiss: answerDays } = useDismissOnce(
+    daysOffer?.dismissKey ?? "tropos-planned-days:none"
+  );
+  const plannedDays = daysOffer !== null && !daysAnswered;
   const contextualPrompt =
     currentMode === "race_prep" && raceGoal
       ? resolveRunContextualPrompt({
           isNoShow,
           recoveryEnded,
           pendingFellBehind,
+          nearRace: nearRace !== null,
+          plannedDays,
         })
-      : null;
+      : plannedDays
+        ? "plan-days"
+        : null;
+  /** D3: whether a realign would give this week other runs. */
+  const realignChanges = useMemo(
+    () =>
+      contextualPrompt !== "fell-behind" ||
+      rebuildChangesWeek({
+        profile,
+        programState,
+        recentLayoff,
+        recentRuns,
+        today: todayKeyDerivation,
+      }),
+    [
+      contextualPrompt,
+      profile,
+      programState,
+      recentLayoff,
+      recentRuns,
+      todayKeyDerivation,
+    ]
+  );
+  const raceIsEasy = easyRaceChosen(programState, raceGoal?.targetDate);
   const recoveryDaysLeft = useMemo(() => {
     if (!inRecovery || !recoveryEndDate) return 0;
     // Recovery ends on a local date; DST days need not last 24 hours.
@@ -1358,6 +1435,13 @@ export default function ProgrammeRunSection({
   // removed, `currentMode` (the last-saved profile.runMode) is the
   // only source of truth for reads on this page.
 
+  /** D3: run the race ahead easy, or take that back. */
+  async function saveRaceEasy(easy: boolean): Promise<boolean> {
+    if ((await setRaceEasy(easy)).status !== "applied") return false;
+    toast.success(easy ? EASY_RACE_SAVED : EASY_RACE_UNDONE);
+    return true;
+  }
+
   /** The race card's and the ongoing plan's "Adjust this week". */
   function openAdjustWeek(): void {
     if (contextualPrompt === "fell-behind") void dismissFellBehindPrompt();
@@ -1588,15 +1672,25 @@ export default function ProgrammeRunSection({
         <Banner
           variant="info"
           title="Last week didn’t go to plan"
-          description="Realign keeps your race date and re-plans the remaining weeks from today."
+          description={
+            realignChanges
+              ? "Realign keeps your race date and re-plans the remaining weeks from today."
+              : PLAN_STARTS_HERE
+          }
           action={
             <div className="flex flex-col gap-2">
               {/* Tinted, not filled: the session card's Start is the
                   screen's one filled button (DS4, §14m rule 21; §14i's
                   tinted run action). */}
-              <Button variant="sport-tinted" fullWidth onClick={handleRealign}>
-                Realign my plan
-              </Button>
+              {realignChanges && (
+                <Button
+                  variant="sport-tinted"
+                  fullWidth
+                  onClick={handleRealign}
+                >
+                  Realign my plan
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 fullWidth
@@ -1609,6 +1703,64 @@ export default function ProgrammeRunSection({
                 }}
               >
                 My race moved →
+              </Button>
+            </div>
+          }
+        />
+      )}
+
+      {/* D3: back from a break with every week left a taper week. The sheet
+          asks whether they have been ill before it offers a thing. */}
+      {contextualPrompt === "near-race" && nearRace && (
+        <Banner
+          variant="info"
+          title={raceIsInLine(nearRace.daysToRace).replace(/\.$/, "")}
+          description={`You’ve had ${nearRace.daysOff} days without a run, and there’s no time left to build up.`}
+          action={
+            <Button
+              variant="sport-tinted"
+              onClick={() => {
+                haptic();
+                setNearRaceOpen(true);
+              }}
+            >
+              Decide about the race
+            </Button>
+          }
+        />
+      )}
+
+      {/* D3: "Plan for three?" Taking it opens the run plan on that many
+          days, and nothing changes until it is saved. */}
+      {contextualPrompt === "plan-days" && daysOffer && (
+        <Banner
+          variant="info"
+          title={plannedDaysCopy(daysOffer).title}
+          description={plannedDaysCopy(daysOffer).body}
+          action={
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="sport-tinted"
+                className={ACTION_PAIR}
+                onClick={() => {
+                  haptic();
+                  answerDays();
+                  navigate(runDaysPath(daysOffer.offered), {
+                    state: { backTo: "/program", backLabel: "Train" },
+                  });
+                }}
+              >
+                {plannedDaysCopy(daysOffer).accept}
+              </Button>
+              <Button
+                variant="ghost"
+                className={ACTION_PAIR}
+                onClick={() => {
+                  haptic("light");
+                  answerDays();
+                }}
+              >
+                Not now
               </Button>
             </div>
           }
@@ -2382,6 +2534,7 @@ export default function ProgrammeRunSection({
               hideWeekCount={unifiedMode}
               onRaceStrategy={
                 unifiedMode &&
+                !raceIsEasy &&
                 currentMode === "race_prep" &&
                 raceGoal &&
                 isRoadDistance(raceGoal.distance)
@@ -2426,7 +2579,12 @@ export default function ProgrammeRunSection({
               doesn't carry it). */}
           {/* Run26 (2): an ultra or a trail race is run by effort, so it
               gets no pace table. */}
+          {/* D3: a race to be run easy has its own card in the plan's place. */}
+          {currentMode === "race_prep" && raceIsEasy && !raceElapsed && (
+            <EasyRaceCard onRaceIt={() => void saveRaceEasy(false)} />
+          )}
           {currentMode === "race_prep" &&
+            !raceIsEasy &&
             raceGoal &&
             isRoadDistance(raceGoal.distance) &&
             !sizesLongRunsInTime(raceGoal) &&
@@ -2604,6 +2762,25 @@ export default function ProgrammeRunSection({
           easedThisWeek={!!programState && easeIsThisWeeks(programState)}
           // A6's eased-week marker is the sheet's own job, keyed by uid.
           uid={profile.uid}
+        />
+      )}
+      {nearRace && (
+        <NearRaceSheet
+          open={nearRaceOpen}
+          onClose={() => setNearRaceOpen(false)}
+          race={nearRace}
+          onRunEasy={async () => {
+            if (!(await saveRaceEasy(true)))
+              throw new Error("The race wasn’t set to easy");
+          }}
+          onEditPlan={(path) => {
+            if (pendingFellBehind) void dismissFellBehindPrompt();
+            navigate(path, {
+              state: { backTo: "/program", backLabel: "Train" },
+            });
+          }}
+          onNotNow={async () => {}}
+          surface={null}
         />
       )}
       <RunFormSheet open={runFormOpen} onOpenChange={setRunFormOpen} />

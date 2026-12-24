@@ -368,16 +368,24 @@ describe("the rollover functions", () => {
         manualCompletions: { [first!.id!]: { completedAt: 1 } },
       },
     ]);
-    // Weeks on, the last two are kept: the review's week and the one
-    // before it.
+    // Weeks on, up to four are kept (D3): the review's week, and the three
+    // before it that "Plan for three?" counts with it.
     const caughtUp = onDay(later, () =>
       rollRunWeeks(marked, profile, weekOf(later), "none", null)
     );
     expect(caughtUp.weeks).toBe(3);
     expect(caughtUp.state.runWeekHistory?.map((w) => w.weekKey)).toEqual([
+      START,
       shift(START, 7),
       shift(START, 14),
     ]);
+    const muchLater = shift(START, 7 * 6);
+    const sixOn = onDay(muchLater, () =>
+      rollRunWeeks(marked, profile, muchLater, "none", null)
+    );
+    expect(sixOn.state.runWeekHistory?.map((w) => w.weekKey)).toEqual(
+      [2, 3, 4, 5].map((w) => shift(START, 7 * w))
+    );
   });
 
   it("move a plan the same way every time, reading the clock only for updatedAt", () => {

@@ -31,6 +31,7 @@ type Actions = Pick<
   | "moveRunDay"
   | "dismissFellBehindPrompt"
   | "realignRacePlan"
+  | "setRaceEasy"
   | "easeBackIn"
   | "applyDeloadWeek"
   | "revertDeloadWeek"
@@ -293,6 +294,7 @@ export function useHomeProgram() {
     moveRunDay: action("moveRunDay"),
     dismissFellBehindPrompt: action("dismissFellBehindPrompt"),
     realignRacePlan: action("realignRacePlan"),
+    setRaceEasy: action("setRaceEasy"),
     easeBackIn: action("easeBackIn"),
     // The weekly review's lighter week and its undo (App1 Q36), Train's
     // commands.

@@ -281,6 +281,7 @@ function commonProps() {
       weeksLeft: 4,
     })),
     dismissFellBehindPrompt: vi.fn(async () => APPLIED),
+    setRaceEasy: vi.fn(async () => APPLIED),
     // R23: the race plan's weeks ahead are built with today's layoff
     // reading, as the rollover builds next week.
     recentLayoff: "none" as LayoffClass,
@@ -2124,7 +2125,8 @@ describe("ProgrammeRunSection — Run9 phase-3 fell-behind realign slot", () => 
   function fellBehindState() {
     return makeProgramState([makeRunDay()], {
       pendingFellBehindPrompt: {
-        weekKey: "2026-05-10",
+        // The week the check graded: the one just ended (D3).
+        weekKey: localWeekKey(addLocalDays(new Date(), -7)),
         completedRatio: 0.25,
         realRunCount: 1,
         weeklyTarget: 4,
@@ -2140,6 +2142,17 @@ describe("ProgrammeRunSection — Run9 phase-3 fell-behind realign slot", () => 
     expect(
       screen.getByRole("button", { name: /My race moved/i })
     ).toBeInTheDocument();
+  });
+
+  it("D3: draws nothing for a flag three weeks old", () => {
+    const old = fellBehindState();
+    old.pendingFellBehindPrompt!.weekKey = localWeekKey(
+      addLocalDays(new Date(), -21)
+    );
+    renderSection(commonProps(), old);
+    expect(
+      screen.queryByText("Last week didn’t go to plan")
+    ).not.toBeInTheDocument();
   });
 
   it("clicking Realign calls realignRacePlan", async () => {
@@ -3123,7 +3136,7 @@ describe("ProgrammeRunSection — something hurts, or ill (D2)", () => {
         pause: { kind, since: "2026-05-10", askedWeek: "2026-05-10" },
       },
       pendingFellBehindPrompt: {
-        weekKey: "2026-05-10",
+        weekKey: localWeekKey(addLocalDays(new Date(), -7)),
         completedRatio: 0.25,
         realRunCount: 1,
         weeklyTarget: 4,
@@ -3158,5 +3171,107 @@ describe("ProgrammeRunSection — something hurts, or ill (D2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Better" }));
     await waitFor(() => expect(search).toBe("?tab=run"));
     expect(adjustSheet.props.at(-1)?.open).toBe(false);
+  });
+});
+
+/** D3: the run plan's own places for the race's questions, which Home's
+ *  sheet asks too. Who is asked is nearRace.test.ts and
+ *  plannedDaysOffer.test.ts's. */
+describe("ProgrammeRunSection — a race near, and Plan for three? (D3)", () => {
+  beforeEachReset();
+  const TODAY = new Date();
+  const day = (n: number) => localDateString(addLocalDays(TODAY, n));
+  const lastMonday = parseLocalDate(localWeekKey(TODAY));
+  const wday = (n: number) => localDateString(addLocalDays(lastMonday, n));
+
+  function racing(inDays: number, over: Partial<ProgramState> = {}) {
+    const raceGoal = { distance: "half" as const, targetDate: day(inDays) };
+    return {
+      props: {
+        ...commonProps(),
+        profile: makeProfile({
+          runMode: "race_prep",
+          raceGoal,
+          weeklyRunDaysTarget: 5,
+        } as Partial<UserProfile>),
+      },
+      state: makeProgramState([], {
+        runPlan: {
+          mode: "race_prep",
+          raceGoal,
+          totalWeeks: 12,
+          currentWeek: 10,
+        },
+        ...over,
+      }),
+    };
+  }
+
+  it("asks about the race of someone back from two weeks off, and saves it easy", async () => {
+    const { props, state } = racing(12);
+    renderSection(
+      {
+        ...props,
+        recentRuns: [16, 18, 20].map((n) => ({
+          date: day(-n),
+          distance: 8000,
+          duration: 2880,
+        })),
+      } as unknown as ReturnType<typeof commonProps>,
+      state
+    );
+    expect(screen.getByText("Your race is in 12 days")).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Decide about the race" })
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "No" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Run it easy" }));
+    await waitFor(() => expect(props.setRaceEasy).toHaveBeenCalledWith(true));
+  });
+
+  it("shows an easy race in place of the race-day plan, with the way back", async () => {
+    const { props, state } = racing(12, { easyRaceOn: day(12) });
+    renderSection(props, state);
+    expect(screen.queryByText(/Goal A|A goal/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Race it/ }));
+    await waitFor(() => expect(props.setRaceEasy).toHaveBeenCalledWith(false));
+  });
+
+  it("offers fewer run days once, and opens the plan on them", () => {
+    window.localStorage.clear();
+    const done = [3, 2, 2, 2];
+    const { props, state } = racing(70, {
+      runWeekHistory: done.map((_, i) => ({
+        weekKey: wday(-28 + 7 * i),
+        runDays: [0, 1, 2, 3, 4].map((d) =>
+          makeRunDay({ id: `${i}-${d}`, date: wday(-28 + 7 * i + d) })
+        ),
+        manualCompletions: {},
+      })),
+    } as Partial<ProgramState>);
+    renderSection(
+      {
+        ...props,
+        recentRuns: done.flatMap((count, i) =>
+          Array.from({ length: count }, (_, r) => ({
+            date: wday(-28 + 7 * i + r),
+            distance: 6000,
+            duration: 2100,
+          }))
+        ),
+      } as unknown as ReturnType<typeof commonProps>,
+      state
+    );
+    expect(
+      screen.getByText("You’ve been running two or three times a week")
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Plan for three" }));
+    expect(navigateMock).toHaveBeenCalledWith(
+      "/settings/run-plan?runDays=3",
+      expect.anything()
+    );
+    expect(
+      screen.queryByRole("button", { name: "Plan for three" })
+    ).not.toBeInTheDocument();
   });
 });

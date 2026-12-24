@@ -421,6 +421,35 @@ export function trainingWeek({
 }
 
 /**
+ * Whether every run the week missed is one the person set aside: skipped on
+ * the day, or cut from a crowded week (D3). The Monday check leaves those
+ * out of what the week asked for (`_plannedRunsInWeek` in
+ * functions/lib/fellBehindWeek.js), so it asks nothing about them, and the
+ * review says a quieter week. False for a week with none skipped, or whose
+ * skipped runs were made up on other days.
+ */
+export function missedOnlySkippedRuns({
+  weekKey,
+  profile,
+  programState,
+  workouts,
+  runs,
+  now = new Date(),
+}: TrainingWeekInput): boolean {
+  const days = weekDays(weekKey);
+  const runWeek = runWeekOf(weekKey, programState, now);
+  const planned = plannedRunDays(
+    days,
+    runWeek,
+    startDayKey(profile?.createdAt)
+  );
+  const kept = planned.filter(({ runDay }) => runDay.status !== "skipped");
+  if (kept.length === planned.length) return false;
+  const done = countDone(days, workouts, runs, planned, runWeek.manual).runs;
+  return done >= kept.length && done < planned.length;
+}
+
+/**
  * The week's planned lifts, with race week counting only what it asks for
  * (TrainWk1, the owner's call (b)): a lift the app rests before a race is
  * not planned, so the week is not short of sessions it never asked for.

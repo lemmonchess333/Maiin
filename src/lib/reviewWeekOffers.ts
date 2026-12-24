@@ -27,6 +27,7 @@
  */
 import type { LayoffClass } from "@/features/program/layoffDetection";
 import type { DistanceUnit } from "./distanceUnits";
+import { PLAN_STARTS_HERE } from "./fellBehindPrompt";
 import { distanceLabel, paceBandLabel } from "./runLabels";
 import { trainingBands } from "./runPaces";
 
@@ -42,7 +43,9 @@ export interface WeekOffer {
   reason: string;
   /** What taking it changes, when the reason has not said. */
   change: string | null;
-  acceptLabel: string;
+  /** Null when taking it would change nothing (D3): the card then has only
+   *  its route. */
+  acceptLabel: string | null;
   /** The other way, by a page of its own ("My race moved"). */
   route: { label: string; to: string } | null;
   /** The route comes first: the race register leads with moving the race. */
@@ -57,6 +60,9 @@ export interface WeekOffer {
 export interface WeekOffersInput {
   /** The weekly check's prompt, for a race plan (`raceModeActive`). */
   fellBehind: { realRunCount: number; weeklyTarget: number } | null;
+  /** D3: whether a realign or rebuild would give this week other runs
+   *  (`rebuildChangesWeek`). */
+  realignChanges: boolean;
   /** The layoff the plan is rebuilt from: past three weeks, a rebuild. */
   recentLayoff: LayoffClass;
   /** Run24 (11)'s check, not yet answered this week, in km. */
@@ -104,7 +110,7 @@ function plural(n: number, one: string, many: string): string {
 }
 
 function realignOffer(input: WeekOffersInput): WeekOffer | null {
-  const { fellBehind, raceCheck, unit } = input;
+  const { fellBehind, raceCheck, unit, realignChanges } = input;
   if (fellBehind) {
     // A return of three weeks or more is not a missed week: the sheet drops
     // the count for a welcome back, and the button rebuilds (Run15).
@@ -113,10 +119,11 @@ function realignOffer(input: WeekOffersInput): WeekOffer | null {
         kind: "fell-behind",
         sport: "run",
         title: "Welcome back",
-        reason:
-          "It’s been a while between runs. Rebuilding starts with easy running and keeps your race.",
+        reason: realignChanges
+          ? "It’s been a while between runs. Rebuilding starts with easy running and keeps your race."
+          : `It’s been a while between runs. ${PLAN_STARTS_HERE}`,
         change: null,
-        acceptLabel: "Rebuild my plan",
+        acceptLabel: realignChanges ? "Rebuild my plan" : null,
         route: { label: "My race moved", to: RUN_PLAN_ROUTE },
         routeFirst: false,
         undoable: false,
@@ -127,9 +134,9 @@ function realignOffer(input: WeekOffersInput): WeekOffer | null {
       kind: "fell-behind",
       sport: "run",
       title: "Last week didn’t go to plan",
-      reason: `You ran ${fellBehind.realRunCount} of ${plural(fellBehind.weeklyTarget, "planned run", "planned runs")}. Realigning keeps your race date and plans from today.`,
+      reason: `You ran ${fellBehind.realRunCount} of ${plural(fellBehind.weeklyTarget, "planned run", "planned runs")}. ${realignChanges ? "Realigning keeps your race date and plans from today." : PLAN_STARTS_HERE}`,
       change: null,
-      acceptLabel: "Realign my plan",
+      acceptLabel: realignChanges ? "Realign my plan" : null,
       route: { label: "My race moved", to: RUN_PLAN_ROUTE },
       routeFirst: false,
       undoable: false,
@@ -144,7 +151,7 @@ function realignOffer(input: WeekOffersInput): WeekOffer | null {
       title: "Your long runs and your race",
       reason: `Your longest run in 30 days is ${km(raceCheck.longestKm, unit)}. By the taper it reaches about ${km(raceCheck.reachKm, unit)}.`,
       change: `${race} is ${km(raceCheck.raceKm, unit)}. Moving the race gives you time to build up to it.`,
-      acceptLabel: "Realign my plan",
+      acceptLabel: realignChanges ? "Realign my plan" : null,
       route: { label: "Move my race", to: RUN_PLAN_ROUTE },
       routeFirst: true,
       undoable: false,

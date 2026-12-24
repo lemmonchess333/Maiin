@@ -113,6 +113,11 @@ const EXPECTED_WRITERS: ReadonlyArray<{
     category: "whole-plan",
     why: "something hurts, or ill, and better again (D2): `changedPause` lays the weeks out again through the run scheduler and the return's rules, as realignRacePlan does, from the runs the phone has read",
   },
+  {
+    owner: "setRaceEasy",
+    category: "deliberate",
+    why: "the race the person said they will run easy (D3): one field and the fell-behind prompt it answers, in one save. The server decides nothing from either, so a command would mirror a rule that is not there",
+  },
 ];
 
 /** Call sites, in file order, paired with the callback or effect they sit in. */
@@ -169,7 +174,9 @@ describe("programme document writers outside the command boundary", () => {
        a return's own rebuild (A1) and a pause (D2), which are
        realignRacePlan's, and easing
        back after a break, which its 2026-10-06 update adds for
-       the same reason. Two deliberate compatibility writers (legacy reorder and beginner prescription repair). One genuinely outside the
+       the same reason. Three deliberate ones: two compatibility writers
+       (legacy reorder and beginner prescription repair) and the race to be
+       run easy (D3), whose row says why it needs no command. One genuinely outside the
        account.
 
        Pinning the SHAPE of that gap rather than hiding it means the next
@@ -179,7 +186,7 @@ describe("programme document writers outside the command boundary", () => {
     const byCategory = (c: string) =>
       EXPECTED_WRITERS.filter((w) => w.category === c).length;
     expect(byCategory("week-engine") + byCategory("whole-plan")).toBe(9);
-    expect(byCategory("deliberate")).toBe(2);
+    expect(byCategory("deliberate")).toBe(3);
     expect(byCategory("unaccounted")).toBe(1);
   });
 

@@ -148,7 +148,14 @@ export type ReturnChoice =
   | "enable"
   | "acknowledge"
   | "ease_back"
-  | "easy_run";
+  | "easy_run"
+  /** D3: a race with no build week left, run easy or left out; moving it is
+   *  `shift`. Whether they said they had been ill is a health detail, and is
+   *  not sent. */
+  | "easy_race"
+  | "skip_race"
+  /** D3: "Plan for three?", taken. */
+  | "plan_days";
 
 export interface LifecycleEventMetadata {
   /** auth_screen_viewed: which signed-out screen was shown. `save_plan` is

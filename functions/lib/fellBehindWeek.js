@@ -100,10 +100,10 @@ function _accountStartKey(profile) {
   return localDateKeyInTz(began, profile.timezone) || utcDateString(began);
 }
 
-/** A run taken out of a crowded week (D1), the server copy of
- *  scheduledRunStatus.ts isNotThisWeek. */
-function _isNotThisWeek(rd) {
-  return rd.status === "skipped" && rd.skipReason === "crowded";
+/** A run the person took off the week themselves (D3): skipped on the day,
+ *  or taken out of a crowded week (D1). Neither is a run missed. */
+function _setAside(rd) {
+  return rd.status === "skipped";
 }
 
 /** Pure: the runs a week planned, counted from the day the account began
@@ -114,10 +114,12 @@ function _isNotThisWeek(rd) {
  *  (`runWeekHistory`), which the app has already written for anyone who
  *  opened it on their Monday before this runs; for an account that began
  *  that week, the schedule's run days from then if not; null otherwise, and
- *  the weekly target stands. A run the person took out of a crowded week
- *  (D1, `skipReason: "crowded"`) is not one the week planned: read as
- *  missed, someone who cut a week to two runs and did both was told on
- *  Monday that it didn't go to plan. */
+ *  the weekly target stands. A run the person took off the week (D3) is not
+ *  one it planned, whether they skipped it on the day or cut a crowded week
+ *  (D1): someone ill who skipped all four runs by hand was told on Monday
+ *  "0 of 4 runs", and someone who cut a week to two runs and did both was
+ *  told that it didn't go to plan. A week whose every run was set aside
+ *  planned none, and is not graded. */
 function _plannedRunsInWeek(profile, programState, weekKey) {
   if (typeof weekKey !== "string") return null;
   const weekStart = parseUtcDate(weekKey);
@@ -144,7 +146,7 @@ function _plannedRunsInWeek(profile, programState, weekKey) {
     : null;
   const planned = live.length > 0 ? live : inWeek(ended && ended.runDays);
   if (planned.length > 0) {
-    return planned.filter((rd) => rd.date >= from && !_isNotThisWeek(rd))
+    return planned.filter((rd) => rd.date >= from && !_setAside(rd))
       .length;
   }
   if (from === weekKey) return null;
@@ -299,10 +301,14 @@ function _fellBehindRatio(profile, programState, priorWeekRuns, priorWeekKey) {
 
 /** Pure decision function for the fell-behind flag. Returns
  *  `{ payload, action }` where `action` is one of:
- *    - "set": new fell-behind state → write flag
- *    - "clear": previously fell-behind but this week clears it →
- *      delete the flag (write `null`)
+ *    - "set": the week graded fell behind → write the flag
+ *    - "clear": it did not, or there was nothing to grade, and a flag for
+ *      it or an older week still stands → delete it
  *    - "noop": nothing to do this week
+ *  The app owns the answer to a flag while its week is the one just ended,
+ *  and this check owns its end (D3): closing the sheet without choosing left
+ *  the flag for the app to clear, so "Last week didn't go to plan" showed
+ *  four weeks later, after three full weeks done.
  *  Easy to test exhaustively without Firestore. */
 function _decideFellBehindFlag(
   profile,
@@ -316,14 +322,23 @@ function _decideFellBehindFlag(
     priorWeekRuns,
     priorWeekKey
   );
-  // No prescriptive target (freeform / recovery / target<1) → nothing to do.
-  if (!status) {
-    return { action: "noop" };
-  }
-  const { completedRatio, realRunCount, weeklyTarget, fellBehind } = status;
-
   const existingFlag =
     (programState && programState.pendingFellBehindPrompt) || null;
+  // A flag for this week or one before it is over; one for a later week (a
+  // timezone changed between two checks) is not this check's to end.
+  const flagIsOver =
+    !!existingFlag &&
+    !(
+      typeof existingFlag.weekKey === "string" &&
+      typeof priorWeekKey === "string" &&
+      existingFlag.weekKey > priorWeekKey
+    );
+  const settled = flagIsOver
+    ? { action: "clear", payload: { pendingFellBehindPrompt: null } }
+    : { action: "noop" };
+  // Nothing to grade: free running, recovery, a pause, every run set aside.
+  if (!status) return settled;
+  const { completedRatio, realRunCount, weeklyTarget, fellBehind } = status;
 
   if (fellBehind) {
     // Idempotent: if the same flag is already present (re-firing on
@@ -348,18 +363,7 @@ function _decideFellBehindFlag(
     };
   }
 
-  // Not fell-behind this week. If a flag for an OLDER week is still
-  // present (user dismissed the previous one slowly), leave it —
-  // the client owns the dismissal. Only clear if the flag belongs
-  // to THIS evaluation's week (defensive — caller shouldn't have
-  // re-evaluated the same week twice, but be safe).
-  if (existingFlag && existingFlag.weekKey === priorWeekKey) {
-    return {
-      action: "clear",
-      payload: { pendingFellBehindPrompt: null },
-    };
-  }
-  return { action: "noop" };
+  return settled;
 }
 
 module.exports = {

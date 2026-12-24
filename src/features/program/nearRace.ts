@@ -1,0 +1,149 @@
+/**
+ * A race with no week left to build in, for someone back from a break (D3).
+ *
+ * The fell-behind sheet offered "Realign my plan" to a runner two or three
+ * weeks away from running with their race days off, and the realign changed
+ * nothing: every week left is taper. The useful question there is about the
+ * race. So the sheet says how far off it is and offers three ways: run it
+ * easy, move it, or skip it, once it has asked whether they have been ill.
+ *
+ * WHERE THE RULES COME FROM. Rest while an illness reaches the whole body,
+ * then back a step at a time, is the consensus D2 reads (`runPause.ts`). The
+ * seven days without a fever or chest symptoms (`SYMPTOM_FREE_DAYS`) are a
+ * judgement, not a figure from it, and wait on a clinician's read with D2's
+ * lines (docs/qa/launch-list.md). Fourteen days off is the line the welcome
+ * back already keeps (`WELCOME_BACK_DAYS`). No build week left is the race
+ * check's own count (`raceLongRunCheck`): the weeks to the race less its
+ * taper.
+ *
+ * Pure and light: Home reads it on every visit, so it loads no scheduler.
+ */
+import type { UserProfile } from "@/lib/auth";
+import {
+  localWeekKey,
+  parseLocalDate,
+  wholeWeeksBetween,
+} from "@/lib/dateHelpers";
+import { easyRaceChosen } from "@/lib/easyRace";
+import { resolveRunPlan } from "@/lib/runPlanResolver";
+import { runsAreOff } from "@/lib/runPause";
+import { runSessionDays, type DatedRun } from "./layoffDetection";
+import { WELCOME_BACK_DAYS } from "./liftLayoff";
+import type { ProgramState } from "./programTypes";
+import { TAPER_WEEKS_BY_DISTANCE } from "./runPlanTiming";
+
+/** Days without a fever or chest symptoms before the race is offered at
+ *  all. A judgement, for a clinician to read (module header). */
+export const SYMPTOM_FREE_DAYS = 7;
+
+/** How long after the first run back the race is still asked about. Monday's
+ *  sheet is the next chance for someone who ran once at the weekend. A
+ *  Tropos heuristic. */
+const JUST_BACK_DAYS = 7;
+
+export interface NearRace {
+  /** 0 on race day. */
+  daysToRace: number;
+  /** Days between runs: since the last one, or in the break just ended. */
+  daysOff: number;
+  /** They have not run since. */
+  stillAway: boolean;
+  /** What the person has already said on Adjust this week (D2): that they
+   *  are ill, or that something stops them running. */
+  said: "ill" | "hurts" | null;
+}
+
+type RaceProfile = Pick<UserProfile, "runMode" | "raceGoal">;
+
+const daysBetween = (from: string, to: string): number =>
+  Math.round(
+    (parseLocalDate(to).getTime() - parseLocalDate(from).getTime()) / 86_400_000
+  );
+
+/** The weeks from this one to the race, less its taper, or null for a race
+ *  whose taper isn't known: 0 or less leaves no week to build in. */
+export function buildWeeksLeft(
+  goal: Pick<NonNullable<UserProfile["raceGoal"]>, "distance" | "targetDate">,
+  today: string
+): number | null {
+  const taperWeeks = TAPER_WEEKS_BY_DISTANCE[goal.distance];
+  if (taperWeeks === undefined) return null;
+  const weeksToRace = wholeWeeksBetween(
+    localWeekKey(parseLocalDate(today)),
+    localWeekKey(parseLocalDate(goal.targetDate))
+  );
+  return weeksToRace - taperWeeks;
+}
+
+/** A race still ahead with no week left before its taper, not already set to
+ *  be run easy. */
+export function raceIsNear(
+  profile: RaceProfile | null | undefined,
+  programState: ProgramState | null | undefined,
+  /** Local "YYYY-MM-DD". */
+  today: string
+): boolean {
+  const goal = profile?.raceGoal;
+  if (profile?.runMode !== "race_prep" || !goal) return false;
+  const plan = resolveRunPlan(profile, programState, today);
+  if (plan.isElapsed || plan.inRecovery) return false;
+  if (easyRaceChosen(programState, goal.targetDate)) return false;
+  const left = buildWeeksLeft(goal, today);
+  return left !== null && left <= 0;
+}
+
+/**
+ * The race to ask about, for someone who has had two weeks or more without a
+ * run, or whose break of that length ended in the last week; null otherwise,
+ * and until their runs are read: a break is never guessed at.
+ */
+export function nearRaceAfterBreak(input: {
+  profile: RaceProfile | null | undefined;
+  programState: ProgramState | null | undefined;
+  recentRuns: readonly DatedRun[] | null | undefined;
+  today: string;
+}): NearRace | null {
+  const { profile, programState, recentRuns, today } = input;
+  if (!recentRuns || !raceIsNear(profile, programState, today)) return null;
+  const days = [...new Set(runSessionDays(recentRuns))]
+    .filter((day) => day <= today)
+    .sort();
+  const last = days.at(-1);
+  if (!last) return null;
+
+  let daysOff = daysBetween(last, today);
+  const stillAway = daysOff >= WELCOME_BACK_DAYS;
+  if (!stillAway) {
+    // The break before the first run back, when that run is days old.
+    daysOff = 0;
+    for (let i = days.length - 1; i > 0; i--) {
+      if (daysBetween(days[i], today) >= JUST_BACK_DAYS) break;
+      const gap = daysBetween(days[i - 1], days[i]);
+      if (gap >= WELCOME_BACK_DAYS) {
+        daysOff = gap;
+        break;
+      }
+    }
+    if (daysOff === 0) return null;
+  }
+
+  const pause = programState?.runPlan?.pause;
+  return {
+    daysToRace: Math.max(0, daysBetween(today, profile!.raceGoal!.targetDate)),
+    daysOff,
+    stillAway,
+    said:
+      pause?.kind === "ill"
+        ? "ill"
+        : runsAreOff(pause) || pause?.kind === "ladder"
+          ? "hurts"
+          : null,
+  };
+}
+
+/** "Your race is in 12 days." */
+export function raceIsInLine(daysToRace: number): string {
+  if (daysToRace <= 0) return "Your race is today.";
+  if (daysToRace === 1) return "Your race is tomorrow.";
+  return `Your race is in ${daysToRace} days.`;
+}
