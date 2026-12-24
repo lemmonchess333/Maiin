@@ -10,6 +10,7 @@ import {
   pageErrors,
   passTime,
   plusDays,
+  programme,
   setUpPlan,
   signUp,
   type JourneyAccount,
@@ -43,6 +44,15 @@ test("a hybrid reaches Today and completes both first-week tasks", async ({
     const db = emulatorAdmin().db;
     const profile = (await db.doc(`users/${account.uid}`).get()).data();
     expect(profile?.activationJourneyVersion).toBe(2);
+    // Tapped through as someone who runs already, setup plans their runs:
+    // the ongoing plan, three a week.
+    const plan = await programme(account.uid);
+    expect(plan.runPlan).toMatchObject({
+      mode: "rolling",
+      rollingGoal: "keep_fit",
+    });
+    expect(plan.runDays?.map((d) => d.date)).toContain(plusDays(start, 1));
+    expect(plan.runDays).toHaveLength(3);
 
     const firstWeek = page.getByRole("region", { name: "Your first week" });
     await expect(firstWeek).toBeVisible({ timeout: 20_000 });
@@ -70,8 +80,7 @@ test("a hybrid reaches Today and completes both first-week tasks", async ({
       )
       .toBe(1);
 
-    // A lift-only Monday has no separate free-run card. On Tuesday's rest
-    // day a freeform runner can still start a run from Home.
+    // Monday is a lift. Tuesday is the plan's first run, started from Home.
     await moveDay(page, plusDays(start, 1));
     await page
       .getByRole("button", { name: RUN.homeStart, exact: true })

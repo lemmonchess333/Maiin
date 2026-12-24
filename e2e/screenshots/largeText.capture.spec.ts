@@ -526,6 +526,8 @@ test.describe("large text", () => {
       await measure(page, "setup-days", width, found);
       await next();
       await page.getByRole("button", { name: /regular runner/i }).click();
+      // Where someone who runs already starts: the ongoing plan's card.
+      await measure(page, "setup-running-ongoing", width, found);
       await page.getByRole("radio", { name: /race plan/i }).click();
       await page.getByRole("radio", { name: /^full$/i }).click();
       // Run9: nothing is chosen for a new goal's event, and setup holds
