@@ -741,7 +741,8 @@ export interface EndedPause {
  *     a week, which is no break by itself: their first run is easy and a
  *     hard session waits two days;
  *   - easy running through it is no gap, and its days are read for the hard
- *     sessions alone (`easyDaysOf`).
+ *     sessions alone (`easyDaysOf`). Said on the way back from an earlier
+ *     break, the long run climbs from the longest it held.
  *
  * The run and walk ladder is no return to the plan's own running: the days
  * off are counted from when the runs came off, and the long run climbs from
@@ -775,13 +776,24 @@ export function comingBackFromPause(
   }
   const earlier = comingBackOn(runs ?? [], lastRun, record);
   const left = earlier ? leftOf(earlier, lastRun) : 0;
+  const days = wholeDaysTo(lastRun, asOfKey);
+  const before = earlier && left > 0 ? mostOf(lately, earlier.before) : lately;
+  // Easy running held it through the pause, and the longest run before the
+  // earlier break is more than a month old: 12 km came a week after 8.
+  const heldLonger =
+    days < LAYOFF_GAP_DAYS &&
+    (before.longestKm > lately.longestKm ||
+      before.longestMinutes > lately.longestMinutes);
   return {
     lastRun,
     back: asOfKey,
     isAway: true,
-    daysOff: offAltogether(wholeDaysTo(lastRun, asOfKey), left),
+    daysOff: offAltogether(days, left),
     ...(left > 0 && { left }),
-    before: earlier && left > 0 ? mostOf(lately, earlier.before) : lately,
+    before,
+    ...(heldLonger && {
+      climbsFrom: { km: lately.longestKm, minutes: lately.longestMinutes },
+    }),
     ...said,
   };
 }

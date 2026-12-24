@@ -25,6 +25,7 @@ import {
   type RunPauseKind,
 } from "@/lib/runPause";
 import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { SILENT_KNEE_HALF } from "@/test/sim/actionPersonas";
 import { BUILD_10K_NO_DATE, HALF_ON_3_DAYS } from "@/test/sim/runPersonas";
 import { simulateLiftSeason, type LiftPersona } from "@/test/sim/liftSeason";
 import { returnWeekNote } from "@/lib/returnRunWhy";
@@ -147,6 +148,14 @@ const say = (home: Home, kind: RunPauseKind, today = home.date) =>
 const intoWeek = (home: Home, state: ProgramState, today: string) =>
   rollRunWeeks(state, home.profile, today, home.recentLayoff, home.recentRuns)
     .state;
+
+/** The plan rolled on to `today`, a Monday, with `runs` read. */
+const rolledTo = (
+  home: Home,
+  state: ProgramState,
+  today: string,
+  runs: readonly DatedRun[]
+) => rollRunWeeks(state, home.profile, today, "none", runs).state;
 
 describe("the plans the answers are given on", () => {
   it("hold faster runs and a long one", () => {
@@ -442,6 +451,47 @@ describe("the long run after a pause", () => {
       roll(plus(back, 7 * week));
       expect(longKm(state)).toBeLessThanOrEqual(Math.max(before, highest) + 2);
     }
+  });
+
+  it("climbs from the one the pause held, when it began inside a way back", () => {
+    // Four weeks off early in the plan, then sore from the first day back
+    // for three weeks. The longest run before all of it is by then two
+    // months old: a week after "Better" the plan gave 12 km after 8.
+    const early = homeOn(SILENT_KNEE_HALF, plus(START, 2 * 7));
+    const done: DatedRun[] = [...early.recentRuns!];
+    const latest = () =>
+      [...done].sort((a, b) => b.date!.localeCompare(a.date!)).slice(0, 20);
+    const back = plus(early.date, 28);
+    let state = rolledTo(early, early.state, back, latest());
+    const week = () => {
+      done.push(...ranAll(state.runDays!));
+      return longKm(state);
+    };
+    const longest: number[] = [];
+    state = pausedPlan(state, early.profile, "sore", {
+      today: back,
+      recentLayoff: "none",
+      recentRuns: latest(),
+    })!;
+    for (let i = 1; i <= 3; i++) {
+      longest.push(week());
+      state = rolledTo(early, state, plus(back, 7 * i), latest());
+    }
+    const better = plus(back, 21);
+    state = betterPlan(state, early.profile, {
+      today: better,
+      recentLayoff: "none",
+      recentRuns: latest(),
+    })!;
+    expect(state.runPlan?.comingBack?.left).toBeGreaterThan(0);
+    for (let i = 1; i <= 3; i++) {
+      const held = Math.max(...longest);
+      expect(longKm(state)).toBeLessThanOrEqual(held + 2);
+      longest.push(week());
+      state = rolledTo(early, state, plus(better, 7 * i), latest());
+    }
+    // It does climb.
+    expect(longest.at(-1)).toBeGreaterThan(longest[2]);
   });
 });
 

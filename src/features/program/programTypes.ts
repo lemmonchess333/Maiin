@@ -786,8 +786,9 @@ export interface ComingBack {
    *  return is from that (`comingBackFromPause`). Easy running since then
    *  shows no gap, and holds no harder session. */
   pausedFrom?: string;
-  /** D2: the longest run of the run and walk ladder a pause ended on, which
-   *  the long run climbs from: `before` is from before the runs came off. */
+  /** D2: the longest run of a pause that ended on the run and walk ladder,
+   *  or was easy running on the way back from an earlier break. The long run
+   *  climbs from it: `before` is from before the runs came off. */
   climbsFrom?: { km: number; minutes: number };
   /** D2: the day the runs came off, where the pause took them off: the
    *  weeks from then until `back` planned none (`runsOffInWeek`). */
