@@ -1,5 +1,12 @@
 import { AnimatePresence } from "framer-motion";
-import { ChevronRight, Dumbbell, Footprints } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import ExerciseThumb from "@/components/program/ExerciseThumb";
+import {
+  KettlebellIcon,
+  LiftIcon,
+  RunIcon,
+} from "@/components/icons/TroposIcons";
+import MetaLine from "@/components/ui/MetaLine";
 import SectionLabel from "@/components/ui/SectionLabel";
 import { Button } from "@/components/ui/Button";
 import { useEffect, useMemo, useRef } from "react";
@@ -10,26 +17,20 @@ import { emptyDiaryLine, foodArtUrl } from "@/lib/foodArt";
 import { track as trackFoodEvent } from "@/lib/foodAnalytics";
 import type { Meal } from "@/hooks/useMeals";
 import { useFoodPhotoUrls } from "@/hooks/useFoodPhotoUrls";
-import { formatTimeOfDay } from "@/utils/formatters";
+import { formatTimeOfDay, joinFacts } from "@/utils/formatters";
 import { mealPortionCaption } from "@/lib/mealPortion";
 import {
   sessionFuelCue,
   type TrainingTimelineSession,
 } from "@/lib/foodTimelineSessions";
 import type { DistanceUnit } from "@/lib/distanceUnits";
+import { distanceLabel } from "@/lib/runLabels";
 import { haptic } from "@/lib/haptic";
-import { cn } from "@/lib/utils";
 import {
   CALORIE_UNIT,
   formatCalories,
   formatMacro,
 } from "@/utils/formatNutrition";
-
-function formatSessionDistance(distanceM: number, unit: DistanceUnit): string {
-  const km = distanceM / 1000;
-  if (unit === "mi") return `${(km * 0.621371).toFixed(1)} mi`;
-  return `${km.toFixed(1)} km`;
-}
 
 /**
  * The Food diary feed — a single chronological timeline (newest first),
@@ -130,6 +131,10 @@ interface FoodTimelineProps {
   isToday?: boolean;
 }
 
+/* The line between rows starts where the words do: 12px of margin, the 48px
+   picture and the 12px after it. */
+const SESSION_ROW = "row-divider [--row-start:72px]";
+
 function TrainingSessionRow({
   session,
   fuelCue,
@@ -142,10 +147,9 @@ function TrainingSessionRow({
   onOpen?: (session: TrainingTimelineSession) => void;
 }) {
   const isRun = session.kind === "run";
-  const Icon = isRun ? Footprints : Dumbbell;
   const statsParts: string[] = [];
   if (isRun && session.distanceM) {
-    statsParts.push(formatSessionDistance(session.distanceM, distanceUnit));
+    statsParts.push(distanceLabel(session.distanceM, distanceUnit));
   }
   if (session.durationMinutes) {
     statsParts.push(`${session.durationMinutes} min`);
@@ -162,29 +166,36 @@ function TrainingSessionRow({
     statsParts.push(formatTimeOfDay(new Date(session.loggedAtMs)));
   }
 
+  /* The food rows' own picture: 48px on the same grey tile, at the same x.
+     A lift is its first exercise's drawing, as Train draws it. */
+  const tile = "size-12 shrink-0 rounded-lg bg-muted";
+  const picture =
+    !isRun && session.leadExerciseId ? (
+      <ExerciseThumb exerciseId={session.leadExerciseId} className={tile} />
+    ) : (
+      <span
+        aria-hidden="true"
+        className={`${tile} flex items-center justify-center`}
+      >
+        {isRun ? (
+          <RunIcon className="size-6 text-running" />
+        ) : session.circuit ? (
+          <KettlebellIcon className="size-6 text-lifting" />
+        ) : (
+          <LiftIcon className="size-6 text-lifting" />
+        )}
+      </span>
+    );
+
   const content = (
     <div className="flex w-full items-center gap-3 text-left">
-      <div
-        aria-hidden="true"
-        className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-lg",
-          isRun ? "bg-running/12 text-running" : "bg-lifting/12 text-lifting"
-        )}
-      >
-        <Icon className="size-4" />
-      </div>
-      <div className="min-w-0 flex-1 space-y-1">
-        <p className="truncate text-sm font-semibold text-foreground">
+      {picture}
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="line-clamp-2 text-sm font-medium break-words text-foreground">
           {session.title}
         </p>
-        {statsParts.length > 0 && (
-          <p className="truncate font-mono text-xs tabular-nums text-muted-foreground">
-            {statsParts.join(" · ")}
-          </p>
-        )}
-        {fuelCue && (
-          <p className="truncate text-xs text-muted-foreground">{fuelCue}</p>
-        )}
+        <MetaLine size="xs" items={statsParts} />
+        {fuelCue && <p className="text-xs text-muted-foreground">{fuelCue}</p>}
       </div>
       {onOpen && (
         <ChevronRight
@@ -197,7 +208,7 @@ function TrainingSessionRow({
 
   if (onOpen) {
     return (
-      <div data-training-timeline-row={session.kind} className="px-1.5 py-1">
+      <div data-training-timeline-row={session.kind} className={SESSION_ROW}>
         <Button
           variant="ghost"
           fullWidth
@@ -206,7 +217,7 @@ function TrainingSessionRow({
             onOpen(session);
           }}
           aria-label={`${session.title}, view session`}
-          className="h-auto justify-start rounded-lg px-2 py-2.5 font-normal"
+          className="h-auto justify-start rounded-none px-3 py-2.5 font-normal"
         >
           {content}
         </Button>
@@ -215,7 +226,10 @@ function TrainingSessionRow({
   }
 
   return (
-    <div data-training-timeline-row={session.kind} className="px-3.5 py-3">
+    <div
+      data-training-timeline-row={session.kind}
+      className={`${SESSION_ROW} px-3 py-2.5`}
+    >
       {content}
     </div>
   );
@@ -405,7 +419,7 @@ export default function FoodTimeline({
         </SectionLabel>
       </div>
 
-      <div className="divide-y divide-border/12">
+      <div>
         {/* One presence for the list, so a deleted meal's row folds away
             and the rows below slide up into its place (Pol1). Not on the
             first paint: the day's rows are simply there. */}
@@ -477,28 +491,15 @@ export default function FoodTimeline({
                 accessibleFoodName={accessibleFoodName}
                 photoSrc={photoSrcOf(group)}
                 subLabel={
-                  <>
-                    {/* The portion leads ("1.5 servings · Lunch · 13:17"):
-                        a wrong serving is spotted from the diary or not
-                        at all. A grouped row's total is its pill. */}
-                    {portionCaption && (
-                      <>
-                        <span className="font-mono tabular-nums">
-                          {portionCaption}
-                        </span>
-                        {" · "}
-                      </>
-                    )}
-                    {MEAL_LABELS[group.slot]}
-                    {group.firstMs > 0 && (
-                      <>
-                        {" · "}
-                        <span className="font-mono tabular-nums">
-                          {formatTimeOfDay(new Date(group.firstMs))}
-                        </span>
-                      </>
-                    )}
-                  </>
+                  /* The portion leads ("1.5 servings · Lunch · 13:17"): a
+                     wrong serving is spotted from the diary or not at all.
+                     A grouped row's total is its pill. */
+                  joinFacts([
+                    portionCaption,
+                    MEAL_LABELS[group.slot],
+                    group.firstMs > 0 &&
+                      formatTimeOfDay(new Date(group.firstMs)),
+                  ])
                 }
                 isOpen={openRowId === group.id}
                 onOpenChange={(open) => setOpenRowId(open ? group.id : null)}
