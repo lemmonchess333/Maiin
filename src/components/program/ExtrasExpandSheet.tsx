@@ -162,13 +162,13 @@ function ExtraRunListItem({
     >
       <RunIcon className="size-4 shrink-0 text-running" aria-hidden="true" />
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-foreground truncate">
+        <p className="text-sm font-medium text-foreground">
           {distanceText}
           {" · "}
           <span className="text-muted-foreground">{bucketText}</span>
         </p>
         {(paceText || durationText) && (
-          <p className="text-xs text-muted-foreground font-mono truncate">
+          <p className="text-xs font-mono text-muted-foreground">
             {paceText && <>{paceText}</>}
             {paceText && durationText && " · "}
             {durationText && <>{durationText}</>}

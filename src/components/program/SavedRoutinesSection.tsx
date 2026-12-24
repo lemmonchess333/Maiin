@@ -12,6 +12,7 @@ import {
 import { dataColour } from "@/lib/theme";
 import { haptic } from "@/lib/haptic";
 import { logger } from "@/lib/logger";
+import { joinFacts } from "@/utils/formatters";
 import { Button } from "@/components/ui/Button";
 import { IconButton } from "@/components/ui/IconButton";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -233,15 +234,20 @@ export default function SavedRoutinesSection({
                   <p className="line-clamp-2 text-balance text-sm font-semibold text-foreground">
                     {routine.name}
                   </p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {routine.sourceAuthorId === uid
-                      ? "Your routine"
-                      : `From ${routine.sourceAuthorName}`}{" "}
-                    · {routine.exercises.length} exercise
-                    {routine.exercises.length === 1 ? "" : "s"}
-                    {setCount > 0
-                      ? ` · ${setCount} ${setCount === 1 ? "set" : "sets"}`
-                      : ""}
+                  {/* Wraps between facts: cut to one line, "18 sets" was
+                      gone at 320 px. */}
+                  <p className="text-xs text-muted-foreground">
+                    {joinFacts([
+                      routine.sourceAuthorId === uid
+                        ? "Your routine"
+                        : `From ${routine.sourceAuthorName}`,
+                      `${routine.exercises.length} exercise${
+                        routine.exercises.length === 1 ? "" : "s"
+                      }`,
+                      ...(setCount > 0
+                        ? [`${setCount} ${setCount === 1 ? "set" : "sets"}`]
+                        : []),
+                    ])}
                   </p>
                 </div>
               </Link>

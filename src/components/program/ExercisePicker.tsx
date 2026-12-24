@@ -956,7 +956,7 @@ function ExerciseRow({
   onOpen: (exercise: Exercise) => void;
 }) {
   return (
-    <div className="ds-cv-exercise-row row-divider flex min-h-[64px] w-full items-center gap-2 py-1.5 pl-3 pr-1.5 [--row-start:72px]">
+    <div className="ds-cv-exercise-row row-divider flex min-h-[64px] w-full items-center gap-2 py-1.5 pl-3 pr-1.5 [--row-start:4.5rem]">
       {/* Body → detail sheet (owner request 2026-09-02: tap to SEE it). */}
       <button
         type="button"
@@ -966,10 +966,10 @@ function ExerciseRow({
       >
         <ExerciseThumb exerciseId={exercise.id} />
         <div className="flex-1 min-w-0">
-          <p className="line-clamp-2 text-balance text-sm font-semibold text-foreground">
+          <p className="line-clamp-3 text-balance text-sm font-semibold text-foreground">
             {exercise.name}
           </p>
-          <p className="text-xs text-muted-foreground truncate">
+          <p className="line-clamp-2 text-xs text-muted-foreground">
             {exercise.muscleGroup} · {exercise.equipment}
           </p>
         </div>

@@ -976,7 +976,7 @@ export default function LiftSessionView({
                         <div
                           key={rowId(ex, idx, i)}
                           data-swipe-card="true"
-                          className="row-divider [--row-start:72px] @max-[14.5em]/exlist:[--row-start:0.75rem]"
+                          className="row-divider [--row-start:4.5rem] @max-[14.5em]/exlist:[--row-start:0.75rem]"
                         >
                           <SortableExerciseRow
                             id={rowId(ex, idx, i)}
