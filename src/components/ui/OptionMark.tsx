@@ -23,7 +23,7 @@ function OptionMark({ picked, className }: OptionMarkProps) {
         "inline-flex size-[22px] shrink-0 items-center justify-center rounded-full",
         picked
           ? "bg-primary text-primary-foreground"
-          : "border-[1.5px] border-control-edge",
+          : "border-[1.5px] border-control-edge dark:border-muted-foreground/70",
         className
       )}
     >

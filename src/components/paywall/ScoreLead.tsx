@@ -67,7 +67,7 @@ export default function ScoreLead() {
       sample={!own && !loading}
       loading={loading}
     >
-      <p className="text-3xl font-extrabold leading-none text-foreground font-figure tabular-nums">
+      <p className="text-h1 font-extrabold leading-none text-foreground font-figure">
         {score}{" "}
         <span className="text-sm font-medium text-muted-foreground">
           out of 100
@@ -99,7 +99,7 @@ export default function ScoreLead() {
           <li key={label} className="space-y-1">
             <p className="flex justify-between gap-2 text-xs text-muted-foreground">
               <span>{label}</span>
-              <span className="font-mono font-bold tabular-nums text-foreground">
+              <span className="font-mono font-bold text-foreground">
                 {Math.round(value)}
               </span>
             </p>

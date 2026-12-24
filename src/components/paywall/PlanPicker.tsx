@@ -1,6 +1,8 @@
 import { useRef } from "react";
 import { haptic } from "@/lib/haptic";
 import { cn } from "@/lib/utils";
+import OptionMark from "@/components/ui/OptionMark";
+import { optionTile } from "@/components/ui/buttonClasses";
 import { perMonthLabel, type PlanId, type ProPlan } from "@/lib/proPlans";
 
 /**
@@ -85,7 +87,7 @@ export default function PlanPicker({
             className={cn(
               // The price drops under the plan's name when the two no longer
               // fit (larger text) rather than leaving the screen. Never cut.
-              "relative w-full flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4 rounded-2xl border transition-colors text-left",
+              "relative w-full flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4 rounded-2xl transition-colors text-left",
               "min-h-[64px]",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               "disabled:opacity-60 disabled:cursor-not-allowed",
@@ -93,30 +95,14 @@ export default function PlanPicker({
               // outline. It was a tint of the text colour, which in light
               // is a grey fill beside a white card, and read as the plan
               // that could not be chosen.
-              "bg-card",
-              isSelected
-                ? "border-primary ring-1 ring-primary"
-                : "border-border hover:border-primary/40"
+              optionTile(isSelected, "page")
             )}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div
-                className={cn(
-                  "size-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors",
-                  isSelected
-                    ? "border-primary"
-                    : // An empty radio is a control: its ring reads 3:1.
-                      "border-muted-foreground/80"
-                )}
-                aria-hidden="true"
-              >
-                {isSelected ? (
-                  <div className="size-2.5 rounded-full bg-primary" />
-                ) : null}
-              </div>
+              <OptionMark picked={isSelected} />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <p className="text-sm font-semibold text-foreground leading-tight">
+                  <p className="text-sm font-semibold text-foreground">
                     {plan.label}
                   </p>
                   {plan.savingsLabel ? (
@@ -132,7 +118,7 @@ export default function PlanPicker({
             </div>
 
             <div className="ml-auto text-right">
-              <p className="text-base font-bold text-foreground font-mono tabular-nums">
+              <p className="text-base font-bold text-foreground font-mono">
                 {plan.price}
                 <span className="text-xs font-medium text-muted-foreground">
                   {plan.period}
@@ -141,7 +127,7 @@ export default function PlanPicker({
               {/* The year in the month's unit, under the price that is
                   billed and smaller than it (Guideline 3.1.2). */}
               {perMonth ? (
-                <p className="text-xs text-muted-foreground font-mono tabular-nums">
+                <p className="text-xs text-muted-foreground font-mono">
                   {perMonth}
                 </p>
               ) : null}

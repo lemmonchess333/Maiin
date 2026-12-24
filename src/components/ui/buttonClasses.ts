@@ -47,10 +47,12 @@ export const PRESS_PHOTO =
 /** One option in a list of choices. Not picked, it is a quiet grey tile;
  *  picked, a white one with a solid line round it, whatever the choice is
  *  about: a sport's tint here said "running" where it meant "chosen". Put
- *  an `OptionMark` inside it. */
-export function optionTile(picked: boolean): string {
-  return picked
-    ? "border border-primary bg-card ring-1 ring-primary"
+ *  an `OptionMark` inside it. An option that stands on the page (setup) is
+ *  a card there, so it is white before it is picked too. */
+export function optionTile(picked: boolean, on: ButtonGround = "card"): string {
+  if (picked) return "border border-primary bg-card ring-1 ring-primary";
+  return on === "page"
+    ? "border border-transparent bg-card surface-flat"
     : "border border-transparent bg-muted";
 }
 

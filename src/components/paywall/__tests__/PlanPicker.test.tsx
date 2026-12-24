@@ -28,12 +28,17 @@ describe("PlanPicker — the chosen plan", () => {
     const [yearly, monthly] = renderPicker(PRO_PLANS);
     expect(yearly).toBeChecked();
     expect(yearly).toHaveClass("bg-card", "border-primary", "ring-primary");
-    expect(monthly).toHaveClass("bg-card", "border-border");
-    expect(yearly.className).not.toMatch(/bg-primary\//);
-    // The empty radio reads 3:1 on the card; the hairline did not.
-    expect(monthly.querySelector('[aria-hidden="true"]')).toHaveClass(
-      "border-muted-foreground/80"
+    // On the page a card needs no line of its own, as setup's options do not.
+    expect(monthly).toHaveClass(
+      "bg-card",
+      "border-transparent",
+      "surface-flat"
     );
+    expect(yearly.className).not.toMatch(/bg-primary\//);
+    // One radio for the whole app: ticked on the chosen plan, an empty ring
+    // on the other.
+    expect(yearly.querySelector("svg")).toBeInTheDocument();
+    expect(monthly.querySelector("svg")).toBeNull();
   });
 
   it("supports roving tabIndex and arrow-key navigation across plans", () => {
