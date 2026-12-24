@@ -299,6 +299,29 @@ function figuresOf(
 }
 
 /**
+ * The running next week plans, or null where there is no week to say (the
+ * layout's list, and a plan's last week). One step of the walk, so a few
+ * ms where `planShape` takes about 50.
+ */
+export function nextRunWeek(
+  input: PlanShapeInput
+): (PlanShapeSlot & { runKm: number }) | null {
+  const layout = planShapeLayout(input);
+  const state = input.programState;
+  const slot = layout?.outline.slots.find((week) => week.when === "ahead");
+  if (!layout || !state || !slot || layout.frame.kind === "cycle") return null;
+  const plan = stepInto(state, layout.frame, input, slot.weekKey, true);
+  const pace = planEasyPace(input.profile, state);
+  return {
+    ...slot,
+    runKm: runDaysIn(plan.runDays, slot.weekKey).reduce(
+      (sum, day) => sum + runKmAtPace(day.userOverride || day.templateId, pace),
+      0
+    ),
+  };
+}
+
+/**
  * The plan's weeks for the picture, with what each plans, or null where it
  * would say nothing (the header's list). Pure: the profile, the plan and
  * today's readings in, the weeks out. It walks the rollover a week at a

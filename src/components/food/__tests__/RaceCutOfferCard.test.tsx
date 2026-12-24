@@ -1,0 +1,113 @@
+/**
+ * G2 on Food: the slower cut's card, whose words and answers it draws, and
+ * what stands in its place for everyone else.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import type { EffectiveTargets } from "@/hooks/useEffectiveTargets";
+import { groupText } from "@/test/localeGrouping";
+
+const h = vi.hoisted(() => ({
+  profile: null as Record<string, unknown> | null,
+  offer: null as unknown,
+  reads: 0,
+  accept: vi.fn(() => Promise.resolve()),
+  keep: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("@/lib/auth", () => ({ useAuth: () => ({ profile: h.profile }) }));
+vi.mock("@/lib/haptic", () => ({ haptic: vi.fn() }));
+vi.mock("@/hooks/useRaceCutOffer", () => ({
+  useRaceCutOffer: () => {
+    h.reads += 1;
+    return { offer: h.offer, accept: h.accept, keep: h.keep };
+  },
+}));
+
+import RaceCutOffer from "../RaceCutOfferCard";
+
+const CUTTING = { weeklyRateKg: -0.5, program: { goal: "cut" } };
+const draw = () =>
+  render(
+    <RaceCutOffer targets={{ everydayTarget: 1734 } as EffectiveTargets}>
+      <p>the steps’ offer</p>
+    </RaceCutOffer>
+  );
+
+beforeEach(() => {
+  h.profile = CUTTING;
+  h.reads = 0;
+  h.offer = {
+    kind: "slow",
+    from: 0.5,
+    to: 0.25,
+    race: "2027-02-21",
+    nextTarget: 2014,
+  };
+});
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("the slower cut's card", () => {
+  it("says the running and the pace, and takes either answer", async () => {
+    draw();
+    expect(
+      screen.getByRole("heading", {
+        name: "Next week’s running leaves little for the rest of you.",
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `You would eat ${groupText(2014)} kcal a day and lose 0.25 kg a week in place of 0.5 kg.`
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText("the steps’ offer")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Slow the cut" }));
+    await waitFor(() => expect(h.accept).toHaveBeenCalledTimes(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Keep it" }));
+    await waitFor(() => expect(h.keep).toHaveBeenCalledTimes(1));
+  });
+
+  it("offers the old pace back after the race", () => {
+    h.offer = {
+      kind: "resume",
+      from: 0.25,
+      to: 0.5,
+      race: "2027-02-21",
+      nextTarget: 1734,
+    };
+    draw();
+    expect(
+      screen.getByText("Go back to losing 0.5 kg a week?")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Stay at 0.25 kg" })
+    ).toBeInTheDocument();
+  });
+
+  it("stands aside with nothing to ask, and reads nothing for anyone not losing", () => {
+    h.offer = null;
+    draw();
+    expect(screen.getByText("the steps’ offer")).toBeInTheDocument();
+    expect(h.reads).toBeGreaterThan(0);
+    for (const profile of [
+      null,
+      { weeklyRateKg: 0, program: { goal: "recomp" } },
+      { ...CUTTING, customCalorieTarget: 1500 },
+    ]) {
+      cleanup();
+      h.reads = 0;
+      h.profile = profile;
+      draw();
+      expect(screen.getByText("the steps’ offer")).toBeInTheDocument();
+      expect(h.reads).toBe(0);
+    }
+  });
+});

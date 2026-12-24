@@ -27,7 +27,7 @@ export default function PlanLevelOffer({
     targets.adaptiveSource !== "learned" &&
     !targets.taperActive;
   return applies ? (
-    <PlanLevelOfferReader currentTarget={targets.finalTarget}>
+    <PlanLevelOfferReader currentTarget={targets.everydayTarget}>
       {children}
     </PlanLevelOfferReader>
   ) : (

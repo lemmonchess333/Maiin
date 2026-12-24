@@ -27,6 +27,7 @@ import { StepActivityOffer } from "./StepActivityOfferCard";
 import { beforeStart, startDayKey } from "@/lib/startDay";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import PlanLevelOffer from "./PlanLevelOfferCard";
+import RaceCutOffer from "./RaceCutOfferCard";
 
 interface DailyTotals {
   calories: number;
@@ -396,12 +397,16 @@ export default function FoodHeroCard({
           wheel and the week. */}
       {/* A plan that now holds more or less training than the target counts
           offers the target that fits it (G1), for every account. With
-          nothing to ask, last week's steps against the activity level the
+          nothing to ask, someone losing weight through a race build whose
+          running leaves little is offered a slower cut (G2), and then last
+          week's steps against the activity level the
           target assumes (whole-app grill Q31): an offer of the level they
           fall in. Phone and Pro only; never on the web. */}
       {isToday && (
         <PlanLevelOffer targets={dailyTargets}>
-          <StepActivityOffer targets={dailyTargets} />
+          <RaceCutOffer targets={dailyTargets}>
+            <StepActivityOffer targets={dailyTargets} />
+          </RaceCutOffer>
         </PlanLevelOffer>
       )}
 

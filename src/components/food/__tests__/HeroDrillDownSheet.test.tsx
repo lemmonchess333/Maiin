@@ -70,6 +70,7 @@ function targets(o: Partial<EffectiveTargets> = {}): EffectiveTargets {
     actualRunBurn: 0,
     hasCompletedActivity: false,
     finalTarget: 2500,
+    everydayTarget: 2500,
     adaptiveSource: "formula",
     learnedMaintenance: null,
     showWarmup: false,

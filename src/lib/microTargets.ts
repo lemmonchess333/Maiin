@@ -107,11 +107,40 @@ const POTASSIUM_GOAL_MG: Readonly<Record<Sex, number>> = {
   male: 3400,
   female: 2600,
 };
-const IRON_GOAL_MG: Readonly<Record<Sex, number>> = { male: 8, female: 18 };
-const MAGNESIUM_GOAL_MG: Readonly<Record<Sex, number>> = {
-  male: 400,
-  female: 310,
-};
+
+/** A goal that changes with age: the figures from each age on, youngest
+ *  first. With no age it is the youngest adult's. */
+type GoalByAge = readonly {
+  from: number;
+  mg: Readonly<Record<Sex, number>>;
+}[];
+
+/* The US and Canadian recommended daily amounts, read row by row in Health
+   Canada's reference table for elements (24 December 2026), which prints
+   the same Institute of Medicine figures as the NIH fact sheets:
+   canada.ca, "Dietary reference intakes tables: Reference values for
+   elements". The app is for people of 18 and over, and 18 takes the 19 to
+   30 row. */
+const CALCIUM_GOAL_MG: GoalByAge = [
+  { from: 19, mg: { male: 1000, female: 1000 } },
+  { from: 51, mg: { male: 1000, female: 1200 } },
+  { from: 71, mg: { male: 1200, female: 1200 } },
+];
+const IRON_GOAL_MG: GoalByAge = [
+  { from: 19, mg: { male: 8, female: 18 } },
+  { from: 51, mg: { male: 8, female: 8 } },
+];
+const MAGNESIUM_GOAL_MG: GoalByAge = [
+  { from: 19, mg: { male: 400, female: 310 } },
+  { from: 31, mg: { male: 420, female: 320 } },
+];
+
+function goalForAge(goal: GoalByAge, sex?: Sex, age?: number): number {
+  const row = goal.reduce((held, next) =>
+    age !== undefined && age >= next.from ? next : held
+  );
+  return Math.round(figureForSex(row.mg, sex));
+}
 const VITAMIN_C_GOAL_MG: Readonly<Record<Sex, number>> = {
   male: 90,
   female: 75,
@@ -127,7 +156,9 @@ const SAT_FAT_CALORIE_FRACTION = 0.1;
  */
 export function resolveAthleteMicroTargets(
   sex?: "male" | "female",
-  calorieTarget?: number
+  calorieTarget?: number,
+  /** `profileAge(profile)`; without one the goals are a 19 to 30 year old's. */
+  age?: number
 ): AthleteMicroTarget[] {
   const cals =
     typeof calorieTarget === "number" && calorieTarget > 0
@@ -146,7 +177,7 @@ export function resolveAthleteMicroTargets(
     {
       key: "calcium",
       label: "Calcium",
-      target: 1000,
+      target: goalForAge(CALCIUM_GOAL_MG, sex, age),
       unit: "mg",
       kind: "goal",
       group: "electrolytes",
@@ -154,7 +185,7 @@ export function resolveAthleteMicroTargets(
     {
       key: "magnesium",
       label: "Magnesium",
-      target: Math.round(figureForSex(MAGNESIUM_GOAL_MG, sex)),
+      target: goalForAge(MAGNESIUM_GOAL_MG, sex, age),
       unit: "mg",
       kind: "goal",
       group: "electrolytes",
@@ -162,7 +193,7 @@ export function resolveAthleteMicroTargets(
     {
       key: "iron",
       label: "Iron",
-      target: Math.round(figureForSex(IRON_GOAL_MG, sex)),
+      target: goalForAge(IRON_GOAL_MG, sex, age),
       unit: "mg",
       kind: "goal",
       group: "vitamins",

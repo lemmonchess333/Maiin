@@ -110,7 +110,7 @@ function PhoneStepActivityOffer({ targets }: { targets: EffectiveTargets }) {
       manualTarget: !!profile?.customCalorieTarget,
     }) && !targets.taperActive;
   if (!applies) return null;
-  return <StepActivityOfferReader currentTarget={targets.finalTarget} />;
+  return <StepActivityOfferReader currentTarget={targets.everydayTarget} />;
 }
 
 function StepActivityOfferReader({ currentTarget }: { currentTarget: number }) {

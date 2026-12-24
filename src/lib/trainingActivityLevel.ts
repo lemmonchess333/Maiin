@@ -152,7 +152,7 @@ export interface PlanLevelProfile {
 
 /** The body the target itself is worked out for, with the same stand-ins
  *  (`buildActivityLevelPersistPayload`). */
-function bodyOf(profile: PlanLevelProfile): TrainingBody {
+export function bodyOf(profile: PlanLevelProfile): TrainingBody {
   return {
     weightKg: profile.weightKg || 70,
     heightCm: profile.heightCm ?? 170,

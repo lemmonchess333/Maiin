@@ -102,6 +102,10 @@ export interface EffectiveTargets {
    * smoothed by the ±150/7-day cap. Free / warming-up users keep baseTarget.
    */
   finalTarget: number;
+  /** The target of an ordinary day: `finalTarget` before the taper and the
+   *  long run's extra fuel, which are one day's or one fortnight's. What an
+   *  offer to move the target compares against. */
+  everydayTarget: number;
   /** Which number `finalTarget` came from: "formula" (default) or "learned". */
   adaptiveSource: TargetSource;
   /** The learned maintenance behind a learned `finalTarget`; null while the
@@ -378,6 +382,8 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       minFeasibleKcal = m.minFeasibleKcal;
     }
 
+    const everydayTarget = finalTarget;
+
     // TAPER — the ONLY forward-looking calorie move (the one bridge between the
     // slow calorie loop and the fast macro loop). During an active race-prep
     // taper the calorie target contracts (carb-load bumps it back up in the
@@ -505,6 +511,7 @@ export function useEffectiveTargets(date?: Date): EffectiveTargets {
       actualRunBurn,
       hasCompletedActivity: actualBurn > 0,
       finalTarget,
+      everydayTarget,
       adaptiveSource,
       learnedMaintenance,
       showWarmup,

@@ -18,7 +18,7 @@ import {
   planLevelMove,
 } from "@/lib/trainingActivityLevel";
 import { plannedTraining } from "../plannedTraining";
-import { planShape } from "../planShape";
+import { nextRunWeek, planShape } from "../planShape";
 import { setupActivityLevel } from "../setupActivityLevel";
 import { rollRunWeek } from "../weekRollover";
 
@@ -170,6 +170,47 @@ describe("the plan's ordinary week", () => {
         today: TODAY,
       })
     ).toBeNull();
+  });
+});
+
+describe("next week's running", () => {
+  const input = (over: Partial<OnboardingDraft>) => {
+    const { profile, state } = setUp(over);
+    return {
+      profile,
+      programState: state,
+      recentLayoff: "none" as const,
+      today: TODAY,
+    };
+  };
+
+  it("is the week the plan's picture draws next", () => {
+    for (const over of [
+      {},
+      { raceDistance: "marathon", weeklyRunDays: 6 },
+      { runMode: "freeform", rollingGoal: "build_10k", weeklyRunDays: 4 },
+    ] as Partial<OnboardingDraft>[]) {
+      const plan = input(over);
+      const drawn = planShape(plan)!.weeks.find((w) => w.when === "ahead")!;
+      expect(nextRunWeek(plan)).toMatchObject({
+        weekKey: drawn.weekKey,
+        phase: drawn.phase,
+        runKm: drawn.runKm,
+      });
+      expect(drawn.runKm).toBeGreaterThan(10);
+    }
+  });
+
+  it("is none for lifting alone, the 30-minute goal and no plan", () => {
+    expect(
+      nextRunWeek(input({ runFrequency: "none", daysPerWeek: 4 }))
+    ).toBeNull();
+    expect(
+      nextRunWeek(
+        input({ runFrequency: "new", runMode: "starter", weeklyRunDays: 3 })
+      )
+    ).toBeNull();
+    expect(nextRunWeek({ ...input({}), programState: null })).toBeNull();
   });
 });
 

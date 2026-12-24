@@ -54,7 +54,9 @@ import PlanLevelOffer from "../PlanLevelOfferCard";
 import TrainingInTargetLine from "../TrainingInTargetLine";
 
 const FORMULA = {
-  finalTarget: 2054,
+  // A long-run day on a cut: today's number is not the everyday one.
+  finalTarget: 2400,
+  everydayTarget: 2054,
   adaptiveSource: "formula",
   taperActive: false,
 } as EffectiveTargets;

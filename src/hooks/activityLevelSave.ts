@@ -3,13 +3,12 @@ import { ACTIVITY_SHORT_NAMES } from "@/lib/stepActivity";
 import type { ActivityLevel } from "@/lib/tdee";
 import { toast } from "@/lib/toast";
 
-/** What the change overwrote, for Undo: the fields as they were stored,
- *  rather than worked out again, so Undo puts back exactly what was. The
- *  retired carbs and fat targets and start weight (App1 Q24) are not
- *  written, so not put back. */
-function restorePatch(
+/** What a goal-weight save (`buildGoalWeightPersistPayload`) overwrote, for
+ *  Undo: the fields as they were stored, rather than worked out again, so
+ *  Undo puts back exactly what was. The retired carbs and fat targets and
+ *  start weight (App1 Q24) are not written, so not put back. */
+export function goalFieldsBefore(
   before: UserProfile,
-  from: ActivityLevel,
   saved: Partial<UserProfile>
 ): Partial<UserProfile> {
   return {
@@ -18,8 +17,6 @@ function restorePatch(
     ...(saved.adaptiveCapState && {
       adaptiveCapState: before.adaptiveCapState ?? null,
     }),
-    activityLevel: before.activityLevel ?? from,
-    activityLevelSource: before.activityLevelSource ?? "plan",
     goalWeightKg: before.goalWeightKg,
     weeklyRateKg: before.weeklyRateKg,
     // The plan's two keys, so an older document's retired start weight is
@@ -30,6 +27,18 @@ function restorePatch(
     },
     targetCalories: before.targetCalories,
     targetProtein: before.targetProtein,
+  };
+}
+
+function restorePatch(
+  before: UserProfile,
+  from: ActivityLevel,
+  saved: Partial<UserProfile>
+): Partial<UserProfile> {
+  return {
+    ...goalFieldsBefore(before, saved),
+    activityLevel: before.activityLevel ?? from,
+    activityLevelSource: before.activityLevelSource ?? "plan",
   };
 }
 
