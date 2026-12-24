@@ -1,0 +1,87 @@
+import { useState } from "react";
+import { formatDuration } from "@/utils/formatters";
+import { EXAMPLE_LINE } from "@/website/copy";
+import type { PlannerWeek } from "@/website/data/types";
+import { WEEK6, capital, inWords } from "@/website/home/facts";
+import { BEFORE_LONG_RUN } from "@/website/hybrid/figures";
+import Segmented from "@/website/parts/Segmented";
+import TwoTone from "@/website/parts/TwoTone";
+import WeekRow from "@/website/parts/WeekRow";
+import { DAY_NAME } from "@/website/parts/weekDays";
+
+const LIFTS = [
+  { value: "2", label: "2 lifts" },
+  { value: "3", label: "3 lifts" },
+  { value: "4", label: "4 lifts" },
+] as const;
+type Lifts = (typeof LIFTS)[number]["value"];
+
+/** Why the lift before the long run is the one it is, where the planner got
+ *  the order it aims for. */
+function before(lifts: Lifts) {
+  const eve = BEFORE_LONG_RUN[lifts];
+  if (!eve) return null;
+  const work = eve.legs ? "the least leg work of the week" : "no leg work";
+  return `${eve.session} has ${work}, so it goes on ${DAY_NAME[eve.day]}, the day before the long run.`;
+}
+
+/** One week of the 10K plan with two, three or four lifts in it. */
+export default function RealWeek() {
+  const [chosen, setChosen] = useState<Lifts>("2");
+  const [drawn, setDrawn] = useState<{
+    lifts: Lifts;
+    week: Pick<
+      PlannerWeek,
+      "days" | "runs" | "lifts" | "runMinutes" | "liftMinutes" | "week"
+    >;
+  }>({ lifts: "2", week: WEEK6 });
+  const [pressed, setPressed] = useState(false);
+
+  const choose = async (lifts: Lifts) => {
+    setChosen(lifts);
+    setPressed(true);
+    try {
+      const { PLANNER } = await import("@/website/data/planner");
+      setDrawn({ lifts, week: PLANNER["10k"][lifts] });
+    } catch {
+      // Offline: the choice goes back to the week that is drawn.
+      setChosen(drawn.lifts);
+    }
+  };
+
+  const { week } = drawn;
+  return (
+    <section className="site-white site-section" aria-labelledby="week-title">
+      <div className="site-container">
+        <div className="hybrid-head">
+          <h2 id="week-title" className="site-h2">
+            A real week
+          </h2>
+          <Segmented
+            label="Lifts beside three runs"
+            options={LIFTS}
+            value={chosen}
+            onChange={(lifts) => void choose(lifts)}
+          />
+        </div>
+        <WeekRow
+          week={week}
+          label={`Week ${String(week.week)} of a 10K plan`}
+          className="hybrid-week"
+        />
+        <div className="hybrid-week-says">
+          <div aria-live={pressed ? "polite" : "off"}>
+            <TwoTone
+              lead={`${capital(inWords(week.runs))} runs and ${inWords(week.lifts)} lifts, about ${formatDuration((week.runMinutes + week.liftMinutes) * 60)}.`}
+            >
+              {before(drawn.lifts)}
+            </TwoTone>
+          </div>
+          <p className="site-small text-muted-foreground">
+            Week {week.week} of a 10K plan. {EXAMPLE_LINE}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
