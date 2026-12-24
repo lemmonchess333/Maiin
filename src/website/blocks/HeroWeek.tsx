@@ -1,6 +1,7 @@
 import "./HeroWeek.css";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { Check } from "lucide-react";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import type {
   DayKey,
   PlanKey,
@@ -84,7 +85,7 @@ function openDay(
           {lead.kg} kg
         </b>
         {key === "fri"
-          ? `${session.line}, then dinner. ${foodLeft} kcal left`
+          ? `${session.line}, then dinner. ${foodLeft} ${CALORIE_UNIT} left`
           : more > 0
             ? `${String(more)} kg more than last ${DAY_NAME[key]}`
             : session.line}

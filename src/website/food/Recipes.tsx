@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { COPY_DAYS_BACK } from "@/lib/copyDays";
 import { addRecipeToGroceryList, type GroceryItem } from "@/lib/groceryList";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { RECIPES } from "@/website/food/figures";
 import { listed } from "@/website/home/facts";
 
@@ -70,7 +71,7 @@ export default function Recipes() {
                 <span className="min-w-0">
                   <b>{recipe.name}</b>{" "}
                   <span className="block">
-                    Feeds {recipe.servings}: {recipe.kcal} kcal and{" "}
+                    Feeds {recipe.servings}: {recipe.kcal} {CALORIE_UNIT} and{" "}
                     {recipe.protein}g protein a portion
                   </span>{" "}
                   <span className="block text-muted-foreground">

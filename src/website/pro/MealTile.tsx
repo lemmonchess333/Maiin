@@ -1,5 +1,6 @@
 import { Barcode, Search } from "lucide-react";
 import { SCAN_DEMO_RESULT } from "@/components/paywall/scanDemoResult";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { FOOD_LOG } from "@/website/data/food";
 import type { SiteMeal } from "@/website/data/types";
 import PlatePhoto from "@/website/parts/PlatePhoto";
@@ -20,12 +21,16 @@ export default function MealTile() {
             {typed.items.map((item) => (
               <li key={item.name}>
                 <span>{item.name}</span>
-                <span>{grouped(item.kcal)} kcal</span>
+                <span>
+                  {grouped(item.kcal)} {CALORIE_UNIT}
+                </span>
               </li>
             ))}
             <li>
               <span>{typed.slot}</span>
-              <span>{grouped(typed.kcal)} kcal</span>
+              <span>
+                {grouped(typed.kcal)} {CALORIE_UNIT}
+              </span>
             </li>
           </ul>
           <ul className="pro-composer-ways">
@@ -49,7 +54,9 @@ export default function MealTile() {
           <div className="pro-plate-read">
             <p>
               <span>{SCAN_DEMO_RESULT.title}</span>
-              <span>{grouped(SCAN_DEMO_RESULT.calories)} kcal</span>
+              <span>
+                {grouped(SCAN_DEMO_RESULT.calories)} {CALORIE_UNIT}
+              </span>
             </p>
             <p>
               <span>Protein {SCAN_DEMO_RESULT.protein}g</span>

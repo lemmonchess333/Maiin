@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { FOOD_LEFT, FOOD_LOG, WHAT_FITS } from "@/website/data/food";
 import { inWords } from "@/website/home/facts";
 
@@ -20,7 +21,7 @@ export default function WhatFits() {
           <p className="fits-left">
             <b className="site-figure">{FOOD_LEFT.kcal}</b>
             <span>
-              kcal left after {inWords(FOOD_LOG.length)} meals, and{" "}
+              {CALORIE_UNIT} left after {inWords(FOOD_LOG.length)} meals, and{" "}
               {FOOD_LEFT.protein}g of protein to go
             </span>
           </p>
@@ -39,7 +40,7 @@ export default function WhatFits() {
                 <b>{food.name}</b>{" "}
                 <span>
                   {food.portions !== 1 && `${String(food.portions)} portions, `}
-                  {food.kcal} kcal, {food.protein}g protein
+                  {food.kcal} {CALORIE_UNIT}, {food.protein}g protein
                 </span>
               </li>
             ))}

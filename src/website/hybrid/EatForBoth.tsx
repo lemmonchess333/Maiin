@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { ArrowRight } from "lucide-react";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import SiteLink from "@/website/chrome/SiteLink";
 import { CARBS_BY_DAY } from "@/website/data/pro";
 import { sessionOn } from "@/website/home/facts";
@@ -38,7 +39,7 @@ export default function EatForBoth() {
           <figcaption>
             <b>Carbs with Pro</b>{" "}
             <span className="text-muted-foreground">
-              {grouped(kcal)} kcal every day
+              {grouped(kcal)} {CALORIE_UNIT} every day
             </span>
           </figcaption>
           <ol>

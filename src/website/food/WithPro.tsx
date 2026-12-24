@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import { SCAN_DEMO_RESULT as SCAN } from "@/components/paywall/scanDemoResult";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import SiteLink from "@/website/chrome/SiteLink";
 import { AI_READS_A_DAY, PHOTO_WORDS } from "@/website/copy";
 import { TARGET_LINE } from "@/website/data/pro";
@@ -51,7 +52,7 @@ export default function WithPro() {
             viewBox={`0 0 ${String(WIDE)} ${String(TALL)}`}
             preserveAspectRatio="none"
             role="img"
-            aria-label={`Over ${inWords(weeks.length)} weeks the free target stays at ${grouped(LAST.free)} kcal. Pro’s moves to ${grouped(LAST.pro)}, near the ${grouped(burns)} this person burns.`}
+            aria-label={`Over ${inWords(weeks.length)} weeks the free target stays at ${grouped(LAST.free)} ${CALORIE_UNIT}. Pro’s moves to ${grouped(LAST.pro)}, near the ${grouped(burns)} this person burns.`}
           >
             <line
               className="target-burns"
@@ -65,10 +66,11 @@ export default function WithPro() {
           </svg>
           <figcaption>
             <p data-line="pro">
-              <b>{grouped(LAST.pro)}</b> kcal with Pro in week {LAST.week}
+              <b>{grouped(LAST.pro)}</b> {CALORIE_UNIT} with Pro in week{" "}
+              {LAST.week}
             </p>
             <p data-line="free">
-              <b>{grouped(LAST.free)}</b> kcal on free, all{" "}
+              <b>{grouped(LAST.free)}</b> {CALORIE_UNIT} on free, all{" "}
               {inWords(weeks.length)} weeks
             </p>
             <p data-line="burns">What this person burns</p>
@@ -89,7 +91,7 @@ export default function WithPro() {
             <p className="photo-read-head">
               <b>{SCAN.title}</b>
               <span>
-                <b>{SCAN.calories}</b> kcal
+                <b>{SCAN.calories}</b> {CALORIE_UNIT}
               </span>
             </p>
             <ul>
@@ -101,7 +103,9 @@ export default function WithPro() {
                       {item.portion}
                     </span>
                   </span>
-                  <span>{item.calories} kcal</span>
+                  <span>
+                    {item.calories} {CALORIE_UNIT}
+                  </span>
                 </li>
               ))}
             </ul>

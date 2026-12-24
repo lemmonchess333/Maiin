@@ -1,5 +1,6 @@
 import { useId, useState, type CSSProperties } from "react";
 import { Barcode, Camera, Mic, Repeat2, Search } from "lucide-react";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { TYPED_FREE, TYPED_PRO } from "@/website/copy";
 import { FOOD_LOG, TYPED_EXAMPLES } from "@/website/data/food";
 import type { SiteMeal } from "@/website/data/types";
@@ -112,12 +113,16 @@ export default function SayIt() {
                 {meal.items.map((item) => (
                   <li key={item.name}>
                     <span>{item.name}</span>
-                    <span>{item.kcal} kcal</span>
+                    <span>
+                      {item.kcal} {CALORIE_UNIT}
+                    </span>
                   </li>
                 ))}
               </ul>
               <p className="say-total">
-                <b>{meal.kcal} kcal</b>
+                <b>
+                  {meal.kcal} {CALORIE_UNIT}
+                </b>
                 <span>
                   {meal.protein}g protein, {meal.carbs}g carbs, {meal.fat}g fat
                 </span>

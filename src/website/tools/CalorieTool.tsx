@@ -2,6 +2,7 @@ import "./CalorieTool.css";
 import { useId, type CSSProperties } from "react";
 import type { Sex } from "@/lib/sex";
 import { withSign } from "@/utils/formatters";
+import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import Segmented from "@/website/parts/Segmented";
 import { grouped } from "@/website/parts/grouped";
 import { NumberBox } from "@/website/tools/NumberField";
@@ -31,7 +32,7 @@ const UNITS = [
   { value: "imperial", label: "ft, lb" },
 ] as const;
 
-const kcal = (n: number) => `${grouped(n)} kcal`;
+const kcal = (n: number) => `${grouped(n)} ${CALORIE_UNIT}`;
 
 /** How many days a week, as five rows of native radios. */
 function Activity({
@@ -94,12 +95,16 @@ function WhereFrom({ answer }: { answer: CalorieAnswer }) {
         </div>
         <div data-part="move">
           <dt>Moving and training</dt>
-          <dd>{withSign(tdee - bmr, grouped(tdee - bmr))} kcal</dd>
+          <dd>
+            {withSign(tdee - bmr, grouped(tdee - bmr))} {CALORIE_UNIT}
+          </dd>
         </div>
         {deficit !== 0 && (
           <div data-part={deficit < 0 ? "less" : "more"}>
             <dt>Your goal</dt>
-            <dd>{withSign(deficit, grouped(Math.abs(deficit)))} kcal</dd>
+            <dd>
+              {withSign(deficit, grouped(Math.abs(deficit)))} {CALORIE_UNIT}
+            </dd>
           </div>
         )}
       </dl>
@@ -125,7 +130,7 @@ function Answer({
   return (
     <>
       <output className="tool-kcal">
-        <b>{grouped(targetCalories)}</b> <span>kcal a day</span>
+        <b>{grouped(targetCalories)}</b> <span>{CALORIE_UNIT} a day</span>
       </output>
       {answer.held === "bmi" && (
         <p className="tool-note mt-3">
@@ -173,8 +178,8 @@ function Answer({
         </p>
       )}
       <p className="tool-working">
-        <b>{sumInWords(answer, state)}</b> = {grouped(answer.bmr)} kcal at rest.
-        Times {activity?.factor} for {activity?.line} = {grouped(answer.tdee)}.
+        <b>{sumInWords(answer, state)}</b> = {kcal(answer.bmr)} at rest. Times{" "}
+        {activity?.factor} for {activity?.line} = {grouped(answer.tdee)}.
       </p>
     </>
   );
