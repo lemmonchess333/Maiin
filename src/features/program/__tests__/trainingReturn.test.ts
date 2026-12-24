@@ -181,8 +181,8 @@ describe("how a return to running is eased (A2)", () => {
     [13, 2, "eased"],
     [13, 1, "none"],
     [14, 0, "none"],
-    [14, 1, "eased"],
-    [20, 1, "eased"],
+    [14, 1, "reduced"],
+    [20, 1, "reduced"],
     [21, 0, "detrained"],
     [60, 0, "detrained"],
   ] as const)(

@@ -17,7 +17,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 /* The reach is `raceLongRunReach`'s suite, on the real engine; here, the
    sheet's words and order for whatever it answers. */
 const reachStub = vi.hoisted(() => ({
-  value: null as null | { longestKm: number; raceKm: number; fullKm: number },
+  value: null as RaceLongRunReach | null,
 }));
 vi.mock("@/features/program/raceWeeksAhead", async (importOriginal) => ({
   ...(await importOriginal<
@@ -28,6 +28,7 @@ vi.mock("@/features/program/raceWeeksAhead", async (importOriginal) => ({
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import FellBehindSheet from "../FellBehindSheet";
+import type { RaceLongRunReach } from "@/features/program/runPlanTiming";
 import type { UserProfile } from "@/lib/auth";
 import {
   APPLIED,
@@ -146,12 +147,14 @@ describe("FellBehindSheet", () => {
   });
 
   it("disables all buttons during an in-flight action (double-tap guard)", async () => {
-    // Make the writer slow so we can observe the disabled state.
+    // Hold the writer open so we can observe the disabled state: a 50 ms
+    // timer had run out by the second tap on a busy machine.
+    let finish: (outcome: ProgramOutcome) => void = () => {};
     const dismissFellBehindPrompt = vi.fn(
       () =>
-        new Promise<ProgramOutcome>((resolve) =>
-          setTimeout(() => resolve(APPLIED), 50)
-        )
+        new Promise<ProgramOutcome>((resolve) => {
+          finish = resolve;
+        })
     );
     const realignRacePlan = vi.fn(async () => {});
     const onRaceMoved = vi.fn();
@@ -177,6 +180,8 @@ describe("FellBehindSheet", () => {
     // Other buttons are disabled — a second click on Realign shouldn't fire.
     fireEvent.click(screen.getByRole("button", { name: /Realign my plan/i }));
     expect(realignRacePlan).not.toHaveBeenCalled();
+    finish(APPLIED);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });
 
@@ -278,6 +283,19 @@ describe("FellBehindSheet — a race out of reach", () => {
     expect(
       screen.queryByText(/eases you back in with easy running first/i)
     ).not.toBeInTheDocument();
+  });
+
+  it("says a long run by time in minutes, as no pace is known (C1)", () => {
+    reachStub.value = {
+      longestKm: 12,
+      longestMinutes: 75,
+      raceKm: 21.1,
+      fullKm: 20,
+    };
+    setup({ recentLayoff: "detrained", raceReach: half() });
+    expect(
+      screen.getByText(/gets to 1 h 15 min\. A half marathon is 21\.1 km\./)
+    ).toBeInTheDocument();
   });
 
   it("in miles for a reader in miles", () => {

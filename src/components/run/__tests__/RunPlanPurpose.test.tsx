@@ -51,7 +51,7 @@ describe("current run planning explanation", () => {
     );
     expect(screen.queryByText(/Another demanding run/)).toBeNull();
   });
-  it("C1: a first long run by time says it stands in for a distance until there is a pace", () => {
+  it("C1: a long run by time says it is by time until a saved run gives the pace", () => {
     render(
       <RunPlanPurpose
         purpose={TIMED_LONG_RUN_WHY}
@@ -71,7 +71,7 @@ describe("current run planning explanation", () => {
     fireEvent.click(screen.getByText("Why this run"));
     expect(
       screen.getByText(
-        "Your first long run is by time. After it, we know your pace."
+        "This long run is by time until a saved run gives us your pace."
       )
     ).toBeVisible();
     expect(

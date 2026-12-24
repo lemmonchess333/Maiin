@@ -582,8 +582,8 @@ export function fitWeekToRunningBaseline(
  * under its first rung. It stays by time, climbing that ladder with the
  * plan's own climb, until a run is saved and its pace sizes the weeks
  * (`recentPace`): someone ill in week 1, or who marks each run done by hand,
- * was handed the 16 km in week 2. The weeks ahead of this one read as if
- * followed, their pace known, and keep their kilometres.
+ * was handed the 16 km in week 2. The weeks ahead are by time too, so a plan
+ * never shows next week in kilometres and then gives it in minutes.
  *
  * `climb` is the week's climb: a long run it holds at the starting point has
  * the minutes the person gave as its most, and one the plan holds under the
@@ -644,17 +644,31 @@ export function timedLongRun(
   });
 }
 
-/** Whether week `weekKey` is the one the runs were read in, or the starting
- *  point's own first week: a week whose long run is planned with what is
- *  known now. The weeks behind it, which a taper takes its shares of, and
- *  the weeks ahead read as if run. */
-export const isBegunWeek = (
-  baseline: RunningBaseline | null,
-  weekKey: string,
-  runsReadOn: string
-): boolean =>
-  weekKey === localWeekKey(parseLocalDate(runsReadOn)) ||
-  (!!baseline && weekKey <= firstFullWeekKey(baseline.confirmedAt));
+/**
+ * The kilometres a day's long run counts for where the plan's own reach is
+ * weighed (a race out of reach, the week a new goal starts at), 0 for a day
+ * without one. A run by time (`timedLongRun`) counts the longest rung its
+ * minutes hold at the template's pace, the pace the plan sized it at. It is
+ * never a distance to tell the person: their pace isn't known.
+ */
+export function longRunKmHeld(
+  day: Pick<
+    ScheduledRunDay,
+    "type" | "templateId" | "userOverride" | "trainingBasis"
+  >
+): number {
+  const held = RUN_TEMPLATES.find(
+    (t) => t.id === (day.userOverride || day.templateId)
+  );
+  if (day.trainingBasis?.reason === "timed" && !day.userOverride && held)
+    return Math.max(
+      0,
+      ...longRunRungs(null)
+        .filter((rung) => rung.long && rung.minutes <= held.estimatedDuration)
+        .map((rung) => rung.km)
+    );
+  return day.type === "long" ? (held?.config?.targetDistanceKm ?? 0) : 0;
+}
 
 /** The longest plain easy run of `minutes` or less, or null under the
  *  shortest. */

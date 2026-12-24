@@ -1,10 +1,18 @@
-import type { RunningBaseline } from "@/features/program/runningBaseline";
+import {
+  longRunKmHeld,
+  type RunningBaseline,
+} from "@/features/program/runningBaseline";
 import {
   plannedRunMinutes,
   type RunTimeLimits,
 } from "@/features/program/runTimeLimits";
 import { statedPaceSPerKm } from "@/lib/sizingPace";
-import { isRunWalkTemplateId, RUN_TEMPLATES } from "@/lib/workoutTemplates";
+import { isTimedLongRun } from "@/lib/returnRunWhy";
+import {
+  isRunWalkTemplateId,
+  RUN_TEMPLATES,
+  TIME_ON_FEET_LONG_MINUTES,
+} from "@/lib/workoutTemplates";
 import {
   newRunnerLongestRunMinutes,
   runWalkTemplateIdForWeek,
@@ -234,7 +242,10 @@ function runMinutesOf(run: ScheduledRunDay, easyPaceSPerKm?: number | null) {
 function longestBeforeRace(
   weeks: readonly ScheduledRunDay[][],
   easyPaceSPerKm: number | null | undefined,
-  unit: DistanceUnit
+  unit: DistanceUnit,
+  /** Said in minutes, at the rung of the time ladder its minutes hold: to
+   *  set it beside a plan whose long runs are by time (C1). */
+  byTime = false
 ): { minutes: number; inTime: boolean; reads: string } | null {
   let longest: ScheduledRunDay | null = null;
   for (const week of weeks.slice(0, -1))
@@ -249,17 +260,23 @@ function longestBeforeRace(
   if (!longest) return null;
   const template = RUN_TEMPLATES.find((t) => t.id === longest.templateId);
   const km = template?.type === "long" ? template.config?.targetDistanceKm : 0;
-  const minutes = runMinutesOf(longest, easyPaceSPerKm);
+  const asPlanned = runMinutesOf(longest, easyPaceSPerKm);
+  const minutes =
+    byTime && km
+      ? (TIME_ON_FEET_LONG_MINUTES.filter((m) => m <= asPlanned).at(-1) ??
+        asPlanned)
+      : asPlanned;
   // Run26 (2): a long run sized in time on feet reads as its time.
-  const inTime = template?.config?.timeOnFeet === true;
+  const inTime = byTime || template?.config?.timeOnFeet === true;
   return {
     minutes,
     inTime,
-    reads: km
-      ? `${Math.round(distanceIn(km * 1000, unit))} ${distanceUnitLabel(unit)}`
-      : inTime
-        ? aboutTime(minutes)
-        : `${Math.round(minutes)} min`,
+    reads:
+      km && !byTime
+        ? `${Math.round(distanceIn(km * 1000, unit))} ${distanceUnitLabel(unit)}`
+        : inTime
+          ? aboutTime(minutes)
+          : `${Math.round(minutes)} min`,
   };
 }
 
@@ -278,26 +295,30 @@ function distanceWords(km: number, unit: DistanceUnit): string {
  * first), and how many tempo and interval sessions.
  */
 function weeksHold(weeks: readonly ScheduledRunDay[][]): {
+  /** What it counts for against the race's distance: a long run by time
+   *  (C1) counts too (`longRunKmHeld`). */
   longestKm: number;
   /** Run26 (2): a plan sizing its long runs in time on feet has them in
-   *  minutes, and no kilometres. */
+   *  minutes, and no kilometres; and one by time while no pace is known
+   *  (C1) is told in minutes. 0 for a plan in kilometres. */
   longestMinutes: number;
   climbs: boolean;
   quality: number;
 } {
   const before = weeks.slice(0, -1).flat();
-  const longConfigs = before
-    .filter((run) => run.type === "long")
-    .map((run) => RUN_TEMPLATES.find((t) => t.id === run.templateId)?.config);
-  const longKm = longConfigs
-    .map((config) => config?.targetDistanceKm ?? 0)
-    .filter((km) => km > 0);
-  const longMinutes = longConfigs
-    .map((config) =>
-      config?.timeOnFeet ? (config.targetDurationMinutes ?? 0) : 0
-    )
+  const long = before.filter(
+    (run) => run.type === "long" || isTimedLongRun(run)
+  );
+  const longKm = long.map(longRunKmHeld).filter((km) => km > 0);
+  const longMinutes = long
+    .map((run) => {
+      const template = RUN_TEMPLATES.find((t) => t.id === run.templateId);
+      return template?.config?.timeOnFeet || isTimedLongRun(run)
+        ? (template?.estimatedDuration ?? 0)
+        : 0;
+    })
     .filter((minutes) => minutes > 0);
-  const sizes = longKm.length > 0 ? longKm : longMinutes;
+  const sizes = longMinutes.length > 0 ? longMinutes : longKm;
   return {
     longestKm: longKm.length > 0 ? Math.max(...longKm) : 0,
     longestMinutes: longMinutes.length > 0 ? Math.max(...longMinutes) : 0,
@@ -325,7 +346,12 @@ export function runwayFromStart(
 ): { reaches: string; raceNeeds: string } | null {
   const reaches = longestBeforeRace(weeks, easyPaceSPerKm, unit);
   if (!reaches) return null;
-  const needs = longestBeforeRace(raceWeeks(), easyPaceSPerKm, unit);
+  const needs = longestBeforeRace(
+    raceWeeks(),
+    easyPaceSPerKm,
+    unit,
+    weeks.some((week) => week.some(isTimedLongRun))
+  );
   if (!needs || reaches.minutes >= needs.minutes) return null;
   return { reaches: reaches.reads, raceNeeds: needs.reads };
 }
@@ -686,14 +712,14 @@ export function getRaceGoalPlannerState(
     held.quality === 0
       ? "No tempo or intervals."
       : "Fewer quality sessions than a full plan.";
-  const far = outOfReach
-    ? `${ownLongestKm !== null ? `Your longest run now is about ${distanceWords(Math.round(ownLongestKm), unit)}. ` : ""}${held.longestKm > 0 ? `By race day the plan’s long run gets to ${distanceWords(held.longestKm, unit)}` : "There’s no time for a long run before race day"}, and a ${RACE_IN_A_SENTENCE[distance]} is ${distanceWords(raceKm, unit)}. ${givesItTime}`
-    : null;
   const longest =
-    held.longestKm > 0
-      ? distanceWords(held.longestKm, unit)
-      : aboutTime(held.longestMinutes);
+    held.longestMinutes > 0
+      ? aboutTime(held.longestMinutes)
+      : distanceWords(held.longestKm, unit);
   const hasLong = held.longestKm > 0 || held.longestMinutes > 0;
+  const far = outOfReach
+    ? `${ownLongestKm !== null ? `Your longest run now is about ${distanceWords(Math.round(ownLongestKm), unit)}. ` : ""}${hasLong ? `By race day the plan’s long run gets to ${longest}` : "There’s no time for a long run before race day"}, and a ${RACE_IN_A_SENTENCE[distance]} is ${distanceWords(raceKm, unit)}. ${givesItTime}`
+    : null;
   const holdLine = hasLong
     ? held.climbs
       ? `The long run builds to ${longest} before race week in fewer weeks than a full plan, with bigger jumps between them. ${qualityLine}`

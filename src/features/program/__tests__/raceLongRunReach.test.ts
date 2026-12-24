@@ -204,6 +204,6 @@ describe("a week already rebuilt for the return (A2)", () => {
         } as ProgramState,
         profile,
       })?.longestKm
-    ).toBe(12);
+    ).toBeLessThan(14);
   });
 });

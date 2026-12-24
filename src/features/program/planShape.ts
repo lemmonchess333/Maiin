@@ -279,7 +279,7 @@ function figuresOf(
   const returnNote =
     slot.when === "past"
       ? null
-      : returnWeekNote(state.runPlan?.comingBack, slot.weekKey);
+      : returnWeekNote(state.runPlan?.comingBack, slot.weekKey, runDays);
   return {
     ...slot,
     ...(returnNote ? { returnNote } : {}),

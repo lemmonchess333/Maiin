@@ -30,7 +30,7 @@ import type {
 import { raceWeekFromToday } from "./racePlanContinuation";
 import { rebuiltForReturn } from "./returnWeek";
 import type { RollingGoal } from "./rollingPlan";
-import type { RunningBaseline } from "./runningBaseline";
+import { longRunKmHeld, type RunningBaseline } from "./runningBaseline";
 import type { RunTimeLimits } from "./runTimeLimits";
 import {
   generateRollingPlan,
@@ -39,7 +39,6 @@ import {
   type RunTuning,
 } from "./runScheduler";
 import { isRollingStepBack } from "./runPlanTiming";
-import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 
 /** A plan with no race date (Run24 (3)) at its week `planWeek`, the week
  *  starting `weekKey`. */
@@ -157,17 +156,10 @@ export function rollingWeeksFrom(input: {
  *  every goal's climb to its horizon. */
 const LEVEL_SEARCH_WEEKS = 30;
 
-/** The longest long run a week holds, in km; 0 when it holds none. */
-export function longRunKmOf(week: readonly ScheduledRunDay[]): number {
-  let longest = 0;
-  for (const day of week) {
-    if (day.type !== "long") continue;
-    const id = day.userOverride || day.templateId;
-    const km = RUN_TEMPLATES.find((t) => t.id === id)?.config?.targetDistanceKm;
-    if (typeof km === "number" && km > longest) longest = km;
-  }
-  return longest;
-}
+/** The longest long run a week holds, in km; 0 when it holds none. One by
+ *  time counts too (`longRunKmHeld`). */
+export const longRunKmOf = (week: readonly ScheduledRunDay[]): number =>
+  Math.max(0, ...week.map(longRunKmHeld));
 
 /**
  * The week of `goal`'s plan a runner switching to it from another goal
@@ -214,6 +206,7 @@ export function rollingWeekAtLevel(input: {
       newRunnerUntil: runner.newRunnerUntil,
       cameThroughStarter: runner.cameThroughStarter === true,
       recentRuns: null,
+      longRunsInKm: true,
     });
     const longKm = longRunKmOf(planned);
     if (longKm > input.longKm) break;

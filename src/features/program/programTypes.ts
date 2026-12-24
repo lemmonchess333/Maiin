@@ -648,8 +648,8 @@ export interface ScheduledRunDay {
    *  running starting point confirmed on `confirmedAt` ("experience",
    *  "longest", "weekly", "review"), or (Eng1 call 13) a long run with no
    *  starting point held to the runs done before its week ("runs"), whose
-   *  `confirmedAt` is the day those runs were read. "timed" (C1): the first
-   *  long run of a person whose pace isn't known yet, by time. */
+   *  `confirmedAt` is the day those runs were read. "timed" (C1): a long
+   *  run by time, of a person whose pace isn't known yet. */
   trainingBasis?: {
     originalTemplateId: string;
     confirmedAt: string;
@@ -756,11 +756,12 @@ export type RollingGoal = "build_5k" | "build_10k" | "faster_5k" | "keep_fit";
  *
  *   - `hold`      the same kinds of run, no hard session above the last one
  *                 done and no first race-pace session;
- *   - `eased`     a week of easy running with a few strides, then a week
- *                 with one hard session;
+ *   - `eased`     a shorter week of easy running with a few strides, then
+ *                 the plan's week with one hard session;
+ *   - `reduced`   the same, each of the two weeks shorter (`returnShare`);
  *   - `detrained` the return week after three weeks or more off (Run15).
  */
-export type ReturnStep = "hold" | "eased" | "detrained";
+export type ReturnStep = "hold" | "eased" | "reduced" | "detrained";
 
 /** A runner's return from a break, as their runs show it on a day. Kept on
  *  the plan its week was built for (`RunPlan.comingBack`). */

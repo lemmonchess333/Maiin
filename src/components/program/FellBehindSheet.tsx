@@ -41,6 +41,7 @@ import { localWeekKey, parseLocalDate } from "@/lib/dateHelpers";
 import { returnWeekKind } from "@/features/program/returnWeek";
 import { raceOutOfReach } from "@/features/program/runPlanTiming";
 import type { UserProfile } from "@/lib/auth";
+import { formatDuration } from "@/utils/formatters";
 import { resolveDistanceUnit, type DistanceUnit } from "@/lib/distanceUnits";
 import { distanceLabel } from "@/lib/runLabels";
 import type { ProgramOutcome } from "@/features/program/programOutcome";
@@ -168,7 +169,10 @@ export default function FellBehindSheet({
     const label = (km: number) =>
       distanceLabel(km * 1000, unit).replace(/\.0(?= )/, "");
     return {
-      longest: label(reach.longestKm),
+      // A long run by time (C1) is said in minutes: no pace is known.
+      longest: reach.longestMinutes
+        ? formatDuration(reach.longestMinutes * 60)
+        : label(reach.longestKm),
       raceName:
         RACE_NAME[raceReach.profile.raceGoal?.distance ?? ""] ?? "The race",
       race: label(reach.raceKm),

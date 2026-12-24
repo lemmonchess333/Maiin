@@ -72,7 +72,8 @@ export interface RollingWeekAhead {
   holds: WeekHolds;
   /** The long run's distance, km: a long run fitted to a saved time or to
    *  the running last reported counts at the distance it stands in for.
-   *  Null for a week with none (a new runner's run-walk weeks). */
+   *  Null for a week with none (a new runner's run-walk weeks), and for a
+   *  long run by time (C1), which has no distance to say. */
   longKm: number | null;
 }
 
@@ -134,6 +135,8 @@ export function plannedLongKm(
 ): number | null {
   let km: number | null = null;
   for (const day of runDays) {
+    // C1: by time, for a person whose pace isn't known: it has no distance.
+    if (day.trainingBasis?.reason === "timed") continue;
     const own = templateOf(day.templateId);
     const replaced = templateOf(
       day.trainingBasis?.originalTemplateId ?? day.timeLimit?.originalTemplateId
