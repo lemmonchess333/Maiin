@@ -216,7 +216,7 @@ describe("webSubscriptionSweep", () => {
       subject: "Someone is paying for Pro twice",
     });
     expect(sent[0].text).toContain("the App Store and troposfit.com");
-    expect(sent[0].text).toContain("search customers for ana");
+    expect(sent[0].text).toContain("RevenueCat customer: ana");
     expect(JSON.stringify(sent[0])).not.toContain(ADDRESS);
     expect(await run(BOUGHT + 2 * HOUR)).toEqual({});
   });

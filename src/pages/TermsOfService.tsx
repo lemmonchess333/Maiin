@@ -1,5 +1,75 @@
 import LegalPage from "@/components/legal/LegalPage";
 
+/** Whether this build is the website with its checkout on (the owner's
+ *  VITE_WEB_ACCOUNT, deploy-hosting.yml). The iPhone app, the preview and
+ *  `npm run legal:sync`, which runs outside Vite, never are, so nothing in
+ *  the app points at buying on the web. */
+function sellsOnThisWebsite(): boolean {
+  return (
+    typeof import.meta.env !== "undefined" &&
+    import.meta.env.VITE_WEB_ACCOUNT === "on"
+  );
+}
+
+/** Section 4's part for Pro bought by card on troposfit.com. The full
+ *  information is the page it links to (src/lib/webPlanInformation.ts). */
+function WebsitePurchases() {
+  return (
+    <>
+      <h3 className="pt-2 font-semibold text-foreground">
+        Pro bought on troposfit.com
+      </h3>
+      <p>
+        In the UK you can also buy a yearly subscription by card on
+        troposfit.com. For that one, what this section says about Apple does not
+        apply, and this does:
+      </p>
+      <ul className="list-disc pl-5 space-y-1 text-muted-foreground">
+        <li>
+          Tropos sells it to you and Stripe takes the payment, through
+          RevenueCat’s checkout. There is no free trial.
+        </li>
+        <li>
+          It renews each year, on the day you subscribed, until you cancel. We
+          email you about 30 days before each renewal and again 7 to 10 days
+          before.
+        </li>
+        <li>
+          If the price changes, we email you at least 30 days before the renewal
+          it applies from, so you can cancel first. It never changes a year you
+          have already paid for.
+        </li>
+        <li>
+          You can stop the renewal at any time at{" "}
+          <a href="/account" className="underline">
+            troposfit.com/account
+          </a>
+          . Pro stays active until the end of the year you have paid for.
+        </li>
+        <li>
+          You can cancel for a full refund within 14 days of subscribing, and
+          within 14 days of each yearly renewal, for any reason. Write to
+          support@troposfit.com. Within 14 days we refund the card or wallet you
+          paid with. We take nothing off for the days you used Pro, and Pro
+          turns off.
+        </li>
+        <li>
+          Deleting your account or the app does not cancel it, so cancel it
+          first.
+        </li>
+        <li>
+          Our address, the cancellation form and the rest of what you should
+          know before you buy are on{" "}
+          <a href="/pro/information" className="underline">
+            the information page
+          </a>{" "}
+          and in the email that confirms your purchase.
+        </li>
+      </ul>
+    </>
+  );
+}
+
 export default function TermsOfService() {
   return (
     <LegalPage
@@ -77,6 +147,7 @@ export default function TermsOfService() {
             App Store purchases.
           </li>
         </ul>
+        {sellsOnThisWebsite() && <WebsitePurchases />}
       </section>
 
       <section className="space-y-2">

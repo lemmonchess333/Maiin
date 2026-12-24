@@ -104,7 +104,7 @@ function renewed({ facts: f }) {
     ],
     paragraphs: [
       `Your subscription is carrying on for another year. If you don’t want it to, you can cancel it without penalty until the end of ${f.refundBy} and get the full ${f.price} back. Nothing is taken off for the days you used Pro.`,
-      `To do that, email ${SUPPORT_EMAIL} and say you want to cancel. Pro turns off when we make the refund, which goes to the card or wallet you paid with within ${WEB_REFUND_DAYS} days of your message.`,
+      `To do that, email ${SUPPORT_EMAIL} and say you want to cancel. Within ${WEB_REFUND_DAYS} days of your message we refund the card or wallet you paid with, and Pro turns off then.`,
       `To keep this year and stop the next payment instead, sign in at ${WEB_ACCOUNT_URL}. That refunds nothing by itself.`,
     ],
     footer:
@@ -210,7 +210,7 @@ function plainText({ rows = [], paragraphs, sections = [], button, footer }) {
 }
 
 const TEXT =
-  "font-size:16px;line-height:1.5;color:#3a3846;margin:0 0 16px;text-align:left;";
+  "font-size:16px;line-height:1.5;color:#3a3846;margin:0 0 16px;text-align:left;overflow-wrap:anywhere;";
 
 /** Escaped, with the two addresses these emails give made links. */
 function linked(text) {
@@ -232,7 +232,7 @@ function rowsHtml(rows) {
   const cells = rows
     .map(
       ([label, value], i) =>
-        `<tr><td style="padding:12px 0;${i ? "border-top:1px solid #e5e5ea;" : ""}"><div style="font-size:14px;line-height:1.4;color:#6b6b73;">${escapeHtml(label)}</div><div style="font-size:16px;line-height:1.4;font-weight:600;color:#1c1b22;">${linked(value)}</div></td></tr>`
+        `<tr><td style="padding:12px 0;${i ? "border-top:1px solid #e5e5ea;" : ""}"><div style="font-size:14px;line-height:1.4;color:#6b6b73;">${escapeHtml(label)}</div><div style="font-size:16px;line-height:1.4;font-weight:600;color:#1c1b22;overflow-wrap:anywhere;">${linked(value)}</div></td></tr>`
     )
     .join("");
   return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">${cells}</table>`;
@@ -312,16 +312,18 @@ function buildDoublePaymentAlert({ uid, conflict }) {
     paddle: "Paddle",
   };
   const places = conflict.stores.map((store) => NAMES[store] ?? store);
+  const rows = [["RevenueCat customer", uid]];
   const lines = [
     `One account is paying for Pro in ${places.length} places: ${places.join(" and ")}.`,
-    `In RevenueCat, search customers for ${uid}. If both are paid for, refund the payment made on troposfit.com and cancel that subscription.`,
+    "Find the customer in RevenueCat. If both are paid for, refund the payment made on troposfit.com and cancel that subscription.",
     "Tropos can’t cancel or refund an App Store subscription. The person does that with Apple.",
   ];
   return {
     subject: "Someone is paying for Pro twice",
-    text: lines.join("\n\n"),
+    text: [...rows.map(([k, v]) => `${k}: ${v}`), ...lines].join("\n\n"),
     html: html({
       heading: "Someone is paying for Pro twice",
+      rows,
       paragraphs: lines,
       footer: "Sent once for each pair of subscriptions.",
     }),

@@ -15,9 +15,8 @@
  * build refuses to sell without it (scripts/check-web-env.mjs).
  */
 
-/** The page every email and the information point at. */
+/** The page every email points at. */
 const WEB_ACCOUNT_URL = "https://troposfit.com/account";
-const WEB_INFORMATION_URL = "https://troposfit.com/pro/information";
 const SUPPORT_EMAIL = "support@troposfit.com";
 /** The trader, as Terms section 13 names him. */
 const SELLER_NAME = "Myles Kennedy, trading as Tropos";
@@ -150,7 +149,6 @@ function webPlanInformation({ yearly, sellerAddress = "" }) {
 
 module.exports = {
   WEB_ACCOUNT_URL,
-  WEB_INFORMATION_URL,
   SUPPORT_EMAIL,
   SELLER_NAME,
   WEB_REFUND_DAYS,
