@@ -44,8 +44,8 @@ export function useHardRunBefore(): (startedAt: number) => boolean {
 }
 
 /** Advice for the actual cursor/chooser day; never writes a prescription.
- *  One of a race's final weeks is light already, so it recommends nothing lighter: the easier
- *  session stays in the menu, for the person to pick. */
+ *  One of a race's final weeks is light already, so it recommends nothing
+ *  lighter: the easier session stays in the menu, for the person to pick. */
 export function useEasierTodayRecommendation(
   day: WorkoutDay | undefined,
   raceWeek?: RaceLiftWeek

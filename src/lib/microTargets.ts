@@ -119,8 +119,8 @@ type GoalByAge = readonly {
    Canada's reference table for elements (24 December 2026), which prints
    the same Institute of Medicine figures as the NIH fact sheets:
    canada.ca, "Dietary reference intakes tables: Reference values for
-   elements", and "for vitamins" for vitamin D. The app is for people of 18 and over, and 18 takes the 19 to
-   30 row. */
+   elements", and "for vitamins" for vitamin D. The app is for people of 18
+   and over, and 18 takes the 19 to 30 row. */
 const CALCIUM_GOAL_MG: GoalByAge = [
   { from: 19, amount: { male: 1000, female: 1000 } },
   { from: 51, amount: { male: 1000, female: 1200 } },

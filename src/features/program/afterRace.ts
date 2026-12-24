@@ -211,8 +211,8 @@ const toDo = (day: Pick<WorkoutDay, "completed" | "skipped">) =>
  * late in them as they can; then the plan's own pattern, as near as it can
  * be. Where every session left is on the race's days the second and third
  * change places: at half weight, another day off sore legs is worth more
- * than a day between two light sessions. Sessions with leg lifts keep their order among themselves, and so do
- * the others.
+ * than a day between two light sessions. Sessions with leg lifts keep their
+ * order among themselves, and so do the others.
  */
 export function afterRaceOrder(
   workouts: readonly WorkoutDay[],
