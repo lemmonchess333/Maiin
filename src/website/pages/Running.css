@@ -78,11 +78,21 @@
     display: grid;
     gap: 32px 64px;
   }
+  /* The film's own shape: a card, on every width. */
   .after-film {
     --site-side: 20px;
     --site-column: 100%;
-    height: 700px;
+    align-self: start;
+    width: 100%;
+    aspect-ratio: 9 / 16;
     border-radius: 28px;
+  }
+  .after-film .route-flight-figures {
+    margin-top: 0;
+  }
+  /* A weight the page has: the part's own is a font of its own to fetch. */
+  .after-film .route-flight-figures small {
+    font-weight: 400;
   }
   .after-splits .run-splits {
     margin-top: 16px;
@@ -323,6 +333,32 @@
       grid-template-columns: 1fr 1fr;
       margin-top: 36px;
     }
+    .after-flight {
+      grid-template: auto 1fr / 1fr 340px;
+      column-gap: 40px;
+    }
+    .after-film {
+      grid-row: 1 / 3;
+      grid-column: 2;
+    }
+    .after-splits {
+      align-self: end;
+    }
+    /* The card is a phone's width on any page: a phone's figures. */
+    .after-film .route-flight-figures {
+      column-gap: 16px;
+      font-size: 20px;
+      line-height: 26px;
+    }
+    .after-film .route-flight-figures > :first-child {
+      width: 100%;
+    }
+    .after-film .route-flight-figures small {
+      font-size: 16px;
+    }
+    .after-film .route-flight-foot {
+      padding-bottom: 24px;
+    }
   }
   @media (max-width: 1023px) and (min-width: 768px) {
     .run-road li b {
@@ -339,14 +375,9 @@
     }
     .after-flight {
       grid-template-columns: 1fr 400px;
-    }
-    .after-film {
-      grid-row: 1 / 3;
-      grid-column: 2;
-      height: 711px;
+      column-gap: 64px;
     }
     .after-splits {
-      align-self: end;
       max-width: 620px;
     }
 
@@ -400,4 +431,10 @@
       transform: scaleX(0);
     }
   }
+}
+
+/* Nothing is said over the flight here, so its empty line gives the route
+   the room. Outside the layer: the line's own `flex` is a utility. */
+.after-film .route-flight-foot .site-lede:empty {
+  display: none;
 }

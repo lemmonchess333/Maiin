@@ -1,22 +1,21 @@
-import { Suspense, type CSSProperties } from "react";
-import { lazyRetry } from "@/lib/lazyRetry";
+import type { CSSProperties } from "react";
 import { formatClock } from "@/utils/formatters";
 import { shows } from "@/website/claims";
-import { EXAMPLE_RUN as RUN } from "@/website/home/exampleRun";
 import { flight } from "@/website/home/flight";
 import MeasuredRun from "@/website/parts/MeasuredRun";
+import RouteFlight from "@/website/parts/RouteFlight";
+import { flightSplits } from "@/website/running/flightSplits";
 
-const RouteFlight = lazyRetry(() => import("@/website/parts/RouteFlight"));
+const SPLITS = flight ? flightSplits(flight.points) : [];
+const FASTEST = Math.min(...SPLITS.map((split) => split.paceS));
 
-const FASTEST = Math.min(...RUN.splits.map((split) => split.paceS));
-
-/** The splits beside the flight, drawn as `MeasuredRun` draws them. */
+/** The flown run's own splits, drawn as `MeasuredRun` draws its. */
 function Splits() {
   return (
     <div className="after-splits">
       <h3 className="site-h3">Every kilometre of it</h3>
       <ol className="run-splits" aria-label="Pace, kilometre by kilometre">
-        {RUN.splits.map((split) => (
+        {SPLITS.map((split) => (
           <li key={split.km}>
             <span className="text-muted-foreground">
               <span className="sr-only">Kilometre </span>
@@ -43,7 +42,9 @@ function Splits() {
 
 /** What a finished run becomes: a flight in the upright film the app saves,
  *  once that is proven on a phone (`claims.ts`); until then, its map, its
- *  splits and its climb. */
+ *  splits and its climb. The page loads this part late, so the film is not
+ *  loaded later still: a second wait inside it puts the film's HTML at the
+ *  end of the page, for a script the site's policy refuses to move. */
 export default function AfterTheRun() {
   const film = shows("flight") ? flight : null;
   if (!film)
@@ -83,14 +84,12 @@ export default function AfterTheRun() {
             upright video and send it to someone.
           </p>
         </div>
-        <Suspense>
-          <RouteFlight
-            {...film}
-            film={{ wide: film.film.tall, tall: film.film.tall }}
-            poster={{ wide: film.poster.tall, tall: film.poster.tall }}
-            className="after-film"
-          />
-        </Suspense>
+        <RouteFlight
+          {...film}
+          film={{ wide: film.film.tall, tall: film.film.tall }}
+          poster={{ wide: film.poster.tall, tall: film.poster.tall }}
+          className="after-film"
+        />
         <Splits />
       </div>
     </section>
