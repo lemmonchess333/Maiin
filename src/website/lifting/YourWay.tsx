@@ -11,10 +11,10 @@ export default function YourWay() {
           Your way when you want it
         </h2>
         <p className="your-way">
-          <b>Save a routine</b> and start it any day. Open <b>an empty workout</b>{" "}
-          and add lifts as you go. Keep <b>a second gym</b>, and a session fits
-          the kit that’s there. Add <b>your own exercises</b> when the library
-          hasn’t got one.
+          <b>Save a routine</b> and start it any day. Open{" "}
+          <b>an empty workout</b> and add lifts as you go. Keep{" "}
+          <b>a second gym</b>, and a session fits the kit that’s there. Add{" "}
+          <b>your own exercises</b> when the library hasn’t got one.
         </p>
         <div className="coming-from">
           <p className="site-lede text-muted-foreground">

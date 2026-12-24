@@ -12,7 +12,8 @@ const TALL = 300;
 const x = (i: number) => 14 + (i / LAST) * (WIDE - 28);
 const y = (kg: number) => ((HIGH - kg) / (HIGH - LOW)) * TALL;
 const LINE = WEIGHT_TREND.map(
-  (day, i) => `${i === 0 ? "M" : "L"}${x(i).toFixed(1)} ${y(day.trend).toFixed(1)}`
+  (day, i) =>
+    `${i === 0 ? "M" : "L"}${x(i).toFixed(1)} ${y(day.trend).toFixed(1)}`
 ).join("");
 
 const dayOf = (date: string) => {

@@ -1,5 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { EASIER_PERCENT, LIFT_CHANGES, LIFT_WEEK } from "@/website/data/changes";
+import {
+  EASIER_PERCENT,
+  LIFT_CHANGES,
+  LIFT_WEEK,
+} from "@/website/data/changes";
 import type { SiteChange } from "@/website/data/types";
 import { listed } from "@/website/home/facts";
 import SoreJoint from "@/website/lifting/SoreJoint";
@@ -16,9 +20,7 @@ const BEFORE = LIFT_WEEK.days.find((day) => day.key === missed.from)!
 
 const OPTIONS: readonly ChoiceOption<Trouble>[] = [
   // The app's cut can save too little to tell (`data/changes.ts`).
-  ...(short
-    ? [{ value: "short" as const, title: "I’m short on time" }]
-    : []),
+  ...(short ? [{ value: "short" as const, title: "I’m short on time" }] : []),
   { value: "easier", title: "I’m not feeling 100%" },
   { value: "missed", title: `I missed ${DAY}’s lift` },
 ];
@@ -69,7 +71,8 @@ function rowsFor(change: SiteChange | null) {
 /** One session, and what the app does to it when the day goes wrong. */
 export default function ComesUp() {
   const [trouble, setTrouble] = useState<Trouble>(short ? "short" : "easier");
-  const change = trouble === "short" ? short : trouble === "easier" ? easier : null;
+  const change =
+    trouble === "short" ? short : trouble === "easier" ? easier : null;
   return (
     <section className="site-section" aria-labelledby="changes-title">
       <div className="site-container">

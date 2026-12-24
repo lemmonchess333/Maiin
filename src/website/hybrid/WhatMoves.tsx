@@ -45,7 +45,7 @@ const WEEKS: Record<Trouble, readonly HybridDay[]> = {
 
 const OPTIONS: readonly ChoiceOption<Trouble>[] = [
   { value: "mon", title: "I missed Monday’s lift" },
-  { value: "thu", title: "I missed Thursday’s leg day" },
+  { value: "thu", title: "I missed Thursday’s leg\u00a0day" },
   { value: "run", title: `I missed ${DAY_NAME[HARD.key]}’s run` },
 ];
 
@@ -53,12 +53,15 @@ const ANSWERS: Record<Trouble, ReactNode> = {
   mon: (
     <TwoTone size="big" lead={`${mon.session} moves to ${DAY_NAME[LANDS]}.`}>
       That pushes {mon.waits} on to {EVE}, the day before the long run, so{" "}
-      {mon.ahead} takes {EVE} and the leg day waits for{" "}
-      {DAY_NAME[mon.waitsFor]}. {mon.nextWeek} is first up next week.
+      {mon.ahead} takes {EVE} and the leg day waits for {DAY_NAME[mon.waitsFor]}
+      . {mon.nextWeek} is first up next week.
     </TwoTone>
   ),
   thu: (
-    <TwoTone size="big" lead={`${thu.waits} waits for ${DAY_NAME[thu.waitsFor]}.`}>
+    <TwoTone
+      size="big"
+      lead={`${thu.waits} waits for ${DAY_NAME[thu.waitsFor]}.`}
+    >
       {EVE} is the day before the long run, so {thu.ahead} keeps it and no leg
       day goes there. {thu.nextWeek} is first up next week.
     </TwoTone>

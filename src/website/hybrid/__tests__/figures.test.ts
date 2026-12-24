@@ -17,10 +17,7 @@ import { vdotFromRace } from "@/lib/runPaces";
 import { legSets } from "@/features/program/legSets";
 import { formatGenerated } from "../../../../scripts/art/format-generated";
 import { DAYS, dayAfter } from "../../../../scripts/website/plans/dates";
-import {
-  TEN_K_S,
-  TOLD_WEEK,
-} from "../../../../scripts/website/plans/runner";
+import { TEN_K_S, TOLD_WEEK } from "../../../../scripts/website/plans/runner";
 import {
   printSeason,
   type PrintedSeason,
@@ -165,9 +162,8 @@ function missed(from: DayKey): MissedLift {
     return { key, sessions: all.length > 0 ? all : [REST] };
   });
   const nameOn = (key: DayKey) =>
-    laid
-      .find((d) => d.key === key)!
-      .sessions.find((s) => s.kind === "lift")?.name;
+    laid.find((d) => d.key === key)!.sessions.find((s) => s.kind === "lift")
+      ?.name;
   const eve = DAYS[laid.findIndex((d) => d.sessions[0].kind === "long") - 1];
   const ahead = nameOn(eve)!;
   const order = [...lifts.keys()];
@@ -232,7 +228,9 @@ describe("Lift and run's figures", () => {
 
   it("the weeks are the planner's", () => {
     for (const lifts of LIFTS)
-      expect(told(lifts).days.map((d) => d.sessions.map((s) => s.name))).toEqual(
+      expect(
+        told(lifts).days.map((d) => d.sessions.map((s) => s.name))
+      ).toEqual(
         PLANNER["10k"][lifts].days.map((d) => d.sessions.map((s) => s.name))
       );
   });

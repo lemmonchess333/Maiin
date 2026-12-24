@@ -28,7 +28,12 @@ export default function SportOpening({
 }) {
   return (
     <section className="sport-opening site-container" data-word={word}>
-      <CoverWord word={word} tone={tone} as="p" className="sport-opening-word" />
+      <CoverWord
+        word={word}
+        tone={tone}
+        as="p"
+        className="sport-opening-word"
+      />
       <div className="sport-opening-words">
         <SiteHeadline className="site-h1--named">{title}</SiteHeadline>
         <p className="site-lede mt-4 max-w-[32em] text-muted-foreground md:mt-5">

@@ -84,7 +84,11 @@ export default function Research() {
           <div className="economy">
             {[
               { name: "Running", from: 100, to: 100 },
-              { name: "Running and lifting", from: 100 - MOST, to: 100 - LEAST },
+              {
+                name: "Running and lifting",
+                from: 100 - MOST,
+                to: 100 - LEAST,
+              },
             ].map((bar) => (
               <div key={bar.name}>
                 <p>{bar.name}</p>

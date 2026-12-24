@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type CSSProperties } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { Barcode, Camera, Mic, Repeat2, Search } from "lucide-react";
 import { TYPED_FREE, TYPED_PRO } from "@/website/copy";
 import { FOOD_LOG, TYPED_EXAMPLES } from "@/website/data/food";
@@ -47,7 +47,7 @@ const leftAfter = (meal: SiteMeal) => ({
 /** A line typed as a person says it, read, and taken off the day. */
 export default function SayIt() {
   const name = useId();
-  const chosen = useRef(false);
+  const [chosen, setChosen] = useState(false);
   const [at, setAt] = useState(0);
   const meal = LINES[at];
   return (
@@ -72,7 +72,7 @@ export default function SayIt() {
                   value={line.typed}
                   checked={i === at}
                   onChange={() => {
-                    chosen.current = true;
+                    setChosen(true);
                     setAt(i);
                   }}
                 />
@@ -92,7 +92,7 @@ export default function SayIt() {
             <div className="say-field">
               <p
                 key={meal.typed}
-                data-typing={chosen.current ? "" : undefined}
+                data-typing={chosen ? "" : undefined}
                 style={{ "--letters": meal.typed.length } as CSSProperties}
               >
                 <span>{meal.typed}</span>
@@ -103,7 +103,7 @@ export default function SayIt() {
             <div
               key={meal.name}
               className="say-found"
-              data-arriving={chosen.current ? "" : undefined}
+              data-arriving={chosen ? "" : undefined}
             >
               <p className="text-muted-foreground">
                 {meal.slot}, {meal.time}

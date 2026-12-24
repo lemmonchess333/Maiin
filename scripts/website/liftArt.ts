@@ -30,7 +30,9 @@ const POSES = {
 
 for (const [lift, { frames, width }] of Object.entries(POSES)) {
   const cuts = await Promise.all(
-    frames.map((n) => cutOut(join(root, `public/form-frames/${lift}/${n}.webp`)))
+    frames.map((n) =>
+      cutOut(join(root, `public/form-frames/${lift}/${n}.webp`))
+    )
   );
   const boxes = cuts.map((c) => contentBox(c.rgba, c.width, c.height));
   const left = Math.min(...boxes.map((b) => b.left));
@@ -46,7 +48,9 @@ for (const [lift, { frames, width }] of Object.entries(POSES)) {
       .resize({ width })
       .webp({ quality: 74, alphaQuality: 80, effort: 6 })
       .toFile(file);
-    console.log(`${lift}-${String(i + 1)}: ${info.width}x${info.height}, ${String(Math.round(info.size / 1024))} kB`);
+    console.log(
+      `${lift}-${String(i + 1)}: ${info.width}x${info.height}, ${String(Math.round(info.size / 1024))} kB`
+    );
   }
 }
 
@@ -92,7 +96,12 @@ for (const id of thumbs) {
   const file = async (name: string, size: number, quality: number) => {
     const info = await sharp(drawing)
       .trim()
-      .resize({ width: size, height: size, fit: "contain", background: "#0000" })
+      .resize({
+        width: size,
+        height: size,
+        fit: "contain",
+        background: "#0000",
+      })
       .webp({ quality, alphaQuality: 80, effort: 6 })
       .toFile(join(out, `${name}-${id}.webp`));
     return info.size;

@@ -28,7 +28,10 @@ const steps = (of: "free" | "pro") =>
 /** What Pro adds to a day of food: a target that moves, and a photo read. */
 export default function WithPro() {
   return (
-    <section className="dark site-dark site-section" aria-labelledby="pro-title">
+    <section
+      className="dark site-dark site-section"
+      aria-labelledby="pro-title"
+    >
       <div className="site-container food-pro">
         <div className="food-pro-words">
           <h2 id="pro-title" className="site-h2">

@@ -22,9 +22,7 @@ export default function DailyTarget() {
           <i
             key={key}
             data-macro={key}
-            style={
-              { "--share": FOOD_TARGET[key] * perGram } as CSSProperties
-            }
+            style={{ "--share": FOOD_TARGET[key] * perGram } as CSSProperties}
           />
         ))}
       </span>

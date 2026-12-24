@@ -46,7 +46,9 @@ function End({ plates, side }: { plates: number[]; side: "left" | "right" }) {
 /** What a warm-up set holds: "15 and 1.25 kg a side", "Empty bar". */
 function loadOf(kg: number) {
   const plates = sideOf(kg);
-  return plates.length === 0 ? "The bar on its own" : `${listed(plates)} kg a side`;
+  return plates.length === 0
+    ? "The bar on its own"
+    : `${listed(plates)} kg a side`;
 }
 
 /** Any weight on the bar, its plates and the warm-up sets on the way. */

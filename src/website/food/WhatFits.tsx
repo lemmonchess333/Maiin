@@ -38,8 +38,7 @@ export default function WhatFits() {
                 />
                 <b>{food.name}</b>{" "}
                 <span>
-                  {food.portions !== 1 &&
-                    `${String(food.portions)} portions, `}
+                  {food.portions !== 1 && `${String(food.portions)} portions, `}
                   {food.kcal} kcal, {food.protein}g protein
                 </span>
               </li>

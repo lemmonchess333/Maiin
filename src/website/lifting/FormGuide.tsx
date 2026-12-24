@@ -109,7 +109,9 @@ export default function FormGuide() {
               data-rep={rep === 0 ? undefined : rep % 2 ? "odd" : "even"}
               data-lift={id}
               style={
-                { aspectRatio: `${String(width)} / ${String(height)}` } as CSSProperties
+                {
+                  aspectRatio: `${String(width)} / ${String(height)}`,
+                } as CSSProperties
               }
               aria-hidden="true"
             >
@@ -142,7 +144,9 @@ export default function FormGuide() {
             </ol>
             <button
               type="button"
-              className={scripted && near ? "site-again" : "site-again invisible"}
+              className={
+                scripted && near ? "site-again" : "site-again invisible"
+              }
               onClick={() => setRep((n) => n + 1)}
             >
               <RotateCcw className="size-[16px]" aria-hidden="true" />

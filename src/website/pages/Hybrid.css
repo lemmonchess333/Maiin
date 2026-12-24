@@ -138,9 +138,7 @@
     background: hsl(var(--background));
   }
   .pooled li p span {
-    padding-left: 8px;
     color: hsl(var(--muted-foreground));
-    background: hsl(var(--background));
   }
   .pooled-line {
     position: relative;
@@ -217,9 +215,9 @@
   }
   .carbs li {
     display: grid;
-    grid-template-columns: 116px 1fr 64px;
+    grid-template-columns: 108px 1fr auto;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     min-height: 48px;
   }
   .carbs-day {
@@ -247,6 +245,7 @@
   }
   .carbs li > b {
     font-weight: 700;
+    min-width: 44px;
     text-align: right;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
@@ -297,6 +296,10 @@
     }
     .carbs {
       padding: 28px 32px 24px;
+    }
+    .carbs li {
+      gap: 12px;
+      grid-template-columns: 116px 1fr 64px;
     }
   }
 

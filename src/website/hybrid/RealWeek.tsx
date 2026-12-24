@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { formatDuration } from "@/utils/formatters";
 import { EXAMPLE_LINE } from "@/website/copy";
 import type { PlannerWeek } from "@/website/data/types";
@@ -36,16 +36,20 @@ export default function RealWeek() {
     >;
   }>({ lifts: "2", week: WEEK6 });
   const [pressed, setPressed] = useState(false);
+  /** The last press: two quick ones can finish loading out of order. */
+  const last = useRef<Lifts>("2");
 
   const choose = async (lifts: Lifts) => {
+    last.current = lifts;
     setChosen(lifts);
     setPressed(true);
     try {
       const { PLANNER } = await import("@/website/data/planner");
-      setDrawn({ lifts, week: PLANNER["10k"][lifts] });
+      if (last.current === lifts)
+        setDrawn({ lifts, week: PLANNER["10k"][lifts] });
     } catch {
       // Offline: the choice goes back to the week that is drawn.
-      setChosen(drawn.lifts);
+      if (last.current === lifts) setChosen(drawn.lifts);
     }
   };
 
