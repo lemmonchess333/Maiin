@@ -5,7 +5,7 @@ import {
   runSessionPresentation,
   weekHoldsQuality,
 } from "@/lib/runSessionExplainer";
-import { runSessionName } from "@/lib/runSessionAbout";
+import { runSessionName, WALK_BREAKS_AT_START } from "@/lib/runSessionAbout";
 import {
   useState,
   useEffect,
@@ -39,6 +39,7 @@ import {
 import { getDistanceTargetMeters } from "../lib/runConfigUnits";
 import {
   prescriptivePaceTableFromFitness,
+  easyRunAdvice,
   resolveSessionPaces,
 } from "../lib/runPaces";
 import {
@@ -1095,6 +1096,8 @@ export default function Run() {
     () => prescriptivePaceTableFromFitness(profile?.runFitness ?? null),
     [profile?.runFitness]
   );
+  /** What easy running asks of this runner (F2). */
+  const easyAdvice = easyRunAdvice(paceTable);
   // RUN-04: the tile picker's "Repeat <type>" recognition row — non-null when
   // the user's two most recent volume-eligible runs share a direct-launch type.
   const repeatType = useLastRunType();
@@ -1285,9 +1288,10 @@ export default function Run() {
             ),
           } as const);
     }
-    if (!paceTable) return null;
+    // F2: a run that goes by feel has no easy pace to ease.
+    if (!paceTable || easyRunAdvice(paceTable) === "by_feel") return null;
     const eased = heatEasedPaceTable(paceTable, heatOffer);
-    return eased
+    return eased && easyRunAdvice(eased) !== "by_feel"
       ? ({ kind: "easyLimit", pace: paceLabel(eased.easy[0], unit) } as const)
       : ({ kind: "none" } as const);
   }, [heatOffer, launchWorkout, planDecision.prefill, paceTable, unit]);
@@ -2222,7 +2226,10 @@ export default function Run() {
       hr.bpm != null && !adjustedForHeat
         ? easyHeartRateCeiling(hr.maxHr, hr.maxHrSource === "measured")
         : 0;
-    if (!hrGoverns && !runWalkSession && judgingEasy) {
+    // F2: nor on a run whose easy band could only be walked. It goes by
+    // feel, heart rate included, with talking as its target.
+    const easyByFeel = easyRunAdvice(easyTable) === "by_feel";
+    if (!hrGoverns && !runWalkSession && judgingEasy && !easyByFeel) {
       if (hr.bpm != null && easyHrCeiling > 0) {
         audioCues.checkEasyHeartRate(hr.bpm, easyHrCeiling, seconds);
       } else if (easyFastEdge) {
@@ -3169,6 +3176,7 @@ export default function Run() {
                 workout={launchWorkout}
                 racePace={launchRacePace}
                 timedForNow={launchTimedLongRun}
+                easyAdvice={easyAdvice}
                 purpose={
                   runSessionPresentation({
                     type: launchWorkout.type,
@@ -3347,6 +3355,14 @@ export default function Run() {
         {phase === "countdown" && (
           <StartCountdown
             seconds={countdown.seconds ?? 1}
+            note={
+              easyAdvice !== "run" &&
+              (runConfig?.activityType === "easy" ||
+                runConfig?.activityType === "long") &&
+              !runWalkSession
+                ? WALK_BREAKS_AT_START
+                : null
+            }
             onSkip={countdown.skip}
           />
         )}

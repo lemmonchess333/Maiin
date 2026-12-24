@@ -204,6 +204,18 @@ describe("reviewWeekOffers", () => {
     expect(offer.change).toMatch(/^Easy runs become \d:\d\d–\d:\d\d \/km\.$/);
   });
 
+  it("names no easy pace for a run that goes by feel (F2)", () => {
+    const change = (
+      direction: "first" | "faster" | "slower",
+      currentVdot: number,
+      suggestedVdot: number
+    ) => offers({ paces: { direction, currentVdot, suggestedVdot } })[0].change;
+    const byFeel = "They set your faster runs. Easy runs go by feel.";
+    expect(change("first", 0, 18)).toBe(byFeel);
+    expect(change("slower", 26, 18)).toBe(byFeel);
+    expect(change("faster", 18, 26)).toMatch(/\/km, from by feel\.$/);
+  });
+
   it("orders the race plan first, then the week's load, then the paces", () => {
     const list = offers({
       paces: { direction: "faster", currentVdot: 40, suggestedVdot: 44 },

@@ -64,6 +64,7 @@ import { runTemplateName, sessionPaceDisplay } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   prescriptivePaceTableFromFitness,
+  easyRunAdvice,
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
@@ -382,6 +383,9 @@ export default function DayActionContent({
   // only for race pace). Null when there's no benchmark, for run-walk,
   // which is run by feel (Run20 (5)), and for a time trial, whose run is how
   // its pace is found (Run24 (4)).
+  const easyAdvice = easyRunAdvice(
+    prescriptivePaceTableFromFitness(profile?.runFitness)
+  );
   const selectedRunPace: string | null = (() => {
     if (
       !selectedRunTemplate ||
@@ -584,6 +588,7 @@ export default function DayActionContent({
                     runSessionAbout(selectedRunTemplate, {
                       racePace: selectedRacePace,
                       timedForNow: isTimedLongRun(run.runDay),
+                      easyAdvice,
                     }).feel
                   }
                 </p>
@@ -598,6 +603,7 @@ export default function DayActionContent({
                   )
                 }
                 racePace={selectedRacePace}
+                easyAdvice={easyAdvice}
                 run={run.runDay}
                 runDays={programState?.runDays ?? []}
               />

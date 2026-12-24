@@ -60,6 +60,10 @@ import { workoutTitle } from "@/hooks/useWorkouts";
 import { distanceIn, distanceUnitLabel } from "@/lib/distanceUnits";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { runDoseLine, runMinutesLine } from "@/lib/runDose";
+import {
+  easyRunAdvice,
+  prescriptivePaceTableFromFitness,
+} from "@/lib/runPaces";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { CALORIE_UNIT } from "@/utils/formatNutrition";
 import { lazyRetry } from "@/lib/lazyRetry";
@@ -491,6 +495,9 @@ export default function DayPeekCard({
         {
           racePace: runRacePace,
           timedForNow: isTimedLongRun(resolved.run.runDay),
+          easyAdvice: easyRunAdvice(
+            prescriptivePaceTableFromFitness(profile?.runFitness)
+          ),
         }
       )
     : null;

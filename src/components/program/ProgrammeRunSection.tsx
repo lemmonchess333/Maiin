@@ -149,6 +149,7 @@ import { unlockSpeech } from "@/lib/speechUnlock";
 import { resolveDayPagerDelta } from "@/lib/dayPagerSwipe";
 import {
   prescriptivePaceTableFromFitness,
+  easyRunAdvice,
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
@@ -1308,6 +1309,9 @@ export default function ProgrammeRunSection({
   // benchmark (the run then shows distance/type only, as before), for
   // run-walk, which is run by feel (Run20 (5)), and for a time trial, whose
   // run is how its pace is found (Run24 (4)).
+  const easyAdvice = easyRunAdvice(
+    prescriptivePaceTableFromFitness(profile.runFitness)
+  );
   const selectedPaceLabel: string | null = (() => {
     if (
       !selectedTemplate ||
@@ -2333,6 +2337,7 @@ export default function ProgrammeRunSection({
                                   timedForNow: isTimedLongRun(
                                     selectedRun?.runDay
                                   ),
+                                  easyAdvice,
                                 }).feel
                               : undefined
                         }
@@ -2406,6 +2411,7 @@ export default function ProgrammeRunSection({
                               )
                             }
                             racePace={selectedRacePace}
+                            easyAdvice={easyAdvice}
                             run={selectedRun.runDay}
                             runDays={runDays}
                           />
@@ -2423,6 +2429,7 @@ export default function ProgrammeRunSection({
                               )
                             }
                             racePace={selectedRacePace}
+                            easyAdvice={easyAdvice}
                             run={selectedRun.runDay}
                             runDays={runDays}
                           />

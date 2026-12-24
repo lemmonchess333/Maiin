@@ -7,6 +7,7 @@ import {
   trainingBands,
   paceTableFromFitness,
   resolveSessionPaces,
+  easyRunAdvice,
   bestEffort,
   derivedFitness,
   effortVdot,
@@ -162,6 +163,41 @@ describe("resolveSessionPaces", () => {
     expect(r.targetPace).toBeUndefined();
     expect(r.workPace).toBeUndefined();
     expect(r.band).toEqual(table.easy);
+  });
+});
+
+/* F2: people change from walking to running at about 8:13 /km, so an easy
+   band slower than that is part walking, and one past 10:00 /km all of it. */
+describe("easyRunAdvice", () => {
+  const table = (minutes: number) =>
+    paceTableFromFitness({
+      benchmark: { distanceM: 5000, timeS: minutes * 60 },
+      vdot: null,
+    })!;
+
+  it("offers walk breaks from a 34:00 5K, and goes by feel past 42:00", () => {
+    expect([20, 33, 34, 35, 42, 43, 45].map((m) => easyRunAdvice(table(m))))
+      // prettier-ignore
+      .toEqual([
+        "run",
+        "run",
+        "walk_breaks",
+        "walk_breaks",
+        "walk_breaks",
+        "by_feel",
+        "by_feel",
+      ]);
+    expect(easyRunAdvice(null)).toBe("run");
+  });
+
+  it("gives a run by feel no easy window, and keeps the others' paces", () => {
+    for (const type of ["easy", "long"] as const) {
+      expect(resolveSessionPaces(type, table(45))).toEqual({});
+      expect(resolveSessionPaces(type, table(34)).band).toEqual(table(34).easy);
+    }
+    expect(resolveSessionPaces("tempo", table(45)).targetPace).toBeGreaterThan(
+      0
+    );
   });
 });
 

@@ -3,11 +3,13 @@ import SectionLabel from "@/components/ui/SectionLabel";
 import SectionHeading from "@/components/ui/SectionHeading";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Button } from "@/components/ui/Button";
+import { cn } from "@/lib/utils";
 import { haptic } from "@/lib/haptic";
 import { paceBandLabel, paceLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import {
   benchmarkFromRaceTime,
+  easyRunAdvice,
   manualRunFitness,
   paceTableFromFitness,
   type RaceDistanceKey,
@@ -223,7 +225,12 @@ export default function RunFitnessSection({
                 and a pace is never cut. A range still wraps after its
                 dash where one row is too narrow for it. Wide-first. */}
             <div className="grid grid-cols-2 @max-[10em]:grid-cols-1 gap-2">
-              <PaceRow label="Easy" band={paceTable.easy} />
+              {/* F2: an easy band that could only be walked is not given. */}
+              {easyRunAdvice(paceTable) === "by_feel" ? (
+                <PaceRow label="Easy" words="By feel" />
+              ) : (
+                <PaceRow label="Easy" band={paceTable.easy} />
+              )}
               {/* Named for the sessions run at them (Run21 (2)): the
                   physiology names, threshold and VO2 max, are the "Coaches
                   also call this" line in each run's "Why this run". */}
@@ -319,24 +326,34 @@ function PaceRow({
   label,
   band,
   value,
+  words,
 }: {
   label: string;
   band?: [number, number];
   value?: number;
+  /** In the place of a pace. */
+  words?: string;
 }) {
   const unit = useDistanceUnit();
   return (
     <div className="rounded-lg bg-muted/50 px-3 py-2">
       <SectionLabel>{label}</SectionLabel>
-      <p className="text-sm font-semibold font-mono tabular-nums text-foreground">
-        {band
-          ? paceBandLabel(band, unit)
-          : value
-            ? /* `paceLabel` already appends the unit (runLabels.ts:66), so
+      <p
+        className={cn(
+          "text-sm font-semibold text-foreground",
+          !words && "font-mono tabular-nums"
+        )}
+      >
+        {words
+          ? words
+          : band
+            ? paceBandLabel(band, unit)
+            : value
+              ? /* `paceLabel` already appends the unit (runLabels.ts:66), so
                  the extra `paceUnitLabel` here printed it twice — the 10K
                  tile read "5:34/km/km". */
-              paceLabel(value, unit)
-            : "—"}
+                paceLabel(value, unit)
+              : "—"}
       </p>
     </div>
   );

@@ -353,6 +353,37 @@ export function planningEasyPaceSPerKm(
   return Number.isFinite(mid) && mid > 0 ? mid : null;
 }
 
+/**
+ * What an easy run asks of this runner (F2).
+ *
+ * People change from walking to running at about 2.0 m/s: 2.03 m/s
+ * (MacLeod 2014, doi 10.1123/jab.2013-0041, abstract), 8:13 /km. Where the
+ * quick end of someone's easy band is slower than that, part of their easy
+ * running is quicker to walk, so walk breaks belong to the run and it says
+ * so. One speed tells walking from running for only about half of runners
+ * (Chase 2023, doi 10.1016/j.humov.2023.103117, abstract), so it is a hint:
+ * the paces and the verdict stay.
+ *
+ * Past 10:00 /km at the quick end (a 5K slower than 42:00) the band can only
+ * be kept by walking, and "faster than easy" was said to anyone who ran. No
+ * easy pace is given or judged there, and being able to talk is the target.
+ * That line is a Tropos heuristic.
+ */
+export type EasyRunAdvice = "run" | "walk_breaks" | "by_feel";
+
+/** 2.03 m/s in seconds a km: the walk-to-run change (`easyRunAdvice`). */
+const WALK_TO_RUN_S = Math.round(1000 / 2.03);
+/** A Tropos heuristic (`easyRunAdvice`). */
+const EASY_BY_FEEL_S = 600;
+
+export function easyRunAdvice(
+  table: Pick<PaceTable, "easy"> | null | undefined
+): EasyRunAdvice {
+  const fastEdge = table?.easy[0] ?? 0;
+  if (fastEdge > EASY_BY_FEEL_S) return "by_feel";
+  return fastEdge > WALK_TO_RUN_S ? "walk_breaks" : "run";
+}
+
 /** Shared vdot resolution: stored vdot wins, else derive from the benchmark;
  *  null when neither is usable. `benchmark` is echoed back only when valid. */
 function resolveFitnessVdot(fitness: RunFitnessInput | null | undefined): {
@@ -523,8 +554,10 @@ export function resolveSessionPaces(
     case "long":
       // Easy/long stay distance-led (no enforced target pace today); expose the
       // band for guidance/display without setting a target that would trip
-      // pace alerts.
-      return { band: paceTable.easy };
+      // pace alerts. None for a runner whose easy running goes by feel (F2).
+      return easyRunAdvice(paceTable) === "by_feel"
+        ? {}
+        : { band: paceTable.easy };
     default:
       return {};
   }

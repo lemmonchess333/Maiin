@@ -29,7 +29,7 @@ import type { LayoffClass } from "@/features/program/layoffDetection";
 import type { DistanceUnit } from "./distanceUnits";
 import { PLAN_STARTS_HERE } from "./fellBehindPrompt";
 import { distanceLabel, paceBandLabel } from "./runLabels";
-import { trainingBands } from "./runPaces";
+import { easyRunAdvice, trainingBands } from "./runPaces";
 
 export type WeekOfferKind =
   "fell-behind" | "race-check" | "lighter-week" | "paces";
@@ -196,7 +196,10 @@ function pacesOffer(input: WeekOffersInput): WeekOffer | null {
   const paces = input.paces;
   if (!paces) return null;
   // The easy band, which every plan runs most: one number and what it was.
-  const to = trainingBands(paces.suggestedVdot).easy;
+  // F2: slow enough, an easy run goes by feel and has no band to name.
+  const next = trainingBands(paces.suggestedVdot);
+  const to = next.easy;
+  const byFeel = easyRunAdvice(next) === "by_feel";
   if (paces.direction === "first") {
     // Run24 (4): a runner with no confirmed paces has none to move from,
     // so the line says what their easy runs become and nothing else.
@@ -205,7 +208,9 @@ function pacesOffer(input: WeekOffersInput): WeekOffer | null {
       sport: "run",
       title: "Your training paces",
       reason: "Your best recent race, time trial or tempo gives you paces.",
-      change: `Easy runs become ${paceBandLabel(to, input.unit)}.`,
+      change: byFeel
+        ? "They set your faster runs. Easy runs go by feel."
+        : `Easy runs become ${paceBandLabel(to, input.unit)}.`,
       acceptLabel: "Set paces",
       route: null,
       routeFirst: false,
@@ -213,7 +218,11 @@ function pacesOffer(input: WeekOffersInput): WeekOffer | null {
       doneLine: "Training paces set.",
     };
   }
-  const from = trainingBands(paces.currentVdot).easy;
+  const before = trainingBands(paces.currentVdot);
+  const from =
+    easyRunAdvice(before) === "by_feel"
+      ? "by feel"
+      : paceBandLabel(before.easy, input.unit);
   const faster = paces.direction === "faster";
   return {
     kind: "paces",
@@ -222,7 +231,9 @@ function pacesOffer(input: WeekOffersInput): WeekOffer | null {
     reason: faster
       ? "You ran a recent race or tempo faster than your paces."
       : "Your recent races and tempos were slower than your paces.",
-    change: `Easy runs become ${paceBandLabel(to, input.unit)}, from ${paceBandLabel(from, input.unit)}.`,
+    change: byFeel
+      ? "They set your faster runs. Easy runs go by feel."
+      : `Easy runs become ${paceBandLabel(to, input.unit)}, from ${from}.`,
     acceptLabel: "Update paces",
     route: null,
     routeFirst: false,

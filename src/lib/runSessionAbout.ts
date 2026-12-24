@@ -13,6 +13,7 @@
  * (`alsoCalled`, Run21 (2)), so the other lines never need it.
  */
 import type { RacePaceWork } from "./racePace";
+import type { EasyRunAdvice } from "./runPaces";
 import {
   isRunWalkTemplateId,
   RUN_WALK_TEMPLATE_IDS,
@@ -137,20 +138,63 @@ const LONGER_EASY_MINUTES = 60;
    the surfaces that read both. */
 export { runSessionName } from "./runLabels";
 
-export function runSessionAbout(
-  template: Pick<RunTemplate, "id" | "type" | "estimatedDuration" | "config">,
+interface AboutOptions {
   /** The run's work at the goal race pace (`racePaceWorkFor`): it changes
    *  what the run is, how it feels and what to do when it won't come. */
-  {
-    racePace,
-    timedForNow = false,
-  }: {
-    racePace?: RacePaceWork | null;
-    /** C1: a first long run by time only until the person's pace is known
-     *  (`ScheduledRunDay.trainingBasis`, "timed"), not one for a race run
-     *  by time on feet. */
-    timedForNow?: boolean;
-  } = {}
+  racePace?: RacePaceWork | null;
+  /** What easy running asks of this runner (`easyRunAdvice`, F2): with walk
+   *  breaks, or by feel, on an easy or a long run. */
+  easyAdvice?: EasyRunAdvice;
+  /** C1: a first long run by time only until the person's pace is known
+   *  (`ScheduledRunDay.trainingBasis`, "timed"), not one for a race run
+   *  by time on feet. */
+  timedForNow?: boolean;
+}
+
+/** The line on the countdown before an easy or a long run (F2): short, as it
+ *  is up for three seconds. */
+export const WALK_BREAKS_AT_START = "Walk breaks are part of this run.";
+
+export function runSessionAbout(
+  template: Pick<RunTemplate, "id" | "type" | "estimatedDuration" | "config">,
+  options: AboutOptions = {}
+): RunSessionAbout {
+  const about = sessionAbout(template, options);
+  const { easyAdvice = "run" } = options;
+  const { config } = template;
+  if (
+    easyAdvice === "run" ||
+    (template.type !== "easy" && template.type !== "long") ||
+    isRunWalkTemplateId(template.id) ||
+    // Run by effort and time on feet, with walking in its words already.
+    config.timeOnFeet ||
+    config.backToBack
+  )
+    return about;
+  // The easy running of a session that has something quicker in it: its feel
+  // line names the quicker part, so the walk break goes where it says what
+  // to do.
+  if (config.racePaceBlocks || config.pickUps || config.strides)
+    return {
+      ...about,
+      ifWrong: `Can’t talk in full sentences on the easy running? Add a walk break. ${about.ifWrong}`,
+    };
+  return {
+    ...about,
+    feel:
+      easyAdvice === "by_feel"
+        ? "Easy, by feel. You should be able to talk the whole way."
+        : "Easy. If you can’t talk in full sentences, add a walk break.",
+    ifWrong:
+      template.type === "long"
+        ? "Walk breaks are part of this run. Take one before you need it. Finishing comfortably matters more than the pace."
+        : "Walk breaks are part of this run. Take one whenever talking gets hard, then run again.",
+  };
+}
+
+function sessionAbout(
+  template: Pick<RunTemplate, "id" | "type" | "estimatedDuration" | "config">,
+  { racePace, timedForNow = false }: AboutOptions
 ): RunSessionAbout {
   const { config } = template;
   if (template.type === "race" && (config.targetDistanceKm ?? 0) > 43) {

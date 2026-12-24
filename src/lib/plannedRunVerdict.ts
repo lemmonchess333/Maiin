@@ -41,6 +41,10 @@
  * feed the "Take this week easier?" nudge (A6). A typed distance sets no
  * pace record either (`isPaceEligible`).
  *
+ * Nor is an easy or a long run judged by pace for a runner whose easy band
+ * could only be walked (`easyRunAdvice`, F2): `resolveSessionPaces` gives
+ * them none, and the run went by feel.
+ *
  * A run started on a hot day (`RunConfig.hotDay`) is never judged slow:
  * heat slows running at the same effort (Ely 2007; El Helou 2012;
  * running-evidence.md §4.12), which says not to mark a hot day's run a

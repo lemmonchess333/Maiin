@@ -79,6 +79,22 @@ describe("plannedRunVerdict", () => {
     expect(verdict(planned("long_16k"), easy[0] - 60, 16000)).not.toBeNull();
   });
 
+  it("never calls running too fast where the easy window could only be walked (F2)", () => {
+    const from5k = (minutes: number, paceS: number, id = "easy_30") =>
+      verdict(planned(id), paceS, 6000, {
+        benchmark: { distanceM: 5000, timeS: minutes * 60 },
+        vdot: null,
+      });
+    // 9:00 /km, their own running speed.
+    expect(from5k(43, 540)).toBeNull();
+    expect(from5k(45, 540)).toBeNull();
+    expect(from5k(45, 540, "long_10k")).toBeNull();
+    // Right for a faster runner: a 35:00 5K out at 7:30 /km, and one of
+    // 34:00, who is offered walk breaks and keeps the verdict.
+    expect(from5k(35, 450)?.tone).toBe("easy-too-fast");
+    expect(from5k(34, 450)?.tone).toBe("easy-too-fast");
+  });
+
   it("calls a tempo well over its pace slow, and says so", () => {
     const v = verdict(planned("tempo_20"), tempoTarget + 30);
     expect(v?.tone).toBe("slow");
