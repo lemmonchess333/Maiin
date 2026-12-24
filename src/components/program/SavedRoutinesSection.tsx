@@ -132,7 +132,7 @@ export default function SavedRoutinesSection({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Bookmark
-              className="size-5 shrink-0 text-lifting-strong"
+              className="size-5 shrink-0 text-lifting"
               aria-hidden="true"
             />
             <SectionHeading>Saved routines</SectionHeading>
@@ -227,7 +227,7 @@ export default function SavedRoutinesSection({
                   style={{ background: dataColour("lifting", 0.08) }}
                   aria-hidden="true"
                 >
-                  <Play className="size-4 text-lifting-strong" />
+                  <Play className="size-4 text-lifting" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="line-clamp-2 text-balance text-sm font-semibold text-foreground">

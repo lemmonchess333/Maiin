@@ -43,7 +43,7 @@ export default function OfferRow({
           aria-hidden="true"
           className={cn(
             "size-5 shrink-0",
-            sport === "run" ? "text-running-strong" : "text-lifting-strong"
+            sport === "run" ? "text-running" : "text-lifting"
           )}
         />
         <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">
