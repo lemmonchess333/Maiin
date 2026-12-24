@@ -116,13 +116,6 @@ vi.mock("@/hooks/usePrivacyZones", () => ({
     confirmZones: async () => [],
   }),
 }));
-/* The league line reads its own group (its tests are the league's); here
-   it only has to be told where the finish is (Run30 call 2). */
-vi.mock("@/features/league/LeagueRiseLine", () => ({
-  default: ({ stage }: { stage: string }) => (
-    <span data-testid="league-line" data-stage={stage} />
-  ),
-}));
 const net = vi.hoisted(() => ({ online: true }));
 vi.mock("@/hooks/useOnlineStatus", () => ({
   useOnlineStatus: () => ({ isOnline: net.online }),
@@ -675,14 +668,14 @@ describe("RunSummary — Save", () => {
     ).toBeInTheDocument();
   });
 
-  it("saves cleanly without rendering a weekly league line", async () => {
+  it("saves without a weekly league line", async () => {
     renderUnsaved();
     await screen.findByRole("heading", { name: "Run done", level: 1 });
-    expect(screen.queryByTestId("league-line")).toBeNull();
+    expect(screen.queryByText(/league/i)).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: RUN.save }));
     await screen.findByRole("button", { name: RUN.done });
     expect(queued()).toHaveLength(1);
-    expect(screen.queryByTestId("league-line")).toBeNull();
+    expect(screen.queryByText(/league/i)).toBeNull();
   });
 
   it("counts a Watch run as one, with how much of it the heart rate covered", async () => {
@@ -2086,10 +2079,10 @@ describe("RunSummary — results", () => {
   });
 });
 
-describe("RunSummary — weekly league line pruned", () => {
-  it("keeps the saved run receipt calm without a weekly league line", async () => {
+describe("RunSummary — no weekly league line", () => {
+  it("keeps the saved run receipt calm: the league is on Together", async () => {
     renderSummary();
     await screen.findByText("Average pace");
-    expect(screen.queryByTestId("league-line")).toBeNull();
+    expect(screen.queryByText(/league/i)).toBeNull();
   });
 });

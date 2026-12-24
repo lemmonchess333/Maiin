@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
-  Heart,
   MessageCircle,
   UserPlus,
   UserCheck,
@@ -9,11 +8,12 @@ import {
   Users,
   HeartHandshake,
   ClipboardList,
-  Flame,
   Medal,
   CalendarClock,
   CalendarX,
+  type LucideIcon,
 } from "lucide-react";
+import { PropsIcon, type TroposIcon } from "@/components/icons/TroposIcons";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { Spinner } from "@/components/ui/Spinner";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -47,9 +47,9 @@ import { cn } from "@/lib/utils";
 
 const TYPE_ICON: Record<
   NotificationType,
-  { Icon: typeof Heart; color: string }
+  { Icon: LucideIcon | TroposIcon; color: string }
 > = {
-  kudos: { Icon: Heart, color: THEME.chrome.text },
+  kudos: { Icon: PropsIcon, color: THEME.chrome.text },
   comment: { Icon: MessageCircle, color: THEME.chrome.text },
   follow: { Icon: UserPlus, color: THEME.chrome.text },
   follow_request: { Icon: UserPlus, color: THEME.chrome.text },
@@ -66,7 +66,7 @@ const TYPE_ICON: Record<
   circle_handed_on: { Icon: Users, color: THEME.chrome.text },
   // SOC-P2g — space-post engagement, in neutral chrome like every other
   // social notification (coral is strictly reserved for running).
-  space_post_like: { Icon: Flame, color: THEME.chrome.text },
+  space_post_like: { Icon: PropsIcon, color: THEME.chrome.text },
   space_post_comment: { Icon: MessageCircle, color: THEME.chrome.text },
   invite_joined: { Icon: UserCheck, color: THEME.chrome.text },
   // Soc15 call 3: the league's result, in the chrome's colour as every

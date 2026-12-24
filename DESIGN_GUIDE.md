@@ -326,6 +326,7 @@ reference at `/dev/ui`):
   | A rest day                 | `RestIcon`                                                                                               |
   | Food; protein, carbs, fat  | `FoodIcon`; `ProteinIcon`, `CarbsIcon`, `FatIcon` (or `MACRO_ICON` in `macroIcons.ts`)                   |
   | Water, body weight, streak | `WaterIcon`, `BodyWeightIcon`, `StreakIcon` (`StreakFlame` for the number's flame)                       |
+  | Props (never a flame)      | `PropsIcon`, `filled` in the text colour once given                                                      |
   | AI only                    | lucide `Sparkles`                                                                                        |
   | Pro                        | lucide `Crown`                                                                                           |
   | A best; a favourite        | lucide `Trophy`; `Star`                                                                                  |

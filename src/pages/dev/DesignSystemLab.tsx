@@ -5,7 +5,6 @@ import {
   Bell,
   Dumbbell,
   EyeOff,
-  Flame,
   Info,
   Moon,
   Play,
@@ -16,6 +15,7 @@ import {
   Sun,
   Trash2,
 } from "lucide-react";
+import { StreakIcon } from "@/components/icons/TroposIcons";
 import Button from "@/components/ui/Button";
 import BackButton from "@/components/ui/BackButton";
 import IconButton from "@/components/ui/IconButton";
@@ -791,7 +791,7 @@ export default function DesignSystemLab() {
           <div className="flex items-center gap-2 text-small text-muted-foreground">
             <Activity className="size-4 text-running" aria-hidden="true" />
             <span>Running coral</span>
-            <Flame className="ml-2 size-4 text-streak" aria-hidden="true" />
+            <StreakIcon className="ml-2 size-4 text-streak" />
             <span>Streak orange</span>
           </div>
         </section>

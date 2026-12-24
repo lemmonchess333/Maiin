@@ -65,7 +65,6 @@ import { useMenuButton } from "../../hooks/useMenuButton";
 import { cn } from "@/lib/utils";
 import {
   MessageCircle,
-  Flame,
   Trophy,
   Mountain,
   Share,
@@ -79,7 +78,12 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "@/lib/toast";
-import { LiftIcon, RunIcon, StreakIcon } from "@/components/icons/TroposIcons";
+import {
+  LiftIcon,
+  PropsIcon,
+  RunIcon,
+  StreakIcon,
+} from "@/components/icons/TroposIcons";
 
 import MiniMuscleFigure, { hasMuscleFigure } from "./MiniMuscleFigure";
 import RouteScene from "./RouteScene";
@@ -205,16 +209,16 @@ function ActivityCard({
      count is written by the server and reaches the card only on the next
      feed read, so the card adds what it saw happen. */
   const [commentDelta, setCommentDelta] = useState(0);
-  const [flameAnimating, setFlameAnimating] = useState(false);
+  const [propsCelebrating, setPropsCelebrating] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [removed, setRemoved] = useState(false);
   const [kudosError, setKudosError] = useState(false);
-  // The flame's pulse ends on a timer; a card that goes away first clears
+  // The hand's pulse ends on a timer; a card that goes away first clears
   // it, so it never sets state on an unmounted card.
-  const flameTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const propsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
-      if (flameTimer.current) clearTimeout(flameTimer.current);
+      if (propsTimer.current) clearTimeout(propsTimer.current);
     },
     []
   );
@@ -291,9 +295,9 @@ function ActivityCard({
     setLiked(true);
     setKudosCount((c) => c + 1);
     // Animate
-    setFlameAnimating(true);
-    if (flameTimer.current) clearTimeout(flameTimer.current);
-    flameTimer.current = setTimeout(() => setFlameAnimating(false), 400);
+    setPropsCelebrating(true);
+    if (propsTimer.current) clearTimeout(propsTimer.current);
+    propsTimer.current = setTimeout(() => setPropsCelebrating(false), 400);
     haptic("light");
 
     try {
@@ -1303,20 +1307,19 @@ function ActivityCard({
               )}
             >
               <span className="relative inline-flex items-center justify-center">
-                {flameAnimating && (
+                {propsCelebrating && (
                   <span
                     aria-hidden="true"
                     data-props-halo=""
-                    className="pointer-events-none absolute inset-0 rounded-full border-2 border-achievement ds-props-halo"
+                    className="pointer-events-none absolute inset-0 rounded-full border-2 border-foreground ds-props-halo"
                   />
                 )}
-                <Flame
+                <PropsIcon
+                  filled={liked}
                   className={cn(
                     "size-5",
-                    liked
-                      ? "fill-current text-achievement-strong"
-                      : "text-muted-foreground",
-                    flameAnimating && "ds-props-pop"
+                    liked ? "text-foreground" : "text-muted-foreground",
+                    propsCelebrating && "ds-props-pop"
                   )}
                 />
               </span>
