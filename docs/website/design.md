@@ -222,8 +222,24 @@ Pro, 140 on the two sign-in pages and 96 elsewhere (React and the router are
 72 of each); fonts 60; first pictures 150 on a phone and 320 on a computer.
 Lower them as pages get lighter; raise one only with the reason.
 
-Lighthouse, mobile, on a laptop-class server with its throttling applied for
-real (LHTABLE)
+Lighthouse on 24 December 2026, mobile, two runs a page on the local Hosting
+build, with its slow network applied for real and no extra slowing of the
+processor. The machine was sharing four cores with other builds, and the
+same pages scored higher in a quieter hour, so read these as a floor:
+
+| Page            | Performance, busy | Performance, quieter | Largest paint, quieter |
+| --------------- | ----------------- | -------------------- | ---------------------- |
+| Home            | 75, 80            | 88 to 95             | 2.4 to 3.4 s           |
+| Pro             | 96, 97            | 98                   | 1.8 s                  |
+| Running         | 84, 93            | 94 to 96             | 2.4 to 2.7 s           |
+| Half marathon   | 88, 94            | 97 to 98             | 1.9 to 2.1 s           |
+| Food            | 87, 87            | 90 to 92             | 3.1 to 3.2 s           |
+| Pace calculator | 90, 93            | 96 to 97             | 2.1 to 2.3 s           |
+
+Accessibility, best practices and SEO were 100 on every run, and nothing
+moved. The aim was a largest paint of 1.8 s; only Pro reached it here.
+Measure the live site before tuning further: Hosting serves over HTTP/2 from
+near the visitor, and the backlog has the row.
 
 Home is 16,700 px tall on a phone and 14,300 on a computer, longer than the
 11,000 and 11,600 the design aimed for. `check:site` says so as a warning.
