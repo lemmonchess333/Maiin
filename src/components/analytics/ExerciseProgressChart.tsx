@@ -16,10 +16,8 @@ import { haptic } from "@/lib/haptic";
 export interface ExerciseProgressPoint {
   date: string;
   value: number;
-  // Whether this session was a new all-time best for the active metric.
-  // Drives a distinctive star-like dot so "here's where I PR'd" reads
-  // from a glance — the pattern Hevy + Caliber use on their per-exercise
-  // charts.
+  // Whether this session holds the all-time best for the active metric:
+  // the one gold point on the line.
   isPR: boolean;
 }
 
@@ -42,11 +40,10 @@ function formatValue(value: number, unit: string, spoken = false) {
   return `${number} ${unit === "reps" && value === 1 ? "rep" : unit}`;
 }
 
-// Custom dot factory: larger gold milestone marker for PR sessions, small dot
-// for regular ones. Recharts passes cx/cy already adjusted to the chart
+// Custom dot factory: one larger gold point on the standing best, a small
+// dot in the line's colour on the rest. Recharts passes cx/cy already adjusted to the chart
 // coordinate system, so the drawing code here is geometry-only.
 function dotRenderer(accent: string) {
-  const nonPrFill = `${accent}CC`; // slight transparency on normal dots
   return (props: {
     cx?: number;
     cy?: number;
@@ -55,28 +52,20 @@ function dotRenderer(accent: string) {
     const { cx, cy, payload } = props;
     if (cx == null || cy == null) return <g />;
     if (payload?.isPR) {
-      // Gold milestone ring — gold means a new best across Tropos (DS3).
+      // Gold means a best across Tropos (DS3). The ring is the page's own
+      // colour, which lifts the point off the line it sits on.
       return (
-        <g>
-          <circle
-            cx={cx}
-            cy={cy}
-            r={6.5}
-            fill="hsl(var(--achievement))"
-            opacity={0.22}
-          />
-          <circle
-            cx={cx}
-            cy={cy}
-            r={4}
-            fill="hsl(var(--achievement))"
-            stroke="hsl(var(--card))"
-            strokeWidth={1.5}
-          />
-        </g>
+        <circle
+          cx={cx}
+          cy={cy}
+          r={5}
+          fill="hsl(var(--achievement))"
+          stroke="hsl(var(--background))"
+          strokeWidth={1.5}
+        />
       );
     }
-    return <circle cx={cx} cy={cy} r={2.5} fill={nonPrFill} />;
+    return <circle cx={cx} cy={cy} r={3} fill={accent} />;
   };
 }
 
@@ -108,8 +97,8 @@ export default function ExerciseProgressChart({
 
   if (data.length === 0) {
     return (
-      <div className="h-40 flex items-center justify-center">
-        <p className="text-xs text-muted-foreground">
+      <div className="h-[200px] flex items-center justify-center">
+        <p className="text-sm text-muted-foreground">
           No sessions in this range
         </p>
       </div>
@@ -118,15 +107,15 @@ export default function ExerciseProgressChart({
 
   // Screen-reader summary. Recharts renders raw SVG with no built-in
   // accessible name, so VoiceOver users hit a silent rectangle without
-  // this. Includes session count, range, latest value, and PR count
+  // this. Includes session count, range, latest value, and the best
   // — enough to convey the trend without the visual.
-  const prCount = data.filter((d) => d.isPR).length;
+  const best = data.find((d) => d.isPR);
   const firstDate = formatDayMonth(new Date(data[0].date + "T12:00:00"));
   const lastDate = formatDayMonth(
     new Date(data[data.length - 1].date + "T12:00:00")
   );
   const latestValue = formatValue(data[data.length - 1].value, unit, true);
-  const ariaLabel = `Progression chart, ${metricLabel}. ${data.length} session${data.length === 1 ? "" : "s"} from ${firstDate} to ${lastDate}. Latest value: ${latestValue}. ${prCount} new best${prCount === 1 ? "" : "s"}.`;
+  const ariaLabel = `Progression chart, ${metricLabel}. ${data.length} session${data.length === 1 ? "" : "s"} from ${firstDate} to ${lastDate}. Latest value: ${latestValue}.${best ? ` Best: ${formatValue(best.value, unit, true)}, on ${formatDayMonth(new Date(best.date + "T12:00:00"))}.` : ""}`;
 
   const canScrub = data.length >= 2;
   const active =
@@ -179,8 +168,8 @@ export default function ExerciseProgressChart({
       data-no-page-swipe=""
       className={
         canScrub
-          ? "relative h-44 touch-pan-y select-none cursor-ew-resize"
-          : "relative h-44"
+          ? "relative h-[200px] touch-pan-y select-none cursor-ew-resize"
+          : "relative h-[200px]"
       }
       role="img"
       aria-label={ariaLabel}
@@ -234,11 +223,11 @@ export default function ExerciseProgressChart({
         </div>
       )}
 
-      <ResponsiveContainer width="100%" height={176}>
+      <ResponsiveContainer width="100%" height={200}>
         {/* `accessibilityLayer={false}`, because the wrapper above has
             already done this properly: it declares the graphic atomic
             with `role="img"` and gives it the full text alternative —
-            session count, range, latest value, PR count.
+            session count, range, latest value, best.
 
             Recharts 3 defaults the layer to TRUE, which puts
             `tabIndex="0"` and `role="application"` on the <svg> INSIDE
@@ -304,7 +293,7 @@ export default function ExerciseProgressChart({
             type="monotone"
             dataKey="value"
             stroke={accent}
-            strokeWidth={2}
+            strokeWidth={2.5}
             dot={DotFn}
             activeDot={{ r: 5 }}
             isAnimationActive={false}
