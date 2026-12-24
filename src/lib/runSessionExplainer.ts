@@ -299,7 +299,7 @@ export function runSessionExplainer(
   }
   // Easy family.
   if (isMediumLong) {
-    return "The week’s medium-long run: extra easy distance midweek, so the long run isn’t the whole week.";
+    return "A medium-long run: extra easy distance between your long runs, so the long run isn’t the whole week.";
   }
   if (isStrides) {
     return "Easy day with strides: relaxed 20-second accelerations that keep your speed. Not a hard session.";
@@ -366,7 +366,7 @@ function rollingSessionWhy(
   }
   if (!isEasyFamily) return null;
   if (MEDIUM_LONG_IDS.has(templateId))
-    return "The week’s medium-long run: extra easy running midweek, so the long run isn’t carrying the whole week.";
+    return "A medium-long run: extra easy running between your long runs, so the long run isn’t carrying the whole week.";
   if (templateId.endsWith("_strides"))
     return "Easy day with strides: relaxed 20-second accelerations keep leg speed awake at almost no cost. Not a hard session.";
   if (rolling.opening)

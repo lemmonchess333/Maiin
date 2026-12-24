@@ -138,17 +138,20 @@ const KNOWN_COACHING: Partial<Record<string, readonly string[]>> = {
      feet, each past the single-run guard (`spike`), as every race plan's
      rungs are; the week after each step-back climbs back over a quarter
      on the week before it (`volume-jump`) while it stays under Run24 (6)'s
-     15% over the last week that was not one; and on four runs a 3½-hour
-     long run is over half the week in most build weeks (`long-share`), the
-     price of an ultra on four days. Its two back-to-back weekends are the
-     pair the plan holds on purpose, which `back-to-back` leaves out. */
-  "trail-50k": ["long-share", "spike", "volume-jump"],
+     15% over the last week that was not one. B5 took its `long-share`: the
+     midweek run grew to 75 minutes, up to the week they run now. Its two
+     back-to-back weekends are the pair the plan holds on purpose, which
+     `back-to-back` leaves out. */
+  "trail-50k": ["spike", "volume-jump"],
   /* Run26 (2): a flat 100K on five runs. Its rungs, in kilometres in the
      rolling base and in time on feet in the block, each pass the
      single-run guard (`spike`). Its back-to-back weeks hold the
      medium-long under the hour where no weekday is clear of the weekend,
-     so Monday is not one more demanding day after it. */
-  "road-100k": ["spike"],
+     so Monday is not one more demanding day after it. B5's `volume-jump`:
+     its base weeks hold the 330 minutes they run now, so the week after a
+     cutback is over a quarter on it, as every race plan's are, and level
+     with the last week that was not one. */
+  "road-100k": ["spike", "volume-jump"],
   /* Eng1 call 3: a leg day that slides onto the long run's eve now gives
      the day to a lighter lift. The owner's season reorders from week 7,
      and its Romanian deadlift stall is gone from it. With calls 3, 4 and 9

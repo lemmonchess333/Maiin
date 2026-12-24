@@ -943,8 +943,9 @@ export default function RunPlanSettings({
     ]
   );
 
-  // B2: the runs a week of few minutes fits, under the days control.
-  const runDaysNote = runDaysForNowLine({
+  // B2: the runs a week of few minutes fits, under the days control. B5: or
+  // that a race plan's days can't hold the week they run now.
+  const runsForNow = runDaysForNowLine({
     runningBaseline:
       runMode === "race_prep" ? draftBaseline : saved.runningBaseline,
     runDays: weeklyRunDays,
@@ -953,6 +954,8 @@ export default function RunPlanSettings({
     recentRuns: recentRunsDone,
     newRunnerUntil,
   });
+  const runDaysNote =
+    runsForNow ?? (runMode === "race_prep" ? plannerState.runDaysHold : null);
 
   const raceDateInvalid =
     runMode === "race_prep" && (!raceTargetDate || raceTargetDate < today);

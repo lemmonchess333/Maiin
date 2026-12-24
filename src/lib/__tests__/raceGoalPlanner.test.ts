@@ -865,3 +865,53 @@ describe("raceTargetVerdict after a break (F3)", () => {
     expect(back.band).toBe(steady.band);
   });
 });
+
+/* B5: the setup and the plan editor both read the line from here, so its
+   number is the plan's own. */
+describe("getRaceGoalPlannerState — days that can't hold their week", () => {
+  const input = (
+    weeklyRunDays: number,
+    more: Partial<RaceGoalPlannerInput> = {}
+  ): RaceGoalPlannerInput => ({
+    ...base,
+    distance: "marathon",
+    targetDate: "2026-09-20",
+    weeklyRunDays,
+    weekSchedule: Array.from({ length: 7 }, (_, day) => ({
+      day,
+      type:
+        [0, 2, 4, 5, 1, 3, 6].indexOf(day) < weeklyRunDays
+          ? ("run" as const)
+          : ("rest" as const),
+    })),
+    easyPaceSPerKm: 295,
+    runningBaseline: {
+      version: 1,
+      experience: "regular",
+      weeklyMinutes: 465,
+      longestRunMinutes: 125,
+      confirmedAt: TODAY,
+      source: "self_reported",
+    },
+    ...more,
+  });
+
+  it("says so on four days, and nothing on seven", () => {
+    expect(getRaceGoalPlannerState(input(4)).runDaysHold).toMatch(
+      /^Four days hold about \d+ min a week\. Add a day to keep more of your 465\.$/
+    );
+    expect(getRaceGoalPlannerState(input(7)).runDaysHold).toBeNull();
+  });
+
+  it("says nothing where they asked for less", () => {
+    expect(
+      getRaceGoalPlannerState(
+        input(4, { tuning: { volume: "lighter", difficulty: "standard" } })
+      ).runDaysHold
+    ).toBeNull();
+    expect(
+      getRaceGoalPlannerState(input(4, { recentLayoff: "detrained" }))
+        .runDaysHold
+    ).toBeNull();
+  });
+});

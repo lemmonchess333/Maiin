@@ -1165,7 +1165,7 @@ export default function Onboarding() {
   // plan itself uses: a race typed here is the benchmark the save keeps.
   const easyPaceSPerKm = planningEasyPaceSPerKm(planRunFitness);
   // B2: the runs a week of few minutes fits, under the days control.
-  const runDaysNote = runDaysForNowLine({
+  const runsForNow = runDaysForNowLine({
     runningBaseline: planRunningBaseline,
     runDays: weeklyRunDays,
     today: currentDate,
@@ -1210,6 +1210,10 @@ export default function Onboarding() {
       easyPaceSPerKm,
     ]
   );
+  // B5: or that a race plan's days can't hold the week they run now.
+  const runDaysNote =
+    runsForNow ??
+    (draftRunMode === "race_prep" ? racePreview.runDaysHold : null);
   /* The name step is the last; the word filter loads from the first, and
      until it has, the name waits (valid false, nothing to say). */
   const wordFilter = useWordFilter();

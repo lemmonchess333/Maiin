@@ -13,10 +13,12 @@ import {
   runningClimb,
   type RunningBaseline,
 } from "@/features/program/runningBaseline";
+import { weekMinutesOf } from "@/features/program/sessionDose";
 import type { UserProfile } from "./auth";
 import { localWeekKey, parseLocalDate } from "./dateHelpers";
 import { planningEasyPaceSPerKm } from "./runPaces";
 import { statedPaceSPerKm } from "./sizingPace";
+import { RUN_TEMPLATES } from "./workoutTemplates";
 
 /** The day that joins next, by how many runs the week fits. */
 const NEXT_RUN: Record<number, string> = {
@@ -79,6 +81,44 @@ export function runDaysForNowLine(
   const fits = runsTheWeekFits(input);
   return fits < input.runDays && NEXT_RUN[fits]
     ? `Your week fits ${fits} runs for now. A ${NEXT_RUN[fits]} joins as your runs get longer.`
+    : null;
+}
+
+/** How far under a runner's own week a plan may peak before it is said: a
+ *  week is planned in runs of whole tiers. A Tropos heuristic. */
+const HOLDS_THEIR_WEEK = 0.95;
+const DAYS_IN_WORDS = ["", "", "Two", "Three", "Four", "Five", "Six"];
+
+/**
+ * B5: the line under setup's and the run plan editor's days control, for a
+ * regular runner whose days can't hold the week they run now, however far
+ * the plan builds: null where they can, on seven days, or where the person's
+ * own time limits or lighter volume are what holds it.
+ */
+export function runDaysHoldLine(input: {
+  runningBaseline: RunningBaseline | null | undefined;
+  runDays: number;
+  /** The plan's weeks before race week. */
+  weeks: readonly (readonly ScheduledRunDay[])[];
+  easyPaceSPerKm: number | null | undefined;
+}): string | null {
+  const { runningBaseline: start, runDays } = input;
+  const days = DAYS_IN_WORDS[runDays];
+  if (!isRunningBaseline(start) || start.experience !== "regular" || !days)
+    return null;
+  const most = Math.max(
+    0,
+    ...input.weeks.map((week) =>
+      week.reduce((sum, run) => {
+        const template = RUN_TEMPLATES.find((t) => t.id === run.templateId);
+        return (
+          sum + (template ? weekMinutesOf(template, input.easyPaceSPerKm) : 0)
+        );
+      }, 0)
+    )
+  );
+  return most > 0 && most < start.weeklyMinutes * HOLDS_THEIR_WEEK
+    ? `${days} days hold about ${Math.round(most / 5) * 5} min a week. Add a day to keep more of your ${start.weeklyMinutes}.`
     : null;
 }
 

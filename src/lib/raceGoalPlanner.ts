@@ -6,6 +6,7 @@ import {
   plannedRunMinutes,
   type RunTimeLimits,
 } from "@/features/program/runTimeLimits";
+import { runDaysHoldLine } from "./runDaysForNow";
 import { statedPaceSPerKm } from "@/lib/sizingPace";
 import { isTimedLongRun } from "@/lib/returnRunWhy";
 import {
@@ -431,6 +432,9 @@ export interface RaceGoalPlannerState {
    *  the race's plan reaches in the weeks left (`runwayFromStart`): the
    *  longest run each builds to before race week. Null when it can. */
   shortOfRace: { reaches: string; raceNeeds: string } | null;
+  /** B5: the line that says the run days can't hold the week they run now
+   *  (`runDaysHoldLine`); null where they can. */
+  runDaysHold: string | null;
   /** Post-race easy weeks (5k=1, 10k=2, half=3, marathon=4). */
   recoveryWeeks: number;
   compressed: boolean;
@@ -478,6 +482,7 @@ export function getRaceGoalPlannerState(
     runWalkWeeks: false,
     newRunnerNote: null,
     shortOfRace: null,
+    runDaysHold: null,
     recoveryWeeks,
     compressed: false,
     belowFloor: false,
@@ -776,6 +781,9 @@ export function getRaceGoalPlannerState(
     ctaLabel = "Save mostly-easy plan";
   }
 
+  const timeLimitedRuns = plan.weeks
+    .flat()
+    .filter((run) => run.timeLimit).length;
   return {
     status,
     weeksOut,
@@ -787,7 +795,7 @@ export function getRaceGoalPlannerState(
     recommendedRunDays,
     doubleDays,
     hardClashDays,
-    timeLimitedRuns: plan.weeks.flat().filter((run) => run.timeLimit).length,
+    timeLimitedRuns,
     firstWeekMinutes: week0.reduce((total, run) => {
       const template = RUN_TEMPLATES.find(
         (candidate) => candidate.id === run.templateId
@@ -814,6 +822,19 @@ export function getRaceGoalPlannerState(
         : null,
     }),
     shortOfRace,
+    runDaysHold:
+      plan.belowFloor ||
+      timeLimitedRuns > 0 ||
+      input.tuning?.volume === "lighter" ||
+      (input.recentLayoff ?? "none") !== "none" ||
+      comingBack
+        ? null
+        : runDaysHoldLine({
+            runningBaseline: input.runningBaseline,
+            runDays: weeklyRunDays,
+            weeks: plan.weeks.slice(0, -1),
+            easyPaceSPerKm: sizedAt,
+          }),
     recoveryWeeks,
     compressed: plan.compressed,
     belowFloor: plan.belowFloor,
