@@ -1416,7 +1416,7 @@ export default function FoodAnalyzer({
                   <Drawer.Title className="text-xl font-bold text-foreground line-clamp-2 text-balance">
                     {resultTitle}
                   </Drawer.Title>
-                  <p className="text-sm text-muted-foreground truncate">
+                  <p className="text-sm break-words text-muted-foreground">
                     {isBarcode
                       ? (activeResult.brand ?? "From its barcode")
                       : "AI estimate · check the portions"}
@@ -1472,7 +1472,7 @@ export default function FoodAnalyzer({
                   column and a remove button it cut off at "Grilled
                   chicken br…". */}
               {activeResult.items.length > 1 && (
-                <div className="space-y-2 border-t border-border/40 pt-3">
+                <div className="@container space-y-2 border-t border-border/40 pt-3">
                   {editedItems.map((item) => {
                     const i = item.index;
                     const itemCal = Math.round(
@@ -1521,14 +1521,17 @@ export default function FoodAnalyzer({
                           ease: EASE_OUT,
                           delay: Math.min(i, 6) * 0.05,
                         }}
-                        className="flex items-center gap-2"
+                        /* At larger text the controls drop under the name:
+                           beside them "Grilled chicken" was cut at "chick…"
+                           and its calories went altogether. */
+                        className="flex items-center gap-2 @max-[17em]:flex-wrap @max-[17em]:justify-end"
                         data-testid="scan-result-item"
                       >
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 @max-[17em]:basis-full">
                           <p className="line-clamp-2 text-sm font-medium break-words text-foreground">
                             {item.name}
                           </p>
-                          <p className="text-xs text-muted-foreground truncate">
+                          <p className="line-clamp-2 text-xs text-muted-foreground">
                             {item.portionSize}
                             {" · "}
                             {formatCalories(itemCal)} {CALORIE_UNIT}
