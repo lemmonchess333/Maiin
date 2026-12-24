@@ -201,6 +201,10 @@ export const WELCOME_BACK = {
 export const RUN_RETURN = {
   sheet: "Welcome back",
   easyRun: /^Start with an easy run/,
+  /** E2: a ladder's own next session, named in the button. */
+  session: /^Start Run-walk/,
+  stagesBack: /^Start a few stages back/,
+  leftOff: /^Where I left off/,
   notNow: "Not now",
 } as const;
 

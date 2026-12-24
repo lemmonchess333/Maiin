@@ -5,6 +5,7 @@ import {
   STARTER_RUNS_FOR_A_DONE_WEEK,
   STARTER_STAGES,
   starterStageCredit,
+  weekKeyAfter,
 } from "./starterPlan";
 import type { DatedRun } from "./layoffDetection";
 import { withMarkedRuns } from "./ranAllOfIt";
@@ -42,8 +43,12 @@ export interface StarterProgress {
    *  which the goal waits for. */
   needsYes: boolean;
   /** The stage is last week's again: the rollover kept it, so it began
-   *  in an earlier week (`stageStartedWeek`). */
+   *  in an earlier week (`stageStartedWeek`), or the runner asked to do it
+   *  again (E2). */
   repeated: boolean;
+  /** The runner asked to do this week again, so next week is this stage
+   *  whatever its runs come to (E2). */
+  repeating: boolean;
   /** The last stage's week is done: the goal is reached, though the
    *  rollover writes it as finished only once the week is over. */
   reached: boolean;
@@ -86,9 +91,11 @@ export function starterProgress(
     runsForTheStage: STARTER_RUNS_FOR_A_DONE_WEEK,
     needsYes: credit.needsYes,
     repeated:
-      goalLastWeek &&
-      !!plan.stageStartedWeek &&
-      plan.stageStartedWeek < weekKey,
+      (goalLastWeek &&
+        !!plan.stageStartedWeek &&
+        plan.stageStartedWeek < weekKey) ||
+      plan.repeatWeek === weekKeyAfter(weekKey, -1),
+    repeating: plan.repeatWeek === weekKey,
     reached: stage >= STARTER_STAGES && credit.doneOn !== null,
   };
 }

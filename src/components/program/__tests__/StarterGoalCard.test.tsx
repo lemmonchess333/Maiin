@@ -18,6 +18,7 @@ const progress = (p: Partial<StarterProgress> = {}): StarterProgress => ({
   runsForTheStage: 2,
   needsYes: false,
   repeated: false,
+  repeating: false,
   reached: false,
   ...p,
 });
@@ -53,6 +54,35 @@ describe("StarterGoalCard", () => {
     expect(
       screen.getByText("Same week again. Two full runs move you on.")
     ).toBeInTheDocument();
+  });
+
+  it("offers the week again, says when it is, and takes it back (E2)", () => {
+    const repeat = vi.fn();
+    const { rerender } = render(
+      <StarterGoalCard onAdjustWeek={vi.fn()} progress={progress()} />
+    );
+    expect(screen.queryByText("Repeat this week")).not.toBeInTheDocument();
+    rerender(
+      <StarterGoalCard
+        onAdjustWeek={vi.fn()}
+        repeat={repeat}
+        progress={progress()}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Repeat this week" }));
+    expect(repeat).toHaveBeenLastCalledWith(true);
+    rerender(
+      <StarterGoalCard
+        onAdjustWeek={vi.fn()}
+        repeat={repeat}
+        progress={progress({ runsThisStage: 2, repeating: true })}
+      />
+    );
+    expect(
+      screen.getByText("Next week is this stage again.")
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Move on instead" }));
+    expect(repeat).toHaveBeenLastCalledWith(false);
   });
 
   it("says what one full run leaves, with nothing about the one that didn't count", () => {

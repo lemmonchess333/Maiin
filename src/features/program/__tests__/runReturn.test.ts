@@ -16,7 +16,6 @@
 import { describe, it, expect } from "vitest";
 import {
   returnGap,
-  returnRunTemplateId,
   runningPlan,
   RETURN_RUN_TEMPLATE_ID,
   type RunningPlan,
@@ -369,45 +368,6 @@ describe("the easy run it offers", () => {
     const template = RUN_TEMPLATES.find((t) => t.id === RETURN_RUN_TEMPLATE_ID);
     expect(template?.type).toBe("easy");
     expect(template?.estimatedDuration).toBe(20);
-  });
-});
-
-/** A2: the sheet starts the run the plan's week starts with. */
-describe("returnRunTemplateId", () => {
-  const day = (n: number, templateId: string, over = {}) => ({
-    id: `${templateId}-${String(n)}`,
-    dayIndex: 0,
-    templateId,
-    type: "easy",
-    date: daysAfter(n),
-    weekKey: TODAY,
-    ...over,
-  });
-
-  it("is the first run left in the week, when it is an easy one", () => {
-    expect(
-      returnRunTemplateId([day(3, "easy_50"), day(1, "easy_30")], TODAY)
-    ).toBe("easy_30");
-    expect(
-      returnRunTemplateId(
-        [
-          day(1, "easy_30", { completed: true }),
-          day(2, "easy_40", { status: "skipped" }),
-          day(3, "tempo_20", { userOverride: "easy_50" }),
-        ],
-        TODAY
-      )
-    ).toBe("easy_50");
-  });
-
-  it("is the short easy run where the week starts with anything else, or has none left", () => {
-    expect(returnRunTemplateId([day(1, "long_10k")], TODAY)).toBe(
-      RETURN_RUN_TEMPLATE_ID
-    );
-    expect(
-      returnRunTemplateId([day(8, "easy_30", { weekKey: daysAfter(7) })], TODAY)
-    ).toBe(RETURN_RUN_TEMPLATE_ID);
-    expect(returnRunTemplateId(undefined, TODAY)).toBe(RETURN_RUN_TEMPLATE_ID);
   });
 });
 

@@ -157,6 +157,7 @@ function laidRunWeek(input: LayoutRunWeekInput): {
       stageStartedWeek: starter?.stageStartedWeek ?? starter?.stageWeekKey,
       today,
       prior: starter ? base?.runDays : undefined,
+      carry: starter,
     }));
   } else if (rollingGoal) {
     const from = plan?.rollingWeekKey ?? weekStart;

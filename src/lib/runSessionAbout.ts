@@ -174,11 +174,12 @@ export function runSessionAbout(
     };
   }
   if (isRunWalkTemplateId(template.id)) {
-    // The first week's has no week before it to swap in.
+    // The first has no session before it to repeat ("Repeat last session" on
+    // the day's page, E2).
     const swapBack =
       template.id === RUN_WALK_TEMPLATE_IDS[0]
         ? ""
-        : " Too much this week? You can swap in last week’s session for this day.";
+        : " Too much today? You can repeat the last session on this day instead.";
     // The last is one run, between the two walks (Run20 (5)).
     if (config.runWalk?.runSecs.length === 1) {
       return {

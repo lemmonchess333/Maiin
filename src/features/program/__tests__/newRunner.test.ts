@@ -790,7 +790,7 @@ describe("the run-walk ladder moves on the weeks done (Eng1 call 14)", () => {
     expect(runWalkStage(next(start, 2), moved.until)).toBe(2);
   });
 
-  it("steps back a stage on the third empty week in a row", () => {
+  it("steps back two stages on the third empty week in a row", () => {
     const twoDone = advanceRunWalk(
       begun,
       next(start, 2),
@@ -802,9 +802,40 @@ describe("the run-walk ladder moves on the weeks done (Eng1 call 14)", () => {
       next(start, 5),
       ranAllOn("2026-09-08", "2026-09-10", "2026-09-15", "2026-09-17")
     );
-    // Two weeks held at 3, then the third empty week steps it back to 2.
-    expect(runWalkStage(next(start, 5), away.until)).toBe(2);
-    expect(away.until).toBe(next(until, 4));
+    // Two weeks held at 3, then the third empty week steps it back to 1,
+    // and keeps the stage it left off at for the welcome back (E2).
+    expect(runWalkStage(next(start, 5), away.until)).toBe(1);
+    expect(away.until).toBe(next(until, 5));
+    expect(away.leftOff).toBe(3);
+    // Gone with the first run back.
+    const back = advanceRunWalk(away, next(start, 6), ranAllOn("2026-10-13"));
+    expect(runWalkStage(next(start, 6), back.until)).toBe(1);
+    expect(back.leftOff).toBeUndefined();
+  });
+
+  it("does a week again when asked, on the ladder and in the build (E2)", () => {
+    const done = ranAllOn("2026-09-08", "2026-09-10");
+    const asked = { ...begun, repeatWeek: start };
+    for (const runs of [done, [], null]) {
+      const held = advanceRunWalk(asked, next(start), runs);
+      expect(held).toEqual({
+        until: next(until),
+        stageStartedWeek: next(start),
+        weighedTo: next(start),
+      });
+      expect(runWalkStage(next(start), held.until)).toBe(1);
+    }
+    // The build's 25 minutes, its first week, and 25 again.
+    const building = {
+      until,
+      stageStartedWeek: until,
+      weighedTo: until,
+      repeatWeek: until,
+    };
+    expect(newRunnerBuildMinutes(until, building.until)).toBe(25);
+    const again = advanceRunWalk(building, next(until), []);
+    expect(newRunnerBuildMinutes(next(until), again.until)).toBe(25);
+    expect(newRunnerBuildMinutes(next(until, 2), again.until)).toBe(30);
   });
 
   it("weighs nothing when the runs couldn't be read, or once the weeks are over", () => {

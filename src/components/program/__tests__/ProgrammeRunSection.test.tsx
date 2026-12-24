@@ -264,6 +264,7 @@ function commonProps() {
     carryRunToMonday: vi.fn(async () => APPLIED),
     undoCarriedRun: vi.fn(async () => APPLIED),
     changeRunPause: vi.fn(async () => ({ status: "applied" as const })),
+    repeatRunWeek: vi.fn(async () => ({ status: "applied" as const })),
     applyEaseWeek: vi.fn(async () => 0),
     revertEaseWeek: vi.fn(async () => ({ ok: true })),
     // PR-J Q2 chunk B2: completeRunDay deleted; replaced by
@@ -2864,6 +2865,53 @@ describe("ProgrammeRunSection — the starter goal (Run9)", () => {
       screen.getByRole("button", { name: "Train for a 5K" })
     ).toBeInTheDocument();
     expect(screen.getByText("You’ve done it.")).toBeInTheDocument();
+  });
+
+  it("offers the week again after two hard runs or one stopped early (E2)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true });
+    vi.setSystemTime(
+      parseLocalDate(dayOfThisWeek(4)).getTime() + 12 * 3600 * 1000
+    );
+    const hard = (n: number) => ({
+      ...runOn(dayOfThisWeek(n)),
+      templateId: "run_walk_2",
+      relativeEffort: "harder",
+    });
+    const props = { ...commonProps(), profile: starterProfile() };
+    mockRecentRuns = [hard(0), hard(2)] as never;
+    const { unmount } = renderSection(props, starterState(2));
+    expect(screen.getByText("Repeat this week?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Repeat this week" }));
+    await waitFor(() => expect(props.repeatRunWeek).toHaveBeenCalledWith(true));
+    unmount();
+    // Closed, the goal's own card keeps it.
+    const closed = renderSection(props, starterState(2));
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText("Repeat this week?")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Repeat this week" })
+    ).toBeInTheDocument();
+    closed.unmount();
+    // Asked for: said, with the way back, and not offered again.
+    const asked = starterState(2);
+    asked.runPlan!.repeatWeek = thisWeek;
+    localStorage.clear();
+    const said = renderSection(props, asked);
+    expect(
+      screen.getByText("Next week is this stage again.")
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Repeat this week?")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Move on instead" }));
+    await waitFor(() =>
+      expect(props.repeatRunWeek).toHaveBeenLastCalledWith(false)
+    );
+    said.unmount();
+    mockRecentRuns = [{ ...runOn(dayOfThisWeek(1)), ranAll: "short" }] as never;
+    renderSection(props, starterState(2));
+    expect(
+      screen.getByText(/You stopped a run early this week/)
+    ).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("still says Done once the rollover has finished the goal", () => {

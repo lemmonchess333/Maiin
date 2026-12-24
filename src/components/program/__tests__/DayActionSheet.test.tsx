@@ -294,6 +294,66 @@ describe("DayActionSheet — planned run", () => {
     expect(metaLine()).not.toMatch(/\/km/);
   });
 
+  it("E2: offers the last session first, its own back, and the ladder's sessions before the rest", () => {
+    const weekKey = todayWeekKey();
+    const renderStage = (templateId: string) => {
+      const { profile, callbacks } = setup();
+      const runDay = makeRunDay({
+        id: "runday_ladder",
+        dayIndex: todayDow(),
+        date: todayKey(),
+        weekKey,
+        templateId,
+        status: "planned",
+      });
+      const view = render(
+        <DayActionSheet
+          open={true}
+          onClose={() => {}}
+          dateKey={todayKey()}
+          profile={{ ...profile, runMode: "starter" }}
+          programState={{
+            ...makeProgramState([runDay]),
+            runPlan: { mode: "starter", stage: 5, stageWeekKey: weekKey },
+          }}
+          claimMap={emptyClaimMap}
+          unclaimedByDate={emptyUnclaimed}
+          {...callbacks}
+        />
+      );
+      return { ...view, callbacks };
+    };
+    const own = renderStage("run_walk_5");
+    fireEvent.click(
+      screen.getByRole("button", { name: "Repeat last session" })
+    );
+    expect(own.callbacks.overrideRunDay).toHaveBeenCalledWith(
+      "runday_ladder",
+      "run_walk_4"
+    );
+    expect(document.body).toHaveTextContent(
+      "Run-walk 4 in place of Run-walk 5. It doesn’t count towards moving on."
+    );
+    const options = Array.from(document.querySelectorAll("option")).map(
+      (o) => o.value
+    );
+    expect(options.slice(0, 2)).toEqual(["run_walk_1", "run_walk_2"]);
+    expect(new Set(options).size).toBe(options.length);
+    own.unmount();
+    const swapped = renderStage("run_walk_4");
+    fireEvent.click(screen.getByRole("button", { name: "Back to Run-walk 5" }));
+    expect(swapped.callbacks.overrideRunDay).toHaveBeenCalledWith(
+      "runday_ladder",
+      "run_walk_5"
+    );
+    swapped.unmount();
+    // The first has nothing before it, and another run isn't the ladder's.
+    renderStage("easy_30");
+    expect(
+      screen.queryByRole("button", { name: "Repeat last session" })
+    ).toBeNull();
+  });
+
   // Run24 (4): no pace on a time trial; the run is how it is found.
   it.each(["time_trial_3k", "time_trial_5k"])(
     "Run24 (4): %s shows its time and no pace",

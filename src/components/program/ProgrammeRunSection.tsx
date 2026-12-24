@@ -168,7 +168,13 @@ import EaseWeekNudgeCard from "./EaseWeekNudgeCard";
 import {
   evaluateEaseWeekNudge,
   evaluatePostEaseBounce,
+  type EaseWeekNudgeInput,
 } from "@/lib/easeWeekNudge";
+import {
+  canRepeatWeek,
+  stoppedEarlyThisWeek,
+  weekRepeats,
+} from "@/features/program/ladderChoice";
 import {
   getLastShownAt,
   setLastShownAt,
@@ -321,6 +327,8 @@ interface ProgrammeRunSectionProps {
   realignRacePlan: () => Promise<RealignOutcome>;
   /** D3: say the race ahead will be run easy, or take that back. */
   setRaceEasy: (easy: boolean) => Promise<ProgramOutcome>;
+  /** E2: do this week again, or take that back. */
+  repeatRunWeek: (repeat: boolean) => Promise<ProgramOutcome>;
   /** Clears `pendingFellBehindPrompt` without a plan change — used by the
    *  in-tab "My race moved →" path before routing to the date editor. */
   dismissFellBehindPrompt: () => Promise<ProgramOutcome>;
@@ -384,6 +392,7 @@ export default function ProgrammeRunSection({
   realignRacePlan,
   dismissFellBehindPrompt,
   setRaceEasy,
+  repeatRunWeek,
   recentLayoff,
   recentRuns,
   lighterWeekNotice = null,
@@ -987,28 +996,43 @@ export default function ProgrammeRunSection({
     (currentMode === "race_prep" && !!raceGoal && !raceElapsed) ||
     currentMode === "rolling" ||
     currentMode === "starter";
-  const easeNudge = useMemo(
-    () =>
-      evaluateEaseWeekNudge({
-        hasRunPlan,
-        runs: coachingReady ? coachingRuns : [],
-        today: todayKeyDerivation,
-        // Never tell a tapering / racing / recovering runner to ease more.
-        phaseSuppressed:
-          inRecovery ||
-          recoveryEnded ||
-          raceCockpitVM?.phaseLabel === "Taper" ||
-          raceCockpitVM?.phaseLabel === "Race",
-        // Nothing left to ease this week ⇒ already eased (or no quality
-        // runs remain) — no persisted flag needed.
-        weekAlreadyEased:
-          planEasierWeek(runDays, todayKeyDerivation, newRunnerUntil, heldLong)
-            .length === 0,
-        fellBehindPending: contextualPrompt === "fell-behind",
-        dismissedWeekKey: getDismissedWeekKey(profile.uid),
-        lastShownAt: getLastShownAt(profile.uid),
-      }),
+  // E2: a new runner's week can be done again, where there is nothing to
+  // ease, and that is what the card offers them.
+  const repeats = weekRepeats(programState, todayKeyDerivation);
+  const canRepeat =
+    !repeats && canRepeatWeek(programState, profile, todayKeyDerivation);
+  const easeInput = useMemo(
+    (): EaseWeekNudgeInput => ({
+      hasRunPlan,
+      runs: coachingReady ? coachingRuns : [],
+      today: todayKeyDerivation,
+      // Never tell a tapering / racing / recovering runner to ease more.
+      phaseSuppressed:
+        inRecovery ||
+        recoveryEnded ||
+        raceCockpitVM?.phaseLabel === "Taper" ||
+        raceCockpitVM?.phaseLabel === "Race",
+      // Nothing left to ease this week ⇒ already eased (or no quality
+      // runs remain) — no persisted flag needed.
+      weekAlreadyEased:
+        repeats ||
+        planEasierWeek(runDays, todayKeyDerivation, newRunnerUntil, heldLong)
+          .length === 0,
+      canRepeat,
+      stoppedEarly: stoppedEarlyThisWeek(
+        savedRuns,
+        programState,
+        todayKeyDerivation
+      ),
+      fellBehindPending: contextualPrompt === "fell-behind",
+      dismissedWeekKey: getDismissedWeekKey(profile.uid),
+      lastShownAt: getLastShownAt(profile.uid),
+    }),
     [
+      repeats,
+      canRepeat,
+      savedRuns,
+      programState,
       hasRunPlan,
       coachingRuns,
       coachingReady,
@@ -1023,6 +1047,30 @@ export default function ProgrammeRunSection({
       profile.uid,
     ]
   );
+  const easeNudge = useMemo(
+    () => evaluateEaseWeekNudge(easeInput),
+    [easeInput]
+  );
+  // The starter goal's card keeps the offer once the notice has been closed
+  // or has had its turn.
+  const repeatOffered = useMemo(
+    () =>
+      canRepeat &&
+      evaluateEaseWeekNudge({
+        ...easeInput,
+        dismissedWeekKey: null,
+        lastShownAt: null,
+      }).show,
+    [canRepeat, easeInput]
+  );
+  const repeatWeek = async (repeat: boolean) => {
+    if ((await repeatRunWeek(repeat)).status !== "applied") return;
+    toast.success(
+      repeat
+        ? "Next week is this week again."
+        : "Next week moves on as planned."
+    );
+  };
   const dismissalScope = `${profile.uid}:${localWeekKey(parseLocalDate(todayKeyDerivation))}`;
   const easeNudgeVisible =
     easeNudge.show &&
@@ -1039,14 +1087,18 @@ export default function ProgrammeRunSection({
       ? easeNudge.harderCount
       : easeNudge.trigger === "short_sessions"
         ? easeNudge.shortCount
-        : easeNudge.slowCount;
+        : easeNudge.trigger === "stopped_early"
+          ? 0
+          : easeNudge.slowCount;
   const easeNudgeTotal = !easeNudge.show
     ? 0
     : easeNudge.trigger === "harder_ratings"
       ? easeNudge.ratedCount
       : easeNudge.trigger === "short_sessions"
         ? easeNudge.comparedCount
-        : easeNudge.judgedCount;
+        : easeNudge.trigger === "stopped_early"
+          ? 0
+          : easeNudge.judgedCount;
   // Record the 14-day cooldown + fire analytics the first render the card
   // is visible. The pure module treats "shown today" as still-showable
   // (sinceShown === 0), so writing the marker here never self-suppresses.
@@ -2508,6 +2560,11 @@ export default function ProgrammeRunSection({
           {starterView && (
             <StarterGoalCard
               progress={starterView}
+              repeat={
+                repeats || (repeatOffered && !easeNudgeVisible)
+                  ? (repeat) => void repeatWeek(repeat)
+                  : null
+              }
               onAdjustWeek={openAdjustWeek}
             />
           )}
@@ -2651,6 +2708,7 @@ export default function ProgrammeRunSection({
           {easeNudgeVisible && easeNudgeTrigger && (
             <EaseWeekNudgeCard
               trigger={easeNudgeTrigger}
+              repeat={canRepeat}
               count={easeNudgeCount}
               total={easeNudgeTotal}
               evidence={
@@ -2662,6 +2720,10 @@ export default function ProgrammeRunSection({
               onEase={() => {
                 haptic();
                 trackProgram("ease_week_nudge_applied");
+                if (canRepeat) {
+                  void repeatWeek(true);
+                  return;
+                }
                 setAdjustInitialIntent("easier");
                 setAdjustOpen(true);
               }}
@@ -2672,6 +2734,22 @@ export default function ProgrammeRunSection({
                 trackProgram("ease_week_nudge_dismissed");
               }}
             />
+          )}
+
+          {/* E2: the starter goal's own card says this for its plan. */}
+          {repeats && !starterView && (
+            <div className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl bg-muted/60 px-3.5 py-1">
+              <p className="py-2 text-sm text-foreground">
+                Next week is this week again.
+              </p>
+              <Button
+                variant="ghost"
+                className="-mx-3.5"
+                onClick={() => void repeatWeek(false)}
+              >
+                Move on instead
+              </Button>
+            </div>
           )}
 
           {allRunsDone && (

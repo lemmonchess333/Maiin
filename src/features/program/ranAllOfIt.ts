@@ -61,6 +61,8 @@ export function ranThatDay(run: DatedRun): boolean {
  * Whether a run counts for the ladder stage whose session is `sessionId`.
  *
  * - "Walked some" and "Stopped early" never do.
+ * - Nor does a run of an earlier session on the ladder, whatever its answer:
+ *   swapping one in is a way to go again, not a way on (E2).
  * - "Yes" does for a session off the ladder. For any other run it says the
  *   run had no walks in it, not that it was long enough, so the run must
  *   also last most of the stage's session.
@@ -71,10 +73,24 @@ export function ranThatDay(run: DatedRun): boolean {
 export function countsForLadder(run: DatedRun, sessionId: string): boolean {
   if (!ranThatDay(run)) return false;
   if (run.ranAll === "some" || run.ranAll === "short") return false;
+  if (isRunWalkTemplateId(run.templateId) && isEarlierSession(run, sessionId))
+    return false;
   if (run.ranAll === "all" && isRunWalkTemplateId(run.templateId)) return true;
   if (run.markedDone && run.ranAll !== "all") return false;
   const session = templateSeconds(sessionId);
   return session > 0 && (run.duration ?? 0) >= session * UNANSWERED_RUN_SHARE;
+}
+
+/** Whether a ladder run is from before the stage's session: its longest run
+ *  is shorter. The ladder's last session and the starter's first non-stop
+ *  one are both 20 minutes in one go, and count for each other. */
+function isEarlierSession(run: DatedRun, sessionId: string): boolean {
+  const longest = (id: string | undefined) =>
+    Math.max(
+      0,
+      ...(RUN_TEMPLATES.find((t) => t.id === id)?.config.runWalk?.runSecs ?? [])
+    );
+  return longest(run.templateId) < longest(sessionId);
 }
 
 function templateSeconds(id: string | undefined): number {

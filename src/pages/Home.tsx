@@ -15,7 +15,6 @@ import { useAuth } from "@/lib/auth";
 import { badgeShelfPath } from "@/lib/badgeShelfLink";
 import { useWorkouts } from "@/hooks/useWorkouts";
 import { useTrainingReturn } from "@/features/program/useTrainingReturn";
-import { returnRunTemplateId } from "@/features/program/runReturn";
 import {
   raceCheckDismissKey,
   raceLongRunCheck,
@@ -236,6 +235,7 @@ export default function Home() {
     dismissFellBehindPrompt,
     realignRacePlan,
     setRaceEasy,
+    returnToStage,
     easeBackIn,
     recentLayoff,
     recentRuns,
@@ -957,7 +957,6 @@ export default function Home() {
     eligible: runReturn.offer !== null && !runReturnDismissed,
     suppressedBy: ["fell-behind"],
   });
-  const returnRunId = returnRunTemplateId(programState?.runDays, todayKey);
   const closeRunReturn = () => {
     dismissRunReturn();
     runReturnSurface.dismiss();
@@ -1946,19 +1945,27 @@ export default function Home() {
           <RunReturnSheet
             open={runReturnSurface.active}
             onClose={closeRunReturn}
-            onEasyRun={() => {
+            profile={profile}
+            programState={programState}
+            todayKey={todayKey}
+            returnToStage={returnToStage}
+            onStart={(run) => {
               // Settled before the page goes, so the run back is not
               // greeted on the way home. Unlock speech inside the tap so
               // start-on-arrival audio cues work on iOS Safari.
               unlockSpeech();
               closeRunReturn();
               closePeek();
-              navigate(
-                `/run?template=${returnRunId}&${START_ON_ARRIVAL_PARAM}=1`
-              );
+              const params = new URLSearchParams({
+                template: run.templateId,
+                ...(run.scheduledRunId && {
+                  scheduledRunId: run.scheduledRunId,
+                }),
+                [START_ON_ARRIVAL_PARAM]: "1",
+              });
+              navigate(`/run?${params.toString()}`);
             }}
             daysAway={runReturn.daysAway}
-            templateId={returnRunId}
           />
         )}
         {runReturn.offer === "rebuild" && (

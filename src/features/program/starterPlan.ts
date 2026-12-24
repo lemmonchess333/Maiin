@@ -47,10 +47,21 @@ export const STARTER_RUNS_FOR_A_DONE_WEEK = 2;
 export const STARTER_MOST_RUNS_A_WEEK = 3;
 
 /**
- * Weeks in a row without a run after which the stage steps back one. A
+ * Weeks in a row without a run after which the stage steps back. A
  * shorter gap holds it: the week repeats until it is done.
  */
 export const STARTER_STEP_BACK_EMPTY_WEEKS = 3;
+
+/**
+ * How many stages a break that long steps back, unless the runner says
+ * otherwise (E2, `ladderChoice.ts`): two, the smallest "few". It was one,
+ * and nothing was said. A Tropos heuristic.
+ */
+export const LADDER_STAGES_BACK = 2;
+
+/** The stage a break steps back to from `stage`. */
+export const stageAfterBreak = (stage: number): number =>
+  Math.max(1, stage - LADDER_STAGES_BACK);
 
 /** A stage held to the ladder, 1 to `STARTER_STAGES`. */
 export function clampStarterStage(stage: number): number {
@@ -174,9 +185,11 @@ export type StarterStep =
  * progress. The last stage's done week finishes the goal, `on` the day it was
  * done. A week not done repeats the
  * stage, except that the week completing a gap of
- * `STARTER_STEP_BACK_EMPTY_WEEKS` with no run steps it back one: once for a
- * gap, however long it grows, and never below the first. A run that did not
- * count still fills its week.
+ * `STARTER_STEP_BACK_EMPTY_WEEKS` with no run steps it back
+ * (`stageAfterBreak`): once for a gap, however long it grows, and never below
+ * the first. A run that did not count still fills its week. A stage that
+ * began inside the gap, `stageStartedWeek`, is one the runner chose on coming
+ * back (E2), and holds.
  *
  * `runs` null means the runs could not be read: the stage holds, rather
  * than be weighed against a week that looks empty and isn't.
@@ -189,7 +202,7 @@ export function nextStarterStage(
   stage: number,
   weekLeft: string,
   runs: readonly DatedRun[] | null,
-  stageStartedWeek: string = weekLeft
+  stageStartedWeek?: string
 ): StarterStep {
   const current = clampStarterStage(stage);
   if (!runs) return { finished: false, stage: current };
@@ -208,11 +221,35 @@ export function nextStarterStage(
     run.date && ranThatDay(run) ? [run.date] : []
   );
   if (
-    emptyWeeksEndingWith(runDays, weekLeft) === STARTER_STEP_BACK_EMPTY_WEEKS
+    emptyWeeksEndingWith(runDays, weekLeft) === STARTER_STEP_BACK_EMPTY_WEEKS &&
+    (!stageStartedWeek ||
+      stageStartedWeek <=
+        weekKeyAfter(weekLeft, 1 - STARTER_STEP_BACK_EMPTY_WEEKS))
   ) {
-    return { finished: false, stage: Math.max(1, current - 1) };
+    return { finished: false, stage: stageAfterBreak(current) };
   }
   return { finished: false, stage: current };
+}
+
+/**
+ * The stage a break stepped the ladder back from, kept so the welcome back
+ * can offer it ("Where I left off", E2), after the week starting `weekLeft`:
+ * `stage` when that week stepped it back to `next`, else the one kept
+ * (`leftOff`) until a run is done or the ladder moves.
+ */
+export function leftOffAfterWeek(
+  stage: number,
+  next: number,
+  leftOff: number | undefined,
+  weekLeft: string,
+  runs: readonly DatedRun[] | null
+): number | undefined {
+  if (next < stage) return stage;
+  if (next > stage) return undefined;
+  const ran = (runs ?? []).flatMap((run) =>
+    run.date && ranThatDay(run) ? [run.date] : []
+  );
+  return runsInWeek(ran, weekLeft) > 0 ? undefined : leftOff;
 }
 
 /**

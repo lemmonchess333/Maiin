@@ -70,7 +70,7 @@ describe("runSessionAbout", () => {
     );
   });
 
-  it("says the last run-walk is one run, and the first has no week before it", () => {
+  it("says the last run-walk is one run, and the first has no session before it", () => {
     // Run-walk 6 is one 20-minute run between the walks (Run20 (5)).
     const last = about("run_walk_6");
     expect(last.what).toBe(
@@ -82,9 +82,9 @@ describe("runSessionAbout", () => {
       /easy runs of 10 minutes and 8 minutes with a 2-minute walk between/
     );
     // Run-walk 1 is the first week's: there is no last week's to swap in.
-    expect(about("run_walk_1").ifWrong).not.toMatch(/last week/);
+    expect(about("run_walk_1").ifWrong).not.toMatch(/last session/);
     expect(about("run_walk_1").ifWrong).toMatch(/start the walk early/);
-    expect(last.ifWrong).toMatch(/last week’s session/);
+    expect(last.ifWrong).toMatch(/repeat the last session/);
   });
 
   it("says each thing once: the plan's reason repeats none of the other lines", () => {
@@ -170,7 +170,7 @@ describe("runSessionAbout", () => {
   it("offers a way through when it feels wrong, not a verdict", () => {
     expect(about("easy_30").ifWrong).toMatch(/walk for a minute/);
     expect(about("4x1k").ifWrong).toMatch(/One fewer rep is still the session/);
-    expect(about("run_walk_2").ifWrong).toMatch(/last week’s session/);
+    expect(about("run_walk_2").ifWrong).toMatch(/repeat the last session/);
     for (const t of RUN_TEMPLATES) {
       expect(runSessionAbout(t).ifWrong, t.id).not.toMatch(
         /fail|bad|should have/i

@@ -136,6 +136,8 @@ import { getWeeklyRunTarget } from "@/lib/scheduleUtils";
 import { hasCurrentHealthConsent } from "@/lib/healthConsent";
 import { PAUSE_REFUSED } from "@/lib/runPause";
 import { changedPause, type RunPauseChange } from "./runPauseChange";
+import { withWeekRepeated, type ReturnStage } from "./ladderChoice";
+import { withReturnStage } from "./ladderReturn";
 
 /** Per-set record from an active WorkoutSession run. */
 export interface CompletedSetLog {
@@ -3934,6 +3936,61 @@ export function useProgram() {
     [programState, profile, saveProgram]
   );
 
+  /**
+   * E2: do this week again, or take that back. The week's runs stay as they
+   * are; the rollover holds the next one (`ladderChoice.ts`).
+   */
+  const repeatRunWeek = useCallback(
+    async (repeat: boolean): Promise<ProgramOutcome> => {
+      if (!programState || !profile) return FAILED;
+      try {
+        const saved = await saveProgram((base) =>
+          withWeekRepeated(base, profile, localDateString(), repeat)
+        );
+        return saved
+          ? APPLIED
+          : declineWithReason(
+              "Couldn’t repeat this week.",
+              "Open your plan again, then try once more."
+            );
+      } catch {
+        // saveProgram has already said what went wrong.
+        return FAILED;
+      }
+    },
+    [programState, profile, saveProgram]
+  );
+
+  /**
+   * E2: after three weeks away, start a few stages back or where they left
+   * off, this week's runs built again from today (`ladderReturn.ts`).
+   */
+  const returnToStage = useCallback(
+    async (choice: ReturnStage, daysAway: number): Promise<ProgramOutcome> => {
+      if (!programState || !profile) return FAILED;
+      const read = await resolveLayoff();
+      try {
+        const saved = await saveProgram((base) =>
+          withReturnStage(base, profile, choice, daysAway, {
+            today: localDateString(),
+            recentLayoff: read.layoff,
+            recentRuns: read.runs,
+          })
+        );
+        return saved
+          ? APPLIED
+          : declineWithReason(
+              "Couldn’t change your stage.",
+              "Open your plan again, then try once more."
+            );
+      } catch {
+        // saveProgram has already said what went wrong.
+        return FAILED;
+      }
+    },
+    [programState, profile, saveProgram, resolveLayoff]
+  );
+
   // Week navigation
   const viewWeek = useCallback((historyIndex: number | null) => {
     setViewingHistoryIndex(historyIndex);
@@ -4009,6 +4066,8 @@ export function useProgram() {
     revertCrowdedWeek,
     changeRunPause,
     setRaceEasy,
+    repeatRunWeek,
+    returnToStage,
     realignRacePlan,
     /** Run15 packet — exposed so the FellBehindSheet copy can match the
      *  plan realign will actually produce (the answer to the same read

@@ -155,7 +155,10 @@ export type ReturnChoice =
   | "easy_race"
   | "skip_race"
   /** D3: "Plan for three?", taken. */
-  | "plan_days";
+  | "plan_days"
+  /** E2: after three weeks away, a few stages back or where they left off. */
+  | "stages_back"
+  | "left_off";
 
 export interface LifecycleEventMetadata {
   /** auth_screen_viewed: which signed-out screen was shown. `save_plan` is

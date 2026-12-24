@@ -65,8 +65,9 @@ function withoutRunUndo(state: ProgramState): ProgramState {
 
 /** The week built again from today as the plan alone has it, whatever its
  *  kind: a race's recovery and a starter goal are laid as a change of
- *  layout lays them. */
-function rebuilt(
+ *  layout lays them. A stage chosen on coming back is written the same way
+ *  (`ladderChoice.ts`). */
+export function rebuiltPlan(
   state: ProgramState,
   profile: UserProfile,
   { today, recentLayoff, recentRuns }: PauseReading
@@ -139,15 +140,22 @@ export function pausedPlan(
   const open: ProgramState = { ...state, runPlan: withoutPause(plan) };
   // Runs that were off are built again before they are eased; eased ones
   // are eased from what the plan had.
-  const base = before ? rebuilt(open, profile, reading) : open;
+  const base = before ? rebuiltPlan(open, profile, reading) : open;
   if (!base) return null;
   // A starter goal's own stages are the run and walk ladder: it starts them
   // again.
   if (kind === "ladder" && plan.mode === "starter") {
-    const restarted = rebuilt(
+    const restarted = rebuiltPlan(
       {
         ...open,
-        runPlan: { ...open.runPlan!, stage: 1, stageStartedWeek: thisWeek },
+        runPlan: {
+          ...open.runPlan!,
+          stage: 1,
+          stageStartedWeek: thisWeek,
+          // A new start: no week to do again, and no stage to go back to.
+          repeatWeek: undefined,
+          leftOff: undefined,
+        },
       },
       profile,
       reading
@@ -178,7 +186,7 @@ export function betterPlan(
   if (!pause || !inItsWeek(state, reading.today) || !reading.recentRuns)
     return null;
   const { today, recentRuns } = reading;
-  return rebuilt(
+  return rebuiltPlan(
     {
       ...state,
       runPlan: {

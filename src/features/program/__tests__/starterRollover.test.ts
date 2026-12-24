@@ -374,7 +374,7 @@ describe("rolling a starter plan over", () => {
     expect(rolled.starterFinishedOn).toBeUndefined();
   });
 
-  it("weighs each week of a gap, stepping back one as it reaches three weeks", () => {
+  it("weighs each week of a gap, stepping back two as it reaches three weeks", () => {
     // Runs in the week before W0, then none for four weeks.
     const before = ranOn(shift(W0, -6), shift(W0, -4));
     const today = week(4);
@@ -382,8 +382,10 @@ describe("rolling a starter plan over", () => {
       rollRunWeeks(starterState(5, W0), profile, today, "none", before)
     );
     expect(rolled.weeks).toBe(4);
-    expect(rolled.state.runPlan).toEqual(starterRunPlan(4, week(4), week(3)));
-    expect(rolled.state.runDays?.[0]?.templateId).toBe("run_walk_4");
+    expect(rolled.state.runPlan).toEqual(
+      starterRunPlan(3, week(4), week(3), { leftOff: 5 })
+    );
+    expect(rolled.state.runDays?.[0]?.templateId).toBe("run_walk_3");
   });
 
   it("starts on next week's runs when none of this week's are left", () => {

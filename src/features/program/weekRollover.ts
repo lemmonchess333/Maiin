@@ -100,7 +100,11 @@ import {
   type RunTuning,
   heldOverPlannedWeek,
 } from "./runScheduler";
-import { clampStarterStage, nextStarterStage } from "./starterPlan";
+import {
+  clampStarterStage,
+  leftOffAfterWeek,
+  nextStarterStage,
+} from "./starterPlan";
 import { withMarkedRuns } from "./ranAllOfIt";
 import {
   backFromPause,
@@ -110,7 +114,11 @@ import {
   withoutPause,
 } from "./pausedRunWeek";
 import { runsAreOff } from "@/lib/runPause";
-import { starterRunPlan, starterWeekFrom } from "./starterWeek";
+import {
+  starterRunPlan,
+  starterWeekFrom,
+  type StarterCarry,
+} from "./starterWeek";
 import { raceBlockWeek, type RaceBlockWeek } from "./weekPrescription";
 import {
   regenerateRollingPlan,
@@ -575,9 +583,13 @@ function nextStarterWeek(
   const stage = current.runPlan?.stage ?? 1;
   const weekLeft = runWeekKeyOf(current);
   const startedWeek = current.runPlan?.stageStartedWeek ?? weekLeft;
-  const step = weekLeft
-    ? nextStarterStage(stage, weekLeft, recentRuns, startedWeek ?? weekLeft)
-    : { finished: false as const, stage: clampStarterStage(stage) };
+  // E2: the week the runner asked to do again. Its stage is held, and
+  // counts from the week moved into.
+  const repeats = !!weekLeft && current.runPlan?.repeatWeek === weekLeft;
+  const step =
+    weekLeft && !repeats
+      ? nextStarterStage(stage, weekLeft, recentRuns, startedWeek ?? weekLeft)
+      : { finished: false as const, stage: clampStarterStage(stage) };
   if (step.finished) {
     return {
       runDays: [],
@@ -587,13 +599,27 @@ function nextStarterWeek(
     };
   }
   const stageStartedWeek =
-    step.stage === stage ? (startedWeek ?? undefined) : undefined;
+    step.stage === stage && !repeats ? (startedWeek ?? undefined) : undefined;
+  const carry: StarterCarry = repeats
+    ? { repeatWeek: weekLeft }
+    : {
+        leftOff: weekLeft
+          ? leftOffAfterWeek(
+              clampStarterStage(stage),
+              step.stage,
+              current.runPlan?.leftOff,
+              weekLeft,
+              recentRuns
+            )
+          : undefined,
+      };
   const week = next.plannedFrom
     ? starterWeekFrom({
         weekSchedule,
         stage: step.stage,
         stageStartedWeek,
         today: next.plannedFrom,
+        carry,
       })
     : {
         runDays: scheduleStarterWeek({
@@ -601,7 +627,12 @@ function nextStarterWeek(
           weekStart: next.weekStart,
           stage: step.stage,
         }),
-        runPlan: starterRunPlan(step.stage, next.weekStart, stageStartedWeek),
+        runPlan: starterRunPlan(
+          step.stage,
+          next.weekStart,
+          stageStartedWeek,
+          carry
+        ),
       };
   return { ...week, raceBlock: null };
 }

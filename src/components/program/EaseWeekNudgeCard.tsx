@@ -16,7 +16,10 @@ type ShortSessions = Extract<
   { trigger: "short_sessions" }
 >;
 interface Props {
-  trigger: "harder_ratings" | "pace_misses" | "short_sessions";
+  trigger: Extract<EaseWeekNudgeResult, { show: true }>["trigger"];
+  /** E2: the week can be done again, which the card offers in place of an
+   *  easier one. */
+  repeat?: boolean;
   count: number;
   total: number;
   evidence?: ShortSessions["evidence"];
@@ -25,9 +28,11 @@ interface Props {
   onDismiss: () => void;
 }
 
-/** Evidence-first suggestion. Only the existing preview's Apply changes a plan. */
+/** Evidence-first suggestion. An easier week changes nothing until its
+ *  preview's Apply; a repeat says beside its button what it does. */
 export default function EaseWeekNudgeCard({
   trigger,
+  repeat = false,
   count,
   total,
   evidence,
@@ -45,7 +50,7 @@ export default function EaseWeekNudgeCard({
         />
         <div className="flex-1 min-w-0 pr-9">
           <p className="text-sm font-semibold text-foreground">
-            Take this week easier?
+            {repeat ? "Repeat this week?" : "Take this week easier?"}
           </p>
           <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
             {trigger === "harder_ratings" ? (
@@ -61,6 +66,8 @@ export default function EaseWeekNudgeCard({
                 last <span className="font-mono tabular-nums">{total}</span>{" "}
                 judged tempo sessions were slower than their pace window.
               </>
+            ) : trigger === "stopped_early" ? (
+              "You stopped a run early this week."
             ) : (
               <>
                 <span className="font-mono tabular-nums">{count}</span> of your
@@ -69,6 +76,7 @@ export default function EaseWeekNudgeCard({
                 Time, conditions or tiredness could all play a part.
               </>
             )}
+            {repeat && " Next week can be the same runs again."}
           </p>
         </div>
       </div>
@@ -80,7 +88,7 @@ export default function EaseWeekNudgeCard({
       />
       <div className="mt-2 flex flex-wrap gap-1">
         <Button variant="sport-tinted" onClick={onEase}>
-          Review easier week
+          {repeat ? "Repeat this week" : "Review easier week"}
         </Button>
         {evidence?.length ? (
           <Button

@@ -103,6 +103,7 @@ import { earlierRunToPair, type SavedRunDoc } from "@/lib/runClaims";
 import type { UserProfile } from "@/lib/auth";
 import type { RollingSessionContext } from "@/features/program/rollingWeeksAhead";
 import type { ManualMark, ProgramState } from "@/features/program/programTypes";
+import { ladderPlace, sessionBefore } from "@/features/program/ladderChoice";
 import {
   asksRanAll,
   RAN_ALL_OPTIONS,
@@ -340,6 +341,34 @@ export default function DayActionContent({
         (t) => t.id === (run.runDay?.userOverride || run.runDay?.templateId)
       )
     : null;
+  // E2: on a ladder of stages, the session before the plan's own, one tap
+  // away, and the ladder's sessions first in the list under it.
+  const ladder = ladderPlace(
+    programState,
+    profile,
+    run.runDay?.weekKey ?? localWeekKey(parseLocalDate(dateKey))
+  );
+  const ownSession = ladder?.sessions[ladder.stage - 1] ?? null;
+  const lastSession = sessionBefore(ladder);
+  const repeatsLast = !!lastSession && selectedRunTemplate?.id === lastSession;
+  const lastSessionTo =
+    run.isStartable && lastSession
+      ? selectedRunTemplate?.id === ownSession
+        ? lastSession
+        : repeatsLast
+          ? ownSession
+          : null
+      : null;
+  const nameOf = (id: string | null) =>
+    RUN_TEMPLATES.find((t) => t.id === id)?.name ?? "";
+  const swapTemplates = [
+    ...(ladder?.sessions ?? []).flatMap(
+      (id) => RUN_TEMPLATES.find((t) => t.id === id) ?? []
+    ),
+    ...RUN_TEMPLATES.filter(
+      (t) => t.type !== "race" && !ladder?.sessions.includes(t.id)
+    ),
+  ];
   // Run21 (2): a long run that finishes at race pace says so, by the
   // launch's own gate.
   const selectedRacePace = racePaceWorkFor(
@@ -646,6 +675,30 @@ export default function DayActionContent({
               under the updated LEGAL_TRANSITIONS). No
               intermediate status is needed. */}
           <>
+            {lastSessionTo && (
+              <div className="space-y-1">
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  disabled={pending}
+                  onClick={() =>
+                    overrideRunDay(
+                      run.runDay!.id ?? run.runDay!.dayIndex,
+                      lastSessionTo
+                    )
+                  }
+                >
+                  {repeatsLast
+                    ? `Back to ${nameOf(ownSession)}`
+                    : "Repeat last session"}
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  {repeatsLast
+                    ? `${nameOf(lastSession)} again doesn’t count towards moving on.`
+                    : `${nameOf(lastSession)} in place of ${nameOf(ownSession)}. It doesn’t count towards moving on.`}
+                </p>
+              </div>
+            )}
             {/* Template swap — enabled only when startable AND not a
                 race. RUN-RACE-GUARD-01: a race's template is locked so
                 its identity can't be swapped away and completed as an
@@ -670,10 +723,7 @@ export default function DayActionContent({
                       : `${run.status} · template locked`
                 }
               >
-                {(isRaceTemplate
-                  ? RUN_TEMPLATES
-                  : RUN_TEMPLATES.filter((t) => t.type !== "race")
-                ).map((t) => (
+                {(isRaceTemplate ? RUN_TEMPLATES : swapTemplates).map((t) => (
                   <option key={t.id} value={t.id}>
                     {runTemplateName(t.name, unit)} ({t.type})
                   </option>

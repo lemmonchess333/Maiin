@@ -1214,6 +1214,7 @@ function buildRunPlan(
       today: input.currentDate,
       prior:
         existing?.mode === "starter" ? input.existingState?.runDays : undefined,
+      carry: existing?.mode === "starter" ? existing : undefined,
     });
   }
 

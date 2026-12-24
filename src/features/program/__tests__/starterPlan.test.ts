@@ -183,12 +183,12 @@ describe("moving a starter on a week", () => {
     });
   });
 
-  it("steps back one stage once a gap reaches three weeks, and only once", () => {
+  it("steps back two stages once a gap reaches three weeks, and only once", () => {
     const lastRuns = ranAllOn("2026-09-21", "2026-09-24");
     // W2, W3 and W4 empty: the gap reaches three weeks as W4 is left.
     expect(nextStarterStage(5, W4, lastRuns)).toEqual({
       finished: false,
-      stage: 4,
+      stage: 3,
     });
     // The gap goes on: no further step back for it.
     expect(nextStarterStage(4, W5, lastRuns)).toEqual({
@@ -201,8 +201,25 @@ describe("moving a starter on a week", () => {
     });
   });
 
+  it("holds a stage that began inside the gap: it was chosen on coming back (E2)", () => {
+    const lastRuns = ranAllOn("2026-09-21", "2026-09-24");
+    expect(nextStarterStage(5, W4, lastRuns, W3)).toEqual({
+      finished: false,
+      stage: 5,
+    });
+    // Begun before the gap, it steps back.
+    expect(nextStarterStage(5, W4, lastRuns, W2)).toEqual({
+      finished: false,
+      stage: 3,
+    });
+  });
+
   it("never steps back below the first stage", () => {
     expect(nextStarterStage(1, W4, [])).toEqual({ finished: false, stage: 1 });
+    expect(nextStarterStage(2, W3, ranAllOn("2026-09-15"))).toEqual({
+      finished: false,
+      stage: 1,
+    });
     expect(nextStarterStage(1, W4, ranAllOn("2026-09-15"))).toEqual({
       finished: false,
       stage: 1,

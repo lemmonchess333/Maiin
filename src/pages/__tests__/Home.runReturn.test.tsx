@@ -454,6 +454,34 @@ describe("Home — a free runner's welcome back", () => {
     expect(h.dismissed.has(`tropos-run-return:${daysAgo(20)}`)).toBe(true);
   });
 
+  it("starts the plan's own next session, as its day's run (E2)", async () => {
+    const weekKey = localWeekKey(new Date());
+    h.profile = { ...freeRunner(), runMode: "starter" };
+    h.programState = programState({
+      runPlan: { mode: "starter", stage: 2, stageWeekKey: weekKey },
+      runDays: [
+        {
+          id: "today-run",
+          dayIndex: new Date().getDay(),
+          date: daysAgo(0),
+          weekKey,
+          templateId: "run_walk_2",
+          type: "easy",
+          completed: false,
+          status: "planned",
+        },
+      ],
+    });
+    renderHome();
+    await findSheet(RUN_RETURN.sheet);
+    fireEvent.click(screen.getByRole("button", { name: RUN_RETURN.session }));
+    await waitFor(() =>
+      expect(screen.getByTestId("location").textContent).toBe(
+        "/run?template=run_walk_2&scheduledRunId=today-run&start=1"
+      )
+    );
+  });
+
   it("Not now starts nothing and settles the absence", async () => {
     renderHome();
     await findSheet(RUN_RETURN.sheet);

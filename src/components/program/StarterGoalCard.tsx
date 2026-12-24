@@ -1,4 +1,4 @@
-import { Footprints, SlidersHorizontal } from "lucide-react";
+import { Footprints, Repeat, SlidersHorizontal, Undo2 } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import SectionLabel from "@/components/ui/SectionLabel";
 import {
@@ -14,6 +14,7 @@ import PlanCardRow from "./PlanCardRow";
  *  didn't. */
 function starterStageLine(progress: StarterProgress): string {
   if (progress.reached) return "You’ve done it.";
+  if (progress.repeating) return "Next week is this stage again.";
   if (progress.needsYes)
     return "Two runs done. If you ran all of one, say so on that run’s page and the goal is finished.";
   const left = progress.runsForTheStage - progress.runsThisStage;
@@ -38,8 +39,12 @@ function starterStageLine(progress: StarterProgress): string {
 export default function StarterGoalCard({
   progress,
   onAdjustWeek,
+  repeat,
 }: {
   progress: StarterProgress;
+  /** E2: do this week again, on offer after hard runs or one stopped early,
+   *  and the way back once asked for. Absent, neither shows. */
+  repeat?: ((repeat: boolean) => void) | null;
   /** Opens the Adjust this week sheet. */
   onAdjustWeek: () => void;
 }) {
@@ -74,6 +79,13 @@ export default function StarterGoalCard({
       <p className="text-sm text-muted-foreground">
         Leave a rest day between runs. Full runs count across weeks.
       </p>
+      {repeat && (
+        <PlanCardRow
+          icon={progress.repeating ? Undo2 : Repeat}
+          label={progress.repeating ? "Move on instead" : "Repeat this week"}
+          onClick={() => repeat(!progress.repeating)}
+        />
+      )}
       <PlanCardRow
         icon={SlidersHorizontal}
         label="Adjust this week"

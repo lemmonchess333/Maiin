@@ -47,7 +47,12 @@ export interface ProgramEventMetadata {
    *  measured). Not the evidence behind it: how many sessions were rated
    *  harder, missed their pace or ran short is a training figure and stays
    *  out of analytics (`analyticsHealthFigures.test.ts`). */
-  trigger?: "harder_ratings" | "pace_misses" | "short_sessions" | null;
+  trigger?:
+    | "harder_ratings"
+    | "pace_misses"
+    | "short_sessions"
+    | "stopped_early"
+    | null;
 }
 
 export function track(

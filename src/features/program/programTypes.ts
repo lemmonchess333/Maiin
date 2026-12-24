@@ -736,10 +736,10 @@ export interface RaceBlockInputs {
  * runner's run-walk ladder moves on done weeks in every plan, as the
  * starter goal's does (`nextStarterStage`): two running days at a stage
  * move it on, a week short of them repeats it, and the week that makes
- * three in a row with no run steps it back one. Kept on the plan
+ * three in a row with no run steps it back two. Kept on the plan
  * (`RaceBlockInputs.runWalk`, `RunPlan.runWalk` for a plan with no race
  * date), as the day the first weeks end, which a repeated week moves a week
- * later and a step back two.
+ * later and a step back three.
  */
 export interface RunWalkProgress {
   /** The day the run-walk weeks end, as the weeks done have moved it: the
@@ -750,6 +750,13 @@ export interface RunWalkProgress {
   stageStartedWeek: string;
   /** The first week not yet weighed, a week key: the weeks before it are. */
   weighedTo: string;
+  /** E2: the week the runner asked to do again, a week key: the week after
+   *  it holds the ladder's stage, or the build's minutes, and starts its
+   *  count afresh. Gone once it has. */
+  repeatWeek?: string;
+  /** E2: the stage a break stepped the ladder back from, 1 to its last,
+   *  until a run is done (`leftOffAfterWeek`). */
+  leftOff?: number;
 }
 
 /** The goals a plan with no race date can have (Run24 (3)); its specs and
@@ -819,6 +826,11 @@ export interface RunPlan {
   /** First week at this starter stage, retained while it repeats. Legacy
    * plans begin counting at their existing stageWeekKey, never signup age. */
   stageStartedWeek?: string;
+  /** A starter plan's `RunWalkProgress.repeatWeek` (E2). Kept through the
+   *  week it repeated in, which says so. */
+  repeatWeek?: string;
+  /** A starter plan's `RunWalkProgress.leftOff` (E2). */
+  leftOff?: number;
   /** Calendar anchor for an intentionally empty race-training week. */
   emptyRunWeekKey?: string;
   /** Eng1 call 14: a plan with no race date's run-walk ladder, as a race
