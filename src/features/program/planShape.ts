@@ -46,14 +46,14 @@ import {
   localDateString,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import {
   beforeStart,
   scheduledDaysSinceStart,
   startDayKey,
 } from "@/lib/startDay";
 import { weekScheduleFor } from "@/lib/trainingResolver";
-import { statedPaceSPerKm } from "@/lib/sizingPace";
+import { returnWeekNote } from "@/lib/returnRunWhy";
+import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { RUN_TEMPLATES, type RunTemplate } from "@/lib/workoutTemplates";
 import { estimateSessionMinutes } from "./expressSession";
 import {
@@ -106,11 +106,7 @@ export function planEasyPace(
   profile: Pick<UserProfile, "runFitness" | "runningBaseline">,
   state: Pick<ProgramState, "runPlan"> | null | undefined
 ): number | null {
-  return (
-    planningEasyPaceSPerKm(profile.runFitness) ??
-    state?.runPlan?.blockInputs?.runsPaceSPerKm ??
-    statedPaceSPerKm(profile.runningBaseline)
-  );
+  return longRunPaceSPerKm(profile, state?.runPlan);
 }
 
 /** A week's run days: those dated in it, or keyed to it undated. */
@@ -254,8 +250,13 @@ function figuresOf(
     .filter((t): t is RunTemplate => t?.type === "long")
     .map((t) => t.config.targetDistanceKm ?? 0)
     .filter((km) => km > 0);
+  const returnNote =
+    slot.when === "past"
+      ? null
+      : returnWeekNote(state.runPlan?.comingBack, slot.weekKey);
   return {
     ...slot,
+    ...(returnNote ? { returnNote } : {}),
     liftSessions: lifts.length,
     liftMinutes: lifts.reduce(
       (sum, day) => sum + estimateSessionMinutes(day.exercises, rest),

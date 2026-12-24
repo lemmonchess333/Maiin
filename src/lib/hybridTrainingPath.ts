@@ -85,6 +85,7 @@ export function weekRoleNote(
     | "raceWeek"
     | "lighter"
     | "runStepBack"
+    | "returnNote"
     | "liftSessions"
     | "runs"
     | "longKm"
@@ -99,6 +100,8 @@ export function weekRoleNote(
       ? "Race week: one short maintenance lift and light shakeouts before race day."
       : "Race week: short shakeouts to stay sharp for race day.";
   }
+
+  if (week.returnNote && hasRun) return week.returnNote;
 
   if (week.phase === "taper") {
     return hasLift

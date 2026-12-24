@@ -170,3 +170,40 @@ describe("saying nothing", () => {
     expect(raceOutOfReach(null)).toBe(false);
   });
 });
+
+describe("a week already rebuilt for the return (A2)", () => {
+  it("counts its long run, which can be the only one left before the race", () => {
+    const { programState, profile } = returningTo("half", 5);
+    const with14 = {
+      ...programState,
+      runDays: [
+        {
+          dayIndex: 6,
+          templateId: "long_14k",
+          type: "long",
+          weekKey: MONDAY,
+          date: shift(MONDAY, 6),
+        },
+      ],
+      runPlan: {
+        ...programState.runPlan,
+        comingBack: {
+          back: MONDAY,
+          lastRun: shift(MONDAY, -49),
+          step: "detrained",
+        },
+      },
+    } as unknown as ProgramState;
+    expect(reach({ programState: with14, profile })?.longestKm).toBe(14);
+    // Not rebuilt: the week is the one from before the break.
+    expect(
+      reach({
+        programState: {
+          ...with14,
+          runPlan: { ...with14.runPlan, comingBack: undefined },
+        } as ProgramState,
+        profile,
+      })?.longestKm
+    ).toBe(12);
+  });
+});

@@ -10,6 +10,19 @@ import {
 
 export { plannedSessionMinutes } from "./sessionMinutes";
 
+/** A planned run's minutes for what depends on how long it takes, such as
+ *  its fuelling: a run with a distance at the pace its dose line times it
+ *  at, else the template's own. */
+export function plannedMinutesAt(
+  template: DoseTemplate,
+  easyPaceSPerKm: number | null | undefined
+): number {
+  const km = template.config.targetDistanceKm;
+  return template.type === "long" && km && easyPaceSPerKm && easyPaceSPerKm > 0
+    ? (km * easyPaceSPerKm) / 60
+    : template.estimatedDuration;
+}
+
 /**
  * A planned run's minutes, as the app states them (Run21 (5)), or null when
  * it has none to state. A timed run states its time ("40 min"): that is the

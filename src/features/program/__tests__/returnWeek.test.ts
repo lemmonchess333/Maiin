@@ -34,7 +34,10 @@ import {
   returnEasyMinutes,
   returnLongCap,
   returnLongRung,
+  withinMonthsLongest,
 } from "../returnWeek";
+import { rollRunWeeks } from "../weekRollover";
+import { RUN_TEMPLATES } from "@/lib/workoutTemplates";
 
 const marathon = seasonMornings(marathonRunner(), 15);
 const half = seasonMornings(halfRunner(), 14);
@@ -340,6 +343,181 @@ describe("the first weeks back after missed runs (A2)", () => {
       expect(rebuilt).toEqual(opened);
     }
   );
+});
+
+describe("the first run back, and what a return may add", () => {
+  const RETURNS = [
+    ["half", half, 12],
+    ["marathon", marathon, 13],
+  ] as const;
+  const minutesOf = (id: string) =>
+    RUN_TEMPLATES.find((t) => t.id === id)!.estimatedDuration;
+  const isHard = (id: string) => ["tempo", "intervals"].includes(typeOf(id));
+
+  it.each(RETURNS)(
+    "%s: the first run back is an easy one of 50 minutes at most, whatever day it is",
+    (_, mornings, lastWeek) => {
+      for (const days of [10, 14, 20, 24, 35])
+        for (let week = 5; week <= lastWeek; week += 2)
+          for (const day of [0, 2, 4, 5, 6]) {
+            const from = seasonDay(week, day);
+            const { at, back } = comeBack(mornings, from, days, "mondays");
+            // The next run on their plan, this week's or next's.
+            const monday = addDays(mondayOf(back), 7);
+            const first =
+              plannedFrom(at, back)[0] ??
+              plannedFrom(openOn(at, monday), monday)[0];
+            const id = first.userOverride ?? first.templateId;
+            if (typeOf(id) === "race") continue;
+            const label = `${from}, ${String(days)} days: ${id}`;
+            expect(typeOf(id), label).toBe("easy");
+            expect(minutesOf(id), label).toBeLessThanOrEqual(50);
+          }
+    },
+    60_000
+  );
+
+  it.each(RETURNS)(
+    "%s: the two weeks back never hold a hard session the plan followed throughout didn't",
+    (_, mornings, lastWeek) => {
+      const hardIn = (at: SeasonAt, day: string) =>
+        idsOf(plannedFrom(openOn(at, day), day)).filter(isHard).length;
+      for (const days of [7, 8, 10, 14, 20, 24])
+        for (let week = 2; week <= lastWeek; week += 1) {
+          const from = seasonDay(week);
+          const { at, back } = comeBack(mornings, from, days, "closed");
+          const monday = mondayOf(back);
+          const next = addDays(monday, 7);
+          if (!mornings.has(next)) continue;
+          const label = `${from}, ${String(days)} days`;
+          expect(hardIn(at, back), label).toBeLessThanOrEqual(
+            hardIn(mornings.get(monday)!, monday)
+          );
+          expect(
+            hardIn(follow(at, back, next), next),
+            label
+          ).toBeLessThanOrEqual(hardIn(mornings.get(next)!, next));
+        }
+    },
+    60_000
+  );
+
+  it("a long run under the ladder's lowest rung comes back as an easy run", () => {
+    // Nine minutes a kilometre, and 30 minutes the longest: the lowest rung,
+    // 6 km, is 54.
+    const week: ScheduledRunDay[] = [
+      ["easy_40", "easy"],
+      ["long_6k", "long"],
+    ].map(([templateId, type], i) => ({
+      id: templateId,
+      date: `2027-03-0${String(i * 3 + 1)}`,
+      weekKey: "2027-03-01",
+      dayIndex: 0,
+      templateId,
+      type,
+    }));
+    const held = withinMonthsLongest(week, { km: 3.7, minutes: 33 });
+    expect(held.map((run) => [run.templateId, run.type])).toEqual([
+      ["easy_30", "easy"],
+      ["easy_30", "easy"],
+    ]);
+  });
+});
+
+describe("runs the return is read from", () => {
+  /** Every planned run marked done by hand, none saved. */
+  const byHand = (at: SeasonAt, day: string): SeasonAt => ({
+    ...at,
+    state: {
+      ...at.state,
+      runDays: (at.state.runDays ?? []).map((run) =>
+        run.date === day
+          ? { ...run, completed: true, status: "completed_exact" as const }
+          : run
+      ),
+    },
+  });
+
+  it("someone who marks every run done by hand is never coming back", () => {
+    let hand = marathon.get(seasonDay(1))!;
+    for (let week = 1; week <= 12; week++) {
+      for (let day = 0; day < 7; day++) {
+        const today = seasonDay(week, day);
+        hand = openOn(hand, today);
+        expect(hand.state.runPlan?.comingBack, today).toBeUndefined();
+        hand = byHand(hand, today);
+      }
+      const monday = seasonDay(week);
+      expect(longKmOf(idsOf(plannedFrom(hand, monday))), monday).toBe(
+        longKmOf(
+          idsOf(plannedFrom(openOn(marathon.get(monday)!, monday), monday))
+        )
+      );
+    }
+  });
+
+  it("runs a watch saves days later fill the break in, and the plan's week comes back", () => {
+    const from = seasonDay(7);
+    const { at, back } = comeBack(half, from, 14);
+    expect(at.state.runPlan?.comingBack?.step).toBe("eased");
+    // The runs of those two weeks, as the season followed ran them.
+    const synced = { ...at, runs: half.get(back)!.runs };
+    const filled = openOn(synced, back);
+    expect(filled.state.runPlan?.comingBack).toBeUndefined();
+    expect(idsOf(plannedFrom(filled, back))).toEqual(
+      idsOf(plannedFrom(openOn(half.get(back)!, back), back))
+    );
+  });
+
+  it("a second Monday back whose runs can't be read keeps the return", () => {
+    const { at, back } = comeBack(marathon, seasonDay(9), 28);
+    const monday = addDays(mondayOf(back), 7);
+    const ran = follow(at, back, monday);
+    const read = longKmOf(idsOf(plannedFrom(openOn(ran, monday), monday)));
+    const unread = rollRunWeeks(
+      ran.state,
+      ran.profile,
+      monday,
+      "none",
+      null
+    ).state;
+    expect(
+      longKmOf(idsOf(plannedFrom({ ...ran, state: unread }, monday)))
+    ).toBeLessThanOrEqual(read);
+  });
+
+  it("a long run moved to another day takes the return's size there", () => {
+    // Moved on the Monday they were still away, back on the Wednesday.
+    const from = addDays(seasonDay(9, 2), -23);
+    const monday = seasonDay(9);
+    let at = openOn(half.get(from)!, monday);
+    const long = plannedFrom(at, monday).find((run) => run.type === "long")!;
+    const saturday = seasonDay(9, 5);
+    at = {
+      ...at,
+      state: {
+        ...at.state,
+        runDays: at.state.runDays!.map((run) =>
+          run.id === long.id
+            ? {
+                ...run,
+                templateId: "long_18k",
+                movedFromDate: run.date,
+                date: saturday,
+                dayIndex: 6,
+              }
+            : run
+        ),
+      },
+    };
+    const wednesday = seasonDay(9, 2);
+    const moved = openOn(at, wednesday).state.runDays!.filter(
+      (run) => run.weekKey === monday && run.type === "long"
+    );
+    expect(moved).toHaveLength(1);
+    expect(moved[0]).toMatchObject({ id: long.id, date: saturday });
+    expect(longKmOf([moved[0].templateId])).toBeLessThanOrEqual(12);
+  });
 });
 
 describe("a plan nobody stopped running", () => {

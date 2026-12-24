@@ -126,7 +126,7 @@ describe("zone names — Run21's effort words (E1)", () => {
   it("names each zone by how it feels, not its physiology", () => {
     expect(ZONE_NAMES).toEqual({
       1: "Recovery",
-      2: "Easy",
+      2: "Comfortable",
       3: "Steady",
       4: "Comfortably hard",
       5: "Hard",

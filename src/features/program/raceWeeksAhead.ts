@@ -310,8 +310,10 @@ function longestLongKm(input: Parameters<typeof raceWeeksAhead>[0]): number {
  * (Run15, deep dive D11): the longest long run in the weeks after this one
  * to race week, as the rollover will build them (`raceWeeksAhead`), beside
  * the race's distance and what the same plan builds with a full block's
- * weeks. This week is left out: a plan the runner is coming back to may
- * still hold the week from before the gap, which the rebuild replaces.
+ * weeks. This week is left out, as a plan the runner is coming back to may
+ * still hold the week from before the gap, which the rebuild replaces; one
+ * already rebuilt for the return (`runPlan.comingBack`) counts, as it can be
+ * the only long run left before the race.
  * Null without a race plan, a known distance, a long run in those weeks,
  * or, for a return, the runs it climbs from: without them the plan climbs
  * no further than base, which says nothing about what it will build once
@@ -324,7 +326,15 @@ export function raceLongRunReach(
   const raceKm = RACE_KM[goal?.distance ?? ""];
   if (!goal || !raceKm) return null;
   if (input.recentLayoff === "detrained" && !input.recentRuns) return null;
-  const longestKm = longestLongKm(input);
+  const thisWeek = localWeekKey(parseLocalDate(input.today));
+  const rebuiltKm = input.programState?.runPlan?.comingBack
+    ? (input.programState.runDays ?? [])
+        .filter((run) => run.weekKey === thisWeek)
+        .map((run) => templateOf(run.userOverride ?? run.templateId))
+        .filter((template) => template?.type === "long")
+        .map((template) => template?.config.targetDistanceKm ?? 0)
+    : [];
+  const longestKm = Math.max(longestLongKm(input), ...rebuiltKm);
   if (longestKm === 0) return null;
   const fullWeeks = getRaceMinWeeks(goal.distance) + 2;
   const fullKm = longestLongKm({

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ComingBack } from "@/features/program/layoffDetection";
 import type { ScheduledRunDay } from "@/features/program/programTypes";
-import { returnRunWhy } from "../returnRunWhy";
+import { returnRunWhy, returnWeekNote } from "../returnRunWhy";
 import { runSessionPresentation } from "../runSessionExplainer";
 
 /** The week of Monday 1 March 2027. */
@@ -37,8 +37,8 @@ describe("what a run says in a return week", () => {
     );
     expect(lines).toEqual([
       "Welcome back. Your first week is easy, and your long run starts at 12 km.",
-      null,
-      null,
+      "First week back. An easy run like the rest of this week.",
+      "First week back. The long run is short and easy, and the plan builds from here.",
     ]);
     expect(returnRunWhy(week[0], week, back("detrained"), "mi")).toContain(
       "starts at 7.5 mi."
@@ -52,9 +52,9 @@ describe("what a run says in a return week", () => {
     expect(
       week.map((run) => returnRunWhy(run, week, back("eased"), "km"))
     ).toEqual([
-      null,
+      "First week back. Every run this week is easy.",
       "First week back. This one is easy with a few quick strides.",
-      null,
+      "First week back. The long run is short and easy, and the plan builds from here.",
     ]);
     const next = [
       day("2027-03-08", "easy_50", "easy", "2027-03-08"),
@@ -63,6 +63,53 @@ describe("what a run says in a return week", () => {
     expect(
       next.map((run) => returnRunWhy(run, next, back("eased"), "km"))
     ).toEqual([null, "One harder session this week. The rest is easy."]);
+  });
+
+  it("says nothing of a long run the person picked, or in a week with the race", () => {
+    const picked = week.map((run) =>
+      run.type === "long" ? { ...run, userOverride: "long_20k" } : run
+    );
+    expect(returnRunWhy(picked[0], picked, back("detrained"), "km")).toBe(
+      "Welcome back. Your first week is easy."
+    );
+    const race = [...week.slice(0, 2), day("2027-03-07", "10k_race", "race")];
+    for (const step of ["hold", "eased", "detrained"] as const)
+      for (const run of race)
+        expect(returnRunWhy(run, race, back(step), "km")).toBeNull();
+  });
+
+  it("counts from the day back: a run missed before it isn't the first", () => {
+    const late = { ...back("eased"), back: "2027-03-03" };
+    expect(week.map((run) => returnRunWhy(run, week, late, "km"))).toEqual([
+      null,
+      "First week back. Every run this week is easy.",
+      "First week back. The long run is short and easy, and the plan builds from here.",
+    ]);
+  });
+
+  it("says a held long run and a held week are held", () => {
+    const next = [day("2027-03-14", "long_12k", "long", "2027-03-08")];
+    expect(returnRunWhy(next[0], next, back("eased"), "km")).toBe(
+      "Your long run holds steady this week, a week after coming back."
+    );
+    expect(
+      week.map((run) => returnRunWhy(run, week, back("hold"), "km"))
+    ).toEqual([
+      "After a few days off, this week stays where you left it.",
+      null,
+      null,
+    ]);
+  });
+
+  it("gives the week its own line in the plan's picture", () => {
+    expect(returnWeekNote(back("eased"), "2027-03-01")).toBe(
+      "First week back: every run is easy."
+    );
+    expect(returnWeekNote(back("eased"), "2027-03-08")).toBe(
+      "Second week back: one harder session, and the rest is easy."
+    );
+    expect(returnWeekNote(back("eased"), "2027-03-15")).toBeNull();
+    expect(returnWeekNote(null, "2027-03-01")).toBeNull();
   });
 
   it("leaves every other run its own reason", () => {

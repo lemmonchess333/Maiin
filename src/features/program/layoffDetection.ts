@@ -50,7 +50,7 @@ import {
   localWeekKey,
   parseLocalDate,
 } from "@/lib/dateHelpers";
-import type { ComingBack, ReturnStep } from "./programTypes";
+import type { ComingBack, DoneRun, ReturnStep } from "./programTypes";
 
 /* Declared beside the plan that stores it: this module reads the run
    templates, which programTypes must not reach. */
@@ -408,14 +408,41 @@ export interface PlannedRunsRecord {
     runDays: readonly PlannedRunDay[];
     manualCompletions?: Readonly<Record<string, unknown>>;
   }[];
-  runPlan?: { comingBack?: ComingBack; runsPaceSPerKm?: number } | null;
+  runPlan?: {
+    comingBack?: ComingBack;
+    doneByHand?: readonly DoneRun[];
+    runsPaceSPerKm?: number;
+  } | null;
 }
 interface PlannedRunDay {
   id?: string;
   date?: string;
+  templateId?: string;
+  userOverride?: string | null;
   completed?: boolean;
   status?: string;
 }
+
+/** Every planned run the programme still holds, and whether it was done:
+ *  completed by a saved run, or marked done by hand. */
+const plannedRunsOf = (
+  record: PlannedRunsRecord
+): { run: PlannedRunDay; done: boolean }[] =>
+  [
+    ...(record.runWeekHistory ?? []),
+    {
+      runDays: record.runDays ?? [],
+      manualCompletions: record.manualCompletions,
+    },
+  ].flatMap((week) =>
+    week.runDays.map((run) => ({
+      run,
+      done:
+        !!run.completed ||
+        !!run.status?.startsWith("completed") ||
+        !!(run.id && week.manualCompletions?.[run.id]),
+    }))
+  );
 
 /**
  * The planned runs that went by between `lastRun` and `back`, neither day
@@ -431,24 +458,83 @@ export function missedPlannedRuns(
 ): number {
   if (!record) return 0;
   const days = new Set<string>();
-  for (const week of [
-    ...(record.runWeekHistory ?? []),
-    {
-      runDays: record.runDays ?? [],
-      manualCompletions: record.manualCompletions,
-    },
-  ])
-    for (const run of week.runDays) {
-      if (!run.date || run.date <= lastRun || run.date >= back) continue;
-      if (
-        run.completed ||
-        run.status?.startsWith("completed") ||
-        (run.id && week.manualCompletions?.[run.id])
-      )
-        continue;
+  for (const { run, done } of plannedRunsOf(record))
+    if (run.date && run.date > lastRun && run.date < back && !done)
       days.add(run.date);
-    }
   return days.size;
+}
+
+/** How long the plan keeps the runs marked done by hand
+ *  (`RunPlan.doneByHand`): longer than a break and the weeks it shapes after
+ *  it, so the oldest one dropped never reads as a break. */
+const DONE_BY_HAND_DAYS = 56;
+
+/** The plan's runs done by `asOfKey` on days with no saved run: the ones
+ *  marked done by hand (a treadmill, a run recorded elsewhere). The
+ *  programme keeps two past weeks of its runs, so the plan carries the
+ *  older ones itself. With no runs read, every planned run done. */
+export function doneByHand(
+  runs: readonly DatedRun[] | null,
+  asOfKey: string,
+  record: PlannedRunsRecord | null | undefined
+): DoneRun[] {
+  if (!record) return [];
+  const saved = new Set(runs ? runSessionDays(runs) : []);
+  // A read as long as it goes says nothing of the runs before it.
+  const readFrom =
+    runs && runs.length >= RECENT_RUN_SCAN_LIMIT ? [...saved].sort()[0] : "";
+  const kept = shiftDays(asOfKey, -DONE_BY_HAND_DAYS);
+  const from = readFrom && readFrom > kept ? readFrom : kept;
+  const byDay = new Map<string, DoneRun>();
+  const add = (date: string, templateId: string) => {
+    if (date >= from && date <= asOfKey && !saved.has(date))
+      byDay.set(date, { date, templateId });
+  };
+  for (const run of record.runPlan?.doneByHand ?? [])
+    add(run.date, run.templateId);
+  for (const { run, done } of plannedRunsOf(record)) {
+    const templateId = run.userOverride ?? run.templateId;
+    if (done && run.date && templateId) add(run.date, templateId);
+  }
+  return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** An easy pace for a run with none to go by: the templates' own, about
+ *  5:30 /km. It only turns a planned run's minutes into km. */
+const TEMPLATE_PACE_S_PER_KM = 330;
+
+/** A planned run done, as a run of its planned size. */
+function asPlannedRun({ date, templateId }: DoneRun): DatedRun | null {
+  const template = RUN_TEMPLATES.find((t) => t.id === templateId);
+  if (!template) return null;
+  const minutes =
+    template.config.targetDurationMinutes ?? template.estimatedDuration;
+  const km =
+    template.config.targetDistanceKm ?? (minutes * 60) / TEMPLATE_PACE_S_PER_KM;
+  return {
+    date,
+    templateId,
+    activityType: template.type,
+    distance: km * 1000,
+    duration: minutes * 60,
+  };
+}
+
+/** What a return is read from: the saved runs, and beside them the planned
+ *  ones marked done by hand, at their planned size. Someone who marks every
+ *  run done was told "Welcome back" each Monday and held at 12 km through a
+ *  marathon's build. Only a return reads the marks: a pace, a personal best
+ *  and the climb of a starting point keep to runs saved. */
+export function runsForReturn(
+  runs: readonly DatedRun[] | null,
+  asOfKey: string,
+  record: PlannedRunsRecord | null | undefined
+): readonly DatedRun[] {
+  const marked = doneByHand(runs, asOfKey, record).flatMap((run) => {
+    const done = asPlannedRun(run);
+    return done ? [done] : [];
+  });
+  return marked.length === 0 ? (runs ?? []) : [...(runs ?? []), ...marked];
 }
 
 /** How long after coming back a return still shapes a week: the week of
@@ -468,7 +554,9 @@ export function comingBackOn(
   asOfKey: string,
   record: PlannedRunsRecord | null | undefined
 ): ComingBack | null {
-  const dates = [...new Set(runSessionDays(runs))]
+  const dates = [
+    ...new Set(runSessionDays(runsForReturn(runs, asOfKey, record))),
+  ]
     .filter((day) => day <= asOfKey)
     .sort();
   let shown: ComingBack | null = null;
@@ -504,6 +592,50 @@ export function comingBackOn(
     RETURN_STEPS.indexOf(kept.step) > RETURN_STEPS.indexOf(shown.step)
     ? { ...shown, step: kept.step }
     : shown;
+}
+
+/** A return as the generators take it (`readReturn`). */
+export interface ReturnRead {
+  comingBack: ComingBack | null;
+  /** The runs a return is read from (`runsForReturn`), or null when the
+   *  saved ones couldn't be read and the plan knows of no return. */
+  returnRuns: readonly DatedRun[] | null;
+  recentLayoff: LayoffClass;
+}
+
+/**
+ * The return the plan's next week is built for, from one read of the runs.
+ * A read that failed (`runs` null) keeps the return the plan was last built
+ * for, and the runs the plan saw done stand in for the ones not read: with
+ * neither, the second Monday back gave 30 km, the week after a 12 km return.
+ */
+export function readReturn(
+  runs: readonly DatedRun[] | null,
+  recentLayoff: LayoffClass,
+  asOfKey: string,
+  record: PlannedRunsRecord | null | undefined
+): ReturnRead {
+  if (!runs) {
+    const kept = record?.runPlan?.comingBack;
+    if (
+      !kept ||
+      kept.back > asOfKey ||
+      wholeDaysTo(kept.back, asOfKey) > COMING_BACK_DAYS
+    )
+      return { comingBack: null, returnRuns: null, recentLayoff };
+    return {
+      comingBack: kept,
+      returnRuns: runsForReturn(null, asOfKey, record),
+      recentLayoff: kept.step === "detrained" ? "detrained" : recentLayoff,
+    };
+  }
+  const returnRuns = runsForReturn(runs, asOfKey, record);
+  return {
+    comingBack: comingBackOn(runs, asOfKey, record),
+    returnRuns,
+    recentLayoff:
+      returnRuns === runs ? recentLayoff : layoffFromRuns(returnRuns, asOfKey),
+  };
 }
 
 /*

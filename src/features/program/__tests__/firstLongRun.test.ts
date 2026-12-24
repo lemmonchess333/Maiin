@@ -229,6 +229,57 @@ describe("a first long run is no longer than the longest given (C1)", () => {
     expect(next.runPlan?.blockInputs?.runsPaceSPerKm).toBeCloseTo(502, 0);
   });
 
+  it("stays by time until a run is saved, whoever misses or hand-marks week 1", () => {
+    // Ill in week 1, or every run marked done by hand: week 2 was 16 km,
+    // 133 minutes for a runner at 8:20 /km.
+    const made = setUp({}, start(90));
+    const profile = {
+      uid: "u",
+      ...made.profileUpdates,
+      runningBaseline: start(90),
+    } as unknown as UserProfile;
+    const marked = {
+      ...made.programState,
+      runDays: made.programState.runDays!.map((run) => ({
+        ...run,
+        completed: true,
+        status: "completed_exact" as const,
+      })),
+    };
+    for (const before of [made.programState, marked]) {
+      const next = nextRunWeek(
+        before,
+        { weekStart: "2026-11-09", date: "2026-11-09" },
+        profile,
+        "none",
+        []
+      );
+      const long = next.runDays!.find((run) => run.trainingBasis)!;
+      expect(long.trainingBasis?.reason).toBe("timed");
+      expect(templateOf(long).estimatedDuration).toBeLessThanOrEqual(90);
+    }
+  });
+
+  it("typing the distance never gives a longer long run than leaving it empty", () => {
+    // A 17:40 5K, and 15.8 km in 90 minutes: she climbed to 20 km with it
+    // typed and to 16 without.
+    const race = benchmarkFromRaceTime("5k", "17:40");
+    if ("error" in race) throw new Error("not a race time");
+    const pace = planningEasyPaceSPerKm(race)!;
+    for (let week = 0; week < 12; week++) {
+      const on = shift(MONDAY, week * 7);
+      const typed = runningClimb(start(90, 15.8), on, {
+        easyPaceSPerKm: pace,
+        atRacePace: true,
+      });
+      const empty = runningClimb(start(90), on, {
+        easyPaceSPerKm: pace,
+        atRacePace: true,
+      });
+      expect(typed.longestMinutes).toBeLessThanOrEqual(empty.longestMinutes);
+    }
+  });
+
   it("takes the runs' own pace over the one given, once there is one", () => {
     const profile = { runFitness: null, runningBaseline: start(120, 14, 280) };
     expect(longRunPaceSPerKm(profile, null)).toBe(514);

@@ -26,7 +26,8 @@ export interface HrZone {
 
 export const ZONE_NAMES: Record<ZoneNumber, string> = {
   1: "Recovery",
-  2: "Easy",
+  // Not "Easy": an easy run reaches past it (`EASY_HR_TOP_SHARE`).
+  2: "Comfortable",
   3: "Steady",
   4: "Comfortably hard",
   5: "Hard",
@@ -165,6 +166,13 @@ function easyTopBpm(maxHr: number): number {
     : 0;
 }
 
+/** An easy run's range, "107–141 bpm", as the runs show it: from the bottom
+ *  of Zone 2 into Zone 3. Null when the max is unknown. */
+export function easyHeartRateRange(maxHr: number): string | null {
+  const band = targetZoneForRun("easy", maxHr);
+  return band ? `${band.minBpm}–${easyTopBpm(maxHr)} bpm` : null;
+}
+
 /**
  * A run's target heart rate as a meta line's items, each its own so a
  * narrow line can wrap between them: "Z4", "Comfortably hard",
@@ -189,7 +197,7 @@ export function targetHeartRateItems(
   const zone = easy ? [] : [`Z${band.zone}`];
   return opts.short
     ? [[...zone, range].join(" ")]
-    : [...zone, band.name, range];
+    : [...zone, easy ? "Easy" : band.name, range];
 }
 
 /**

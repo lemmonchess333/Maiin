@@ -755,6 +755,12 @@ export interface ComingBack {
   step: ReturnStep;
 }
 
+/** A planned run marked done by hand, with no saved run behind it. */
+export interface DoneRun {
+  date: string;
+  templateId: string;
+}
+
 export interface RunPlan {
   /** `starter`: Run9's starter goal, 30 minutes without stopping, a week
    *  at each stage (`starterPlan.ts`). A stored "structured" plan (retired,
@@ -877,6 +883,10 @@ export interface RunPlan {
    *  the weeks after it are eased by (`returnWeekKind`). Absent for anyone
    *  who hasn't been away. */
   comingBack?: ComingBack;
+  /** The runs of the last weeks marked done by hand (`doneByHand`), which a
+   *  return from a break counts as run: `runWeekHistory` keeps two weeks,
+   *  and a break is read over more. Absent for anyone who saves every run. */
+  doneByHand?: DoneRun[];
 }
 
 /* ================================

@@ -9,7 +9,7 @@ import {
   newRunnerLongestRunMinutes,
   runWalkTemplateIdForWeek,
 } from "@/features/program/newRunner";
-import { comingBackOn } from "@/features/program/layoffDetection";
+import { readReturn } from "@/features/program/layoffDetection";
 import {
   continuingRacePlan,
   continuedBlockWeeks,
@@ -497,18 +497,20 @@ export function getRaceGoalPlannerState(
     input.currentDate
   );
   // A2: a return's easier weeks, as the save builds them.
-  const comingBack = input.recentRuns
-    ? comingBackOn(input.recentRuns, input.currentDate, input.existingState)
-    : null;
+  const coming = readReturn(
+    input.recentRuns ?? null,
+    // Settings preview the same returning-runner guard used by the save.
+    // Calendar-only callers deliberately retain the no-history fallback.
+    input.recentLayoff ?? "none",
+    input.currentDate,
+    input.existingState
+  );
   const generateFrom = (
     from: { currentDate: string; weekStart: string },
     runningBaseline: RunningBaseline | null | undefined,
     easyPaceSPerKm = input.easyPaceSPerKm
   ) =>
     generateRacePlanV2({
-      // Settings preview the same returning-runner guard used by the save.
-      // Calendar-only callers deliberately retain the no-history fallback.
-      recentLayoff: input.recentLayoff ?? "none",
       weekSchedule,
       raceGoal: { distance, targetDate, ...climb },
       weeklyRunDays,
@@ -525,7 +527,7 @@ export function getRaceGoalPlannerState(
       blockInputs: continued?.blockInputs,
       shortBase: continued?.shortBase,
       recentRuns: input.recentRuns,
-      comingBack,
+      ...coming,
     });
   // The week the save plans (Run19): from today, over a continuing plan's
   // kept days, or next week's runs when none of this week's run days is

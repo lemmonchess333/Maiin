@@ -1337,7 +1337,7 @@ describe("ProgrammeRunSection — PR-4 structured / race_prep hero", () => {
     const zone = screen.getAllByText(/Zone 2/);
     expect(zone).toHaveLength(1);
     expect(zone[0].closest("details")).toHaveTextContent(
-      /Coaches also call this.*Zone 2, or aerobic running\./
+      /Coaches also call this.*Zone 2 to low Zone 3, or aerobic running\./
     );
   });
 

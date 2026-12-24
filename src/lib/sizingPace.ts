@@ -89,6 +89,6 @@ export function longestRunKmText(
 
 /** Setup's and the run plan editor's lines under the longest run's distance. */
 export const LONGEST_RUN_KM_HELP =
-  "Add the distance and your first long run matches it.";
+  "Add the distance and your first long run won’t go past it.";
 export const LONGEST_RUN_KM_OFF =
-  "Check the time and distance. That pace isn’t one we can use.";
+  "Check the time and distance, or leave the distance empty. That pace isn’t one we can use.";

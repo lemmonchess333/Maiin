@@ -2448,7 +2448,8 @@ export function generateProgram(
       workouts,
       limits.equipment,
       limits.barbellAtHome,
-      limits.pullUpBar
+      limits.pullUpBar,
+      injuries
     );
     // A main lift nothing in its movement can stand in for takes the nearest
     // that fits the kit and every sore area, or a hold or floor lift, so no

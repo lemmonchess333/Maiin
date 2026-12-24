@@ -8,7 +8,8 @@ import { carryCompletionsAcrossRegen } from "@/lib/runCompletionCarry";
 import { planningEasyPaceSPerKm } from "@/lib/runPaces";
 import { getWeeklyRunTarget, type ScheduleDay } from "@/lib/scheduleUtils";
 import {
-  comingBackOn,
+  doneByHand,
+  readReturn,
   recentPace,
   type ComingBack,
   type DatedRun,
@@ -27,7 +28,7 @@ import type {
   ScheduledRunDay,
 } from "./programTypes";
 import { raceWeekFromToday } from "./racePlanContinuation";
-import { noLongerThanReplaced } from "./returnWeek";
+import { rebuiltForReturn } from "./returnWeek";
 import type { RollingGoal } from "./rollingPlan";
 import type { RunningBaseline } from "./runningBaseline";
 import type { RunTimeLimits } from "./runTimeLimits";
@@ -122,8 +123,9 @@ export function rollingWeeksFrom(input: {
   newRunnerUntil?: string | null;
   /** Run24 (8): the plan's first quality week (`RunPlan.qualityFrom`). */
   qualityFrom?: string | null;
-  /** A2: the return the plan was last built for (`RunPlan.comingBack`). */
+  /** A2: the return the runs show (`readReturn`). */
   comingBack?: ComingBack | null;
+  returnRuns?: readonly DatedRun[] | null;
 }): ScheduledRunDay[][] {
   const runner = rollingRunnerOf(input.profile);
   return generateRollingPlan({
@@ -147,6 +149,7 @@ export function rollingWeeksFrom(input: {
     recentRuns: input.recentRuns,
     recentRunsAsOf: input.recentRunsAsOf,
     comingBack: input.comingBack,
+    returnRuns: input.returnRuns,
   });
 }
 
@@ -300,14 +303,15 @@ export function regenerateRollingPlan(input: {
     input.qualityFrom,
     input.recentRuns
   );
+  const runsReadOn = input.recentRunsAsOf ?? input.currentDate;
   /** The return from a break the runs show, which the week is built for. */
-  const comingBack = input.recentRuns
-    ? comingBackOn(
-        input.recentRuns,
-        input.recentRunsAsOf ?? input.currentDate,
-        input.record
-      )
-    : null;
+  const coming = readReturn(
+    input.recentRuns,
+    input.recentLayoff,
+    runsReadOn,
+    input.record
+  );
+  const { comingBack } = coming;
   const generate = (from: { currentDate: string; weekStart: string }) => ({
     weeks: generateRollingPlan({
       goal: input.goal,
@@ -316,7 +320,6 @@ export function regenerateRollingPlan(input: {
       currentDate: from.currentDate,
       weekStart: from.weekStart,
       planWeek: planWeekOf(from.weekStart),
-      recentLayoff: input.recentLayoff,
       tuning: runner.tuning,
       easyPaceSPerKm: runner.easyPaceSPerKm,
       runningBaseline: runner.runningBaseline,
@@ -326,14 +329,15 @@ export function regenerateRollingPlan(input: {
       qualityFrom,
       recentRuns: input.recentRuns,
       recentRunsAsOf: input.recentRunsAsOf,
-      comingBack,
+      ...coming,
     }),
   });
   let runDays: ScheduledRunDay[];
   let weekStart = input.weekStart;
   let manualCompletions: Record<string, ManualCompletion> | undefined;
   if (input.plannedFrom) {
-    ({ runDays, weekStart } = raceWeekFromToday(
+    let plan: ReturnType<typeof generate>;
+    ({ runDays, weekStart, plan } = raceWeekFromToday(
       generate,
       { currentDate: input.currentDate, weekStart: input.weekStart },
       input.plannedFrom,
@@ -348,9 +352,15 @@ export function regenerateRollingPlan(input: {
     // The days kept keep their ids, so their completions stay keyed to them.
     if (input.prior)
       manualCompletions = input.prior.manualCompletions ?? undefined;
-    // A1: coming back, a rebuilt week's long run is never the longer one.
+    // Coming back, what a rebuilt week makes of the days kept.
     if (input.prior && comingBack)
-      runDays = noLongerThanReplaced(runDays, input.prior.runDays);
+      runDays = rebuiltForReturn(runDays, {
+        generated: plan.weeks[0] ?? [],
+        previous: input.prior.runDays,
+        comingBack,
+        today: input.plannedFrom,
+        weekKey: weekStart,
+      });
   } else {
     runDays =
       generate({ currentDate: input.currentDate, weekStart }).weeks[0] ?? [];
@@ -372,16 +382,14 @@ export function regenerateRollingPlan(input: {
   });
   // C1: what a long run's card times it at, kept when a read fails.
   const runsPaceSPerKm =
-    (input.recentRuns &&
-      recentPace(
-        input.recentRuns,
-        input.recentRunsAsOf ?? input.currentDate
-      )) ??
+    (input.recentRuns && recentPace(input.recentRuns, runsReadOn)) ??
     input.record?.runPlan?.runsPaceSPerKm;
+  const marked = doneByHand(input.recentRuns, runsReadOn, input.record);
   return {
     runDays,
     runPlan: {
       ...rollingRunPlan(input.goal, planWeekOf(weekStart), weekStart),
+      ...(marked.length > 0 ? { doneByHand: marked } : {}),
       ...(runsPaceSPerKm ? { runsPaceSPerKm } : {}),
       ...(runWalk ? { runWalk } : {}),
       ...(comingBack ? { comingBack } : {}),

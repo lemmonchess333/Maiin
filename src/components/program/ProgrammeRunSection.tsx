@@ -1,4 +1,5 @@
 import NonRaceGoalProgress from "@/components/run/NonRaceGoalProgress";
+import { returnWeekKind } from "@/features/program/returnWeek";
 import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import { weekDone } from "@/lib/trainingWeek";
 import { plannedIntervalPaceSPerKm, withPlannedRest } from "@/lib/intervalRest";
@@ -751,6 +752,16 @@ export default function ProgrammeRunSection({
   // Race cockpit identity card data (null when no race goal — the card
   // simply doesn't render). todayKey is passed in so the helper stays
   // deterministic and unit-testable.
+  // A runner's first week back from a break: the card says so, not "Taper".
+  const comingBack = programState?.runPlan?.comingBack;
+  const returnKind = returnWeekKind(
+    comingBack,
+    localWeekKey(parseLocalDate(todayKeyDerivation))
+  );
+  const firstWeekBack = returnKind === "eased" || returnKind === "detrained";
+  // Their recent running is from before the break, for as long as the plan
+  // holds the return.
+  const easedBack = !!comingBack && comingBack.step !== "hold";
   const raceCockpitVM = useMemo(
     () =>
       buildRaceCockpitViewModel({
@@ -2255,6 +2266,7 @@ export default function ProgrammeRunSection({
               totalWeeks={raceCockpitVM.totalWeeks}
               phaseLabel={raceCockpitVM.phaseLabel}
               inTaper={raceCockpitVM.inTaper}
+              returning={firstWeekBack}
               compressed={raceCockpitVM.compressed}
               /* belowFloor implies compressed but must be surfaced
                    separately — the compressed copy describes interval work
@@ -2350,6 +2362,7 @@ export default function ProgrammeRunSection({
                 }
                 currentWeek={programState?.runPlan?.currentWeek ?? null}
                 totalWeeks={programState?.runPlan?.totalWeeks ?? null}
+                beforeBreak={easedBack}
               />
             )}
 

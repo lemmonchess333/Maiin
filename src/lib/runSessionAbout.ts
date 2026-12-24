@@ -127,7 +127,7 @@ function runWalkShape(
 }
 
 /** The physiology names coaches use, for "Coaches also call this…". */
-const ZONE_2 = "Zone 2, or aerobic running.";
+const ZONE_2 = "Zone 2 to low Zone 3, or aerobic running.";
 
 /** Medium-long and longer easy runs: an hour or more (RUN-EV-11's rungs). */
 const LONGER_EASY_MINUTES = 60;

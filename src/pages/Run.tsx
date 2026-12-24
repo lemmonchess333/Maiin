@@ -52,7 +52,7 @@ import RunSetupModal, {
   type ProgramContextStrip,
 } from "../components/run/RunSetupModal";
 import { deriveStrip } from "../lib/runContextStrip";
-import { isTimedLongRun, TIMED_LONG_RUN_WHY } from "@/lib/returnRunWhy";
+import { isTimedLongRun, returnRunWhy } from "@/lib/returnRunWhy";
 import RunLaunchCard from "../components/run/RunLaunchCard";
 import RunTilePicker from "../components/run/RunTilePicker";
 import { useLastRunType } from "../hooks/useLastRunType";
@@ -1140,13 +1140,28 @@ export default function Run() {
     const day = id ? programState?.runDays?.find((d) => d.id === id) : null;
     return weekHoldsQuality(programState?.runDays, day?.weekKey);
   }, [planDecision.metadata.scheduledRunId, programState?.runDays]);
-  // C1: whether the pinned run is a first long run by time.
-  const launchTimedLongRun = useMemo(() => {
+  // C1: whether the pinned run is a long run by time, and the line a return
+  // or that gives it (`returnRunWhy`), as Home and Train say it.
+  const { launchTimedLongRun, launchReturning } = useMemo(() => {
     const id = planDecision.metadata.scheduledRunId;
-    return isTimedLongRun(
-      id ? programState?.runDays?.find((d) => d.id === id) : null
-    );
-  }, [planDecision.metadata.scheduledRunId, programState?.runDays]);
+    const day = id ? programState?.runDays?.find((d) => d.id === id) : null;
+    return {
+      launchTimedLongRun: isTimedLongRun(day),
+      launchReturning: day
+        ? returnRunWhy(
+            day,
+            programState?.runDays,
+            programState?.runPlan?.comingBack,
+            unit
+          )
+        : null,
+    };
+  }, [
+    planDecision.metadata.scheduledRunId,
+    programState?.runDays,
+    programState?.runPlan?.comingBack,
+    unit,
+  ]);
   // Run24 (3): a plan with no race date's weeks, for the pinned run's
   // reason in the plan's terms.
   const launchToday = useLocalDateKey();
@@ -3168,7 +3183,7 @@ export default function Run() {
                     racePace: launchRacePace?.kind,
                     inRecovery: launchInRecovery,
                     rolling: launchRolling,
-                    returning: launchTimedLongRun ? TIMED_LONG_RUN_WHY : null,
+                    returning: launchReturning,
                   }).purpose
                 }
                 prefill={planDecision.prefill}

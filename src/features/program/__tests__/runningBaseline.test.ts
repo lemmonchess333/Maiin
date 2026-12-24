@@ -165,6 +165,16 @@ describe("confirmed running starting point", () => {
     // Each rebuild carries the block and what it is sized from, as the
     // rollover does (Run24 (1), (2), (8)).
     let blockInputs = block.blockInputs;
+    const byDistance = (row: ScheduledRunDay) => {
+      if (row.trainingBasis?.reason !== "timed") return row;
+      const { trainingBasis, ...rest } = row;
+      const templateId = trainingBasis.originalTemplateId;
+      return {
+        ...rest,
+        templateId,
+        id: row.id?.replace(row.templateId, templateId),
+      };
+    };
     for (let i = 0; i < block.totalWeeks; i++) {
       const date = localDateString(
         addLocalDays(parseLocalDate(input.currentDate), 7 * i)
@@ -178,7 +188,10 @@ describe("confirmed running starting point", () => {
         // Run24 (2): the block's shorter base, carried as the record does.
         shortBase: block.shortBase,
       });
-      expect(regenerated.weeks[0]).toEqual(block.weeks[i]);
+      // C1: begun with no pace known, a week's long run is by time.
+      expect(regenerated.weeks[0].map(byDistance)).toEqual(
+        block.weeks[i].map(byDistance)
+      );
       blockInputs = regenerated.blockInputs;
     }
     // Run24 (2): 400 minutes a week and a 150-minute run are past where

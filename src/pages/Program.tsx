@@ -1,3 +1,4 @@
+import { returnWeekKind } from "@/features/program/returnWeek";
 import { useSessionsInFlight } from "@/hooks/useSessionsInFlight";
 import {
   liftInProgress,
@@ -1031,6 +1032,12 @@ function ProgramInner() {
         runsEased={deloadRunSwapCount(programState)}
         raceWeek={programState.raceWeek}
         raceRest={isRaceRestDay(programState.runPlan, todayKey)}
+        returning={["eased", "detrained"].includes(
+          returnWeekKind(
+            programState.runPlan?.comingBack,
+            localWeekKey(parseLocalDate(todayKey))
+          ) ?? ""
+        )}
         sport={liftDayCount === 0 ? "run" : "lift"}
         onApply={handleApplyDeload}
       />

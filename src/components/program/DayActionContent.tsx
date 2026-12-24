@@ -66,7 +66,7 @@ import {
   resolveSessionPaces,
   raceDistanceKeyFromKm,
 } from "@/lib/runPaces";
-import { runDoseLine } from "@/lib/runDose";
+import { plannedMinutesAt, runDoseLine } from "@/lib/runDose";
 import { longRunPaceSPerKm } from "@/lib/sizingPace";
 import { targetHeartRateItems } from "@/lib/hrZones";
 import { profileMaxHr } from "@/lib/maxHeartRate";
@@ -322,6 +322,15 @@ export default function DayActionContent({
         ...(selectedRunPace ? [selectedRunPace] : []),
       ].join(" · ")
     : null;
+  // Its fuelling, from the minutes that line gives it.
+  const selectedRunFueling = selectedRunTemplate
+    ? sessionFuelingLine(
+        plannedMinutesAt(
+          selectedRunTemplate,
+          longRunPaceSPerKm(profile, programState?.runPlan)
+        )
+      )
+    : null;
   // Target heart rate, the companion to the pace target.
   // Uses the measured max HR, else the age estimate; null when neither exists
   // (then we just don't show the pill — the pace pill still stands alone).
@@ -484,12 +493,11 @@ export default function DayActionContent({
               />
               {/* A8: consensus fueling guidance for 75-min+ sessions —
                   one line, same register as the explainer above. */}
-              {selectedRunTemplate &&
-                sessionFuelingLine(selectedRunTemplate.estimatedDuration) && (
-                  <p className="text-xs text-muted-foreground mt-1.5 leading-snug">
-                    {sessionFuelingLine(selectedRunTemplate.estimatedDuration)}
-                  </p>
-                )}
+              {selectedRunFueling && (
+                <p className="text-xs text-muted-foreground mt-1.5 leading-snug">
+                  {selectedRunFueling}
+                </p>
+              )}
               {(selectedRunMeta || selectedRunHr.length > 0) && (
                 /* Distance/duration and the HR zone are facts about the
                    session, so they read as one line — the same MetaLine

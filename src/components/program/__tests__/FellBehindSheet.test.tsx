@@ -322,6 +322,77 @@ describe("FellBehindSheet — a race out of reach", () => {
 });
 
 /**
+ * A2: opening the app after a break rebuilds the week for the return
+ * before this sheet shows, so a rebuild has nothing left to change and a
+ * score of the week away says nothing.
+ */
+describe("FellBehindSheet, once the week is already eased", () => {
+  beforeEach(() => {
+    reachStub.value = null;
+  });
+  const eased = (
+    step: "eased" | "hold" | "detrained",
+    today = "2026-11-18"
+  ): ComponentProps<typeof FellBehindSheet>["raceReach"] => ({
+    programState: {
+      runPlan: {
+        comingBack: { back: "2026-11-16", lastRun: "2026-10-30", step },
+      },
+    } as never,
+    profile: {} as UserProfile,
+    recentRuns: [],
+    today,
+  });
+
+  it.each([
+    ["eased", "This week is already easier", /eases you back in and builds/],
+    ["detrained", "This week is already easier", /eases you back in/],
+    ["hold", "This week stays where you left it", /After a few days off/],
+  ] as const)(
+    "%s: says so, with no score and no rebuild",
+    (step, line, body) => {
+      setup({ recentLayoff: "gap", raceReach: eased(step) });
+      expect(screen.getByText(line)).toBeInTheDocument();
+      expect(screen.getByText(body)).toBeInTheDocument();
+      expect(screen.queryByText(/of 4 runs/)).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /Realign|Rebuild/ })
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /race/i })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: /Not now/i })
+      ).toBeInTheDocument();
+    }
+  );
+
+  it("the week after says it holds one harder session", () => {
+    setup({ recentLayoff: "gap", raceReach: eased("eased", "2026-11-25") });
+    expect(
+      screen.getByText("This week has one harder session")
+    ).toBeInTheDocument();
+  });
+
+  it("leads with moving a race it can't build up to, and offers no rebuild", () => {
+    reachStub.value = { longestKm: 12, raceKm: 21.1, fullKm: 20 };
+    const { onRaceMoved } = setup({
+      recentLayoff: "detrained",
+      raceReach: {
+        ...eased("detrained")!,
+        profile: { raceGoal: { distance: "half" } } as UserProfile,
+      },
+    });
+    expect(screen.getByText(/By race day/).textContent).not.toMatch(/rebuild/);
+    fireEvent.click(screen.getByRole("button", { name: /Move my race/i }));
+    expect(onRaceMoved).toHaveBeenCalled();
+  });
+
+  it("the weeks after are back to the plan's own register", () => {
+    setup({ recentLayoff: "gap", raceReach: eased("eased", "2026-12-02") });
+    expect(screen.getByText(/1 of 4 runs/)).toBeInTheDocument();
+  });
+});
+
+/**
  * The race plan's run return (`runReturn.ts`) opens this sheet for a
  * runner three weeks or more away whom the weekly check has not flagged.
  * There is no server prompt then, so no week's ledger: the sheet must be
