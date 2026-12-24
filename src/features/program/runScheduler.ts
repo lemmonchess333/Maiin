@@ -3365,6 +3365,7 @@ export function generateRacePlanV2(input: RacePlanV2Input): RacePlanV2Output {
   const returning = onReturn({
     comingBack,
     runs: returnRuns,
+    readOn: runsReadOn,
     sizing: runSizing(ladder, climbPace, longCeiling),
     sessions: hardSessions,
     openingRung: Math.max(0, baseLongRung),
@@ -4510,6 +4511,7 @@ export function generateRollingPlan(
   const returning = onReturn({
     comingBack,
     runs: returnRuns,
+    readOn: runsReadOn,
     sizing: runSizing(KM_LADDER, climbPace, null),
     sessions: hardSessions,
     openingRung: LONG_RUN_TIERS.findIndex(

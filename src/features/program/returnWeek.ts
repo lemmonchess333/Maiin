@@ -199,6 +199,8 @@ interface PlanOnReturn {
   comingBack: ComingBack | null | undefined;
   /** The runs the return was read from. */
   runs: readonly DatedRun[] | null | undefined;
+  /** The day they were read, "YYYY-MM-DD". */
+  readOn: string;
   sizing: RunSizing;
   sessions: HardSessions;
   /** The rung the plan's long run opens on. */
@@ -582,10 +584,41 @@ export function onReturn(plan: PlanOnReturn): OnReturn {
    *  5% of it was done (`DONE_RUNG_SHARE`). */
   const longestDone = scaled(longest, 1 / DONE_RUNG_SHARE);
 
+  /** The longest of what was run from `from` to the day before `to`, or null
+   *  with nothing run. */
+  const longestRun = (from: string, to: string): RunSize | null => {
+    const sizes = runs
+      .filter((run) => run.date && run.date >= from && run.date < to)
+      .map((run) => ({
+        km: (run.distance ?? 0) / 1000,
+        minutes: (run.duration ?? 0) / 60,
+      }));
+    return sizes.length > 0 ? sizes.reduce(longer) : null;
+  };
+  /** The longest of a week of the return, to step up from: what it was
+   *  given. Once the week has gone by, more where they ran further, and a
+   *  rung less where they ran less, so the next holds there: 8 km, a 10
+   *  missed, then 12 was half as far again as anything in the month. */
+  const longestIn = (weekKey: string): RunSize | null => {
+    const planned = plan.longOf(weekKey);
+    if (!planned) return null;
+    const own = sizeOf(longHeldTo(planned, longMost(weekKey), sizing), sizing);
+    // An easy run in its place is as far as its minutes go.
+    const given = { ...own, km: own.km || own.minutes / minutesPerKm };
+    const next = dayAfter(weekKey, 7);
+    if (!plan.runs || next > plan.readOn) return given;
+    const ran = longestRun(weekKey, next) ?? { km: 0, minutes: 0 };
+    const done = scaled(given, DONE_RUNG_SHARE);
+    const wasDone =
+      ran.km > 0 ? ran.km >= done.km : ran.minutes >= done.minutes;
+    return longer(ran, wasDone ? given : plus(given, scaled(RUNG, -1)));
+  };
+
   /** The most week `weekKey`'s long run may be: the first a share of the
    *  longest before the break, and each after it a rung over the longest of
-   *  the return's own so far. Within a month of that longest run it may take
-   *  a longer step (`longStepFrom`) where the week's share is longer too. */
+   *  the return's own so far (`longestIn`). Within a month of the longest
+   *  run before the break it may take a longer step (`longStepFrom`) where
+   *  the week's share is longer too. */
   const reached = new Map<string, RunSize>();
   const longMost = (weekKey: string): RunSize => {
     const known = reached.get(weekKey);
@@ -593,31 +626,15 @@ export function onReturn(plan: PlanOnReturn): OnReturn {
     const index = indexOf(weekKey);
     const at = returnWeekOf(comingBack, weekKey);
     const sharedLong = plus(scaled(longest, at?.share ?? 1), HALF_RUNG);
-    // Back at the plan's week, a longer run of their own counts as well.
-    const since = at
-      ? []
-      : runs
-          .filter((run) => run.date && run.date >= back && run.date < weekKey)
-          .map((run) => ({
-            km: (run.distance ?? 0) / 1000,
-            minutes: (run.duration ?? 0) / 60,
-          }));
-    const ran = Array.from({ length: index }, (_, i) => {
-      const key = dayAfter(first, 7 * i);
-      const planned = plan.longOf(key);
-      if (!planned) return [];
-      const given = sizeOf(longHeldTo(planned, longMost(key), sizing), sizing);
-      // An easy run in its place is as far as its minutes go.
-      return [{ ...given, km: given.km || given.minutes / minutesPerKm }];
-    })
-      .flat()
-      .concat(since);
+    const soFar = Array.from({ length: index }, (_, i) =>
+      longestIn(dayAfter(first, 7 * i))
+    )
+      // Back at the plan's week, a longer run of their own counts as well.
+      .concat(at ? [] : [longestRun(back, weekKey)])
+      .filter((size) => size !== null);
     let most = sharedLong;
-    if (ran.length > 0) {
-      const longestBack = {
-        km: Math.max(...ran.map((size) => size.km)),
-        minutes: Math.max(...ran.map((size) => size.minutes)),
-      };
+    if (soFar.length > 0) {
+      const longestBack = soFar.reduce(longer);
       const isPastMonth =
         dayAfter(weekKey, 6) > dayAfter(lastRun, LONGEST_RECENT_RUN_DAYS);
       const rung = plus(longestBack, RUNG);
@@ -707,10 +724,14 @@ export function onReturn(plan: PlanOnReturn): OnReturn {
     // what they ran before the break where a taper or lighter week is under
     // it, or a plan they weren't following is well over it. The hard session
     // is a whole one, so the easy runs give way to it, minute for minute with
-    // the easy run it would be in a week with none.
-    const others = planned
+    // the easy run it would be in a week with none. A week whose longest run
+    // is an easy one counts it as the long run, as `otherMinutes` does.
+    const besides = planned
       .filter((run) => !isPlainLong(run))
-      .reduce((sum, run) => sum + sizing.minutesOf(run.templateId), 0);
+      .map((run) => sizing.minutesOf(run.templateId));
+    const others =
+      besides.reduce((sum, minutes) => sum + minutes, 0) -
+      (planned.some(isPlainLong) ? 0 : Math.max(0, ...besides));
     const ran = others > 0 ? before.otherMinutes / others : 1;
     const share = Math.min(
       1,
