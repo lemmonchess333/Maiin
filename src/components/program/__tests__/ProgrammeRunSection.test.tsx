@@ -3055,7 +3055,10 @@ describe("the ease-week nudge on every plan with runs (Eng1 call 17)", () => {
       />
     );
     expect(screen.getByText("Take this week easier?")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Review easier week" }));
+    fireEvent.click(screen.getByText("Take this week easier?"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Review easier week" })
+    );
     expect(await screen.findByText("Long 10K")).toBeInTheDocument();
     expect(screen.queryByText(/Your race date stays put/)).toBeNull();
   });

@@ -113,7 +113,7 @@ describe("SessionCommandCard — the small card's picture (DS3)", () => {
   it("draws the sport's icon in a tile after the title when there is no figure", () => {
     const { container } = renderCard();
     const heading = screen.getByRole("heading", { name: "Long 15K" });
-    const tile = container.querySelector("svg.lucide-footprints")!;
+    const tile = container.querySelector("svg[data-icon='RunIcon']")!;
     expect(tile).not.toBeNull();
     // After the title in reading order: the words lead, the picture follows.
     expect(
@@ -127,7 +127,7 @@ describe("SessionCommandCard — the small card's picture (DS3)", () => {
       figure: <span data-testid="muscles" />,
     });
     expect(screen.getByTestId("muscles")).toBeInTheDocument();
-    expect(container.querySelector("svg.lucide-dumbbell")).toBeNull();
+    expect(container.querySelector("svg[data-icon='LiftIcon']")).toBeNull();
   });
 
   it("sets the description and dose beside the picture, under the title", () => {

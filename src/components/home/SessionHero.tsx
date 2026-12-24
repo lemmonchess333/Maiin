@@ -1,4 +1,10 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { ArrowDown, ArrowUp, Equal } from "lucide-react";
 import { LiftIcon, RestIcon, RunIcon } from "@/components/icons/TroposIcons";
 import InlineNumerals from "@/components/ui/InlineNumerals";
@@ -164,7 +170,11 @@ function titleSize(title: string): number {
  *  about 0.76 em wide. */
 export function HeroTitle({ title }: { title: string }) {
   const size = titleSize(title);
-  const longest = Math.max(...title.split(/\s+/).map((w) => w.length), 1);
+  /* A day's letter stays with its name: at larger text "Push A" broke into
+     "Push" and an "A" alone on the line under it. */
+  const [, head = "", held = ""] = /^(.*?)(\S+ \S{1,2})$/.exec(title) ?? [];
+  const words = held ? [...head.trim().split(" "), held] : title.split(" ");
+  const longest = Math.max(...words.map((w) => w.length), 1);
   return (
     <h2
       className="photo-hero__title mt-1.5 text-foreground text-balance"
@@ -176,7 +186,14 @@ export function HeroTitle({ title }: { title: string }) {
         } as CSSProperties
       }
     >
-      {title}
+      {held ? (
+        <>
+          {head}
+          <span className="whitespace-nowrap">{held}</span>
+        </>
+      ) : (
+        title
+      )}
     </h2>
   );
 }
@@ -192,6 +209,13 @@ export function HeroTitle({ title }: { title: string }) {
  * while the plan is read, so nothing under it moves when the session
  * lands.
  */
+/** Train's day card draws a run and a lift from two places, so a tap from
+ *  one to the other puts up a new card. This is the photograph the card
+ *  before it left on screen, for the new one to come in over. */
+let lastCardPhoto: string | null = null;
+/** Past the tap that changed the day, so a card opened later starts clean. */
+const KEEP_LAST_MS = 400;
+
 export function PhotoHeroFrame({
   photo,
   card = false,
@@ -207,6 +231,26 @@ export function PhotoHeroFrame({
   const ref = useRef<HTMLDivElement>(null);
   const words = useRef<HTMLDivElement>(null);
   const [shown, setShown] = useState<string | null>(null);
+  /* A card whose day changes keeps the photograph it had under the new one
+     until that has faded in: gone at once, it left a black card for a
+     sixth of a second at every tap on the week. */
+  const [under, setUnder] = useState<string | null>(() =>
+    card && lastCardPhoto !== photo ? lastCardPhoto : null
+  );
+  const [drawn, setDrawn] = useState(photo);
+  if (drawn !== photo) {
+    setDrawn(photo);
+    if (card) setUnder(shown);
+  }
+  useEffect(() => {
+    if (!card || !shown) return;
+    lastCardPhoto = shown;
+    return () => {
+      window.setTimeout(() => {
+        if (lastCardPhoto === shown) lastCardPhoto = null;
+      }, KEEP_LAST_MS);
+    };
+  }, [card, shown]);
   usePhotoCover(ref, words, card);
   return (
     <div
@@ -215,6 +259,15 @@ export function PhotoHeroFrame({
       {...rest}
     >
       <div aria-hidden="true" className="photo-hero__photo">
+        {photo && under && under !== photo && (
+          <img
+            key={`under-${under}`}
+            src={under}
+            alt=""
+            draggable={false}
+            data-shown=""
+          />
+        )}
         {photo && (
           <img
             key={photo}
@@ -231,6 +284,8 @@ export function PhotoHeroFrame({
             width={1200}
             height={1680}
             data-shown={shown === photo ? "" : undefined}
+            data-over={under && under !== photo ? "" : undefined}
+            onAnimationEnd={() => setUnder(null)}
             onLoad={() => setShown(photo)}
           />
         )}

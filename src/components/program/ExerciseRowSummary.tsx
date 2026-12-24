@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Children, Fragment, type ReactNode } from "react";
 import { Info } from "lucide-react";
 import { getExerciseById } from "@/lib/exercises";
 import { groupLastSets, type LastSet } from "@/features/program/lastSets";
@@ -10,6 +10,7 @@ import StretchedLine from "./StretchedLine";
 import { liftUnitLabel } from "@/lib/liftLoad";
 import { kitLoadIn, targetLoadIn } from "@/features/program/loadSteps";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
+import { cn } from "@/lib/utils";
 
 /**
  * One exercise on Train's day list: its picture, its name, the
@@ -78,51 +79,46 @@ export default function ExerciseRowSummary({
         />
       )}
       <div className="min-w-0 flex-1">
-        <p className="text-base font-semibold text-foreground truncate">
+        {/* Two lines before it is cut: at larger text on a small phone
+            "Dumbbell Bench Press" read "Dumbbell Ben…". */}
+        <p className="line-clamp-2 text-balance text-base font-semibold text-foreground">
           {exercise.name}
         </p>
-        {/* The count and the load keep their number and word on one
-            line, so a wrap at 320px never leaves "15" above "kg". */}
-        <p className="text-sm text-muted-foreground">
-          <span className="whitespace-nowrap">
-            <span className="font-mono tabular-nums">{exercise.sets}</span> sets
-          </span>{" "}
-          {/* The rep range may wrap before "reps": held whole, "10–15
-              reps" is wider than the row at double text on a 320px
-              screen. */}
-          ×{" "}
-          <span className="font-mono tabular-nums">
-            {formatRepTarget(exercise)}
-          </span>
-          {exercise.repUnit === "seconds" ? "" : " reps"}
+        {/* The count keeps its number and word on one line, so a wrap at
+            320px never leaves "3" above "sets". */}
+        <Facts className="text-sm text-muted-foreground">
+          <>
+            <span className="whitespace-nowrap">
+              <span className="font-mono">{exercise.sets}</span> sets
+            </span>{" "}
+            {/* The rep range may wrap before "reps": held whole, "10–15
+                reps" is wider than the row at double text on a 320px
+                screen. */}
+            × <span className="font-mono">{formatRepTarget(exercise)}</span>
+            {exercise.repUnit === "seconds" ? "" : " reps"}
+          </>
           {exercise.weight > 0 ? (
             <>
-              {" · "}
-              <span className="whitespace-nowrap">
-                <span className="font-mono tabular-nums">
-                  {isBW ? "+" : ""}
-                  {targetLoadIn(
-                    exercise.weight,
-                    liftUnit,
-                    exercise.exerciseId,
-                    smallPlates
-                  )}
-                </span>
-                {` ${liftUnitLabel(liftUnit)}`}
+              <span className="font-mono">
+                {isBW ? "+" : ""}
+                {targetLoadIn(
+                  exercise.weight,
+                  liftUnit,
+                  exercise.exerciseId,
+                  smallPlates
+                )}
               </span>
+              {` ${liftUnitLabel(liftUnit)}`}
             </>
           ) : null}
-        </p>
+        </Facts>
         {lastSets && lastSets.length > 0 && (
-          <p className="text-xs mt-0.5 text-muted-foreground">
-            Last:{" "}
-            <LastSetsLine
-              sets={lastSets}
-              timed={exercise.repUnit === "seconds"}
-              bodyweight={isBW}
-              exerciseId={exercise.exerciseId}
-            />
-          </p>
+          <LastSetsLine
+            sets={lastSets}
+            timed={exercise.repUnit === "seconds"}
+            bodyweight={isBW}
+            exerciseId={exercise.exerciseId}
+          />
         )}
         <LoweredLine
           exercise={exercise}
@@ -143,7 +139,43 @@ export default function ExerciseRowSummary({
   );
 }
 
-/** "60 kg × 12, 12, 10"; "100 kg × 5 · 90 kg × 5, 5" where the weight
+/**
+ * Facts on one line with a dot between them, for facts that may themselves
+ * wrap (`MetaLine` keeps each whole). A line never opens on a dot: each
+ * fact carries its own at the left, drawn into a strip the box clips, so a
+ * fact that moves to the next line leaves its dot out of sight. The row
+ * read "· 20 kg" at 320 px.
+ */
+function Facts({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <p className={cn("overflow-hidden", className)}>
+      <span className="-ml-[0.85em] flex flex-wrap">
+        {Children.toArray(children).map((fact, index) => (
+          <Fragment key={index}>
+            {index > 0 && " "}
+            <span className="flex min-w-0">
+              <span
+                aria-hidden="true"
+                className="w-[0.85em] shrink-0 text-center"
+              >
+                {index > 0 ? "· " : ""}
+              </span>
+              <span className="min-w-0">{fact}</span>
+            </span>
+          </Fragment>
+        ))}
+      </span>
+    </p>
+  );
+}
+
+/** "Last: 60 kg × 12, 12, 10"; "100 kg × 5 · 90 kg × 5, 5" where the weight
  *  changed; "BW × 12, 10" for a bodyweight lift, and "+10 kg × 8, 8" for
  *  one with load added; "45 s, 40 s" for a hold. Sets of a loaded lift saved
  *  with no weight are their reps, "10, 10 reps", as the rest band names a
@@ -162,30 +194,42 @@ function LastSetsLine({
 }) {
   const liftUnit = useLiftUnit();
   const reps = sets.map((set) => set.reps);
-  if (timed) return <Numbers values={reps} unit=" s" />;
-  return groupLastSets(sets).map((group, index) => (
-    <Fragment key={index}>
-      {index > 0 ? " · " : null}
-      {group.weightKg > 0 ? (
-        <>
-          <span className="font-mono tabular-nums">
-            {bodyweight ? "+" : ""}
-            {kitLoadIn(group.weightKg, liftUnit, exerciseId)}
-          </span>{" "}
-          {liftUnitLabel(liftUnit)} × <Numbers values={group.reps} />
-        </>
-      ) : bodyweight ? (
-        <>
-          BW × <Numbers values={group.reps} />
-        </>
-      ) : (
-        <>
-          <Numbers values={group.reps} />
-          {group.reps.length === 1 && group.reps[0] === 1 ? " rep" : " reps"}
-        </>
-      )}
-    </Fragment>
-  ));
+  const className = "mt-0.5 text-xs text-muted-foreground";
+  if (timed)
+    return (
+      <p className={className}>
+        Last: <Numbers values={reps} unit=" s" />
+      </p>
+    );
+  return (
+    <Facts className={className}>
+      {groupLastSets(sets).map((group, index) => (
+        <Fragment key={index}>
+          {index === 0 ? "Last: " : null}
+          {group.weightKg > 0 ? (
+            <>
+              <span className="font-mono">
+                {bodyweight ? "+" : ""}
+                {kitLoadIn(group.weightKg, liftUnit, exerciseId)}
+              </span>{" "}
+              {liftUnitLabel(liftUnit)} × <Numbers values={group.reps} />
+            </>
+          ) : bodyweight ? (
+            <>
+              BW × <Numbers values={group.reps} />
+            </>
+          ) : (
+            <>
+              <Numbers values={group.reps} />
+              {group.reps.length === 1 && group.reps[0] === 1
+                ? " rep"
+                : " reps"}
+            </>
+          )}
+        </Fragment>
+      ))}
+    </Facts>
+  );
 }
 
 function Numbers({
@@ -198,7 +242,7 @@ function Numbers({
   return values.map((value, index) => (
     <Fragment key={index}>
       {index > 0 ? ", " : null}
-      <span className="font-mono tabular-nums">{value}</span>
+      <span className="font-mono">{value}</span>
       {unit}
     </Fragment>
   ));

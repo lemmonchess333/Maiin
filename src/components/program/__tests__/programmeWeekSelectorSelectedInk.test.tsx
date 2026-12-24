@@ -47,10 +47,8 @@ describe("the selected day's number", () => {
     ["today", cells[3].key],
   ])("takes the selected fill's own ink when %s is selected", (_, key) => {
     const { circle, number } = selectedNumber(key);
-    expect(circle.style.backgroundColor).toBe("hsl(var(--segment-selected))");
-    expect(number.className.split(" ")).toContain(
-      "text-segment-selected-foreground"
-    );
+    expect(circle.style.backgroundColor).toBe("hsl(var(--foreground))");
+    expect(number.className.split(" ")).toContain("text-background");
     expect(number.className).not.toMatch(/\btext-white\b/);
   });
 });

@@ -39,6 +39,7 @@ import {
 } from "@/lib/liftDayLabel";
 import SessionCommandCard from "@/components/program/SessionCommandCard";
 import LiftPurpose from "@/components/program/LiftPurpose";
+import SectionHeading from "@/components/ui/SectionHeading";
 import OutgrownDayNotice from "@/components/program/OutgrownDayNotice";
 import {
   hasOutgrown,
@@ -80,11 +81,11 @@ import {
   ArrowDown,
   ArrowUpDown,
   Clock,
-  Dumbbell,
   Repeat,
   RotateCcw,
   SkipForward,
   Trash2,
+  Building2,
 } from "lucide-react";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { m, AnimatePresence } from "framer-motion";
@@ -670,7 +671,13 @@ export default function LiftSessionView({
             the last day's card above the new one (the owner's recording,
             1 December 2026: Pull A's card stayed on top while Push A, Pull
             B and Legs B were picked). */}
-        <m.div key={`card-${idx}`} {...dayEntrance}>
+        <m.div
+          /* On its photograph the card itself stays up from day to day:
+             the picture fades to the next one and only the words come in
+             (`SessionPhotoCard`). */
+          key={secondarySession ? `card-${idx}` : "card"}
+          {...(secondarySession ? dayEntrance : { initial: false })}
+        >
           {selectedWorkout && (
             <div className="space-y-3">
               {/* ── Session hero — shared command-card chrome
@@ -683,6 +690,7 @@ export default function LiftSessionView({
               <SessionCommandCard
                 sport="lift"
                 photo={secondarySession ? null : sessionPhoto}
+                turn={{ day: `lift-${idx}`, direction }}
                 eyebrow={[sessionTitle.category, sessionStatusLabel]
                   .filter(Boolean)
                   .join(" · ")}
@@ -807,16 +815,13 @@ export default function LiftSessionView({
                 </p>
               )}
 
-              {/* The reason sits behind a tap, as "Why this run" does on
-                  the Run tab, and on the same days: one still to train
-                  this week. */}
               {/* Gives way to the week-level notice, as the level
                   suggestion does (`programNotices`): one notice under the
                   day at a time. */}
               {/* As wide as the card above it: a notice is a card, not a
                   line of the card's text, which the rows below indent. */}
               {showOutgrown && liftAdvice !== "deload" && (
-                <div>
+                <div key={`long-${idx}`}>
                   <OutgrownDayNotice
                     dayName={weekDayNames[idx] ?? selectedWorkout.dayName}
                     minutes={estimatedMinutes}
@@ -831,15 +836,6 @@ export default function LiftSessionView({
                     }}
                   />
                 </div>
-              )}
-              {(status === "today" || status === "upcoming") && (
-                <LiftPurpose
-                  programme={programState}
-                  day={selectedWorkout}
-                  date={todayKey}
-                  experience={profile?.experience}
-                  className="px-3"
-                />
               )}
             </div>
           )}
@@ -894,6 +890,33 @@ export default function LiftSessionView({
                   the three. "Reorder exercises" is a header action, so it
                   needs rows on screen the moment it is tapped. */}
               <div className="space-y-2">
+                {/* What the rows are, and why they are there: the reason
+                    was a line of its own between the photograph and the
+                    week's notices. It sits behind a tap, as "Why this
+                    run" does, on the same days: one still to train this
+                    week. */}
+                {selectedWorkout.exercises.length > 0 && (
+                  <SectionHeading
+                    as="h3"
+                    size="compact"
+                    className="items-center px-[12px]"
+                    action={
+                      status === "today" || status === "upcoming" ? (
+                        <LiftPurpose
+                          programme={programState}
+                          day={selectedWorkout}
+                          date={todayKey}
+                          experience={profile?.experience}
+                          label="Why these"
+                        />
+                      ) : undefined
+                    }
+                  >
+                    {selectedWorkout.exercises.length === 1
+                      ? "1 exercise"
+                      : `${selectedWorkout.exercises.length} exercises`}
+                  </SectionHeading>
+                )}
                 {/* ── Exercise Cards ── */}
                 {reorderMode && !isViewingHistory ? (
                   <DndContext
@@ -916,10 +939,7 @@ export default function LiftSessionView({
                             justDropped={justDroppedId === rowId(ex, idx, i)}
                             showHandle={true}
                           >
-                            <div
-                              data-swipe-card="true"
-                              className="p-3 rounded-xl bg-card surface-flat"
-                            >
+                            <div data-swipe-card="true" className="py-3 pr-3">
                               <ExerciseRowSummary
                                 exercise={ex}
                                 lastSets={lastSetsOf(ex)}
@@ -942,10 +962,14 @@ export default function LiftSessionView({
                      row still opens the exercise's page on its Form tab,
                      still swipes and long-presses to its manage menu, and
                      still has the "…" that opens that menu visibly. */
-                  <div className="rounded-xl bg-card surface-flat overflow-hidden divide-y divide-border/60">
+                  <div className="@container/exlist rounded-xl bg-card surface-flat overflow-hidden">
                     {pairRuns(selectedWorkout.exercises).map((run) => {
                       const row = (ex: ProgramExercise, i: number) => (
-                        <div key={rowId(ex, idx, i)} data-swipe-card="true">
+                        <div
+                          key={rowId(ex, idx, i)}
+                          data-swipe-card="true"
+                          className="row-divider [--row-start:72px] @max-[14.5em]/exlist:[--row-start:12px]"
+                        >
                           <SortableExerciseRow
                             id={rowId(ex, idx, i)}
                             label={ex.name}
@@ -1365,7 +1389,7 @@ export default function LiftSessionView({
                 }}
                 className="min-h-12 justify-start gap-3 rounded-xl px-3 py-3 text-left font-normal hover:bg-muted"
               >
-                <Dumbbell
+                <Building2
                   className="size-5 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Dumbbell, Footprints, MoreHorizontal, Play } from "lucide-react";
+import { MoreHorizontal, Play } from "lucide-react";
+import { LiftIcon, RunIcon } from "@/components/icons/TroposIcons";
 import InlineNumerals from "@/components/ui/InlineNumerals";
 import MetaLine from "@/components/ui/MetaLine";
 import { cn } from "@/lib/utils";
@@ -64,6 +65,8 @@ interface SessionCommandCardProps {
    *  `runHeroLine`): the lead lift's weight and reps against last time,
    *  or a first session's step. */
   line?: HeroLine | null;
+  /** Another day's card on the photograph (`SessionPhotoCard`). */
+  turn?: { day: string; direction: number };
 }
 
 export default function SessionCommandCard({
@@ -82,6 +85,7 @@ export default function SessionCommandCard({
   figure,
   action,
   line,
+  turn,
 }: SessionCommandCardProps) {
   const actionButton =
     action ??
@@ -117,11 +121,12 @@ export default function SessionCommandCard({
         line={line}
         action={actionButton}
         onManage={onManage}
+        turn={turn}
       />
     );
 
   const isRun = sport === "run";
-  const Icon = isRun ? Footprints : Dumbbell;
+  const Icon = isRun ? RunIcon : LiftIcon;
   const accentText = isRun ? "text-running-strong" : "text-lifting-strong";
 
   return (
@@ -157,7 +162,7 @@ export default function SessionCommandCard({
               />
               {eyebrow}
             </p>
-            <h3 className="mt-1 text-h2 font-extrabold leading-tight tracking-tight text-foreground text-balance">
+            <h3 className="mt-1 text-h2 font-extrabold text-foreground text-balance">
               {title}
             </h3>
             {/* The description and the dose take the foreground: on the
