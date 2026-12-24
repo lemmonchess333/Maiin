@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { pendingWeights, weightSyncFailed } from "@/lib/weightQueue";
 import { formatBodyWeightValue, type BodyWeightUnit } from "@/lib/weightUnits";
-import { collection, query, getDocs, orderBy, limit } from "firebase/firestore";
+import {
+  collection,
+  query,
+  getDocs,
+  getDocsFromCache,
+  orderBy,
+  limit,
+  type QuerySnapshot,
+} from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { formatDayMonth } from "@/utils/formatters";
 import { localDateString, parseLocalDate } from "@/lib/dateHelpers";
@@ -57,6 +65,88 @@ interface HomeDataState {
  *  crowd a distinct day out; the shared 400 would read a year's weigh-ins
  *  on every opening of the app. */
 const HOME_BODYWEIGHT_READ_LIMIT = 60;
+
+/** The weight tile's figures from a read of the newest weigh-ins. */
+function weighInFigures(
+  snap: QuerySnapshot,
+  profileWeightKg: number | null | undefined,
+  weightUnit: BodyWeightUnit
+): {
+  weightInfo: WeightInfo | null;
+  recentWeights: { date: string; kg: number }[];
+  weightTrend: WeightTrendDirection;
+} {
+  let weightInfo: WeightInfo | null = null;
+  let recentWeights: { date: string; kg: number }[] = [];
+  let weightTrend: WeightTrendDirection = null;
+  if (snap.empty) {
+    if (profileWeightKg) {
+      weightInfo = {
+        kg: profileWeightKg,
+        weight: formatBodyWeightValue(profileWeightKg, weightUnit),
+        date: "From profile",
+        rawDate: null,
+      };
+    }
+    return { weightInfo, recentWeights, weightTrend };
+  }
+  // Collapse duplicate same-day rows to one trustworthy observation per day
+  // BEFORE the trend engine sees them — the adaptive-TDEE engine and this
+  // Home trend previously counted every duplicate as an independent point
+  // (only TrendWeight deduped, for display). Descending; capped to 30 for
+  // the trend.
+  const entries = collapseBodyweightLogs(
+    snap.docs.map(function (snapshot) {
+      const data = snapshot.data();
+      return {
+        id: snapshot.id,
+        date: data.date,
+        weight: data.weight,
+        source: data.source,
+        createdAt: data.createdAt,
+        updatedAt: data.updatedAt,
+      };
+    })
+  ).slice(0, 30);
+  // The read cap is a bound, not a proof that every history yields 30 unique
+  // days. If a full page still can't surface 30 distinct days, show the
+  // trustworthy subset and log counts only (no uid/weight values).
+  if (snap.docs.length === HOME_BODYWEIGHT_READ_LIMIT && entries.length < 30) {
+    logger.warn(
+      "[useHomeData] bodyweight history saturated the read cap with duplicates",
+      { rawRows: snap.docs.length, uniqueDays: entries.length }
+    );
+  }
+  if (entries.length > 0) {
+    const sorted = [...entries].sort(function (a, b) {
+      return a.date.localeCompare(b.date);
+    });
+    const latest = sorted[sorted.length - 1];
+    weightInfo = {
+      kg: latest.weight,
+      weight: formatBodyWeightValue(latest.weight, weightUnit),
+      date: formatDayMonth(new Date(latest.date + "T12:00:00")),
+      rawDate: latest.date,
+    };
+    recentWeights = sorted.slice(-7).map((entry) => ({
+      date: entry.date,
+      kg: entry.weight,
+    }));
+    // #984 — derive direction from the logged history via the shared
+    // calcWeightTrend util (7-day avg vs latest; unit-agnostic, so we feed
+    // the raw kg values). Needs 2+ logs to be meaningful — a single log
+    // can't have a direction, so we leave it null.
+    if (sorted.length >= 2) {
+      const t = calcWeightTrend(sorted);
+      weightTrend = t
+        ? t.direction === "stable"
+          ? "flat"
+          : t.direction
+        : null;
+    }
+  }
+  return { weightInfo, recentWeights, weightTrend };
+}
 
 export function useHomeData(
   user: { uid: string } | null,
@@ -190,15 +280,41 @@ export function useHomeData(
             });
           })();
 
-      const fetchWeight = getDocs(
-        query(
-          collection(db, "users", user.uid, "bodyweightLogs"),
-          orderBy("date", "desc"),
-          // Read wider than the 30 days kept, then collapse to one row a
-          // day, so a day weighed twice cannot crowd distinct days out.
-          limit(HOME_BODYWEIGHT_READ_LIMIT)
-        )
+      const weighIns = query(
+        collection(db, "users", user.uid, "bodyweightLogs"),
+        orderBy("date", "desc"),
+        // Read wider than the 30 days kept, then collapse to one row a
+        // day, so a day weighed twice cannot crowd distinct days out.
+        limit(HOME_BODYWEIGHT_READ_LIMIT)
       );
+      const fetchWeight = getDocs(weighIns);
+      const readWeighIns = (snap: QuerySnapshot) =>
+        weighInFigures(snap, profile?.weightKg, weightUnit);
+
+      // `getDocs` waits for the server, on every open of Home, and the tile
+      // held its placeholder for the round trip. Draw the phone's own copy
+      // meanwhile, while there is nothing on the tile yet; the server's
+      // answer below replaces it.
+      if (!isPullRefresh)
+        void getDocsFromCache(weighIns)
+          .then((snap) => {
+            if (cancelled || snap.empty) return;
+            const figures = readWeighIns(snap);
+            setState((prev) =>
+              prev.loading && !prev.lastWeightInfo
+                ? {
+                    ...prev,
+                    lastWeightInfo: figures.weightInfo,
+                    recentWeights: figures.recentWeights,
+                    weightTrend: figures.weightTrend,
+                    loading: false,
+                  }
+                : prev
+            );
+          })
+          .catch(() => {
+            // Nothing kept on the phone: the server's answer is on its way.
+          });
 
       Promise.allSettled([fetchRuns, fetchWeight]).then(function (results) {
         if (cancelled) return;
@@ -229,80 +345,9 @@ export function useHomeData(
 
         // Weight
         if (results[1].status === "fulfilled") {
-          const snap = results[1].value;
-          if (snap.empty) {
-            if (profile?.weightKg) {
-              const w = formatBodyWeightValue(profile.weightKg, weightUnit);
-              weightInfo = {
-                kg: profile.weightKg,
-                weight: w,
-                date: "From profile",
-                rawDate: null,
-              };
-            }
-          } else {
-            // Collapse duplicate same-day rows to one trustworthy
-            // observation per day BEFORE the trend engine sees them — the
-            // adaptive-TDEE engine and this Home trend previously counted
-            // every duplicate as an independent point (only TrendWeight
-            // deduped, for display). Descending; capped to 30 for the trend.
-            const entries = collapseBodyweightLogs(
-              snap.docs.map(function (snapshot) {
-                const data = snapshot.data();
-                return {
-                  id: snapshot.id,
-                  date: data.date,
-                  weight: data.weight,
-                  source: data.source,
-                  createdAt: data.createdAt,
-                  updatedAt: data.updatedAt,
-                };
-              })
-            ).slice(0, 30);
-            // The read cap is a bound, not a proof that every history
-            // yields 30 unique days. If a full page still can't surface 30
-            // distinct days, show the trustworthy subset and log counts
-            // only (no uid/weight values).
-            if (
-              snap.docs.length === HOME_BODYWEIGHT_READ_LIMIT &&
-              entries.length < 30
-            ) {
-              logger.warn(
-                "[useHomeData] bodyweight history saturated the read cap with duplicates",
-                { rawRows: snap.docs.length, uniqueDays: entries.length }
-              );
-            }
-            if (entries.length > 0) {
-              const sorted = [...entries].sort(function (a, b) {
-                return a.date.localeCompare(b.date);
-              });
-              const latest = sorted[sorted.length - 1];
-              const w = formatBodyWeightValue(latest.weight, weightUnit);
-              weightInfo = {
-                kg: latest.weight,
-                weight: w,
-                date: formatDayMonth(new Date(latest.date + "T12:00:00")),
-                rawDate: latest.date,
-              };
-              recentWeights = sorted.slice(-7).map((entry) => ({
-                date: entry.date,
-                kg: entry.weight,
-              }));
-              // #984 — derive direction from the logged history via
-              // the shared calcWeightTrend util (7-day avg vs latest;
-              // unit-agnostic, so we feed the raw kg values). Needs
-              // 2+ logs to be meaningful — a single log can't have a
-              // direction, so we leave it null.
-              if (sorted.length >= 2) {
-                const t = calcWeightTrend(sorted);
-                weightTrend = t
-                  ? t.direction === "stable"
-                    ? "flat"
-                    : t.direction
-                  : null;
-              }
-            }
-          }
+          ({ weightInfo, recentWeights, weightTrend } = readWeighIns(
+            results[1].value
+          ));
         } else {
           logger.error("[useHomeData] weight fetch failed:", results[1].reason);
           errors.push("Couldn’t load your weight");

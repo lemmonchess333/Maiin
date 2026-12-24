@@ -615,6 +615,18 @@ export class FirestoreFake {
     return this.cached.get(path);
   }
 
+  /** The cached documents of one collection. */
+  peekCacheUnder(
+    path: string
+  ): { id: string; data: () => Record<string, unknown> }[] {
+    return [...this.cached]
+      .filter(([at]) => at.slice(0, at.lastIndexOf("/")) === path)
+      .map(([at, data]) => ({
+        id: at.slice(at.lastIndexOf("/") + 1),
+        data: () => ({ ...data }),
+      }));
+  }
+
   /** Seed documents: `{ "users/u1": {...}, "users/u1/meals/m1": {...} }`. */
   seed(tree: Record<string, Record<string, unknown>>): void {
     for (const [path, data] of Object.entries(tree)) {

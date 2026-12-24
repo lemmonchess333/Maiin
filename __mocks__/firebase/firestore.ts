@@ -157,6 +157,21 @@ export async function getDocFromCache(ref: DocRef) {
   };
 }
 
+/**
+ * A query of the phone's copy: the documents seeded into the cache under the
+ * collection, none when it is cold, and never an error, as the SDK answers
+ * one. The query's own filters and order are not applied.
+ */
+export async function getDocsFromCache(ref: CollectionRef) {
+  const docs = firestoreFake.peekCacheUnder(ref.path);
+  return {
+    empty: docs.length === 0,
+    size: docs.length,
+    docs,
+    forEach: (cb: (doc: (typeof docs)[number]) => void) => docs.forEach(cb),
+  };
+}
+
 export async function getCountFromServer(ref: CollectionRef) {
   firestoreFake.failIfArmed("getCount", ref.path);
   const snap = firestoreFake.querySnap(ref);

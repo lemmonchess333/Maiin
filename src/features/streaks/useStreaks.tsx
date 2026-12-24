@@ -1476,8 +1476,15 @@ function useStreaksInternal(planProfile: PlanProfile | null) {
     if (uid && newBadge) dismissBadgeReveal(uid, newBadge.id);
   }, [uid, newBadge]);
 
-  const earnedBadges = streakData.badges.filter((b) => b.earnedAt);
-  const lockedBadges = streakData.badges.filter((b) => !b.earnedAt);
+  // Held by the record they come from: new lists each render gave every
+  // reader of the streak, all of Home among them, a new value each render.
+  const { earnedBadges, lockedBadges } = useMemo(
+    () => ({
+      earnedBadges: streakData.badges.filter((b) => b.earnedAt),
+      lockedBadges: streakData.badges.filter((b) => !b.earnedAt),
+    }),
+    [streakData.badges]
+  );
 
   // Inputs for badgeProgress(): the facts this device can see, read by the
   // client copy of the server's rules (badgeRules.cross.test.ts), so a ring
