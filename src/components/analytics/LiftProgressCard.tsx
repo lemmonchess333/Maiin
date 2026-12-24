@@ -12,7 +12,7 @@ import { NewRecordChip } from "./PRCard";
 import { LIFT_PROGRESS_SHOWN, type LiftProgressRow } from "@/lib/liftProgress";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import { formatDayMonth, keepTogether } from "@/utils/formatters";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import { T1_SPARKLINE_MIN_POINTS } from "@/lib/dataConfidence";
 import { formatLoad, type LiftUnit } from "@/lib/liftLoad";
 import { useLiftUnit } from "@/hooks/useLiftUnit";
@@ -114,7 +114,7 @@ export default function LiftProgressCard({
           {row.series.length >= T1_SPARKLINE_MIN_POINTS && (
             <Sparkline
               values={row.series}
-              color={THEME.lifting}
+              color={dataColour("lifting")}
               width={56}
               height={16}
               endDot

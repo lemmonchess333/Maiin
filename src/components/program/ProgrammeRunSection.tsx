@@ -1801,7 +1801,7 @@ export default function ProgrammeRunSection({
             />
             <div className="flex-1 min-w-0">
               <p className="text-xs font-bold text-running-strong">{goalDay}</p>
-              <h2 className="mt-1 text-h1 font-extrabold leading-tight tracking-tight text-foreground text-balance">
+              <h2 className="mt-1 text-h1 font-extrabold text-foreground text-balance">
                 {raceDistanceLabel(raceGoal.distance)} · Today
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">

@@ -277,13 +277,13 @@ export default function RaceStrategySheet({
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-xl bg-muted/50 p-3 space-y-1">
             <SectionLabel>First half</SectionLabel>
-            <p className="text-lg font-bold font-figure tabular-nums text-foreground">
+            <p className="text-h3 font-bold font-figure text-foreground">
               {raceTimeLabel(plan.firstHalfS)}
             </p>
           </div>
           <div className="rounded-xl bg-muted/50 p-3 space-y-1">
             <SectionLabel>Second half</SectionLabel>
-            <p className="text-lg font-bold font-figure tabular-nums text-foreground">
+            <p className="text-h3 font-bold font-figure text-foreground">
               {raceTimeLabel(plan.secondHalfS)}
             </p>
           </div>

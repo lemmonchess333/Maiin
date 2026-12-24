@@ -69,7 +69,7 @@ export default function RunStatGrid({ stats }: { stats: RunStat[] }) {
               >
                 {stat.label}
               </p>
-              <p className="mt-1 text-h3 font-extrabold font-figure leading-tight text-foreground">
+              <p className="mt-1 text-h3 font-extrabold font-figure text-foreground">
                 {stat.value}
                 {/* A real space before the unit, so it reads "30 m" to a
                   screen reader as well as on screen. */}

@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { useChartEntrance } from "@/hooks/useChartEntrance";
 import { haptic } from "@/lib/haptic";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import { formatDayMonth } from "@/utils/formatters";
 import { parseLocalDate } from "@/lib/dateHelpers";
 import {
@@ -230,19 +230,19 @@ export default function HybridLoadCard({
         <div className="grid grid-cols-3 @max-[17em]:grid-cols-1 gap-3">
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">Fitness</p>
-            <p className="text-lg font-bold font-figure tabular-nums text-foreground">
+            <p className="text-h3 font-bold font-figure text-foreground">
               {load.fitness.toFixed(1)}
             </p>
           </div>
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">Fatigue</p>
-            <p className="text-lg font-bold font-figure tabular-nums text-foreground">
+            <p className="text-h3 font-bold font-figure text-foreground">
               {load.fatigue.toFixed(1)}
             </p>
           </div>
           <div className="min-w-0">
             <p className="text-xs text-muted-foreground">Form</p>
-            <p className="text-lg font-bold font-figure tabular-nums text-foreground">
+            <p className="text-h3 font-bold font-figure text-foreground">
               {formatSigned(load.form)}
             </p>
           </div>
@@ -284,7 +284,7 @@ export default function HybridLoadCard({
                   <Bar
                     dataKey="liftLoad"
                     stackId="daily"
-                    fill={THEME.brand}
+                    fill={dataColour("lifting")}
                     fillOpacity={0.18}
                     maxBarSize={CHART_BAR_MAX_WIDTH}
                     isAnimationActive={false}
@@ -294,7 +294,7 @@ export default function HybridLoadCard({
                   <Bar
                     dataKey="runLoad"
                     stackId="daily"
-                    fill={THEME.running}
+                    fill={dataColour("running")}
                     fillOpacity={0.2}
                     maxBarSize={CHART_BAR_MAX_WIDTH}
                     isAnimationActive={false}
@@ -303,7 +303,7 @@ export default function HybridLoadCard({
                 <Line
                   type="monotone"
                   dataKey="fitnessActual"
-                  stroke={THEME.brand}
+                  stroke={dataColour("lifting")}
                   strokeWidth={2}
                   dot={false}
                   connectNulls={false}
@@ -323,7 +323,7 @@ export default function HybridLoadCard({
                     <Line
                       type="monotone"
                       dataKey="fitnessProjected"
-                      stroke={THEME.brand}
+                      stroke={dataColour("lifting")}
                       strokeWidth={2}
                       strokeDasharray="4 3"
                       dot={false}

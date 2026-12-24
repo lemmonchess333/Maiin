@@ -75,13 +75,13 @@ export default function FoodAverages({
           <p className="mt-2 text-sm text-muted-foreground">{leadAgainst}</p>
         )}
       </div>
-      <ul className="divide-y divide-border border-t border-border">
+      <ul>
         {rows.map((row) => {
           const against = againstLine(row);
           return (
             <li
               key={row.key}
-              className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-3"
+              className="row-divider [--row-end:0px] flex min-h-14 flex-wrap items-center gap-x-3 gap-y-1 py-3"
             >
               <span className="min-w-min flex-1">
                 <span className="block text-base font-semibold text-foreground">
@@ -104,7 +104,7 @@ export default function FoodAverages({
                 />
               )}
               <span className="ml-auto text-right">
-                <span className="text-lg font-bold font-figure tabular-nums text-foreground">
+                <span className="text-base font-bold font-figure text-foreground">
                   {row.value}
                 </span>
                 <span className="text-sm text-muted-foreground">

@@ -1400,9 +1400,7 @@ export default function RunPlanSettings({
         <div className="space-y-3">
           <div className="space-y-2">
             <SectionLabel>Add running</SectionLabel>
-            <h2 className="text-h2 leading-tight tracking-tight font-extrabold">
-              How much do you run now?
-            </h2>
+            <h2 className="text-h2 font-extrabold">How much do you run now?</h2>
             <p className="text-sm text-muted-foreground">
               Your runs go into your week from today. Your lifts keep their
               days.
@@ -1585,14 +1583,14 @@ export default function RunPlanSettings({
                 });
                 if (!verdict) {
                   return raceTimeParsed && !profile.runFitness ? (
-                    <p className="text-xs text-muted-foreground leading-snug">
+                    <p className="text-xs text-muted-foreground">
                       Add your running fitness below to see how this goal
                       compares with your recent running.
                     </p>
                   ) : null;
                 }
                 return (
-                  <p className="text-xs text-muted-foreground leading-snug">
+                  <p className="text-xs text-muted-foreground">
                     {verdict.line}
                   </p>
                 );

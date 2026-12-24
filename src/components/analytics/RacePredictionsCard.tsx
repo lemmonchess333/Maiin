@@ -11,7 +11,7 @@ import {
 import { paceMinSec, finishTimeLabel, distanceLabel } from "@/lib/runLabels";
 import { useDistanceUnit } from "@/hooks/useDistanceUnit";
 import { paceUnitLabel } from "@/lib/distanceUnits";
-import { THEME } from "@/lib/theme";
+import { dataColour } from "@/lib/theme";
 import EmptyState from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { haptic } from "@/lib/haptic";
@@ -90,7 +90,7 @@ export default function RacePredictionsCard({
         <EmptyState
           compact
           icon={Timer}
-          accent={THEME.running}
+          accent={dataColour("running")}
           headline="Race predictions appear after a race or tempo"
           sub="Run a race, time trial or tempo outdoors and Tropos estimates your fitness from it, or set a recent race time yourself."
           action={{
@@ -140,7 +140,7 @@ export default function RacePredictionsCard({
           {ROWS.map(({ key, label, km }) => (
             <div key={key} className="rounded-lg bg-muted p-3 chip-edge">
               <SectionLabel>{label}</SectionLabel>
-              <p className="text-lg font-bold font-figure tabular-nums tracking-tight text-foreground mt-0.5">
+              <p className="text-h3 font-bold font-figure text-foreground mt-0.5">
                 {finishTimeLabel(times[key])}
               </p>
               <p className="text-xs text-muted-foreground font-mono tabular-nums">

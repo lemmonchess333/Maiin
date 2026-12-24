@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import { useRef, useState, type PointerEvent } from "react";
 import type { PerformanceWeekDoc } from "@/lib/performanceTypes";
-import { THEME } from "@/lib/theme";
+import { THEME, dataColour } from "@/lib/theme";
 import { track as trackHistoryEvent } from "@/lib/historyAnalytics";
 import {
   CHART_TOOLTIP_STYLE,
@@ -225,7 +225,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
               });
             }}
           >
-            <ChartAreaGradient id="pi-gradient" color={THEME.brand} />
+            <ChartAreaGradient id="pi-gradient" color={dataColour("lifting")} />
 
             <CartesianGrid {...CHART_GRID_PROPS} />
 
@@ -334,7 +334,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
             <Area
               type="monotone"
               dataKey="pi"
-              stroke={THEME.brand}
+              stroke={dataColour("lifting")}
               strokeWidth={2.5}
               fill="url(#pi-gradient)"
               /* Recharts sweeps an area in from the left on mount, over
@@ -385,11 +385,18 @@ export default function PerformanceIndexChart({ weeks }: Props) {
                     cy={cy}
                     r={3.5}
                     strokeWidth={1.5}
-                    style={{ fill: THEME.brand, stroke: "hsl(var(--card))" }}
+                    style={{
+                      fill: dataColour("lifting"),
+                      stroke: "hsl(var(--card))",
+                    }}
                   />
                 );
               }}
-              activeDot={{ r: 5, stroke: THEME.brand, strokeWidth: 2 }}
+              activeDot={{
+                r: 5,
+                stroke: dataColour("lifting"),
+                strokeWidth: 2,
+              }}
             />
 
             {/* P2d pin 5 — "dashed muted-gray average line vs solid
@@ -417,7 +424,7 @@ export default function PerformanceIndexChart({ weeks }: Props) {
             className="pointer-events-none absolute top-7 bottom-6 w-[1.5px] -translate-x-1/2 opacity-75"
             style={{
               left: `calc(${PLOT_LEFT_PX}px + (100% - ${PLOT_LEFT_PX + PLOT_RIGHT_PX}px) * ${scrubFraction})`,
-              background: THEME.brand,
+              background: dataColour("lifting"),
             }}
           />
         )}

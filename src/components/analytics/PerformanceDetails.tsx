@@ -20,7 +20,7 @@ import {
   averagePerformanceIndex,
   averageWeekCount,
 } from "@/lib/performanceAverage";
-import { THEME } from "@/lib/theme";
+import { THEME, dataColour } from "@/lib/theme";
 import {
   resolveLoadBand,
   resolveDeloadRecommended,
@@ -75,7 +75,7 @@ function ScoreCard({
   const pi = Math.round(week.performanceIndex ?? 0);
   // Until the baseline forms the colour is the brand's, as the lead's is.
   const hue = establishing
-    ? THEME.brand
+    ? dataColour("lifting")
     : getCardColour(pi, resolveLoadBand(week), resolveDeloadRecommended(week))
         .hue;
   // The window directly before, never an older one standing in for it.
@@ -341,13 +341,13 @@ function PerformanceDetailsBody({
         <ScoreBar
           label="Lift load"
           value={b.liftLoadScore}
-          color={THEME.lifting}
+          color={dataColour("lifting")}
           textColor="hsl(var(--lifting-strong))"
         />
         <ScoreBar
           label="Run load"
           value={b.runLoadScore}
-          color={THEME.running}
+          color={dataColour("running")}
           textColor="hsl(var(--running-strong))"
         />
         <ScoreBar
@@ -378,7 +378,7 @@ function PerformanceDetailsBody({
              rendered as "Establishin". */
           valueKind="text"
           unit=""
-          accentColor={THEME.brand}
+          accentColor={dataColour("lifting")}
         />
         {/* The window in the label is the window in the number, and
             the number is "your score" as everywhere on Progress.
@@ -393,7 +393,7 @@ function PerformanceDetailsBody({
           label={`${avgWeeks}-week average`}
           value={avgPI === null ? "—" : String(avgPI)}
           unit={avgPI === null ? "" : "/100"}
-          accentColor={THEME.brand}
+          accentColor={dataColour("lifting")}
         />
       </div>
 

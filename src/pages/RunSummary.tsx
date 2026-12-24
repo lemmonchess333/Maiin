@@ -2500,7 +2500,7 @@ export default function RunSummary() {
               other run goes from the headline to the stats card. */}
           {shownPrimaryStat && (
             <div className="mx-4 mb-3 p-4 rounded-2xl text-center surface-flat bg-running/8">
-              <p className="text-3xl font-extrabold font-figure tabular-nums leading-tight text-running-strong">
+              <p className="text-3xl font-extrabold font-figure text-running-strong">
                 {shownPrimaryStat.value}
               </p>
               <p className="text-xs text-muted-foreground mt-1">

@@ -33,7 +33,7 @@ export default function RouteWall({ runs, longestId, unit }: RouteWallProps) {
         "grid gap-[8px]",
         large
           ? "grid-cols-2"
-          : "grid-cols-[repeat(auto-fill,minmax(min(100%,6.5rem),1fr))]"
+          : "grid-cols-[repeat(auto-fill,minmax(min(100%,5.5rem),1fr))]"
       )}
     >
       {runs.map((run) => {
