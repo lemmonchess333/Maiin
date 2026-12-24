@@ -1,3 +1,5 @@
+import "@/website/blocks/blocks.css";
+
 /**
  * A screen of the app as it runs, captured from the capture rig on the
  * repo's demo account (the website’s design, "App screens"): never a

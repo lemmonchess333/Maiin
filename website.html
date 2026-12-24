@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en-GB" class="dark">
+<html lang="en-GB">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#0e0e11" />
+    <meta name="theme-color" content="#F2F2F5" />
 
     <!-- troposfit.com's page (App1 Q52), the Firebase Hosting build's
          index.html (scripts/website/websiteEntry.ts). The GitHub Pages
@@ -22,6 +22,10 @@
            the post's figures; and *.cloudfunctions.net for the invite
            line's lookupInvite (src/website/inviterName.ts).
          - worker-src blob: for MapLibre's workers.
+         The two pages that sign a person in are given a wider one as they
+         are written out (`SIGN_IN_POLICY`, scripts/website/pageHtml.ts).
+         Each page's title, description and preview are written over these
+         in the same step, from src/website/sitePages.ts.
          frame-ancestors is a Hosting header (firebase.json); browsers
          ignore it here. -->
     <meta
@@ -41,16 +45,16 @@
     />
     <meta
       name="description"
-      content="Tropos plans your lifting and running week and works out a daily calorie target to match. An iPhone app, free on the App Store."
+      content="Tropos plans your lifting and running week together and works out a daily calorie target. Race plans, a workout log and a food log in one iPhone app."
     />
     <meta property="og:site_name" content="Tropos" />
     <meta
       property="og:title"
-      content="Tropos: your training and food, planned together"
+      content="Tropos: lifting, running and food in one plan"
     />
     <meta
       property="og:description"
-      content="Tropos plans your lifting and running week and works out a daily calorie target to match. An iPhone app, free on the App Store."
+      content="Tropos plans your lifting and running week together and works out a daily calorie target. Race plans, a workout log and a food log in one iPhone app."
     />
     <meta property="og:type" content="website" />
     <meta property="og:image" content="https://troposfit.com/og/home.jpg" />
@@ -58,18 +62,18 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="Tropos: your training and food, planned together"
+      content="Tropos: lifting, running and food in one plan"
     />
     <meta
       name="twitter:description"
-      content="Tropos plans your lifting and running week and works out a daily calorie target to match. An iPhone app, free on the App Store."
+      content="Tropos plans your lifting and running week together and works out a daily calorie target. Race plans, a workout log and a food log in one iPhone app."
     />
     <meta name="twitter:image" content="https://troposfit.com/og/home.jpg" />
 
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/icon-192x192.png" />
 
-    <title>Tropos: your training and food, planned together</title>
+    <title>Tropos: lifting, running and food in one plan</title>
   </head>
   <body>
     <noscript

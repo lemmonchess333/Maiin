@@ -9,35 +9,121 @@ import { join } from "node:path";
 import {
   APP_ADDRESS_PREFIXES,
   SITE_PAGES,
+  canonicalUrl,
+  pageAliasesWith,
   prerenderedKeyFor,
+  sitePage,
+  sitePagesWith,
   takesOverHtml,
   websiteRoute,
   withoutIndexFile,
 } from "@/website/sitePages";
 
+import { raceSpaceDefs } from "@/features/spaces/spaceDefs";
+import { footColumns } from "@/website/chrome/footPages";
+import { HEADER_PAGES } from "@/website/headerPages";
+import { RACE_COUNT } from "@/website/siteFigures";
+
 const root = process.cwd();
 
-describe("SITE_PAGES", () => {
+/** Every page, with the owner's switch on. */
+const ALL = sitePagesWith(true);
+
+describe("the page table", () => {
   it("gives each page its own address, title and description", () => {
-    const paths = SITE_PAGES.map((p) => p.path);
-    const titles = SITE_PAGES.map((p) => p.title);
-    expect(new Set(paths).size).toBe(paths.length);
-    expect(new Set(titles).size).toBe(titles.length);
-    for (const page of SITE_PAGES) {
-      expect(page.path).toMatch(/^\/([a-z-]+)?$/);
-      // A search result shows about 160 characters of a description.
-      expect(page.description.length).toBeLessThanOrEqual(160);
-      expect(page.description.length).toBeGreaterThan(50);
-      expect(page.title.length).toBeLessThanOrEqual(60);
+    for (const field of ["key", "path", "title", "description"] as const) {
+      const values = ALL.map((p) => p[field]);
+      expect(new Set(values).size, field).toBe(values.length);
+    }
+    for (const page of ALL) {
+      expect(page.path).toMatch(/^\/([a-z0-9-]+(\/[a-z0-9-]+)?)?$/);
+      // A search result shows about 160 characters of a description, and
+      // about 60 of a title.
+      expect(page.description.length, page.path).toBeLessThanOrEqual(160);
+      expect(page.description.length, page.path).toBeGreaterThan(50);
+      expect(
+        page.title.replace(/ · Tropos$/, "").length,
+        page.path
+      ).toBeLessThanOrEqual(60);
+      expect(page.title).toContain("Tropos");
     }
   });
 
-  it("has every preview picture it names", () => {
-    for (const page of SITE_PAGES) {
-      expect(page.image).toMatch(/^\/og\/[a-z]+\.jpg$/);
-      const file = join(root, "src/website", page.image);
-      expect(existsSync(file), file).toBe(true);
+  it("names a preview picture for each page after its address", () => {
+    expect(existsSync(join(root, "src/website/og/home.jpg"))).toBe(true);
+    for (const page of ALL) {
+      expect(page.image).toMatch(/^\/og\/[a-z0-9-]+\.jpg$/);
+      expect(page.imageAlt).toMatch(/^Tropos\. /);
     }
+    const own = ALL.filter((p) => p.inSitemap && p.image !== "/og/home.jpg");
+    expect(new Set(own.map((p) => p.image)).size).toBe(own.length);
+  });
+
+  it("has the pages that take payment only with the owner's switch", () => {
+    const off = sitePagesWith(false).map((p) => p.key);
+    const paid = ALL.filter((p) => !off.includes(p.key));
+    expect(paid.map((p) => p.path)).toEqual([
+      "/pro/information",
+      "/pro/buy",
+      "/account",
+    ]);
+    // Off is what a build with no variable set is.
+    expect(SITE_PAGES.map((p) => p.key)).toEqual(off);
+    expect(websiteRoute("/pro/buy")).toEqual({ kind: "notFound" });
+    expect(websiteRoute("/account")).toEqual({ kind: "notFound" });
+    expect(websiteRoute("/settings/account")).toEqual({ kind: "appAddress" });
+    expect(pageAliasesWith(true)["/settings/account"]).toBe("account");
+    expect(pageAliasesWith(false)["/settings/account"]).toBeUndefined();
+  });
+
+  it("keeps the pages with a person's own account out of search", () => {
+    const hidden = ALL.filter((p) => p.noindex);
+    expect(hidden.map((p) => p.key)).toEqual(["proBuy", "account"]);
+    for (const page of ALL.filter((p) => p.noindex || p.copyOf))
+      expect(page.inSitemap, page.path).toBe(false);
+    expect(ALL.filter((p) => p.signsIn)).toEqual(hidden);
+  });
+
+  it("names Help as the page Support is a copy of", () => {
+    expect(canonicalUrl(sitePage("support"))).toBe(
+      "https://troposfit.com/help"
+    );
+  });
+
+  it("gives no address to a prefix of the app's, which Hosting sends to Home", () => {
+    // Food and Social are the app's tabs too: a page's own file is served
+    // ahead of the rewrite. A page two steps deep has no such file above it.
+    for (const { path } of ALL.filter((p) => p.path.lastIndexOf("/") > 0))
+      expect(
+        APP_ADDRESS_PREFIXES.some((prefix) => path.startsWith(`${prefix}/`)),
+        path
+      ).toBe(false);
+  });
+
+  it("has a header link for every section a page can be in", () => {
+    const sections = new Set(ALL.flatMap((p) => p.section ?? []));
+    expect([...sections].sort()).toEqual(
+      HEADER_PAGES.map((p) => p.section).sort()
+    );
+  });
+
+  it("is reached whole from the foot", () => {
+    const linked = new Set(
+      footColumns(true).flatMap((c) => c.links.map((l) => l.to))
+    );
+    const elsewhere = ["/", "/support", "/pro/buy"];
+    for (const { path } of ALL) {
+      if (elsewhere.includes(path)) continue;
+      // A plan and a calculator are reached from their own first page.
+      const top = `/${path.split("/")[1]}`;
+      expect(linked.has(path) || linked.has(top), path).toBe(true);
+    }
+    for (const to of footColumns(false).flatMap((c) => c.links))
+      expect(websiteRoute(to.to).kind, to.to).toBe("page");
+  });
+
+  it("counts the races there are", () => {
+    expect(RACE_COUNT).toBe(raceSpaceDefs().length);
   });
 });
 

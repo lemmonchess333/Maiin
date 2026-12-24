@@ -1,0 +1,50 @@
+{
+  "home-legs-back-squat": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "home-legs-front-squat": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "home-pull-pull-up": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "home-push-dumbbell-press": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "home-rest-coffee": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "home-rest-laugh": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "home-run-city-night": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "home-run-long-forest": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "home-run-night-crew": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "home-run-race-day": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "home-run-street-crew": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  },
+  "home-run-tempo": {
+    "ratio": 0.7143,
+    "widths": [400, 800, 1200]
+  }
+}

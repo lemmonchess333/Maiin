@@ -11,7 +11,9 @@
  * with that page's title, description, canonical address and preview
  * tags: Home over `dist/index.html`, every other page as
  * `dist/<page>/index.html`, which firebase.json's `trailingSlash: false`
- * serves at `/<page>`. Then the 404 (`404.html`, which Hosting serves with
+ * serves at `/<page>`. Each names its own stylesheet and scripts
+ * (`pageChunks.ts`), so it is drawn whole before any script has run, and
+ * tells a search engine what it is (`structuredData.ts`). Then the 404 (`404.html`, which Hosting serves with
  * a 404 status), sitemap.xml, robots.txt and the preview pictures
  * (`src/website/og/`).
  *
@@ -21,21 +23,29 @@
  * canonical address: a post's page would otherwise name Home as itself.
  */
 import { build } from "vite";
+import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { SitePage } from "../../src/website/sitePages";
+import type { SitePage, SitePageKey } from "../../src/website/sitePages";
+import { chunksOf, pageFiles, type Manifest } from "./pageChunks";
 import { fillNotFound, fillPage, robotsTxt, sitemapXml } from "./pageHtml";
+import { structuredData } from "./structuredData";
+import { WEBSITE_HTML } from "./websiteEntry";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const dist = join(root, "dist");
-const serverOut = join(root, "node_modules/.cache/tropos-website-server");
+// Beside the pages and gone when they are written, so two checkouts that
+// share one node_modules can build at once.
+const serverOut = join(dist, ".server");
 
 if (process.env.HOSTING_TARGET !== "firebase") {
   throw new Error(
@@ -62,6 +72,7 @@ const server = (await import(
   SITE_PAGES: readonly SitePage[];
   NOT_FOUND_TITLE: string;
   canonicalUrl: (page: SitePage) => string;
+  PAGE_ALIASES: Readonly<Record<string, SitePageKey>>;
 };
 
 /** A page drawn whole: one headline, and no part React left for the
@@ -72,18 +83,84 @@ function assertDrawn(path: string, body: string): void {
   }
 }
 
-const template = readFileSync(join(dist, "index.html"), "utf8");
-for (const page of server.SITE_PAGES) {
-  const body = await server.renderPage(page.path);
-  assertDrawn(page.path, body);
-  const html = fillPage(template, page, body, server.canonicalUrl(page));
+// The build's own list of its files, which nothing on the site reads.
+const manifestDir = join(dist, ".vite");
+const manifest = JSON.parse(
+  readFileSync(join(manifestDir, "manifest.json"), "utf8")
+) as Manifest;
+rmSync(manifestDir, { recursive: true });
+const sources = pageFiles(
+  readFileSync(join(root, "src/website/pageModules.ts"), "utf8")
+);
+
+/** The page's file in `src/`. */
+function sourceOf(page: SitePage): string {
+  const file = sources[page.key];
+  if (!file) throw new Error(`pageModules.ts has no line for ${page.key}`);
+  return file;
+}
+
+function chunksFor(page: SitePage) {
+  const { css, js } = chunksOf(manifest, sourceOf(page), WEBSITE_HTML);
+  return { css: css.map((f) => `/${f}`), js: js.map((f) => `/${f}`) };
+}
+
+const og = join(root, "src/website/og");
+/** A page's own preview picture, or Home's until it has one. */
+function previewPicture(page: SitePage): string {
+  return existsSync(join(og, page.image.replace("/og/", "")))
+    ? page.image
+    : "/og/home.jpg";
+}
+
+/** The day the page's file last changed, or null in a checkout without the
+ *  history to say. */
+const whole =
+  execFileSync("git", ["rev-parse", "--is-shallow-repository"], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim() === "false";
+function lastChanged(page: SitePage): string | null {
+  if (!whole) return null;
+  const day = execFileSync(
+    "git",
+    ["log", "-1", "--format=%cs", "--", sourceOf(page)],
+    { cwd: root, encoding: "utf8" }
+  ).trim();
+  return day === "" ? null : day;
+}
+
+function writePage(path: string, html: string): void {
   const file =
-    page.path === "/"
+    path === "/"
       ? join(dist, "index.html")
-      : join(dist, page.path.slice(1), "index.html");
+      : join(dist, path.slice(1), "index.html");
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html);
 }
+
+const template = readFileSync(join(dist, "index.html"), "utf8");
+const withoutPicture: string[] = [];
+for (const page of server.SITE_PAGES) {
+  const body = await server.renderPage(page.path);
+  assertDrawn(page.path, body);
+  const image = previewPicture(page);
+  if (image !== page.image) withoutPicture.push(page.image);
+  const html = fillPage(template, page, body, server.canonicalUrl(page), {
+    ...chunksFor(page),
+    data: structuredData(page, server.SITE_PAGES),
+    image,
+  });
+  writePage(page.path, html);
+  // An older address of the same page, where its own HTML is needed: the
+  // pages that sign in have a policy Home's HTML does not.
+  for (const [alias, key] of Object.entries(server.PAGE_ALIASES))
+    if (key === page.key && page.signsIn) writePage(alias, html);
+}
+if (withoutPicture.length > 0)
+  console.log(
+    `prerender: Home's preview picture stands in for ${withoutPicture.join(", ")}`
+  );
 
 // The 404. Any address with no page here and none of the app's own draws
 // it, with a 404 status.
@@ -96,11 +173,12 @@ writeFileSync(
 
 writeFileSync(
   join(dist, "sitemap.xml"),
-  sitemapXml(server.SITE_PAGES, server.canonicalUrl)
+  sitemapXml(server.SITE_PAGES, server.canonicalUrl, lastChanged)
 );
 writeFileSync(join(dist, "robots.txt"), robotsTxt());
 
-const og = join(root, "src/website/og");
+rmSync(serverOut, { recursive: true });
+
 mkdirSync(join(dist, "og"), { recursive: true });
 for (const name of readdirSync(og)) {
   if (name.endsWith(".jpg"))

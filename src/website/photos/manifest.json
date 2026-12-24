@@ -1,0 +1,113 @@
+{
+  "about": "The website's photographs. scripts/website/sitePhotos.ts reads this and writes each one at its widths into this folder; a crop is a number here, so it can be reviewed. `source` is a file of the repo's, or an original kept outside it. The licence is Unsplash+ (https://unsplash.com/plus/license), registered through the API's download endpoint.",
+  "photos": {
+    "home-legs-back-squat": {
+      "source": "src/assets/home/home-legs-back-squat.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "A woman under a loaded barbell.",
+      "photographer": "Stephanie Berbec",
+      "sourceUrl": "https://unsplash.com/photos/woman-lifting-heavy-barbell-in-a-gym-YuYoTjMl6Ws",
+      "licence": "Unsplash+ License"
+    },
+    "home-run-tempo": {
+      "source": "src/assets/home/home-run-tempo.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "A woman running hard down a dark alley.",
+      "photographer": "Curated Lifestyle",
+      "sourceUrl": "https://unsplash.com/photos/sporty-woman-jogging-in-a-dark-alley-4cn1HTqxXEA",
+      "licence": "Unsplash+ License"
+    },
+    "home-run-street-crew": {
+      "source": "src/assets/home/home-run-street-crew.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "Three women running down a stone street.",
+      "photographer": "A. C.",
+      "sourceUrl": "https://unsplash.com/photos/three-women-running-workout-lfDpgAP5_Ao",
+      "licence": "Unsplash+ License"
+    },
+    "home-run-night-crew": {
+      "source": "src/assets/home/home-run-night-crew.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "Runners stopped at night, one crouched.",
+      "photographer": "A. C.",
+      "sourceUrl": "https://unsplash.com/photos/people-running-at-night-with-blurred-lights-Lul2FtS85sU",
+      "licence": "Unsplash+ License"
+    },
+    "home-rest-coffee": {
+      "source": "src/assets/home/home-rest-coffee.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "Women in training clothes walking and talking.",
+      "photographer": "A. C.",
+      "sourceUrl": "https://unsplash.com/photos/women-in-athletic-wear-walking-RTZFLV-PH34",
+      "licence": "Unsplash+ License"
+    },
+    "home-push-dumbbell-press": {
+      "source": "src/assets/home/home-push-dumbbell-press.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "A man pressing dumbbells on a bench.",
+      "photographer": "Stephanie Berbec",
+      "sourceUrl": "https://unsplash.com/photos/man-lifting-dumbbells-on-a-weight-bench-NeWhNgkDuFI",
+      "licence": "Unsplash+ License"
+    },
+    "home-run-long-forest": {
+      "source": "src/assets/home/home-run-long-forest.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "A man running through a dark wood.",
+      "photographer": "Johannes Kopf",
+      "sourceUrl": "https://unsplash.com/photos/a-man-in-a-gray-shirt-and-black-shorts-running-3VQH6k-Wv6w",
+      "licence": "Unsplash+ License"
+    },
+    "home-rest-laugh": {
+      "source": "src/assets/home/home-rest-laugh.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "A woman laughing after training.",
+      "photographer": "Daniel Neuhaus",
+      "sourceUrl": "https://unsplash.com/photos/smiling-woman-with-sweat-shows-joy-from-exercising-8EZNdYe2zgI",
+      "licence": "Unsplash+ License"
+    },
+    "home-run-city-night": {
+      "source": "src/assets/home/home-run-city-night.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "Two women running at night, the city’s lights behind them.",
+      "photographer": "A. C.",
+      "sourceUrl": "https://unsplash.com/photos/two-women-running-at-night-with-blurred-city-lights-VWK0aNZ6JaM",
+      "licence": "Unsplash+ License"
+    },
+    "home-run-race-day": {
+      "source": "src/assets/home/home-run-race-day.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "Two men at a metal fence at night, ready to run.",
+      "photographer": "A. C.",
+      "sourceUrl": "https://unsplash.com/photos/two-men-standing-by-a-metal-fence-at-night-zNL08K2MaQI",
+      "licence": "Unsplash+ License"
+    },
+    "home-pull-pull-up": {
+      "source": "src/assets/home/home-pull-pull-up.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "A woman at the top of a pull-up, from behind.",
+      "photographer": "A. C.",
+      "sourceUrl": "https://unsplash.com/photos/woman-doing-pull-ups-at-the-gym-agOqiIgM46M",
+      "licence": "Unsplash+ License"
+    },
+    "home-legs-front-squat": {
+      "source": "src/assets/home/home-legs-front-squat.webp",
+      "widths": [400, 800, 1200],
+      "focus": "50% 30%",
+      "alt": "A man under a barbell in a front squat.",
+      "photographer": "Getty Images",
+      "sourceUrl": "https://unsplash.com/photos/muscular-man-in-gym-doing-heavy-weight-exercises-young-man-doing-weight-lifting-at-health-club-wJkvAVdAQbg",
+      "licence": "Unsplash+ License"
+    }
+  }
+}

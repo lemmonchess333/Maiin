@@ -1,70 +1,64 @@
-import { Link } from "react-router-dom";
-import { buttonClasses } from "@/components/ui/buttonClasses";
+import type { ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
 import { APP_STORE_URL } from "@/lib/publicLinks";
 import AppStoreBadge from "@/website/AppStoreBadge";
 import qr from "@/website/art/app-store-qr.svg";
+import SiteLink from "@/website/chrome/SiteLink";
 
 /**
- * The foot of a page: one line on what to do next, the way to the App
- * Store, and on a wide screen a QR code to open the listing on the phone.
- * The way is a button where the page's one App Store badge is in its hero
- * (Apple: one badge per layout), and the badge itself on a page whose
- * hero has none (`badge`). `next` names the page after this one.
+ * The end of a page, on the dark ground it shares with the foot: one line
+ * on what to do next, the way to the App Store, and on a computer a QR
+ * code that opens the listing on the phone in the visitor's pocket. The
+ * way is a button where the page's one App Store badge is further up
+ * (Apple: one badge per layout), and the badge itself where there is none
+ * (`badge`). `next` names the page after this one.
  */
 export default function GetTheApp({
-  title = "Plan your first week in the app",
-  line = "Tropos is free to download on iPhone. Setup takes a few questions, and your plan is ready at the end of it.",
+  title = "Plan your first week",
+  line = "Setup takes a few questions, and your first week is ready at the end of them. Tropos is free to download.",
   next,
   badge = false,
 }: {
   title?: string;
-  line?: string;
+  line?: ReactNode;
   next?: { to: string; label: string };
   badge?: boolean;
 }) {
   return (
-    <section className="site-section">
-      <div className="site-container">
-        <div className="border-t border-border/60 pt-10 md:pt-14 grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
-          <div>
-            <h2 className="site-h2">{title}</h2>
-            <p className="site-lede mt-3 text-muted-foreground max-w-[36rem]">
-              {line}
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              {badge ? (
-                <AppStoreBadge />
-              ) : (
-                <a
-                  href={APP_STORE_URL}
-                  className={buttonClasses({ variant: "neutral", size: "lg" })}
-                >
-                  Get the app
-                </a>
-              )}
-              {next && (
-                <Link
-                  to={next.to}
-                  className={buttonClasses({ variant: "ghost", size: "lg" })}
-                >
-                  {next.label}
-                </Link>
-              )}
-            </div>
+    <section className="dark site-dark site-section">
+      <div className="site-container flex items-end justify-between gap-16">
+        <div className="min-w-0">
+          <h2 className="site-h1 max-w-[12em]">{title}</h2>
+          <p className="site-lede mt-6 max-w-[34em] text-muted-foreground">
+            {line}
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-3">
+            {badge ? (
+              <AppStoreBadge />
+            ) : (
+              <a href={APP_STORE_URL} className="site-button">
+                Get the app
+              </a>
+            )}
+            {next && (
+              <SiteLink to={next.to} className="site-link">
+                {next.label}
+                <ArrowRight className="size-[18px]" aria-hidden="true" />
+              </SiteLink>
+            )}
           </div>
-          <div className="site-qr items-center gap-4">
-            <img
-              src={qr}
-              alt="QR code that opens Tropos on the App Store"
-              width={112}
-              height={112}
-              loading="lazy"
-              className="rounded-xl"
-            />
-            <p className="text-sm text-muted-foreground max-w-[9rem]">
-              Scan with your iPhone’s camera to open the App Store.
-            </p>
-          </div>
+        </div>
+        <div className="site-qr shrink-0">
+          <img
+            src={qr}
+            alt="QR code that opens Tropos on the App Store"
+            width={208}
+            height={208}
+            loading="lazy"
+          />
+          <p className="site-small text-center text-muted-foreground">
+            Point your iPhone’s camera here.
+          </p>
         </div>
       </div>
     </section>

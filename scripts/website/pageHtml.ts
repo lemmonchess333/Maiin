@@ -31,6 +31,45 @@ const PREVIEW_META =
 const ROOT = '<div id="root"></div>';
 
 /**
+ * What a page that signs a person in may reach, on top of the site's own
+ * policy (`website.html`): Google's sign-in script, Firebase's two sign-in
+ * services and its frame, which Hosting serves from this address. Those
+ * pages alone have it (`SitePage.signsIn`), and links in and out of them
+ * load the page whole, because a policy belongs to a document.
+ */
+export const SIGN_IN_POLICY: Readonly<Record<string, string>> = {
+  "script-src": "https://apis.google.com",
+  "connect-src":
+    "https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
+};
+
+/** The template with the wider policy. Fails if the policy it widens has
+ *  changed shape, rather than writing a page that cannot sign in. */
+function widenPolicy(template: string): string {
+  let html = template;
+  for (const [directive, hosts] of Object.entries(SIGN_IN_POLICY)) {
+    const before = html;
+    html = html.replace(
+      new RegExp(`(\\s${directive} [^;]+);`),
+      (_, rule: string) => `${rule} ${hosts};`
+    );
+    if (html === before) throw new Error(`the page has no ${directive}`);
+  }
+  return html.replace(/(\s)object-src /, "$1frame-src 'self';$1object-src ");
+}
+
+/** What the build found for a page (`prerender.ts`). */
+export interface PageFiles {
+  /** Its own stylesheets and scripts, by their addresses. */
+  css?: readonly string[];
+  js?: readonly string[];
+  /** Its JSON-LD (`structuredData.ts`). */
+  data?: object | null;
+  /** Its preview picture, when it is not the table's. */
+  image?: string;
+}
+
+/**
  * `template` (the built index.html) as the page `page`: its title, its
  * description and preview tags, its canonical address unless it is Home,
  * Safari's Smart App Banner (Install, or Open where Tropos is on the
@@ -44,7 +83,8 @@ export function fillPage(
   template: string,
   page: SitePage,
   body: string,
-  canonical: string
+  canonical: string,
+  files: PageFiles = {}
 ): string {
   if (template.split(ROOT).length !== 2) {
     throw new Error(`the template has no single ${ROOT}`);
@@ -52,29 +92,43 @@ export function fillPage(
   const title = escapeHtml(page.title);
   const description = escapeHtml(page.description);
   const url = escapeHtml(canonical);
-  const image = escapeHtml(SITE_ORIGIN + page.image);
+  const image = escapeHtml(SITE_ORIGIN + (files.image ?? page.image));
   const tags = [
     `<meta name="description" content="${description}" />`,
     `<meta property="og:site_name" content="Tropos" />`,
     `<meta property="og:type" content="website" />`,
+    `<meta property="og:locale" content="en_GB" />`,
     `<meta property="og:title" content="${title}" />`,
     `<meta property="og:description" content="${description}" />`,
     `<meta property="og:url" content="${url}" />`,
     `<meta property="og:image" content="${image}" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:alt" content="${escapeHtml(page.imageAlt)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${title}" />`,
     `<meta name="twitter:description" content="${description}" />`,
     `<meta name="twitter:image" content="${image}" />`,
-    ...(page.path === "/"
+    ...(page.path === "/" ? [] : [`<link rel="canonical" href="${url}" />`]),
+    // Not over a payment.
+    ...(page.path === "/" || page.signsIn
       ? []
-      : [
-          `<link rel="canonical" href="${url}" />`,
-          `<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}" />`,
-        ]),
+      : [`<meta name="apple-itunes-app" content="app-id=${APP_STORE_ID}" />`]),
+    ...(page.noindex ? [`<meta name="robots" content="noindex" />`] : []),
+    ...(files.css ?? []).map(
+      (href) => `<link rel="stylesheet" crossorigin href="${href}" />`
+    ),
+    ...(files.js ?? []).map(
+      (href) => `<link rel="modulepreload" crossorigin href="${href}" />`
+    ),
+    ...(files.data
+      ? [
+          // "<" as its escape: nothing in the data can close the script.
+          `<script type="application/ld+json">${JSON.stringify(files.data).replaceAll("<", "\\u003c")}</script>`,
+        ]
+      : []),
   ].join("\n    ");
-  return template
+  return (page.signsIn ? widenPolicy(template) : template)
     .replace(PREVIEW_META, "")
     .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${title}</title>`)
     .replace("</head>", () => `    ${tags}\n  </head>`)
@@ -109,14 +163,18 @@ export function fillNotFound(
 }
 
 /** sitemap.xml: every page the table lists for it, by its canonical
- *  address. */
+ *  address, with the day it last changed where the build knows it. */
 export function sitemapXml(
   pages: readonly SitePage[],
-  canonicalUrl: (page: SitePage) => string
+  canonicalUrl: (page: SitePage) => string,
+  lastChanged: (page: SitePage) => string | null = () => null
 ): string {
   const urls = pages
     .filter((page) => page.inSitemap)
-    .map((page) => `  <url><loc>${escapeHtml(canonicalUrl(page))}</loc></url>`);
+    .map((page) => {
+      const day = lastChanged(page);
+      return `  <url><loc>${escapeHtml(canonicalUrl(page))}</loc>${day ? `<lastmod>${day}</lastmod>` : ""}</url>`;
+    });
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',

@@ -1,8 +1,8 @@
-import crew from "@/assets/welcome/welcome-3-crew.webp";
 import TierBadge from "@/features/league/TierBadge";
 import { LEAGUE_TIERS } from "@/features/league/leagueRules";
 import AppScreen from "@/website/blocks/AppScreen";
-import ArtHero from "@/website/blocks/ArtHero";
+import PageOpening from "@/website/blocks/PageOpening";
+import SportPhoto from "@/website/parts/SportPhoto";
 import Feature from "@/website/blocks/Feature";
 import GetTheApp from "@/website/blocks/GetTheApp";
 import SiteLayout from "@/website/chrome/SiteLayout";
@@ -27,22 +27,19 @@ export default function Social() {
   usePageHead(sitePageHead(sitePage("social")));
   return (
     <SiteLayout>
-      <ArtHero
-        kicker="Social"
-        kickerClass="text-lifting-strong"
+      <PageOpening
+        word="Social"
+        tone="ink"
         title="Train with the people you know"
-        lede="Share a session with the people who follow you. Give props, comment, and choose who sees each one."
-        light="lifting"
+        lede="Share a session with the people who follow you, plan a run together, and choose who sees each one."
         picture={
-          <img
-            src={crew}
-            alt="Three women running together, laughing."
-            width={1080}
-            height={2340}
-            decoding="async"
-            fetchPriority="high"
-            className="w-full max-w-[18rem] aspect-[3/4] object-cover rounded-[28px]"
-            style={{ objectPosition: "50% 45%" }}
+          <SportPhoto
+            name="home-run-street-crew"
+            alt="Three women running down a stone street."
+            sizes="(min-width: 1560px) 1512px, 100vw"
+            focus="50% 30%"
+            priority
+            className="aspect-[4/5] md:aspect-[2/1] xl:aspect-[12/5]"
           />
         }
       />
@@ -170,7 +167,10 @@ export default function Social() {
         <p>You choose who follows you and who sees each session you share.</p>
       </Feature>
 
-      <GetTheApp next={{ to: "/pro", label: "Next: Pro" }} />
+      <GetTheApp
+        next={{ to: "/race-plans", label: "See the race plans" }}
+        badge
+      />
     </SiteLayout>
   );
 }

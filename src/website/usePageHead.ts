@@ -18,6 +18,7 @@ export function sitePageHead(page: SitePage): PageHead {
     title: page.title,
     description: page.description,
     canonical: canonicalUrl(page),
+    noindex: page.noindex,
   };
 }
 

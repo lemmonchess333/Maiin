@@ -1,77 +1,99 @@
-import { Link } from "react-router-dom";
 import BrandMark from "@/components/ui/BrandMark";
 import { APPLE_CREDIT } from "@/website/AppStoreBadge";
+import SiteLink from "@/website/chrome/SiteLink";
+import { BUYING_LINKS, FOOT_COLUMNS } from "@/website/chrome/footPages";
+import { MODELS_LINE, PHOTO_CREDITS } from "@/website/photos/credits";
 
-const COLUMNS = [
-  {
-    heading: "The app",
-    links: [
-      { to: "/lifting", label: "Lifting" },
-      { to: "/running", label: "Running" },
-      { to: "/food", label: "Food" },
-      { to: "/social", label: "Social" },
-      { to: "/pro", label: "Tropos Pro" },
-    ],
-  },
-  {
-    heading: "Company",
-    links: [
-      { to: "/about", label: "About" },
-      { to: "/press", label: "Press kit" },
-      { to: "/support", label: "Support" },
-    ],
-  },
-  {
-    heading: "Legal",
-    links: [
-      { to: "/privacy", label: "Privacy Policy" },
-      { to: "/terms", label: "Terms of Service" },
-    ],
-  },
-] as const;
+/** The basemap's licence asks for this wherever a map is drawn, and the
+ *  site's maps are pictures and films as well as live ones. */
+function MapCredit() {
+  return (
+    <p>
+      Maps:{" "}
+      <a href="https://openfreemap.org" rel="noreferrer">
+        OpenFreeMap
+      </a>{" "}
+      <a href="https://www.openmaptiles.org/" rel="noreferrer">
+        © OpenMapTiles
+      </a>
+      , data from{" "}
+      <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">
+        OpenStreetMap
+      </a>
+      .
+    </p>
+  );
+}
 
 /**
- * Every page's foot: the lockup and one line on what Tropos is, the
- * pages in three columns, and Apple's credit for its badge, given once
- * where the site gives its legal notices (App Store Marketing
- * Guidelines). The badge itself is not here: one per page, under the
- * page's own message.
+ * Every page's foot, on the dark ground: what Tropos is in a line, the
+ * site's pages in four columns, and the credits the site owes once: Apple
+ * for its badge (App Store Marketing Guidelines), the photographers, and
+ * the maps. No badge here: a page has one, under its own message.
+ *
+ * `buying` is the checkout's: help, the terms and who is selling.
  */
-export default function SiteFooter() {
+export default function SiteFooter({
+  variant = "site",
+}: {
+  variant?: "site" | "buying";
+}) {
+  if (variant === "buying") {
+    return (
+      <footer className="dark site-dark site-foot">
+        <div className="site-container site-foot-columns flex! flex-wrap items-center justify-between gap-x-8! gap-y-2!">
+          <ul className="flex flex-wrap gap-x-6">
+            {BUYING_LINKS.map((link) => (
+              <li key={link.to}>
+                <SiteLink to={link.to} fullLoad>
+                  {link.label}
+                </SiteLink>
+              </li>
+            ))}
+          </ul>
+          <p className="site-small text-muted-foreground">
+            The seller is Tropos. © 2026 Tropos
+          </p>
+        </div>
+      </footer>
+    );
+  }
   return (
-    <footer className="border-t border-border/60 bg-stage text-stage-foreground">
-      <div className="site-container py-12 lg:py-16">
-        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
-          <div className="col-span-2 md:col-span-1 space-y-3">
+    <footer className="dark site-dark site-foot">
+      <div className="site-container">
+        <div className="site-foot-top">
+          <div className="mb-10">
             <p className="flex items-center gap-2.5">
-              <BrandMark className="h-[22px]" />
-              <span className="ds-wordmark text-h3">Tropos</span>
+              <BrandMark className="h-[24px]" />
+              <span className="ds-wordmark">Tropos</span>
             </p>
-            <p className="text-sm text-stage-muted max-w-[18rem]">
-              Lifting, running and food, planned together. An iPhone app.
+            <p className="mt-4 max-w-[17em] text-muted-foreground">
+              Lifting, running and food, planned as one week. An iPhone app.
             </p>
           </div>
-          {COLUMNS.map((column) => (
-            <nav key={column.heading} aria-label={column.heading}>
-              <h2 className="text-sm font-semibold">{column.heading}</h2>
-              <ul className="mt-2">
-                {column.links.map((link) => (
-                  <li key={link.to}>
-                    <Link
-                      to={link.to}
-                      className="inline-flex items-center min-h-[44px] text-sm text-stage-muted hover:text-stage-foreground transition-colors"
-                    >
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          ))}
+          <div className="site-foot-columns">
+            {FOOT_COLUMNS.map((column) => (
+              <nav key={column.heading} aria-label={column.heading}>
+                <h2>{column.heading}</h2>
+                <ul className="mt-2">
+                  {column.links.map((link) => (
+                    <li key={link.to}>
+                      <SiteLink to={link.to}>{link.label}</SiteLink>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+          </div>
         </div>
-        <div className="mt-10 pt-6 border-t border-white/10 space-y-2 text-xs text-stage-muted">
+        <div className="site-foot-end site-small mt-16 grid max-w-[62rem] gap-2 text-muted-foreground">
           <p>© 2026 Tropos</p>
           <p>{APPLE_CREDIT}</p>
+          <p>
+            {MODELS_LINE} Photographs from Unsplash
+            {PHOTO_CREDITS.length > 0 && ` by ${PHOTO_CREDITS.join(", ")}`}.
+          </p>
+          <MapCredit />
         </div>
       </div>
     </footer>
