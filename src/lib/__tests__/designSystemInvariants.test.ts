@@ -674,8 +674,8 @@ describe("DS ratchets — surface-level drift", () => {
       why: "Progress: the Performance card's own skeleton",
     },
     "src/pages/League.tsx": {
-      uses: 3,
-      why: "League: your standing, and its slot before you have one (join, locked, waiting)",
+      uses: 1,
+      why: "League: your standing; before you have one the badges stand on the flat page (§14ar)",
     },
     "src/features/spaces/RaceHero.tsx": {
       uses: 1,

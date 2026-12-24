@@ -783,10 +783,11 @@ export const FEATURES: Feature[] = [
       { goto: "social?tab=together" },
       { see: { role: "heading", name: "Social", level: 1 } },
       { see: { role: "region", name: "Together" }, timeoutMs: 30_000 },
+      { see: { role: "link", name: /^Weekly league\b/ } },
     ],
     expected:
-      "Together: the Circles, this month's challenges and the community " +
-      "goal, past their skeletons.",
+      "Together: the Circles, this week's challenges with one quiet row for " +
+      "the weekly league under them, and Discover, past their skeletons.",
   },
   {
     id: "social-feed",
@@ -892,8 +893,8 @@ export const FEATURES: Feature[] = [
       { see: { role: "button", name: "Join the league" }, timeoutMs: 30_000 },
     ],
     expected:
-      "For the seeded account, which has not joined: what joining shows " +
-      "and Join the league.",
+      "For the seeded account, which has not joined: the five badges, how " +
+      "points work, what joining shows and Join the league.",
   },
   {
     id: "space",

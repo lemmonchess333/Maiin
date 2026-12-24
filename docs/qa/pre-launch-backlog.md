@@ -422,7 +422,7 @@ the eye can see them.
       there as the page appears, and the exercise list does not slide
       down under it.
 - [ ] **Social.** Open Social, go to Feed and back to Together.
-      Passing: the league card, the week's challenge and the list under
+      Passing: the week's challenge, the league's row and the list under
       them do not move as they fill in, the first time or on the way
       back. Following one or two people, open Feed a second time:
       "You follow 2 people" is in place before the posts, and they do
@@ -5823,7 +5823,7 @@ suites cover the logic; these need the release, the console and phones.
       week; each group in `leagueGroups` has 10 to 30 `memberUids` and a
       standing per member; `jobRuns/weeklyLeagueTurn` records a success.
       Before ten, the same run leaves `open: false` with the `joined`
-      count, and the card says "The league starts once 10 people have
+      count, and the page says "The league starts once 10 people have
       joined." (worded so since App1 Q6, 2026-11-18)
       If it failed: Cloud Scheduler → Force run is safe (a second run does
       nothing twice).
@@ -5837,15 +5837,16 @@ suites cover the logic; these need the release, the console and phones.
       down), naming nobody, with a medal icon; tapping it opens the league.
       With Settings → Notifications → Leagues off, the next Monday writes
       no row.
-- [ ] **The reveal on an iPhone.** Open Social after the result. Passing:
+- [ ] **The reveal on an iPhone.** Open the league after the result, from
+      Together's row or the notice. Passing:
       the full-screen result opens once, with the new tier's badge, its
-      light, and for a rise the rays and confetti; Done closes it and it
-      does not come back; See your league opens the page. With Reduce
+      light, and for a rise the rays and confetti; See your league closes it
+      on the page and it does not come back. With Reduce
       Motion on, the badge fades in and nothing is thrown. At the largest
-      text size the reveal scrolls rather than cutting off Done.
+      text size the reveal scrolls rather than cutting off its buttons.
 - [ ] **A session moves the standing.** In a group, finish a workout.
-      Passing: within a minute the card's sessions read one more and the
-      page's row moves; deleting the workout takes it back.
+      Passing: within a minute the page's row reads one more session and
+      moves, and Together's row says the new place; deleting the workout takes it back.
 - [ ] **Leaving is immediate.** Leave the league from the page. Passing:
       the confirmation names what happens; afterwards the group's other
       members no longer see your row, `leagueMembers/{you}` is gone, and
@@ -8276,7 +8277,7 @@ In this order:
 
 ## Leagues, challenges and Spaces from the first day, filling up (App1 Q6, 2026-11-18)
 
-Affects: Together (This week, Discover, the league card), the league page,
+Affects: Together (This week, Discover, the league's row), the league page,
 the Spaces directory, the Feed's Spaces source and People's empty state.
 The owner's "Show them, say filling up" reversed the 2026-11-14 section that
 stood here, whose rows checked surfaces hidden below 10 people: none is
@@ -8293,15 +8294,16 @@ harness of the real components, since this sandbox has no Firebase CLI.
       fresh emulator seeded with `seed:e2e` alone is one), sign in with an
       account that joined nothing. Passing: Together shows This week (the
       weekly challenge with "Filling up" under its name and Join challenge,
-      then the league card with "The league starts once 10 people have
-      joined." and Join the league), Circles, and Discover (races, Spaces
+      then the league's row with "Starts once 10 people have joined"),
+      Circles, and Discover (races, Spaces
       with "Filling up" on each interest card, the challenges to join);
       the Feed has three sources, Following, Spaces and Explore; People's
-      "No suggestions yet" offers Browse spaces; `/league` shows the join
-      card. Check in light and dark, and at the largest text size.
-- [ ] **Joining while it fills.** On the same database, tap Join the league,
-      then join the weekly challenge and a Space. Passing: the league card
-      becomes "Weekly league" with the same line; the challenge and the
+      "No suggestions yet" offers Browse spaces; `/league` shows the
+      five badges, how points work and Join the league. Check in light and dark, and at the largest text size.
+- [ ] **Joining while it fills.** On the same database, open the league,
+      tap Join the league, then join the weekly challenge and a Space.
+      Passing: the page says "You’re in" with the same line, and Together's
+      row "You’re in · starts once 10 people have joined"; the challenge and the
       Space still say "Filling up" until the server's counts reach 3 and 5;
       nothing says a number the console does not show.
 - [ ] **The counts arrive.** With `leagueStatus/current` at
@@ -8859,34 +8861,6 @@ has been deployed, and no phone or messaging app has opened a card's link.
       window. Passing: the same layout, "<first name> shared a run" (or a
       workout), the button reads "Join Tropos" and opens the App Store, and
       View Source has no invite code.
-
-## The league line on a finish (Run30 call 2, 2026-11-23)
-
-Affects: the lift finish (`SessionCompleteScreen`) and the run finish
-(`RunSummary`), each of which now mounts `LeagueRiseLine`
-(`src/features/league/`). For someone in a league group it reads the
-group's standings from the server before the save, then listens for 15 s
-(`LEAGUE_LINE_WAIT_MS`) once the session is on the server for the session
-trigger's recompute, and shows "Up to 4th of 18" only when the session
-raised their place and half the group has scored (`placeRise`). No server
-change. Unit-tested; no group of 10 exists yet, so nobody has seen it on a
-phone.
-
-- [ ] **A rise shows, within the window.** In a league group of 10 or more
-      with at least half scored, save a planned lift that lifts your points
-      past someone's, then a run that does. Passing: within 15 s of each
-      save, under "Your week so far", a row with the tier's shield,
-      "<Tier> league" and "Up to <place> of <size>"; tapping it opens the
-      league page with you at that place.
-- [ ] **No rise, no row.** Save a session beyond the week's plan (points
-      stay at 100), and one that ties the person above who reached the
-      points first. Passing: nothing, after 15 s or ever.
-- [ ] **A cold trigger.** After the functions have been idle for an hour,
-      save a session that rises. Note how long the row takes; if it often
-      misses 15 s, widen `LEAGUE_LINE_WAIT_MS`.
-- [ ] **Offline.** Open the finish with the phone in Airplane Mode, save,
-      then reconnect. Passing: nothing shows (the group could not be read
-      before the save).
 
 ## Run plan settings: one max heart rate, the sensor's search, a race's name and the keyboard (owner's recording, 2026-11-23)
 

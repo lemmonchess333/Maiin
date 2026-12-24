@@ -281,6 +281,17 @@ export function joinFacts(
   return facts.filter(Boolean).join("\u00A0· ");
 }
 
+/** What is left of a week or a month, given in ms: "3 days left", "30 hours
+ *  left" inside two days, "9 min left". The challenges and the league's
+ *  row say it alike. */
+export function timeLeftWords(ms: number): string {
+  const days = Math.floor(ms / 86_400_000);
+  if (days > 1) return `${days} days left`;
+  const hours = Math.floor(ms / 3_600_000);
+  if (hours >= 1) return hours === 1 ? "1 hour left" : `${hours} hours left`;
+  return `${Math.max(1, Math.floor(ms / 60_000))} min left`;
+}
+
 /** Format distance, showing "—" when zero/null */
 export function formatDistance(km: number | null | undefined): string {
   if (!km || km <= 0) return "\u2014";

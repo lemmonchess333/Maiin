@@ -37,8 +37,8 @@ const ChallengeList = lazyRetry(() =>
  *              start-or-join card.
  *   This week  the weekly challenge, whose action is the page's one
  *              filled button (or, with no Circle yet, Start a circle is),
- *              and the challenges the person joined with their medals and
- *              progress.
+ *              the challenges the person joined with their medals and
+ *              progress, then one quiet row that opens the weekly league.
  *   Discover   races and Spaces, then the other challenges with their medals.
  */
 export interface CommunityViewProps {
